@@ -1414,7 +1414,7 @@ const file_numen_v1_hostnote_proto_rawDesc = "" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\"\x86\x01\n" +
 	"\"HostNoteServiceRemoveNotesResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x125\n" +
-	"\bremovals\x18\x02 \x03(\v2\x19.numen.v1.HostNoteRemovalR\bremovals2\xc7\x06\n" +
+	"\bremovals\x18\x02 \x03(\v2\x19.numen.v1.HostNoteRemovalR\bremovals2\xa5\a\n" +
 	"\x0fHostNoteService\x12M\n" +
 	"\fListNoteRefs\x12\x1d.numen.v1.ListNoteRefsRequest\x1a\x1e.numen.v1.ListNoteRefsResponse\x12P\n" +
 	"\rListNoteTypes\x12\x1e.numen.v1.ListNoteTypesRequest\x1a\x1f.numen.v1.ListNoteTypesResponse\x12S\n" +
@@ -1425,7 +1425,8 @@ const file_numen_v1_hostnote_proto_rawDesc = "" +
 	"\n" +
 	"RenameNote\x12*.numen.v1.HostNoteServiceRenameNoteRequest\x1a+.numen.v1.HostNoteServiceRenameNoteResponse\x12b\n" +
 	"\tMoveNotes\x12).numen.v1.HostNoteServiceMoveNotesRequest\x1a*.numen.v1.HostNoteServiceMoveNotesResponse\x12h\n" +
-	"\vRemoveNotes\x12+.numen.v1.HostNoteServiceRemoveNotesRequest\x1a,.numen.v1.HostNoteServiceRemoveNotesResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\vRemoveNotes\x12+.numen.v1.HostNoteServiceRemoveNotesRequest\x1a,.numen.v1.HostNoteServiceRemoveNotesResponse\x12\\\n" +
+	"\x11CreateRelatedNote\x12\".numen.v1.CreateRelatedNoteRequest\x1a#.numen.v1.CreateRelatedNoteResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_hostnote_proto_rawDescOnce sync.Once
@@ -1464,13 +1465,15 @@ var file_numen_v1_hostnote_proto_goTypes = []any{
 	(*HostNoteServiceRemoveNotesRequest)(nil),  // 20: numen.v1.HostNoteServiceRemoveNotesRequest
 	(*HostNoteRemoval)(nil),                    // 21: numen.v1.HostNoteRemoval
 	(*HostNoteServiceRemoveNotesResponse)(nil), // 22: numen.v1.HostNoteServiceRemoveNotesResponse
-	nil,                      // 23: numen.v1.ListNoteTypesResponse.TypesEntry
-	(ErrorCode)(0),           // 24: numen.v1.ErrorCode
-	(*Note)(nil),             // 25: numen.v1.Note
-	(*FileChangeCursor)(nil), // 26: numen.v1.FileChangeCursor
-	(*FileStat)(nil),         // 27: numen.v1.FileStat
-	(NameSource)(0),          // 28: numen.v1.NameSource
-	(*MoveResult)(nil),       // 29: numen.v1.MoveResult
+	nil,                               // 23: numen.v1.ListNoteTypesResponse.TypesEntry
+	(ErrorCode)(0),                    // 24: numen.v1.ErrorCode
+	(*Note)(nil),                      // 25: numen.v1.Note
+	(*FileChangeCursor)(nil),          // 26: numen.v1.FileChangeCursor
+	(*FileStat)(nil),                  // 27: numen.v1.FileStat
+	(NameSource)(0),                   // 28: numen.v1.NameSource
+	(*MoveResult)(nil),                // 29: numen.v1.MoveResult
+	(*CreateRelatedNoteRequest)(nil),  // 30: numen.v1.CreateRelatedNoteRequest
+	(*CreateRelatedNoteResponse)(nil), // 31: numen.v1.CreateRelatedNoteResponse
 }
 var file_numen_v1_hostnote_proto_depIdxs = []int32{
 	24, // 0: numen.v1.ListNoteRefsResponse.error:type_name -> numen.v1.ErrorCode
@@ -1507,17 +1510,19 @@ var file_numen_v1_hostnote_proto_depIdxs = []int32{
 	15, // 31: numen.v1.HostNoteService.RenameNote:input_type -> numen.v1.HostNoteServiceRenameNoteRequest
 	17, // 32: numen.v1.HostNoteService.MoveNotes:input_type -> numen.v1.HostNoteServiceMoveNotesRequest
 	20, // 33: numen.v1.HostNoteService.RemoveNotes:input_type -> numen.v1.HostNoteServiceRemoveNotesRequest
-	1,  // 34: numen.v1.HostNoteService.ListNoteRefs:output_type -> numen.v1.ListNoteRefsResponse
-	3,  // 35: numen.v1.HostNoteService.ListNoteTypes:output_type -> numen.v1.ListNoteTypesResponse
-	5,  // 36: numen.v1.HostNoteService.ListNamedPaths:output_type -> numen.v1.ListNamedPathsResponse
-	7,  // 37: numen.v1.HostNoteService.ListPathsOfType:output_type -> numen.v1.ListPathsOfTypeResponse
-	9,  // 38: numen.v1.HostNoteService.ReadFrontmatter:output_type -> numen.v1.ReadFrontmatterResponse
-	12, // 39: numen.v1.HostNoteService.WriteFrontmatter:output_type -> numen.v1.WriteFrontmatterResponse
-	16, // 40: numen.v1.HostNoteService.RenameNote:output_type -> numen.v1.HostNoteServiceRenameNoteResponse
-	19, // 41: numen.v1.HostNoteService.MoveNotes:output_type -> numen.v1.HostNoteServiceMoveNotesResponse
-	22, // 42: numen.v1.HostNoteService.RemoveNotes:output_type -> numen.v1.HostNoteServiceRemoveNotesResponse
-	34, // [34:43] is the sub-list for method output_type
-	25, // [25:34] is the sub-list for method input_type
+	30, // 34: numen.v1.HostNoteService.CreateRelatedNote:input_type -> numen.v1.CreateRelatedNoteRequest
+	1,  // 35: numen.v1.HostNoteService.ListNoteRefs:output_type -> numen.v1.ListNoteRefsResponse
+	3,  // 36: numen.v1.HostNoteService.ListNoteTypes:output_type -> numen.v1.ListNoteTypesResponse
+	5,  // 37: numen.v1.HostNoteService.ListNamedPaths:output_type -> numen.v1.ListNamedPathsResponse
+	7,  // 38: numen.v1.HostNoteService.ListPathsOfType:output_type -> numen.v1.ListPathsOfTypeResponse
+	9,  // 39: numen.v1.HostNoteService.ReadFrontmatter:output_type -> numen.v1.ReadFrontmatterResponse
+	12, // 40: numen.v1.HostNoteService.WriteFrontmatter:output_type -> numen.v1.WriteFrontmatterResponse
+	16, // 41: numen.v1.HostNoteService.RenameNote:output_type -> numen.v1.HostNoteServiceRenameNoteResponse
+	19, // 42: numen.v1.HostNoteService.MoveNotes:output_type -> numen.v1.HostNoteServiceMoveNotesResponse
+	22, // 43: numen.v1.HostNoteService.RemoveNotes:output_type -> numen.v1.HostNoteServiceRemoveNotesResponse
+	31, // 44: numen.v1.HostNoteService.CreateRelatedNote:output_type -> numen.v1.CreateRelatedNoteResponse
+	35, // [35:45] is the sub-list for method output_type
+	25, // [25:35] is the sub-list for method input_type
 	25, // [25:25] is the sub-list for extension type_name
 	25, // [25:25] is the sub-list for extension extendee
 	0,  // [0:25] is the sub-list for field type_name

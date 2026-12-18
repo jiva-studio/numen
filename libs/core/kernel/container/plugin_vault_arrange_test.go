@@ -227,3 +227,33 @@ func TestPluginRenameToExistingFilenameKeepsNoteUnchanged(t *testing.T) {
 		t.Errorf("Rivers/Deltas.md contains %q, want it unchanged", content)
 	}
 }
+
+func TestAPluginCreatesEitherDirectionOfANoteConnection(t *testing.T) {
+	v, shared := openScannedPluginVault(t, map[string]string{"Rivers/Danube.md": "# Danube\n"}, container.PluginVaultHooks{})
+	for _, relation := range []struct {
+		title string
+		role  domain.LinkRole
+		want  domain.LinkRole
+	}{
+		{title: "Basin", role: domain.RoleParent, want: domain.RoleChild},
+		{title: "Delta", role: domain.RoleChild, want: domain.RoleParent},
+	} {
+		path, err := shared.RelatedNotes.CreateRelatedNote(t.Context(), domain.NewRelatedNote{
+			From: "Rivers/Danube.md", Role: relation.role, Title: relation.title,
+		})
+		if err != nil || path != "Rivers/"+relation.title+".md" {
+			t.Fatalf("CreateRelatedNote = %q, %v", path, err)
+		}
+		content, _ := readVaultFile(t, v, path)
+		if !strings.Contains(content, "role: "+string(relation.want)) {
+			t.Errorf("the note has the wrong inverse relation: %s", content)
+		}
+		if targets := getLinkTargets(t, shared, path); !slices.Equal(targets, []string{"Rivers/Danube.md"}) {
+			t.Errorf("the new note links to %v", targets)
+		}
+	}
+	content, _ := readVaultFile(t, v, "Rivers/Danube.md")
+	if content != "# Danube\n" {
+		t.Errorf("the existing note changed: %q", content)
+	}
+}

@@ -60,6 +60,9 @@ const (
 	// HostNoteServiceRemoveNotesProcedure is the fully-qualified name of the HostNoteService's
 	// RemoveNotes RPC.
 	HostNoteServiceRemoveNotesProcedure = "/numen.v1.HostNoteService/RemoveNotes"
+	// HostNoteServiceCreateRelatedNoteProcedure is the fully-qualified name of the HostNoteService's
+	// CreateRelatedNote RPC.
+	HostNoteServiceCreateRelatedNoteProcedure = "/numen.v1.HostNoteService/CreateRelatedNote"
 )
 
 // HostNoteServiceClient is a client for the numen.v1.HostNoteService service.
@@ -88,6 +91,8 @@ type HostNoteServiceClient interface {
 	// RemoveNotes moves notes to the vault's trash. A folder returns
 	// NOT_A_NOTE. It needs vault:write.
 	RemoveNotes(context.Context, *connect.Request[v1.HostNoteServiceRemoveNotesRequest]) (*connect.Response[v1.HostNoteServiceRemoveNotesResponse], error)
+	// CreateRelatedNote creates a note with a connection to an existing note. It needs vault:write.
+	CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error)
 }
 
 // NewHostNoteServiceClient constructs a client for the numen.v1.HostNoteService service. By
@@ -155,20 +160,27 @@ func NewHostNoteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(hostNoteServiceMethods.ByName("RemoveNotes")),
 			connect.WithClientOptions(opts...),
 		),
+		createRelatedNote: connect.NewClient[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse](
+			httpClient,
+			baseURL+HostNoteServiceCreateRelatedNoteProcedure,
+			connect.WithSchema(hostNoteServiceMethods.ByName("CreateRelatedNote")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // hostNoteServiceClient implements HostNoteServiceClient.
 type hostNoteServiceClient struct {
-	listNoteRefs     *connect.Client[v1.ListNoteRefsRequest, v1.ListNoteRefsResponse]
-	listNoteTypes    *connect.Client[v1.ListNoteTypesRequest, v1.ListNoteTypesResponse]
-	listNamedPaths   *connect.Client[v1.ListNamedPathsRequest, v1.ListNamedPathsResponse]
-	listPathsOfType  *connect.Client[v1.ListPathsOfTypeRequest, v1.ListPathsOfTypeResponse]
-	readFrontmatter  *connect.Client[v1.ReadFrontmatterRequest, v1.ReadFrontmatterResponse]
-	writeFrontmatter *connect.Client[v1.WriteFrontmatterRequest, v1.WriteFrontmatterResponse]
-	renameNote       *connect.Client[v1.HostNoteServiceRenameNoteRequest, v1.HostNoteServiceRenameNoteResponse]
-	moveNotes        *connect.Client[v1.HostNoteServiceMoveNotesRequest, v1.HostNoteServiceMoveNotesResponse]
-	removeNotes      *connect.Client[v1.HostNoteServiceRemoveNotesRequest, v1.HostNoteServiceRemoveNotesResponse]
+	listNoteRefs      *connect.Client[v1.ListNoteRefsRequest, v1.ListNoteRefsResponse]
+	listNoteTypes     *connect.Client[v1.ListNoteTypesRequest, v1.ListNoteTypesResponse]
+	listNamedPaths    *connect.Client[v1.ListNamedPathsRequest, v1.ListNamedPathsResponse]
+	listPathsOfType   *connect.Client[v1.ListPathsOfTypeRequest, v1.ListPathsOfTypeResponse]
+	readFrontmatter   *connect.Client[v1.ReadFrontmatterRequest, v1.ReadFrontmatterResponse]
+	writeFrontmatter  *connect.Client[v1.WriteFrontmatterRequest, v1.WriteFrontmatterResponse]
+	renameNote        *connect.Client[v1.HostNoteServiceRenameNoteRequest, v1.HostNoteServiceRenameNoteResponse]
+	moveNotes         *connect.Client[v1.HostNoteServiceMoveNotesRequest, v1.HostNoteServiceMoveNotesResponse]
+	removeNotes       *connect.Client[v1.HostNoteServiceRemoveNotesRequest, v1.HostNoteServiceRemoveNotesResponse]
+	createRelatedNote *connect.Client[v1.CreateRelatedNoteRequest, v1.CreateRelatedNoteResponse]
 }
 
 // ListNoteRefs calls numen.v1.HostNoteService.ListNoteRefs.
@@ -216,6 +228,11 @@ func (c *hostNoteServiceClient) RemoveNotes(ctx context.Context, req *connect.Re
 	return c.removeNotes.CallUnary(ctx, req)
 }
 
+// CreateRelatedNote calls numen.v1.HostNoteService.CreateRelatedNote.
+func (c *hostNoteServiceClient) CreateRelatedNote(ctx context.Context, req *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error) {
+	return c.createRelatedNote.CallUnary(ctx, req)
+}
+
 // HostNoteServiceHandler is an implementation of the numen.v1.HostNoteService service.
 type HostNoteServiceHandler interface {
 	// ListNoteRefs names the notes at the paths given, and leaves out a path with
@@ -242,6 +259,8 @@ type HostNoteServiceHandler interface {
 	// RemoveNotes moves notes to the vault's trash. A folder returns
 	// NOT_A_NOTE. It needs vault:write.
 	RemoveNotes(context.Context, *connect.Request[v1.HostNoteServiceRemoveNotesRequest]) (*connect.Response[v1.HostNoteServiceRemoveNotesResponse], error)
+	// CreateRelatedNote creates a note with a connection to an existing note. It needs vault:write.
+	CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error)
 }
 
 // NewHostNoteServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -305,6 +324,12 @@ func NewHostNoteServiceHandler(svc HostNoteServiceHandler, opts ...connect.Handl
 		connect.WithSchema(hostNoteServiceMethods.ByName("RemoveNotes")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostNoteServiceCreateRelatedNoteHandler := connect.NewUnaryHandler(
+		HostNoteServiceCreateRelatedNoteProcedure,
+		svc.CreateRelatedNote,
+		connect.WithSchema(hostNoteServiceMethods.ByName("CreateRelatedNote")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostNoteService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostNoteServiceListNoteRefsProcedure:
@@ -325,6 +350,8 @@ func NewHostNoteServiceHandler(svc HostNoteServiceHandler, opts ...connect.Handl
 			hostNoteServiceMoveNotesHandler.ServeHTTP(w, r)
 		case HostNoteServiceRemoveNotesProcedure:
 			hostNoteServiceRemoveNotesHandler.ServeHTTP(w, r)
+		case HostNoteServiceCreateRelatedNoteProcedure:
+			hostNoteServiceCreateRelatedNoteHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -368,4 +395,8 @@ func (UnimplementedHostNoteServiceHandler) MoveNotes(context.Context, *connect.R
 
 func (UnimplementedHostNoteServiceHandler) RemoveNotes(context.Context, *connect.Request[v1.HostNoteServiceRemoveNotesRequest]) (*connect.Response[v1.HostNoteServiceRemoveNotesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostNoteService.RemoveNotes is not implemented"))
+}
+
+func (UnimplementedHostNoteServiceHandler) CreateRelatedNote(context.Context, *connect.Request[v1.CreateRelatedNoteRequest]) (*connect.Response[v1.CreateRelatedNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostNoteService.CreateRelatedNote is not implemented"))
 }
