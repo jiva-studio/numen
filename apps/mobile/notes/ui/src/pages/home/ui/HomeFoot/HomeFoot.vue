@@ -118,9 +118,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       @send="onSend"
       @record="onRecord"
     >
-      <template v-if="$slots.context" #context>
-        <slot name="context" />
-      </template>
       <template #page>
         <PageButtons
           :is-note="page.kind === 'note'"

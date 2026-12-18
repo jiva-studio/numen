@@ -115,7 +115,7 @@ describe('the agent of the core', () => {
         chatId: 'march',
         vaultId: 'garden',
         model: HERON,
-        screen: { kind: 'plex', note: { title: 'Compost', path: 'Beds/Compost.md' } },
+        screen: { kind: 'plex', notePath: 'Beds/Compost.md' },
       },
       () => undefined,
     )

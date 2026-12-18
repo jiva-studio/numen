@@ -275,7 +275,23 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
-  it('shows the Plex note and captures its path when sending', async () => {
+  it('uses the opening note until Plex reports its focused note', async () => {
+    const asked: Question[] = []
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+    })
+
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+
+    expect(asked[0]?.screen).toEqual({
+      kind: 'plex',
+      notePath: 'Garden.md',
+    })
+  })
+
+  it('captures the Plex note path when sending', async () => {
     const phone = createStoryPhone()
     const asked: Question[] = []
     let readIdentity = phone.identity.getIdentity
@@ -289,7 +305,6 @@ describe('the home screen', () => {
       phone,
     )
     await tap(home, '.message-field__agent')
-    expect(home.get('[data-testid="message-context"]').text()).toBe('Compost')
 
     const identity = await phone.identity.getIdentity()
     let finishIdentity: () => void = () => undefined
@@ -301,7 +316,7 @@ describe('the home screen', () => {
 
     expect(asked[0]?.screen).toEqual({
       kind: 'plex',
-      note: { path: 'Beds/Compost.md', title: 'Compost' },
+      notePath: 'Beds/Compost.md',
     })
   })
 
@@ -314,7 +329,6 @@ describe('the home screen', () => {
     })
     await tap(home, `button[aria-label="${view}"]`)
     await tap(home, '.message-field__agent')
-    expect(home.find('[data-testid="message-context"]').exists()).toBe(false)
     await tap(home, '.message-field__agent')
     expect(asked[0]).toBeDefined()
     expect(asked[0]?.screen).toBeUndefined()

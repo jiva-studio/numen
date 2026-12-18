@@ -128,7 +128,7 @@ export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
               toolContext: {
                 [SCREEN_CONTEXT]: JSON.stringify({
                   kind: question.screen.kind,
-                  notePath: question.screen.note.path,
+                  notePath: question.screen.notePath,
                 }),
               },
             }

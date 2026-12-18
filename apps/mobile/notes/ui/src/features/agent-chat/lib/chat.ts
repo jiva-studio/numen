@@ -44,7 +44,7 @@ export interface AgentModel {
 /** The visible screen state captured when a message is sent. */
 export interface AgentScreenContext {
   readonly kind: 'plex'
-  readonly note: { readonly path: string; readonly title: string }
+  readonly notePath: string
 }
 
 /** A message put to the agent: its text, the chat and the vault it belongs to, and the model chosen, if any. */
