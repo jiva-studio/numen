@@ -28,14 +28,41 @@ const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE
 interface Step {
   readonly line: string
   readonly path: string
-  readonly isChange: boolean
+}
+
+/** The reply so far: its text, the step running now, and the changes the agent started and those it completed. */
+interface TaskState {
+  text: string
+  step: string
+  done: Step | null
+  readonly started: Map<string, Step>
 }
 
 const readStep = (call: acp.ToolCall): Step => ({
   line: [call.title.replaceAll('_', ' '), call.content[0] ?? ''].filter(Boolean).join(' '),
   path: call.locations[0]?.path ?? '',
-  isChange: CHANGES.includes(call.kind),
 })
+
+// A change counts as done only once its call completed: a call that failed changed nothing.
+function readFrame(frame: acp.TaskFrame, state: TaskState): void {
+  const { update } = frame
+  if (update.case === 'agentMessageChunk') {
+    state.text += update.value.text
+    state.step = ''
+  } else if (update.case === 'toolCall') {
+    const step = readStep(update.value)
+    state.step = step.line
+    if (CHANGES.includes(update.value.kind)) state.started.set(update.value.toolCallId, step)
+  } else if (update.case === 'toolCallUpdate') {
+    const step = state.started.get(update.value.toolCallId)
+    if (step && update.value.status === acp.ToolCallStatus.COMPLETED) state.done = step
+    if (
+      update.value.status === acp.ToolCallStatus.COMPLETED ||
+      update.value.status === acp.ToolCallStatus.FAILED
+    )
+      state.started.delete(update.value.toolCallId)
+  }
+}
 
 function getFailureLine(failure: ConnectionCallFailure): string {
   if (failure.error === 'noConnection') return WORDS.noConnection
@@ -71,41 +98,29 @@ async function runTask(
         : {}),
     },
   )
-  let text = ''
-  let step = ''
-  let done: Step | null = null
+  const state: TaskState = { text: '', step: '', done: null, started: new Map() }
   for (;;) {
     const next = await frames.next()
+    const { text, done } = state
     if (next.done === true) {
       show({ step: '', text, isRunning: false })
       if (!next.value.ok) return asFailure(getFailureLine(next.value.error))
       return asValue(done ? { text, action: done.line, path: done.path } : { text })
     }
-    const { update } = fromBinary(acp.TaskFrameSchema, next.value)
-    if (update.case === 'agentMessageChunk') {
-      text += update.value.text
-      step = ''
-    } else if (update.case === 'toolCall') {
-      const called = readStep(update.value)
-      step = called.line
-      if (called.isChange) done = called
-    }
-    show({ step, text, isRunning: true })
+    readFrame(fromBinary(acp.TaskFrameSchema, next.value), state)
+    show({ step: state.step, text: state.text, isRunning: true })
   }
 }
 
-/** The agent over the connection calls of the core; vaultId names the vault its tools work. */
-export function createAgentApi(
-  rpc: MobileClients['connectionCalls'],
-  vaultId: () => string,
-): Agent {
+/** The agent over the connection calls of the core. */
+export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
   const client = createConnectionCallClient(rpc)
   return {
     ask: async (question, show) => {
       const request = create(acp.TaskRequestSchema, {
         prompt: question.text,
         conversation: question.chatId,
-        vaultId: vaultId(),
+        vaultId: question.vaultId,
       })
       try {
         return await runTask(client, request, question.model, show)

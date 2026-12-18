@@ -74,6 +74,7 @@ const newNote = useNewNote({
 })
 const agentTalk = useAgentTalk({
   agent: props.agent,
+  vaultId: props.vault.id,
   chats: props.chats,
   identity: props.identity,
   pages,

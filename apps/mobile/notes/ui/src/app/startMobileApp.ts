@@ -110,7 +110,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity: createIdentityApi(clients.identity),
-    agent: createAgentApi(clients.connectionCalls, () => openVault.value.id),
+    agent: createAgentApi(clients.connectionCalls),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     vaults,
     openVault,

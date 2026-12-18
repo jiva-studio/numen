@@ -55,7 +55,7 @@ function onChooseModel(): void {
         :files="files"
         @open="onOpen"
       />
-      <p v-if="live?.isRunning" class="chat-page__step" aria-busy="true">
+      <p v-if="live?.isRunning" class="chat-page__step">
         <Spinner />
         <span>{{ live.step }}</span>
       </p>

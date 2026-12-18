@@ -51,7 +51,8 @@ function onClose(): void {
 }
 
 function getOpenLabel(): string {
-  return [props.openLabel, props.step || props.text].filter(Boolean).join(': ')
+  const shown = [props.isRunning ? props.step : '', props.text].filter(Boolean).join(' — ')
+  return [props.openLabel, shown].filter(Boolean).join(': ')
 }
 </script>
 
@@ -59,7 +60,6 @@ function getOpenLabel(): string {
   <div
     class="numen answer-card card-numen rise-numen"
     role="status"
-    :aria-busy="isRunning"
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"
   >

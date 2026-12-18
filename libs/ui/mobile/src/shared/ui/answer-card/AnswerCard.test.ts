@@ -31,20 +31,21 @@ describe('an answer card', () => {
     )
   })
 
-  it('shows the step the agent runs and the text so far while it works, and is busy', () => {
+  it('shows the step the agent runs and the text so far while it works, and names both', () => {
     const card = mountCard({ text: 'Peas go', step: 'note write Seeds', isRunning: true })
     expect(card.get('.answer-card__step').text()).toBe('note write Seeds')
     expect(card.get('.answer-card__reply').text()).toBe('Peas go')
-    expect(card.attributes('aria-busy')).toBe('true')
     expect(card.get('.answer-card__open').attributes('aria-label')).toBe(
-      'Open the chat: note write Seeds',
+      'Open the chat: note write Seeds — Peas go',
     )
   })
 
   it('shows no step once the agent is done', () => {
     const card = mountCard({ step: 'note write Seeds' })
     expect(card.find('.answer-card__step').exists()).toBe(false)
-    expect(card.attributes('aria-busy')).toBe('false')
+    expect(card.get('.answer-card__open').attributes('aria-label')).toBe(
+      'Open the chat: Added a row to Seeds',
+    )
   })
 
   it('goes away on Close and does not open', async () => {

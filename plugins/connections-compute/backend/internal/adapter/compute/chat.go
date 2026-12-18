@@ -80,7 +80,7 @@ func (s *Server) Chat(
 	}
 	defer closeBody(response.Body)
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return nil, readStatus(response)
+		return nil, awaitRead(requestCtx, silenceLimit, func() error { return readStatus(response) }, errors.Join(session.ErrUnreachable, errSilent))
 	}
 	finish, err := readChatStream(requestCtx, bufio.NewReader(response.Body), silenceLimit, send)
 	if err != nil {

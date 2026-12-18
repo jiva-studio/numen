@@ -13,11 +13,22 @@ import {
 /** The card above the bar: the chat it belongs to, the step the agent runs, its text, and whether it still works. */
 interface Card extends LiveTurn {
   readonly chatId: string
+  readonly run: number
 }
 
-/** The reply the agent is giving now, and the chat it goes to. */
+/** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
+interface ChatsOptions {
+  readonly initial: readonly Chat[]
+  readonly ask: Ask
+  readonly now: string
+  readonly vaultId: string
+  readonly getModel: () => Promise<AgentModel | null>
+}
+
+/** The reply the agent is giving now, the chat it goes to, and the run it is of. */
 interface Live {
   readonly chatId: string
+  readonly run: number
   readonly turn: LiveTurn
 }
 
@@ -25,19 +36,16 @@ interface Live {
  * The chats with the agent. A message sent in a chat adds to it; one sent elsewhere adds to the chat last spoken
  * in, or starts one, and its reply is shown in a card above the bar as it grows, until the card is opened or
  * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
- * reply to gets the line that says why. `getModel` gives the model each message is put to.
+ * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
+ * chat has, so the agent never resumes another conversation under it.
  */
-export function useChats(
-  initial: readonly Chat[],
-  ask: Ask,
-  now: string,
-  getModel: () => Promise<AgentModel | null>,
-) {
-  const chats = ref<readonly Chat[]>(initial)
+export function useChats(options: ChatsOptions) {
+  const { ask, now, getModel } = options
+  const chats = ref<readonly Chat[]>(options.initial)
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<Card | null>(null)
   let current: string | null = null
-  let started = 0
+  let runs = 0
 
   const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
     const exists = chats.value.some((chat) => chat.id === chatId)
@@ -48,34 +56,38 @@ export function useChats(
       : [{ id: chatId, title: getChatTitle(text), when: now, turns }, ...chats.value]
   }
 
-  const isShownOn = (chatId: string): boolean =>
-    shown.value !== null && shown.value.chatId === chatId
+  const isShownOn = (run: number): boolean => shown.value !== null && shown.value.run === run
 
-  const showTurn = (chatId: string, isOnCard: boolean, turn: LiveTurn): void => {
-    live.value = { chatId, turn }
-    if (isOnCard && isShownOn(chatId)) shown.value = { chatId, ...turn }
+  const showTurn = (chatId: string, run: number, turn: LiveTurn): void => {
+    if (live.value?.run === run) live.value = { chatId, run, turn }
+    if (isShownOn(run)) shown.value = { chatId, run, ...turn }
   }
 
-  const settle = (chatId: string, isOnCard: boolean, reply: Reply): void => {
-    if (live.value !== null && live.value.chatId === chatId) live.value = null
-    if (isOnCard && isShownOn(chatId))
-      shown.value = { chatId, step: '', text: reply.text || (reply.action ?? ''), isRunning: false }
+  const settle = (chatId: string, run: number, reply: Reply): void => {
+    if (live.value?.run === run) live.value = null
+    if (isShownOn(run))
+      shown.value = {
+        chatId,
+        run,
+        step: '',
+        text: reply.text || (reply.action ?? ''),
+        isRunning: false,
+      }
   }
 
   const sendTo = async (text: string, inChat: string | null): Promise<void> => {
-    const chatId = inChat ?? current ?? `started-${(started += 1)}`
-    const isOnCard = inChat === null
+    const chatId = inChat ?? current ?? crypto.randomUUID()
+    const run = (runs += 1)
     current = chatId
     addTurns(chatId, text, [{ isMine: true, text }])
     const waiting: LiveTurn = { step: '', text: '', isRunning: true }
-    live.value = { chatId, turn: waiting }
-    shown.value = isOnCard ? { chatId, ...waiting } : null
-    const answered = await ask({ text, chatId, model: await getModel() }, (turn) =>
-      showTurn(chatId, isOnCard, turn),
-    )
+    live.value = { chatId, run, turn: waiting }
+    shown.value = inChat === null ? { chatId, run, ...waiting } : null
+    const question = { text, chatId, vaultId: options.vaultId, model: await getModel() }
+    const answered = await ask(question, (turn) => showTurn(chatId, run, turn))
     const reply = answered.ok ? answered.value : { text: answered.error }
     addTurns(chatId, text, [{ ...reply, isMine: false }])
-    settle(chatId, isOnCard, reply)
+    settle(chatId, run, reply)
   }
 
   return {

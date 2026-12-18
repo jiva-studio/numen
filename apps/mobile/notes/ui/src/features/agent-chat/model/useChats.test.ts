@@ -17,6 +17,12 @@ const HERON: AgentModel = { connectionId: 'numen-agent', value: 'example/heron',
 
 const noModel = () => Promise.resolve(null)
 
+const startChats = (
+  initial: readonly Chat[],
+  ask: Ask,
+  getModel: () => Promise<AgentModel | null> = noModel,
+) => useChats({ initial, ask, now: 'Now', vaultId: 'garden', getModel })
+
 function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[] = []) {
   const questions: Question[] = []
   let finish: () => void = () => undefined
@@ -33,7 +39,7 @@ function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[]
 describe('useChats', () => {
   it('starts a chat for a message sent from the views and shows the reply in the card', async () => {
     const agent = createAgent(asValue({ text: '', action: 'note write Seeds', path: 'Seeds.md' }))
-    const talk = useChats([CHAT], agent.ask, 'Now', noModel)
+    const talk = startChats([CHAT], agent.ask)
     talk.send('Add peas to the list', null)
     await flushPromises()
     expect(talk.chats.value[0]).toMatchObject({ title: 'Add peas to the list', when: 'Now' })
@@ -50,7 +56,7 @@ describe('useChats', () => {
       { step: '', text: 'Peas go', isRunning: true },
     ])
     agent.hold()
-    const talk = useChats([], agent.ask, 'Now', noModel)
+    const talk = startChats([], agent.ask)
     talk.send('When do peas go out?', null)
     await flushPromises()
     expect(talk.card.value).toMatchObject({ step: '', text: 'Peas go', isRunning: true })
@@ -64,7 +70,7 @@ describe('useChats', () => {
       { step: 'search Beds', text: '', isRunning: true },
     ])
     agent.hold()
-    const talk = useChats([], agent.ask, 'Now', noModel)
+    const talk = startChats([], agent.ask)
     talk.send('When do peas go out?', null)
     await flushPromises()
     talk.dismiss()
@@ -77,7 +83,7 @@ describe('useChats', () => {
   })
 
   it('adds a message sent in a chat to it, with no card above the bar', async () => {
-    const talk = useChats([CHAT], createAgent(asValue({ text: 'Peas' })).ask, 'Now', noModel)
+    const talk = startChats([CHAT], createAgent(asValue({ text: 'Peas' })).ask)
     talk.send('And in April?', 'march')
     await flushPromises()
     expect(talk.chats.value).toHaveLength(1)
@@ -91,21 +97,44 @@ describe('useChats', () => {
 
   it('puts the message to the agent in the chat last spoken in, with the model given', async () => {
     const agent = createAgent(asValue({ text: 'Peas' }))
-    const talk = useChats([CHAT], agent.ask, 'Now', () => Promise.resolve(HERON))
+    const talk = startChats([CHAT], agent.ask, () => Promise.resolve(HERON))
     talk.remember('march')
     talk.send('And beans?', null)
     await flushPromises()
     expect(talk.chats.value).toHaveLength(1)
-    expect(agent.questions).toStrictEqual([{ text: 'And beans?', chatId: 'march', model: HERON }])
+    expect(agent.questions).toStrictEqual([
+      { text: 'And beans?', chatId: 'march', vaultId: 'garden', model: HERON },
+    ])
+  })
+
+  it('keeps the progress of the latest message when an earlier one ends after it started', async () => {
+    const ends: (() => void)[] = []
+    const ask: Ask = async (question, show) => {
+      await new Promise<void>((resolve) => ends.push(resolve))
+      show({ step: 'late', text: '', isRunning: true })
+      return asValue({ text: question.text })
+    }
+    const talk = startChats([CHAT], ask)
+    talk.send('First', 'march')
+    await flushPromises()
+    talk.send('Second', 'march')
+    await flushPromises()
+    ends[0]?.()
+    await flushPromises()
+    expect(talk.live.value?.turn).toStrictEqual({ step: '', text: '', isRunning: true })
+  })
+
+  it('starts each new chat under an id no other chat has', async () => {
+    const agent = createAgent(asValue({ text: 'Peas' }))
+    startChats([], agent.ask).send('Add peas', null)
+    startChats([], agent.ask).send('Add beans', null)
+    await flushPromises()
+    const [first, second] = agent.questions
+    expect(first?.chatId).not.toBe(second?.chatId)
   })
 
   it('says in the card and in the chat why the agent gave no reply', async () => {
-    const talk = useChats(
-      [],
-      createAgent(asFailure('No connection answers the agent')).ask,
-      'Now',
-      noModel,
-    )
+    const talk = startChats([], createAgent(asFailure('No connection answers the agent')).ask)
     talk.send('Add peas', null)
     await flushPromises()
     expect(talk.chats.value[0]?.turns).toStrictEqual([

@@ -41,10 +41,11 @@ export interface AgentModel {
   readonly title: string
 }
 
-/** A message put to the agent: its text, the chat it belongs to, and the model chosen, if any. */
+/** A message put to the agent: its text, the chat and the vault it belongs to, and the model chosen, if any. */
 interface Question {
   readonly text: string
   readonly chatId: string
+  readonly vaultId: string
   readonly model: AgentModel | null
 }
 

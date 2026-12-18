@@ -81,14 +81,17 @@ function createAgentCore(frames: readonly object[]) {
   })
   return {
     calls,
-    agent: createAgentApi(createMobileClients(transport).connectionCalls, () => 'garden'),
+    agent: createAgentApi(createMobileClients(transport).connectionCalls),
   }
 }
 
 describe('the agent of the core', () => {
   it('runs the task of the shell for the chat and the vault, with the model chosen', async () => {
     const core = createAgentCore([DONE])
-    await core.agent.ask({ text: 'Add peas', chatId: 'march', model: HERON }, () => undefined)
+    await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
 
     const [call] = core.calls
     expect(call).toMatchObject({
@@ -107,18 +110,24 @@ describe('the agent of the core', () => {
     const core = createAgentCore([
       toFrame({ case: 'toolCall', value: READ }),
       toFrame({ case: 'toolCall', value: WRITE }),
+      toFrame({
+        case: 'toolCallUpdate',
+        value: { toolCallId: 'one', status: acp.ToolCallStatus.COMPLETED },
+      }),
       toFrame({ case: 'agentMessageChunk', value: { text: 'Added ' } }),
       toFrame({ case: 'agentMessageChunk', value: { text: 'peas' } }),
       DONE,
     ])
     const shown: LiveTurn[] = []
 
-    const reply = await core.agent.ask({ text: 'Add peas', chatId: 'march', model: null }, (live) =>
-      shown.push(live),
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      (live) => shown.push(live),
     )
 
     expect(shown).toStrictEqual([
       { step: 'note read', text: '', isRunning: true },
+      { step: 'note write Seeds 2027', text: '', isRunning: true },
       { step: 'note write Seeds 2027', text: '', isRunning: true },
       { step: '', text: 'Added ', isRunning: true },
       { step: '', text: 'Added peas', isRunning: true },
@@ -128,6 +137,23 @@ describe('the agent of the core', () => {
       ok: true,
       value: { text: 'Added peas', action: 'note write Seeds 2027', path: 'Plans/Seeds 2027.md' },
     })
+  })
+
+  it('answers with no change when the call that would change a note failed', async () => {
+    const core = createAgentCore([
+      toFrame({ case: 'toolCall', value: WRITE }),
+      toFrame({
+        case: 'toolCallUpdate',
+        value: { toolCallId: 'one', status: acp.ToolCallStatus.FAILED },
+      }),
+      toFrame({ case: 'agentMessageChunk', value: { text: 'Could not write' } }),
+      DONE,
+    ])
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
+      () => undefined,
+    )
+    expect(reply).toStrictEqual({ ok: true, value: { text: 'Could not write' } })
   })
 
   it('says that no connection answers the agent', async () => {
@@ -140,7 +166,7 @@ describe('the agent of the core', () => {
       },
     ])
     const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', model: null },
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: false, error: 'No connection answers the agent' })
@@ -161,7 +187,7 @@ describe('the agent of the core', () => {
       },
     ])
     const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', model: null },
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: false, error: 'The limit of Numen Compute is reached' })

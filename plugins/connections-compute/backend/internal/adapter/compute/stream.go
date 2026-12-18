@@ -128,7 +128,7 @@ func readChatStream(ctx context.Context, reader *bufio.Reader, wait time.Duratio
 		return nil, err
 	}
 	if isWhole {
-		return readWholeReply(reader, state)
+		return awaitWholeReply(ctx, reader, state, wait)
 	}
 	lines := readLines(ctx, reader)
 	var data bytes.Buffer
@@ -158,6 +158,36 @@ func awaitLine(ctx context.Context, lines <-chan streamLine, wait time.Duration)
 	}
 }
 
+// awaitWholeReply bounds the read of a reply sent whole by the silence a stream may keep: the body has no deadline of
+// its own once its header arrived.
+func awaitWholeReply(ctx context.Context, reader *bufio.Reader, state *chatReader, wait time.Duration) (*llm.ChatFinish, error) {
+	type whole struct {
+		finish *llm.ChatFinish
+		err    error
+	}
+	read := func() whole {
+		finish, err := readWholeReply(reader, state)
+		return whole{finish: finish, err: err}
+	}
+	one := awaitRead(ctx, wait, read, whole{finish: nil, err: errSilent})
+	return one.finish, one.err
+}
+
+// awaitRead returns what read returns, or silent once wait passes first, or the end of ctx. The caller ends the
+// request when it returns, which ends a read still running.
+func awaitRead[T any](ctx context.Context, wait time.Duration, read func() T, silent T) T {
+	done := make(chan T, 1)
+	go func() { done <- read() }()
+	waiting, stop := context.WithTimeout(ctx, wait)
+	defer stop()
+	select {
+	case one := <-done:
+		return one
+	case <-waiting.Done():
+		return silent
+	}
+}
+
 func awaitFirstByte(ctx context.Context, reader *bufio.Reader, wait time.Duration) (bool, error) {
 	peeked := make(chan bool, 1)
 	go func() { peeked <- isWholeReply(reader) }()
@@ -177,6 +207,9 @@ func awaitFirstByte(ctx context.Context, reader *bufio.Reader, wait time.Duratio
 func (r *chatReader) takeLine(data *bytes.Buffer, one streamLine) error {
 	line := bytes.TrimRight(one.raw, "\r\n")
 	if field, ok := bytes.CutPrefix(line, []byte("data:")); ok {
+		if data.Len()+len(field) > maxResponseBytes {
+			return &streamError{err: errInvalidStream}
+		}
 		if data.Len() > 0 {
 			data.WriteByte('\n')
 		}
@@ -294,6 +327,9 @@ func (r *chatReader) merge(pieces []streamPiece) error {
 		if call.GetName() == "" {
 			call.Name = piece.Function.Name
 		}
+		if r.countArguments()+len(piece.Function.Arguments) > maxResponseBytes {
+			return &streamError{err: errInvalidStream}
+		}
 		call.ArgumentsJson += piece.Function.Arguments
 	}
 	return nil
@@ -329,4 +365,12 @@ type streamedMessage struct {
 		ID       string           `json:"id"`
 		Function chatToolFunction `json:"function"`
 	} `json:"tool_calls"`
+}
+
+func (r *chatReader) countArguments() int {
+	count := 0
+	for _, call := range r.calls {
+		count += len(call.GetArgumentsJson())
+	}
+	return count
 }

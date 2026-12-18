@@ -9,6 +9,7 @@ import type { usePage } from './usePage'
 interface AgentTalkOptions {
   readonly agent: Agent
   readonly chats: readonly Chat[]
+  readonly vaultId: string
   readonly identity: IdentityApi
   readonly pages: ReturnType<typeof usePage>
   readonly message: Ref<string>
@@ -24,7 +25,13 @@ interface AgentTalkOptions {
 export function useAgentTalk(options: AgentTalkOptions) {
   const { pages } = options
   const models = useAgentModels(options.agent.listModels)
-  const talk = useChats(options.chats, options.agent.ask, CHAT_WORDS.now, models.getModel)
+  const talk = useChats({
+    initial: options.chats,
+    ask: options.agent.ask,
+    now: CHAT_WORDS.now,
+    vaultId: options.vaultId,
+    getModel: models.getModel,
+  })
   const isChoosing = ref(false)
 
   watch(models.problem, (text) => {
@@ -32,13 +39,14 @@ export function useAgentTalk(options: AgentTalkOptions) {
   })
 
   async function sendTo(text: string): Promise<void> {
+    const inChat = getPageChatId(pages.page.value)
     const identity = await options.identity.getIdentity()
     if (identity.ok && identity.value === undefined) {
       options.message.value = text
       pages.open({ kind: 'sync' })
       return
     }
-    talk.send(text, getPageChatId(pages.page.value))
+    talk.send(text, inChat)
   }
 
   return {

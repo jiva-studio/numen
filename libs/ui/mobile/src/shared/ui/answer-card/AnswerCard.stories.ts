@@ -50,7 +50,6 @@ export const Working: Story = {
   args: { text: '', step: 'note write Plans/Seeds 2027.md', isRunning: true },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    await expect(card).toHaveAttribute('aria-busy', 'true')
     await expect(card).toHaveTextContent('note write Plans/Seeds 2027.md')
   },
 }
