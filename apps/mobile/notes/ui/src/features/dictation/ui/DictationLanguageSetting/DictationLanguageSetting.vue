@@ -53,6 +53,8 @@ function onChange(event: Event): void {
 }
 
 .dictation-language__row select {
+  min-inline-size: 0;
+  max-inline-size: 60%;
   min-block-size: 2.75rem;
   border: 0;
   background: var(--numen-field-bg);
