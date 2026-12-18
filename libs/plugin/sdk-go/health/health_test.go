@@ -1,7 +1,6 @@
 package health_test
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -13,19 +12,12 @@ func TestAReportedItemReachesTheHostAndAClearRemovesIt(t *testing.T) {
 	if health.Warning != 1 || health.Error != 2 {
 		t.Fatalf("severities = %d, %d, want 1, 2", health.Warning, health.Error)
 	}
-	t.Setenv(hostcall.HostPortEnv, "")
-	if _, err := health.NewClientFromEnv(); !errors.Is(err, hostcall.ErrNoHost) {
-		t.Fatalf("NewClientFromEnv without host = %v, want ErrNoHost", err)
-	}
-
 	host := healthtest.NewHost(t)
-	for name, value := range host.BuildVars("token-of-the-plugin") {
-		t.Setenv(name, value)
-	}
-	client, err := health.NewClientFromEnv()
+	endpoint, err := hostcall.ReadVars(host.BuildVars("token-of-the-plugin"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	client := health.NewClient(endpoint)
 
 	err = client.Report(t.Context(), health.Item{
 		Key: "connection", Severity: health.Error, Text: "Choose a connection", Detail: "No row is set.", Action: health.OpenSettings("source"),

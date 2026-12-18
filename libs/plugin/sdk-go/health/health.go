@@ -89,16 +89,6 @@ func newClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *C
 	return &Client{rpc: numenv1connect.NewPluginHealthServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...)}
 }
 
-// NewClientFromEnv returns the client of the host the process was started for. It returns
-// hostcall.ErrNoHost where the environment names none.
-func NewClientFromEnv() (*Client, error) {
-	endpoint, err := hostcall.ReadEnv()
-	if err != nil {
-		return nil, err
-	}
-	return NewClient(endpoint), nil
-}
-
 // Report puts the item in the host's list, or replaces the one under its key. An item the host refuses
 // answers connect.CodeInvalidArgument.
 func (c *Client) Report(ctx context.Context, item Item) error {
