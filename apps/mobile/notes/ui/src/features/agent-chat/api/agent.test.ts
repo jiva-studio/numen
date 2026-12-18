@@ -2,7 +2,7 @@
  * The agent asked through the real connection call client of a ConnectionCallService held in memory, which answers
  * the operation acp.task of the shell with the frames of a made-up agent.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
@@ -50,13 +50,19 @@ const READ = create(acp.ToolCallSchema, {
   kind: acp.ToolKind.READ,
 })
 
-function createAgentCore(frames: readonly object[]) {
+function createAgentCore(
+  frames: readonly object[],
+  onFrame: (index: number) => void = () => undefined,
+) {
   const calls: CallRequest[] = []
   const transport = createCoreTransport({
     connectionCalls: {
       call: async function* (request) {
         calls.push(request)
-        for (const frame of frames) yield frame
+        for (const [index, frame] of frames.entries()) {
+          onFrame(index)
+          yield frame
+        }
       },
       listRows: () => ({
         rows: [
@@ -165,6 +171,55 @@ describe('the agent of the core', () => {
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: true, value: { text: 'Could not write' } })
+    expect(performance.getEntriesByName('numen.agent.request-first-write')).toEqual([])
+    expect(performance.getEntriesByName('numen.agent.post-tool-first-text')).toEqual([])
+  })
+
+  it('measures the first tool, successful write and later text from separate events', async () => {
+    const change = (toolCallId: string) =>
+      toFrame({
+        case: 'toolCallUpdate',
+        value: { toolCallId, status: acp.ToolCallStatus.COMPLETED },
+      })
+    const text = (body: string) => toFrame({ case: 'agentMessageChunk', value: { text: body } })
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(100)
+    const times = [110, 112, 129, 131, 132, 133, 137, 145, 146, 150]
+    const core = createAgentCore(
+      [
+        toFrame({ case: 'toolCall', value: READ }),
+        change('two'),
+        toFrame({ case: 'toolCall', value: WRITE }),
+        change('one'),
+        text(' '),
+        toFrame({ case: 'toolCall', value: READ }),
+        change('two'),
+        text('Added'),
+        text(' peas'),
+        DONE,
+      ],
+      (index) => clock.mockReturnValue(times[index] ?? 150),
+    )
+
+    try {
+      await core.agent.ask(
+        { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
+        () => undefined,
+      )
+      const measures = [
+        ['request-first-tool', 100, 10],
+        ['request-first-write', 100, 31],
+        ['first-write-duration', 129, 2],
+        ['post-tool-first-text', 137, 8],
+      ] as const
+      for (const [phase, startTime, duration] of measures) {
+        const name = `numen.agent.${phase}`
+        expect(performance.getEntriesByName(name)).toMatchObject([
+          { name, startTime, duration, detail: null },
+        ])
+      }
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('says that no connection answers the agent', async () => {
