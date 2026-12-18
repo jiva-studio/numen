@@ -10,7 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	audiousecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/audio"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 )
@@ -57,8 +60,16 @@ func newLifecycleCall(t *testing.T, plugin *answeringPlugin, failure error) life
 	return lifecycleCall{handler: handler, service: lifecycleService, token: "plugin-token"}
 }
 
+func newAudioInput() *audioinput.Input {
+	sessions := audiosession.New()
+	return audioinput.NewInput(
+		audiousecase.NewOpenAudio(sessions), audiousecase.NewWriteAudio(sessions),
+		audiousecase.NewCloseAudio(sessions), audiousecase.NewCloseAllAudio(sessions),
+	)
+}
+
 func newRunningWith(calls ...lifecycleCall) *Core {
-	return &Core{running: &runningCore{lifecycles: calls}}
+	return &Core{running: &runningCore{lifecycles: calls, audio: newAudioInput()}}
 }
 
 func TestSuspendAndResumeOfACoreThatIsNotRunningDoNothing(t *testing.T) {

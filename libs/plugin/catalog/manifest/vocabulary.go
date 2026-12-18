@@ -84,6 +84,9 @@ const PermissionIdentityLink = "identity:link"
 // PermissionDependencyFetch allows asking the host to download a file from an https address the plugin names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It does not restrict network requests of the plugin itself.
 const PermissionDependencyFetch = "dependency:fetch"
 
+// PermissionAudioRead allows reading the sound of an audio session of the core that a call routed to the plugin names, while a window writes it. No other plugin reads that session.
+const PermissionAudioRead = "audio:read"
+
 // ListPluginPermissions returns every permission a manifest may declare, in its canonical spelling, besides the
 // permissions connections:use:<operation>.
 func ListPluginPermissions() []string {
@@ -100,6 +103,7 @@ func ListPluginPermissions() []string {
 		PermissionIdentity,
 		PermissionIdentityLink,
 		PermissionDependencyFetch,
+		PermissionAudioRead,
 	}
 }
 

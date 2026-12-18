@@ -47,6 +47,7 @@ type callRequest struct {
 	operation      string
 	priority       modelcall.Priority
 	preferred      *modelcall.PreferredRow
+	audioSourceID  string
 }
 
 func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) ([]byte, error) {
@@ -103,34 +104,54 @@ func putPreferredFirst(rows []connection.Row, preferred *modelcall.PreferredRow)
 	return append([]connection.Row{first}, slices.Delete(slices.Clone(rows), index, index+1)...)
 }
 
-// callServices is what a row call takes from Calls: a slot of its connection, the provider and the secrets.
+// callServices is what a row call takes from Calls: a slot of its connection, the provider, the secrets and the
+// route of the audio session it names.
 type callServices interface {
 	acquire(ctx context.Context, connectionID string, capacity int, priority modelcall.Priority) (func(), error)
 	providers() connectionport.ProviderSource
 	readConnectionSecrets(ctx context.Context, resolved connection.Resolution) (map[string]string, error)
+	routeAudio(id, pluginID string) error
+	dropAudio(id string)
 }
 
-func (c *Calls) acquire(ctx context.Context, connectionID string, capacity int, priority modelcall.Priority) (func(), error) {
-	return c.queues.acquire(ctx, connectionID, capacity, priority)
+// rowServices serves the row calls: the queues of the connections, the providers, the secrets and the audio routes.
+type rowServices struct {
+	queues      *queues
+	source      connectionport.ProviderSource
+	readSecrets connectionport.ReadConnectionSecrets
+	audio       AudioRoutes
 }
 
-func (c *Calls) providers() connectionport.ProviderSource {
-	return c.source
+func (s *rowServices) acquire(ctx context.Context, connectionID string, capacity int, priority modelcall.Priority) (func(), error) {
+	return s.queues.acquire(ctx, connectionID, capacity, priority)
 }
 
-func (c *Calls) readConnectionSecrets(ctx context.Context, resolved connection.Resolution) (map[string]string, error) {
-	return c.readSecrets(ctx, resolved)
+func (s *rowServices) providers() connectionport.ProviderSource {
+	return s.source
+}
+
+func (s *rowServices) readConnectionSecrets(ctx context.Context, resolved connection.Resolution) (map[string]string, error) {
+	return s.readSecrets(ctx, resolved)
+}
+
+func (s *rowServices) routeAudio(id, pluginID string) error {
+	return s.audio.Route(id, pluginID)
+}
+
+func (s *rowServices) dropAudio(id string) {
+	s.audio.Drop(id)
 }
 
 // rowCall is one row being called: the connection as resolved, the secrets once they are read, and the
-// operation to carry out.
+// operation to carry out. audioSourceID is the audio session the operation reads, empty for none.
 type rowCall struct {
-	calls    callServices
-	resolved connection.Resolution
-	row      connection.Row
-	do       providerCall
-	priority modelcall.Priority
-	secrets  map[string]string
+	calls         callServices
+	resolved      connection.Resolution
+	row           connection.Row
+	do            providerCall
+	priority      modelcall.Priority
+	secrets       map[string]string
+	audioSourceID string
 }
 
 func tryRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, do providerCall) rowOutcome {
@@ -150,7 +171,7 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 		return rowOutcome{failure: skip}, false
 	}
 	ctx = plugin.WithPurpose(ctx, c.describeOperation(ask.operation)+" with "+resolved.Name)
-	call := &rowCall{calls: c, resolved: resolved, row: row, do: do, priority: ask.priority}
+	call := &rowCall{calls: c.services, resolved: resolved, row: row, do: do, priority: ask.priority, audioSourceID: ask.audioSourceID}
 	for tries := 1; ; tries++ {
 		value, err := call.callOnce(ctx)
 		if err == nil {
@@ -250,6 +271,12 @@ func isRetried(reason connection.FailureReason) bool {
 
 func (r *rowCall) callOnce(ctx context.Context) ([]byte, error) {
 	var none []byte
+	if r.audioSourceID != "" {
+		// A session that is not open is a request the next row cannot serve either.
+		if err := r.calls.routeAudio(r.audioSourceID, r.resolved.PluginID); err != nil {
+			return none, &connection.StopError{Reason: connection.FailureReasonInvalidRequest}
+		}
+	}
 	freeSlot, err := r.calls.acquire(ctx, r.resolved.ID, r.resolved.ParallelRequests, r.priority)
 	if err != nil {
 		return none, err

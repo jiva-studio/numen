@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/audio/audiotest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
@@ -23,6 +24,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/hostsettings"
 )
 
@@ -45,6 +47,7 @@ type world struct {
 	settings *hostsettings.Store
 	health   *healthtest.Host
 	now      time.Time
+	audio    *audiotest.Host
 }
 
 func isSignedForCompute(deviceSignKey, message, signature []byte) bool {
@@ -74,10 +77,12 @@ func newWorld(t *testing.T, tokens ...string) world {
 	}
 	reportFault := func(what string, err error) { t.Errorf("%s: %v", what, err) }
 	host := machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault}
+	audioHost := audiotest.NewHost(t)
+	host.audio = hostaudio.New(audioHost.NewClient(t))
 	built := build(host, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
 	return world{
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
-		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now,
+		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,
 	}
 }
 

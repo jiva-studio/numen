@@ -131,7 +131,7 @@ func TestPluginOpenVaultWithUnsavedChangesPromptsTheUser(t *testing.T) {
 	respondAsUser := sync.OnceFunc(func() { close(userResponded) })
 	t.Cleanup(respondAsUser)
 	page := f.startPromptingPage(t, stream, userResponded)
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 
 	requireUnsavedChanges(t, callOpenVault(t.Context(), list, f.second.ID), "the plugin's open while a page holds unsaved changes")
 	if got := f.installation.GetCurrentVault(); got.ID != f.first.ID {
@@ -176,7 +176,7 @@ func TestPluginOpenVaultWithoutUnsavedChangesShowsVaultFirst(t *testing.T) {
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	f.respondToAllFlushes(t, stream)
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 
 	select {
 	case err := <-callOpenVault(t.Context(), list, f.second.ID):
@@ -221,7 +221,7 @@ func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 	select {
 	case err := <-callOpenVault(ctx, list, f.second.ID):
 		if !errors.Is(err, plugin.ErrUnsavedChanges) {
@@ -271,7 +271,7 @@ func TestPluginOpenVaultDuringWindowCloseIsRejected(t *testing.T) {
 		t.Fatal("the close never requested a flush from the page")
 	}
 
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 	openResult := callOpenVault(t.Context(), list, f.second.ID)
 
 	select {
@@ -304,7 +304,7 @@ func TestTwoPluginOpenVaultCallsAtOnceDoNotReturnUnsavedChanges(t *testing.T) {
 	flushRequest := make(chan struct{}, 1)
 	release := make(chan struct{})
 	f.respondToFlushes(t, stream, flushRequest, release)
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 
 	first := callOpenVault(t.Context(), list, f.second.ID)
 	select {
@@ -341,7 +341,7 @@ func TestPluginOpenVaultOfMissingFolderReturnsUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 	err := list.OpenVault(t.Context(), f.second.ID)
 
 	if !errors.Is(err, vaultdomain.ErrUnreadable) {
@@ -369,7 +369,7 @@ func watchFlushRequests(stream *connect.ServerStreamForClient[v1.WatchWindowClos
 
 func startPluginOpen(t *testing.T, f *showing, flushRequest <-chan struct{}, release chan struct{}) <-chan error {
 	t.Helper()
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 	openResult := callOpenVault(context.WithoutCancel(t.Context()), list, f.second.ID)
 	select {
 	case <-flushRequest:
@@ -492,7 +492,7 @@ func TestPluginOpenVaultDuringUserSwitchIsUnavailable(t *testing.T) {
 		close(release)
 		t.Fatal("the switch never requested a flush from the page")
 	}
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 	err := list.OpenVault(t.Context(), f.first.ID)
 	close(release)
 
@@ -575,7 +575,7 @@ func TestUserVaultSwitchesSucceedDuringRepeatedPluginOpens(t *testing.T) {
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	f.respondToAllFlushes(t, stream)
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 
 	stop := make(chan struct{})
 	var openers sync.WaitGroup
@@ -679,7 +679,7 @@ func TestAPluginCallThatEndsDuringItsOpenIsUnavailable(t *testing.T) {
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
 	flushRequest := watchFlushRequests(stream)
-	list := f.cfg.Endpoints.Endpoint.GetPluginVaultList()
+	list := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVaultList()
 
 	ctx, hangUp := context.WithCancel(t.Context())
 	openResult := callOpenVault(ctx, list, f.second.ID)

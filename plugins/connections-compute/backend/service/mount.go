@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/audio"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -20,6 +21,7 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/compute"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/stderr"
@@ -27,6 +29,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/dictate"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/embed"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/hostsettings"
@@ -66,6 +69,7 @@ func (a *App) Mount(s *server.Server) error {
 	settings := &hostsettings.Store{}
 	built := build(machine{
 		identity: accountadapter.New(account.NewClient(endpoint)),
+		audio:    hostaudio.New(audio.NewClient(endpoint)),
 		clock:    clock.System{},
 		health:   health.NewClient(endpoint),
 		report:   stderr.ReportError,
@@ -100,7 +104,8 @@ func newHTTPClient() *http.Client {
 }
 
 func newStreamHTTPClient() *http.Client {
-	// No timeout: a chat streams for as long as the model writes, and the chat bounds how long the server stays silent.
+	// No timeout: a chat streams for as long as the model writes, and the chat bounds how long the server stays silent;
+	// a dictation streams for as long as the session is written.
 	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -116,6 +121,7 @@ func newFileHTTPClient() *http.Client {
 // machine is the adapters of the host and of this machine.
 type machine struct {
 	identity ports.Identity
+	audio    ports.AudioSource
 	clock    ports.Clock
 	health   ports.Health
 	report   limitnotice.ReportFault
@@ -137,10 +143,12 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 		Servers:  settings,
 	})
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
-	chats := chat.New(chat.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, streamClient)})
+	streams := compute.New(settings.GetServer, streamClient)
+	chats := chat.New(chat.Deps{Sessions: sessions, Server: streams})
+	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report)
 	return services{
-		provider: &provider{embed: embeddings, chat: chats, limits: limits, server: settings.GetServer},
+		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
 		sessions: sessions,
 		speech:   limitedSpeech{server: compute.New(settings.GetServer, fileClient), limits: limits},
 	}

@@ -92,6 +92,9 @@ message ConnectionCallServiceCallRequest {
   // call_id is the id CancelCall names this call by, chosen by the client and unique among its calls. Empty
   // when the call cannot be cancelled.
   string call_id = 6;
+  // audio_source_id names the audio session the operation reads, empty for none. The core lets the plugin it
+  // routes the call to read the session, and no other plugin.
+  string audio_source_id = 7;
 }
 
 message ConnectionCallServiceCallResponse {

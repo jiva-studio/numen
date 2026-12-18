@@ -39,7 +39,8 @@
       { "name": "llm.embed", "title": "embed text" },
       { "name": "llm.profile", "title": "describe a model" },
       { "name": "llm.chat", "title": "chat" },
-      { "name": "llm.models", "title": "list models" }
+      { "name": "llm.models", "title": "list models" },
+      { "name": "speech.dictate", "title": "dictate speech" }
     ],
     "connectionTypes": [
       {
@@ -51,6 +52,7 @@
           "llm.profile",
           "llm.chat",
           "llm.models",
+          "speech.dictate",
           "connections.detected"
         ],
         "rowFields": [
@@ -77,7 +79,7 @@
     ]
   },
   "services": ["numen.v1.ProviderService"],
-  "permissions": ["identity", "vault:read", "vault:write"],
+  "permissions": ["identity", "vault:read", "vault:write", "audio:read"],
   "settings": [
     {
       "key": "server",

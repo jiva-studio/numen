@@ -1,6 +1,7 @@
 // Package fakecompute is a local Compute server for tests without the network: the OpenAI-compatible endpoints of
 // embeddings, chat completions and models and the pre-recorded transcription endpoint of Deepgram behind a bearer
-// session, with vectors made from the texts, replies and utterances set by the test and a limit of tokens.
+// session, with vectors made from the texts, replies and utterances set by the test and a limit of tokens, and the
+// streaming recognition of Deepgram with the texts a test sets.
 package fakecompute
 
 import (
@@ -53,19 +54,21 @@ type embedAnswer struct {
 
 // Server is a fake Compute server.
 type Server struct {
-	mux        *http.ServeMux
-	mu         sync.Mutex
-	token      string
-	model      string
-	dimensions int
-	used       int
-	limit      int
-	embedded   []EmbedRequest
-	chatModels []ChatModelInfo
-	replies    []Reply
-	chats      []ChatRequest
-	utterances []Utterance
-	listened   []ListenRequest
+	mux         *http.ServeMux
+	mu          sync.Mutex
+	token       string
+	model       string
+	dimensions  int
+	used        int
+	limit       int
+	embedded    []EmbedRequest
+	chatModels  []ChatModelInfo
+	replies     []Reply
+	chats       []ChatRequest
+	utterances  []Utterance
+	listened    []ListenRequest
+	transcripts []Transcript
+	streams     []ListenStream
 }
 
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
@@ -73,12 +76,13 @@ type Server struct {
 func New(token string) *Server {
 	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil,
 		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat"}}, replies: nil, chats: nil,
-		utterances: GetUtterances(), listened: nil,
+		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil,
 	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
 	s.mux.HandleFunc("POST "+ChatPath, s.serveChat)
 	s.mux.HandleFunc("GET "+ModelsPath, s.serveModels)
 	s.mux.HandleFunc("POST "+ListenPath, s.serveListen)
+	s.mux.HandleFunc("GET "+ListenPath, s.serveListenStream)
 	return s
 }
 

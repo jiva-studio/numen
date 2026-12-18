@@ -184,7 +184,7 @@ func TestThePluginsAreLentTheVaultsOfTheInstallation(t *testing.T) {
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	install.services.Execution, install.services.Preferences, install.services.Endpoints = execution, preferences, endpoints
 	openShell(t, install)
-	lent := endpoints.Endpoint.GetPluginVault()
+	lent := container.GetPluginEndpoint(endpoints).GetPluginVault()
 
 	recognized, listErr := lent.Switch.GetVaults()
 	linked, withErr := lent.Switch.With(target[1].ID)

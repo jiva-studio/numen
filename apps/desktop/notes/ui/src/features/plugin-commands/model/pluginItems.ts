@@ -81,7 +81,11 @@ function createPluginItems(deps: PluginItemsDeps) {
     const items = list
       ? list
           .filter((one) => one.title.toLowerCase().includes(query))
-          .map(({ id, title }) => ({ id, title }))
+          .map(({ id, title, detail }) => ({
+            id,
+            title,
+            ...(detail === undefined ? {} : { detail }),
+          }))
       : [{ id: '', title: WORDS.loadingItems, isDisabled: true }]
     return [{ id: command, title: '', items }]
   }
@@ -165,8 +169,12 @@ export function createItemLists(pluginHost: ItemHost, parts: PaletteParts) {
         if (!isSharedCommand(one.id) || one.input !== 'items' || !one.isAvailable(target, runs)) {
           return one
         }
-        const handler = findOnlyHandler(items.getRead(one.id))
-        if (!handler) return one
+        const choices = items.getRead(one.id)
+        const handler = findOnlyHandler(choices)
+        if (!handler) {
+          const title = choices?.[0]?.commandTitle
+          return title === undefined ? one : { ...one, text: title }
+        }
         const { input: _input, ...rest } = one
         return { ...rest, text: handler.title }
       })

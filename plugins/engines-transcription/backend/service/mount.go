@@ -71,7 +71,7 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 		holder.UpdateSettings(values)
 		auto.UpdateSettings(lifetime, values)
 	})
-	commands, err := newCommands(transcriber)
+	commands, err := newCommands(transcriber, holder.OpenModel)
 	if err != nil {
 		return nil, err
 	}

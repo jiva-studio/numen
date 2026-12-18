@@ -183,6 +183,7 @@ linters:
         driven-adapter:
           list-mode: lax
           files:
+            - "**/adapter/audiosession/**"
             - "**/adapter/index/**"
             - "**/adapter/settings/**"
             - "**/internal/adapter/appstate/**"
@@ -226,6 +227,7 @@ linters:
             - "**/adapter/window/**"
             - "**/adapter/mcp/**"
             - "**/adapter/cli/**"
+            - "**/adapter/audioinput/**"
             - "**/adapter/settingshook/**"
             - "**/adapter/sourcehealth/**"
             - "**/adapter/plugin/hostendpoint/**"
@@ -251,6 +253,10 @@ linters:
             - "**/internal/adapter/plugin/**"
             - "!$test"
           deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/celquery"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"

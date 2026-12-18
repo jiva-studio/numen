@@ -37,7 +37,7 @@ func transcribeNow(ctx context.Context, tr *Transcriber, vault domain.VaultID, p
 	if !isClaimed {
 		return fmt.Errorf("%s: %w", path, ErrAlreadyTranscribing)
 	}
-	return tr.runTranscription(ctx, key, claimed, path, func(ctx context.Context) ([]byte, error) {
+	return tr.runTranscription(ctx, key, claimed, path, modelSelection{}, func(ctx context.Context) ([]byte, error) {
 		return tr.files.ReadFile(ctx, claimed, path)
 	})
 }
