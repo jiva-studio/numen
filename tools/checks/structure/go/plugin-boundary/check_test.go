@@ -94,7 +94,7 @@ func TestNoModuleRequiresAPlugin(t *testing.T) {
 }
 
 // TestModuleWalk_FindsThePlantedRequirement verifies that the walk finds every requirement of a plugin the code of
-// its module does not register as linked in, also through a call that changes the manifest, skips node_modules and hidden folders, and fails on a tree without a go.mod.
+// its module does not register as linked in, skips node_modules and hidden folders, and fails on a tree without a go.mod.
 func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 	alpha := "require " + load.PluginsPrefix + "alpha v0.0.0\n"
 	beta := "require " + load.PluginsPrefix + "beta v0.0.0\n"
@@ -104,7 +104,8 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 	uses := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.Register(alpha.Manifest, serve(alphaservice.Mount))\n}\n"
 	changed := "package main\n\n" + imports +
-		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(setOffByDefault(alpha.Manifest), serve(alphaservice.Mount))\n}\n"
+		"func pickOther(_ []byte) []byte { return other.Manifest }\n" +
+		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(pickOther(alpha.Manifest), serve(alphaservice.Mount))\n}\n"
 	mountOnly := "package main\n\n" + imports +
 		"func register(roles roles) error {\n\treturn roles.Discovery.RegisterBuiltIn(other.Manifest, serve(alphaservice.Mount, alpha.Name))\n}\n"
 	root := load.WriteTreeFixture(t, map[string]string{
@@ -127,6 +128,7 @@ func TestModuleWalk_FindsThePlantedRequirement(t *testing.T) {
 	})
 	found := findPluginRequirementsInModules(t, root)
 	want := []string{
+		"apps/changed/go.mod requires a plugin: requires " + load.PluginsPrefix + "alpha",
 		"apps/desktop/go.mod requires a plugin: requires " + load.PluginsPrefix + "alpha",
 		"apps/imported/go.mod requires a plugin: requires " + load.PluginsPrefix + "alpha",
 		"apps/mobile/go.mod requires a plugin: requires " + load.PluginsPrefix + "beta",

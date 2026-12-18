@@ -4,17 +4,19 @@
  * the deletion of the ones search does not use.
  */
 import { Switch } from '@numen/ui'
+import type { Timer } from '@numen/mobile-ui'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
 import { useSearchSettings } from '../../model/useSearchSettings'
 import { WORDS } from '../../words'
 import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ api: SearchSettingsApi }>()
+const props = defineProps<{ api: SearchSettingsApi; timer: Timer }>()
 
 /* --------------------------------- State ---------------------------------- */
 const { search, isSwitching, recipes, deleting, problem, setOn, remove } = useSearchSettings(
   props.api,
+  props.timer,
 )
 </script>
 

@@ -15,7 +15,7 @@ import (
 var (
 	errPluginNotFound = errors.New("plugin not found")
 	// ErrSafeModeActive is what a call fails with while the host runs in safe mode.
-	ErrSafeModeActive = errors.New("plugin host is running in safe mode")
+	ErrSafeModeActive = plugindomain.ErrSafeMode
 	errHostClosed     = errors.New("plugin host is shut down")
 )
 

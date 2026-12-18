@@ -115,7 +115,7 @@ func listRegisteredImports(file *ast.File) []string {
 		if len(call.Args) == 0 {
 			return true
 		}
-		manifest, ok := getManifestArgument(call.Args[0]).(*ast.SelectorExpr)
+		manifest, ok := call.Args[0].(*ast.SelectorExpr)
 		if !ok || manifest.Sel.Name != linkedManifest {
 			return true
 		}
@@ -170,12 +170,4 @@ type listed struct {
 	ImportPath string   `json:"ImportPath"`
 	Imports    []string `json:"Imports"`
 	Deps       []string `json:"Deps"`
-}
-
-func getManifestArgument(argument ast.Expr) ast.Expr {
-	// A registration may pass the manifest through a call that changes it, as one that turns the plugin off by default.
-	if changed, ok := argument.(*ast.CallExpr); ok && len(changed.Args) == 1 {
-		return changed.Args[0]
-	}
-	return argument
 }

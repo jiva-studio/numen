@@ -57,7 +57,7 @@ function onVaultOpened(vault: Vault): void {
         <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words" />
       </template>
       <template #search-settings>
-        <SearchSettingsPage :api="services.searchSettings" />
+        <SearchSettingsPage :api="services.searchSettings" :timer="services.device.timer" />
       </template>
     </HomeScreen>
     <p v-else-if="startError" class="app__error" role="alert" data-testid="error">

@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/readstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -65,8 +66,8 @@ type Source struct {
 // starts the plugin to read it where kept has none for the configuration the plugin has now. A plugin whose
 // settings do not let it describe a source fails with the sentence the plugin gives. A nil kept reads the
 // plugin every time.
-func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept, retryGap)
+func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, clock machineport.Clock) (*Source, error) {
+	b, readErr, err := open(ctx, activator, plugins, kept, clock, retryGap)
 	if err != nil {
 		return nil, err
 	}
@@ -86,44 +87,46 @@ func Open(ctx context.Context, activator bridge.Activator, plugins Plugins, kept
 // keeps while it is off; switched on, it is read and the change announced. It fails only when no plugin
 // declares the source, or the plugin cannot be started.
 func OpenWatching(
-	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error),
+	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), clock machineport.Clock,
 ) (*Source, error) {
-	return openWithGap(ctx, activator, plugins, kept, handleReadError, retryGap)
+	return openWithGap(ctx, activator, plugins, kept, handleReadError, clock, retryGap)
 }
 
 func openWithGap(
-	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), gap time.Duration,
+	ctx context.Context, activator bridge.Activator, plugins WatchedPlugins, kept *Descriptions, handleReadError func(error), clock machineport.Clock, gap time.Duration,
 ) (*Source, error) {
-	b, readErr, err := open(ctx, activator, plugins, kept, gap)
+	b, readErr, err := open(ctx, activator, plugins, kept, clock, gap)
 	if off, isOff := findSwitchedOff(plugins, err); isOff {
-		b, readErr, err = newSource(activator, kept, off, gap), nil, nil
+		b, readErr, err = newSource(activator, kept, off, clock, gap), nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	b.announceMu.Lock()
+	defer b.announceMu.Unlock()
 	b.setReadErrorHandler(handleReadError)
 	b.stopWatch = plugins.WatchPluginConfig(b.service.PluginID, b.announceDescriptionChange)
 	b.reportReadError(readErr)
 	return b, nil
 }
 
-func newSource(activator bridge.Activator, kept *Descriptions, pluginID string, gap time.Duration) *Source {
+func newSource(activator bridge.Activator, kept *Descriptions, pluginID string, clock machineport.Clock, gap time.Duration) *Source {
 	return &Source{
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{Host: activator, PluginID: pluginID, NewClient: numenv1connect.NewSearchSourceServiceClient},
 		kept:    kept,
-		reads:   readstate.New(gap),
+		reads:   readstate.New(clock, gap),
 	}
 }
 
 func open(
-	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, gap time.Duration,
+	ctx context.Context, activator bridge.Activator, plugins Plugins, kept *Descriptions, clock machineport.Clock, gap time.Duration,
 ) (b *Source, readErr, err error) {
 	plugin, err := plugins.ResolveCapability(bridge.CapabilitySearchSource)
 	if err != nil {
 		return nil, nil, err
 	}
 	pluginID := plugin.Manifest.ID
-	b = newSource(activator, kept, pluginID, gap)
+	b = newSource(activator, kept, pluginID, clock, gap)
 	if read, isKept := kept.get(pluginID); isKept {
 		b.current.Store(&read)
 		b.announced = read.source
@@ -389,8 +392,7 @@ func (b *Source) takeChange(described searchsource.Description) []func() {
 }
 
 func findSwitchedOff(plugins WatchedPlugins, err error) (pluginID string, isOff bool) {
-	var missing *plugindomain.UnavailableError
-	if !errors.As(err, &missing) || missing.Reason != plugindomain.Disabled {
+	if !isSwitchedOff(err) {
 		return "", false
 	}
 	for _, p := range plugins.ListPlugins() {
@@ -403,5 +405,5 @@ func findSwitchedOff(plugins WatchedPlugins, err error) (pluginID string, isOff 
 
 func isSwitchedOff(err error) bool {
 	var missing *plugindomain.UnavailableError
-	return errors.As(err, &missing) && missing.Reason == plugindomain.Disabled
+	return errors.As(err, &missing) && missing.Reason == plugindomain.Disabled && !errors.Is(err, plugindomain.ErrSafeMode)
 }

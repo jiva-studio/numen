@@ -8,10 +8,10 @@ import { createCoreTransport } from '@numen/core-client/testing'
 import { createMobileClients, createSettingsClients } from '@/shared/api/clients'
 
 /** The plugin of semantic search built into the phone. */
-export const SEARCH_PLUGIN = 'md.numen.engines.embeddings'
+export const SEARCH_PLUGIN = 'test.search-source'
 
 /** The connection to Numen Compute the core detects. */
-export const COMPUTE_CONNECTION = 'md.numen.connections.compute/numen-compute/Numen Compute'
+export const COMPUTE_CONNECTION = 'test.compute-provider/numen-compute/Numen Compute'
 
 /** The recipe of the vectors search uses now. */
 export const CURRENT_RECIPE = 'compute|e5-large|1024'
@@ -21,6 +21,7 @@ export const OLD_RECIPE = 'local|e5-small|384'
 
 interface SearchCoreOptions {
   readonly hasIdentity?: boolean
+  readonly hasRecipes?: boolean
   readonly settings?: Readonly<Record<string, unknown>>
 }
 
@@ -29,16 +30,15 @@ export function createSearchCore(options: SearchCoreOptions = {}) {
   const owners: Record<string, Record<string, unknown>> = {
     [SEARCH_PLUGIN]: { ...options.settings },
   }
-  const recipes = [
-    {
-      recipe: CURRENT_RECIPE,
-      name: 'Numen Compute',
-      width: 1024,
-      size: 4_200_000n,
-      isCurrent: true,
-    },
-    { recipe: OLD_RECIPE, name: '', width: 384, size: 1_536_000n, isCurrent: false },
-  ]
+  const current = {
+    recipe: CURRENT_RECIPE,
+    name: 'Numen Compute',
+    width: 1024,
+    size: 4_200_000n,
+    isCurrent: true,
+  }
+  const old = { recipe: OLD_RECIPE, name: '', width: 384, size: 1_536_000n, isCurrent: false }
+  const recipes = options.hasRecipes === false ? [] : [current, old]
   const transport = createCoreTransport({
     settingsService: {
       getSettings: () => ({
@@ -81,5 +81,6 @@ export function createSearchCore(options: SearchCoreOptions = {}) {
     /** The settings of the plugin of semantic search as the core keeps them. */
     getSettings: (): Readonly<Record<string, unknown>> => owners[SEARCH_PLUGIN] ?? {},
     listRecipes: () => recipes.map((one) => one.recipe),
+    addCurrentRecipe: () => recipes.push(current),
   }
 }

@@ -244,6 +244,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, PluginLister: runtime.Listing, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).sourceDescriptions,
 		Chunks:       res.chunks,
+		Clock:        GetClock(res),
 	}
 	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
 	return sourcehealth.NewOpener(binding.OpenSource, follow).OpenSource

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
 // Reads keeps the outcome of the last read and passes each outcome to its handler. After a read that failed, the
@@ -15,9 +17,8 @@ import (
 // to it and waits for the read it started.
 type Reads struct {
 	gap       time.Duration
-	failures  atomic.Uint64
-	failed    atomic.Uint64
-	due       atomic.Uint64
+	clock     machineport.Clock
+	retryAt   atomic.Pointer[time.Time]
 	isRunning atomic.Bool
 
 	mu     sync.Mutex
@@ -32,8 +33,8 @@ type Reads struct {
 }
 
 // New returns reads that run again gap after each failure.
-func New(gap time.Duration) *Reads {
-	return &Reads{gap: gap, stopped: make(chan struct{})}
+func New(clock machineport.Clock, gap time.Duration) *Reads {
+	return &Reads{clock: clock, gap: gap, stopped: make(chan struct{})}
 }
 
 // SetHandler sets the handler notified of each outcome from now on.
@@ -55,16 +56,15 @@ func (r *Reads) Watch(fn func(error)) {
 
 // Record keeps the outcome of a read and notifies the handler.
 func (r *Reads) Record(err error) {
-	if err == nil {
-		r.failed.Store(0)
-	} else {
-		failure := r.failures.Add(1)
-		r.failed.Store(failure)
-		time.AfterFunc(r.gap, func() { r.due.Store(failure) })
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.last, r.isRead = err, true
+	if err == nil {
+		r.retryAt.Store(nil)
+	} else {
+		due := r.clock.Now().Add(r.gap)
+		r.retryAt.Store(&due)
+	}
 	if r.handle != nil {
 		r.handle(err)
 	}
@@ -78,6 +78,7 @@ func (r *Reads) Forget() {
 		return
 	}
 	r.last, r.isRead = nil, false
+	r.retryAt.Store(nil)
 	if r.handle != nil {
 		r.handle(nil)
 	}
@@ -85,13 +86,13 @@ func (r *Reads) Forget() {
 
 // RunIfDue starts read in the background where the last read failed and its gap has passed.
 func (r *Reads) RunIfDue(read func()) {
-	failure := r.failed.Load()
-	if failure == 0 || r.due.Load() != failure || !r.isRunning.CompareAndSwap(false, true) {
+	due := r.retryAt.Load()
+	if due == nil || r.clock.Now().Before(*due) || !r.isRunning.CompareAndSwap(false, true) {
 		return
 	}
 	r.runMu.Lock()
 	defer r.runMu.Unlock()
-	if r.isStopped {
+	if r.isStopped || r.retryAt.Load() != due {
 		r.isRunning.Store(false)
 		return
 	}

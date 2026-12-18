@@ -273,7 +273,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(connectionscompute.Manifest, serveComputePlugin),
-				registrar.RegisterBuiltIn(setOffByDefault(embeddings.Manifest), serveSearchPlugin),
+				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
 			)
 		},
 	})

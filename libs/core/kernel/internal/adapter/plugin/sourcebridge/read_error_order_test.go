@@ -9,6 +9,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/readstate"
 )
@@ -20,7 +22,7 @@ func TestWatchReadErrorPassesTheReplayAndALiveOutcomeInOrder(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
-		reads: readstate.New(time.Hour),
+		reads: readstate.New(testsupport.NewClock(), time.Hour),
 	}
 	b.reportReadError(errors.New("first"))
 

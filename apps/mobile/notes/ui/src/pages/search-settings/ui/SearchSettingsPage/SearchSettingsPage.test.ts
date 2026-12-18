@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { browserTimer } from '@numen/mobile-ui'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { COMPUTE_CONNECTION, createSearchCore } from '@/shared/testing/searchCore'
 import SearchSettingsPage from './SearchSettingsPage.vue'
@@ -13,7 +14,7 @@ const mounted: VueWrapper[] = []
 async function openPage(options: Parameters<typeof createSearchCore>[0] = {}) {
   const core = createSearchCore(options)
   const page = mount(SearchSettingsPage, {
-    props: { api: createSearchSettingsApi(core.clients) },
+    props: { api: createSearchSettingsApi(core.clients), timer: browserTimer },
     attachTo: document.body,
   })
   mounted.push(page)

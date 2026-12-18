@@ -2,9 +2,10 @@
  * The search settings of the phone over its core held in memory: the plugin of semantic search found by its
  * capability, turned on through the connection to Numen Compute and off again, and the recipes the index keeps.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { browserTimer } from '@numen/mobile-ui'
 import {
   COMPUTE_CONNECTION,
   CURRENT_RECIPE,
@@ -21,7 +22,9 @@ async function openSearchSettings(options: Parameters<typeof createSearchCore>[0
   const core = createSearchCore(options)
   const scope = effectScope()
   scopes.push(scope)
-  const page = scope.run(() => useSearchSettings(createSearchSettingsApi(core.clients)))
+  const page = scope.run(() =>
+    useSearchSettings(createSearchSettingsApi(core.clients), browserTimer),
+  )
   if (page === undefined) throw new Error('the scope ran nothing')
   await flushPromises()
   return { core, page }
@@ -29,6 +32,7 @@ async function openSearchSettings(options: Parameters<typeof createSearchCore>[0
 
 afterEach(() => {
   for (const scope of scopes.splice(0)) scope.stop()
+  vi.useRealTimers()
 })
 
 describe('useSearchSettings', () => {
@@ -77,6 +81,21 @@ describe('useSearchSettings', () => {
 
     expect(core.getSettings()).toStrictEqual({ enabled: false, source: 'connection' })
     expect(page.search.value?.isOn).toBe(false)
+  })
+
+  it('shows the vectors once background indexing creates them', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { core, page } = await openSearchSettings({ hasRecipes: false })
+
+    await page.setOn(true)
+    expect(page.recipes.value).toStrictEqual([])
+    expect(vi.getTimerCount()).toBe(1)
+
+    core.addCurrentRecipe()
+    await vi.runOnlyPendingTimersAsync()
+    await flushPromises()
+    expect(page.recipes.value.map((row) => row.recipe)).toStrictEqual([CURRENT_RECIPE])
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('lists the recipes of the index', async () => {

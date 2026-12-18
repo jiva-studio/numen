@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -33,6 +34,7 @@ type Binding struct {
 	Plugins      PluginAccess
 	Descriptions *Descriptions
 	Chunks       *ChunkTokens
+	Clock        machineport.Clock
 }
 
 // OpenSource opens the source as OpenWatching does when isWatching is set and as Open does otherwise, and
@@ -51,7 +53,7 @@ func (b Binding) OpenSource(ctx context.Context, isWatching bool) (*Source, func
 
 // Open resolves the configured source and returns its initial description error to the caller.
 func (b Binding) Open(ctx context.Context) (*Source, func() error, error) {
-	return b.open(func(string) (*Source, error) { return Open(ctx, b.Activator, b.Plugins, b.Descriptions) })
+	return b.open(func(string) (*Source, error) { return Open(ctx, b.Activator, b.Plugins, b.Descriptions, b.Clock) })
 }
 
 // OpenWatching opens the source as Open does, also when the plugin cannot describe it yet or is switched off.
@@ -59,7 +61,7 @@ func (b Binding) Open(ctx context.Context) (*Source, func() error, error) {
 // the source, there is none.
 func (b Binding) OpenWatching(ctx context.Context) (*Source, func() error, error) {
 	none := func() error { return nil }
-	source, err := OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, nil)
+	source, err := OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, nil, b.Clock)
 	if errors.Is(err, domain.ErrUnavailable) {
 		return nil, none, nil
 	}

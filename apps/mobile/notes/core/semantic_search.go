@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -22,6 +23,11 @@ import (
 // plugin.
 const maxSettingsRequestBytes = 64 << 10
 
+const (
+	settingsJSONType  = "application/json"
+	settingsProtoType = "application/proto"
+)
+
 func readPluginID(manifest []byte) (string, error) {
 	var fields struct {
 		ID string `json:"id"`
@@ -30,6 +36,15 @@ func readPluginID(manifest []byte) (string, error) {
 		return "", err
 	}
 	return fields.ID, nil
+}
+
+type defaultOffRegistrar struct {
+	inner container.BuiltInRegistrar
+}
+
+// RegisterBuiltIn registers a linked plugin that starts disabled on a fresh phone.
+func (r defaultOffRegistrar) RegisterBuiltIn(manifest []byte, serve func(map[string]string) (http.Handler, error)) error {
+	return r.inner.RegisterBuiltIn(setOffByDefault(manifest), serve)
 }
 
 func setOffByDefault(manifest []byte) []byte {
@@ -82,7 +97,7 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID string) bool {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSettingsRequestBytes+1))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "the request could not be read", http.StatusBadRequest)
 		return false
 	}
 	if len(body) > maxSettingsRequestBytes {
@@ -91,7 +106,7 @@ func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID stri
 	}
 	request := &v1.WriteSettingsRequest{}
 	if err := readRequest(r.Header.Get("Content-Type"), body, request); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "the settings request is invalid", http.StatusBadRequest)
 		return false
 	}
 	if len(request.GetSettings()) == 0 {
@@ -116,22 +131,31 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 	r.Header.Del("Connect-Accept-Encoding")
 	held := &heldResponse{header: http.Header{}, status: http.StatusOK}
 	next.ServeHTTP(held, r)
-	contentType := held.header.Get("Content-Type")
+	mediaType, _, err := mime.ParseMediaType(held.header.Get("Content-Type"))
+	if err != nil || !isSettingsResponseType(mediaType, held.status) {
+		http.Error(w, "the settings response has an unsupported format", http.StatusBadGateway)
+		return
+	}
 	body := held.body.Bytes()
 	if held.status == http.StatusOK {
-		narrowed, err := rewriteAnswer(contentType, body, answer, narrow)
+		body, err = rewriteAnswer(mediaType == settingsProtoType, body, answer, narrow)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			http.Error(w, "the settings response could not be read", http.StatusBadGateway)
 			return
 		}
-		body = narrowed
 	}
-	copyHeader(w.Header(), held.header)
-	// A Connect answer is one of two types, so no browser reads it as a page.
-	if isBinaryAnswer(contentType) {
-		w.Header().Set("Content-Type", "application/proto")
+	if mediaType == settingsJSONType {
+		encoded, err := json.Marshal(json.RawMessage(body))
+		if err != nil {
+			http.Error(w, "the settings response is invalid", http.StatusBadGateway)
+			return
+		}
+		body = encoded
+	}
+	if mediaType == settingsProtoType {
+		w.Header().Set("Content-Type", settingsProtoType)
 	} else {
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Type", settingsJSONType)
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -141,12 +165,12 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 	}
 }
 
-func rewriteAnswer[T proto.Message](contentType string, body []byte, answer T, narrow func(T) error) ([]byte, error) {
-	if _, _, err := mime.ParseMediaType(contentType); err != nil {
-		return nil, err
-	}
+func isSettingsResponseType(mediaType string, status int) bool {
+	return mediaType == settingsJSONType || status == http.StatusOK && mediaType == settingsProtoType
+}
+
+func rewriteAnswer[T proto.Message](isBinary bool, body []byte, answer T, narrow func(T) error) ([]byte, error) {
 	var err error
-	isBinary := isBinaryAnswer(contentType)
 	if isBinary {
 		err = proto.Unmarshal(body, answer)
 	} else {
@@ -164,11 +188,6 @@ func rewriteAnswer[T proto.Message](contentType string, body []byte, answer T, n
 	return protojson.Marshal(answer)
 }
 
-func isBinaryAnswer(contentType string) bool {
-	mediaType, _, err := mime.ParseMediaType(contentType)
-	return err == nil && mediaType == "application/proto"
-}
-
 func getOwnSettings(settingsJSON, pluginID string) (string, error) {
 	var owners map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(settingsJSON), &owners); err != nil {
@@ -180,12 +199,6 @@ func getOwnSettings(settingsJSON, pluginID string) (string, error) {
 	}
 	narrowed, err := json.Marshal(kept)
 	return string(narrowed), err
-}
-
-func copyHeader(to, from http.Header) {
-	for name, values := range from {
-		to[name] = slices.Clone(values)
-	}
 }
 
 // heldResponse keeps an answer to be read before it is written.

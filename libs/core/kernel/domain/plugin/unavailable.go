@@ -71,5 +71,8 @@ func (e *UnavailableError) Unwrap() error {
 	return e.Err
 }
 
+// ErrSafeMode is the cause of plugin unavailability when safe mode suppresses activation.
+var ErrSafeMode = errors.New("plugin host is running in safe mode")
+
 // ErrNotPersistent is a plugin that asks to keep a backend its manifest does not declare persistent.
 var ErrNotPersistent = errors.New("the backend of the plugin is not persistent")

@@ -1,4 +1,5 @@
-import { ref, shallowRef } from 'vue'
+import { onScopeDispose, ref, shallowRef } from 'vue'
+import type { Timer } from '@numen/mobile-ui'
 import type { SearchSettingsApi, SemanticSearch, VectorRecipe } from '@/entities/semantic-search'
 import { formatError } from '@/shared/api/errors'
 
@@ -7,19 +8,52 @@ import { formatError } from '@/shared/api/errors'
  * the switch turns semantic search on or off, and a recipe is deleted and the list read again. A refusal is kept to
  * show.
  */
-export function useSearchSettings(api: SearchSettingsApi) {
+export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
   const search = shallowRef<SemanticSearch | undefined>()
   const isSwitching = ref(false)
   const recipes = shallowRef<readonly VectorRecipe[]>([])
   const deleting = ref('')
   const problem = ref('')
+  let refresh: number | undefined
+  let generation = 0
+  let isClosed = false
 
   const report = (error: unknown): void => {
     problem.value = formatError(error)
   }
 
+  function stopRefresh(): void {
+    if (refresh !== undefined) timer.stop(refresh)
+    refresh = undefined
+  }
+
+  onScopeDispose(() => {
+    isClosed = true
+    stopRefresh()
+  })
+
+  function refreshWhileIndexing(): void {
+    if (
+      isClosed ||
+      !search.value?.isOn ||
+      recipes.value.some((one) => one.isCurrent && one.size > 0)
+    ) {
+      return
+    }
+    refresh = timer.start(() => {
+      refresh = undefined
+      loadRecipes().catch(report)
+    }, 2000)
+  }
+
   const loadRecipes = async (): Promise<void> => {
-    recipes.value = await api.listRecipes()
+    if (isClosed) return
+    stopRefresh()
+    const read = ++generation
+    const listed = await api.listRecipes()
+    if (isClosed || read !== generation) return
+    recipes.value = listed
+    refreshWhileIndexing()
   }
 
   async function open(): Promise<void> {
@@ -31,11 +65,16 @@ export function useSearchSettings(api: SearchSettingsApi) {
     if (!isOn) {
       await api.turnOff(current.pluginId)
       search.value = { ...current, isOn }
+      await loadRecipes()
       return
     }
     const answer = await api.turnOn(current.pluginId)
-    if (answer.ok) search.value = { ...current, isOn }
-    else problem.value = answer.error
+    if (!answer.ok) {
+      problem.value = answer.error
+      return
+    }
+    search.value = { ...current, isOn }
+    await loadRecipes()
   }
 
   async function setOn(isOn: boolean): Promise<void> {

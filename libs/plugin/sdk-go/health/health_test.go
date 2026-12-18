@@ -5,7 +5,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 )
 
 func TestAReportedItemReachesTheHostAndAClearRemovesIt(t *testing.T) {
@@ -13,13 +12,9 @@ func TestAReportedItemReachesTheHostAndAClearRemovesIt(t *testing.T) {
 		t.Fatalf("severities = %d, %d, want 1, 2", health.Warning, health.Error)
 	}
 	host := healthtest.NewHost(t)
-	endpoint, err := hostcall.ReadVars(host.BuildVars("token-of-the-plugin"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := health.NewClient(endpoint)
+	client := host.NewEnvClient(t, "token-of-the-plugin")
 
-	err = client.Report(t.Context(), health.Item{
+	err := client.Report(t.Context(), health.Item{
 		Key: "connection", Severity: health.Error, Text: "Choose a connection", Detail: "No row is set.", Action: health.OpenSettings("source"),
 	})
 	if err != nil {

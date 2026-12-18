@@ -53,7 +53,7 @@ func createContract[B io.Closer](bridge B, err error, call func(B, context.Conte
 func getBridgeContracts() []bridgeContract {
 	return []bridgeContract{
 		{"search source", func(ctx context.Context, h bridgeHost) (io.Closer, bridgeCall, error) {
-			b, err := sourcebridge.Open(ctx, h, h, nil)
+			b, err := sourcebridge.Open(ctx, h, h, nil, testsupport.GetMachine())
 			return createContract(b, err, func(b *sourcebridge.Source, ctx context.Context) (bool, error) {
 				return isZeroResult(b.IndexTexts(ctx, searchsource.Place{}, []searchsource.Text{{ChunkID: "1", Text: "a"}}))
 			})

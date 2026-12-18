@@ -3,61 +3,57 @@ package readstate_test
 import (
 	"context"
 	"errors"
-	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/readstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 const gap = 20 * time.Millisecond
 
 var errNotStarted = errors.New("the connection did not start")
 
-func waitUntil(t *testing.T, condition func() bool) {
-	t.Helper()
-	deadline := time.After(5 * time.Second)
-	for !condition() {
-		select {
-		case <-deadline:
-			t.Fatal("the condition did not hold in time")
-		case <-time.After(5 * time.Millisecond):
-		}
-	}
-}
-
-// A use after the gap that follows a failed read runs the read again; a use before it, or after a read that
-// succeeded, runs nothing.
 func TestAUseAfterTheGapOfAFailureRunsTheReadAgain(t *testing.T) {
-	reads := readstate.New(gap)
-	t.Cleanup(reads.Stop)
-	var count atomic.Int32
-	read := func() {
-		count.Add(1)
-		reads.Record(nil)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		clock := testsupport.NewClock()
+		reads := readstate.New(clock, gap)
+		defer reads.Stop()
+		count := 0
+		read := func() {
+			count++
+			reads.Record(nil)
+		}
 
-	reads.Record(errNotStarted)
-	reads.RunIfDue(read)
-	if got := count.Load(); got != 0 {
-		t.Fatalf("a use before the gap ran %d reads", got)
-	}
-
-	waitUntil(t, func() bool {
+		reads.Record(errNotStarted)
+		clock.Advance(gap - time.Nanosecond)
 		reads.RunIfDue(read)
-		return count.Load() == 1
-	})
+		synctest.Wait()
+		if count != 0 {
+			t.Fatalf("a use before the gap ran %d reads", count)
+		}
 
-	reads.RunIfDue(read)
-	if got := count.Load(); got != 1 {
-		t.Errorf("a use after a read that succeeded ran %d reads, want 1 in all", got)
-	}
+		clock.Advance(time.Nanosecond)
+		reads.RunIfDue(read)
+		synctest.Wait()
+		if count != 1 {
+			t.Fatalf("a use at the gap ran %d reads, want 1", count)
+		}
+
+		clock.Advance(gap)
+		reads.RunIfDue(read)
+		synctest.Wait()
+		if count != 1 {
+			t.Errorf("a use after a read that succeeded ran %d reads, want 1 in all", count)
+		}
+	})
 }
 
-// A handler watched after a read gets its outcome at once, and each outcome after it; Forget passes it nil.
 func TestAWatchingHandlerGetsTheLastOutcomeAndEachAfterIt(t *testing.T) {
-	reads := readstate.New(time.Hour)
-	t.Cleanup(reads.Stop)
+	clock := testsupport.NewClock()
+	reads := readstate.New(clock, gap)
+	defer reads.Stop()
 	var got []error
 	reads.Watch(func(err error) { got = append(got, err) })
 	if len(got) != 0 {
@@ -76,39 +72,36 @@ func TestAWatchingHandlerGetsTheLastOutcomeAndEachAfterIt(t *testing.T) {
 	if len(later) != 2 || !errors.Is(later[0], errNotStarted) || later[1] != nil {
 		t.Errorf("the handler watched after the failure got %v, want the failure, then nil once", later)
 	}
+
+	clock.Advance(gap)
+	reads.RunIfDue(func() { t.Error("a forgotten failure started a read") })
+	reads.Stop()
 }
 
-// Stop runs no read again, cancels the bound context and waits for the read it started.
 func TestStopEndsTheBoundContextAndWaitsForTheRead(t *testing.T) {
-	reads := readstate.New(time.Millisecond)
-	reads.Record(errNotStarted)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	reads.Bind(ctx, cancel)
-	started := make(chan struct{})
-	var isDone atomic.Bool
-	waitUntil(t, func() bool {
+	synctest.Test(t, func(t *testing.T) {
+		clock := testsupport.NewClock()
+		reads := readstate.New(clock, gap)
+		reads.Record(errNotStarted)
+		clock.Advance(gap)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		reads.Bind(ctx, cancel)
+		started := make(chan struct{})
+		isDone := false
 		reads.RunIfDue(func() {
 			close(started)
 			<-ctx.Done()
-			isDone.Store(true)
+			isDone = true
 		})
-		select {
-		case <-started:
-			return true
-		default:
-			return false
+		<-started
+
+		reads.Stop()
+
+		if !isDone {
+			t.Error("Stop returned before the read it started")
 		}
+		reads.RunIfDue(func() { t.Error("stopped reads ran again") })
+		synctest.Wait()
 	})
-
-	reads.Stop()
-
-	if !isDone.Load() {
-		t.Error("Stop returned before the read it started")
-	}
-	var count atomic.Int32
-	reads.RunIfDue(func() { count.Add(1) })
-	if got := count.Load(); got != 0 {
-		t.Errorf("stopped reads ran %d reads", got)
-	}
 }

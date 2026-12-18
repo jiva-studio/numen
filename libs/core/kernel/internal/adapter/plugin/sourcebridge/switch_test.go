@@ -1,10 +1,12 @@
 package sourcebridge_test
 
 import (
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -16,7 +18,7 @@ func TestASourceFollowsItsPluginSwitchedOffAndOn(t *testing.T) {
 	mock := &mockSourceServer{}
 	host := startConfigurableSource(t, mock)
 	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(error) {})
+	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(error) {}, testsupport.GetMachine())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +47,7 @@ func TestASourceOpenedSwitchedOffDescribesItselfWhenSwitchedOn(t *testing.T) {
 	}
 	roles := pluginhost.Join(host)
 	reports := make(chan error, 8)
-	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err })
+	bridge, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, func(err error) { reports <- err }, testsupport.GetMachine())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +76,8 @@ func TestAUseOfASourceThatFailedToDescribeItselfReadsItAgain(t *testing.T) {
 	mock.failPrecondition.Store(true)
 	roles := pluginhost.Join(startConfigurableSource(t, mock))
 	reports := make(chan error, 64)
-	bridge, err := sourcebridge.OpenWatchingAfter(t.Context(), roles, roles, nil, func(err error) { reports <- err }, 50*time.Millisecond)
+	clock := testsupport.NewClock()
+	bridge, err := sourcebridge.OpenWatchingAfter(t.Context(), roles, roles, nil, func(err error) { reports <- err }, clock, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,10 +89,24 @@ func TestAUseOfASourceThatFailedToDescribeItselfReadsItAgain(t *testing.T) {
 	bridge.WatchDescription(func() { announced.Add(1) })
 
 	mock.failPrecondition.Store(false)
+	clock.Advance(time.Second)
 	testsupport.WaitFor(t, func() bool { return bridge.Describe().IsDescribed() })
 	bridge.WaitForAnnouncements()
 
 	if got := announced.Load(); got != 1 {
 		t.Errorf("the description was announced %d times, want once", got)
+	}
+}
+
+func TestSafeModeDoesNotOpenAnInactiveSearchSource(t *testing.T) {
+	mock := &mockSourceServer{}
+	host := startConfigurableSource(t, mock)
+	t.Cleanup(func() { host.Management.Teardown.SetSafeMode(false) })
+	host.Management.Teardown.SetSafeMode(true)
+	roles := pluginhost.Join(host)
+
+	opened, err := sourcebridge.OpenWatching(t.Context(), roles, roles, nil, nil, testsupport.GetMachine())
+	if opened != nil || !errors.Is(err, plugin.ErrSafeMode) {
+		t.Fatalf("safe mode opened %v with %v, want no source and the safe mode error", opened, err)
 	}
 }
