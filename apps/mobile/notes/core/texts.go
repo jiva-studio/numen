@@ -9,8 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// limitFileTextCalls serves of the commands only the runs of the handlers of the shared command that creates the text
-// of a file, and of the texts only the reading of the live text of a file.
 func limitFileTextCalls(token string, next http.Handler) http.Handler {
 	commands := "/" + numenv1connect.CommandServiceName + "/"
 	texts := "/" + numenv1connect.TextServiceName + "/"

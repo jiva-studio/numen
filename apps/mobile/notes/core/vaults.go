@@ -73,8 +73,6 @@ func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir strin
 	next.ServeHTTP(w, r)
 }
 
-// readSmallRequest reads the request into message and leaves its body to be read again. It answers a body over
-// maxSmallRequestBytes, or one that is not a message, with an error and returns false.
 func readSmallRequest(w http.ResponseWriter, r *http.Request, message proto.Message) bool {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSmallRequestBytes+1))
 	if err != nil {
