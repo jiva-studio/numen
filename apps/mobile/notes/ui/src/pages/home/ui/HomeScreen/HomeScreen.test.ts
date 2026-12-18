@@ -345,6 +345,65 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
+  it('uses the opening note until Plex reports its focused note', async () => {
+    const asked: Question[] = []
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+    })
+
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+
+    expect(asked[0]?.screen).toEqual({
+      kind: 'plex',
+      notePath: 'Garden.md',
+    })
+  })
+
+  it('captures the Plex note path when sending', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    let readIdentity = phone.identity.getIdentity
+    const home = await mountHome(
+      {
+        agent: createListeningAgent(asked),
+        identity: { ...phone.identity, getIdentity: () => readIdentity() },
+        message: 'Add a child note',
+        plexPath: 'Beds/Compost.md',
+      },
+      phone,
+    )
+    await tap(home, '.message-field__agent')
+
+    const identity = await phone.identity.getIdentity()
+    let finishIdentity: () => void = () => undefined
+    readIdentity = () => new Promise((resolve) => (finishIdentity = () => resolve(identity)))
+    await tap(home, '.message-field__agent')
+    await home.setProps({ plexPath: 'Garden.md' })
+    finishIdentity()
+    await flushPromises()
+
+    expect(asked[0]?.screen).toEqual({
+      kind: 'plex',
+      notePath: 'Beds/Compost.md',
+    })
+  })
+
+  it.each(['Notes', 'Chats'])('omits the Plex context when sending from %s', async (view) => {
+    const asked: Question[] = []
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+      plexPath: 'Beds/Compost.md',
+    })
+    await tap(home, `button[aria-label="${view}"]`)
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+    expect(asked[0]).toBeDefined()
+    expect(asked[0]?.screen).toBeUndefined()
+  })
+
   it('loads models before sending and shares that load with the first message', async () => {
     const asked: Question[] = []
     const listening = createListeningAgent(asked)

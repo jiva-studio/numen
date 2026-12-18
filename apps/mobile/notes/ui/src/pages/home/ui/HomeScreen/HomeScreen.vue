@@ -16,7 +16,7 @@ import { ChatPage, ModelSheet } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageChat, findPageFile } from '../../lib/home'
+import { findPageChat, findPageFile, getAgentScreen } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
 import { useNewNote } from '../../model/useNewNote'
@@ -77,16 +77,17 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
-const agentTalk = useAgentTalk({
+const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   vaultId: props.vault.id,
   chats: props.chats,
   identity: props.identity,
   pages,
   message,
+  getScreen: () =>
+    getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
   onError: notice.show,
 })
-const { talk } = agentTalk
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))

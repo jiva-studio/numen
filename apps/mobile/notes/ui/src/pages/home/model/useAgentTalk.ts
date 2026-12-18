@@ -1,7 +1,14 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
-import { CHAT_WORDS, useAgentModels, useChats, type Agent, type Chat } from '@/features/agent-chat'
+import {
+  CHAT_WORDS,
+  useAgentModels,
+  useChats,
+  type Agent,
+  type AgentScreenContext,
+  type Chat,
+} from '@/features/agent-chat'
 import { getPageChatId } from '../lib/home'
 import type { usePage } from './usePage'
 
@@ -13,6 +20,7 @@ interface AgentTalkOptions {
   readonly identity: IdentityApi
   readonly pages: ReturnType<typeof usePage>
   readonly message: Ref<string>
+  readonly getScreen: () => AgentScreenContext | undefined
   readonly onError: (text: string) => void
 }
 
@@ -59,13 +67,14 @@ export function useAgentTalk(options: AgentTalkOptions) {
   async function sendTo(text: string): Promise<void> {
     const startedAt = browserClock.now()
     const inChat = getPageChatId(pages.page.value)
+    const screen = options.getScreen()
     const identity = await options.identity.getIdentity()
     if (identity.ok && identity.value === undefined) {
       options.message.value = text
       pages.open({ kind: 'sync' })
       return
     }
-    talk.send(text, inChat, startedAt)
+    talk.send(text, inChat, { startedAt, screen })
   }
 
   return {

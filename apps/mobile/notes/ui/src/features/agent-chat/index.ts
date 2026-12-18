@@ -1,5 +1,5 @@
 export { createAgentApi } from './api/agent'
-export type { Agent, Chat } from './lib/chat'
+export type { Agent, AgentScreenContext, Chat } from './lib/chat'
 export { useAgentModels } from './model/useAgentModels'
 export { useChats } from './model/useChats'
 export { default as ChatPage } from './ui/ChatPage/ChatPage.vue'
