@@ -1100,3 +1100,18 @@ The script refuses to start while the 1-minute load average is above the limit i
 ```
 NUMEN_BENCH_PROVIDER=cpu NUMEN_BENCH_THREADS=4 go test ./internal/adapterlib/onnxruntime/ -run XXX -bench Device -benchtime 1x
 ```
+
+## Streaming dictation without Android
+
+Use Node.js 22 or later and the same raw signed 16-bit little-endian PCM recording for both modes. The input is 16 kHz, mono and needs no file header. Use synthetic or test audio. Each round sends the same samples for Automatic (`multi`) and an explicit language, with the order alternating between rounds.
+
+```sh
+# Provide DEEPGRAM_API_KEY in the environment for a direct provider run.
+node tools/measure-dictation/measure.mjs direct sample.pcm ru 3
+# Provide NUMEN_COMPUTE_TEST_TOKEN in the environment for an authorized test session.
+node tools/measure-dictation/measure.mjs compute sample.pcm ru 3
+```
+
+The client records WebSocket upgrade, upgrade to the first send, first PCM to the first text and first final result, and the time from end of audio to the last final result and to socket close. It also reports changes to the visible text and the longest gap between them. It outputs timings and counts. A missing event is recorded as `null`.
+
+Start with the same input on the same machine for both routes. The Compute route exercises its WebSocket upgrade and recognition with a session issued beforehand. Press-to-capture, session creation and delivery through the Android window require separate measurement. The direct route records the provider-facing baseline. Neither route isolates the provider processing time from the network within a recognition.
