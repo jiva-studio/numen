@@ -1,8 +1,10 @@
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { DictationApi } from '../api/dictation'
+import type { DictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 import {
+  applyRecordingFrame,
   createRecordingSession,
   followRecording,
   getDictationText,
@@ -33,7 +35,11 @@ function watchMicrophone(
 }
 
 /** Fills the message with live speech and keeps the typed text when dictation is cancelled. */
-export function useDictation(message: Ref<string>, getApi: () => DictationApi | undefined) {
+export function useDictation(
+  message: Ref<string>,
+  getApi: () => DictationApi | undefined,
+  getLanguage: () => DictationLanguage | Promise<DictationLanguage> = () => 'auto',
+) {
   const error = ref<string | null>(null)
   const isFinishing = ref(false)
   const recognition = shallowRef<{ readonly draft: string; readonly start: number }>()
@@ -66,7 +72,7 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
   function start(api: DictationApi): void {
     error.value = null
     recognition.value = undefined
-    const session = createRecordingSession(api, message.value)
+    const session = createRecordingSession(api, message.value, getLanguage())
     active = session
     latest = session
     runInBackground(
@@ -74,12 +80,8 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
         isListening: () => active === session && !isFinishing.value,
         onFrame: (frame) => {
           if (active !== session) return
-          const text = frame.text.trim()
-          if (frame.isFinal) session.final.push(text)
-          session.interim = frame.isFinal ? '' : text
-          const draft = getDictationText(session)
-          recognition.value = { draft, start: session.before.length }
-          message.value = draft
+          recognition.value = applyRecordingFrame(session, frame)
+          message.value = recognition.value.draft
         },
         onError: (why) => fail(session, why),
         onEnd: () => discard(session),

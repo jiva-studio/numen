@@ -8,17 +8,18 @@
 import { ref } from 'vue'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
-import { useDictation } from '@/features/dictation'
+import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SearchSettingsPage } from '@/pages/search-settings'
-import { SyncPage } from '@/pages/sync'
+import AppSettings from './AppSettings.vue'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
 const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
 const message = ref('')
-const dictation = useDictation(message, () => services.value?.dictation)
+const language = useDictationLanguage()
+const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onVaultOpened(vault: Vault): void {
@@ -68,8 +69,15 @@ function onVaultOpened(vault: Vault): void {
           @change="services.phone.emitVaultChange"
         />
       </template>
-      <template #sync>
-        <SyncPage :identity="services.identity" :sync="services.sync" :words="services.words" />
+      <template #sync="{ dictation: settings }">
+        <AppSettings
+          :identity="services.identity"
+          :sync="services.sync"
+          :words="services.words"
+          :language="language"
+          :is-dictation-open="settings.isOpen.value"
+          @open-dictation="settings.open"
+        />
       </template>
       <template #search-settings>
         <SearchSettingsPage :api="services.searchSettings" :timer="services.device.timer" />

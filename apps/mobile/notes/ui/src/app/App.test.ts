@@ -90,7 +90,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  localStorage.clear()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
@@ -247,7 +246,7 @@ describe('App startup and page wiring', () => {
 })
 
 describe('App and Numen Sync', () => {
-  it('opens Numen Sync from the sheet of vaults and goes back to the views', async () => {
+  it('opens dictation from Settings and returns through Settings to the views', async () => {
     answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
@@ -260,7 +259,28 @@ describe('App and Numen Sync', () => {
       ?.click()
     await flushPromises()
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(true)
+    const settings = app.get('[data-testid="sync-screen"]')
+    expect(settings.get('h1').text()).toBe('Settings')
+    await tap(app, '[data-testid="open-dictation-settings"]')
+    const dictation = app.get('[data-testid="dictation-settings"]')
+    expect(dictation.get('h1').text()).toBe('Dictation')
+    expect(settings.isVisible()).toBe(false)
+    const language = dictation.get<HTMLSelectElement>('select')
+    expect(language.element.value).toBe('auto')
+    expect(language.find('option[value="sr"]').text()).toBe('Serbian')
+    expect(language.find('option[value="ja"]').text()).toBe('Japanese')
+    await language.setValue('pt-BR')
+    await flushPromises()
+    expect(language.element.value).toBe('pt-BR')
 
+    await tap(app, '[data-testid="back"]')
+    expect(settings.isVisible()).toBe(true)
+    expect(app.find('[data-testid="dictation-settings"]').exists()).toBe(false)
+    await tap(app, '[data-testid="open-dictation-settings"]')
+    expect(
+      app.get<HTMLSelectElement>('[data-testid="dictation-settings"] select').element.value,
+    ).toBe('pt-BR')
+    await tap(app, '[data-testid="back"]')
     await tap(app, '[data-testid="back"]')
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
 

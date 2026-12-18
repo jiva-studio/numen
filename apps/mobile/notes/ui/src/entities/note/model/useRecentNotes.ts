@@ -1,16 +1,17 @@
 import { onScopeDispose, ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
-import { reportFailure } from '@numen/ui'
+import { reportFailure, runInBackground } from '@numen/ui'
+import type { DevicePreferences } from '@/shared/api/devicePreferences'
 
-/** Where the recent notes of each vault are kept across restarts; the browser's `localStorage` is one. */
-export type RecentStorage = Pick<Storage, 'getItem' | 'setItem'>
+/** Where the recent notes of each vault are kept across restarts. */
+export type RecentStorage = DevicePreferences
 
 const RECENT_KEPT = 20
 const FRESH_MS = 2000
 
-function readRecent(storage: RecentStorage, key: string): readonly string[] {
+async function readRecent(storage: RecentStorage, key: string): Promise<readonly string[]> {
   try {
-    const kept: unknown = JSON.parse(storage.getItem(key) ?? '[]')
+    const kept: unknown = JSON.parse((await storage.getItem(key)) ?? '[]')
     return Array.isArray(kept)
       ? kept.filter((path): path is string => typeof path === 'string')
       : []
@@ -25,7 +26,10 @@ function readRecent(storage: RecentStorage, key: string): readonly string[] {
  */
 export function useRecentNotes(vaultId: string, storage: RecentStorage, timer: Timer) {
   const key = `numen.recent.${vaultId}`
-  const recent = ref<readonly string[]>(readRecent(storage, key))
+  const recent = ref<readonly string[]>([])
+  const loaded = readRecent(storage, key).then((saved) => {
+    recent.value = [...new Set([...recent.value, ...saved])].slice(0, RECENT_KEPT)
+  })
   const fresh = ref('')
   let freshTimer: number | null = null
 
@@ -36,11 +40,10 @@ export function useRecentNotes(vaultId: string, storage: RecentStorage, timer: T
 
   function remember(path: string): void {
     recent.value = [path, ...recent.value.filter((one) => one !== path)].slice(0, RECENT_KEPT)
-    try {
-      storage.setItem(key, JSON.stringify(recent.value))
-    } catch (error) {
-      reportFailure(error)
-    }
+    runInBackground(
+      loaded.then(() => storage.setItem(key, JSON.stringify(recent.value))),
+      reportFailure,
+    )
   }
 
   function add(path: string): void {

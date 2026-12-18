@@ -1,8 +1,10 @@
 import type { DictationApi, DictationFrame } from '../api/dictation'
+import type { DictationLanguage } from '../lib/language'
 
 /** One microphone capture and its recognized text. */
 export interface RecordingSession {
   readonly before: string
+  readonly language: DictationLanguage | Promise<DictationLanguage>
   readonly api: DictationApi
   readonly controller: AbortController
   readonly final: string[]
@@ -11,8 +13,12 @@ export interface RecordingSession {
 }
 
 /** A microphone capture beginning from the text the field holds. */
-export function createRecordingSession(api: DictationApi, before: string): RecordingSession {
-  return { api, before, controller: new AbortController(), final: [], interim: '' }
+export function createRecordingSession(
+  api: DictationApi,
+  before: string,
+  language: DictationLanguage | Promise<DictationLanguage>,
+): RecordingSession {
+  return { api, before, language, controller: new AbortController(), final: [], interim: '' }
 }
 
 interface RecordingListener {
@@ -22,7 +28,7 @@ interface RecordingListener {
   onEnd(): void
 }
 
-/** Starts the microphone and forwards its recognition while the hold is active. */
+/** Starts the microphone and sends the captured audio for recognition. */
 export async function followRecording(
   session: RecordingSession,
   listener: RecordingListener,
@@ -33,18 +39,30 @@ export async function followRecording(
     return
   }
   session.sourceId = opened.value
-  if (listener.isListening()) {
-    const answer = await session.api.follow(
-      opened.value,
-      session.controller.signal,
-      listener.onFrame,
-    )
-    if (!answer.ok) {
-      listener.onError(answer.error)
-      return
-    }
+  if (!listener.isListening()) {
+    listener.onEnd()
+    return
+  }
+  const language = await session.language
+  if (session.controller.signal.aborted) return
+  const answer = await session.api.follow(
+    opened.value,
+    session.controller.signal,
+    listener.onFrame,
+    language,
+  )
+  if (!answer.ok) {
+    listener.onError(answer.error)
+    return
   }
   listener.onEnd()
+}
+
+export function applyRecordingFrame(session: RecordingSession, frame: DictationFrame) {
+  const text = frame.text.trim()
+  if (frame.isFinal) session.final.push(text)
+  session.interim = frame.isFinal ? '' : text
+  return { draft: getDictationText(session), start: session.before.length }
 }
 
 /** Joins the already typed message and the recognized speech. */

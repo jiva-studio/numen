@@ -26,6 +26,7 @@ import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import { createFileTextClients, createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
+import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -131,6 +132,6 @@ export async function startMobileApp(): Promise<MobileServices> {
       ...createSettingsClients(transport),
       connectionCalls: clients.connectionCalls,
     }),
-    device: { timer: browserTimer, keyboard: browserKeyboard, storage: globalThis.localStorage },
+    device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
   }
 }

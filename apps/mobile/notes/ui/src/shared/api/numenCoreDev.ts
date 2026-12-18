@@ -1,7 +1,7 @@
 /**
  * The NumenCore plugin in a desktop browser under `npm run dev`: the core the dev command started, whose JSON line
- * `scripts/dev.mjs` passes as `VITE_NUMEN_DEV_CORE`, and recovery words kept in the storage of the browser, keyed by
- * the folder of the dev core and read without any lock.
+ * `scripts/dev.mjs` passes as `VITE_NUMEN_DEV_CORE`, and recovery words held in memory for
+ * the folder of the dev core.
  */
 import { WebPlugin } from '@capacitor/core'
 import type { NumenCorePlugin } from './numenCore'
@@ -17,6 +17,8 @@ interface KeptWords {
   readonly words: string[]
   readonly isSaved: boolean
 }
+
+const recoveryWords = new Map<string, KeptWords>()
 
 function createNotRunningError(cause?: unknown): Error {
   return new Error('the dev core is not running: start the page with npm run dev', { cause })
@@ -61,15 +63,14 @@ class DevMicrophone extends WebPlugin {
  */
 export function createDevNumenCore(
   coreLine: string | undefined = import.meta.env.VITE_NUMEN_DEV_CORE,
-  storage: Storage = localStorage,
+  storage = recoveryWords,
   clipboard: Pick<Clipboard, 'writeText'> = navigator.clipboard,
 ): NumenCorePlugin {
   const getWordsKey = () => `numen-dev:recovery-words:${readDevCore(coreLine).dir}`
-  const readWords = (): KeptWords | undefined => {
-    const kept = storage.getItem(getWordsKey())
-    return kept === null ? undefined : (JSON.parse(kept) as KeptWords)
+  const readWords = (): KeptWords | undefined => storage.get(getWordsKey())
+  function writeWords(words: KeptWords): void {
+    storage.set(getWordsKey(), words)
   }
-  const writeWords = (words: KeptWords) => storage.setItem(getWordsKey(), JSON.stringify(words))
 
   return Object.assign(new DevMicrophone(), {
     start: () => answer(() => readDevCore(coreLine)),

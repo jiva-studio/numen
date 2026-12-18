@@ -1,8 +1,8 @@
 /**
  * The stand-in for the native NumenCore plugin when the page runs in a desktop browser under `npm run dev`: the core
- * the dev command started, and recovery words kept in the storage of the browser.
+ * the dev command started, and recovery words held in memory.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDevNumenCore } from './numenCoreDev'
 
 const DEV_CORE = {
@@ -29,15 +29,15 @@ const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
 const NO_WORDS = 'the phone keeps no recovery words'
 
+const storage: NonNullable<Parameters<typeof createDevNumenCore>[1]> = new Map()
+
+beforeEach(() => storage.clear())
+
 function createCore(line: string | undefined) {
   const clipboard = { writeText: vi.fn<(text: string) => Promise<void>>(async () => undefined) }
-  const core = createDevNumenCore(line, localStorage, clipboard)
+  const core = createDevNumenCore(line, storage, clipboard)
   return { core, clipboard }
 }
-
-afterEach(() => {
-  localStorage.clear()
-})
 
 describe('createDevNumenCore start', () => {
   it('returns the port, folder, token and sync service of the dev core', async () => {
@@ -62,7 +62,10 @@ describe('createDevNumenCore start', () => {
     ['the port is a text', { ...DEV_CORE, port: '41234' }],
     ['the folder is missing', { port: 41234, token: 't0ken', syncService: 'test.sync.service' }],
     ['the token is not a text', { ...DEV_CORE, token: null }],
-    ['the sync service is missing', { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev' }],
+    [
+      'the sync service is missing',
+      { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev' },
+    ],
   ])('rejects when %s', async (_, line) => {
     const { core } = createCore(JSON.stringify(line))
 
