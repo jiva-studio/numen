@@ -6,7 +6,7 @@ export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
   | { readonly kind: 'recording'; readonly path: string; readonly title: string }
   | { readonly kind: 'chat'; readonly id: string }
-  | { readonly kind: 'sync' }
+  | { readonly kind: 'sync'; readonly section?: 'dictation' }
 
 /** The words of the quiet line under a file that is not on the phone, or is coming to it. */
 export interface MarkWords {

@@ -120,7 +120,16 @@ function onOpenAnswer(): void {
 
 function onBack(): void {
   items.note.stop()
+  const page = pages.page.value
+  if (page?.kind === 'sync' && page.section === 'dictation') {
+    pages.open({ kind: 'sync' })
+    return
+  }
   pages.back()
+}
+
+function onOpenDictationSettings(): void {
+  pages.open({ kind: 'sync', section: 'dictation' })
 }
 </script>
 
@@ -179,7 +188,11 @@ function onBack(): void {
         @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__sync">
-        <slot name="sync" />
+        <slot
+          name="sync"
+          :is-dictation-open="pages.page.value.section === 'dictation'"
+          :open-dictation="onOpenDictationSettings"
+        />
       </div>
     </template>
   </ScreenSwitch>
