@@ -3,14 +3,17 @@ export const DOCS = 'https://docs.numen.md'
 export const FORUM = 'https://forum.numen.md'
 export const GITHUB = 'https://github.com/jiva-studio/numen/'
 export const STUDIO = 'https://jiva.studio'
-const SNAP = 'https://snapcraft.io/numen-md'
 export const DOWNLOAD = '/#get'
 
 /** The studio's own profiles on other sites. */
 export const STUDIO_PROFILES: readonly string[] = ['https://github.com/jiva-studio', 'https://x.com/jiva_studio']
 
 /** Numen's own pages on other sites. */
-export const NUMEN_PROFILES: readonly string[] = [GITHUB, SNAP]
+export const NUMEN_PROFILES: readonly string[] = [
+  GITHUB,
+  'https://snapcraft.io/numen-md',
+  'https://alternativeto.net/software/numen/',
+]
 
 /** The two shelves of the downloads: the newest release and the newest nightly build. */
 export type Shelf = 'latest' | 'nightly'
@@ -22,12 +25,13 @@ export const FEEDS: Readonly<Record<Shelf, string>> = {
 }
 
 /** Where the newest stable release serves its files under names without a version. */
-export const LATEST_DOWNLOADS = 'https://github.com/jiva-studio/numen/releases/latest/download'
+export const LATEST_DOWNLOADS = `${GITHUB}releases/latest/download`
 
 function getStatusFeedUrl(configured: string | undefined): string {
   return configured?.trim() || 'https://numen-status.b-cdn.net/'
 }
 
+/** The feed the status page reads. */
 export const STATUS_FEED = getStatusFeedUrl(import.meta.env.PUBLIC_NUMEN_STATUS_FEED)
 
 function getPromoVideoUrl(
@@ -40,18 +44,21 @@ function getPromoVideoUrl(
   return `${base || 'https://dl.numen.md'}/promo/${filename}`
 }
 
+/** The demo video of Numen on the home page. */
 export const PROMO_VIDEO = getPromoVideoUrl(
   import.meta.env.PUBLIC_NUMEN_PROMO_VIDEO,
   import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
   'numen-promo.mp4?v=2',
 )
 
+/** The demo video of Numen Sync. */
 export const SYNC_PROMO_VIDEO = getPromoVideoUrl(
   import.meta.env.PUBLIC_NUMEN_SYNC_PROMO_VIDEO,
   import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
   'numen-sync-promo.mp4?v=2',
 )
 
+/** The downloads of each operating system, as files of the newest stable release. */
 export const BUILDS = [
   {
     id: 'macos',
