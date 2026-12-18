@@ -41,6 +41,11 @@ type LinkLookup interface {
 	ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
 }
 
+// RelatedNoteCreator creates a note with a connection to an existing note.
+type RelatedNoteCreator interface {
+	CreateRelatedNote(ctx context.Context, from string, role domain.LinkRole, title string) (string, error)
+}
+
 // NoteArranger renames, moves and removes notes.
 type NoteArranger interface {
 	RenameNote(ctx context.Context, path, title string) (host.NoteRename, error)

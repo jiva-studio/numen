@@ -43,6 +43,10 @@ func (c *call) createNotes() *notes.UseCase {
 	return notes.New(vault.Files, vault.Writer, vault.Index, notepath.NewResolver(vault.Notes, vault.Files))
 }
 
+func (c *call) getRelatedNotes() ports.RelatedNoteCreator {
+	return c.getVault(c.current).RelatedNotes
+}
+
 func (c *call) createFinder() *notes.Finder {
 	vault := c.getVault(c.current)
 	return notes.NewFinder(vault.Files, vault.Notes)

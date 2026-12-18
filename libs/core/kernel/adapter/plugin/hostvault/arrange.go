@@ -15,11 +15,12 @@ import (
 // NoteChanges has the use cases that rename, move and remove the notes of a vault, repairing the
 // links that stop resolving.
 type NoteChanges struct {
-	Rename   note.ReportedRename
-	Move     note.ReportedMove
-	Remove   note.ReportedRemoveNote
-	Links    note.EditLinks
-	AddLinks note.AddLinks
+	Rename        note.ReportedRename
+	Move          note.ReportedMove
+	Remove        note.ReportedRemoveNote
+	Links         note.EditLinks
+	AddLinks      note.AddLinks
+	CreateRelated note.CreateInRelation
 }
 
 // Arranger has the use cases that change the notes of a vault and that run the checks of a vault.
@@ -42,6 +43,19 @@ func (a Arranger) getChanges(v domain.Vault) NoteChanges {
 		return a.Notes
 	}
 	return a.Window
+}
+
+func (a Arranger) CreateRelatedNote(ctx context.Context, input domain.NewRelatedNote) (string, error) {
+	v, err := a.session.open()
+	if err != nil {
+		return "", err
+	}
+	created, err := a.getChanges(v).CreateRelated.Execute(ctx, v, input)
+	a.session.ReportWrites(v.ID, err)
+	if created.Path != "" {
+		return created.Path, nil
+	}
+	return "", err
 }
 
 func (a Arranger) RenameNote(ctx context.Context, path, title string) (plugin.NoteRename, error) {

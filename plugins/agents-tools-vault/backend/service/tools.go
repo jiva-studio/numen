@@ -23,15 +23,16 @@ type Tools struct {
 
 // Vault is the calls the tools make on one vault, each through the narrow interface it needs.
 type Vault struct {
-	Files    ports.FileReader
-	Writer   ports.FileWriter
-	Index    ports.Indexer
-	Notes    ports.NoteLookup
-	Links    ports.LinkLookup
-	Arranger ports.NoteArranger
-	Problems ports.ProblemLister
-	Editor   ports.LinkEditor
-	Selector ports.VaultSelector
+	Files        ports.FileReader
+	Writer       ports.FileWriter
+	Index        ports.Indexer
+	Notes        ports.NoteLookup
+	Links        ports.LinkLookup
+	Arranger     ports.NoteArranger
+	RelatedNotes ports.RelatedNoteCreator
+	Problems     ports.ProblemLister
+	Editor       ports.LinkEditor
+	Selector     ports.VaultSelector
 }
 
 // Library is the calls the library tools make on the text versions and the search index of one vault,

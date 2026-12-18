@@ -52,6 +52,9 @@ service HostNoteService {
   // RemoveNotes moves notes to the vault's trash. A folder returns
   // NOT_A_NOTE. It needs vault:write.
   rpc RemoveNotes(HostNoteServiceRemoveNotesRequest) returns (HostNoteServiceRemoveNotesResponse);
+
+  // CreateRelatedNote creates a note with a connection to an existing note. It needs vault:write.
+  rpc CreateRelatedNote(CreateRelatedNoteRequest) returns (CreateRelatedNoteResponse);
 }
 
 message ListNoteRefsRequest {

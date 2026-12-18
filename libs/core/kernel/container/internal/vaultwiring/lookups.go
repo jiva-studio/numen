@@ -31,6 +31,6 @@ func GetNoteChanges(notes NoteUseCases, report note.WriteReporter) hostvault.Not
 	return hostvault.NoteChanges{
 		Rename: note.NewReportedRename(notes.Place.Rename, report), Move: note.NewReportedMove(notes.Place.Move, report),
 		Remove: note.NewReportedRemoveNote(notes.Place.RemoveNote, report), Links: notes.Edit.Linking,
-		AddLinks: note.NewAddLinks(notes.Edit.Linking),
+		AddLinks: note.NewAddLinks(notes.Edit.Linking), CreateRelated: notes.Connect.CreateInRelation,
 	}
 }

@@ -91,6 +91,11 @@ type Arranger interface {
 	ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
 }
 
+// RelatedNoteCreator creates a note with a relationship to an existing note.
+type RelatedNoteCreator interface {
+	CreateRelatedNote(ctx context.Context, input domain.NewRelatedNote) (string, error)
+}
+
 // LinkEditor edits the frontmatter of the notes of the vault: its links, and its other keys.
 type LinkEditor interface {
 	// AddLinks writes links into the frontmatter links of notes, grouped by note: the links of one
@@ -160,21 +165,22 @@ type Storage interface {
 // notes and links, the plugin's folder in its store, and the cache the installation keeps for a plugin.
 // Each handler uses the capabilities it needs.
 type Access struct {
-	Notes       NoteLookup
-	Frontmatter FrontmatterLookup
-	FileChanges FileChangeLookup
-	Links       LinkLookup
-	Files       FileReader
-	Ranges      FileRanges
-	Ops         FileOperations
-	Writer      FileWriter
-	Arranger    Arranger
-	LinkEditor  LinkEditor
-	Watch       Watch
-	Switch      Switch
-	Storage     Storage
-	Locks       Locks
-	Absent      AbsentFiles
+	Notes        NoteLookup
+	Frontmatter  FrontmatterLookup
+	FileChanges  FileChangeLookup
+	Links        LinkLookup
+	Files        FileReader
+	Ranges       FileRanges
+	Ops          FileOperations
+	Writer       FileWriter
+	Arranger     Arranger
+	RelatedNotes RelatedNoteCreator
+	LinkEditor   LinkEditor
+	Watch        Watch
+	Switch       Switch
+	Storage      Storage
+	Locks        Locks
+	Absent       AbsentFiles
 }
 
 // Locks holds the writers of a vault for a plugin, until the plugin releases them or the hold ends.

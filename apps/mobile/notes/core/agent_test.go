@@ -167,3 +167,67 @@ func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 		t.Errorf("Numen Compute got %d chat requests, want two for the model chosen", len(sent))
 	}
 }
+
+func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetReplies(
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{
+			Name: "note_create_related", Arguments: `{"from":"Heron.md","role":"parent","title":"Birds"}`,
+		}}},
+		fakecompute.Reply{Text: "Created Birds."},
+	)
+	p, client := startPhoneOnCompute(t, stand)
+	anchor := p.ask(t, numenv1connect.NoteServiceCreateNoteProcedure, map[string]any{"title": "Heron"})
+	if anchor["path"] != "Heron.md" {
+		t.Fatalf("CreateNote answered %v", anchor)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{
+		PluginId: "app", Operation: acp.OperationTask,
+	}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("agent rows: %v, %v", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0]
+	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Create Birds as a parent of Heron.", VaultId: getOpenVaultID(t, p)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": model.GetValue()}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var steps []string
+	for stream.Receive() {
+		message := stream.Msg()
+		if message.GetFailure() != nil {
+			t.Fatalf("agent failed: %v", message.GetFailure())
+		}
+		if data := message.GetData(); data != nil {
+			frame := &acp.TaskFrame{}
+			if err := proto.Unmarshal(data, frame); err != nil {
+				t.Fatal(err)
+			}
+			if call := frame.GetToolCall(); call != nil {
+				steps = append(steps, call.GetTitle())
+			}
+		}
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) != 1 || steps[0] != "Create Related Note" {
+		t.Fatalf("agent steps: %v", steps)
+	}
+	text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Birds.md"))
+	if err != nil || !strings.Contains(string(text), "to: Heron") || !strings.Contains(string(text), "role: child") {
+		t.Fatalf("Birds.md = %q, %v; want a child link to Heron", text, err)
+	}
+}
