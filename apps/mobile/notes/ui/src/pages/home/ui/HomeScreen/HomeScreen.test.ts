@@ -261,6 +261,20 @@ describe('the home screen', () => {
     expect(home.get('section[aria-label="Page"]').text()).toContain('Add buy tomato seeds')
   })
 
+  it('shows the pending answer above the Plex controls', async () => {
+    const home = await mountHome({
+      message: 'Water the beans',
+      agent: { ...agent, ask: () => new Promise(() => undefined) },
+    })
+    await home.get('.message-field__agent').trigger('click')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+
+    const foot = home.get('.home-foot')
+    expect(foot.get('[role="status"]').text()).toBe('Waiting for an answer…')
+    expect(isCurrent(home, 'Plex')).toBe(true)
+  })
+
   it('says in the card why the agent gave no reply, and keeps the message in its chat', async () => {
     const silent = {
       ...agent,

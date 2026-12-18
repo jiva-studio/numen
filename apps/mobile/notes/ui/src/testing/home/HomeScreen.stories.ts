@@ -8,6 +8,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref, shallowRef } from 'vue'
 import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
+import { measureRect } from '@numen/ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Vault } from '@/entities/vault'
 import { PlexTab } from '@/pages/plex'
@@ -174,6 +175,12 @@ export const AnAnswer: Story = {
     await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
     const answer = await canvas.findByRole('status')
     await expect(answer).toHaveTextContent('Added “Buy tomato seeds” to Seeds 2027')
+    const card = measureRect(answer)
+    const screen = measureRect(canvasElement)
+    const views = measureRect(canvas.getByRole('navigation', { name: 'Views' }))
+    await expect(card.left).toBeGreaterThan(screen.left)
+    await expect(card.right).toBeLessThan(screen.right)
+    await expect(card.bottom).toBeLessThan(views.top)
     await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
     const page = await canvas.findByRole('region', { name: 'Page' })
     await waitFor(() => expect(within(page).getAllByText('Add buy tomato seeds')).toHaveLength(2))

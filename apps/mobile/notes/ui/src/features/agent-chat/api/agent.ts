@@ -84,7 +84,7 @@ function getFailureLine(failure: ConnectionCallFailure): string {
 async function runTask(
   client: ConnectionCallClient,
   request: acp.TaskRequest,
-  model: AgentModel | null,
+  model: AgentModel,
   show: (live: LiveTurn) => void,
 ): Promise<Result<Reply, string>> {
   const frames = client.call(
@@ -95,9 +95,7 @@ async function runTask(
     },
     {
       priority: 'interactive',
-      ...(model
-        ? { preferred: { connectionId: model.connectionId, options: { model: model.value } } }
-        : {}),
+      preferred: { connectionId: model.connectionId, options: { model: model.value } },
     },
   )
   const state: TaskState = { text: '', step: '', done: null, started: new Map() }
@@ -119,6 +117,7 @@ export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
   const client = createConnectionCallClient(rpc)
   return {
     ask: async (question, show) => {
+      if (question.model === null) return asFailure(WORDS.noModels)
       const request = create(acp.TaskRequestSchema, {
         prompt: question.text,
         conversation: question.chatId,

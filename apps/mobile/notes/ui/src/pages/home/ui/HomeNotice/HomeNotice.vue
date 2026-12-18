@@ -33,6 +33,8 @@ function onDismiss(): void {
   display: flex;
   gap: 0.5rem;
   align-items: flex-start;
+  box-sizing: border-box;
+  max-inline-size: calc(100% - 1.5rem);
   padding: 0.75rem 0.5rem 0.75rem 1rem;
   border-color: var(--numen-alarm);
   background: var(--numen-alarm-bg);
@@ -42,6 +44,7 @@ function onDismiss(): void {
 
 .home-notice__text {
   flex: 1;
+  min-inline-size: 0;
   margin: 0;
   padding-block: 0.375rem;
   line-height: var(--numen-line-height-relaxed);

@@ -95,7 +95,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         v-else-if="answer"
         key="answer"
         :text="answer.text"
-        :step="answer.step"
+        :step="answer.step || CHAT_WORDS.waitingForAnswer"
         :is-running="answer.isRunning"
         :open-label="CHAT_WORDS.openChat"
         :close-label="CHAT_WORDS.close"
