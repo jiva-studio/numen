@@ -1,7 +1,8 @@
-import { onScopeDispose, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
-import type { SearchSettingsApi, SemanticSearch, VectorRecipe } from '@/entities/semantic-search'
+import type { SearchSettingsApi, SemanticSearch } from '@/entities/semantic-search'
 import { formatError } from '@/shared/api/errors'
+import { useRecipeList } from './useRecipeList'
 
 /**
  * The search settings screen: the plugin of semantic search and the recipes of the index are read when it opens;
@@ -11,50 +12,19 @@ import { formatError } from '@/shared/api/errors'
 export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
   const search = shallowRef<SemanticSearch | undefined>()
   const isSwitching = ref(false)
-  const recipes = shallowRef<readonly VectorRecipe[]>([])
   const deleting = ref('')
   const problem = ref('')
-  let refresh: number | undefined
-  let generation = 0
-  let isClosed = false
 
   const report = (error: unknown): void => {
     problem.value = formatError(error)
   }
 
-  function stopRefresh(): void {
-    if (refresh !== undefined) timer.stop(refresh)
-    refresh = undefined
-  }
-
-  onScopeDispose(() => {
-    isClosed = true
-    stopRefresh()
+  const { recipes, loadRecipes } = useRecipeList({
+    list: api.listRecipes,
+    timer,
+    isSearchOn: () => search.value?.isOn === true,
+    report,
   })
-
-  function refreshWhileIndexing(): void {
-    if (
-      isClosed ||
-      !search.value?.isOn ||
-      recipes.value.some((one) => one.isCurrent && one.size > 0)
-    ) {
-      return
-    }
-    refresh = timer.start(() => {
-      refresh = undefined
-      loadRecipes().catch(report)
-    }, 2000)
-  }
-
-  const loadRecipes = async (): Promise<void> => {
-    if (isClosed) return
-    stopRefresh()
-    const read = ++generation
-    const listed = await api.listRecipes()
-    if (isClosed || read !== generation) return
-    recipes.value = listed
-    refreshWhileIndexing()
-  }
 
   async function open(): Promise<void> {
     search.value = await api.read()
