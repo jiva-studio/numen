@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/chatmodel"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/transcript"
 )
 
 // Health is the list of health items of the host, where the plugin says what does not work.
@@ -65,4 +66,10 @@ type Chatter interface {
 	Chat(ctx context.Context, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error)
 	// ListModels returns the chat models the server offers, in its order.
 	ListModels(ctx context.Context, token string) ([]chatmodel.Model, error)
+}
+
+// SpeechServer is the transcription service of the Compute server. Its errors are those of Embedder.
+type SpeechServer interface {
+	// TranscribeRecording sends the recording as it is and returns the stretches of speech heard in it, in order.
+	TranscribeRecording(ctx context.Context, token string, recording transcript.Recording) ([]transcript.Cue, error)
 }

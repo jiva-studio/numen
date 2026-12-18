@@ -403,3 +403,22 @@ func TestListItems_Labels(t *testing.T) {
 		t.Errorf("items of a plugin that listed none = %v", got)
 	}
 }
+
+func TestAToolNameOfTwoPluginsIsListedAndCalledOnlyFromThePluginOfTheFirstID(t *testing.T) {
+	host := newPluginHost(t, map[string]*toolPlugin{
+		orchardPlugin: {tools: []*v1.PluginTool{{Name: "harvest_create", Title: "Harvest of the orchard", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY}}},
+		gardenPlugin:  {tools: []*v1.PluginTool{{Name: "harvest_create", Title: "Harvest of the garden", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY}}},
+	})
+	catalog := newCatalog(host, filesIn(t, ""))
+
+	listed := catalog.ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+	_, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: "harvest_create"})
+
+	if len(listed) != 1 || listed[0].GetTitle() != "Harvest of the garden" {
+		t.Errorf("the listing gave %v, want the one tool of the garden", listed)
+	}
+	if starts := host.takeStarts(); err != nil || !slices.Equal(starts, []string{gardenPlugin}) {
+		t.Errorf("the call started %v (%v), want the garden", starts, err)
+	}
+}

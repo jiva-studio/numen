@@ -298,7 +298,8 @@ func newVaultToolsServer(report func(error)) func(map[string]string) (http.Handl
 }
 
 func serveComputePlugin(vars map[string]string) (http.Handler, error) {
-	return server.NewLinkedHandler(vars, computeservice.Mount)
+	app := computeservice.NewApp()
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 
 func (c *Core) closeServer() error {

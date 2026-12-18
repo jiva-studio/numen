@@ -1,6 +1,6 @@
 # Numen Compute
 
-Connects Numen to the Numen Compute server for embeddings and chat, so that a device without a model of its own can search by meaning and run the agent. The device holds no key of a provider: it signs in with its identity and calls only the Compute server.
+Connects Numen to the Numen Compute server for embeddings, chat and transcription, so that a device without a model of its own can search by meaning, run the agent and transcribe recordings. The device holds no key of a provider: it signs in with its identity and calls only the Compute server.
 
 <!-- more -->
 
@@ -8,6 +8,7 @@ Connects Numen to the Numen Compute server for embeddings and chat, so that a de
 
 - **Search by meaning with the vectors of the server**: Add a connection of the type Numen Compute in Connections, then choose Connection as the source of Vector Embeddings and pick it there. Vector Embeddings then has the server turn the text of each chunk and each search query into a vector. Only those texts leave the device; their paths and ids stay.
 - **Run the agent on the phone**: The phone finds the connection on its own and the Numen agent chats through it. On a computer, add the connection to the rows of the Numen agent, or of any other plugin that chats.
+- **Transcribe a recording**: Choose **Transcribe** on the menu of an audio file. The plugin sends the file to the server and writes what the server heard as the transcript of the recording, with the time of each stretch of speech. The task list shows the transcription while it runs, and the reason when it fails.
 
 ## How it works
 
@@ -21,10 +22,15 @@ A chat goes to the OpenAI-compatible chat completions endpoint, `/v1/chat/comple
 
 A call over a limit of the account is answered 429 with `reset_at` in the body; the connection fails as rate limited with the wait until then, and Vector Embeddings pauses the indexing until it ends. The plugin then shows the health item "Numen Compute chat limit reached until <date>", or the search limit for embeddings, on its page and on the phone in the menu of vaults; the next call of that service the server answers clears it. A server that does not answer, or refuses the session after a new sign-in, sets the connection aside for a while.
 
+The handler of the shared command `app:file.createText` is titled **Transcribe** and covers every `audio/*` file. It sends the file as it is, in any format, as the body of `/v1/listen` of the server with the session as the bearer: the server passes it to Deepgram's pre-recorded API unchanged, with Nova-3 in its many-language mode, punctuation and the speech cut into utterances. Nothing is decoded, cut or converted on the device. Each utterance becomes a segment of a text version of kind `transcript`, kept in the plugin's folder of the vault's store as `<hash of the recording>.jsonl`; a recording whose bytes were transcribed before is not sent again. A call over the limit fails the task with the date the limit ends.
+
+With **Transcribe automatically** on, the plugin declares `onFilesChanged:audio/*` and transcribes, in the background, every recording the file change feed names as added or changed that has no transcript of this plugin. On its first run, and when the feed resets, it reads every recording of the vault. Audio Transcription is another plugin and keeps its own transcripts: with both set to transcribe automatically, each recording is transcribed twice, and with both on, the menu of a recording shows both handlers.
+
 ## Settings
 
 - **Compute server**: The address of the Numen Compute server, `https://compute.numen.md` by default.
 - **Sign-in server**: The address of the server this device signs in to for Compute, `https://sync.numen.md` by default.
+- **Transcribe automatically**: Transcribe every recording in the vault that has no transcript of Numen Compute. Off by default.
 
 Both addresses must be `https`, or `http` on this computer, and the plugin follows no redirect: the session never goes to another host in clear text. A session is used only for the addresses it was opened for; after a change of either, the plugin signs in again.
 

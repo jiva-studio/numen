@@ -37,6 +37,7 @@ func newComputeCall() connection.Call {
 
 type world struct {
 	provider *provider
+	built    services
 	caller   connection.Caller
 	stand    *fakecompute.Server
 	standURL string
@@ -73,8 +74,11 @@ func newWorld(t *testing.T, tokens ...string) world {
 	}
 	reportFault := func(what string, err error) { t.Errorf("%s: %v", what, err) }
 	host := machine{identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault}
-	built := build(host, settings, newHTTPClient(), newStreamHTTPClient())
-	return world{provider: built, caller: llmtest.NewCaller(built.roles(), newComputeCall()), stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now}
+	built := build(host, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
+	return world{
+		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
+		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now,
+	}
 }
 
 func TestTheProfileIsTheComputeModelWithItsPrefixesAndTheServerAsTheSource(t *testing.T) {

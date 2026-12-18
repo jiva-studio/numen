@@ -1,4 +1,5 @@
-// Command connections-compute serves the Numen Compute connection type as a process.
+// Command connections-compute serves the Numen Compute connection type and its transcription of recordings as a
+// process.
 package main
 
 import (
@@ -7,5 +8,6 @@ import (
 )
 
 func main() {
-	server.Run(service.Mount)
+	app := service.NewApp()
+	server.Run(app.Mount, server.WithEventHandler(app.HandleEvent))
 }
