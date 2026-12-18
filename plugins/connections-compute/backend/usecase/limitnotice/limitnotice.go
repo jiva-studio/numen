@@ -22,6 +22,8 @@ const (
 	Chat Service = "chat"
 	// Search is the embedding of texts for the search.
 	Search Service = "search"
+	// Transcription is the transcription of recordings.
+	Transcription Service = "transcription"
 )
 
 // Notice keeps the health items of the limits. The host keeps the items of a plugin stopped as idle, so the first

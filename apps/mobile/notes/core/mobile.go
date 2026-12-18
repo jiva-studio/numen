@@ -166,9 +166,9 @@ func (c *Core) startLocalServer(
 ) (int, error) {
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
-	// connections, which run the agent, and the services of the plugins of the phone. The socket is reachable by every
-	// process on the phone, so only those are mounted. The settings and the files on disk next to the notes are not
-	// served.
+	// connections, which run the agent, the runs of the handlers that create the text of a file and the reading of that
+	// text, and the services of the plugins of the phone. The socket is reachable by every process on the phone, so only
+	// those are mounted. The settings and the files on disk next to the notes are not served.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -180,6 +180,8 @@ func (c *Core) startLocalServer(
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
 		numenv1connect.ConnectionCallServiceName,
+		numenv1connect.CommandServiceName,
+		numenv1connect.TextServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -189,7 +191,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitVaultCalls(vaultsDir, token, handler)))),
+		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limitFileTextCalls(token, limitVaultCalls(vaultsDir, token, handler))))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
