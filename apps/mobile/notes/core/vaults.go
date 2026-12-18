@@ -108,6 +108,6 @@ func makeVaultFolder(vaultsDir, name string) error {
 }
 
 func hasBearerToken(r *http.Request, token string) bool {
-	given, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	given, found := strings.CutPrefix(strings.TrimSpace(r.Header.Get("Authorization")), "Bearer ")
 	return found && token != "" && subtle.ConstantTimeCompare([]byte(given), []byte(token)) == 1
 }
