@@ -12,8 +12,7 @@ export function getAgentScreen(
   page: HomePage | null,
   plexPath: string | null,
 ): AgentScreenContext | undefined {
-  if (view === 'plex' && page === null && plexPath)
-    return { kind: 'plex', notePath: plexPath }
+  if (view === 'plex' && page === null && plexPath) return { kind: 'plex', notePath: plexPath }
 }
 
 /** The words of the quiet line under a file that is not on the phone, or is coming to it. */
