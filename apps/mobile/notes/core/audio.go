@@ -46,6 +46,13 @@ func (a *Audio) Close(id string) {
 	}
 }
 
+// Discard closes the session and releases its sound.
+func (a *Audio) Discard(id string) {
+	if input := a.getInput(); input != nil {
+		input.DiscardAudio(id)
+	}
+}
+
 func (a *Audio) getInput() *audioinput.Input {
 	a.core.mu.Lock()
 	defer a.core.mu.Unlock()

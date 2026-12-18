@@ -1,0 +1,79 @@
+package core_test
+
+import (
+	"bytes"
+	"context"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
+)
+
+func TestStreamPhoneDictationThroughCompute(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetTranscripts(
+		fakecompute.Transcript{Text: "tomato"},
+		fakecompute.Transcript{Text: "tomatoes", IsFinal: true},
+	)
+	p, client := startPhoneOnCompute(t, stand)
+	audio := p.core.GetAudio()
+	id := openAudio(t, p.core)
+	t.Cleanup(func() { audio.Close(id) })
+
+	samples := []byte{0x10, 0x00, 0x20, 0x00}
+	if err := audio.Write(id, samples); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	payload, err := proto.Marshal(&speech.DictateRequest{SourceId: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: speech.OperationDictate, Payload: payload,
+		Priority: v1.Priority_PRIORITY_INTERACTIVE, AudioSourceId: id,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expectDictationFrame(t, stream, "tomato", false)
+	audio.Close(id)
+	expectDictationFrame(t, stream, "tomatoes", true)
+	if !stream.Receive() {
+		t.Fatalf("dictation ended before its completion frame: %v", stream.Err())
+	}
+	if done := stream.Msg(); done.GetFailure() != nil {
+		t.Fatalf("dictation failed: %v", done.GetFailure())
+	}
+	if stream.Receive() || stream.Err() != nil {
+		t.Fatalf("dictation did not close cleanly: %v", stream.Err())
+	}
+
+	listened := stand.compute.ListListenStreams()
+	if len(listened) != 1 || !bytes.Equal(listened[0].Audio, samples) {
+		t.Fatalf("Compute received %v, want the microphone samples once", listened)
+	}
+}
+
+func expectDictationFrame(t *testing.T, stream *connect.ServerStreamForClient[v1.ConnectionCallServiceCallResponse], text string, isFinal bool) {
+	t.Helper()
+	if !stream.Receive() {
+		t.Fatalf("dictation ended before %q: %v", text, stream.Err())
+	}
+	answer := stream.Msg()
+	frame := &speech.DictateFrame{}
+	if err := proto.Unmarshal(answer.GetData(), frame); err != nil {
+		t.Fatal(err)
+	}
+	if frame.GetText() != text || frame.GetIsFinal() != isFinal {
+		t.Fatalf("dictation frame = %v, want %q (final=%t)", answer, text, isFinal)
+	}
+}

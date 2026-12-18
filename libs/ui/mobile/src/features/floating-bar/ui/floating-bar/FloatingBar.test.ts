@@ -14,7 +14,7 @@ const mountBar = (props: Record<string, unknown> = {}) =>
       avatar: AVATAR,
       words: BAR_WORDS,
       view: 'list',
-      timer: createManualTimer().timer,
+      device: { timer: createManualTimer().timer },
       ...props,
     },
     slots: { page: '<button type="button">Back</button>' },
@@ -87,12 +87,45 @@ describe('a bar under a page', () => {
 describe('a bar under the keyboard', () => {
   it('moves up by the keyboard inset and back down when the inset is zero', async () => {
     const keyboard = createManualKeyboard()
-    const bar = mountBar({ keyboard: keyboard.keyboard })
+    const bar = mountBar({ device: { keyboard: keyboard.keyboard } })
     keyboard.raise(320)
     await nextTick()
     expect(bar.get('.floating-bar').attributes('style')).toContain('--keyboard: 320px')
     keyboard.raise(0)
     await nextTick()
     expect(bar.get('.floating-bar').attributes('style')).toContain('--keyboard: 0px')
+  })
+})
+
+describe('dictation feedback', () => {
+  it('displays a dictation error and preserves typed text', () => {
+    const bar = mountBar({
+      composing: true,
+      message: 'Buy vegetables',
+      device: { dictation: { error: 'Microphone permission was denied.', isFinishing: false } },
+    })
+
+    expect(bar.get('[role="alert"]').text()).toBe('Microphone permission was denied.')
+    expect(bar.get('textarea').element.value).toBe('Buy vegetables')
+    expect(bar.emitted('update:message')).toBeUndefined()
+  })
+
+  it('keeps the draft available for review after dictation finishes', async () => {
+    const bar = mountBar({
+      composing: true,
+      message: 'Buy tomatoes',
+      device: { dictation: { error: null, isFinishing: true } },
+    })
+
+    expect(bar.get('[role="status"]').text()).toBe('Finishing dictation…')
+    expect(bar.get('textarea').attributes('readonly')).toBeDefined()
+    const agent = bar.get('.message-field__agent')
+    expect(agent.attributes('disabled')).toBeDefined()
+
+    await bar.setProps({ device: { dictation: { error: null, isFinishing: false } } })
+    expect(bar.find('[role="status"]').exists()).toBe(false)
+    expect(bar.get('textarea').element.value).toBe('Buy tomatoes')
+    await agent.trigger('click')
+    expect(bar.emitted('send')).toEqual([['Buy tomatoes']])
   })
 })
