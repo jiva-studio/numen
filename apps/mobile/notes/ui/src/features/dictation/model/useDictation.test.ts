@@ -72,7 +72,7 @@ describe('dictating into the phone message', () => {
     const opening = createDeferred<{ sourceId: string }>()
     const capture = createCapture()
     capture.openAudio.mockReturnValue(opening.promise)
-    const language = ref<DictationLanguage>('ru')
+    const language = ref<DictationLanguage>('ja')
     const sent: string[] = []
     const field = createField(
       {
@@ -95,7 +95,7 @@ describe('dictating into the phone message', () => {
     field.record('start')
     await flushPromises()
 
-    expect(sent).toEqual(['ru', ''])
+    expect(sent).toEqual(['ja', ''])
   })
 
   it('replaces interim text with final text and keeps the unsent message after release', async () => {

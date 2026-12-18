@@ -3,6 +3,7 @@ import { reportFailure, runInBackground, type Clock } from '@numen/ui'
 import {
   getChatTitle,
   type AgentModel,
+  type AgentScreenContext,
   type Ask,
   type Chat,
   type ChatTurn,
@@ -31,6 +32,11 @@ interface Live {
   readonly chatId: string
   readonly run: number
   readonly turn: LiveTurn
+}
+
+interface SendSnapshot {
+  readonly startedAt?: number
+  readonly screen?: AgentScreenContext | undefined
 }
 
 /**
@@ -76,7 +82,12 @@ export function useChats(options: ChatsOptions) {
       }
   }
 
-  const sendTo = async (text: string, inChat: string | null, startedAt: number): Promise<void> => {
+  const sendTo = async (
+    text: string,
+    inChat: string | null,
+    snapshot: SendSnapshot,
+  ): Promise<void> => {
+    const { startedAt = clock.now(), screen } = snapshot
     const chatId = inChat ?? current ?? crypto.randomUUID()
     const run = (runs += 1)
     current = chatId
@@ -90,14 +101,10 @@ export function useChats(options: ChatsOptions) {
     recordTiming('model-resolution', modelStartedAt, readyAt)
     recordTiming('request-ready', startedAt, readyAt)
 
-    let firstTextAt: number | undefined
-    const question = { text, chatId, vaultId: options.vaultId, model }
+    const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
+    const question = addScreenContext({ text, chatId, vaultId: options.vaultId, model }, screen)
     const answered = await ask(question, (turn) => {
-      if (firstTextAt === undefined && turn.text.trim() !== '') {
-        firstTextAt = clock.now()
-        recordTiming('first-text', startedAt, firstTextAt)
-        recordTiming('response-first-text', readyAt, firstTextAt)
-      }
+      measureFirstText(turn)
       showTurn(chatId, run, turn)
     })
     recordTiming('total', startedAt, clock.now())
@@ -110,14 +117,32 @@ export function useChats(options: ChatsOptions) {
     chats,
     card: computed(() => shown.value),
     live: computed(() => live.value),
-    send: (text: string, inChat: string | null, startedAt = clock.now()): void =>
-      runInBackground(sendTo(text, inChat, startedAt), reportFailure),
+    send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
+      runInBackground(sendTo(text, inChat, snapshot), reportFailure),
     dismiss: (): void => {
       shown.value = null
     },
     remember: (chatId: string): void => {
       current = chatId
     },
+  }
+}
+
+function addScreenContext(
+  question: Parameters<Ask>[0],
+  screen?: AgentScreenContext,
+): Parameters<Ask>[0] {
+  return screen ? { ...question, screen } : question
+}
+
+function createFirstTextMeasurement(clock: Pick<Clock, 'now'>, startedAt: number, readyAt: number) {
+  let hasText = false
+  return (turn: LiveTurn): void => {
+    if (hasText || turn.text.trim() === '') return
+    hasText = true
+    const firstTextAt = clock.now()
+    recordTiming('first-text', startedAt, firstTextAt)
+    recordTiming('response-first-text', readyAt, firstTextAt)
   }
 }
 

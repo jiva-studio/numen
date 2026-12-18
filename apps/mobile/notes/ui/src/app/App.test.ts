@@ -267,9 +267,11 @@ describe('App and Numen Sync', () => {
     expect(settings.isVisible()).toBe(false)
     const language = dictation.get<HTMLSelectElement>('select')
     expect(language.element.value).toBe('auto')
-    await language.setValue('ru')
+    expect(language.find('option[value="sr"]').text()).toBe('Serbian')
+    expect(language.find('option[value="ja"]').text()).toBe('Japanese')
+    await language.setValue('pt-BR')
     await flushPromises()
-    expect(language.element.value).toBe('ru')
+    expect(language.element.value).toBe('pt-BR')
 
     await tap(app, '[data-testid="back"]')
     expect(settings.isVisible()).toBe(true)
@@ -277,7 +279,7 @@ describe('App and Numen Sync', () => {
     await tap(app, '[data-testid="open-dictation-settings"]')
     expect(
       app.get<HTMLSelectElement>('[data-testid="dictation-settings"] select').element.value,
-    ).toBe('ru')
+    ).toBe('pt-BR')
     await tap(app, '[data-testid="back"]')
     await tap(app, '[data-testid="back"]')
     expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)

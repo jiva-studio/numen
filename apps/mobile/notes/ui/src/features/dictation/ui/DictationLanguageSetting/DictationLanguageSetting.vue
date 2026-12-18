@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { readDictationLanguage, type DictationLanguage } from '../../lib/language'
+import {
+  DICTATION_LANGUAGES,
+  readDictationLanguage,
+  type DictationLanguage,
+} from '../../lib/language'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -23,7 +27,9 @@ function onChange(event: Event): void {
       <span>{{ WORDS.language }}</span>
       <select :value="language" :disabled="isBusy" @change="onChange">
         <option value="auto">{{ WORDS.languageAuto }}</option>
-        <option value="ru">{{ WORDS.languageRussian }}</option>
+        <option v-for="[code, name] in DICTATION_LANGUAGES" :key="code" :value="code">
+          {{ name }}
+        </option>
       </select>
     </label>
     <p v-if="error" class="dictation-language__error" role="alert">{{ error }}</p>

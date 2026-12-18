@@ -14,12 +14,14 @@ import { formatError } from '@/shared/api/errors'
 import type { MobileClients } from '@/shared/api/clients'
 import type { Agent, AgentModel, LiveTurn, Reply } from '../lib/chat'
 import { WORDS } from '../words'
+import { createTaskMeasurements } from './taskMeasurements'
 
 /** The rows of the shell answer the operation; the core uses the connections it detected. */
 const SHELL = 'app'
 
 /** The row field whose values are the models of the agent. */
 const MODELS = 'llm.models'
+const SCREEN_CONTEXT = 'app/screen'
 
 /** The kinds of a tool call that change the vault: the thing the agent did. */
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
@@ -46,23 +48,31 @@ const readStep = (call: acp.ToolCall): Step => ({
   path: call.locations[0]?.path ?? '',
 })
 
-function readFrame(frame: acp.TaskFrame, state: TaskState): void {
+function readFrame(
+  frame: acp.TaskFrame,
+  state: TaskState,
+  measurements: ReturnType<typeof createTaskMeasurements>,
+): void {
   const { update } = frame
   if (update.case === 'agentMessageChunk') {
     state.text += update.value.text
     state.step = ''
+    if (update.value.text.trim() !== '') measurements.receiveText()
   } else if (update.case === 'toolCall') {
     const step = readStep(update.value)
+    const isWrite = CHANGES.includes(update.value.kind)
     state.step = step.line
-    if (CHANGES.includes(update.value.kind)) state.started.set(update.value.toolCallId, step)
+    if (isWrite) state.started.set(update.value.toolCallId, step)
+    measurements.startTool(update.value.toolCallId, isWrite)
   } else if (update.case === 'toolCallUpdate') {
-    const step = state.started.get(update.value.toolCallId)
-    if (step && update.value.status === acp.ToolCallStatus.COMPLETED) state.done = step
-    if (
-      update.value.status === acp.ToolCallStatus.COMPLETED ||
-      update.value.status === acp.ToolCallStatus.FAILED
-    )
-      state.started.delete(update.value.toolCallId)
+    const { toolCallId, status } = update.value
+    const isSuccessful = status === acp.ToolCallStatus.COMPLETED
+    const step = state.started.get(toolCallId)
+    if (step && isSuccessful) state.done = step
+    if (isSuccessful || status === acp.ToolCallStatus.FAILED) {
+      state.started.delete(toolCallId)
+      measurements.finishTool(toolCallId, isSuccessful)
+    }
   }
 }
 
@@ -87,6 +97,7 @@ async function runTask(
   model: AgentModel,
   show: (live: LiveTurn) => void,
 ): Promise<Result<Reply, string>> {
+  const measurements = createTaskMeasurements()
   const frames = client.call(
     {
       pluginId: SHELL,
@@ -99,16 +110,21 @@ async function runTask(
     },
   )
   const state: TaskState = { text: '', step: '', done: null, started: new Map() }
-  for (;;) {
-    const next = await frames.next()
-    const { text, done } = state
-    if (next.done === true) {
+  try {
+    for (;;) {
+      const next = await frames.next()
+      if (next.done !== true) {
+        readFrame(fromBinary(acp.TaskFrameSchema, next.value), state, measurements)
+        show({ step: state.step, text: state.text, isRunning: true })
+        continue
+      }
+      const { text, done } = state
       show({ step: '', text, isRunning: false })
       if (!next.value.ok) return asFailure(getFailureLine(next.value.error))
       return asValue(done ? { text, action: done.line, path: done.path } : { text })
     }
-    readFrame(fromBinary(acp.TaskFrameSchema, next.value), state)
-    show({ step: state.step, text: state.text, isRunning: true })
+  } finally {
+    measurements.publish()
   }
 }
 
@@ -122,6 +138,16 @@ export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
         prompt: question.text,
         conversation: question.chatId,
         vaultId: question.vaultId,
+        ...(question.screen
+          ? {
+              toolContext: {
+                [SCREEN_CONTEXT]: JSON.stringify({
+                  kind: question.screen.kind,
+                  notePath: question.screen.notePath,
+                }),
+              },
+            }
+          : {}),
       })
       try {
         return await runTask(client, request, question.model, show)

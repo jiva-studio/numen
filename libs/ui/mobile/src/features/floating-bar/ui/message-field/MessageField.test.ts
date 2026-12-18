@@ -114,6 +114,68 @@ describe('a hold of the agent button', () => {
     expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
   })
 
+  it('keeps the draft available and fades each new or revised recognition word', async () => {
+    const { field, manual, agent } = createMessageField({
+      open: true,
+      modelValue: 'Plan:',
+      dictation: { error: null, isFinishing: false },
+    })
+    const input = field.get('textarea')
+    const suffix = '.dictation-preview__word'
+    await agent().trigger('pointerdown', down)
+    manual.fire()
+    await field.setProps({
+      modelValue: 'Plan: buy ripe',
+      dictation: {
+        error: null,
+        isFinishing: false,
+        recognition: { draft: 'Plan: buy ripe', start: 5 },
+      },
+    })
+    expect(input.element.value).toBe('Plan: buy ripe')
+    expect(field.findAll(suffix).map((word) => word.text())).toEqual(['buy', 'ripe'])
+    expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
+
+    await field.setProps({
+      modelValue: 'Plan: buy ripe peas',
+      dictation: {
+        error: null,
+        isFinishing: false,
+        recognition: { draft: 'Plan: buy ripe peas', start: 5 },
+      },
+    })
+    expect(input.element.value).toBe('Plan: buy ripe peas')
+    expect(field.get(suffix).text()).toBe('peas')
+    expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
+
+    await field.setProps({
+      modelValue: 'Plan: buy ripe pears',
+      dictation: {
+        error: null,
+        isFinishing: false,
+        recognition: { draft: 'Plan: buy ripe pears', start: 5 },
+      },
+    })
+    expect(input.element.value).toBe('Plan: buy ripe pears')
+    expect(field.get(suffix).text()).toBe('pears')
+  })
+
+  it('keeps the fade when the stream closes on the final draft', async () => {
+    const { field, manual, agent } = createMessageField({ open: true })
+    await agent().trigger('pointerdown', down)
+    manual.fire()
+    await field.setProps({
+      modelValue: 'Buy peas',
+      dictation: { error: null, isFinishing: false, recognition: { draft: 'Buy peas', start: 0 } },
+    })
+    expect(field.find('.dictation-preview').exists()).toBe(true)
+    await agent().trigger('pointerup')
+    expect(field.find('.dictation-preview').exists()).toBe(true)
+    await field.get('.dictation-preview__word:last-child').trigger('animationend')
+    expect(field.find('.dictation-preview').exists()).toBe(false)
+    expect(field.get('textarea').element.value).toBe('Buy peas')
+  })
+
   it('marks the close button near the cancel distance and emits cancel past it', async () => {
     const { field, manual, agent } = createMessageField()
     await agent().trigger('pointerdown', down)

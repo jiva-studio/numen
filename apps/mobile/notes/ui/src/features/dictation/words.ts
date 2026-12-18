@@ -1,7 +1,6 @@
 export const WORDS = {
   language: 'Dictation language',
   languageAuto: 'Automatic',
-  languageRussian: 'Русский',
   languageLoadError: 'Could not load the dictation language.',
   languageSaveError: 'Could not save the dictation language.',
   microphoneDenied: 'Microphone access was denied.',

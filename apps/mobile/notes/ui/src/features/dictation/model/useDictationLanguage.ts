@@ -1,13 +1,13 @@
 import { ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { DevicePreferences } from '@/shared/api/devicePreferences'
+import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
 import type { DictationLanguage } from '../lib/language'
 import { readDictationLanguage } from '../lib/language'
 import { WORDS } from '../words'
 
 const KEY = 'numen.dictation.language'
 
-export function useDictationLanguage(preferences: DevicePreferences) {
+export function useDictationLanguage(preferences: DevicePreferences = createDevicePreferences()) {
   const language = ref<DictationLanguage>('auto')
   const isBusy = ref(true)
   const error = ref('')
