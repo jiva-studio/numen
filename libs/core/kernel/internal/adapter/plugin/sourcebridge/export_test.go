@@ -1,5 +1,7 @@
 package sourcebridge
 
+import "time"
+
 // WaitForAnnouncements returns once no announcement of a model change is running.
 func (b *Source) WaitForAnnouncements() {
 	b.announceMu.Lock()
@@ -13,4 +15,12 @@ func (b *Source) IsListenerLockFree() bool {
 	}
 	b.changeMu.Unlock()
 	return true
+}
+
+// SetRetryGap sets how long a source waits after a failed read before a use of it reads it again, until the
+// test ends.
+func SetRetryGap(t interface{ Cleanup(func()) }, gap time.Duration) {
+	previous := retryGap
+	retryGap = gap
+	t.Cleanup(func() { retryGap = previous })
 }

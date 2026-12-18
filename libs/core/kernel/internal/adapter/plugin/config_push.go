@@ -31,7 +31,6 @@ type configPlugins interface {
 	getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool)
 	listIDs() []string
 	getPluginSettings(pluginID string) map[string]any
-	isPluginEnabled(pluginID string) bool
 }
 
 // ConfigPush gives the running plugins their configuration: the settings and the performance profile,
@@ -81,16 +80,12 @@ func (c *ConfigPush) Refresh(ctx context.Context, forced ...string) error {
 }
 
 // WatchPluginConfig registers fn to run each time the plugin has been given its configuration, and each
-// time its configuration changes while it does not run and is enabled. A started plugin given the
-// configuration fn last ran for does not run fn.
+// time its configuration changes while it does not run, as when it is switched on or off. A started plugin
+// given the configuration fn last ran for does not run fn.
 // fn runs on its own goroutine, so it may call the plugin while the delivery of Configure is locked.
 // The returned function removes the registration.
 func (c *ConfigPush) WatchPluginConfig(pluginID string, fn func()) (stop func()) {
-	return c.delivery.WatchConfig(pluginID, func() {
-		if c.set.isPluginEnabled(pluginID) {
-			fn()
-		}
-	})
+	return c.delivery.WatchConfig(pluginID, fn)
 }
 
 // GetPluginConfigRevision returns a digest of what the plugin is configured with: its version, its settings

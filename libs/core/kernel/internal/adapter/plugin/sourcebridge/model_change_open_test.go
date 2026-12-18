@@ -43,6 +43,7 @@ func TestEmbedderReportsFailedOpenAfterSettingChange(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
+		plugins: failingActivator{},
 	}
 	var reports []error
 	b.SetDescriptionReadErrorHandler(func(err error) { reports = append(reports, err) })
@@ -69,6 +70,7 @@ func TestASettingDropsTheErrorOfTheEarlierReadBeforeTheNextRead(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
+		plugins: failingActivator{},
 	}
 	b.reportReadError(errors.New("choose a connection"))
 	var reports []error
@@ -93,6 +95,7 @@ func TestASettingAfterAGoodReadReportsOnlyTheNextRead(t *testing.T) {
 		service: bridge.Service[numenv1connect.SearchSourceServiceClient]{
 			Host: failingActivator{}, PluginID: embeddingPluginID, NewClient: numenv1connect.NewSearchSourceServiceClient,
 		},
+		plugins: failingActivator{},
 	}
 	b.reportReadError(nil)
 	var reports []error

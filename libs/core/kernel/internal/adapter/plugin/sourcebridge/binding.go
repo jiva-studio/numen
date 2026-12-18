@@ -14,9 +14,15 @@ type CapabilityResolver interface {
 	ResolveCapability(capability string) (manifest.DiscoveredPlugin, error)
 }
 
-// PluginAccess resolves the source provider and subscribes to its settings.
+// PluginLister lists the plugins the host knows, switched on or off, in the order of their ids.
+type PluginLister interface {
+	ListPlugins() []manifest.DiscoveredPlugin
+}
+
+// PluginAccess resolves the source provider, lists the plugins that may provide it and subscribes to its settings.
 type PluginAccess struct {
 	CapabilityResolver
+	PluginLister
 	ConfigWatcher
 }
 
@@ -48,16 +54,19 @@ func (b Binding) Open(ctx context.Context) (*Source, func() error, error) {
 	return b.open(func(string) (*Source, error) { return Open(ctx, b.Activator, b.Plugins, b.Descriptions) })
 }
 
-// OpenWatching opens the source as Open does, also when the plugin cannot describe it yet. The source passes
-// the outcome of each read of its description to WatchReadError.
+// OpenWatching opens the source as Open does, also when the plugin cannot describe it yet or is switched off.
+// The source passes the outcome of each read of its description to WatchReadError. Where no plugin declares
+// the source, there is none.
 func (b Binding) OpenWatching(ctx context.Context) (*Source, func() error, error) {
-	source, closeSource, err := b.open(func(string) (*Source, error) {
-		return OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, nil)
-	})
-	if err != nil {
-		return nil, func() error { return nil }, err
+	none := func() error { return nil }
+	source, err := OpenWatching(ctx, b.Activator, b.Plugins, b.Descriptions, nil)
+	if errors.Is(err, domain.ErrUnavailable) {
+		return nil, none, nil
 	}
-	return source, closeSource, nil
+	if err != nil {
+		return nil, none, err
+	}
+	return source, source.Close, nil
 }
 
 func (b Binding) open(openSource func(string) (*Source, error)) (*Source, func() error, error) {
