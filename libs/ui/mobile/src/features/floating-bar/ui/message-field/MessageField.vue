@@ -13,13 +13,16 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
 import { getSlideOpacity, getSlideShift, isCancelNear } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
+import { useDictationPreview } from '../../model/useDictationPreview'
 import { useMessageField } from '../../model/useMessageField'
+import DictationPreview from './DictationPreview.vue'
 import {
   MESSAGE_FIELD_WORDS,
   type DictationStatus,
   type MessageFieldWords,
 } from './MessageField.types'
 
+/* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
   defineProps<{
     isPinned?: boolean
@@ -40,8 +43,10 @@ const text = defineModel<string>({ default: '' })
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
+/* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ send: [text: string]; record: [step: 'start' | 'stop' | 'cancel'] }>()
 
+/* --------------------------------- State ---------------------------------- */
 const field = useTemplateRef<HTMLTextAreaElement>('field')
 const agent = useTemplateRef<InstanceType<typeof FloatingButton>>('agent')
 
@@ -63,6 +68,8 @@ const agentLabel = computed(() => {
 })
 
 const isFinishing = computed(() => props.dictation?.isFinishing === true)
+const dictationPreview = useDictationPreview(text, () => props.dictation?.recognition, field)
+const { preview, scrollTop } = dictationPreview
 
 const isCloseMarked = computed(() => isCancelNear(press.slide.value))
 
@@ -71,6 +78,7 @@ const slideStyle = computed(() => ({
   opacity: getSlideOpacity(press.slide.value),
 }))
 
+/* --------------------------------- Hooks ---------------------------------- */
 watch(
   isOpen,
   (open) => {
@@ -79,6 +87,7 @@ watch(
   { flush: 'post' },
 )
 
+/* -------------------------------- Handlers -------------------------------- */
 function onClose(): void {
   message.close()
 }
@@ -111,11 +120,23 @@ function onKeyDown(event: KeyboardEvent): void {
           ref="field"
           v-model="text"
           class="message-field__input"
+          :class="{ 'message-field__input--previewed': preview }"
           rows="1"
           :readonly="state.isRecording || isFinishing"
           :aria-busy="isFinishing || undefined"
           :placeholder="state.isRecording ? words.listening : words.placeholder"
           @keydown="onKeyDown"
+          @scroll="dictationPreview.onScroll"
+        />
+        <DictationPreview
+          v-if="preview"
+          :key="preview.id"
+          class="message-field__preview"
+          :before="preview.before"
+          :parts="preview.parts"
+          :last-word="preview.lastWord"
+          :scroll-top="scrollTop"
+          @settled="dictationPreview.clear"
         />
       </label>
       <p v-if="dictation?.error" class="message-field__feedback" role="alert">
@@ -200,12 +221,14 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 .message-field__grow {
+  position: relative;
   display: grid;
   min-inline-size: 0;
 }
 
 .message-field__grow::after,
-.message-field__input {
+.message-field__input,
+.message-field__preview {
   grid-area: 1 / 1;
   max-block-size: calc(6 * var(--numen-phone-line));
   margin: 0;
@@ -230,6 +253,13 @@ function onKeyDown(event: KeyboardEvent): void {
   color: var(--numen-ink);
   outline: none;
   resize: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .message-field__input--previewed {
+    color: transparent;
+    caret-color: var(--numen-ink);
+  }
 }
 
 .message-field__label {

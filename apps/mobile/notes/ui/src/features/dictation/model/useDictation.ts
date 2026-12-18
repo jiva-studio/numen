@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { DictationApi } from '../api/dictation'
 import { WORDS } from '../words'
@@ -36,6 +36,7 @@ function watchMicrophone(
 export function useDictation(message: Ref<string>, getApi: () => DictationApi | undefined) {
   const error = ref<string | null>(null)
   const isFinishing = ref(false)
+  const recognition = shallowRef<{ readonly draft: string; readonly start: number }>()
   let active: RecordingSession | undefined
   let latest: RecordingSession | undefined
 
@@ -64,6 +65,7 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
 
   function start(api: DictationApi): void {
     error.value = null
+    recognition.value = undefined
     const session = createRecordingSession(api, message.value)
     active = session
     latest = session
@@ -75,7 +77,9 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
           const text = frame.text.trim()
           if (frame.isFinal) session.final.push(text)
           session.interim = frame.isFinal ? '' : text
-          message.value = getDictationText(session)
+          const draft = getDictationText(session)
+          recognition.value = { draft, start: session.before.length }
+          message.value = draft
         },
         onError: (why) => fail(session, why),
         onEnd: () => discard(session),
@@ -95,6 +99,7 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
   function cancel(): void {
     error.value = null
     if (!active) return
+    recognition.value = undefined
     message.value = active.before
     discard(active)
   }
@@ -114,5 +119,5 @@ export function useDictation(message: Ref<string>, getApi: () => DictationApi | 
     if (step === 'cancel') cancel()
   }
 
-  return { error, isFinishing, record }
+  return { error, recognition, isFinishing, record }
 }
