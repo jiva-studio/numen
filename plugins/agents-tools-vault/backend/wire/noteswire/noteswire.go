@@ -4,9 +4,16 @@ package noteswire
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/api"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/notes"
 )
+
+func CreateRelatedNote(ctx context.Context, u ports.RelatedNoteCreator, in api.RelatedNoteInput) (api.RelatedNoteOutput, error) {
+	path, err := u.CreateRelatedNote(ctx, in.From, domain.LinkRole(in.Role), in.Title)
+	return api.RelatedNoteOutput{Path: path}, err
+}
 
 func ReadNote(ctx context.Context, u *notes.UseCase, in api.NoteReadInput) (api.NoteReadOutput, error) {
 	note, err := u.Read(ctx, in.Path)

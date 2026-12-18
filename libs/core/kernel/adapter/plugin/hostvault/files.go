@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 )
 
 // Files reads the files of the vault.
@@ -39,11 +40,12 @@ type filePlacer interface {
 // Writer writes the files of the vault and indexes them. Locks, where set, holds the writers of the vault
 // apart while a call writes.
 type Writer struct {
-	Write  file.WriteFile
-	Create file.CreateFile
-	Index  file.ScanFiles
-	Locks  vault.Locks
-	Absent *Absent
+	Write   file.WriteFile
+	Create  file.CreateFile
+	Related note.CreateInRelation
+	Index   file.ScanFiles
+	Locks   vault.Locks
+	Absent  *Absent
 
 	Move         fileMover
 	Remove       fileRemover
@@ -105,6 +107,20 @@ func (w Writer) CreateFile(ctx context.Context, path string, content []byte) err
 	err = w.Create.Execute(ctx, v, path, content)
 	w.session.ReportWrites(v.ID, err)
 	return err
+}
+
+// CreateRelatedNote creates a note with a connection to an existing note.
+func (w Writer) CreateRelatedNote(ctx context.Context, input domain.NewRelatedNote) (string, error) {
+	v, err := w.session.open()
+	if err != nil {
+		return "", err
+	}
+	created, err := w.Related.Execute(ctx, v, input)
+	w.session.ReportWrites(v.ID, err)
+	if created.Path != "" {
+		return created.Path, nil
+	}
+	return "", err
 }
 
 // ScanFiles updates the index for the files named, which the plugin wrote outside the vault calls.

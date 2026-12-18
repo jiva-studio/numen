@@ -13,6 +13,16 @@ type NoteReadOutput struct {
 	Frontmatter map[string]any `json:"frontmatter,omitempty" jsonschema:"parsed YAML frontmatter, if present"`
 }
 
+type RelatedNoteInput struct {
+	From  string `json:"from" jsonschema:"exact relative path of the existing note"`
+	Role  string `json:"role" jsonschema:"role of the new note relative to from,enum=parent,enum=child,enum=jump"`
+	Title string `json:"title" jsonschema:"title of the new note; empty creates an untitled note"`
+}
+
+type RelatedNoteOutput struct {
+	Path string `json:"path" jsonschema:"relative path of the created note"`
+}
+
 type NoteWriteInput struct {
 	Path        string  `json:"path" jsonschema:"relative path to the note file"`
 	Text        *string `json:"text,omitempty" jsonschema:"markdown content to write"`

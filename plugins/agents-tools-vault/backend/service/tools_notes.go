@@ -11,6 +11,10 @@ func createNoteTools() []registration {
 		bind(createReadSpec("note_read", "Read Note",
 			"Read the content, body prose, title, and metadata of a note in the vault."),
 			(*call).createNotes, noteswire.ReadNote),
+		bind(createWriteSpec("note_create_related", "Create Related Note",
+			"Create a note with a parent, child or jump connection to an existing note in one operation. "+
+				"Use the given or focused note path directly. The result gives the created path and confirms the connection."),
+			(*call).getRelatedNotes, noteswire.CreateRelatedNote),
 		bind(createWriteSpec("note_write", "Write Note",
 			"Atomically write or create a note in the vault. If fingerprint is provided, verifies optimistic concurrency."),
 			(*call).createNotes, noteswire.WriteNote),

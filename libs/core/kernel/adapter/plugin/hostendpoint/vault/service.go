@@ -129,6 +129,7 @@ func mountDocuments(
 	addUnary(note, numenv1connect.HostNoteServiceRenameNoteProcedure, "RenameNote", arrange.RenameNote)
 	addUnary(note, numenv1connect.HostNoteServiceMoveNotesProcedure, "MoveNotes", arrange.MoveNotes)
 	addUnary(note, numenv1connect.HostNoteServiceRemoveNotesProcedure, "RemoveNotes", arrange.RemoveNotes)
+	addUnary(note, numenv1connect.HostNoteServiceCreateRelatedNoteProcedure, "CreateRelatedNote", arrange.CreateRelatedNote)
 	note.mount(mux)
 
 	link := newRouter(v1.File_numen_v1_hostlink_proto, numenv1connect.HostLinkServiceName, options)

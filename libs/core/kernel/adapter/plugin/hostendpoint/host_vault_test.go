@@ -130,6 +130,10 @@ func (m *memoryVault) WriteFile(_ context.Context, path string, content []byte, 
 	return m.stat(path)
 }
 
+func (m *memoryVault) CreateRelatedNote(context.Context, domain.NewRelatedNote) (string, error) {
+	return "", errors.ErrUnsupported
+}
+
 func (m *memoryVault) CreateFile(_ context.Context, path string, content []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

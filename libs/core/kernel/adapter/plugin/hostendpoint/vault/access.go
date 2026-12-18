@@ -73,6 +73,7 @@ type FileWriter interface {
 	// WriteFile replaces the file if it still matches the baseline, and returns the new file stat.
 	WriteFile(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error)
 	CreateFile(ctx context.Context, path string, content []byte) error
+	CreateRelatedNote(ctx context.Context, input domain.NewRelatedNote) (string, error)
 	// ScanFiles updates the index for the files named.
 	ScanFiles(ctx context.Context, paths []string) error
 }

@@ -132,6 +132,7 @@ func getVaultPermissions() map[string]string {
 		numenv1connect.HostNoteServiceRenameNoteProcedure:         manifest.PermissionVaultWrite,
 		numenv1connect.HostNoteServiceMoveNotesProcedure:          manifest.PermissionVaultWrite,
 		numenv1connect.HostNoteServiceRemoveNotesProcedure:        manifest.PermissionVaultWrite,
+		numenv1connect.HostNoteServiceCreateRelatedNoteProcedure:  manifest.PermissionVaultWrite,
 		numenv1connect.HostLinkServiceListLinksProcedure:          manifest.PermissionVaultRead,
 		numenv1connect.HostLinkServiceListBacklinksProcedure:      manifest.PermissionVaultRead,
 		numenv1connect.HostLinkServiceResolveLinksProcedure:       manifest.PermissionVaultRead,
