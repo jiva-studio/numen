@@ -86,7 +86,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 		ID: getTaskID(vault, path), Title: taskLoading, Detail: path, IsUserStarted: true,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
-	model, releaseModel, err := t.openRecognizer(ctx, selected)
+	model, releaseModel, err := selected.openRecognizer(ctx, t.engines, t.report)
 	if err != nil {
 		return fmt.Errorf("open the model: %w", err)
 	}

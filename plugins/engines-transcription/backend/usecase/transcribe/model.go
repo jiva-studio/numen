@@ -27,9 +27,9 @@ func (s modelSelection) getKey(fileHash string) string {
 	return fileHash + "-" + s.id
 }
 
-func (t *transcription) openRecognizer(ctx context.Context, selection modelSelection) (ports.Recognizer, func(), error) {
+func (selection modelSelection) openRecognizer(ctx context.Context, engines Engines, report func(string, error)) (ports.Recognizer, func(), error) {
 	if selection.open == nil {
-		model, err := t.engines(ctx)
+		model, err := engines(ctx)
 		return model, func() {}, err
 	}
 	model, err := selection.open(ctx)
@@ -38,7 +38,7 @@ func (t *transcription) openRecognizer(ctx context.Context, selection modelSelec
 	}
 	return model, func() {
 		if err := model.Close(); err != nil {
-			t.report("close the transcription model", err)
+			report("close the transcription model", err)
 		}
 	}, nil
 }

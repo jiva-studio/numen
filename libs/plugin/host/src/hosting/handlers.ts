@@ -159,13 +159,23 @@ async function runSharedCommand(
     await runHandler(parts, only, { note, values, isAwaited: run.isAwaited })
     return true
   }
+  const pick = findHandlerPick(handlers, itemId)
+  if (!pick) return false
+  await runHandler(parts, pick.handler, {
+    note,
+    itemId: pick.itemId,
+    values,
+    isAwaited: run.isAwaited,
+  })
+  return true
+}
+
+function findHandlerPick(handlers: readonly HandlerDeclaration[], itemId: string) {
   const separator = itemId.indexOf(ITEM_SEPARATOR)
   const pluginId = separator < 0 ? itemId : itemId.slice(0, separator)
   const handler = handlers.find((one) => one.pluginId === pluginId)
-  if (!handler) return false
-  const item = separator < 0 ? undefined : itemId.slice(separator + 1)
-  await runHandler(parts, handler, { note, itemId: item, values, isAwaited: run.isAwaited })
-  return true
+  if (!handler) return undefined
+  return { handler, itemId: separator < 0 ? undefined : itemId.slice(separator + 1) }
 }
 
 export function createHandlerApi(
