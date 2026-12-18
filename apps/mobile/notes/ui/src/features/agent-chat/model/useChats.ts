@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { reportFailure, runInBackground, type Clock } from '@numen/ui'
 import {
   getChatTitle,
   type AgentModel,
@@ -23,6 +23,7 @@ interface ChatsOptions {
   readonly now: string
   readonly vaultId: string
   readonly getModel: () => Promise<AgentModel | null>
+  readonly clock: Pick<Clock, 'now'>
 }
 
 /** The reply the agent is giving now, the chat it goes to, and the run it is of. */
@@ -40,7 +41,7 @@ interface Live {
  * chat has, so the agent never resumes another conversation under it.
  */
 export function useChats(options: ChatsOptions) {
-  const { ask, now, getModel } = options
+  const { ask, now, getModel, clock } = options
   const chats = ref<readonly Chat[]>(options.initial)
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<Card | null>(null)
@@ -75,7 +76,7 @@ export function useChats(options: ChatsOptions) {
       }
   }
 
-  const sendTo = async (text: string, inChat: string | null): Promise<void> => {
+  const sendTo = async (text: string, inChat: string | null, startedAt: number): Promise<void> => {
     const chatId = inChat ?? current ?? crypto.randomUUID()
     const run = (runs += 1)
     current = chatId
@@ -83,8 +84,23 @@ export function useChats(options: ChatsOptions) {
     const waiting: LiveTurn = { step: '', text: '', isRunning: true }
     live.value = { chatId, run, turn: waiting }
     shown.value = inChat === null ? { chatId, run, ...waiting } : null
-    const question = { text, chatId, vaultId: options.vaultId, model: await getModel() }
-    const answered = await ask(question, (turn) => showTurn(chatId, run, turn))
+    const modelStartedAt = clock.now()
+    const model = await getModel()
+    const readyAt = clock.now()
+    recordTiming('model-resolution', modelStartedAt, readyAt)
+    recordTiming('request-ready', startedAt, readyAt)
+
+    let firstTextAt: number | undefined
+    const question = { text, chatId, vaultId: options.vaultId, model }
+    const answered = await ask(question, (turn) => {
+      if (firstTextAt === undefined && turn.text.trim() !== '') {
+        firstTextAt = clock.now()
+        recordTiming('first-text', startedAt, firstTextAt)
+        recordTiming('response-first-text', readyAt, firstTextAt)
+      }
+      showTurn(chatId, run, turn)
+    })
+    recordTiming('total', startedAt, clock.now())
     const reply = answered.ok ? answered.value : { text: answered.error }
     addTurns(chatId, text, [{ ...reply, isMine: false }])
     settle(chatId, run, reply)
@@ -94,8 +110,8 @@ export function useChats(options: ChatsOptions) {
     chats,
     card: computed(() => shown.value),
     live: computed(() => live.value),
-    send: (text: string, inChat: string | null): void =>
-      runInBackground(sendTo(text, inChat), reportFailure),
+    send: (text: string, inChat: string | null, startedAt = clock.now()): void =>
+      runInBackground(sendTo(text, inChat, startedAt), reportFailure),
     dismiss: (): void => {
       shown.value = null
     },
@@ -103,4 +119,10 @@ export function useChats(options: ChatsOptions) {
       current = chatId
     },
   }
+}
+
+function recordTiming(phase: string, start: number, end: number): void {
+  const name = `numen.agent.${phase}`
+  performance.clearMeasures(name)
+  performance.measure(name, { start, end })
 }

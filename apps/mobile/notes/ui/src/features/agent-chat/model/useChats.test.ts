@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { asFailure, asValue } from '@numen/result'
+import { browserClock } from '@numen/ui'
 import type { AgentModel, Ask, Chat, LiveTurn } from '../lib/chat'
 import { useChats } from './useChats'
 
@@ -21,7 +22,7 @@ const startChats = (
   initial: readonly Chat[],
   ask: Ask,
   getModel: () => Promise<AgentModel | null> = noModel,
-) => useChats({ initial, ask, now: 'Now', vaultId: 'garden', getModel })
+) => useChats({ initial, ask, now: 'Now', vaultId: 'garden', getModel, clock: browserClock })
 
 function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[] = []) {
   const questions: Question[] = []
@@ -63,6 +64,26 @@ describe('useChats', () => {
     agent.finish()
     await flushPromises()
     expect(talk.card.value).toMatchObject({ text: 'Peas go out in March', isRunning: false })
+  })
+
+  it('measures first text separately from preparing the request and finishing it', async () => {
+    const names = ['model-resolution', 'request-ready', 'first-text', 'response-first-text', 'total']
+    const read = () =>
+      names.map((name) => performance.getEntriesByName(`numen.agent.${name}`).length)
+    for (const name of names) performance.clearMeasures(`numen.agent.${name}`)
+    const agent = createAgent(asValue({ text: 'Peas' }), [
+      { step: 'Reading', text: '', isRunning: true },
+      { step: '', text: 'Peas', isRunning: true },
+    ])
+    agent.hold()
+    const talk = startChats([], agent.ask)
+    talk.send('When do peas go out?', null)
+    await flushPromises()
+    expect(read()).toEqual([1, 1, 1, 1, 0])
+
+    agent.finish()
+    await flushPromises()
+    expect(read()).toEqual([1, 1, 1, 1, 1])
   })
 
   it('keeps the agent working after the card is put away, and its reply goes to the chat', async () => {

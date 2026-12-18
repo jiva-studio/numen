@@ -1,5 +1,5 @@
-import { computed, ref, watch, type Ref } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { browserClock, reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import { CHAT_WORDS, useAgentModels, useChats, type Agent, type Chat } from '@/features/agent-chat'
 import { getPageChatId } from '../lib/home'
@@ -31,14 +31,33 @@ export function useAgentTalk(options: AgentTalkOptions) {
     now: CHAT_WORDS.now,
     vaultId: options.vaultId,
     getModel: models.getModel,
+    clock: browserClock,
   })
   const isChoosing = ref(false)
 
-  watch(models.problem, (text) => {
-    if (text && (!isChoosing.value || models.models.value.length > 0)) options.onError(text)
-  })
+  async function prefetchModels(): Promise<void> {
+    if (models.models.value.length > 0) return
+    const identity = await options.identity.getIdentity()
+    if (identity.ok && identity.value !== undefined) await models.load()
+  }
+
+  async function loadForDisplay(): Promise<void> {
+    await models.load()
+    const problem = models.problem.value
+    if (problem && (!isChoosing.value || models.models.value.length > 0)) options.onError(problem)
+  }
+
+  onMounted(() => runInBackground(prefetchModels(), reportFailure))
+  watch(
+    () => pages.page.value?.kind,
+    (kind, previous) => {
+      if (previous === 'sync' && kind !== 'sync')
+        runInBackground(prefetchModels(), reportFailure)
+    },
+  )
 
   async function sendTo(text: string): Promise<void> {
+    const startedAt = browserClock.now()
     const inChat = getPageChatId(pages.page.value)
     const identity = await options.identity.getIdentity()
     if (identity.ok && identity.value === undefined) {
@@ -46,7 +65,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
       pages.open({ kind: 'sync' })
       return
     }
-    talk.send(text, inChat)
+    talk.send(text, inChat, startedAt)
   }
 
   return {
@@ -65,11 +84,11 @@ export function useAgentTalk(options: AgentTalkOptions) {
       talk.dismiss()
       talk.remember(chatId)
       pages.open({ kind: 'chat', id: chatId })
-      if (models.models.value.length === 0) runInBackground(models.load(), reportFailure)
+      if (models.models.value.length === 0) runInBackground(loadForDisplay(), reportFailure)
     },
     chooseModel: (): void => {
       isChoosing.value = true
-      runInBackground(models.load(), reportFailure)
+      runInBackground(loadForDisplay(), reportFailure)
     },
   }
 }

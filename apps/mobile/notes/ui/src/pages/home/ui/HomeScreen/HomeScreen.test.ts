@@ -275,6 +275,35 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
+  it('loads models before sending and shares that load with the first message', async () => {
+    const asked: Question[] = []
+    const listening = createListeningAgent(asked)
+    const models = await listening.listModels()
+    let resolveModels: (value: typeof models) => void = () => undefined
+    const loading = new Promise<typeof models>((resolve) => (resolveModels = resolve))
+    let loadCount = 0
+    const home = await mountHome({
+      message: 'Water the beans',
+      agent: {
+        ...listening,
+        listModels: () => {
+          loadCount++
+          return loading
+        },
+      },
+    })
+    expect(loadCount).toBe(1)
+    await home.get('.message-field__agent').trigger('click')
+    await home.get('.message-field__agent').trigger('click')
+    await flushPromises()
+    expect(loadCount).toBe(1)
+    expect(asked).toEqual([])
+
+    resolveModels(models)
+    await flushPromises()
+    expect(asked[0]?.model?.title).toBe('Heron')
+  })
+
   it('says in the card why the agent gave no reply, and keeps the message in its chat', async () => {
     const silent = {
       ...agent,
