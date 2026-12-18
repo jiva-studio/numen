@@ -141,7 +141,12 @@ export const AChat: Story = {
     await openView(canvasElement, 'Chats')
     await userEvent.click(canvas.getByRole('button', { name: /What to plant in March/ }))
     const page = within(await canvas.findByRole('region', { name: 'Page' }))
-    await waitFor(() => expect(page.getByText(/Peas, kale and spinach/)).toBeVisible())
+    await expect(
+      await page.findByText(
+        (_, element) =>
+          element?.tagName === 'P' && /Peas, kale and spinach/u.test(element.textContent ?? ''),
+      ),
+    ).toBeVisible()
     await expect(
       canvas.getByRole('textbox', { name: 'Message to Numen' }).closest('[inert]'),
     ).toBeNull()

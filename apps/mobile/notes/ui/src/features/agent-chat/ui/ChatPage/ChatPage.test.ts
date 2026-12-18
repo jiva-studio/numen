@@ -37,6 +37,29 @@ describe('a chat page', () => {
       },
     })
     expect(page.get('.chat-page__step').text()).toBe('search Beds')
-    expect(page.findAll('.reply-text__text').at(-1)?.text()).toBe('Peas go')
+    expect(page.get('.chat-turn__prose').text()).toBe('Peas go')
+  })
+
+  it('keeps finished markup while the streamed turn completes a vault link', async () => {
+    const chat = {
+      ...CHAT,
+      turns: [...CHAT.turns, { isMine: false, text: '**Finished**' }],
+    }
+    const page = mount(ChatPage, {
+      props: {
+        chat,
+        files: [],
+        live: { step: '', text: '[Seeds](numen:Seed', isRunning: true },
+      },
+    })
+    const finished = page.get('strong').element
+    expect(page.find('a').exists()).toBe(false)
+    await page.setProps({
+      live: { step: '', text: '[Seeds](numen:Seeds.md)', isRunning: true },
+    })
+
+    expect(page.get('strong').element).toBe(finished)
+    await page.get('a').trigger('click')
+    expect(page.emitted('open')).toEqual([['Seeds.md']])
   })
 })

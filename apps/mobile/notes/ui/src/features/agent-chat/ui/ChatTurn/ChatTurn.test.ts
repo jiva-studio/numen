@@ -15,6 +15,57 @@ describe('a turn of a chat', () => {
     expect(turn.get('.message-bubble').text()).toBe('Add peas')
   })
 
+  it('renders the reply Markdown and opens a vault link through the chat', async () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: '**Seeds**\n\n- [Open seeds](numen:Seeds.md?start=4&length=8)\n- `water()`',
+        },
+        files: FILES,
+      },
+    })
+
+    expect(turn.get('strong').text()).toBe('Seeds')
+    expect(turn.findAll('li')).toHaveLength(2)
+    expect(turn.get('code').text()).toBe('water()')
+    await turn.get('a').trigger('click')
+    expect(turn.emitted('open')).toEqual([['Seeds.md']])
+  })
+
+  it('keeps active HTML and unsafe link schemes inert', () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: '<script>alert(1)</script>\n\n[Bad](javascript:alert%281%29)',
+        },
+        files: FILES,
+      },
+    })
+
+    expect(turn.find('script').exists()).toBe(false)
+    expect(turn.find('a').exists()).toBe(false)
+    expect(turn.text()).toContain('<script>')
+  })
+
+  it('opens known wiki links and blocks paths outside the current vault', async () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: '[[Seeds|Seed list]] and [Outside](numen:%2E%2E%2FPrivate.md)',
+        },
+        files: FILES,
+      },
+    })
+    const [wiki, outside] = turn.findAll('a')
+    expect(wiki?.text()).toBe('Seed list')
+    await wiki?.trigger('click')
+    await outside?.trigger('click')
+    expect(turn.emitted('open')).toEqual([['Seeds.md']])
+  })
+
   it('offers to open the note the agent changed', async () => {
     const turn = mount(ChatTurn, {
       props: {

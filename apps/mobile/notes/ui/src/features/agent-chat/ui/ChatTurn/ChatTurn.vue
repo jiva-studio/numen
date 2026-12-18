@@ -1,20 +1,32 @@
 <script setup lang="ts">
 /**
- * One turn of a chat: the person's message in a bubble, or the agent's reply as plain text. A reply that did
+ * One turn of a chat: the person's message in a bubble, or the agent's reply as Markdown. A reply that did
  * something says what, with Open; a reply that groups notes lists each group under its name.
  */
+import { computed } from 'vue'
+import { Prose } from '@numen/ui'
 import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import type { ChatTurn } from '../../lib/chat'
+import { getReplyLinkPieces, isExternalReplyLink, readReplyLinkPath } from '../../lib/replyLinks'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[] }>()
+const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[]; isArriving?: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [path: string] }>()
 
+/* --------------------------------- State ---------------------------------- */
+const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
+
 /* -------------------------------- Handlers -------------------------------- */
+function onFollow(href: string, event: MouseEvent): void {
+  if (isExternalReplyLink(href)) return
+  event.preventDefault()
+  onOpen(readReplyLinkPath(href, props.files))
+}
+
 function onOpen(path: string | undefined): void {
   if (path) emit('open', path)
 }
@@ -29,11 +41,18 @@ function getTitle(path: string): string {
   <MessageBubble v-if="turn.isMine">{{ turn.text }}</MessageBubble>
   <ReplyText
     v-else
-    :text="turn.text"
     :action="turn.action ?? ''"
     :open-label="WORDS.openNote"
     @open="onOpen(turn.path)"
   >
+    <Prose
+      v-if="turn.text"
+      class="chat-turn__prose"
+      :text="turn.text"
+      :is-arriving="isArriving === true"
+      :links="links"
+      @follow="onFollow"
+    />
     <section
       v-for="group in turn.groups ?? []"
       :key="group.name"
@@ -53,6 +72,11 @@ function getTitle(path: string): string {
 </template>
 
 <style scoped>
+.chat-turn__prose {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .chat-turn__group {
   display: flex;
   flex-direction: column;
