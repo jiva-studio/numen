@@ -3,6 +3,7 @@ package plugincommand
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -55,34 +56,49 @@ func NewListItems(list List, versions VersionItems, run Runner, backend FileItem
 	return ListItems{list: list, versions: versions, run: run, backend: backend}
 }
 
+const fileItemConcurrency = 4
+
 // Execute lists the items each command offers over the path, one list per command in the order given:
 // the text versions of the file or the items its backend provides. A command that is
 // unknown, or whose items cannot be listed, has a list with the error.
 func (u ListItems) Execute(ctx context.Context, v domain.Vault, path string, commands []CommandID) []ItemList {
-	lists := make([]ItemList, 0, len(commands))
-	for _, one := range commands {
-		list := u.listOne(ctx, v, path, one)
-		list.CommandID = one
-		lists = append(lists, list)
+	lists := make([]ItemList, len(commands))
+	var reads sync.WaitGroup
+	slots := make(chan struct{}, fileItemConcurrency)
+	for i, one := range commands {
+		local, backend := u.getItemList(ctx, v, path, one)
+		if backend == nil {
+			local.CommandID = one
+			lists[i] = local
+			continue
+		}
+		slots <- struct{}{}
+		reads.Go(func() {
+			defer func() { <-slots }()
+			list := u.listFileItems(ctx, *backend, path)
+			list.CommandID = one
+			lists[i] = list
+		})
 	}
+	reads.Wait()
 	return lists
 }
 
-func (u ListItems) listOne(ctx context.Context, v domain.Vault, path string, id CommandID) ItemList {
+func (u ListItems) getItemList(ctx context.Context, v domain.Vault, path string, id CommandID) (ItemList, *plugin.CommandEntry) {
 	if isDeleteText(id.PluginID, id.Command) {
-		return u.newList(u.listEveryVersion(ctx, v, path))
+		return u.newList(u.listEveryVersion(ctx, v, path)), nil
 	}
 	entry, found := findEntry(u.list, id.PluginID, id.Command)
 	if !found {
-		return ItemList{Err: fmt.Errorf("%w: %s of %s", plugin.ErrUnknownCommand, id.Command, id.PluginID)}
+		return ItemList{Err: fmt.Errorf("%w: %s of %s", plugin.ErrUnknownCommand, id.Command, id.PluginID)}, nil
 	}
 	if commandrun.HasItems(u.list.conditions, entry.Command) {
-		return u.newList(u.versions.ListVersionItems(ctx, v, path, entry))
+		return u.newList(u.versions.ListVersionItems(ctx, v, path, entry)), nil
 	}
 	if u.backend == nil || path == "" || !u.list.canListFileItems(entry) || !u.run.IsAvailable(ctx, v, entry, path) {
-		return ItemList{}
+		return ItemList{}, nil
 	}
-	return u.listFileItems(ctx, entry, path)
+	return ItemList{}, &entry
 }
 
 func (u List) canListFileItems(entry plugin.CommandEntry) bool {

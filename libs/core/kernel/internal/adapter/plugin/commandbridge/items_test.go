@@ -2,6 +2,7 @@ package commandbridge
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -16,10 +17,13 @@ type itemPlugin struct {
 }
 
 func (p *itemPlugin) ListCommandItems(
-	_ context.Context, req *connect.Request[v1.PluginCommandServiceListCommandItemsRequest],
+	ctx context.Context, req *connect.Request[v1.PluginCommandServiceListCommandItemsRequest],
 ) (*connect.Response[v1.PluginCommandServiceListCommandItemsResponse], error) {
 	if req.Msg.GetCommand() != "app:file.createText" || req.Msg.GetPath() != "talks/a.mp3" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, ErrBadArguments)
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("the item list has no deadline"))
 	}
 	return connect.NewResponse(p.reply), nil
 }

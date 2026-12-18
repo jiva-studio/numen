@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -17,6 +18,8 @@ import (
 func (c Commands) ListFileItems(
 	ctx context.Context, pluginID, command, path string,
 ) (items []plugin.CommandItem, err error) {
+	ctx, cancel := context.WithTimeout(ctx, lifecycle.DefaultActivationPolicy().Timeout)
+	defer cancel()
 	client, lease, err := bridge.Open(ctx, c.host, pluginID, "list command items "+command, numenv1connect.NewPluginCommandServiceClient)
 	if err != nil {
 		return nil, err

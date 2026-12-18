@@ -2,8 +2,11 @@ package plugincommand_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
@@ -80,4 +83,49 @@ func TestFileCommandDistinguishesLegacyHandlerFromAnEmptyList(t *testing.T) {
 	if got := list.Execute(t.Context(), getVault(), audio, []plugincommand.CommandID{command})[0]; got.HasDefaultItem || len(got.Items) != 0 || got.Err != nil {
 		t.Errorf("item listing handler items = %+v, want empty list", got)
 	}
+}
+
+type fileItemPeers struct {
+	readingPlugins
+	ready chan struct{}
+}
+
+func (p *fileItemPeers) ListFileItems(ctx context.Context, pluginID, _, _ string) ([]plugin.CommandItem, error) {
+	if pluginID == "org.example.layers" {
+		select {
+		case <-p.ready:
+			return nil, context.DeadlineExceeded
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	close(p.ready)
+	return []plugin.CommandItem{{ID: "read", Title: "Scan"}}, nil
+}
+
+func TestFileCommandKeepsHealthyItemsWhenAPeerTimesOut(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		backend := &fileItemPeers{ready: make(chan struct{})}
+		use := newUseCases(backend, backend, getTypes())
+		list := plugincommand.NewListItems(use.List, nil, use.Run, backend)
+		commands := []plugincommand.CommandID{
+			{PluginID: "org.example.layers", Command: makeText},
+			{PluginID: "org.example.scans", Command: makeText},
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+
+		got := list.Execute(ctx, getVault(), pdf, commands)
+
+		if got[0].CommandID != commands[0] || !errors.Is(got[0].Err, context.DeadlineExceeded) {
+			t.Errorf("first list = %+v, want its deadline error", got[0])
+		}
+		if second := got[1]; second.CommandID != commands[1] || second.Err != nil ||
+			len(second.Items) != 1 || second.Items[0].ID != "read" {
+			t.Errorf("second list = %+v, want the healthy handler's item", second)
+		}
+	})
 }
