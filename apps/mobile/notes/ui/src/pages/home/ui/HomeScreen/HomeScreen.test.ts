@@ -275,6 +275,51 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
+  it('shows the Plex note and captures its path when sending', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    let readIdentity = phone.identity.getIdentity
+    const home = await mountHome(
+      {
+        agent: createListeningAgent(asked),
+        identity: { ...phone.identity, getIdentity: () => readIdentity() },
+        message: 'Add a child note',
+        plexPath: 'Beds/Compost.md',
+      },
+      phone,
+    )
+    await tap(home, '.message-field__agent')
+    expect(home.get('[data-testid="message-context"]').text()).toBe('Compost')
+
+    const identity = await phone.identity.getIdentity()
+    let finishIdentity: () => void = () => undefined
+    readIdentity = () => new Promise((resolve) => (finishIdentity = () => resolve(identity)))
+    await tap(home, '.message-field__agent')
+    await home.setProps({ plexPath: 'Garden.md' })
+    finishIdentity()
+    await flushPromises()
+
+    expect(asked[0]?.screen).toEqual({
+      kind: 'plex',
+      note: { path: 'Beds/Compost.md', title: 'Compost' },
+    })
+  })
+
+  it.each(['Notes', 'Chats'])('omits the Plex context when sending from %s', async (view) => {
+    const asked: Question[] = []
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+      plexPath: 'Beds/Compost.md',
+    })
+    await tap(home, `button[aria-label="${view}"]`)
+    await tap(home, '.message-field__agent')
+    expect(home.find('[data-testid="message-context"]').exists()).toBe(false)
+    await tap(home, '.message-field__agent')
+    expect(asked[0]).toBeDefined()
+    expect(asked[0]?.screen).toBeUndefined()
+  })
+
   it('loads models before sending and shares that load with the first message', async () => {
     const asked: Question[] = []
     const listening = createListeningAgent(asked)

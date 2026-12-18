@@ -8,7 +8,7 @@
  * to six lines and scrolls after that. A pinned field stays open and has no
  * close button; otherwise Escape or the close button closes and empties it.
  */
-import { ArrowUp, MessageCircle, Mic, X } from '@lucide/vue'
+import { ArrowUp, FileText, MessageCircle, Mic, X } from '@lucide/vue'
 import { computed, useTemplateRef, watch } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
 import { getSlideOpacity, getSlideShift, isCancelNear } from '@/shared/lib/gesture'
@@ -101,6 +101,14 @@ function onKeyDown(event: KeyboardEvent): void {
       :style="{ insetInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
     >
+      <p
+        v-if="state.isOpen && $slots.context"
+        class="message-field__context"
+        data-testid="message-context"
+      >
+        <FileText :size="14" aria-hidden="true" />
+        <slot name="context" />
+      </p>
       <label class="message-field__grow" :style="slideStyle" :data-text="`${text} `">
         <span class="message-field__label">{{ words.fieldLabel }}</span>
         <textarea
@@ -196,6 +204,26 @@ function onKeyDown(event: KeyboardEvent): void {
   margin: 0.25rem 0 0;
   color: var(--numen-hushed);
   font-size: var(--numen-phone-text);
+}
+
+.message-field__context {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-inline-size: 0;
+  margin: 0 0 0.25rem;
+  color: var(--numen-hushed);
+  font-size: 0.8125rem;
+}
+
+.message-field__context :slotted(span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-field__context svg {
+  flex: none;
 }
 
 .message-field__grow {

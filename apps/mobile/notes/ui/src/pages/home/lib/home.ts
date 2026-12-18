@@ -1,11 +1,21 @@
 import { createVaultFile, type VaultFile } from '@/entities/file'
-import type { Chat } from '@/features/agent-chat'
+import { getNoteRef } from '@/entities/note'
+import type { AgentScreenContext, Chat } from '@/features/agent-chat'
 
 /** What is open over the views: a note, a chat, or the settings of Numen Sync. */
 export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
   | { readonly kind: 'chat'; readonly id: string }
   | { readonly kind: 'sync' }
+
+export function getAgentScreen(
+  view: string,
+  page: HomePage | null,
+  plexPath: string | null,
+): AgentScreenContext | undefined {
+  if (view === 'plex' && page === null && plexPath)
+    return { kind: 'plex', note: getNoteRef(plexPath) }
+}
 
 /** The words of the quiet line under a file that is not on the phone, or is coming to it. */
 export interface MarkWords {

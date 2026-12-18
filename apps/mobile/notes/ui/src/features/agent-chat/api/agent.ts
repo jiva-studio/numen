@@ -20,6 +20,7 @@ const SHELL = 'app'
 
 /** The row field whose values are the models of the agent. */
 const MODELS = 'llm.models'
+const SCREEN_CONTEXT = 'app/screen'
 
 /** The kinds of a tool call that change the vault: the thing the agent did. */
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
@@ -122,6 +123,16 @@ export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
         prompt: question.text,
         conversation: question.chatId,
         vaultId: question.vaultId,
+        ...(question.screen
+          ? {
+              toolContext: {
+                [SCREEN_CONTEXT]: JSON.stringify({
+                  kind: question.screen.kind,
+                  notePath: question.screen.note.path,
+                }),
+              },
+            }
+          : {}),
       })
       try {
         return await runTask(client, request, question.model, show)

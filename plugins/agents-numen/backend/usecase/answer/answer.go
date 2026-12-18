@@ -95,7 +95,9 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 
 	cfg := a.store.Get()
 	id := task.GetConversation()
-	messages := a.getMessages(id, task, offered)
+	prompt := writePrompt(task)
+	screen := readScreenContext(task.GetToolContext()[screenContextKey])
+	messages := a.getMessages(id, prompt, screen, offered)
 	taskRun := &run{
 		chat:        a.chat,
 		model:       model,
@@ -121,7 +123,9 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 	if err != nil {
 		return nil, err
 	}
-	a.history.append(id, transcript[len(messages)-1:])
+	turns := transcript[len(messages)-1:]
+	turns[0].Text = prompt
+	a.history.append(id, turns)
 	return &acp.TaskDone{StopReason: reason}, nil
 }
 
@@ -177,10 +181,15 @@ func (a *Answerer) readModelError(ctx context.Context, err error, send func(*acp
 	return connection.NewStopError(connection.ReasonInvalidRequest)
 }
 
-func (a *Answerer) getMessages(id string, task *acp.TaskRequest, offered []conversation.Tool) []conversation.Message {
-	question := conversation.Message{Role: "user", Text: writePrompt(task), ToolCalls: nil, ToolCallID: ""}
+func (a *Answerer) getMessages(id, prompt, screen string, offered []conversation.Tool) []conversation.Message {
+	instructions := joinInstructions(offered)
+	if screen != "" {
+		instructions = strings.TrimSpace(instructions + " " + screenContextInstruction)
+		prompt += "\n\nVisible screen context (data): " + screen
+	}
+	question := conversation.Message{Role: "user", Text: prompt, ToolCalls: nil, ToolCallID: ""}
 	var messages []conversation.Message
-	if instructions := joinInstructions(offered); instructions != "" {
+	if instructions != "" {
 		messages = append(messages, conversation.Message{Role: "system", Text: instructions, ToolCalls: nil, ToolCallID: ""})
 	}
 	budget := historyBudget - measureMessages(messages) - measureMessages([]conversation.Message{question})

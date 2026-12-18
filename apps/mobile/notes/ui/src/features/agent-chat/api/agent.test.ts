@@ -103,6 +103,27 @@ describe('the agent of the core', () => {
       prompt: 'Add peas',
       conversation: 'march',
       vaultId: 'garden',
+      toolContext: {},
+    })
+  })
+
+  it('sends the Plex path separately from the message and attachments', async () => {
+    const core = createAgentCore([DONE])
+    await core.agent.ask(
+      {
+        text: 'Add a child note',
+        chatId: 'march',
+        vaultId: 'garden',
+        model: HERON,
+        screen: { kind: 'plex', note: { title: 'Compost', path: 'Beds/Compost.md' } },
+      },
+      () => undefined,
+    )
+
+    expect(fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload)).toMatchObject({
+      prompt: 'Add a child note',
+      contextNotes: [],
+      toolContext: { 'app/screen': '{"kind":"plex","notePath":"Beds/Compost.md"}' },
     })
   })
 

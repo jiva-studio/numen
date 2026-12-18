@@ -15,7 +15,7 @@ import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
 import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageChat, findPageFile } from '../../lib/home'
+import { findPageChat, findPageFile, getAgentScreen } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
 import { useNewNote } from '../../model/useNewNote'
@@ -74,6 +74,7 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
+const agentScreen = computed(() => getAgentScreen(view.value, pages.page.value, props.plexPath))
 const agentTalk = useAgentTalk({
   agent: props.agent,
   vaultId: props.vault.id,
@@ -81,6 +82,7 @@ const agentTalk = useAgentTalk({
   identity: props.identity,
   pages,
   message,
+  getScreen: () => agentScreen.value,
   onError: notice.show,
 })
 const { talk } = agentTalk
@@ -198,7 +200,11 @@ function onBack(): void {
     @record="emit('record', $event)"
     @back="onBack"
     @edit="items.note.toggle"
-  />
+  >
+    <template v-if="agentScreen" #context>
+      <span>{{ agentScreen.note.title }}</span>
+    </template>
+  </HomeFoot>
   <VaultSheet
     v-model:open="isVaultsOpen"
     :vaults="menu.vaults"

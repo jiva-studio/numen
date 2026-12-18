@@ -111,7 +111,11 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :dictation="device?.dictation"
       @send="onSend"
       @record="onRecord"
-    />
+    >
+      <template v-if="$slots.context" #context>
+        <slot name="context" />
+      </template>
+    </MessageField>
   </div>
 </template>
 
