@@ -414,11 +414,11 @@ describe('the page of the shell settings', () => {
       type: 'boolean',
       title: 'Disable GPU buffer sharing',
       description: '',
-      default: true,
+      default: false,
       group: 'performance',
       when: { setting: 'app.platform', is: ['linux'] },
       isShown: false,
-      value: true,
+      value: false,
     }
     const PROFILE = DECLARATION.find((one) => one.key === 'performance.profile')!
     const groups = [{ id: 'performance', title: 'Performance' }]

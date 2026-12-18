@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -26,8 +27,11 @@ var (
 	errInvalidName   = errors.New("not a name of an environment variable")
 	errFileNoEquals  = errors.New("a file condition has no equals")
 	errEqualsNoFile  = errors.New("equals belongs to a file condition")
+	errInvalidDriver = errors.New("not a name of a kernel driver")
 	errDuplicateRule = errors.New("a rule is listed twice")
 )
+
+var driverName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // Rule sets the variables under Set when every condition under When holds.
 type Rule struct {
@@ -48,6 +52,7 @@ type Condition struct {
 	File           string  `json:"file,omitempty"`
 	Equals         *string `json:"equals,omitempty"`
 	UserNamespaces *bool   `json:"userNamespaces,omitempty"`
+	GPUDriver      string  `json:"gpuDriver,omitempty"`
 }
 
 // RuleResult is a rule whose conditions held: the variables it set, and the ones it left because the
@@ -119,6 +124,13 @@ func checkCondition(condition Condition) error {
 		return errFileNoEquals
 	case condition.File == "" && condition.Equals != nil:
 		return errEqualsNoFile
+	}
+	return checkDriverName(condition.GPUDriver)
+}
+
+func checkDriverName(name string) error {
+	if name != "" && !driverName.MatchString(name) {
+		return fmt.Errorf("%w: %q", errInvalidDriver, name)
 	}
 	return nil
 }

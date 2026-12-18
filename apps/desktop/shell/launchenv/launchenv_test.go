@@ -28,8 +28,12 @@ func writeText(t *testing.T, text string) string {
 	return path
 }
 
-func linuxMachine(canMakeUserNamespaces bool) Machine {
-	return Machine{OS: "linux", CanMakeUserNamespaces: func() bool { return canMakeUserNamespaces }}
+func linuxMachine(canMakeUserNamespaces bool, drivers ...string) Machine {
+	return Machine{
+		OS:                    "linux",
+		CanMakeUserNamespaces: func() bool { return canMakeUserNamespaces },
+		IsDriverLoaded:        func(name string) bool { return slices.Contains(drivers, name) },
+	}
 }
 
 func parseOne(t *testing.T, rule string) []Rule {
@@ -100,6 +104,50 @@ func TestTheSandboxRuleAppliesToAnAppImageWithoutUserNamespaces(t *testing.T) {
 	}
 }
 
+func TestTheDmabufRuleAppliesWhereTheNvidiaDriverIsLoaded(t *testing.T) {
+	const variable = "WEBKIT_DISABLE_DMABUF_RENDERER"
+	rules, err := ReadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name      string
+		machine   Machine
+		isApplied bool
+	}{
+		{"Linux with the NVIDIA driver", linuxMachine(true, "nvidia"), true},
+		{"Linux with the NVIDIA and Intel drivers", linuxMachine(true, "i915", "nvidia"), true},
+		{"Linux with the AMD driver", linuxMachine(true, "amdgpu"), false},
+		{"Linux with nouveau", linuxMachine(true, "nouveau"), false},
+		{"macOS that answers nvidia", Machine{OS: "darwin", CanMakeUserNamespaces: func() bool { return true }, IsDriverLoaded: func(string) bool { return true }}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			unsetEnv(t, variable)
+			unsetEnv(t, "APPIMAGE")
+			applied := apply(t, rules, c.machine)
+			value, has := os.LookupEnv(variable)
+			isApplied := slices.ContainsFunc(applied, func(one RuleResult) bool { return one.ID == "nvidia-dmabuf-renderer" })
+			if c.isApplied != isApplied || c.isApplied != has || (has && value != "1") {
+				t.Fatalf("applied %v, %s is %q (%v)", applied, variable, value, has)
+			}
+		})
+	}
+}
+
+func TestTheDmabufRuleKeepsAVariableThePersonSet(t *testing.T) {
+	const variable = "WEBKIT_DISABLE_DMABUF_RENDERER"
+	t.Setenv(variable, "0")
+	unsetEnv(t, "APPIMAGE")
+	rules, err := ReadBuiltinRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply(t, rules, linuxMachine(true, "nvidia"))
+	if got := os.Getenv(variable); got != "0" {
+		t.Fatalf("%s became %q, want the person's 0", variable, got)
+	}
+}
+
 func TestConditionKinds(t *testing.T) {
 	one := writeText(t, "1\n")
 	t.Setenv("NUMEN_TEST_PRESENT", "")
@@ -117,11 +165,13 @@ func TestConditionKinds(t *testing.T) {
 		{`{"file":"` + filepath.Join(t.TempDir(), "missing") + `","equals":"1"}`, false},
 		{`{"userNamespaces":false}`, true},
 		{`{"userNamespaces":true}`, false},
+		{`{"gpuDriver":"nvidia"}`, true},
+		{`{"gpuDriver":"amdgpu"}`, false},
 	} {
 		t.Run(c.condition, func(t *testing.T) {
 			unsetEnv(t, "NUMEN_TEST_SET")
 			rules := parseOne(t, `{"id":"a","when":[`+c.condition+`],"set":{"NUMEN_TEST_SET":"x"}}`)
-			applied := apply(t, rules, linuxMachine(false))
+			applied := apply(t, rules, linuxMachine(false, "nvidia"))
 			_, has := os.LookupEnv("NUMEN_TEST_SET")
 			if c.isMet != (len(applied) == 1) || c.isMet != has {
 				t.Fatalf("met %v, applied %v, set %v", c.isMet, applied, has)
@@ -207,6 +257,8 @@ func TestRulesThatCannotBeReadAreRefused(t *testing.T) {
 		{`[{"id":"a","when":[{"equals":"1"}]}]`, errEqualsNoFile},
 		{`[{"id":"a","when":[{"env":"A","equals":"1"}]}]`, errEqualsNoFile},
 		{`[{"id":"a","set":{"A=B":"1"}}]`, errInvalidName},
+		{`[{"id":"a","when":[{"gpuDriver":"../nvidia"}]}]`, errInvalidDriver},
+		{`[{"id":"a","when":[{"gpuDriver":"nvidia","os":"linux"}]}]`, errManyKinds},
 		{`[{"id":"a","set":{"":"1"}}]`, errInvalidName},
 		{`[{"id":"a"},{"id":"a"}]`, errDuplicateRule},
 	} {

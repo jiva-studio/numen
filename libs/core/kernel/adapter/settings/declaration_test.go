@@ -356,10 +356,10 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 	}
 }
 
-func TestDmabufDefaultsToDisabledAndNamesRestart(t *testing.T) {
+func TestDmabufRendererStaysOnByDefaultAndNamesRestart(t *testing.T) {
 	declared := findDeclaredSetting(t, "performance.disableDmabufRenderer")
-	if declared.Default != true {
-		t.Errorf("the default is %v, want true", declared.Default)
+	if declared.Default != false {
+		t.Errorf("the default is %v, want false", declared.Default)
 	}
 	if !strings.Contains(declared.Description, "restart") {
 		t.Errorf("the description %q names no restart", declared.Description)
@@ -373,7 +373,7 @@ func TestDmabufDefaultsToDisabledAndNamesRestart(t *testing.T) {
 			t.Errorf("shown on %s = %v, want %v", platform, got, want)
 		}
 	}
-	if !settings.DefaultPerformance().DisableDmabufRenderer {
-		t.Error("the default performance leaves the renderer on")
+	if settings.DefaultPerformance().DisableDmabufRenderer {
+		t.Error("the default performance turns the renderer off")
 	}
 }

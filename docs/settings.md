@@ -1,4 +1,4 @@
-| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF). On by default. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
+| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF). Off by default; the launch rule `nvidia-dmabuf-renderer` does this where the NVIDIA driver is loaded. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
 # Settings
 
 Settings are stored in one JSON file named `numen.json` in the folder where this desktop keeps a person's configuration — `~/.config/numen/` on Linux, `~/Library/Application Support/numen/` on macOS, `%AppData%\numen\` on Windows. A run that finds no file writes one containing the settings that run is using, so the settings a person edits are the ones in effect.
@@ -183,10 +183,13 @@ A launch rule sets environment variables of numen at its start when its conditio
 | `{ "env": "NAME" }` | the environment has the variable, empty or not. |
 | `{ "file": "/path", "equals": "text" }` | the file holds the text, white space at its ends aside. |
 | `{ "userNamespaces": false }` | an unprivileged user namespace cannot be made (`true`: it can). numen starts `/bin/sh` in a new user namespace and has it write its own uid map, as WebKit's bubblewrap sandbox does; the kernel refuses the namespace where `user.max_user_namespaces` is 0 or `kernel.unprivileged_userns_clone` is 0, and AppArmor refuses the map where `kernel.apparmor_restrict_unprivileged_userns` is 1, as on Ubuntu 24.04. |
+| `{ "gpuDriver": "nvidia" }` | the kernel has the driver loaded: its module is listed under `/sys/module`. `nvidia` is the NVIDIA proprietary driver, closed or open kernel module; `nouveau`, `amdgpu` and `i915` name the others. |
 
 A variable the environment already has is never changed. numen writes the id of each rule that applied and the names of the variables it set to its standard error, never their values.
 
 The built-in rule `ubuntu-unprivileged-userns` sets `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` for an AppImage (`APPIMAGE` is set) on Linux where user namespaces cannot be made: there WebKit's sandbox cannot start, and the window stays empty. WebKitGTK 6.0 has no API to turn the sandbox off; that variable is its one switch.
+
+The built-in rule `nvidia-dmabuf-renderer` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` on Linux where the NVIDIA driver is loaded: there WebKit's DMABUF renderer leaves the window blank or flickering. Other drivers keep DMABUF, which draws faster. It runs before `performance.disableDmabufRenderer` is read, so turning that setting off does not undo it; turn the rule off with `{ "id": "nvidia-dmabuf-renderer", "enabled": false }` or start numen with `WEBKIT_DISABLE_DMABUF_RENDERER=0`.
 
 ## Performance profiles
 
@@ -197,7 +200,7 @@ The built-in rule `ubuntu-unprivileged-userns` sets `WEBKIT_DISABLE_SANDBOX_THIS
   "app": {
     "performance": {
       "profile": "balanced",
-      "disableDmabufRenderer": true
+      "disableDmabufRenderer": false
     }
   }
 }
@@ -206,7 +209,7 @@ The built-in rule `ubuntu-unprivileged-userns` sets `WEBKIT_DISABLE_SANDBOX_THIS
 |           |                                                                                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `profile` | the workload profile: `eco`, `low`, `balanced` (default), `high` or `maximum`. Any other value is ignored, with a notice, and `balanced` stands. |
-| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF); `true` by default. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
+| `disableDmabufRenderer` | Linux only: draw the window through ordinary memory instead of GPU buffers (DMABUF); `false` by default, and the launch rule `nvidia-dmabuf-renderer` does this where the NVIDIA driver is loaded. It avoids drawing faults, such as flicker and stale frames, that some graphics drivers and webview versions show, at the cost of a little more processor time on large repaints. numen reads it before the webview starts, so a change applies after a restart. It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for the process; a value of that variable already in the environment stands. |
 
 ### Hardware adaptation
 
