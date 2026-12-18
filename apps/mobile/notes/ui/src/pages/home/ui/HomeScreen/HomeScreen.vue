@@ -5,7 +5,7 @@
  * Sync the `sync` slot, drawn only while its page is open. A file opened becomes the focus, emitted as `focus`; the
  * note the vault opens with is the first. A note made from a search on the plex is linked to `plexPath`, the note
  * the plex says it shows, or to the note the vault opens with until the plex says one. A vault opened from the sheet
- * of vaults is emitted as `vault-opened`. A message is put to `agent`; on a phone with no identity it opens
+ * of vaults is emitted as `vault-opened`; the health items of the plugins head that sheet. A message is put to `agent`; on a phone with no identity it opens
  * Numen Sync instead, where the identity is made, and the message stays in the field. A search finds the files by their title, then by their text.
  */
 import { computed, ref, watch } from 'vue'
@@ -13,6 +13,7 @@ import { ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
+import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
@@ -48,6 +49,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
 const isVaultsOpen = ref(false)
+const health = usePluginHealth(props.menu.health, isVaultsOpen)
 const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
 const search = useSearch(props.files, props.device.timer, notice.show)
@@ -199,14 +201,18 @@ function onBack(): void {
   />
   <VaultSheet
     v-model:open="isVaultsOpen"
-    :vaults="vaults"
+    :vaults="menu.vaults"
     :identity="identity"
     :open-id="vault.id"
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
     @open-settings="pages.open({ kind: 'sync' })"
-  />
+  >
+    <template v-if="health.lines.value.length > 0" #health>
+      <PluginHealthLines :lines="health.lines.value" />
+    </template>
+  </VaultSheet>
   <ModelSheet
     v-model:open="agentTalk.isChoosing.value"
     :models="agentTalk.models.models.value"

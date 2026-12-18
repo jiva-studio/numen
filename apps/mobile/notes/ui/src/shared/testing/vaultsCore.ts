@@ -18,6 +18,19 @@ export interface CoreRemoteVault {
 
 export const VAULTS_FOLDER = '/data/vaults'
 
+/** A stream of the core that sends nothing and stays open until `signal` aborts. */
+export const answerOpenStream = (signal: AbortSignal): Response =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        signal.addEventListener('abort', () =>
+          controller.error(new DOMException('The operation was aborted.', 'AbortError')),
+        )
+      },
+    }),
+    { headers: { 'content-type': 'application/connect+json' } },
+  )
+
 /** The vaults core, its first vault shown. `answer` is the answer of a method, or undefined when it is no vault call. */
 export function createVaultsCore(
   vaults: readonly CoreVault[],
@@ -79,7 +92,10 @@ export function createVaultsCore(
 
 export type VaultsCore = ReturnType<typeof createVaultsCore>
 
-/** Answers every call of the vaults core through `fetch`, and any other call with an empty message. */
+/**
+ * Answers every call of the vaults core through `fetch`, the health items of the plugins with a stream that stays open,
+ * and any other call with an empty message.
+ */
 export function stubVaultsFetch(
   core: VaultsCore,
   other: (method: string, body: Record<string, unknown>) => object = () => ({}),
@@ -87,6 +103,7 @@ export function stubVaultsFetch(
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(String(input), init)
     const method = request.url.split('/').pop() ?? ''
+    if (method === 'WatchHealth') return answerOpenStream(init?.signal ?? request.signal)
     const text = await request.text()
     const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>
     const payload = core.answer(method, body) ?? other(method, body)

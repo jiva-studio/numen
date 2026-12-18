@@ -19,7 +19,7 @@ The plugin calls the OpenAI-compatible embeddings endpoint of the server, `/v1/e
 
 A chat goes to the OpenAI-compatible chat completions endpoint, `/v1/chat/completions`, streamed, with the model of the row; a row that names none asks `google/gemini-3.8-flash`. The models a row can choose are those the server lists at `/v1/models`, the default first.
 
-A call over a limit of the account is answered 429 with `reset_at` in the body; the connection fails as rate limited with the wait until then, and Vector Embeddings pauses the indexing until it ends. A server that does not answer, or refuses the session after a new sign-in, sets the connection aside for a while.
+A call over a limit of the account is answered 429 with `reset_at` in the body; the connection fails as rate limited with the wait until then, and Vector Embeddings pauses the indexing until it ends. The plugin then shows the health item "Numen Compute chat limit reached until <date>", or the search limit for embeddings, on its page and on the phone in the menu of vaults; the next call of that service the server answers clears it. A server that does not answer, or refuses the session after a new sign-in, sets the connection aside for a while.
 
 ## Settings
 

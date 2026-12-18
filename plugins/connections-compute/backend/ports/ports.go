@@ -6,10 +6,17 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/chatmodel"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
+
+// Health is the list of health items of the host, where the plugin says what does not work.
+type Health interface {
+	Report(ctx context.Context, item health.Item) error
+	Clear(ctx context.Context, key string) error
+}
 
 // Clock reads the time of this machine.
 type Clock interface {

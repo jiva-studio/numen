@@ -10,6 +10,13 @@ import { asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import { READING, VAULTS, type Entry } from './vaults'
 
+/** The one health item of the phone: the chat limit of Numen Compute is reached. */
+export const COMPUTE_LIMIT = {
+  pluginId: 'org.example.compute',
+  key: 'chat-limit',
+  text: 'Numen Compute chat limit reached until 1 January 2027',
+}
+
 const getName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 const getFolder = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
 
@@ -140,6 +147,12 @@ export function createStoryCore() {
         return {}
       },
     },
+    pluginHealth: {
+      watchHealth: async function* (_request, context) {
+        yield { items: [COMPUTE_LIMIT] }
+        await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
+      },
+    },
     search: {
       searchText: (request) => ({ results: findText(getVault().entries, request.query) }),
     },
@@ -168,5 +181,5 @@ export function createStoryCore() {
       return Promise.resolve(asValue(openId))
     },
   }
-  return { clients: { ...createMobileClients(transport), remoteVaults }, getVault }
+  return { clients: { ...createMobileClients(transport), remoteVaults }, transport, getVault }
 }

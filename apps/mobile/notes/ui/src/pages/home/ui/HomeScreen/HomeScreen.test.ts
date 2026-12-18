@@ -8,7 +8,7 @@ import type { Timer } from '@numen/mobile-ui'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import type { Agent } from '@/features/agent-chat'
-import { CHATS, agent, createStoryPhone } from '@/testing/home'
+import { CHATS, COMPUTE_LIMIT, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -40,7 +40,7 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      vaults: phone.vaults,
+      menu: { vaults: phone.vaults, health: phone.health },
       identity: phone.identity,
       watchVault: phone.watch,
       chats: CHATS,
@@ -240,6 +240,14 @@ describe('the home screen', () => {
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
   })
 
+  it('heads the sheet of vaults with what the plugins say does not work', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Garden, switch vault"]')
+
+    const lines = [...document.querySelectorAll('[role="dialog"] [data-testid="health-line"]')]
+    expect(lines.map((line) => line.textContent?.trim())).toStrictEqual([COMPUTE_LIMIT.text])
+  })
+
   it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {
     const home = await mountHome({ message: 'Add buy tomato seeds' })
     await home.get('.message-field__agent').trigger('click')
@@ -325,7 +333,7 @@ describe('the home screen', () => {
         return phone.vaults.openVault(id)
       },
     }
-    const home = await mountHome({ vaults })
+    const home = await mountHome({ menu: { vaults, health: phone.health } })
     await tap(home, 'button[aria-label="Garden, switch vault"]')
     const work = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Work'),

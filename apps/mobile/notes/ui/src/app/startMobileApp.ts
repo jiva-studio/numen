@@ -21,6 +21,7 @@ import {
   type WatchVaultChanges,
 } from '@/entities/vault'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
+import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import { createMobileClients, startCore } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -39,7 +40,7 @@ interface MobileServices {
   readonly agent: Agent
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
-  readonly vaults: VaultApi
+  readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
@@ -112,7 +113,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     identity: createIdentityApi(clients.identity),
     agent: createAgentApi(clients.connectionCalls),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
-    vaults,
+    menu: { vaults, health: createPluginHealthApi(transport) },
     openVault,
     words: createRecoveryWordsApi(),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: globalThis.localStorage },
