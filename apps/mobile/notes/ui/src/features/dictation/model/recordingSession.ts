@@ -28,7 +28,7 @@ interface RecordingListener {
   onEnd(): void
 }
 
-/** Starts the microphone and forwards its recognition while the hold is active. */
+/** Starts the microphone and sends the captured audio for recognition. */
 export async function followRecording(
   session: RecordingSession,
   listener: RecordingListener,
@@ -39,18 +39,21 @@ export async function followRecording(
     return
   }
   session.sourceId = opened.value
-  const language = listener.isListening() ? await session.language : undefined
-  if (language !== undefined && listener.isListening()) {
-    const answer = await session.api.follow(
-      opened.value,
-      session.controller.signal,
-      listener.onFrame,
-      language,
-    )
-    if (!answer.ok) {
-      listener.onError(answer.error)
-      return
-    }
+  if (!listener.isListening()) {
+    listener.onEnd()
+    return
+  }
+  const language = await session.language
+  if (session.controller.signal.aborted) return
+  const answer = await session.api.follow(
+    opened.value,
+    session.controller.signal,
+    listener.onFrame,
+    language,
+  )
+  if (!answer.ok) {
+    listener.onError(answer.error)
+    return
   }
   listener.onEnd()
 }
