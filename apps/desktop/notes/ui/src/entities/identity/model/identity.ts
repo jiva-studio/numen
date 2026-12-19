@@ -77,7 +77,6 @@ type Settle = <T>(
   proves: 'words' | 'sheets',
 ) => Promise<Result<T, string>>
 
-/** The recovery kit and the backup of the words this device keeps until then. */
 const createBackupCalls = (api: IdentityApi, settle: Settle, load: () => Promise<void>) => ({
   saveKit: (proof?: KitProof): Promise<Result<boolean, string>> =>
     settle(

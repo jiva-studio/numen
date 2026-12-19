@@ -52,7 +52,7 @@ const emit = defineEmits<{
 .backup-reminder__title {
   margin: 0;
   font-size: var(--numen-font-size);
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .backup-reminder__text {

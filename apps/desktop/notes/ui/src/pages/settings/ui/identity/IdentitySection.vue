@@ -34,7 +34,7 @@ import {
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
 import IdentityDetails from './IdentityDetails.vue'
-import { getRestoreActions } from './restoreActions'
+import { deleteBeforeJoin, getRestoreActions } from './restoreActions'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ identity: InstallationIdentity }>()
@@ -94,24 +94,23 @@ function onCheckWords(): void {
 }
 
 function onReplace(id: string): void {
-  runInBackground(replaceIdentity(id), (caught) => (call.problem.value = formatError(caught)))
+  if (id !== 'join') {
+    onChooseNone(id)
+    return
+  }
+  const report = (problem: string): void => {
+    call.problem.value = problem
+  }
+  runInBackground(
+    deleteBeforeJoin(() => props.identity.delete(), openJoin, report),
+    (caught) => report(formatError(caught)),
+  )
 }
 
 function onLoadLinkedIdentity(): void {
   runInBackground(props.identity.load(), (caughtError) => {
     call.problem.value = formatError(caughtError)
   })
-}
-
-/* --------------------------------- Helpers -------------------------------- */
-async function replaceIdentity(id: string): Promise<void> {
-  if (id !== 'join') {
-    onChooseNone(id)
-    return
-  }
-  const removed = await props.identity.delete()
-  if (removed.ok) openJoin()
-  else call.problem.value = removed.error
 }
 </script>
 

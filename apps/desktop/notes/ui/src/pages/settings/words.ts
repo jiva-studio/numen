@@ -40,7 +40,7 @@ export const WORDS = {
   wordsChecked: 'Recovery words checked',
   replaceTitle: 'Replace the identity of this device?',
   replaceText:
-    'This device has an identity that is not backed up. Its free use of Numen Compute goes with it.',
+    'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
   replaceConfirm: 'Replace',
   replaceCancel: 'Cancel',
   deviceRevokedNotice: 'This device was revoked',

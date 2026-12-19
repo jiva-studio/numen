@@ -71,7 +71,7 @@ export const WORDS = {
   /** The reminder to back up an identity whose recovery words this device keeps. */
   backupTitle: 'Back up your identity',
   backupText:
-    'Your identity is kept only on this device. Save the recovery kit or check the recovery words, so you can bring it back if you lose this device.',
+    'Your identity is kept only on this device. Save the recovery kit or check the recovery words to bring it back if this device is lost.',
   backupDownload: 'Download recovery kit',
   backupCheck: 'Check the words',
   backupAbout: 'About the backup',
