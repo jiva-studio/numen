@@ -145,6 +145,8 @@ export function createIdentityStore(
       ),
     )
     if (!started.ok) return started
+    remote.dropReads()
+    identity.value = undefined
     return attempt(async () => {
       const found = await waitForIdentity(api, signal)
       remote.dropReads()
