@@ -270,7 +270,7 @@ func TestLinkHostRevocationAndGetLinkWork(t *testing.T) {
 
 	// revocation.answerLocked with bad latest bytes returns parse error; accepted adopts chain.
 	rev := revocation{record: record, clock: testsupport.NewClockAt(now), random: rand.Reader}
-	revStore := newLinkStore(&changeSignal{})
+	revStore := newRevokeStore(&changeSignal{})
 	revStore.revoke = &pendingRevoke{chain: state.Chain, attempts: maxRevokeAttempts}
 	if err := rev.answerLocked(ctx, revStore, false, []byte("invalid-chain")); err == nil {
 		t.Fatalf("expected parse error for invalid latest chain")

@@ -6,13 +6,13 @@ import (
 
 // PutChainStale takes the length of a longer chain the server holds.
 type PutChainStale struct {
-	links  linkHold
-	record IdentityRecord
+	revokes revokeHold
+	record  IdentityRecord
 }
 
 // NewPutChainStale returns the use case that takes the length of a longer chain of the server.
 func NewPutChainStale(d Deps) *PutChainStale {
-	return &PutChainStale{links: d.links, record: d.record}
+	return &PutChainStale{revokes: d.revokes, record: d.record}
 }
 
 // Execute keeps the length when it is above the length of the chain of this device, until a plugin adopts a chain. A length
@@ -25,11 +25,11 @@ func (u *PutChainStale) Execute(ctx context.Context, length uint32) error {
 	if int(length) <= state.Chain.Len() {
 		return nil
 	}
-	store, release := u.links.hold()
+	store, release := u.revokes.hold()
 	defer release()
 	if length > store.staleLength {
 		store.staleLength = length
-		store.bumpLocked()
+		store.notifyLocked()
 	}
 	return nil
 }

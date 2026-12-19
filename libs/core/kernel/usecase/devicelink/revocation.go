@@ -35,7 +35,7 @@ func (r revocation) revokeWith(
 	return chain, err
 }
 
-func (r revocation) answerLocked(ctx context.Context, store *linkStore, accepted bool, latest []byte) error {
+func (r revocation) answerLocked(ctx context.Context, store *revokeStore, accepted bool, latest []byte) error {
 	pending := store.revoke
 	state, err := r.record.ReadState(ctx)
 	if err != nil {
@@ -63,7 +63,7 @@ func (r revocation) answerLocked(ctx context.Context, store *linkStore, accepted
 	return r.rebuildLocked(store, next, pending)
 }
 
-func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pending *pendingRevoke) error {
+func (r revocation) rebuildLocked(store *revokeStore, state identitylib.State, pending *pendingRevoke) error {
 	keys, err := state.OpenAccountKeys()
 	if err != nil {
 		return err
@@ -73,9 +73,10 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 		store.revoke = nil
 		return nil
 	}
-	pending.chain, pending.answers, pending.isHeld = chain, nil, false
+	pending.chain, pending.answers = chain, nil
+	pending.endHold()
 	pending.attempts++
-	store.bumpLocked()
+	store.notifyLocked()
 	return nil
 }
 

@@ -3,7 +3,6 @@ package hostendpoint
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	"connectrpc.com/connect"
 
@@ -24,22 +23,10 @@ var (
 	errRevokeDetailSize = errors.New("the reason of a failed revoke has at most 500 characters")
 )
 
-func (e *accountEndpoint) getRevokeOf(header http.Header) (string, AccountRevoke, error) {
-	pluginID, err := e.auth.Authenticate(header.Get("Authorization"))
-	if err != nil {
-		return "", nil, err
-	}
-	revoke := e.calls.Revoke
-	if revoke == nil {
-		return "", nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
-	}
-	return pluginID, revoke, nil
-}
-
 func (e *accountEndpoint) PutRevokeBoundaries(
 	ctx context.Context, req *connect.Request[v1.PutRevokeBoundariesRequest],
 ) (*connect.Response[v1.PutRevokeBoundariesResponse], error) {
-	pluginID, revoke, err := e.getRevokeOf(req.Header())
+	pluginID, revoke, err := getPart(e.auth, req.Header(), e.calls.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +50,7 @@ func (e *accountEndpoint) PutRevokeBoundaries(
 func (e *accountEndpoint) PutRevokeProgress(
 	ctx context.Context, req *connect.Request[v1.PutRevokeProgressRequest],
 ) (*connect.Response[v1.PutRevokeProgressResponse], error) {
-	_, revoke, err := e.getRevokeOf(req.Header())
+	_, revoke, err := getPart(e.auth, req.Header(), e.calls.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +73,7 @@ func (e *accountEndpoint) PutRevokeProgress(
 func (e *accountEndpoint) PutChainStale(
 	ctx context.Context, req *connect.Request[v1.PutChainStaleRequest],
 ) (*connect.Response[v1.PutChainStaleResponse], error) {
-	_, chain, err := e.getChainOf(req.Header())
+	_, chain, err := getPart(e.auth, req.Header(), e.calls.Chain)
 	if err != nil {
 		return nil, err
 	}
