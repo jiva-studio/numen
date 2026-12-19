@@ -157,7 +157,7 @@ func ReadSubscriptionError(err error) error {
 // ALREADY_EXISTS to ErrSamePlan, INVALID_ARGUMENT to ErrUnknownPlan and a server that sells none to ErrBillingUnavailable.
 func ReadChangePlanError(err error) error {
 	if errors.Is(err, ErrUpdateRequired) {
-		return ErrUpdateRequired
+		return ReadError(err)
 	}
 	if failure, ok := errors.AsType[*connect.Error](err); ok {
 		switch failure.Code() {
@@ -179,7 +179,7 @@ func ReadChangePlanError(err error) error {
 // ReadResumeError is ReadSubscriptionError for the call of ResumeSubscription: it also maps FAILED_PRECONDITION, a subscription
 // that is not scheduled to cancel or an account that may not resume it, to ErrNoActiveSubscription.
 func ReadResumeError(err error) error {
-	if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition {
+	if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition && !errors.Is(err, ErrUpdateRequired) {
 		return refusalError{sentinel: ErrNoActiveSubscription, cause: failure}
 	}
 	return ReadSubscriptionError(err)
