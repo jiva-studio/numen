@@ -1,5 +1,5 @@
 import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
-import type { VaultFile } from '@/entities/file'
+import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 
 /** The answer of the agent shown above the bar: the step it runs now, its text, and whether it still works. */
@@ -11,7 +11,7 @@ interface FootAnswer {
 
 /** The page open over the views, if any, and whether its note is being edited. */
 export interface FootPage {
-  readonly kind: 'none' | 'note' | 'recording' | 'chat' | 'sync' | 'search-settings'
+  readonly kind: 'none' | 'note' | 'recording' | 'chat' | 'sync'
   readonly isEditing: boolean
 }
 
@@ -25,7 +25,8 @@ interface FootNewNote {
 export interface HomeFootProps {
   readonly vault: Vault
   readonly files: readonly VaultFile[]
-  readonly textHits: ReadonlyMap<string, string>
+  readonly textHits: TextSearchHits
+  readonly isSearchPending?: boolean
   readonly downloading: string
   readonly answer: FootAnswer | null
   readonly page: FootPage

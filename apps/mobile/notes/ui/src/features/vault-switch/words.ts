@@ -6,7 +6,6 @@ export const WORDS = {
   openNow: 'Open now',
   notOnPhone: 'Not on this phone',
   turnOnSync: 'Turn on sync',
-  search: 'Search',
   empty: 'No vaults yet',
   loading: 'Loading vaults',
   retry: 'Retry',

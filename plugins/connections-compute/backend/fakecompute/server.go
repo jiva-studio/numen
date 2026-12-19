@@ -59,6 +59,7 @@ type Server struct {
 	token       string
 	model       string
 	dimensions  int
+	vectorize   func(string, int) []float32
 	used        int
 	limit       int
 	embedded    []EmbedRequest
@@ -74,7 +75,7 @@ type Server struct {
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
 // caller.
 func New(token string) *Server {
-	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, used: 0, limit: math.MaxInt, embedded: nil,
+	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, embedded: nil,
 		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat"}}, replies: nil, chats: nil,
 		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil,
 	}
@@ -96,6 +97,13 @@ func (s *Server) SetTokenLimit(limit int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.limit = limit
+}
+
+// SetVectorizer sets the vectors the fake returns for submitted inputs.
+func (s *Server) SetVectorizer(vectorize func(string, int) []float32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.vectorize = vectorize
 }
 
 // SetToken makes the server accept the token as the bearer in place of the one it accepted, as a server whose
@@ -146,7 +154,7 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 	s.used += tokens
 	answer := embedAnswer{Object: "list", Data: make([]vectorItem, len(request.Input)), Model: s.model, Usage: embedUsage{PromptTokens: tokens, TotalTokens: tokens}}
 	for i, text := range request.Input {
-		answer.Data[i] = vectorItem{Object: "embedding", Index: i, Embedding: getVector(text, s.dimensions)}
+		answer.Data[i] = vectorItem{Object: "embedding", Index: i, Embedding: s.vectorize(text, s.dimensions)}
 	}
 	writeJSON(w, http.StatusOK, answer)
 }

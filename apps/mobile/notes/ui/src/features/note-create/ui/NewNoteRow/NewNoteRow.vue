@@ -1,6 +1,5 @@
 <script setup lang="ts">
 /** The row of a search that makes a note called `title`, emitted as `create`. */
-import { FilePlus } from '@lucide/vue'
 import { ListRow } from '@numen/mobile-ui'
 import { WORDS } from '../../words'
 
@@ -19,7 +18,7 @@ function onCreate(): void {
 <template>
   <ListRow
     :title="`${WORDS.createNote} “${title}”`"
-    :icon="FilePlus"
+    :has-leading-icon="false"
     data-testid="create-note"
     @open="onCreate"
   />

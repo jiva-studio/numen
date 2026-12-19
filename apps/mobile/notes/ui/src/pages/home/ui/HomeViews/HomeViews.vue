@@ -50,6 +50,7 @@ function onOpenChat(id: string): void {
         :fresh="fresh"
         :query="query"
         :text-hits="textHits"
+        :is-search-pending="isSearchPending"
         :downloading="downloading"
         :new-title="newTitle"
         @open="onOpenItem"

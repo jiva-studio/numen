@@ -1,4 +1,4 @@
-import type { VaultFile } from '@/entities/file'
+import type { TextSearchHits, VaultFile } from '@/entities/file'
 
 /** What the list of the files of a vault is drawn from. */
 export interface NotesViewProps {
@@ -6,7 +6,8 @@ export interface NotesViewProps {
   readonly recent: readonly string[]
   readonly fresh: string
   readonly query: string
-  readonly textHits: ReadonlyMap<string, string>
+  readonly textHits: TextSearchHits
+  readonly isSearchPending?: boolean
   readonly downloading: string
   readonly newTitle: string
 }

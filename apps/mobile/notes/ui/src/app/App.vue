@@ -11,7 +11,6 @@ import { useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
-import { SearchSettingsPage } from '@/pages/search-settings'
 import AppSettings from './AppSettings.vue'
 import { startMobileApp } from './startMobileApp'
 
@@ -75,12 +74,11 @@ function onVaultOpened(vault: Vault): void {
           :sync="services.sync"
           :words="services.words"
           :language="language"
+          :search="services.searchSettings"
+          :timer="services.device.timer"
           :is-dictation-open="settings.isOpen.value"
           @open-dictation="settings.open"
         />
-      </template>
-      <template #search-settings>
-        <SearchSettingsPage :api="services.searchSettings" :timer="services.device.timer" />
       </template>
     </HomeScreen>
     <p v-else-if="startError" class="app__error" role="alert" data-testid="error">

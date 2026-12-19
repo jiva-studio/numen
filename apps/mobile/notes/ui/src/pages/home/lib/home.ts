@@ -1,13 +1,12 @@
 import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { AgentScreenContext, Chat } from '@/features/agent-chat'
 
-/** What is open over the views: a note, a chat, the settings of Numen Sync, or the search settings. */
+/** What is open over the views: a note, a recording, a chat, or settings. */
 export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
   | { readonly kind: 'recording'; readonly path: string; readonly title: string }
   | { readonly kind: 'chat'; readonly id: string }
   | { readonly kind: 'sync'; readonly section?: 'dictation' }
-  | { readonly kind: 'search-settings' }
 
 export function getAgentScreen(
   view: string,
@@ -27,13 +26,14 @@ export interface MarkWords {
 export function findItems(
   items: readonly VaultFile[],
   query: string,
-  textHits: ReadonlyMap<string, string>,
+  textHits: ReadonlyMap<string, unknown>,
+  titleLimit?: number,
 ): readonly VaultFile[] {
   const words = query.trim().toLowerCase()
   const byTitle = items
     .filter((item) => item.title.toLowerCase().includes(words))
     .sort((first, second) => first.title.localeCompare(second.title))
-  if (!words) return byTitle
+  if (!words) return byTitle.slice(0, titleLimit)
 
   const filesByPath = new Map(items.map((item) => [item.path, item]))
   const exact = byTitle.filter((item) => item.title.toLowerCase() === words)
@@ -42,7 +42,7 @@ export function findItems(
     const item = filesByPath.get(path)
     if (item) ranked.set(path, item)
   }
-  for (const item of byTitle) ranked.set(item.path, item)
+  for (const item of byTitle.slice(0, titleLimit)) ranked.set(item.path, item)
   return [...ranked.values()]
 }
 

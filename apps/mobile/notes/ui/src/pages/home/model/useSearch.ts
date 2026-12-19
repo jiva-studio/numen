@@ -17,6 +17,6 @@ export function useSearch(
   watch(isSearching, (open) => {
     if (!open) query.value = ''
   })
-  const { excerpts } = useTextSearch({ search: api, query, timer, onError })
-  return { query, isSearching, textHits: excerpts }
+  const { excerpts, isPending } = useTextSearch({ search: api, query, timer, onError })
+  return { query, isSearching, textHits: excerpts, isPending }
 }

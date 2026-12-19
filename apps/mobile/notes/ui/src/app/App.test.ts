@@ -8,6 +8,7 @@ import type * as Capacitor from '@capacitor/core'
 import { CapacitorException } from '@capacitor/core'
 import { formatErrorMessage } from '@numen/result'
 import { PlexTab } from '@/pages/plex'
+import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
 import {
   VAULTS_FOLDER,
   answerOpenStream,
@@ -246,6 +247,85 @@ describe('App startup and page wiring', () => {
 })
 
 describe('App and Numen Sync', () => {
+  it('enables semantic search from Settings and shows a match by meaning in Plex and Notes', async () => {
+    let isOn = false
+    const core = answerWith({
+      GetVaultState: { id: 'vault-1', name: 'numen' },
+      ListFiles: { entries: [note('Heron.md')] },
+      GetSettings: {
+        settingsJson: '{}',
+        plugins: [{ id: SEARCH_PLUGIN, capabilities: ['search.source'], isOffByDefault: true }],
+      },
+      ListRows: { rows: [{ connectionId: COMPUTE_CONNECTION }] },
+      WriteSettings: () => {
+        isOn = true
+        return {}
+      },
+      ListVectorRecipes: () => ({
+        recipes: isOn
+          ? [
+              {
+                recipe: 'compute',
+                name: 'Numen Compute',
+                size: '4096',
+                width: 1024,
+                isCurrent: true,
+              },
+            ]
+          : [],
+      }),
+      SearchText: (body) => ({
+        results:
+          isOn && body.mode === 'SEARCH_MODE_MEANING'
+            ? [{ path: 'Heron.md', text: 'The heron stands by the reeds.' }]
+            : [],
+      }),
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"] [data-testid="open-search"]')).toBeNull()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
+    const toggle = app.get('[data-testid="sync-screen"] [data-testid="semantic-search"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    await tap(app, '[data-testid="semantic-search"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(core.getBodies('WriteSettings')).toEqual([
+      {
+        settings: [
+          { keyPath: [SEARCH_PLUGIN, 'enabled'], value: 'true' },
+          { keyPath: [SEARCH_PLUGIN, 'source'], value: '"connection"' },
+          {
+            keyPath: [SEARCH_PLUGIN, 'connections'],
+            value: JSON.stringify([{ connection: COMPUTE_CONNECTION }]),
+          },
+        ],
+      },
+    ])
+    expect(app.get('[data-testid="vector-recipe"]').text()).toContain('Numen Compute')
+    await tap(app, '[data-testid="back"]')
+    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
+
+    await getButton(app, 'Search numen').trigger('click')
+    await app.get('.search-field__input').setValue('wetland wildlife')
+    await vi.waitFor(() => {
+      expect(app.get('.search-results').text()).toContain('The heron stands by the reeds.')
+    })
+    expect(core.getBodies('SearchText').map((body) => body.mode)).toEqual([
+      'SEARCH_MODE_WORDS',
+      'SEARCH_MODE_MEANING',
+    ])
+    await tap(app, 'button[aria-label="Notes"]')
+    expect(app.get('[data-testid="file-row"][data-path="Heron.md"]').text()).toContain(
+      'The heron stands by the reeds.',
+    )
+    app.unmount()
+  })
+
   it('opens dictation from Settings and returns through Settings to the views', async () => {
     answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })

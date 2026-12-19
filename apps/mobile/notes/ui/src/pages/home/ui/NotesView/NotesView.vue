@@ -7,7 +7,8 @@
 import { computed } from 'vue'
 import type { VaultFile } from '@/entities/file'
 import { NewNoteRow } from '@/features/note-create'
-import { findItems, findRecent, getItemMeta } from '../../lib/home'
+import { findRecent, getItemMeta } from '../../lib/home'
+import { useSearchRows } from '../../model/useSearchRows'
 import { WORDS } from '../../words'
 import FileRow from '../FileRow/FileRow.vue'
 import type { NotesViewProps } from './NotesView.types'
@@ -22,7 +23,9 @@ const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RECENT_COUNT = 4
 
-const found = computed(() => findItems(props.files, props.query, props.textHits))
+const found = useSearchRows(props)
+const hasQuery = computed(() => props.query.trim() !== '')
+const showCreate = computed(() => props.newTitle && (!props.isSearchPending || found.value.length))
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
@@ -49,7 +52,11 @@ function getMeta(file: VaultFile): string {
 
 <template>
   <div class="notes-view">
-    <p v-if="found.length === 0 && !newTitle" class="notes-view__none" data-testid="notes-empty">
+    <p
+      v-if="!isSearchPending && found.length === 0 && !showCreate"
+      class="notes-view__none"
+      data-testid="notes-empty"
+    >
       {{ emptyText }}
     </p>
     <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="WORDS.recent">
@@ -65,25 +72,44 @@ function getMeta(file: VaultFile): string {
       />
     </section>
     <section
-      v-if="found.length > 0 || newTitle"
+      v-if="found.length > 0 || showCreate"
       class="notes-view__section"
       :aria-label="WORDS.notes"
       data-testid="note-list"
     >
       <h2 class="notes-view__heading">{{ WORDS.notes }}</h2>
-      <FileRow
-        v-for="file in found"
-        :key="file.path"
-        :file="file"
-        :meta="textHits.get(file.path) || getMeta(file)"
-        :is-fresh="file.path === fresh"
-        @open="onOpen"
-        @drop="onDrop"
-      />
-      <NewNoteRow v-if="newTitle" :title="newTitle" @create="onCreate" />
+      <TransitionGroup
+        name="search-row"
+        tag="div"
+        class="search-row-list"
+        :css="hasQuery"
+        :appear="hasQuery"
+      >
+        <FileRow
+          v-for="{ file, excerpt } in found"
+          :key="`file:${file.path}`"
+          class="search-match"
+          :file="file"
+          :meta="getMeta(file)"
+          :excerpt="excerpt"
+          :is-fresh="file.path === fresh"
+          :is-search-result="hasQuery"
+          @open="onOpen"
+          @drop="onDrop"
+        />
+      </TransitionGroup>
+      <div
+        v-if="showCreate"
+        class="search-create-footer"
+        :class="{ 'search-create-footer--separated': found.length }"
+      >
+        <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
+      </div>
     </section>
   </div>
 </template>
+
+<style scoped src="../searchRows.css"></style>
 
 <style scoped>
 .notes-view {

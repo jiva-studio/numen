@@ -1,10 +1,10 @@
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { Timer } from '@numen/mobile-ui'
-import type { FileApi } from '@/entities/file'
+import type { FileApi, TextSearchHits, TextSearchMode } from '@/entities/file'
 
 /** How long the typing pauses before the text is searched, in milliseconds. */
-const PAUSE = 200
+const PAUSE = 250
 
 interface TextSearchDeps {
   readonly search: Pick<FileApi, 'findText'>
@@ -13,15 +13,26 @@ interface TextSearchDeps {
   readonly onError: (text: string) => void
 }
 
+function appendMatches(current: TextSearchHits, incoming: TextSearchHits): TextSearchHits {
+  const matches = new Map(current)
+  for (const [path, excerpt] of incoming) {
+    if (!matches.get(path)?.length) matches.set(path, excerpt)
+  }
+  return matches
+}
+
 /** The matching file excerpts, asked of the core once the typing pauses. */
 export function useTextSearch({ search, query, timer, onError }: TextSearchDeps) {
-  const empty = new Map<string, string>()
+  const empty: TextSearchHits = new Map()
+  const wordsTyped = computed(() => query.value.trim())
   const found = shallowRef<{
     readonly query: string
-    readonly excerpts: ReadonlyMap<string, string>
+    readonly hits: TextSearchHits
+    readonly isPending: boolean
   }>({
     query: '',
-    excerpts: empty,
+    hits: empty,
+    isPending: false,
   })
   let waiting: number | null = null
   let asking: AbortController | null = null
@@ -36,16 +47,34 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
   const ask = async (words: string): Promise<void> => {
     const controller = new AbortController()
     asking = controller
-    const answer = await search.findText(words, controller.signal)
-    if (controller.signal.aborted) return
-    asking = null
-    if (answer.ok) found.value = { query: words, excerpts: answer.value }
+    try {
+      await Promise.all([
+        publish(words, controller.signal, 'words'),
+        publish(words, controller.signal, 'meaning'),
+      ])
+    } finally {
+      if (!controller.signal.aborted) {
+        asking = null
+        found.value = { ...found.value, isPending: false }
+      }
+    }
+  }
+
+  const publish = async (
+    query: string,
+    signal: AbortSignal,
+    mode: TextSearchMode,
+  ): Promise<void> => {
+    const answer = await search.findText(query, signal, mode)
+    if (signal.aborted) return
+    if (answer.ok)
+      found.value = { ...found.value, hits: appendMatches(found.value.hits, answer.value) }
     else onError(answer.error)
   }
 
-  watch(query, (typed) => {
+  watch(wordsTyped, (words) => {
     stop()
-    const words = typed.trim()
+    found.value = { query: words, hits: empty, isPending: words !== '' }
     if (!words) return
     waiting = timer.start(() => {
       waiting = null
@@ -55,7 +84,11 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
   onScopeDispose(stop)
 
   const excerpts = computed(() =>
-    found.value.query === query.value.trim() ? found.value.excerpts : empty,
+    found.value.query === wordsTyped.value ? found.value.hits : empty,
   )
-  return { excerpts }
+  const isPending = computed(
+    () =>
+      wordsTyped.value !== '' && (found.value.query !== wordsTyped.value || found.value.isPending),
+  )
+  return { excerpts, isPending }
 }

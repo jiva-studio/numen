@@ -29,6 +29,11 @@
   --numen-phone-text: 1rem;
   --numen-phone-line: 1.5rem;
   --numen-phone-title: 1.875rem;
+  --numen-weight-phone-search-title: 580;
+  --numen-line-height-phone-search-title: 1.36rem;
+  --numen-line-height-phone-search-excerpt: 1.12rem;
+  --numen-line-height-phone-search-action: 1.3rem;
+  --numen-phone-search-action-ink: light-dark(#6a4d2e, #dcc19d);
 }
 
 /* Times, which no multiplier reaches. */

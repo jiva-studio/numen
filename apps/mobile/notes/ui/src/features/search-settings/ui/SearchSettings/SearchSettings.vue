@@ -14,24 +14,38 @@ import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 const props = defineProps<{ api: SearchSettingsApi; timer: Timer }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { search, isSwitching, recipes, deleting, problem, setOn, remove } = useSearchSettings(
-  props.api,
-  props.timer,
-)
+const { search, isLoading, isSwitching, recipes, deleting, problem, setOn, remove } =
+  useSearchSettings(props.api, props.timer)
 </script>
 
 <template>
-  <div class="search-settings" data-testid="search-settings">
-    <h1 class="search-settings__title">{{ WORDS.title }}</h1>
-    <label v-if="search" class="search-settings__block search-settings__switch">
-      <span class="search-settings__name">{{ WORDS.semanticSearch }}</span>
+  <section class="search-settings" :aria-label="WORDS.semanticSearch" data-testid="search-settings">
+    <div class="search-settings__block search-settings__switch">
+      <div>
+        <label for="semantic-search-switch" class="search-settings__name">
+          {{ WORDS.semanticSearch }}
+        </label>
+        <p class="search-settings__description">{{ WORDS.computeDescription }}</p>
+      </div>
       <Switch
-        :model-value="search.isOn"
-        :is-busy="isSwitching"
+        id="semantic-search-switch"
+        :model-value="search?.isOn ?? false"
+        :is-disabled="!search"
+        :is-busy="isLoading || isSwitching"
         data-testid="semantic-search"
         @update:model-value="setOn"
       />
-    </label>
+    </div>
+    <p v-if="!isLoading && !search && !problem" class="search-settings__block" role="status">
+      {{ WORDS.unavailable }}
+    </p>
+    <p
+      v-if="search?.isOn && !recipes.some((recipe) => recipe.isCurrent && recipe.size > 0)"
+      class="search-settings__block"
+      role="status"
+    >
+      {{ WORDS.waitingForVectors }}
+    </p>
     <VectorRecipeList
       class="search-settings__block"
       :recipes="recipes"
@@ -41,17 +55,10 @@ const { search, isSwitching, recipes, deleting, problem, setOn, remove } = useSe
     <p v-if="problem" class="search-settings__block search-settings__problem" role="alert">
       {{ problem }}
     </p>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.search-settings__title {
-  margin: 0 0.25rem 1.5rem;
-  font-size: var(--numen-phone-title);
-  font-weight: var(--numen-weight-bold);
-  letter-spacing: var(--numen-tracking-tighter);
-}
-
 .search-settings__block {
   max-inline-size: 36rem;
   margin: 0 auto 1.5rem;
@@ -69,6 +76,10 @@ const { search, isSwitching, recipes, deleting, problem, setOn, remove } = useSe
 
 .search-settings__name {
   font-weight: var(--numen-weight-semibold);
+}
+
+.search-settings__description {
+  margin: 0.25rem 0 0;
 }
 
 .search-settings__problem {

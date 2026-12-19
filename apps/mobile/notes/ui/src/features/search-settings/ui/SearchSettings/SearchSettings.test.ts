@@ -7,13 +7,13 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { browserTimer } from '@numen/mobile-ui'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { COMPUTE_CONNECTION, createSearchCore } from '@/shared/testing/searchCore'
-import SearchSettingsPage from './SearchSettingsPage.vue'
+import SearchSettings from './SearchSettings.vue'
 
 const mounted: VueWrapper[] = []
 
 async function openPage(options: Parameters<typeof createSearchCore>[0] = {}) {
   const core = createSearchCore(options)
-  const page = mount(SearchSettingsPage, {
+  const page = mount(SearchSettings, {
     props: { api: createSearchSettingsApi(core.clients), timer: browserTimer },
     attachTo: document.body,
   })
@@ -27,11 +27,10 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('SearchSettingsPage', () => {
+describe('SearchSettings', () => {
   it('shows semantic search off by default', async () => {
     const { page } = await openPage()
 
-    expect(page.get('h1').text()).toBe('Search')
     expect(page.text()).toContain('Semantic search')
     expect(page.get('[data-testid="semantic-search"]').attributes('aria-checked')).toBe('false')
   })
