@@ -232,11 +232,10 @@ func TestSaveRecoveryKit_RefusesWithoutAnIdentity(t *testing.T) {
 	}
 }
 
-func TestSaveRecoveryKit_AnswersInvalidArgumentWithoutAProofOrWithoutSheets(t *testing.T) {
+func TestSaveRecoveryKit_AnswersInvalidArgumentForEmptySheets(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
 	for name, request := range map[string]*v1.SaveRecoveryKitRequest{
-		"no proof":     {},
 		"empty sheets": sheetsProof(nil),
 	} {
 		_, err := h.SaveRecoveryKit(t.Context(), connect.NewRequest(request))

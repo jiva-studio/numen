@@ -32,15 +32,58 @@ func (c *clock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-type identity struct{ err error }
+// identity is the identity of the host: an account that exists, none, or a failure. A call of GetOrCreateIdentity
+// makes the account where there is none.
+type identity struct {
+	mu      sync.Mutex
+	account string
+	err     error
+	creates int
+}
+
+func newIdentity() *identity { return &identity{account: "1111 2222"} }
 
 func getDeviceKey() []byte { return bytes.Repeat([]byte{7}, 32) }
 
-func (i identity) GetPublicIdentity(context.Context) (session.Identity, error) {
-	return session.Identity{DeviceSignKey: getDeviceKey(), Chain: []byte("chain")}, i.err
+func (i *identity) GetPublicIdentity(context.Context) (session.Identity, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.read()
 }
 
-func (identity) SignAsDevice(_ context.Context, message []byte) ([]byte, error) {
+func (i *identity) GetOrCreateIdentity(context.Context) (session.Identity, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.err == nil && i.account == "" {
+		i.creates++
+		i.account = "3333 4444"
+	}
+	return i.read()
+}
+
+func (i *identity) read() (session.Identity, error) {
+	if i.err != nil {
+		return session.Identity{}, i.err
+	}
+	if i.account == "" {
+		return session.Identity{}, session.ErrNoIdentity
+	}
+	return session.Identity{AccountFingerprint: i.account, DeviceSignKey: getDeviceKey(), Chain: []byte("chain")}, nil
+}
+
+func (i *identity) setAccount(account string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.account = account
+}
+
+func (i *identity) countCreates() int {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.creates
+}
+
+func (*identity) SignAsDevice(_ context.Context, message []byte) ([]byte, error) {
 	return append([]byte("signed:"), message...), nil
 }
 
@@ -88,7 +131,7 @@ func newSignIn(skew time.Duration) (*signin.SignIn, *clock, *server) {
 func newSignInWithSettings(skew time.Duration, servers *settings) (*signin.SignIn, *clock, *server) {
 	machine := &clock{now: getStart()}
 	remote := &server{clock: machine, skew: skew}
-	return signin.New(signin.Deps{Identity: identity{}, Server: remote, Clock: machine, Servers: servers}), machine, remote
+	return signin.New(signin.Deps{Identity: newIdentity(), Server: remote, Clock: machine, Servers: servers}), machine, remote
 }
 
 func getToken(t *testing.T, sessions *signin.SignIn) string {
@@ -157,18 +200,73 @@ func TestRefreshSignsInAgainAfterTheFailedTokenOnly(t *testing.T) {
 	}
 }
 
-func TestASignInWithoutIdentityReturnsErrNoIdentityAndKeepsNoSession(t *testing.T) {
+func newSignInOver(host *identity) (*signin.SignIn, *server) {
 	machine := &clock{now: getStart()}
 	remote := &server{clock: machine}
-	sessions := signin.New(signin.Deps{Identity: identity{err: session.ErrNoIdentity}, Server: remote, Clock: machine, Servers: newSettings()})
+	return signin.New(signin.Deps{Identity: host, Server: remote, Clock: machine, Servers: newSettings()}), remote
+}
 
-	token, err := sessions.GetToken(t.Context())
+func TestReadTokenWithoutIdentityReturnsErrNoIdentityAndCreatesNone(t *testing.T) {
+	host := &identity{}
+	sessions, remote := newSignInOver(host)
 
-	if !errors.Is(err, session.ErrNoIdentity) || token != "" || remote.countSignIns() != 0 {
-		t.Errorf("token %q, %v, %d sign-ins; want ErrNoIdentity and no call of the server", token, err, remote.countSignIns())
+	token, err := sessions.ReadToken(t.Context())
+
+	if !errors.Is(err, session.ErrNoIdentity) || token != "" || remote.countSignIns() != 0 || host.countCreates() != 0 {
+		t.Errorf("token %q, %v, %d sign-ins, %d identities made; want ErrNoIdentity, no call of the server and no identity",
+			token, err, remote.countSignIns(), host.countCreates())
 	}
 }
 
+func TestGetTokenCreatesTheIdentityOfADeviceWithoutOneAndSignsIn(t *testing.T) {
+	host := &identity{}
+	sessions, remote := newSignInOver(host)
+
+	token, err := sessions.GetToken(t.Context())
+
+	if err != nil || token != "session-1" || host.countCreates() != 1 || remote.countSignIns() != 1 {
+		t.Errorf("token %q, %v, %d identities made, %d sign-ins; want session-1 after one identity and one sign-in",
+			token, err, host.countCreates(), remote.countSignIns())
+	}
+}
+
+func TestGetTokenReturnsTheFailureOfTheKeyStoreAndKeepsNoSession(t *testing.T) {
+	failure := errors.New("the key store failed")
+	host := &identity{err: failure}
+	sessions, remote := newSignInOver(host)
+
+	token, err := sessions.GetToken(t.Context())
+
+	if !errors.Is(err, failure) || token != "" || remote.countSignIns() != 0 {
+		t.Errorf("token %q, %v, %d sign-ins; want the failure and no call of the server", token, err, remote.countSignIns())
+	}
+}
+
+func TestASessionIsNotUsedAfterTheIdentityOfTheDeviceChanged(t *testing.T) {
+	host := newIdentity()
+	sessions, remote := newSignInOver(host)
+	first := getToken(t, sessions)
+
+	host.setAccount("5555 6666")
+	second := getToken(t, sessions)
+
+	if first != "session-1" || second != "session-2" || remote.countSignIns() != 2 {
+		t.Errorf("tokens %q then %q after %d sign-ins, want a new sign-in for the other identity", first, second, remote.countSignIns())
+	}
+}
+
+func TestASessionIsDroppedOnceTheIdentityOfTheDeviceIsGone(t *testing.T) {
+	host := newIdentity()
+	sessions, remote := newSignInOver(host)
+	getToken(t, sessions)
+
+	host.setAccount("")
+	token, err := sessions.ReadToken(t.Context())
+
+	if !errors.Is(err, session.ErrNoIdentity) || token != "" || remote.countSignIns() != 1 {
+		t.Errorf("token %q, %v after %d sign-ins; want ErrNoIdentity and no session of the identity that is gone", token, err, remote.countSignIns())
+	}
+}
 func TestCallersOfTheSameMomentShareOneSignIn(t *testing.T) {
 	sessions, _, remote := newSignIn(0)
 	var group sync.WaitGroup

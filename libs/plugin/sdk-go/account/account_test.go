@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
@@ -145,5 +146,63 @@ func TestSignAsDevice_RefusesAMessageOfNoBytesAndOneOverTheLimit(t *testing.T) {
 	}
 	if _, err := client.SignAsDevice(t.Context(), bytes.Repeat([]byte{1}, 4096)); err != nil {
 		t.Errorf("a message of 4096 bytes: %v", err)
+	}
+}
+
+func TestGetOrCreateIdentity_CreatesTheIdentityOfAHostWithoutOne(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	fake.RemoveIdentity()
+	client := newClient(t, fake)
+
+	created, err := client.GetOrCreateIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := client.GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.AccountFingerprint == "" || created.AccountFingerprint != read.AccountFingerprint || !bytes.Equal(created.DeviceSignKey, read.DeviceSignKey) {
+		t.Errorf("created %+v, then read %+v; want the same identity", created, read)
+	}
+	if fake.CreateCount() != 1 {
+		t.Errorf("identities made = %d, want 1", fake.CreateCount())
+	}
+}
+
+func TestGetOrCreateIdentity_ReturnsTheIdentityTheHostHas(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	client := newClient(t, fake)
+
+	got, err := client.GetOrCreateIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.AccountFingerprint != fake.Public().AccountFingerprint || fake.CreateCount() != 0 {
+		t.Errorf("identity = %+v after %d made, want the identity of the host and none made", got, fake.CreateCount())
+	}
+}
+
+func TestGetOrCreateIdentity_ReturnsErrRestorePendingWhileARestoreWaits(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	fake.StartRestore(strings.Fields("legal winner thank year wave sausage worth useful legal winner thank yellow"))
+	client := newClient(t, fake)
+
+	if _, err := client.GetOrCreateIdentity(t.Context()); !errors.Is(err, account.ErrRestorePending) {
+		t.Errorf("error = %v, want ErrRestorePending", err)
+	}
+	if fake.CreateCount() != 0 {
+		t.Errorf("identities made = %d, want none", fake.CreateCount())
+	}
+}
+
+func TestGetOrCreateIdentity_ReturnsErrKeyStoreWhenTheKeyStoreFails(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	fake.RemoveIdentity()
+	fake.FailKeyStore(true)
+	client := newClient(t, fake)
+
+	if _, err := client.GetOrCreateIdentity(t.Context()); !errors.Is(err, account.ErrKeyStore) {
+		t.Errorf("error = %v, want ErrKeyStore", err)
 	}
 }

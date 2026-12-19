@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -101,5 +102,38 @@ func TestParseRecord_RefusesWrappedKeysThatTheDeviceCannotOpen(t *testing.T) {
 	record.Wrapped = wrapped
 	if _, err := identity.ParseRecord(record.Bytes()); !errors.Is(err, identity.ErrMalformed) {
 		t.Errorf("error = %v, want ErrMalformed", err)
+	}
+}
+
+func TestParseRecord_KeepsTheRecoveryWordsOfARecordWithoutBackup(t *testing.T) {
+	t.Parallel()
+	words := abandonWords(t)
+	record, _ := newRecord(t)
+	record.Words = &words
+	b := record.Bytes()
+	if want := 1 + 32 + 1 + 112 + 16; len(b) != want {
+		t.Errorf("the record with words has %d bytes, want %d", len(b), want)
+	}
+	parsed, err := identity.ParseRecord(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Words == nil {
+		t.Fatal("the parsed record keeps no words")
+	}
+	if got, want := strings.Join(parsed.Words.List(), " "), strings.Join(words.List(), " "); got != want {
+		t.Errorf("the parsed words differ from the kept words")
+	}
+}
+
+func TestParseRecord_KeepsNoWordsForARecordWithBackup(t *testing.T) {
+	t.Parallel()
+	record, _ := newRecord(t)
+	parsed, err := identity.ParseRecord(record.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Words != nil {
+		t.Error("a record written without words parses with words")
 	}
 }
