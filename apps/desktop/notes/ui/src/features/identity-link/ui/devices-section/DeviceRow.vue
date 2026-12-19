@@ -12,6 +12,7 @@ import { Fingerprint, Menu, useContextMenu, type MenuItem } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
 import { formatLongDate } from '@/shared/lib/dates'
 import { WORDS as words } from '../../words'
+import { getRemovalText, isRemoving } from '../../lib/removal'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{ device: DeviceInfo }>()
@@ -21,24 +22,10 @@ const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 /* --------------------------------- State ---------------------------------- */
 const date = computed(() => formatLongDate(props.device.addedAt, 'en'))
 
-const isRemoving = computed(
-  () => props.device.removal !== 'none' && props.device.removal !== 'failed',
+const hasMenu = computed(
+  () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),
 )
-const hasMenu = computed(() => !props.device.isThis && !props.device.isRevoked && !isRemoving.value)
-const status = computed(() => {
-  switch (props.device.removal) {
-    case 'pending':
-      return words.deviceRemoving
-    case 'signedOut':
-      return words.deviceSignedOut
-    case 'held':
-      return words.deviceRemovalHeld
-    case 'failed':
-      return words.deviceRemovalFailed(props.device.removalDetail)
-    case 'none':
-      return ''
-  }
-})
+const status = computed(() => getRemovalText(props.device))
 const row = useTemplateRef<HTMLElement>('row')
 const { anchor, open, close: onClose } = useContextMenu()
 

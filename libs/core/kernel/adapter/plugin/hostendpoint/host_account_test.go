@@ -337,7 +337,7 @@ func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *
 	}
 }
 
-func TestPutRevokeBoundariesNeedsThePermissionIdentityRevokeAndNotIdentityLink(t *testing.T) {
+func TestRevokeBoundariesNeedThePermissionIdentityRevokeAndNotIdentityLink(t *testing.T) {
 	h := newAccountHost(t)
 	client := h.client("token-a")
 	call := func() error {

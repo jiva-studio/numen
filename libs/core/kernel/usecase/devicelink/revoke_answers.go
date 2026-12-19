@@ -37,7 +37,6 @@ func (p *pendingRevoke) isBounded() bool {
 	return false
 }
 
-// mergeBoundaries returns the boundaries of every answer, one per log: where two plugins name the same log, the later entry.
 func mergeBoundaries(answers map[string]revokeAnswer) []identitylib.LogPosition {
 	byLog := make(map[string]identitylib.LogPosition)
 	for _, answer := range answers {
@@ -72,7 +71,6 @@ func (p *pendingRevoke) getRemoval() identitydomain.DeviceRemoval {
 	return identitydomain.RemovalPending
 }
 
-// failRevokeLocked ends the pending revoke and keeps the reason for the list of devices, where the device stays.
 func (s *linkStore) failRevokeLocked(reason string) {
 	s.failures[string(s.revoke.device)] = reason
 	s.revoke = nil

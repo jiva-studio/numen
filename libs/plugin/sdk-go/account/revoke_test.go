@@ -11,7 +11,7 @@ import (
 
 const otherKeeperID = "md.numen.tools.shares"
 
-func TestGetChainPublish_HoldsARevokeUntilThePluginThatOwesAnAnswerGivesIt(t *testing.T) {
+func TestGetChainPublish_WaitsForTheAnswerOfThisPlugin(t *testing.T) {
 	fake, client, phone := newRevokingFake(t)
 	fake.SetRevokeAnswerers(pluginID)
 
@@ -65,7 +65,7 @@ func TestGetChainPublish_WaitsForTheAnswerOfAnotherPlugin(t *testing.T) {
 	}
 }
 
-func TestPutRevokeProgress_TellsTheHostWhereTheRevokeStands(t *testing.T) {
+func TestRevokeProgress_ReportsTheStateOfTheRevokeToTheHost(t *testing.T) {
 	fake, client, phone := newRevokingFake(t)
 
 	if err := client.PutRevokeProgress(t.Context(), phone.Sign, account.RevokeSignedOut, ""); err != nil {
@@ -86,7 +86,7 @@ func TestPutRevokeProgress_TellsTheHostWhereTheRevokeStands(t *testing.T) {
 	}
 }
 
-func TestPutRevokeProgress_RefusesADeviceWhoseRevokeIsNotPending(t *testing.T) {
+func TestRevokeProgress_FailsForADeviceWhoseRevokeIsNotPending(t *testing.T) {
 	fake, client, _ := newRevokingFake(t)
 
 	err := client.PutRevokeProgress(t.Context(), fake.Public().DeviceSignKey, account.RevokeHeld, "")
@@ -96,7 +96,7 @@ func TestPutRevokeProgress_RefusesADeviceWhoseRevokeIsNotPending(t *testing.T) {
 	}
 }
 
-func TestPutChainStale_ShowsTheLengthUntilAChainIsAdopted(t *testing.T) {
+func TestChainStale_ReportsTheLengthUntilAChainIsAdopted(t *testing.T) {
 	fake := accounttest.NewFake(t, pluginID)
 	client := newClient(t, fake)
 	length := fake.Public().ChainLength + 1
