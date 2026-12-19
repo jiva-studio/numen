@@ -202,7 +202,12 @@ func (u *Keep) Wake() {
 // when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure, unless it holds a session other than the failed one: the loop tries again after its backoff.
+// A sign-in refused because the account was deleted leaves the forget of the account to the loop, and until it is done
+// Refresh signs in to nothing and returns domain.ErrAccountDeleted.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
+	if u.forget != nil && u.forget.isUnfinished() {
+		return domain.ErrAccountDeleted
+	}
 	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() {
 		if u.isReplaced(failed) {
 			return nil
@@ -210,6 +215,10 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 		return cause
 	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
+	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil {
+		u.forget.markUnfinished()
+		u.Wake()
+	}
 	if ctx.Err() == nil {
 		u.record(err)
 	}
@@ -243,7 +252,8 @@ func (u *Keep) wakeOnRefusal(failed string) {
 	u.Wake()
 }
 
-// pendingForget forgets a deleted account through DeletedAccount and keeps whether the last forget failed.
+// pendingForget forgets a deleted account through DeletedAccount and keeps whether that is unfinished: the last forget
+// failed, or a refresh found the account deleted and the loop has not forgotten it yet.
 type pendingForget struct {
 	deleted DeletedAccount
 
@@ -263,4 +273,10 @@ func (f *pendingForget) isUnfinished() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.isPending
+}
+
+func (f *pendingForget) markUnfinished() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isPending = true
 }
