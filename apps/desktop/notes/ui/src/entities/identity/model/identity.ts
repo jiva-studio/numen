@@ -1,6 +1,7 @@
 /**
  * The identity of this device as the core holds it. The recovery words are not kept here: they pass
- * through the calls that make and use them.
+ * through the calls that make and use them. A restore takes the place of an identity of this device
+ * whose backup is not made; the window asks the person before it offers one.
  */
 import { shallowRef } from 'vue'
 import { ReportedError, type Result } from '@numen/result'
@@ -8,7 +9,7 @@ import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import { type IdentityApi, RestoreChainOutdatedError } from '../api/identity'
-import type { IdentityFailure, IdentityInfo, KitProof } from '../lib/types'
+import type { IdentityFailure, IdentityInfo, KitProof, WordAnswer } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 import { createDeviceStore } from './devices'
 
@@ -71,6 +72,28 @@ export type RetryAfterAsking = <T>(
 
 const retryNever: RetryAfterAsking = (call) => call()
 
+type Settle = <T>(
+  call: () => Promise<Result<T, IdentityFailure>>,
+  proves: 'words' | 'sheets',
+) => Promise<Result<T, string>>
+
+/** The recovery kit and the backup of the words this device keeps until then. */
+const createBackupCalls = (api: IdentityApi, settle: Settle, load: () => Promise<void>) => ({
+  saveKit: (proof?: KitProof): Promise<Result<boolean, string>> =>
+    settle(
+      () => api.account.saveKit(proof),
+      proof !== undefined && 'sheets' in proof ? 'sheets' : 'words',
+    ),
+
+  getWords: (): Promise<Result<readonly string[], string>> =>
+    settle(() => api.backup.getWords(), 'words'),
+
+  confirmWords: async (answers: readonly WordAnswer[]): Promise<Result<void, string>> => {
+    const answer = await settle(() => api.backup.confirmWords(answers), 'words')
+    if (answer.ok) await load()
+    return answer.ok ? { ok: true, value: undefined } : answer
+  },
+})
 export function createIdentityStore(
   api: IdentityApi,
   notify: MessageWriter,
@@ -117,8 +140,8 @@ export function createIdentityStore(
       settle(
         () =>
           'words' in proof
-            ? api.account.startRestore(proof.words, true)
-            : api.account.startRestoreFromKit(proof.sheets, true),
+            ? api.account.startRestore(proof.words, true, true)
+            : api.account.startRestoreFromKit(proof.sheets, true, true),
         'words' in proof ? 'words' : 'sheets',
       ),
     )
@@ -138,9 +161,7 @@ export function createIdentityStore(
       identity.value = undefined
     })
 
-  const saveKit = (proof: KitProof): Promise<Result<boolean, string>> =>
-    settle(() => api.account.saveKit(proof), 'words' in proof ? 'words' : 'sheets')
-
+  const backup = createBackupCalls(api, settle, load)
   const devices = createDeviceStore(api, notify)
 
   return {
@@ -151,7 +172,7 @@ export function createIdentityStore(
     create,
     restore,
     delete: remove,
-    saveKit,
+    backup,
   }
 }
 
