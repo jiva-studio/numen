@@ -374,16 +374,26 @@ describe('the home screen', () => {
   })
 
   it('captures the Plex note path when sending', async () => {
+    const phone = createStoryPhone()
     const asked: Question[] = []
-    const home = await mountHome({
-      agent: createListeningAgent(asked),
-      message: 'Add a child note',
-      plexPath: 'Beds/Compost.md',
-    })
+    let readIdentity = phone.identity.getIdentity
+    const home = await mountHome(
+      {
+        agent: createListeningAgent(asked),
+        identity: { ...phone.identity, getIdentity: () => readIdentity() },
+        message: 'Add a child note',
+        plexPath: 'Beds/Compost.md',
+      },
+      phone,
+    )
     await tap(home, '.message-field__agent')
 
-    await home.get('.message-field__agent').trigger('click')
+    const identity = await phone.identity.getIdentity()
+    let finishIdentity: () => void = () => undefined
+    readIdentity = () => new Promise((resolve) => (finishIdentity = () => resolve(identity)))
+    await tap(home, '.message-field__agent')
     await home.setProps({ plexPath: 'Garden.md' })
+    finishIdentity()
     await flushPromises()
 
     expect(asked[0]?.screen).toEqual({
@@ -461,7 +471,7 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Chats')).toBe(true)
   })
 
-  it('sends a message on a phone with no identity to the agent, which makes the identity', async () => {
+  it('opens Numen Sync, where the identity is made, for a message sent on a phone with no identity', async () => {
     const phone = createStoryPhone()
     const asked: Question[] = []
     const home = await mountHome(
@@ -476,8 +486,8 @@ describe('the home screen', () => {
     await home.get('.message-field__agent').trigger('click')
     await flushPromises()
 
-    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
-    expect(asked.map((question) => question.text)).toStrictEqual(['Water the beans'])
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
+    expect(asked).toStrictEqual([])
   })
 
   it('puts the next message to the model chosen on the chat page', async () => {

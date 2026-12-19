@@ -2,6 +2,7 @@
 /**
  * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
  * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
+ * When the phone has no identity, sending a message opens Sync and keeps the draft.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
@@ -77,7 +78,9 @@ const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   vaultId: props.vault.id,
   chats: props.chats,
+  identity: props.identity,
   pages,
+  message,
   getScreen: () =>
     getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
   onError: notice.show,
