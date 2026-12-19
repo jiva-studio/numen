@@ -73,6 +73,7 @@ func (a *App) Mount(s *server.Server) error {
 		clock:    clock.System{},
 		health:   health.NewClient(endpoint),
 		report:   stderr.ReportError,
+		location: time.Local,
 	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
 	transcriber, auto := buildTranscription(built.sessions, built.speech, openHost(endpoint))
 	a.auto = auto
@@ -130,6 +131,7 @@ type machine struct {
 	clock    ports.Clock
 	health   ports.Health
 	report   limitnotice.ReportFault
+	location *time.Location
 }
 
 // services is what build makes: the provider of the connection type, the sessions of this device and the
@@ -151,7 +153,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	streams := compute.New(settings.GetServer, streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Server: streams})
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
-	limits := limitnotice.New(machine.health, machine.report)
+	limits := limitnotice.New(machine.health, machine.report, machine.location)
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
 		sessions: sessions,

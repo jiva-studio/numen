@@ -120,7 +120,6 @@
     }
   ],
   "backend": {
-    "entrypoint": "bin/connections-compute",
-    "requires": ["identity"]
+    "entrypoint": "bin/connections-compute"
   }
 }
