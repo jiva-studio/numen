@@ -45,7 +45,7 @@ of the account. `paddle-checkout-styles.json` is the body of
 `PATCH /checkout-styles` that matches the site, for light and dark; it is
 applied to the sandbox and the live account by hand.
 
-The build needs three variables and has no default for any of them:
+The build needs three variables; only the account server has a default in CI:
 
 ```
 PUBLIC_PADDLE_ENVIRONMENT=sandbox        # or production
@@ -55,7 +55,7 @@ PUBLIC_ACCOUNT_SERVER_URL=https://account.numen.md
 
 The price ids of each plan and period are in
 `src/components/page/syncPrices.ts`, one set per environment. In CI the
-variables come from the repository variables `NUMEN_PADDLE_ENVIRONMENT`, `NUMEN_PADDLE_CLIENT_TOKEN` and `NUMEN_ACCOUNT_SERVER_URL`.
+variables come from the repository variables `NUMEN_PADDLE_ENVIRONMENT` and `NUMEN_PADDLE_CLIENT_TOKEN`, and the account server from `NUMEN_ACCOUNT_SERVER_URL`, https://account.numen.md when it is not set.
 
 ## The plugin catalog
 
