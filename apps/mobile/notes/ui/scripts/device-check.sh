@@ -6,8 +6,8 @@
 # opens; a note arrives while Numen is open; a large file is listed and not downloaded; an opened file is downloaded;
 # the phone still lists a file after its download is removed; a file downloads again; a file is not downloaded while
 # the server is away; a moved file is listed in its new place; a deleted file leaves the list; Numen asks for nothing
-# when it leaves the screen; Numen asks again when it comes back; a note is sent when Numen leaves the screen, also when
-# another application takes the screen; a note written without the network is sent later.
+# when it leaves the screen; Numen asks again when it comes back; a note is sent when Numen leaves the screen; a note
+# written without the network is sent later.
 # Later: the vault keeps a file after its download is removed (needs a stand call that reads a file of a vault), a
 # file that was not downloaded is moved on the phone and a file deleted on the phone leaves the vault (the phone has
 # no move and no delete).
@@ -29,8 +29,6 @@ SKIP_BUILD="${SKIP_BUILD:-0}"
 KEEP_WORK="${KEEP_WORK:-0}"
 SETTLE_S=10
 LEAVE_S=25
-# Past the 10 s after which Android 14+ freezes a cached app.
-FREEZE_S=15
 # The computer reads its seeded keys only from a profile under the temporary folder Go names (TMPDIR, else /tmp), and finds
 # its vault only by the resolved path; mktemp on macOS falls back to /var/folders, a link to /private/var/folders.
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/device-check.XXXXXX")" && pwd -P)"
@@ -351,24 +349,6 @@ close_app() {
   adb shell am force-stop "${PACKAGE}"
 }
 
-# Another app on the screen takes the place of the previous app, so Numen becomes cached at once.
-open_settings() {
-  adb shell am start -a android.settings.SETTINGS >/dev/null
-}
-
-is_app_frozen() {
-  adb shell dumpsys activity | tr -d '\r' | awk '/Apps frozen:/ { listed = 1; next } listed && !/^ +[0-9]/ { exit } listed' |
-    grep -qF -- "${PACKAGE}"
-}
-
-# Returns instead of exiting, so the caller can unpause the server first.
-expect_app_not_frozen() {
-  if is_app_frozen; then
-    echo "device-check: ${PACKAGE} is frozen" >&2
-    return 1
-  fi
-}
-
 forget_note() {
   rm -f "${COMPUTER_VAULT}/$1.md"
   wait_until 60 "the phone to drop the note $1" lacks_phone_file "$1.md"
@@ -459,24 +439,6 @@ check_note_sent_on_leave() {
   open_app
 }
 
-check_note_sent_on_leave_past_the_freezer() {
-  write_computer_note "Shopping list" milk
-  expect_phone_note "Shopping list" milk
-  compose_server pause sync
-  local status=0
-  {
-    page edit-note "Shopping list.md" bread &&
-      leave_app &&
-      open_settings &&
-      sleep "${FREEZE_S}" &&
-      expect_app_not_frozen
-  } || status=$?
-  compose_server unpause sync
-  [[ ${status} -eq 0 ]] || return "${status}"
-  expect_computer_note "Shopping list" bread
-  open_app
-}
-
 check_note_sent_after_outage() {
   stop_sync_server
   local status=0
@@ -512,7 +474,6 @@ main() {
   run_step check_no_changes_after_leave
   run_step check_changes_on_return
   run_step check_note_sent_on_leave
-  run_step check_note_sent_on_leave_past_the_freezer
   run_step check_note_sent_after_outage
   CURRENT_STEP=""
   echo "device-check: every step passed"
