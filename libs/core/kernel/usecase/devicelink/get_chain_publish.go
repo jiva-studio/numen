@@ -2,31 +2,44 @@ package devicelink
 
 import (
 	"context"
+	"slices"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 )
 
 // GetChainPublish tells the courier which chain the server must hold.
 type GetChainPublish struct {
-	links linkHold
-	clock Clock
+	links     linkHold
+	revokes   revokeHold
+	clock     Clock
+	answerers RevokeAnswerers
 }
 
 // NewGetChainPublish returns the use case that tells the courier which chain to publish.
 func NewGetChainPublish(d Deps) *GetChainPublish {
-	return &GetChainPublish{links: d.links, clock: d.clock}
+	return &GetChainPublish{links: d.links, revokes: d.revokes, clock: d.clock, answerers: d.answerers}
 }
 
-// Execute returns the chain a link or a revoke waits to have accepted, or none.
-func (u *GetChainPublish) Execute(_ context.Context) (identitydomain.ChainPublish, error) {
+// Execute returns the chain a link or a revoke waits to have accepted, or none, as the plugin pluginID sees it. A link is ready at
+// once; a revoke once every enabled plugin with the permission identity:revoke answered it, and IsAnswerDue tells such a plugin that
+// has not. StaleChainLength is set while a longer chain of the server waits to be adopted.
+func (u *GetChainPublish) Execute(_ context.Context, pluginID string) (identitydomain.ChainPublish, error) {
+	required := u.answerers.ListRevokeAnswerers()
 	store, release := u.links.hold()
 	defer release()
 	store.expireLocked(u.clock.Now())
-	switch link := store.current; {
+	revokes, releaseRevokes := u.revokes.hold()
+	defer releaseRevokes()
+	publish := identitydomain.ChainPublish{StaleChainLength: revokes.staleLength}
+	switch link, revoke := store.current, revokes.revoke; {
 	case link != nil && link.progress.Phase == identitydomain.LinkPhasePublishing:
-		return identitydomain.ChainPublish{IsPending: true, Chain: link.chain.Bytes()}, nil
-	case store.revoke != nil:
-		return identitydomain.ChainPublish{IsPending: true, Chain: store.revoke.chain.Bytes()}, nil
+		publish.IsPending, publish.IsReady, publish.Chain = true, true, link.chain.Bytes()
+	case revoke != nil:
+		_, isAnswered := revoke.answers[pluginID]
+		publish.IsPending, publish.Chain, publish.RevokedDevice = true, revoke.chain.Bytes(), revoke.device
+		publish.IsReady, publish.IsBounded = revoke.isAnsweredBy(required), revoke.isBounded()
+		publish.IsAnswerDue = !isAnswered && slices.Contains(required, pluginID)
+		publish.Progress = revoke.progress
 	}
-	return identitydomain.ChainPublish{}, nil
+	return publish, nil
 }

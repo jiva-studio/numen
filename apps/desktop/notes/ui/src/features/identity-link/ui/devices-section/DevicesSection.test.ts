@@ -89,10 +89,10 @@ describe('the devices section', () => {
     expect(revokeDevice).toHaveBeenCalledWith(OTHER.fingerprint)
   })
 
-  it('drops the device from the list once the person confirms', async () => {
+  it('keeps the device as removing once the person confirms, until the server took the removal', async () => {
     let listed: readonly DeviceInfo[] = [THIS, OTHER]
     const revokeDevice = () => {
-      listed = [THIS]
+      listed = [THIS, { ...OTHER, removal: 'pending' }]
       return Promise.resolve({ ok: true as const, value: undefined })
     }
     const section = await mountSection([THIS, OTHER], {
@@ -104,7 +104,39 @@ describe('the devices section', () => {
     await click(findMenuItem(/^Remove$/))
     await click(findButton(/^Remove$/))
     await flushPromises()
-    expect(section.findAll('li')).toHaveLength(1)
+    const rows = section.findAll('li')
+    expect(rows).toHaveLength(2)
+    expect(rows[1]?.get('[role="status"]').text()).toBe('Removing…')
+    await openMenu(1)
+    expect(document.querySelector('[role="menuitem"]')).toBeNull()
+  })
+
+  it('shows a device signed out while its removal waits', async () => {
+    const section = await mountSection([THIS, { ...OTHER, removal: 'signedOut' }])
+    expect(section.findAll('li')[1]?.text()).toContain('Signed out, removal pending')
+  })
+
+  it('lists a device whose removal waits for Numen Sync with how to remove it', async () => {
+    const section = await mountSection([THIS, { ...OTHER, removal: 'held' }])
+    expect(section.findAll('li')[1]?.text()).toContain(
+      'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',
+    )
+  })
+
+  it('shows why a removal failed and offers Remove again', async () => {
+    const section = await mountSection([
+      THIS,
+      {
+        ...OTHER,
+        removal: 'failed',
+        removalDetail: 'a device was added while the revoke was made',
+      },
+    ])
+    expect(section.findAll('li')[1]?.get('[role="alert"]').text()).toBe(
+      'The device was not removed: a device was added while the revoke was made',
+    )
+    await openMenu(1)
+    expect(findMenuItem(/^Remove$/)).not.toBeNull()
   })
 
   it('keeps the device when the person cancels the question', async () => {

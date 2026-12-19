@@ -30,9 +30,9 @@ func (a *AccountLink) PutLinkInbound(ctx context.Context, blob []byte) error {
 	return NewPutLinkInbound(a.deps).Execute(ctx, blob)
 }
 
-// GetChainPublish returns the chain the server must hold before the core goes on.
-func (a *AccountLink) GetChainPublish(ctx context.Context) (identitydomain.ChainPublish, error) {
-	return NewGetChainPublish(a.deps).Execute(ctx)
+// GetChainPublish returns the chain the server must hold before the core goes on, as the plugin pluginID sees it.
+func (a *AccountLink) GetChainPublish(ctx context.Context, pluginID string) (identitydomain.ChainPublish, error) {
+	return NewGetChainPublish(a.deps).Execute(ctx, pluginID)
 }
 
 // PutChainPublished tells the core the answer of the server to the chain it published.
@@ -45,7 +45,19 @@ func (a *AccountLink) AdoptChain(ctx context.Context, chain []byte) error {
 	return NewAdoptChain(a.deps).Execute(ctx, chain)
 }
 
-// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish.
-func (a *AccountLink) PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []identitylib.LogPosition) ([]byte, error) {
-	return NewPutRevokeBoundaries(a.deps).Execute(ctx, device, boundaries)
+// PutRevokeBoundaries keeps the answer of the plugin pluginID to the pending revoke of the device and returns the chain to publish.
+func (a *AccountLink) PutRevokeBoundaries(
+	ctx context.Context, pluginID string, device []byte, boundaries []identitylib.LogPosition, isDeclined bool,
+) ([]byte, error) {
+	return NewPutRevokeBoundaries(a.deps).Execute(ctx, pluginID, device, boundaries, isDeclined)
+}
+
+// PutRevokeProgress tells the core how the pending revoke of the device goes at the server.
+func (a *AccountLink) PutRevokeProgress(ctx context.Context, device []byte, progress identitydomain.RevokeProgress, detail string) error {
+	return NewPutRevokeProgress(a.deps).Execute(ctx, device, progress, detail)
+}
+
+// PutChainStale tells the core the length of a longer chain the server holds.
+func (a *AccountLink) PutChainStale(ctx context.Context, length uint32) error {
+	return NewPutChainStale(a.deps).Execute(ctx, length)
 }

@@ -41,6 +41,9 @@ type Fake struct {
 	pending           *pendingRestore
 	clock             interface{ Now() time.Time }
 	linkStarted       chan struct{}
+	revokeAnswerers   []string
+	revokeFailures    map[string]string
+	staleLength       uint32
 
 	completeHook func()
 }

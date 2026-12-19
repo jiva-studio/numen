@@ -30,7 +30,7 @@ func TestRevokeBoundaries_SignsThePendingRevokeAgainWithTheBoundariesInLogOrder(
 		t.Fatal(err)
 	}
 
-	signed, err := l.host.putBoundaries().Execute(t.Context(), target, []identitylib.LogPosition{getShareBoundary(), getCatalogBoundary()})
+	signed, err := l.host.putBoundaries().Execute(t.Context(), syncID, target, []identitylib.LogPosition{getShareBoundary(), getCatalogBoundary()}, false)
 
 	if err != nil {
 		t.Fatalf("PutRevokeBoundaries() = %v", err)
@@ -46,7 +46,7 @@ func TestRevokeBoundaries_SignsThePendingRevokeAgainWithTheBoundariesInLogOrder(
 	if chain.GetRoster().IsActive(target) || len(chain.GetRoster().ListActive()) != 1 {
 		t.Errorf("the chain keeps %d active devices and the phone active = %v, want the laptop alone", len(chain.GetRoster().ListActive()), chain.GetRoster().IsActive(target))
 	}
-	pending, err := l.host.publish().Execute(t.Context())
+	pending, err := l.host.publish().Execute(t.Context(), publisherID)
 	if err != nil || !pending.IsPending || !bytes.Equal(pending.Chain, signed) {
 		t.Errorf("the courier is given %d bytes (pending %v, error %v), want the chain with the boundaries", len(pending.Chain), pending.IsPending, err)
 	}
@@ -59,7 +59,7 @@ func TestRevokeBoundaries_StoresTheChainWithTheBoundariesOnceTheServerAcceptsIt(
 	if err := l.host.revoke().Execute(t.Context(), l.fingerprintOf(t, l.joiner)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.host.putBoundaries().Execute(t.Context(), target, []identitylib.LogPosition{getCatalogBoundary()}); err != nil {
+	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, target, []identitylib.LogPosition{getCatalogBoundary()}, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -80,20 +80,20 @@ func TestRevokeBoundaries_RefusesWhenNoRevokeOfTheDeviceIsPending(t *testing.T) 
 	laptop := l.host.readRecord(t).Device.SignerKey()
 	boundaries := []identitylib.LogPosition{getCatalogBoundary()}
 
-	if _, err := l.host.putBoundaries().Execute(t.Context(), phone, boundaries); !errors.Is(err, identitydomain.ErrNoPendingRevoke) {
+	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, phone, boundaries, false); !errors.Is(err, identitydomain.ErrNoPendingRevoke) {
 		t.Errorf("no revoke pending: error = %v, want ErrNoPendingRevoke", err)
 	}
 	if err := l.host.revoke().Execute(t.Context(), l.fingerprintOf(t, l.joiner)); err != nil {
 		t.Fatal(err)
 	}
-	before, err := l.host.publish().Execute(t.Context())
+	before, err := l.host.publish().Execute(t.Context(), publisherID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.host.putBoundaries().Execute(t.Context(), laptop, boundaries); !errors.Is(err, identitydomain.ErrNoPendingRevoke) {
+	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, laptop, boundaries, false); !errors.Is(err, identitydomain.ErrNoPendingRevoke) {
 		t.Errorf("the revoke of another device pending: error = %v, want ErrNoPendingRevoke", err)
 	}
-	after, err := l.host.publish().Execute(t.Context())
+	after, err := l.host.publish().Execute(t.Context(), publisherID)
 	if err != nil || !bytes.Equal(after.Chain, before.Chain) {
 		t.Errorf("a refused call changed the pending chain (error %v)", err)
 	}
@@ -107,7 +107,7 @@ func TestRevokeBoundaries_RefusesABoundaryThatIsNotALog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := l.host.putBoundaries().Execute(t.Context(), target, []identitylib.LogPosition{{Log: nil, Version: 1, Hash: [32]byte{1}}})
+	_, err := l.host.putBoundaries().Execute(t.Context(), syncID, target, []identitylib.LogPosition{{Log: nil, Version: 1, Hash: [32]byte{1}}}, false)
 
 	if err == nil {
 		t.Error("a boundary without a log id is signed, want it refused")

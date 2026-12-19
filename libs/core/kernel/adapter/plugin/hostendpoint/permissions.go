@@ -64,7 +64,9 @@ func getHostPermissions() map[string]string {
 		numenv1connect.HostAccountServiceGetChainPublishProcedure:     manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServicePutChainPublishedProcedure:   manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServiceAdoptChainProcedure:          manifest.PermissionIdentityLink,
-		numenv1connect.HostAccountServicePutRevokeBoundariesProcedure: manifest.PermissionIdentityLink,
+		numenv1connect.HostAccountServicePutRevokeBoundariesProcedure: manifest.PermissionIdentityRevoke,
+		numenv1connect.HostAccountServicePutRevokeProgressProcedure:   manifest.PermissionIdentityLink,
+		numenv1connect.HostAccountServicePutChainStaleProcedure:       manifest.PermissionIdentityLink,
 	}
 }
 

@@ -49,8 +49,10 @@ export const PERMISSION = {
   logsRead: 'logs:read',
   // Allows asking the host to sign with the key of this device, under the id of the plugin, and reading what is public of the identity of this device. The plugin never holds a secret key.
   identity: 'identity',
-  // Allows carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the sync server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The plugin never sees the QR text or the confirmation code.
+  // Allows carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the account server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The plugin never sees the QR text or the confirmation code.
   identityLink: 'identity:link',
+  // Allows answering a pending revoke of a device with the heads of the logs of the account the plugin keeps that hold an entry of the device. The core holds the revoke until every enabled plugin with this permission has answered.
+  identityRevoke: 'identity:revoke',
   // Allows asking the host to download a file from an https address the plugin names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It does not restrict network requests of the plugin itself.
   dependencyFetch: 'dependency:fetch',
   // Allows reading the sound of an audio session of the core that a call routed to the plugin names, while a window writes it. No other plugin reads that session.

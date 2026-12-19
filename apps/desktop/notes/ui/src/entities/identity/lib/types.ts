@@ -80,11 +80,16 @@ export interface LinkInfo {
   readonly deviceFingerprint: string
 }
 
-/** One device of the identity. */
+/** Where the removal of a device stands until the account server took its revoke. */
+export type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
+
+/** One device of the identity. `removalDetail` is the reason of a failed removal. */
 export interface DeviceInfo {
   readonly name: string
   readonly fingerprint: string
   readonly addedAt: string
   readonly isThis: boolean
   readonly isRevoked: boolean
+  readonly removal: DeviceRemoval
+  readonly removalDetail: string
 }

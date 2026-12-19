@@ -86,9 +86,9 @@ type IdentityServiceClient interface {
 	// the same account fingerprint on every device.
 	CreateIdentity(context.Context, *connect.Request[v1.CreateIdentityRequest]) (*connect.Response[v1.CreateIdentityResponse], error)
 	// StartRestore starts to restore the account of 12 recovery words on this device. It keeps the words
-	// and a new device key in memory and writes nothing: the sync plugin joins the existing account of the
-	// words, or the core makes the identity of the words alone after 30 seconds. Poll GetIdentity until it
-	// returns an identity.
+	// and a new device key until a plugin with the permission identity:link completes the restore with the
+	// chain the account server holds, or with none where the server holds no such account. No timer completes
+	// or drops the restore. Poll GetIdentity until it returns an identity.
 	StartRestore(context.Context, *connect.Request[v1.StartRestoreRequest]) (*connect.Response[v1.StartRestoreResponse], error)
 	// DeleteIdentity removes the identity from this device. Without the 12 words it cannot be restored.
 	DeleteIdentity(context.Context, *connect.Request[v1.DeleteIdentityRequest]) (*connect.Response[v1.DeleteIdentityResponse], error)
@@ -312,9 +312,9 @@ type IdentityServiceHandler interface {
 	// the same account fingerprint on every device.
 	CreateIdentity(context.Context, *connect.Request[v1.CreateIdentityRequest]) (*connect.Response[v1.CreateIdentityResponse], error)
 	// StartRestore starts to restore the account of 12 recovery words on this device. It keeps the words
-	// and a new device key in memory and writes nothing: the sync plugin joins the existing account of the
-	// words, or the core makes the identity of the words alone after 30 seconds. Poll GetIdentity until it
-	// returns an identity.
+	// and a new device key until a plugin with the permission identity:link completes the restore with the
+	// chain the account server holds, or with none where the server holds no such account. No timer completes
+	// or drops the restore. Poll GetIdentity until it returns an identity.
 	StartRestore(context.Context, *connect.Request[v1.StartRestoreRequest]) (*connect.Response[v1.StartRestoreResponse], error)
 	// DeleteIdentity removes the identity from this device. Without the 12 words it cannot be restored.
 	DeleteIdentity(context.Context, *connect.Request[v1.DeleteIdentityRequest]) (*connect.Response[v1.DeleteIdentityResponse], error)

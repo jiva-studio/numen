@@ -40,7 +40,36 @@ type ChainPublish struct {
 	IsPending bool
 	// Chain is the chain to append to the account chain of the server.
 	Chain []byte
+	// IsReady is true when the chain may go to the server: always for a link, and for a revoke once every enabled plugin with the
+	// permission identity:revoke answered it.
+	IsReady bool
+	// IsBounded is true for a revoke a plugin answered with the boundaries of the logs it keeps.
+	IsBounded bool
+	// RevokedDevice is the signing key of the device the pending revoke removes, empty for a link.
+	RevokedDevice []byte
+	// IsAnswerDue is true when this plugin has the permission identity:revoke and owes the pending revoke its answer.
+	IsAnswerDue bool
+	// Progress is how far the pending revoke went at the server, as PutRevokeProgress last told the core; 0 for none.
+	Progress RevokeProgress
+	// StaleChainLength is the length of a longer chain the server holds, from PutChainStale until a chain is adopted; 0 for none.
+	StaleChainLength uint32
 }
+
+// RevokeProgress is how the revoke of a device goes at the server.
+//
+//numen:api
+type RevokeProgress int
+
+const (
+	// RevokeSignedOut means the server ended the sessions of the device.
+	RevokeSignedOut RevokeProgress = iota + 1
+	// RevokeHeld means the server holds log entries of the device that no plugin on this device bounded.
+	RevokeHeld
+	// RevokeBoundaryStale means the server found a log past a boundary of the revoke; the core asks for the answers again.
+	RevokeBoundaryStale
+	// RevokeFailed means the revoke cannot go out; the core ends it and lists the reason with the device.
+	RevokeFailed
+)
 
 // GetLinkWork returns what the courier carries. Where the version differs from sinceVersion it answers at once, and else
 // after wait, at most 20 seconds, or the next change. It drops the blobs the version sinceVersion covers.
@@ -93,7 +122,16 @@ func (c *Client) GetChainPublish(ctx context.Context) (ChainPublish, error) {
 	if err := readErrorCode(response.Msg.GetError()); err != nil {
 		return ChainPublish{}, err
 	}
-	return ChainPublish{IsPending: response.Msg.GetIsPending(), Chain: response.Msg.GetChain()}, nil
+	return ChainPublish{
+		IsPending:        response.Msg.GetIsPending(),
+		Chain:            response.Msg.GetChain(),
+		IsReady:          response.Msg.GetIsReady(),
+		IsBounded:        response.Msg.GetIsBounded(),
+		RevokedDevice:    response.Msg.GetRevokedDeviceSignKey(),
+		IsAnswerDue:      response.Msg.GetIsAnswerDue(),
+		Progress:         readRevokeProgress(response.Msg.GetRevokeProgress()),
+		StaleChainLength: response.Msg.GetStaleChainLength(),
+	}, nil
 }
 
 // PutChainPublished tells the core the answer of the server to the chain it published. Where another device appended
@@ -107,7 +145,7 @@ func (c *Client) PutChainPublished(ctx context.Context, accepted bool, latest []
 }
 
 // AdoptChain gives the core a chain the server holds. It returns ErrInvalidChain for bytes that are not a chain or that
-// do not extend the chain of this device.
+// do not extend the chain of this device. Either way it ends the wait PutChainStale started.
 func (c *Client) AdoptChain(ctx context.Context, chain []byte) error {
 	response, err := c.rpc.AdoptChain(ctx, connect.NewRequest(&v1.AdoptChainRequest{Chain: chain}))
 	if err != nil {
@@ -128,14 +166,25 @@ type LogPosition struct {
 	Hash [32]byte
 }
 
-// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries, the head of each log that holds an entry of
-// the device, and returns the chain to publish. It returns ErrNoPendingRevoke where no revoke of the device is pending.
+// PutRevokeBoundaries answers the pending revoke of the device with the head of each log this plugin keeps that holds an entry of the
+// device. The core signs the boundaries of every answer into the revoke and returns the chain to publish. It needs the permission
+// identity:revoke and returns ErrNoPendingRevoke where no revoke of the device is pending.
 func (c *Client) PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []LogPosition) ([]byte, error) {
 	positions := make([]*v1.LogPosition, 0, len(boundaries))
 	for _, boundary := range boundaries {
 		positions = append(positions, &v1.LogPosition{Log: boundary.Log, Version: boundary.Version, Hash: boundary.Hash[:]})
 	}
-	response, err := c.rpc.PutRevokeBoundaries(ctx, connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: positions}))
+	return c.answerRevoke(ctx, &v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: positions})
+}
+
+// DeclineRevoke answers the pending revoke of the device that this plugin keeps no logs of the account on this device, so its answer
+// bounds nothing. It needs the permission identity:revoke and returns ErrNoPendingRevoke where no revoke of the device is pending.
+func (c *Client) DeclineRevoke(ctx context.Context, device []byte) ([]byte, error) {
+	return c.answerRevoke(ctx, &v1.PutRevokeBoundariesRequest{DeviceSignKey: device, IsDeclined: true})
+}
+
+func (c *Client) answerRevoke(ctx context.Context, answer *v1.PutRevokeBoundariesRequest) ([]byte, error) {
+	response, err := c.rpc.PutRevokeBoundaries(ctx, connect.NewRequest(answer))
 	if err != nil {
 		return nil, err
 	}
@@ -143,4 +192,57 @@ func (c *Client) PutRevokeBoundaries(ctx context.Context, device []byte, boundar
 		return nil, err
 	}
 	return response.Msg.GetChain(), nil
+}
+
+// PutRevokeProgress tells the core how the pending revoke of the device goes at the server. RevokeBoundaryStale makes the core ask the
+// plugins that keep logs to answer again; RevokeFailed ends the revoke and lists detail, the reason shown to the person (at most 500
+// characters), with the device. It returns ErrNoPendingRevoke where no revoke of the device is pending.
+func (c *Client) PutRevokeProgress(ctx context.Context, device []byte, progress RevokeProgress, detail string) error {
+	response, err := c.rpc.PutRevokeProgress(ctx, connect.NewRequest(&v1.PutRevokeProgressRequest{
+		DeviceSignKey: device, Progress: getRevokeProgressCode(progress), Detail: detail,
+	}))
+	if err != nil {
+		return err
+	}
+	return readErrorCode(response.Msg.GetError())
+}
+
+// PutChainStale tells the core that the server holds a chain of the account of the length, longer than the chain of this device. The
+// core keeps the plugins that adopt chains running and shows them the length until one adopts a chain.
+func (c *Client) PutChainStale(ctx context.Context, length uint32) error {
+	response, err := c.rpc.PutChainStale(ctx, connect.NewRequest(&v1.PutChainStaleRequest{ChainLength: length}))
+	if err != nil {
+		return err
+	}
+	return readErrorCode(response.Msg.GetError())
+}
+
+func readRevokeProgress(progress v1.RevokeProgress) RevokeProgress {
+	switch progress {
+	case v1.RevokeProgress_REVOKE_PROGRESS_UNSPECIFIED:
+		return 0
+	case v1.RevokeProgress_REVOKE_PROGRESS_SIGNED_OUT:
+		return RevokeSignedOut
+	case v1.RevokeProgress_REVOKE_PROGRESS_HELD:
+		return RevokeHeld
+	case v1.RevokeProgress_REVOKE_PROGRESS_BOUNDARY_STALE:
+		return RevokeBoundaryStale
+	case v1.RevokeProgress_REVOKE_PROGRESS_FAILED:
+		return RevokeFailed
+	}
+	return 0
+}
+
+func getRevokeProgressCode(progress RevokeProgress) v1.RevokeProgress {
+	switch progress {
+	case RevokeSignedOut:
+		return v1.RevokeProgress_REVOKE_PROGRESS_SIGNED_OUT
+	case RevokeHeld:
+		return v1.RevokeProgress_REVOKE_PROGRESS_HELD
+	case RevokeBoundaryStale:
+		return v1.RevokeProgress_REVOKE_PROGRESS_BOUNDARY_STALE
+	case RevokeFailed:
+		return v1.RevokeProgress_REVOKE_PROGRESS_FAILED
+	}
+	return v1.RevokeProgress_REVOKE_PROGRESS_UNSPECIFIED
 }

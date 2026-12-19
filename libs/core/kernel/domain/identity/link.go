@@ -79,12 +79,44 @@ type Link struct {
 
 // Device is one device of the account as the list of devices shows it.
 type Device struct {
-	Name        string
-	Fingerprint string
-	AddedAt     time.Time
-	IsThis      bool
-	IsRevoked   bool
+	Name          string
+	Fingerprint   string
+	AddedAt       time.Time
+	IsThis        bool
+	IsRevoked     bool
+	Removal       DeviceRemoval
+	RemovalDetail string
 }
+
+// DeviceRemoval is where the removal of a device stands until the server took its revoke.
+type DeviceRemoval int
+
+const (
+	// RemovalNone is a device with no removal asked for.
+	RemovalNone DeviceRemoval = iota
+	// RemovalPending is a revoke that waits for the plugins that carry it to the server.
+	RemovalPending
+	// RemovalSignedOut is a device whose sessions the server ended; its revoke still waits.
+	RemovalSignedOut
+	// RemovalHeld is a revoke held because the device wrote entries of logs no plugin on this device keeps.
+	RemovalHeld
+	// RemovalFailed is a revoke that ended without the server taking it; the device stays.
+	RemovalFailed
+)
+
+// RevokeProgress is how the revoke of a device goes at the server, as the plugin that publishes it tells the core.
+type RevokeProgress int
+
+const (
+	// RevokeSignedOut means the server ended the sessions of the device.
+	RevokeSignedOut RevokeProgress = iota + 1
+	// RevokeHeld means the server holds log entries of the device that no plugin on this device bounded.
+	RevokeHeld
+	// RevokeBoundaryStale means the server found a log past a boundary of the revoke: the answers are asked for again.
+	RevokeBoundaryStale
+	// RevokeFailed means the revoke cannot go out: it ends and the device stays.
+	RevokeFailed
+)
 
 // LinkWork is what the courier of a link carries: opaque blobs for the other side and the channel.
 type LinkWork struct {
@@ -98,8 +130,16 @@ type LinkWork struct {
 	IsJoined     bool
 }
 
-// ChainPublish is a chain the server must hold before the core goes on.
+// ChainPublish is a chain the server must hold before the core goes on. A revoke is ready once every enabled plugin that keeps
+// logs of the account answered it, and bounded when one of them gave the boundaries of its logs. IsAnswerDue tells the plugin that
+// asks that it owes an answer. StaleChainLength is the length of a longer chain the server holds, 0 for none.
 type ChainPublish struct {
-	IsPending bool
-	Chain     []byte
+	IsPending        bool
+	Chain            []byte
+	IsReady          bool
+	IsBounded        bool
+	RevokedDevice    []byte
+	IsAnswerDue      bool
+	Progress         RevokeProgress
+	StaleChainLength uint32
 }

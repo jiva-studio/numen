@@ -3,7 +3,6 @@ package hostendpoint
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -18,32 +17,10 @@ const (
 	linkChannelSize    = 16
 )
 
-func (e *accountEndpoint) getLinkOf(header http.Header) (AccountLink, error) {
-	if _, err := e.auth.Authenticate(header.Get("Authorization")); err != nil {
-		return nil, err
-	}
-	link := e.calls.Link
-	if link == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
-	}
-	return link, nil
-}
-
-func (e *accountEndpoint) getChainOf(header http.Header) (AccountChain, error) {
-	if _, err := e.auth.Authenticate(header.Get("Authorization")); err != nil {
-		return nil, err
-	}
-	chain := e.calls.Chain
-	if chain == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
-	}
-	return chain, nil
-}
-
 func (e *accountEndpoint) GetLinkWork(
 	ctx context.Context, req *connect.Request[v1.GetLinkWorkRequest],
 ) (*connect.Response[v1.GetLinkWorkResponse], error) {
-	link, err := e.getLinkOf(req.Header())
+	_, link, err := getPart(e.auth, req.Header(), e.calls.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +47,7 @@ func (e *accountEndpoint) GetLinkWork(
 func (e *accountEndpoint) SetLinkChannel(
 	ctx context.Context, req *connect.Request[v1.SetLinkChannelRequest],
 ) (*connect.Response[v1.SetLinkChannelResponse], error) {
-	link, err := e.getLinkOf(req.Header())
+	_, link, err := getPart(e.auth, req.Header(), e.calls.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +66,7 @@ func (e *accountEndpoint) SetLinkChannel(
 func (e *accountEndpoint) PutLinkInbound(
 	ctx context.Context, req *connect.Request[v1.PutLinkInboundRequest],
 ) (*connect.Response[v1.PutLinkInboundResponse], error) {
-	link, err := e.getLinkOf(req.Header())
+	_, link, err := getPart(e.auth, req.Header(), e.calls.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -108,24 +85,33 @@ func (e *accountEndpoint) PutLinkInbound(
 func (e *accountEndpoint) GetChainPublish(
 	ctx context.Context, req *connect.Request[v1.GetChainPublishRequest],
 ) (*connect.Response[v1.GetChainPublishResponse], error) {
-	chain, err := e.getChainOf(req.Header())
+	pluginID, chain, err := getPart(e.auth, req.Header(), e.calls.Chain)
 	if err != nil {
 		return nil, err
 	}
-	pending, err := chain.GetChainPublish(ctx)
+	pending, err := chain.GetChainPublish(ctx, pluginID)
 	if err != nil {
 		if code, ok := getAccountErrorCode(err); ok {
 			return connect.NewResponse(&v1.GetChainPublishResponse{Error: code}), nil
 		}
 		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
-	return connect.NewResponse(&v1.GetChainPublishResponse{IsPending: pending.IsPending, Chain: pending.Chain}), nil
+	return connect.NewResponse(&v1.GetChainPublishResponse{
+		IsPending:            pending.IsPending,
+		Chain:                pending.Chain,
+		IsReady:              pending.IsReady,
+		IsBounded:            pending.IsBounded,
+		RevokedDeviceSignKey: pending.RevokedDevice,
+		IsAnswerDue:          pending.IsAnswerDue,
+		RevokeProgress:       getRevokeProgressCode(pending.Progress),
+		StaleChainLength:     pending.StaleChainLength,
+	}), nil
 }
 
 func (e *accountEndpoint) PutChainPublished(
 	ctx context.Context, req *connect.Request[v1.PutChainPublishedRequest],
 ) (*connect.Response[v1.PutChainPublishedResponse], error) {
-	chain, err := e.getChainOf(req.Header())
+	_, chain, err := getPart(e.auth, req.Header(), e.calls.Chain)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +129,7 @@ func (e *accountEndpoint) PutChainPublished(
 func (e *accountEndpoint) AdoptChain(
 	ctx context.Context, req *connect.Request[v1.AdoptChainRequest],
 ) (*connect.Response[v1.AdoptChainResponse], error) {
-	chain, err := e.getChainOf(req.Header())
+	_, chain, err := getPart(e.auth, req.Header(), e.calls.Chain)
 	if err != nil {
 		return nil, err
 	}

@@ -18,7 +18,7 @@ func NewStartRestore(d Deps) *StartRestore { return &StartRestore{completion: d.
 // Execute parses the words (ErrInvalidWords), refuses when an identity exists (ErrIdentityExists), derives the
 // recovery key, makes a device key and keeps the secret of the words, the device key and the mark in the key store until a plugin
 // completes the restore, replacing an earlier pending restore. No chain and no identity record is written: nothing joins or creates an
-// account before the sync server has answered, however long that takes, and no timer completes or drops the restore. The mark is the chain
+// account before the account server has answered, however long that takes, and no timer completes or drops the restore. The mark is the chain
 // mark printed on the recovery kit: the restore is refused when the chain of the server does not contain it (ErrInvalidChainMark for a text
 // that is no mark). Without a mark the restore needs confirmUnmarked, the explicit confirmation of the person, and is refused with
 // ErrInvalidChainMark otherwise. A key store that refuses the write refuses the start (ErrKeyStore).

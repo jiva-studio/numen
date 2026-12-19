@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
  * One device of the identity: its name, when it was linked, its fingerprint and whether it is this
- * one. A right-click (or the Menu key) on another device opens a menu with Remove; this one has none.
+ * one. A right-click (or the Menu key) on another device opens a menu with Remove; this one has none, and
+ * neither has a device whose removal waits for the account server. Under the row stands where a removal is,
+ * or why it failed.
  */
 import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
@@ -10,6 +12,7 @@ import { Fingerprint, Menu, useContextMenu, type MenuItem } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
 import { formatLongDate } from '@/shared/lib/dates'
 import { WORDS as words } from '../../words'
+import { getRemovalText, isRemoving } from '../../lib/removal'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{ device: DeviceInfo }>()
@@ -19,7 +22,10 @@ const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 /* --------------------------------- State ---------------------------------- */
 const date = computed(() => formatLongDate(props.device.addedAt, 'en'))
 
-const hasMenu = computed(() => !props.device.isThis && !props.device.isRevoked)
+const hasMenu = computed(
+  () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),
+)
+const status = computed(() => getRemovalText(props.device))
 const row = useTemplateRef<HTMLElement>('row')
 const { anchor, open, close: onClose } = useContextMenu()
 
@@ -52,6 +58,13 @@ function onChoose(): void {
         <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" is-short />
       </template>
     </NavigationRow>
+    <p
+      v-if="status !== ''"
+      class="device-row__status"
+      :role="device.removal === 'failed' ? 'alert' : 'status'"
+    >
+      {{ status }}
+    </p>
     <Menu
       v-if="anchor"
       :items="items"
@@ -70,6 +83,13 @@ function onChoose(): void {
 </template>
 
 <style scoped>
+.device-row__status {
+  margin: 0;
+  padding: 0 0.75rem 0.5rem;
+  font-size: var(--numen-text-2);
+  color: var(--numen-hushed);
+}
+
 .device-row__fingerprint {
   flex: none;
   color: var(--numen-hushed);
