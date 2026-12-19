@@ -20,6 +20,7 @@ import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import androidx.work.impl.WorkManagerImpl;
 import androidx.work.impl.model.WorkSpec;
+import androidx.work.impl.model.WorkSpecDao;
 import androidx.work.testing.TestWorkerBuilder;
 import androidx.work.testing.WorkManagerTestInitHelper;
 import java.util.ArrayList;
@@ -83,17 +84,32 @@ public class SuspendWorkerTest {
     public void aSecondLeaveReplacesTheFirstRequest() throws Exception {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
 
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            scenario.moveToState(Lifecycle.State.CREATED);
-            List<WorkInfo> first = getSuspendRequests();
+        // A suspend that is still running keeps the first job waiting when the app leaves again.
+        CountDownLatch suspendMayEnd = new CountDownLatch(1);
+        NumenCorePlugin.LIFECYCLE_EXECUTOR.execute(() -> {
+            try {
+                suspendMayEnd.await();
+            } catch (InterruptedException why) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            List<WorkInfo> first = openAndLeave();
             assertEquals(1, first.size());
 
-            scenario.moveToState(Lifecycle.State.RESUMED);
-            scenario.moveToState(Lifecycle.State.CREATED);
+            List<WorkInfo> second = openAndLeave();
 
-            List<WorkInfo> second = getSuspendRequests();
             assertEquals(1, second.size());
             assertNotEquals(first.get(0).getId(), second.get(0).getId());
+        } finally {
+            suspendMayEnd.countDown();
+        }
+    }
+
+    private List<WorkInfo> openAndLeave() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.moveToState(Lifecycle.State.CREATED);
+            return getSuspendRequests();
         }
     }
 
@@ -159,11 +175,12 @@ public class SuspendWorkerTest {
         return WorkManager.getInstance(context).getWorkInfosForUniqueWork(SUSPEND_WORK).get(5, TimeUnit.SECONDS);
     }
 
-    private WorkSpec readWorkSpec(WorkInfo request) {
-        return WorkManagerImpl.getInstance(context)
-                .getWorkDatabase()
-                .workSpecDao()
-                .getWorkSpec(request.getId().toString());
+    // WorkInfo does not say whether a request is expedited, so the test reads the stored request. Its database
+    // extends Room's RoomDatabase, which is not on the test compile classpath, hence the reflective call.
+    private WorkSpec readWorkSpec(WorkInfo request) throws Exception {
+        Object database = WorkManagerImpl.getInstance(context).getWorkDatabase();
+        WorkSpecDao specs = (WorkSpecDao) database.getClass().getMethod("workSpecDao").invoke(database);
+        return specs.getWorkSpec(request.getId().toString());
     }
 
     // A suspend queued by an earlier leave of this process would hold the worker.
