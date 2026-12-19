@@ -3,6 +3,7 @@
  * three of them in two steps, restoring from the twelve words, from two scanned sheets or from two typed sheets in a dialog of its own,
  * and deleting the identity from this device. The words live in this state only while a setup is
  * open; leaving the page or cancelling drops them, and a kept identity hands them to `onKept` once.
+ * The three words the person checked make the backup of the new identity right after it is kept.
  */
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
@@ -12,7 +13,7 @@ import { WORDS as words } from '../words'
 import { useIdentityDelete } from './useIdentityDelete'
 import { useIdentityCall } from './useIdentityCall'
 import { useRestoreSources } from './useRestoreSources'
-import { useWordsConfirmation } from './useWordsConfirmation'
+import { getWordAnswers, useWordsConfirmation } from './useWordsConfirmation'
 import { useSetupStage } from './useSetupStage'
 
 type Step = 'idle' | 'setup' | 'restore-words' | 'restore-sheets' | 'restore-typed'
@@ -89,6 +90,7 @@ export function useIdentitySection(
     const kept = setup.recoveryWords.value
     const answer = await run(() => getIdentity().create(kept))
     if (!answer.ok) return
+    await getIdentity().recovery.confirmWords(getWordAnswers(confirmation))
     reset()
     onKept(kept)
   }

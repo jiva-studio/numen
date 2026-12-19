@@ -82,6 +82,7 @@ func mountSubscriptionMethods(service *server.API, r *runtime) {
 func mountAccountMethods(service *server.API, r *runtime) {
 	account := func(b *Backend) *accountwire.Account { return b.Account }
 	mountCall(service, r, api.MethodGetAccountState, account, (*accountwire.Account).GetAccountState)
+	mountCall(service, r, api.MethodGetOrCreateIdentity, account, (*accountwire.Account).GetOrCreateIdentity)
 	mountCall(service, r, api.MethodDeleteCloudData, account, (*accountwire.Account).DeleteCloudData)
 	mountCall(service, r, api.MethodExportAccountData, account, (*accountwire.Account).ExportAccountData)
 }

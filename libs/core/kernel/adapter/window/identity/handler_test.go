@@ -82,6 +82,7 @@ func newHandlerOf(keys *keyStore, saver identity.KitSaver, clock *testsupport.Ma
 			Delete:        identity.NewDeleteIdentity(deps),
 			StartRestore:  identity.NewStartRestore(deps),
 		},
+		Backup: identity.NewWordsBackup(deps),
 		Kit: windowidentity.KitUseCases{
 			Save:    identity.NewSaveRecoveryKit(deps, saver),
 			Restore: identity.NewStartRestoreFromKit(deps),

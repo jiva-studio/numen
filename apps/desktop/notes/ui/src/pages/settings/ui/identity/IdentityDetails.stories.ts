@@ -23,6 +23,7 @@ const INFO: IdentityInfo = {
   deviceAddedAt: '2026-11-22T12:00:00Z',
   isRevoked: false,
   keyEpoch: 1,
+  isBackedUp: true,
 }
 
 const THIS_DEVICE: DeviceInfo = {

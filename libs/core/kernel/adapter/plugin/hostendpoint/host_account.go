@@ -62,29 +62,53 @@ func (e *accountEndpoint) SignAsDevice(
 func (e *accountEndpoint) GetPublicIdentity(
 	ctx context.Context, req *connect.Request[v1.GetPublicIdentityRequest],
 ) (*connect.Response[v1.GetPublicIdentityResponse], error) {
+	_, account, err := e.getAccountOf(req.Header())
+	if err != nil {
+		return nil, err
+	}
+	public, code, err := readPublic(ctx, account.GetPublicIdentity)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.GetPublicIdentityResponse{
+		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint, DeviceSignKey: public.DeviceSignKey,
+		Chain: public.Chain, KeyEpoch: public.KeyEpoch, ChainLength: checkedint.ClampUint32(public.ChainLength), IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
+		Error: code,
+	}), nil
+}
+
+func (e *accountEndpoint) GetOrCreateIdentity(
+	ctx context.Context, req *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest],
+) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
 	if _, err := e.auth.Authenticate(req.Header().Get("Authorization")); err != nil {
 		return nil, err
 	}
-	account := e.calls.Account
-	if account == nil {
+	setup := e.calls.Setup
+	if setup == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
 	}
-	public, err := account.GetPublicIdentity(ctx)
+	public, code, err := readPublic(ctx, setup.GetOrCreateIdentity)
 	if err != nil {
-		if code, ok := getAccountErrorCode(err); ok {
-			return connect.NewResponse(&v1.GetPublicIdentityResponse{Error: code}), nil
-		}
-		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
+		return nil, err
 	}
-	return connect.NewResponse(&v1.GetPublicIdentityResponse{
-		AccountFingerprint: public.AccountFingerprint,
-		DeviceFingerprint:  public.DeviceFingerprint,
-		DeviceSignKey:      public.DeviceSignKey,
-		Chain:              public.Chain,
-		KeyEpoch:           public.KeyEpoch,
-		ChainLength:        checkedint.ClampUint32(public.ChainLength),
-		IsRevoked:          public.IsRevoked,
+	return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{
+		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint, DeviceSignKey: public.DeviceSignKey,
+		Chain: public.Chain, KeyEpoch: public.KeyEpoch, ChainLength: checkedint.ClampUint32(public.ChainLength), IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
+		Error: code,
 	}), nil
+}
+
+func readPublic(
+	ctx context.Context, read func(context.Context) (identitydomain.Public, error),
+) (identitydomain.Public, v1.ErrorCode, error) {
+	public, err := read(ctx)
+	if err == nil {
+		return public, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
+	}
+	if code, ok := getAccountErrorCode(err); ok {
+		return identitydomain.Public{}, code, nil
+	}
+	return identitydomain.Public{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, errAccountFailure)
 }
 
 type accountRefusal struct {
@@ -103,6 +127,7 @@ func getAccountRefusals() []accountRefusal {
 		{identitydomain.ErrNoLink, v1.ErrorCode_ERROR_CODE_NO_LINK},
 		{identitydomain.ErrNoPendingRevoke, v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE},
 		{identitydomain.ErrKeyStore, v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED},
+		{identitydomain.ErrRestorePending, v1.ErrorCode_ERROR_CODE_CONFLICT},
 	}
 }
 

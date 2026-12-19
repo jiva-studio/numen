@@ -98,3 +98,11 @@ export function useSubscription(options: UseSubscriptionOptions) {
 
   return { session, payment, offers, renewal, summary, accountData, start, run }
 }
+
+/** Runs a purchase or the link of a key once the backup of the identity is made, as requireBackup asks. */
+export function runAfterBackup(
+  requireBackup: ((action: () => Promise<unknown>) => Promise<void>) | undefined,
+  action: () => Promise<unknown>,
+): Promise<unknown> {
+  return requireBackup === undefined ? action() : requireBackup(action)
+}

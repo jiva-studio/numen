@@ -17,8 +17,7 @@ import { PHONE_VAULT_ID, SYNC_SERVICE, createStatusChange, createWireVault } fro
 import { useSyncPage } from './useSyncPage'
 
 const numenCore = vi.hoisted(() => ({
-  saveRecoveryWords: vi.fn(async (_words: { words: string[]; isSaved: boolean }): Promise<void> => undefined),
-  getRecoveryWordsState: vi.fn(async () => ({ isKept: false, isSaved: false })),
+  checkScreenLock: vi.fn(async (): Promise<void> => undefined),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
@@ -28,17 +27,28 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 
 const scopes: ReturnType<typeof effectScope>[] = []
 
-async function openSync(options: { hasIdentity?: boolean; core?: Parameters<typeof createIdentityCore>[0] } = {}) {
+async function openSync(
+  options: {
+    hasIdentity?: boolean
+    core?: Parameters<typeof createIdentityCore>[0]
+    vaultList?: Promise<void>
+  } = {},
+) {
   const core = createIdentityCore(options.core)
   if (options.hasIdentity === true) await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
   const plugin = createPluginFetch({ ListRemoteVaults: { vaults: [] }, ConnectVault: {} })
+  const fetchPlugin: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input)
+    if (options.vaultList !== undefined && url.includes('ListRemoteVaults')) await options.vaultList
+    return plugin.fetch(input, init)
+  }
   const scope = effectScope()
   scopes.push(scope)
   const page = scope.run(() =>
     useSyncPage({
       identity: createIdentityApi(core.rpc),
       sync: createSyncApi(
-        createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch),
+        createPluginCaller('http://127.0.0.1:41234', 't0ken', fetchPlugin),
         SYNC_SERVICE,
         () => PHONE_VAULT_ID,
       ),
@@ -50,8 +60,7 @@ async function openSync(options: { hasIdentity?: boolean; core?: Parameters<type
 }
 
 beforeEach(() => {
-  numenCore.saveRecoveryWords.mockReset().mockResolvedValue(undefined)
-  numenCore.getRecoveryWordsState.mockReset().mockResolvedValue({ isKept: false, isSaved: false })
+  numenCore.checkScreenLock.mockReset().mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -87,26 +96,112 @@ describe('useSyncPage opening', () => {
 })
 
 describe('useSyncPage creating an identity', () => {
-  it('keeps no words and stays on the words when the identity is not created', async () => {
+  it('keeps the words shown when the identity is not created', async () => {
     const { page } = await openSync({ core: { failingCalls: { createIdentity: 1 } } })
     await flushPromises()
     await page.steps.startCreate()
 
-    await page.steps.finishCreate(true)
+    await page.steps.finishCreate()
 
     expect(page.stage.value).toBe('create')
-    expect(numenCore.saveRecoveryWords).not.toHaveBeenCalled()
+    expect(page.create.words.value).toStrictEqual(RECOVERY_WORDS)
   })
 
-  it('forgets the words once they are kept behind the screen lock', async () => {
+  it('shows the identity without backup and asks for three of its words once it is created', async () => {
     const { page } = await openSync()
     await flushPromises()
     await page.steps.startCreate()
 
-    await page.steps.finishCreate(true)
+    await page.steps.finishCreate()
 
     expect(page.stage.value).toBe('identity')
+    expect(page.phoneIdentity.value?.isBackedUp).toBe(false)
+    expect(page.recoveryWords.step.value).toBe('check')
     expect(page.create.words.value).toStrictEqual([])
+  })
+
+  it('reads the identity as backed up once the three words are right', async () => {
+    const { page } = await openSync()
+    await flushPromises()
+    await page.steps.startCreate()
+    await page.steps.finishCreate()
+    for (const position of page.recoveryWords.check.positions.value) {
+      page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
+    }
+
+    await page.steps.confirmWords()
+
+    expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
+  })
+
+  it('keeps the check of a new identity done when the vaults of Numen Sync are listed after it', async () => {
+    let listVaults = (): void => undefined
+    const vaultList = new Promise<void>((resolve) => {
+      listVaults = resolve
+    })
+    const { page } = await openSync({ vaultList })
+    await flushPromises()
+    await page.steps.startCreate()
+    const finishing = page.steps.finishCreate()
+    await flushPromises()
+    for (const position of page.recoveryWords.check.positions.value) {
+      page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
+    }
+    await page.steps.confirmWords()
+
+    listVaults()
+    await finishing
+
+    expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
+    expect(page.recoveryWords.step.value).toBe('hidden')
+    expect(page.recoveryWords.shown.value).toStrictEqual([])
+  })
+
+  it('shows the identity as backed up once the three words are right, though it cannot read the identity again', async () => {
+    const { core, page } = await openSync()
+    await flushPromises()
+    await page.steps.startCreate()
+    await page.steps.finishCreate()
+    for (const position of page.recoveryWords.check.positions.value) {
+      page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
+    }
+    core.failNext('getIdentity')
+
+    await page.steps.confirmWords()
+
+    expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
+  })
+})
+
+describe('useSyncPage replacing an identity without backup', () => {
+  it('asks before it restores over the identity, and keeps the identity on Cancel', async () => {
+    const { page } = await openSync({ hasIdentity: true })
+    await flushPromises()
+
+    page.steps.startRestore()
+    expect(page.stage.value).toBe('replace')
+
+    await page.steps.cancelRestore()
+    expect(page.stage.value).toBe('identity')
+  })
+
+  it('offers the words of the restore once the person chose to replace the identity', async () => {
+    const { page } = await openSync({ hasIdentity: true })
+    await flushPromises()
+
+    page.steps.startRestore()
+    page.steps.confirmReplace()
+
+    expect(page.stage.value).toBe('restore')
+  })
+
+  it('asks before a restore when the identity of the phone could not be read', async () => {
+    const { page } = await openSync({ hasIdentity: true, core: { failingCalls: { getIdentity: 1 } } })
+    await flushPromises()
+
+    page.steps.startRestore()
+
+    expect(page.stage.value).toBe('replace')
   })
 })
 

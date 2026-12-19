@@ -66,6 +66,7 @@ type Identity struct {
 	KeyEpoch           uint32
 	ChainLength        uint32
 	IsRevoked          bool
+	IsBackedUp         bool
 }
 
 // Challenge is what the server asks this device to sign: its id, the bytes to sign and its expiry on the clock of

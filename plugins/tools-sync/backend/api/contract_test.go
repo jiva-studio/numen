@@ -78,6 +78,9 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodGetAccountState: {
 			CreateRequest: func() any { return &api.GetAccountStateRequest{} }, CreateResponse: func() any { return &api.GetAccountStateResponse{} },
 		},
+		api.MethodGetOrCreateIdentity: {
+			CreateRequest: func() any { return &api.GetOrCreateIdentityRequest{} }, CreateResponse: func() any { return &api.GetOrCreateIdentityResponse{} },
+		},
 		api.MethodDeleteCloudData: {
 			CreateRequest: func() any { return &api.DeleteCloudDataRequest{} }, CreateResponse: func() any { return &api.DeleteCloudDataResponse{} },
 		},

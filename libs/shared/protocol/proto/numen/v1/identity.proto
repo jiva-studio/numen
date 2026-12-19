@@ -7,8 +7,8 @@ import "numen/v1/shared.proto";
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // IdentityService manages the account identity of this device. No secret key reaches the window; the
-// recovery words and sheets cross the wire only in the calls that take them, and the sheets of a new
-// kit never do.
+// recovery words and sheets cross the wire only in the calls that take them, in GenerateRecoveryWords and in
+// GetRecoveryWords after the check of the system, and the sheets of a new kit never do.
 service IdentityService {
   // GetIdentity returns the identity of this device, or none when the device holds no identity.
   rpc GetIdentity(GetIdentityRequest) returns (GetIdentityResponse);
@@ -31,7 +31,9 @@ service IdentityService {
 
   // SaveRecoveryKit makes a new kit of three sheets for the account of this device and saves it as a PDF
   // in the file the person chooses in the save dialog of this machine. The caller proves the account
-  // with the 12 words or with two sheets of an earlier kit. Nothing is kept, and no sheet is answered.
+  // with the 12 words or with two sheets of an earlier kit; without a proof the words this device keeps until the
+  // backup prove it, after the check of the system. Nothing is kept, and no sheet is answered. Saving a kit does not
+  // make the backup: ConfirmRecoveryWords does.
   rpc SaveRecoveryKit(SaveRecoveryKitRequest) returns (SaveRecoveryKitResponse);
 
   // StartRestoreFromKit starts to restore the account of two sheets of a kit on this device the way
@@ -59,6 +61,16 @@ service IdentityService {
 
   // RevokeDevice removes a device from the account; its keys stop working for new notes.
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+
+  // GetRecoveryWords returns the 12 recovery words this device keeps until the backup of its identity is made, once the
+  // check of the system (password, Touch ID, Windows Hello) passed. NOT_FOUND means the backup is made and no word is
+  // kept; CANCELED means the check did not pass.
+  rpc GetRecoveryWords(GetRecoveryWordsRequest) returns (GetRecoveryWordsResponse);
+
+  // ConfirmRecoveryWords compares three words the person wrote with the kept words and, when all three are right,
+  // deletes the words from this device: the backup is made. A wrong word answers INVALID_WORDS naming its position and
+  // keeps the words.
+  rpc ConfirmRecoveryWords(ConfirmRecoveryWordsRequest) returns (ConfirmRecoveryWordsResponse);
 }
 
 // IdentityInfo is what a person can see of the identity of this device.
@@ -74,6 +86,9 @@ message IdentityInfo {
   bool is_revoked = 5;
   // key_epoch is the epoch of the account keys of this device, 0 until a device is revoked.
   uint32 key_epoch = 6;
+  // is_backed_up is false while this device keeps the recovery words of an identity whose backup is not made; the
+  // check of three words makes it.
+  bool is_backed_up = 7;
 }
 
 message GetIdentityRequest {}
@@ -111,6 +126,9 @@ message StartRestoreRequest {
   // confirm_unmarked is the confirmation of the person to restore without a chain mark: an empty answer of the server then makes a new
   // identity of the words. Without a mark and without it the restore is refused (CHAIN_OUTDATED).
   bool confirm_unmarked = 3;
+  // replace_unsaved_identity lets the restore take the place of an identity of this device whose backup is not made,
+  // once the proof is valid. A backed up identity still refuses the restore (ALREADY_EXISTS).
+  bool replace_unsaved_identity = 4;
 }
 
 message StartRestoreResponse {
@@ -137,7 +155,7 @@ message RecoverySheetsProof {
 }
 
 message SaveRecoveryKitRequest {
-  // proof is the 12 words or two sheets of an earlier kit. A request without a proof is invalid.
+  // proof is the 12 words or two sheets of an earlier kit. Without a proof the words this device keeps prove the account.
   oneof proof {
     RecoveryWordsProof words = 1;
     RecoverySheetsProof sheets = 2;
@@ -158,6 +176,9 @@ message StartRestoreFromKitRequest {
   string chain_mark = 2;
   // confirm_unmarked is the confirmation of the person to restore without a chain mark, as in StartRestoreRequest.
   bool confirm_unmarked = 3;
+  // replace_unsaved_identity lets the restore take the place of an identity of this device whose backup is not made,
+  // once the proof is valid. A backed up identity still refuses the restore (ALREADY_EXISTS).
+  bool replace_unsaved_identity = 4;
 }
 
 message StartRestoreFromKitResponse {
@@ -294,5 +315,31 @@ message RevokeDeviceRequest {
 
 message RevokeDeviceResponse {
   ErrorCode error = 1;
+  string detail = 2;
+}
+
+message GetRecoveryWordsRequest {}
+
+message GetRecoveryWordsResponse {
+  repeated string words = 1 [debug_redact = true];
+  ErrorCode error = 2;
+  string detail = 3;
+}
+
+// RecoveryWordAnswer is the word the person wrote for one position of the recovery words.
+message RecoveryWordAnswer {
+  // position is 1 to 12.
+  uint32 position = 1;
+  string word = 2 [debug_redact = true];
+}
+
+message ConfirmRecoveryWordsRequest {
+  // answers are three words at different positions.
+  repeated RecoveryWordAnswer answers = 1;
+}
+
+message ConfirmRecoveryWordsResponse {
+  ErrorCode error = 1;
+  // detail names the position of a wrong word and never holds a word.
   string detail = 2;
 }

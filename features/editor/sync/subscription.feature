@@ -32,7 +32,7 @@ Feature: Numen Sync subscription
       Given the person deletes the identity from this device
       When the person opens the page "Identity and licenses"
       Then the person is told "Sync your vaults between your devices"
-      And the person is told "Create an identity in the card above to start."
+      And the person is told "Notes and files are encrypted on your devices before they leave them."
       And the page does not offer to buy the subscription
 
     @stand
@@ -40,7 +40,7 @@ Feature: Numen Sync subscription
       Given the person buys the plan "Basic"
       When the person deletes the identity from this device
       Then the page shows no subscription
-      And the person is told "Create an identity in the card above to start."
+      And the person is told "Notes and files are encrypted on your devices before they leave them."
 
     @stand
     Scenario: The page tells when the server is away

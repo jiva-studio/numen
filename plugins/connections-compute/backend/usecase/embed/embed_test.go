@@ -21,6 +21,8 @@ type sessions struct {
 
 func (s *sessions) GetToken(context.Context) (string, error) { return s.tokens[s.at], nil }
 
+func (s *sessions) ReadToken(context.Context) (string, error) { return s.tokens[s.at], nil }
+
 func (s *sessions) Refresh(_ context.Context, failed string) error {
 	s.refreshs = append(s.refreshs, failed)
 	s.at++

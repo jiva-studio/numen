@@ -547,6 +547,88 @@ describe('the home screen', () => {
   })
 })
 
+describe('the reminder to back up the identity', () => {
+  const NOT_BACKED_UP = { accountFingerprint: 'account', deviceFingerprint: 'phone', isBackedUp: false }
+  const REMINDER = 'section[aria-label="Back up your identity"]'
+
+  async function mountWithoutBackup() {
+    const phone = createStoryPhone()
+    return mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) } },
+      phone,
+    )
+  }
+
+  it('shows the reminder while the identity of the phone has no backup', async () => {
+    const home = await mountWithoutBackup()
+
+    expect(home.get(REMINDER).text()).toContain(
+      'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
+    )
+  })
+
+  it('shows no reminder for an identity with a backup', async () => {
+    const home = await mountHome()
+
+    expect(home.find(REMINDER).exists()).toBe(false)
+  })
+
+  it('opens Numen Sync, where the backup is made, from the reminder', async () => {
+    const home = await mountWithoutBackup()
+
+    const backUp = home.get(REMINDER).findAll('button').find((one) => one.text() === 'Back up')
+    await backUp?.trigger('click')
+    await flushPromises()
+
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
+  })
+
+  it('shows the reminder once a dictation that made the identity is finished', async () => {
+    const phone = createStoryPhone()
+    const found: { value?: typeof NOT_BACKED_UP } = {}
+    const home = await mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
+      phone,
+    )
+    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: true } } })
+    found.value = NOT_BACKED_UP
+
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
+    await flushPromises()
+
+    expect(home.find(REMINDER).exists()).toBe(true)
+  })
+
+  it('shows the reminder once a dictation that made the identity failed before it was finished', async () => {
+    const phone = createStoryPhone()
+    const found: { value?: typeof NOT_BACKED_UP } = {}
+    const home = await mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
+      phone,
+    )
+    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
+    found.value = NOT_BACKED_UP
+
+    await home.setProps({
+      device: { ...device, dictation: { error: 'Could not start dictation.', isFinishing: false } },
+    })
+    await flushPromises()
+
+    expect(home.find(REMINDER).exists()).toBe(true)
+  })
+
+  it('puts the reminder away on Close and keeps the closing on the phone', async () => {
+    const home = await mountWithoutBackup()
+
+    await tap(home, `${REMINDER} button[aria-label="Close"]`)
+
+    expect(home.find(REMINDER).exists()).toBe(false)
+    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({ count: 1 })
+  })
+})
+
 function createAgentOfTheCore(
   changes: readonly acp.ToolCall[],
   undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },

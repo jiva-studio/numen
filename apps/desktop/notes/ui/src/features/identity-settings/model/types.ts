@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import type { Result } from '@numen/result'
-import type { IdentityInfo, KitProof } from '@/entities/identity'
+import type { IdentityInfo, KitProof, WordAnswer } from '@/entities/identity'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 
 /**
@@ -16,6 +16,8 @@ export interface IdentityCalls {
   readonly recovery: {
     generateWords(): Promise<Result<readonly string[], string>>
     restore(proof: KitProof, signal?: AbortSignal): Promise<Result<IdentityInfo, string>>
-    saveKit(proof: KitProof): Promise<Result<boolean, string>>
+    saveKit(proof?: KitProof): Promise<Result<boolean, string>>
+    getWords(): Promise<Result<readonly string[], string>>
+    confirmWords(answers: readonly WordAnswer[]): Promise<Result<void, string>>
   }
 }

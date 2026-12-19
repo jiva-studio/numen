@@ -23,6 +23,10 @@ The service charges you for the requests Numen sends, by the size of the text an
 
 A request sends the text a plugin asks the model about, such as a note being proofread or the text being indexed for search, to the address of the connection, with the key. Nothing is sent until a plugin uses the connection. A key is sent over a plain `http` address only when the address is on your own computer.
 
+## Numen Compute
+
+**Numen Compute** is listed on every computer and needs no key: it is Numen's own server for search by meaning, chat and transcription, free to use within its limits. Its first request creates your identity on this computer, without a dialog, and signs in with it. Until you [back up the identity](/identity/#back-up-your-identity), **Identity and licenses** in the settings asks you to: download the recovery kit, or check three of your recovery words. What Numen Compute receives and keeps is in the [Numen Compute Privacy Policy](https://numen.md/compute/privacy).
+
 ## A server on your computer or network
 
 A server you run yourself, such as Ollama, listens on an address like `http://localhost:11434/v1`. Choose the type for a server with an address of your own, enter that address, and leave the key empty if the server has none. An address on your own computer is always allowed. An address on your local network, such as `http://192.168.1.20:11434/v1`, is allowed only after you turn on **Allow a private network address** in the connection.

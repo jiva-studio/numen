@@ -267,7 +267,10 @@ type IdentityInfo struct {
 	// is_revoked is true when the account revoked this device.
 	IsRevoked bool `protobuf:"varint,5,opt,name=is_revoked,json=isRevoked,proto3" json:"is_revoked,omitempty"`
 	// key_epoch is the epoch of the account keys of this device, 0 until a device is revoked.
-	KeyEpoch      uint32 `protobuf:"varint,6,opt,name=key_epoch,json=keyEpoch,proto3" json:"key_epoch,omitempty"`
+	KeyEpoch uint32 `protobuf:"varint,6,opt,name=key_epoch,json=keyEpoch,proto3" json:"key_epoch,omitempty"`
+	// is_backed_up is false while this device keeps the recovery words of an identity whose backup is not made; the
+	// check of three words makes it.
+	IsBackedUp    bool `protobuf:"varint,7,opt,name=is_backed_up,json=isBackedUp,proto3" json:"is_backed_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -342,6 +345,13 @@ func (x *IdentityInfo) GetKeyEpoch() uint32 {
 		return x.KeyEpoch
 	}
 	return 0
+}
+
+func (x *IdentityInfo) GetIsBackedUp() bool {
+	if x != nil {
+		return x.IsBackedUp
+	}
+	return false
 }
 
 type GetIdentityRequest struct {
@@ -636,8 +646,11 @@ type StartRestoreRequest struct {
 	// confirm_unmarked is the confirmation of the person to restore without a chain mark: an empty answer of the server then makes a new
 	// identity of the words. Without a mark and without it the restore is refused (CHAIN_OUTDATED).
 	ConfirmUnmarked bool `protobuf:"varint,3,opt,name=confirm_unmarked,json=confirmUnmarked,proto3" json:"confirm_unmarked,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// replace_unsaved_identity lets the restore take the place of an identity of this device whose backup is not made,
+	// once the proof is valid. A backed up identity still refuses the restore (ALREADY_EXISTS).
+	ReplaceUnsavedIdentity bool `protobuf:"varint,4,opt,name=replace_unsaved_identity,json=replaceUnsavedIdentity,proto3" json:"replace_unsaved_identity,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *StartRestoreRequest) Reset() {
@@ -687,6 +700,13 @@ func (x *StartRestoreRequest) GetChainMark() string {
 func (x *StartRestoreRequest) GetConfirmUnmarked() bool {
 	if x != nil {
 		return x.ConfirmUnmarked
+	}
+	return false
+}
+
+func (x *StartRestoreRequest) GetReplaceUnsavedIdentity() bool {
+	if x != nil {
+		return x.ReplaceUnsavedIdentity
 	}
 	return false
 }
@@ -951,7 +971,7 @@ func (x *RecoverySheetsProof) GetSheets() []*RecoverySheet {
 
 type SaveRecoveryKitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// proof is the 12 words or two sheets of an earlier kit. A request without a proof is invalid.
+	// proof is the 12 words or two sheets of an earlier kit. Without a proof the words this device keeps prove the account.
 	//
 	// Types that are valid to be assigned to Proof:
 	//
@@ -1102,8 +1122,11 @@ type StartRestoreFromKitRequest struct {
 	ChainMark string `protobuf:"bytes,2,opt,name=chain_mark,json=chainMark,proto3" json:"chain_mark,omitempty"`
 	// confirm_unmarked is the confirmation of the person to restore without a chain mark, as in StartRestoreRequest.
 	ConfirmUnmarked bool `protobuf:"varint,3,opt,name=confirm_unmarked,json=confirmUnmarked,proto3" json:"confirm_unmarked,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// replace_unsaved_identity lets the restore take the place of an identity of this device whose backup is not made,
+	// once the proof is valid. A backed up identity still refuses the restore (ALREADY_EXISTS).
+	ReplaceUnsavedIdentity bool `protobuf:"varint,4,opt,name=replace_unsaved_identity,json=replaceUnsavedIdentity,proto3" json:"replace_unsaved_identity,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *StartRestoreFromKitRequest) Reset() {
@@ -1153,6 +1176,13 @@ func (x *StartRestoreFromKitRequest) GetChainMark() string {
 func (x *StartRestoreFromKitRequest) GetConfirmUnmarked() bool {
 	if x != nil {
 		return x.ConfirmUnmarked
+	}
+	return false
+}
+
+func (x *StartRestoreFromKitRequest) GetReplaceUnsavedIdentity() bool {
+	if x != nil {
+		return x.ReplaceUnsavedIdentity
 	}
 	return false
 }
@@ -2097,11 +2127,259 @@ func (x *RevokeDeviceResponse) GetDetail() string {
 	return ""
 }
 
+type GetRecoveryWordsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRecoveryWordsRequest) Reset() {
+	*x = GetRecoveryWordsRequest{}
+	mi := &file_numen_v1_identity_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRecoveryWordsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRecoveryWordsRequest) ProtoMessage() {}
+
+func (x *GetRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRecoveryWordsRequest.ProtoReflect.Descriptor instead.
+func (*GetRecoveryWordsRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{34}
+}
+
+type GetRecoveryWordsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Words         []string               `protobuf:"bytes,1,rep,name=words,proto3" json:"words,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRecoveryWordsResponse) Reset() {
+	*x = GetRecoveryWordsResponse{}
+	mi := &file_numen_v1_identity_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRecoveryWordsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRecoveryWordsResponse) ProtoMessage() {}
+
+func (x *GetRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRecoveryWordsResponse.ProtoReflect.Descriptor instead.
+func (*GetRecoveryWordsResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetRecoveryWordsResponse) GetWords() []string {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
+func (x *GetRecoveryWordsResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *GetRecoveryWordsResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// RecoveryWordAnswer is the word the person wrote for one position of the recovery words.
+type RecoveryWordAnswer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// position is 1 to 12.
+	Position      uint32 `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
+	Word          string `protobuf:"bytes,2,opt,name=word,proto3" json:"word,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoveryWordAnswer) Reset() {
+	*x = RecoveryWordAnswer{}
+	mi := &file_numen_v1_identity_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoveryWordAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoveryWordAnswer) ProtoMessage() {}
+
+func (x *RecoveryWordAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoveryWordAnswer.ProtoReflect.Descriptor instead.
+func (*RecoveryWordAnswer) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *RecoveryWordAnswer) GetPosition() uint32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *RecoveryWordAnswer) GetWord() string {
+	if x != nil {
+		return x.Word
+	}
+	return ""
+}
+
+type ConfirmRecoveryWordsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// answers are three words at different positions.
+	Answers       []*RecoveryWordAnswer `protobuf:"bytes,1,rep,name=answers,proto3" json:"answers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmRecoveryWordsRequest) Reset() {
+	*x = ConfirmRecoveryWordsRequest{}
+	mi := &file_numen_v1_identity_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmRecoveryWordsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmRecoveryWordsRequest) ProtoMessage() {}
+
+func (x *ConfirmRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmRecoveryWordsRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmRecoveryWordsRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ConfirmRecoveryWordsRequest) GetAnswers() []*RecoveryWordAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+type ConfirmRecoveryWordsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// detail names the position of a wrong word and never holds a word.
+	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmRecoveryWordsResponse) Reset() {
+	*x = ConfirmRecoveryWordsResponse{}
+	mi := &file_numen_v1_identity_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmRecoveryWordsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmRecoveryWordsResponse) ProtoMessage() {}
+
+func (x *ConfirmRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmRecoveryWordsResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmRecoveryWordsResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ConfirmRecoveryWordsResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *ConfirmRecoveryWordsResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 var File_numen_v1_identity_proto protoreflect.FileDescriptor
 
 const file_numen_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\x17numen/v1/identity.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"\xf3\x01\n" +
+	"\x17numen/v1/identity.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"\x95\x02\n" +
 	"\fIdentityInfo\x12/\n" +
 	"\x13account_fingerprint\x18\x01 \x01(\tR\x12accountFingerprint\x12-\n" +
 	"\x12device_fingerprint\x18\x02 \x01(\tR\x11deviceFingerprint\x12\x1f\n" +
@@ -2110,7 +2388,9 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x0fdevice_added_at\x18\x04 \x01(\tR\rdeviceAddedAt\x12\x1d\n" +
 	"\n" +
 	"is_revoked\x18\x05 \x01(\bR\tisRevoked\x12\x1b\n" +
-	"\tkey_epoch\x18\x06 \x01(\rR\bkeyEpoch\"\x14\n" +
+	"\tkey_epoch\x18\x06 \x01(\rR\bkeyEpoch\x12 \n" +
+	"\fis_backed_up\x18\a \x01(\bR\n" +
+	"isBackedUp\"\x14\n" +
 	"\x12GetIdentityRequest\"\x8c\x01\n" +
 	"\x13GetIdentityResponse\x122\n" +
 	"\bidentity\x18\x01 \x01(\v2\x16.numen.v1.IdentityInfoR\bidentity\x12)\n" +
@@ -2124,12 +2404,13 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x16CreateIdentityResponse\x122\n" +
 	"\bidentity\x18\x01 \x01(\v2\x16.numen.v1.IdentityInfoR\bidentity\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"z\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\xb4\x01\n" +
 	"\x13StartRestoreRequest\x12\x19\n" +
 	"\x05words\x18\x01 \x03(\tB\x03\x80\x01\x01R\x05words\x12\x1d\n" +
 	"\n" +
 	"chain_mark\x18\x02 \x01(\tR\tchainMark\x12)\n" +
-	"\x10confirm_unmarked\x18\x03 \x01(\bR\x0fconfirmUnmarked\"Y\n" +
+	"\x10confirm_unmarked\x18\x03 \x01(\bR\x0fconfirmUnmarked\x128\n" +
+	"\x18replace_unsaved_identity\x18\x04 \x01(\bR\x16replaceUnsavedIdentity\"Y\n" +
 	"\x14StartRestoreResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"\x17\n" +
@@ -2148,12 +2429,13 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x17SaveRecoveryKitResponse\x12\x19\n" +
 	"\bis_saved\x18\x01 \x01(\bR\aisSaved\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x97\x01\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\xd1\x01\n" +
 	"\x1aStartRestoreFromKitRequest\x12/\n" +
 	"\x06sheets\x18\x01 \x03(\v2\x17.numen.v1.RecoverySheetR\x06sheets\x12\x1d\n" +
 	"\n" +
 	"chain_mark\x18\x02 \x01(\tR\tchainMark\x12)\n" +
-	"\x10confirm_unmarked\x18\x03 \x01(\bR\x0fconfirmUnmarked\"`\n" +
+	"\x10confirm_unmarked\x18\x03 \x01(\bR\x0fconfirmUnmarked\x128\n" +
+	"\x18replace_unsaved_identity\x18\x04 \x01(\bR\x16replaceUnsavedIdentity\"`\n" +
 	"\x1bStartRestoreFromKitResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"\x95\x03\n" +
@@ -2214,6 +2496,19 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\"Y\n" +
 	"\x14RevokeDeviceResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"\x19\n" +
+	"\x17GetRecoveryWordsRequest\"x\n" +
+	"\x18GetRecoveryWordsResponse\x12\x19\n" +
+	"\x05words\x18\x01 \x03(\tB\x03\x80\x01\x01R\x05words\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"I\n" +
+	"\x12RecoveryWordAnswer\x12\x1a\n" +
+	"\bposition\x18\x01 \x01(\rR\bposition\x12\x17\n" +
+	"\x04word\x18\x02 \x01(\tB\x03\x80\x01\x01R\x04word\"U\n" +
+	"\x1bConfirmRecoveryWordsRequest\x126\n" +
+	"\aanswers\x18\x01 \x03(\v2\x1c.numen.v1.RecoveryWordAnswerR\aanswers\"a\n" +
+	"\x1cConfirmRecoveryWordsResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail*O\n" +
 	"\bLinkRole\x12\x19\n" +
 	"\x15LINK_ROLE_UNSPECIFIED\x10\x00\x12\x12\n" +
@@ -2241,7 +2536,8 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x17LINK_REASON_STALE_CHAIN\x10\x03\x12\x18\n" +
 	"\x14LINK_REASON_CANCELED\x10\x04\x12\x17\n" +
 	"\x13LINK_REASON_EXPIRED\x10\x05\x12\x17\n" +
-	"\x13LINK_REASON_INVALID\x10\x062\xfb\b\n" +
+	"\x13LINK_REASON_INVALID\x10\x062\xbd\n" +
+	"\n" +
 	"\x0fIdentityService\x12J\n" +
 	"\vGetIdentity\x12\x1c.numen.v1.GetIdentityRequest\x1a\x1d.numen.v1.GetIdentityResponse\x12h\n" +
 	"\x15GenerateRecoveryWords\x12&.numen.v1.GenerateRecoveryWordsRequest\x1a'.numen.v1.GenerateRecoveryWordsResponse\x12S\n" +
@@ -2258,7 +2554,9 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"CancelLink\x12\x1b.numen.v1.CancelLinkRequest\x1a\x1c.numen.v1.CancelLinkResponse\x12J\n" +
 	"\vListDevices\x12\x1c.numen.v1.ListDevicesRequest\x1a\x1d.numen.v1.ListDevicesResponse\x12M\n" +
-	"\fRevokeDevice\x12\x1d.numen.v1.RevokeDeviceRequest\x1a\x1e.numen.v1.RevokeDeviceResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\fRevokeDevice\x12\x1d.numen.v1.RevokeDeviceRequest\x1a\x1e.numen.v1.RevokeDeviceResponse\x12Y\n" +
+	"\x10GetRecoveryWords\x12!.numen.v1.GetRecoveryWordsRequest\x1a\".numen.v1.GetRecoveryWordsResponse\x12e\n" +
+	"\x14ConfirmRecoveryWords\x12%.numen.v1.ConfirmRecoveryWordsRequest\x1a&.numen.v1.ConfirmRecoveryWordsResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_identity_proto_rawDescOnce sync.Once
@@ -2273,7 +2571,7 @@ func file_numen_v1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_numen_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_numen_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_numen_v1_identity_proto_goTypes = []any{
 	(LinkRole)(0),                         // 0: numen.v1.LinkRole
 	(LinkMode)(0),                         // 1: numen.v1.LinkMode
@@ -2313,20 +2611,25 @@ var file_numen_v1_identity_proto_goTypes = []any{
 	(*ListDevicesResponse)(nil),           // 35: numen.v1.ListDevicesResponse
 	(*RevokeDeviceRequest)(nil),           // 36: numen.v1.RevokeDeviceRequest
 	(*RevokeDeviceResponse)(nil),          // 37: numen.v1.RevokeDeviceResponse
-	(ErrorCode)(0),                        // 38: numen.v1.ErrorCode
+	(*GetRecoveryWordsRequest)(nil),       // 38: numen.v1.GetRecoveryWordsRequest
+	(*GetRecoveryWordsResponse)(nil),      // 39: numen.v1.GetRecoveryWordsResponse
+	(*RecoveryWordAnswer)(nil),            // 40: numen.v1.RecoveryWordAnswer
+	(*ConfirmRecoveryWordsRequest)(nil),   // 41: numen.v1.ConfirmRecoveryWordsRequest
+	(*ConfirmRecoveryWordsResponse)(nil),  // 42: numen.v1.ConfirmRecoveryWordsResponse
+	(ErrorCode)(0),                        // 43: numen.v1.ErrorCode
 }
 var file_numen_v1_identity_proto_depIdxs = []int32{
 	4,  // 0: numen.v1.GetIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
-	38, // 1: numen.v1.GetIdentityResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 1: numen.v1.GetIdentityResponse.error:type_name -> numen.v1.ErrorCode
 	4,  // 2: numen.v1.CreateIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
-	38, // 3: numen.v1.CreateIdentityResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 4: numen.v1.StartRestoreResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 3: numen.v1.CreateIdentityResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 4: numen.v1.StartRestoreResponse.error:type_name -> numen.v1.ErrorCode
 	15, // 5: numen.v1.RecoverySheetsProof.sheets:type_name -> numen.v1.RecoverySheet
 	16, // 6: numen.v1.SaveRecoveryKitRequest.words:type_name -> numen.v1.RecoveryWordsProof
 	17, // 7: numen.v1.SaveRecoveryKitRequest.sheets:type_name -> numen.v1.RecoverySheetsProof
-	38, // 8: numen.v1.SaveRecoveryKitResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 8: numen.v1.SaveRecoveryKitResponse.error:type_name -> numen.v1.ErrorCode
 	15, // 9: numen.v1.StartRestoreFromKitRequest.sheets:type_name -> numen.v1.RecoverySheet
-	38, // 10: numen.v1.StartRestoreFromKitResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 10: numen.v1.StartRestoreFromKitResponse.error:type_name -> numen.v1.ErrorCode
 	2,  // 11: numen.v1.LinkInfo.phase:type_name -> numen.v1.LinkPhase
 	1,  // 12: numen.v1.LinkInfo.mode:type_name -> numen.v1.LinkMode
 	0,  // 13: numen.v1.LinkInfo.role:type_name -> numen.v1.LinkRole
@@ -2334,48 +2637,55 @@ var file_numen_v1_identity_proto_depIdxs = []int32{
 	0,  // 15: numen.v1.StartLinkRequest.role:type_name -> numen.v1.LinkRole
 	1,  // 16: numen.v1.StartLinkRequest.mode:type_name -> numen.v1.LinkMode
 	22, // 17: numen.v1.StartLinkResponse.link:type_name -> numen.v1.LinkInfo
-	38, // 18: numen.v1.StartLinkResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 18: numen.v1.StartLinkResponse.error:type_name -> numen.v1.ErrorCode
 	22, // 19: numen.v1.GetLinkResponse.link:type_name -> numen.v1.LinkInfo
-	38, // 20: numen.v1.GetLinkResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 21: numen.v1.DecideLinkResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 22: numen.v1.ConfirmJoinResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 23: numen.v1.CancelLinkResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 20: numen.v1.GetLinkResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 21: numen.v1.DecideLinkResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 22: numen.v1.ConfirmJoinResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 23: numen.v1.CancelLinkResponse.error:type_name -> numen.v1.ErrorCode
 	33, // 24: numen.v1.ListDevicesResponse.devices:type_name -> numen.v1.DeviceInfo
-	38, // 25: numen.v1.ListDevicesResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 26: numen.v1.RevokeDeviceResponse.error:type_name -> numen.v1.ErrorCode
-	5,  // 27: numen.v1.IdentityService.GetIdentity:input_type -> numen.v1.GetIdentityRequest
-	7,  // 28: numen.v1.IdentityService.GenerateRecoveryWords:input_type -> numen.v1.GenerateRecoveryWordsRequest
-	9,  // 29: numen.v1.IdentityService.CreateIdentity:input_type -> numen.v1.CreateIdentityRequest
-	11, // 30: numen.v1.IdentityService.StartRestore:input_type -> numen.v1.StartRestoreRequest
-	13, // 31: numen.v1.IdentityService.DeleteIdentity:input_type -> numen.v1.DeleteIdentityRequest
-	18, // 32: numen.v1.IdentityService.SaveRecoveryKit:input_type -> numen.v1.SaveRecoveryKitRequest
-	20, // 33: numen.v1.IdentityService.StartRestoreFromKit:input_type -> numen.v1.StartRestoreFromKitRequest
-	23, // 34: numen.v1.IdentityService.StartLink:input_type -> numen.v1.StartLinkRequest
-	25, // 35: numen.v1.IdentityService.GetLink:input_type -> numen.v1.GetLinkRequest
-	27, // 36: numen.v1.IdentityService.DecideLink:input_type -> numen.v1.DecideLinkRequest
-	29, // 37: numen.v1.IdentityService.ConfirmJoin:input_type -> numen.v1.ConfirmJoinRequest
-	31, // 38: numen.v1.IdentityService.CancelLink:input_type -> numen.v1.CancelLinkRequest
-	34, // 39: numen.v1.IdentityService.ListDevices:input_type -> numen.v1.ListDevicesRequest
-	36, // 40: numen.v1.IdentityService.RevokeDevice:input_type -> numen.v1.RevokeDeviceRequest
-	6,  // 41: numen.v1.IdentityService.GetIdentity:output_type -> numen.v1.GetIdentityResponse
-	8,  // 42: numen.v1.IdentityService.GenerateRecoveryWords:output_type -> numen.v1.GenerateRecoveryWordsResponse
-	10, // 43: numen.v1.IdentityService.CreateIdentity:output_type -> numen.v1.CreateIdentityResponse
-	12, // 44: numen.v1.IdentityService.StartRestore:output_type -> numen.v1.StartRestoreResponse
-	14, // 45: numen.v1.IdentityService.DeleteIdentity:output_type -> numen.v1.DeleteIdentityResponse
-	19, // 46: numen.v1.IdentityService.SaveRecoveryKit:output_type -> numen.v1.SaveRecoveryKitResponse
-	21, // 47: numen.v1.IdentityService.StartRestoreFromKit:output_type -> numen.v1.StartRestoreFromKitResponse
-	24, // 48: numen.v1.IdentityService.StartLink:output_type -> numen.v1.StartLinkResponse
-	26, // 49: numen.v1.IdentityService.GetLink:output_type -> numen.v1.GetLinkResponse
-	28, // 50: numen.v1.IdentityService.DecideLink:output_type -> numen.v1.DecideLinkResponse
-	30, // 51: numen.v1.IdentityService.ConfirmJoin:output_type -> numen.v1.ConfirmJoinResponse
-	32, // 52: numen.v1.IdentityService.CancelLink:output_type -> numen.v1.CancelLinkResponse
-	35, // 53: numen.v1.IdentityService.ListDevices:output_type -> numen.v1.ListDevicesResponse
-	37, // 54: numen.v1.IdentityService.RevokeDevice:output_type -> numen.v1.RevokeDeviceResponse
-	41, // [41:55] is the sub-list for method output_type
-	27, // [27:41] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	43, // 25: numen.v1.ListDevicesResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 26: numen.v1.RevokeDeviceResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 27: numen.v1.GetRecoveryWordsResponse.error:type_name -> numen.v1.ErrorCode
+	40, // 28: numen.v1.ConfirmRecoveryWordsRequest.answers:type_name -> numen.v1.RecoveryWordAnswer
+	43, // 29: numen.v1.ConfirmRecoveryWordsResponse.error:type_name -> numen.v1.ErrorCode
+	5,  // 30: numen.v1.IdentityService.GetIdentity:input_type -> numen.v1.GetIdentityRequest
+	7,  // 31: numen.v1.IdentityService.GenerateRecoveryWords:input_type -> numen.v1.GenerateRecoveryWordsRequest
+	9,  // 32: numen.v1.IdentityService.CreateIdentity:input_type -> numen.v1.CreateIdentityRequest
+	11, // 33: numen.v1.IdentityService.StartRestore:input_type -> numen.v1.StartRestoreRequest
+	13, // 34: numen.v1.IdentityService.DeleteIdentity:input_type -> numen.v1.DeleteIdentityRequest
+	18, // 35: numen.v1.IdentityService.SaveRecoveryKit:input_type -> numen.v1.SaveRecoveryKitRequest
+	20, // 36: numen.v1.IdentityService.StartRestoreFromKit:input_type -> numen.v1.StartRestoreFromKitRequest
+	23, // 37: numen.v1.IdentityService.StartLink:input_type -> numen.v1.StartLinkRequest
+	25, // 38: numen.v1.IdentityService.GetLink:input_type -> numen.v1.GetLinkRequest
+	27, // 39: numen.v1.IdentityService.DecideLink:input_type -> numen.v1.DecideLinkRequest
+	29, // 40: numen.v1.IdentityService.ConfirmJoin:input_type -> numen.v1.ConfirmJoinRequest
+	31, // 41: numen.v1.IdentityService.CancelLink:input_type -> numen.v1.CancelLinkRequest
+	34, // 42: numen.v1.IdentityService.ListDevices:input_type -> numen.v1.ListDevicesRequest
+	36, // 43: numen.v1.IdentityService.RevokeDevice:input_type -> numen.v1.RevokeDeviceRequest
+	38, // 44: numen.v1.IdentityService.GetRecoveryWords:input_type -> numen.v1.GetRecoveryWordsRequest
+	41, // 45: numen.v1.IdentityService.ConfirmRecoveryWords:input_type -> numen.v1.ConfirmRecoveryWordsRequest
+	6,  // 46: numen.v1.IdentityService.GetIdentity:output_type -> numen.v1.GetIdentityResponse
+	8,  // 47: numen.v1.IdentityService.GenerateRecoveryWords:output_type -> numen.v1.GenerateRecoveryWordsResponse
+	10, // 48: numen.v1.IdentityService.CreateIdentity:output_type -> numen.v1.CreateIdentityResponse
+	12, // 49: numen.v1.IdentityService.StartRestore:output_type -> numen.v1.StartRestoreResponse
+	14, // 50: numen.v1.IdentityService.DeleteIdentity:output_type -> numen.v1.DeleteIdentityResponse
+	19, // 51: numen.v1.IdentityService.SaveRecoveryKit:output_type -> numen.v1.SaveRecoveryKitResponse
+	21, // 52: numen.v1.IdentityService.StartRestoreFromKit:output_type -> numen.v1.StartRestoreFromKitResponse
+	24, // 53: numen.v1.IdentityService.StartLink:output_type -> numen.v1.StartLinkResponse
+	26, // 54: numen.v1.IdentityService.GetLink:output_type -> numen.v1.GetLinkResponse
+	28, // 55: numen.v1.IdentityService.DecideLink:output_type -> numen.v1.DecideLinkResponse
+	30, // 56: numen.v1.IdentityService.ConfirmJoin:output_type -> numen.v1.ConfirmJoinResponse
+	32, // 57: numen.v1.IdentityService.CancelLink:output_type -> numen.v1.CancelLinkResponse
+	35, // 58: numen.v1.IdentityService.ListDevices:output_type -> numen.v1.ListDevicesResponse
+	37, // 59: numen.v1.IdentityService.RevokeDevice:output_type -> numen.v1.RevokeDeviceResponse
+	39, // 60: numen.v1.IdentityService.GetRecoveryWords:output_type -> numen.v1.GetRecoveryWordsResponse
+	42, // 61: numen.v1.IdentityService.ConfirmRecoveryWords:output_type -> numen.v1.ConfirmRecoveryWordsResponse
+	46, // [46:62] is the sub-list for method output_type
+	30, // [30:46] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_identity_proto_init() }
@@ -2394,7 +2704,7 @@ func file_numen_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_identity_proto_rawDesc), len(file_numen_v1_identity_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   34,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

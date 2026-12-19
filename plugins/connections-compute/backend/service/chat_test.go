@@ -148,3 +148,30 @@ func TestEveryDeviceDetectsOneConnectionOfNumenCompute(t *testing.T) {
 		t.Error("the provider does not answer connections.detected")
 	}
 }
+
+func TestTheFirstChatOfADeviceWithoutIdentityCreatesTheIdentityAndAnswers(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.identity.RemoveIdentity()
+	w.stand.SetReplies(fakecompute.Reply{Text: "The heron nests by the reeds.", ToolCalls: nil})
+
+	answer, err := chatWith(t, w, map[string]string{}, newChatRequest("Where does the heron nest?"))
+
+	if err != nil || answer.text != "The heron nests by the reeds." {
+		t.Fatalf("answer %+v, err %v; want the reply", answer, err)
+	}
+	if w.identity.CreateCount() != 1 || w.identity.Public().AccountFingerprint == "" {
+		t.Errorf("identities made = %d, want the one the chat made", w.identity.CreateCount())
+	}
+}
+
+func TestListingTheModelsOfADeviceWithoutIdentityCreatesNone(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.identity.RemoveIdentity()
+
+	if _, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}}); err == nil {
+		t.Error("the models of a device without identity were listed")
+	}
+	if w.identity.CreateCount() != 0 || w.identity.Public().AccountFingerprint != "" {
+		t.Errorf("identities made = %d, want none", w.identity.CreateCount())
+	}
+}
