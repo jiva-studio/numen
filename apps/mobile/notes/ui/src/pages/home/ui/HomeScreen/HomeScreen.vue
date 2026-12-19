@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Shows Plex, notes and chats in the open vault. Note, recording, chat, Sync and search settings open over those views.
+ * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
  * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
  * When the phone has no identity, sending a message opens Sync and keeps the draft.
  */
@@ -189,8 +189,7 @@ function onBack(): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
-    :text-hits="search.textHits.value"
-    :is-search-pending="search.isPending.value"
+    :text-search="{ hits: search.textHits.value, isPending: search.isPending.value }"
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"

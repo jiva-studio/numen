@@ -15,6 +15,12 @@ export interface FootPage {
   readonly isEditing: boolean
 }
 
+/** The excerpts a search found in the text of the files, and whether that search still runs. */
+interface FootTextSearch {
+  readonly hits: TextSearchHits
+  readonly isPending: boolean
+}
+
 /** The note a search on the plex offers to make: its title, empty when none, and whether its role is being chosen. */
 interface FootNewNote {
   readonly title: string
@@ -25,8 +31,7 @@ interface FootNewNote {
 export interface HomeFootProps {
   readonly vault: Vault
   readonly files: readonly VaultFile[]
-  readonly textHits: TextSearchHits
-  readonly isSearchPending?: boolean
+  readonly textSearch: FootTextSearch
   readonly downloading: string
   readonly answer: FootAnswer | null
   readonly page: FootPage

@@ -36,7 +36,11 @@ const createListeningAgent = (asked: Question[]): Agent => ({
   },
 })
 
-async function mountHome(props: Record<string, unknown> = {}, phone = createStoryPhone()) {
+async function mountHome(
+  props: Record<string, unknown> = {},
+  phone = createStoryPhone(),
+  timer: Timer = NO_TIMER,
+) {
   const storage = createMemoryStorage()
   const home = mount(HomeScreen, {
     attachTo: document.body,
@@ -49,7 +53,7 @@ async function mountHome(props: Record<string, unknown> = {}, phone = createStor
       watchVault: phone.watch,
       chats: CHATS,
       agent,
-      device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage },
+      device: { timer, keyboard: NO_KEYBOARD, storage },
       ...props,
     },
     slots: {
@@ -204,7 +208,7 @@ describe('the home screen', () => {
 
   it('makes a note from a search of the notes, closes the search and puts the note first in Recent, unopened', async () => {
     const phone = createStoryPhone()
-    const home = await mountHome({}, phone)
+    const home = await mountHome({}, phone, AT_ONCE)
     await tap(home, 'button[aria-label="Notes"]')
     await search(home, 'Seed trays')
 
@@ -254,7 +258,7 @@ describe('the home screen', () => {
 
   it('makes a note from a search on the plex as the child of the note the plex shows, in two steps', async () => {
     const phone = createStoryPhone()
-    const home = await mountHome({ plexPath: 'Beds/Tomatoes.md' }, phone)
+    const home = await mountHome({ plexPath: 'Beds/Tomatoes.md' }, phone, AT_ONCE)
     await search(home, 'Seed trays')
 
     await tap(home, '.home-foot [data-testid="create-note"]')
@@ -273,7 +277,7 @@ describe('the home screen', () => {
 
   it('links a note made on the plex to the note the vault opens with until the plex names one', async () => {
     const phone = createStoryPhone()
-    const home = await mountHome({}, phone)
+    const home = await mountHome({}, phone, AT_ONCE)
     await search(home, 'Seed trays')
 
     await tap(home, '.home-foot [data-testid="create-note"]')
@@ -286,7 +290,7 @@ describe('the home screen', () => {
 
   it('drops the choice of a role when the query changes', async () => {
     const phone = createStoryPhone()
-    const home = await mountHome({ plexPath: 'Beds/Tomatoes.md' }, phone)
+    const home = await mountHome({ plexPath: 'Beds/Tomatoes.md' }, phone, AT_ONCE)
     await search(home, 'Seed trays')
     await tap(home, '.home-foot [data-testid="create-note"]')
 
