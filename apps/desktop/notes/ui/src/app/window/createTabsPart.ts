@@ -41,6 +41,9 @@ export interface TabsPartDeps {
 export function createTabsPart(deps: TabsPartDeps) {
   const { api, writeMessage, status, windowId } = deps
   const { tabLinks: tabLinksApi, tabMove } = api.tabs
+  const enablePlugin = async (pluginId: string): Promise<void> => {
+    await deps.rest.write.writeSetting([pluginId, 'enabled'], true)
+  }
   const pluginStarts = createTabPluginStarts({
     status,
     listPlugins: () => deps.rest.state.plugins.value,
@@ -52,9 +55,7 @@ export function createTabsPart(deps: TabsPartDeps) {
       findTabKindPlugin: api.plugins.findTabKindPlugin,
       isPluginStarting: status.isPluginStarting,
       startKindPlugin: pluginStarts.startKindPlugin,
-      enablePlugin: async (pluginId) => {
-        await deps.rest.write.writeSetting([pluginId, 'enabled'], true)
-      },
+      enablePlugin,
       openPlugin: deps.openPluginSettings,
     },
   )
@@ -92,7 +93,7 @@ export function createTabsPart(deps: TabsPartDeps) {
     openMovedTab,
     writeMessage,
   })
-  return { windowTabs, tabLinks, tabOpeners, tabSync, openMovedTab, linkSession }
+  return { windowTabs, tabLinks, tabOpeners, tabSync, openMovedTab, linkSession, enablePlugin }
 }
 
 function createFileTabs(

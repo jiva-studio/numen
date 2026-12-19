@@ -43,10 +43,11 @@ import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
 
-/** The health items of the plugins, and the commands of the window their fixes run. */
+/** The health items of the plugins, the commands their fixes run, and which plugins are on. */
 interface HealthDeps {
   items: Readonly<Ref<readonly PluginHealthItem[]>>
   commands: Pick<CommandsHost, 'getIds' | 'run'>
+  isPluginEnabled: (pluginId: string) => boolean
 }
 
 /** The calls of the core the settings tab makes. */
@@ -162,11 +163,12 @@ function createInstallationPluginFiles(
 }
 
 function createInstallationHealth(
-  { items, commands }: HealthDeps,
+  { items, commands, isPluginEnabled }: HealthDeps,
   reportError: (error: unknown) => void,
 ) {
   return {
     items,
+    isPluginEnabled,
     canRunCommand: (command: string) => commands.getIds().includes(command),
     runCommand: (command: string, values: Readonly<Record<string, string>>) =>
       runInBackground(commands.run(command, undefined, undefined, values), reportError),
@@ -252,10 +254,7 @@ function createInstallationLicenses(licenses: LicenseStore) {
 }
 
 function createInstallationIdentity(
-  identity: Pick<
-    IdentityStore,
-    'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete'
-  >,
+  identity: Pick<IdentityStore, 'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete'>,
 ): IdentityCalls {
   return {
     identity: identity.identity,

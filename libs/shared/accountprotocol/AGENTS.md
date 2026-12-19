@@ -24,9 +24,13 @@ The module requires `connectrpc.com/connect`, `google.golang.org/protobuf`, `gol
 
 `Version` is the one protocol version of the account server and of the sync server. Every request carries it in `Numen-Sync-Protocol`, set by `NewVersionInterceptor` on the client and checked by `NewVersionHandlerInterceptor` on the server. A mismatch is `FAILED_PRECONDITION` with an `UpdateRequired` detail and `ErrUpdateRequired` on the client.
 
+## An account being deleted
+
+From the deletion request of an account until the server erased it, the account server refuses a sign-in to it with `UNAUTHENTICATED` and the detail `AccountDeleted`, read as `ErrAccountDeleted`. A sign-in after the erasure opens a new account.
+
 ## Error details live in one package
 
-A Connect error detail is decoded by its full message name, so each detail both servers send is declared here only: `UpdateRequired`, `RateLimited`, `ChainStale`, `RevokeBoundaryStale`, `DeviceRevoked` and `AccountRestricted`. `ReadError` maps them, and a limit that names a wait in `Retry-After`, to the errors of the package; each mapped refusal keeps the Connect error with the `X-Request-Id` the server logged the call under. `ReadAccountError` adds `AccountRestrictedError` and `ErrWriteNotAllowed` for the account service, and `ReadSubscriptionError`, `ReadChangePlanError`, `ReadResumeError` and `ReadLinkError` the refusals of the subscription service. `client.BusyTransport` reads a 429 or 503 with a `Retry-After` as `RateLimitedError`.
+A Connect error detail is decoded by its full message name, so each detail both servers send is declared here only: `UpdateRequired`, `RateLimited`, `ChainStale`, `RevokeBoundaryStale`, `DeviceRevoked`, `AccountDeleted` and `AccountRestricted`. `ReadError` maps them, and a limit that names a wait in `Retry-After`, to the errors of the package; each mapped refusal keeps the Connect error with the `X-Request-Id` the server logged the call under. `ReadAccountError` adds `AccountRestrictedError` and `ErrWriteNotAllowed` for the account service, and `ReadSubscriptionError`, `ReadChangePlanError`, `ReadResumeError` and `ReadLinkError` the refusals of the subscription service. `client.BusyTransport` reads a 429 or 503 with a `Retry-After` as `RateLimitedError`.
 
 ## What is signed
 

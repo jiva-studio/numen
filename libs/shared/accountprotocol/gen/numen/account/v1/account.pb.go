@@ -893,6 +893,45 @@ func (x *DeviceRevoked) GetChain() []byte {
 	return nil
 }
 
+// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in of an account with a deletion request, until
+// the server erased it. The device then drops its vault links and its choice of Numen Sync, and signs in no more on its
+// own. A sign-in after the erasure opens a new account.
+type AccountDeleted struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountDeleted) Reset() {
+	*x = AccountDeleted{}
+	mi := &file_numen_account_v1_account_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountDeleted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountDeleted) ProtoMessage() {}
+
+func (x *AccountDeleted) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_account_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountDeleted.ProtoReflect.Descriptor instead.
+func (*AccountDeleted) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{18}
+}
+
 type DeleteAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// challenge_id is the id of a challenge asked with the device key of the session as device_sign_key.
@@ -905,7 +944,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_numen_account_v1_account_proto_msgTypes[18]
+	mi := &file_numen_account_v1_account_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +956,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_account_proto_msgTypes[18]
+	mi := &file_numen_account_v1_account_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +969,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{18}
+	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteAccountRequest) GetChallengeId() []byte {
@@ -957,7 +996,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_numen_account_v1_account_proto_msgTypes[19]
+	mi := &file_numen_account_v1_account_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1008,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_account_proto_msgTypes[19]
+	mi := &file_numen_account_v1_account_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1021,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{19}
+	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteAccountResponse) GetDeleteAt() int64 {
@@ -1000,7 +1039,7 @@ type ExportAccountRequest struct {
 
 func (x *ExportAccountRequest) Reset() {
 	*x = ExportAccountRequest{}
-	mi := &file_numen_account_v1_account_proto_msgTypes[20]
+	mi := &file_numen_account_v1_account_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1012,7 +1051,7 @@ func (x *ExportAccountRequest) String() string {
 func (*ExportAccountRequest) ProtoMessage() {}
 
 func (x *ExportAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_account_proto_msgTypes[20]
+	mi := &file_numen_account_v1_account_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1025,7 +1064,7 @@ func (x *ExportAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportAccountRequest.ProtoReflect.Descriptor instead.
 func (*ExportAccountRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{20}
+	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{21}
 }
 
 type ExportAccountResponse struct {
@@ -1040,7 +1079,7 @@ type ExportAccountResponse struct {
 
 func (x *ExportAccountResponse) Reset() {
 	*x = ExportAccountResponse{}
-	mi := &file_numen_account_v1_account_proto_msgTypes[21]
+	mi := &file_numen_account_v1_account_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1052,7 +1091,7 @@ func (x *ExportAccountResponse) String() string {
 func (*ExportAccountResponse) ProtoMessage() {}
 
 func (x *ExportAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_account_proto_msgTypes[21]
+	mi := &file_numen_account_v1_account_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1065,7 +1104,7 @@ func (x *ExportAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportAccountResponse.ProtoReflect.Descriptor instead.
 func (*ExportAccountResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{21}
+	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ExportAccountResponse) GetData() []byte {
@@ -1088,7 +1127,7 @@ type AccountRestricted struct {
 
 func (x *AccountRestricted) Reset() {
 	*x = AccountRestricted{}
-	mi := &file_numen_account_v1_account_proto_msgTypes[22]
+	mi := &file_numen_account_v1_account_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1100,7 +1139,7 @@ func (x *AccountRestricted) String() string {
 func (*AccountRestricted) ProtoMessage() {}
 
 func (x *AccountRestricted) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_account_proto_msgTypes[22]
+	mi := &file_numen_account_v1_account_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1113,7 +1152,7 @@ func (x *AccountRestricted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountRestricted.ProtoReflect.Descriptor instead.
 func (*AccountRestricted) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{22}
+	return file_numen_account_v1_account_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AccountRestricted) GetKind() AccountRestrictionKind {
@@ -1174,7 +1213,8 @@ const file_numen_account_v1_account_proto_rawDesc = "" +
 	"\x05chain\x18\x01 \x01(\fR\x05chain\"\x15\n" +
 	"\x13RevokeBoundaryStale\"%\n" +
 	"\rDeviceRevoked\x12\x14\n" +
-	"\x05chain\x18\x01 \x01(\fR\x05chain\"W\n" +
+	"\x05chain\x18\x01 \x01(\fR\x05chain\"\x10\n" +
+	"\x0eAccountDeleted\"W\n" +
 	"\x14DeleteAccountRequest\x12!\n" +
 	"\fchallenge_id\x18\x01 \x01(\fR\vchallengeId\x12\x1c\n" +
 	"\tsignature\x18\x02 \x01(\fR\tsignature\"4\n" +
@@ -1215,7 +1255,7 @@ func file_numen_account_v1_account_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_account_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_numen_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_numen_account_v1_account_proto_goTypes = []any{
 	(AccountRestrictionKind)(0),           // 0: numen.account.v1.AccountRestrictionKind
 	(*GetAccountChainRequest)(nil),        // 1: numen.account.v1.GetAccountChainRequest
@@ -1236,11 +1276,12 @@ var file_numen_account_v1_account_proto_goTypes = []any{
 	(*ChainStale)(nil),                    // 16: numen.account.v1.ChainStale
 	(*RevokeBoundaryStale)(nil),           // 17: numen.account.v1.RevokeBoundaryStale
 	(*DeviceRevoked)(nil),                 // 18: numen.account.v1.DeviceRevoked
-	(*DeleteAccountRequest)(nil),          // 19: numen.account.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),         // 20: numen.account.v1.DeleteAccountResponse
-	(*ExportAccountRequest)(nil),          // 21: numen.account.v1.ExportAccountRequest
-	(*ExportAccountResponse)(nil),         // 22: numen.account.v1.ExportAccountResponse
-	(*AccountRestricted)(nil),             // 23: numen.account.v1.AccountRestricted
+	(*AccountDeleted)(nil),                // 19: numen.account.v1.AccountDeleted
+	(*DeleteAccountRequest)(nil),          // 20: numen.account.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),         // 21: numen.account.v1.DeleteAccountResponse
+	(*ExportAccountRequest)(nil),          // 22: numen.account.v1.ExportAccountRequest
+	(*ExportAccountResponse)(nil),         // 23: numen.account.v1.ExportAccountResponse
+	(*AccountRestricted)(nil),             // 24: numen.account.v1.AccountRestricted
 }
 var file_numen_account_v1_account_proto_depIdxs = []int32{
 	9,  // 0: numen.account.v1.GetRevokeBoundariesResponse.heads:type_name -> numen.account.v1.LogHead
@@ -1252,8 +1293,8 @@ var file_numen_account_v1_account_proto_depIdxs = []int32{
 	10, // 6: numen.account.v1.AccountService.EndDeviceSessions:input_type -> numen.account.v1.EndDeviceSessionsRequest
 	12, // 7: numen.account.v1.AccountService.GetAccount:input_type -> numen.account.v1.GetAccountRequest
 	14, // 8: numen.account.v1.AccountService.MarkBackedUp:input_type -> numen.account.v1.MarkBackedUpRequest
-	19, // 9: numen.account.v1.AccountService.DeleteAccount:input_type -> numen.account.v1.DeleteAccountRequest
-	21, // 10: numen.account.v1.AccountService.ExportAccount:input_type -> numen.account.v1.ExportAccountRequest
+	20, // 9: numen.account.v1.AccountService.DeleteAccount:input_type -> numen.account.v1.DeleteAccountRequest
+	22, // 10: numen.account.v1.AccountService.ExportAccount:input_type -> numen.account.v1.ExportAccountRequest
 	2,  // 11: numen.account.v1.AccountService.GetAccountChain:output_type -> numen.account.v1.GetAccountChainResponse
 	4,  // 12: numen.account.v1.AccountService.GetAccountChainByRoot:output_type -> numen.account.v1.GetAccountChainByRootResponse
 	6,  // 13: numen.account.v1.AccountService.AppendChain:output_type -> numen.account.v1.AppendChainResponse
@@ -1261,8 +1302,8 @@ var file_numen_account_v1_account_proto_depIdxs = []int32{
 	11, // 15: numen.account.v1.AccountService.EndDeviceSessions:output_type -> numen.account.v1.EndDeviceSessionsResponse
 	13, // 16: numen.account.v1.AccountService.GetAccount:output_type -> numen.account.v1.GetAccountResponse
 	15, // 17: numen.account.v1.AccountService.MarkBackedUp:output_type -> numen.account.v1.MarkBackedUpResponse
-	20, // 18: numen.account.v1.AccountService.DeleteAccount:output_type -> numen.account.v1.DeleteAccountResponse
-	22, // 19: numen.account.v1.AccountService.ExportAccount:output_type -> numen.account.v1.ExportAccountResponse
+	21, // 18: numen.account.v1.AccountService.DeleteAccount:output_type -> numen.account.v1.DeleteAccountResponse
+	23, // 19: numen.account.v1.AccountService.ExportAccount:output_type -> numen.account.v1.ExportAccountResponse
 	11, // [11:20] is the sub-list for method output_type
 	2,  // [2:11] is the sub-list for method input_type
 	2,  // [2:2] is the sub-list for extension type_name
@@ -1281,7 +1322,7 @@ func file_numen_account_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_account_v1_account_proto_rawDesc), len(file_numen_account_v1_account_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

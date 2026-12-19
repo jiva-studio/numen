@@ -210,3 +210,33 @@ func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
 		t.Errorf("reads asked from the server = %v, want one: an end of the subscription has no hint", remote.asked)
 	}
 }
+
+type recordingHealth struct{ items []health.Item }
+
+func (h *recordingHealth) Report(_ context.Context, item health.Item) error {
+	h.items = append(h.items, item)
+	return nil
+}
+
+func (*recordingHealth) Clear(context.Context, string) error { return nil }
+
+func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
+	for _, phase := range []accountv1.SubscriptionPhase{
+		accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY,
+	} {
+		remote := &askedServer{server: server{state: accountprotocol.Subscription{Phase: phase}}}
+		reports := &recordingHealth{}
+
+		if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: reports}).Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(reports.items) != 1 {
+			t.Fatalf("%v: items = %+v, want the warning", phase, reports.items)
+		}
+		action := reports.items[0].Action
+		if action == nil || action.Command != "app:plugin.enable" || action.Values["plugin"] != "md.numen.account" || action.Title != "Enable Numen Account" {
+			t.Errorf("%v: action = %+v, want the one that enables Numen Account", phase, action)
+		}
+	}
+}
