@@ -7,62 +7,27 @@
  */
 import type { Client } from '@connectrpc/connect'
 import {
-  ErrorCode as ProtoErrorCode,
   LinkMode as ProtoLinkMode,
   LinkPhase as ProtoLinkPhase,
   LinkReason as ProtoLinkReason,
   LinkRole as ProtoLinkRole,
   type DeviceInfo as ProtoDeviceInfo,
-  type IdentityInfo as ProtoIdentityInfo,
   type IdentityService,
   type LinkInfo as ProtoLinkInfo,
 } from '@numen/protocol'
+import { asFailure, asValue, type Result } from '@numen/result'
 import {
-  asFailure,
-  asValue,
-  formatErrorCodeMessage,
-  type Failure,
-  type Result,
-} from '@numen/result'
+  type IdentityFailure,
+  type IdentityInfo,
+  type Refusal,
+  readAnswer,
+  readFailure,
+  readInfo,
+  readStartAnswer,
+} from './answers'
+import { type BackupClient, type BackupRpc, createBackupClient } from './backup'
 
-/** What a person can see of the identity of this device. */
-export interface IdentityInfo {
-  readonly accountFingerprint: string
-  readonly deviceFingerprint: string
-  readonly deviceName: string
-  readonly deviceAddedAt: string
-  readonly isRevoked: boolean
-  readonly keyEpoch: number
-  /** False while this device keeps the recovery words of an identity whose backup is not made. */
-  readonly isBackedUp: boolean
-}
-
-/** Why a call of the identity was refused. */
-type IdentityErrorCode =
-  | 'invalidWords'
-  | 'identityExists'
-  | 'keyStoreFailed'
-  | 'invalidSheets'
-  | 'notEnoughSheets'
-  | 'otherAccount'
-  | 'linkActive'
-  | 'noLink'
-  | 'linkTextInvalid'
-  | 'lastDevice'
-  | 'revokeRaced'
-  | 'notAllowedThisDevice'
-  | 'noIdentity'
-  | 'deviceRevoked'
-  | 'unknownDevice'
-  | 'invalidChainMark'
-  | 'chainOutdated'
-  | 'restorePending'
-  | 'noKeptWords'
-  | 'checkFailed'
-  | 'failed'
-
-/** A served refusal with the reason the core gives. */
-export type IdentityFailure = Failure<IdentityErrorCode>
+export type { IdentityFailure, IdentityInfo } from './answers'
 
 /** The device that has the account is the host, a device with none is the joiner. */
 type LinkRole = 'host' | 'joiner'
@@ -134,17 +99,8 @@ type LinkRpc = Rpc<'startLink' | 'getLink' | 'decideLink' | 'confirmJoin' | 'can
 /** The calls of IdentityService that list the devices of the account and revoke one. */
 type DevicesRpc = Rpc<'listDevices' | 'revokeDevice'>
 
-/** The calls of IdentityService that create the identity without a person asking and make its backup. */
-type BackupRpc = Rpc<'getOrCreateIdentity' | 'getRecoveryWords' | 'confirmRecoveryWords'>
-
 /** The calls of IdentityService the identity is managed through. */
 type IdentityRpc = AccountRpc & LinkRpc & DevicesRpc & BackupRpc
-
-/** The word the person wrote for a position of the recovery words, from 1 to 12. */
-export interface WordAnswer {
-  readonly position: number
-  readonly word: string
-}
 
 /** The identity of this device. */
 export interface AccountClient {
@@ -201,59 +157,12 @@ export interface DevicesClient {
   revokeDevice(fingerprint: string): Promise<Result<undefined, IdentityFailure>>
 }
 
-/** The identity this device creates at its first use and the backup of its recovery words. */
-export interface BackupClient {
-  /** The identity of this device, created without showing its words where there is none. */
-  getOrCreate(): Promise<Result<IdentityInfo, IdentityFailure>>
-  /** The words this device keeps until the backup, once the check of the system passed. */
-  getWords(): Promise<Result<readonly string[], IdentityFailure>>
-  /** Makes the backup when the three words are right; a wrong word is the failure invalidWords. */
-  confirmWords(answers: readonly WordAnswer[]): Promise<Result<undefined, IdentityFailure>>
-}
-
 /** The identity of this device, its link, the devices of its account and its backup. */
 export interface IdentityClient {
   readonly account: AccountClient
   readonly link: LinkClient
   readonly devices: DevicesClient
   readonly backup: BackupClient
-}
-
-const readInfo = (info: ProtoIdentityInfo): IdentityInfo => ({
-  accountFingerprint: info.accountFingerprint,
-  deviceFingerprint: info.deviceFingerprint,
-  deviceName: info.deviceName,
-  deviceAddedAt: info.deviceAddedAt,
-  isRevoked: info.isRevoked,
-  keyEpoch: info.keyEpoch,
-  isBackedUp: info.isBackedUp,
-})
-
-const ERROR_CODES: Partial<Record<ProtoErrorCode, IdentityErrorCode>> = {
-  [ProtoErrorCode.INVALID_WORDS]: 'invalidWords',
-  [ProtoErrorCode.ALREADY_EXISTS]: 'identityExists',
-  [ProtoErrorCode.KEY_STORE_FAILED]: 'keyStoreFailed',
-  [ProtoErrorCode.INVALID_SHEETS]: 'invalidSheets',
-  [ProtoErrorCode.NOT_ENOUGH_SHEETS]: 'notEnoughSheets',
-  [ProtoErrorCode.OTHER_ACCOUNT]: 'otherAccount',
-  [ProtoErrorCode.LINK_ACTIVE]: 'linkActive',
-  [ProtoErrorCode.NO_LINK]: 'noLink',
-  [ProtoErrorCode.LINK_TEXT_INVALID]: 'linkTextInvalid',
-  [ProtoErrorCode.LAST_DEVICE]: 'lastDevice',
-  [ProtoErrorCode.REVOKE_RACED]: 'revokeRaced',
-  [ProtoErrorCode.NOT_ALLOWED_THIS_DEVICE]: 'notAllowedThisDevice',
-  [ProtoErrorCode.NO_IDENTITY]: 'noIdentity',
-  [ProtoErrorCode.DEVICE_REVOKED]: 'deviceRevoked',
-  [ProtoErrorCode.NOT_FOUND]: 'unknownDevice',
-  [ProtoErrorCode.INVALID]: 'invalidChainMark',
-  [ProtoErrorCode.CHAIN_OUTDATED]: 'chainOutdated',
-  [ProtoErrorCode.CONFLICT]: 'restorePending',
-  [ProtoErrorCode.CANCELED]: 'checkFailed',
-}
-
-const readErrorCode = (code: ProtoErrorCode): IdentityErrorCode | undefined => {
-  if (code === ProtoErrorCode.UNSPECIFIED) return undefined
-  return ERROR_CODES[code] ?? 'failed'
 }
 
 const PHASES: Partial<Record<ProtoLinkPhase, LinkPhase>> = {
@@ -307,37 +216,6 @@ const readDevice = (device: ProtoDeviceInfo): DeviceInfo => ({
   isThis: device.isThis,
   isRevoked: device.isRevoked,
 })
-
-interface Refusal {
-  error: ProtoErrorCode
-  detail: string
-}
-
-const readFailure = (answer: Refusal): IdentityFailure | undefined => {
-  const error = readErrorCode(answer.error)
-  return error === undefined
-    ? undefined
-    : { error, message: answer.detail || formatErrorCodeMessage(answer.error) }
-}
-
-const readAnswer = <T, U>(
-  answer: Refusal,
-  { value, read, missing }: { value: U | undefined; read: (value: U) => T; missing: string },
-): Result<T, IdentityFailure> => {
-  const failure = readFailure(answer)
-  if (failure !== undefined) {
-    return asFailure<IdentityFailure>(failure)
-  }
-  if (value === undefined) {
-    return asFailure<IdentityFailure>({ error: 'keyStoreFailed', message: missing })
-  }
-  return asValue(read(value))
-}
-
-const readStartAnswer = (answer: Refusal): Result<undefined, IdentityFailure> => {
-  const failure = readFailure(answer)
-  return failure === undefined ? asValue(undefined) : asFailure(failure)
-}
 
 const writeSheets = (sheets: readonly (readonly string[])[]) =>
   sheets.map((words) => ({ words: [...words] }))
@@ -428,33 +306,6 @@ const createDevicesClient = (rpc: DevicesRpc): DevicesClient => ({
     return failure === undefined ? asValue(answer.devices.map(readDevice)) : asFailure(failure)
   },
   revokeDevice: async (fingerprint) => readStartAnswer(await rpc.revokeDevice({ fingerprint })),
-})
-
-const readWordsFailure = (answer: Refusal): IdentityFailure | undefined =>
-  answer.error === ProtoErrorCode.NOT_FOUND
-    ? { error: 'noKeptWords', message: answer.detail || formatErrorCodeMessage(answer.error) }
-    : readFailure(answer)
-
-const createBackupClient = (rpc: BackupRpc): BackupClient => ({
-  getOrCreate: async () => {
-    const answer = await rpc.getOrCreateIdentity({})
-    return readAnswer(answer, {
-      value: answer.identity,
-      read: readInfo,
-      missing: 'The core returned no identity.',
-    })
-  },
-  getWords: async () => {
-    const answer = await rpc.getRecoveryWords({})
-    const failure = readWordsFailure(answer)
-    return failure === undefined ? asValue([...answer.words]) : asFailure(failure)
-  },
-  confirmWords: async (answers) =>
-    readStartAnswer(
-      await rpc.confirmRecoveryWords({
-        answers: answers.map(({ position, word }) => ({ position, word })),
-      }),
-    ),
 })
 
 /** The identity managed through an IdentityService client. */

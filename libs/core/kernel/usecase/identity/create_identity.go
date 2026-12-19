@@ -75,7 +75,6 @@ func (u *CreateIdentity) readSameIdentity(ctx context.Context, recovery identity
 	return toIdentity(state)
 }
 
-// buildKeptState makes the state of a new identity of the words whose record keeps the words until the backup.
 func buildKeptState(builder stateBuilder, recovery identitylib.RecoveryWords) (identitylib.State, error) {
 	root, err := recovery.DeriveRecoveryKey()
 	if err != nil {

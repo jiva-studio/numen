@@ -27,7 +27,7 @@ type UserCheck interface {
 	CheckUser(ctx context.Context, reason string) error
 }
 
-// BackupSource tells whether the backup of the identity of a state is made.
+// BackupSource reports whether the backup of the identity of a state is made.
 type BackupSource interface {
 	IsBackedUp(ctx context.Context, state identitylib.State) (bool, error)
 }
