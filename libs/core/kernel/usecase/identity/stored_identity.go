@@ -59,7 +59,7 @@ func (s *StoredIdentity) AdoptChain(ctx context.Context, state identitylib.State
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	release, err := d.createLock.acquire(ctx)
+	release, err := d.records.gate.acquire(ctx)
 	if err != nil {
 		return identitylib.State{}, fmt.Errorf("wait for the write of the identity: %w", err)
 	}
