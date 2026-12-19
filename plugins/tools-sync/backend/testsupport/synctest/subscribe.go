@@ -14,6 +14,7 @@ import (
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/accountsession"
 )
 
 const (
@@ -23,7 +24,7 @@ const (
 	day              = 24 * time.Hour
 )
 
-// Subscribe buys the plan for the account of this computer through the payment stand-in of the stack, as a person does: the computer creates a checkout, the
+// Subscribe buys the plan for the account of this computer through the payment stand-in of the stack, as a person does: the computer creates a checkout under a session of Numen Account, the
 // control API of the stand-in pays it and the server takes the signed webhook. It returns when the server reports the subscription as active.
 func (c *Computer) Subscribe(t *testing.T, stack *Stack, plan string) {
 	t.Helper()
@@ -55,7 +56,11 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	if stack.PaymentURL == "" {
 		t.Fatalf("no payment stand-in: set %s to the control API of the stack", EnvPaymentURL)
 	}
-	client := accountclient.NewSubscriptionClient(c.Server.AccountURL, c.NewHTTP(), c.GetToken)
+	token, err := accountsession.SignIn(t.Context(), c.Account, c.Fake, c.Server.AccountURL, c.NewHTTP(), c.Clock.Now)
+	if err != nil {
+		t.Fatalf("sign in as Numen Account: %v", err)
+	}
+	client := accountclient.NewSubscriptionClient(c.Server.AccountURL, c.NewHTTP(), func() string { return token })
 	address, err := createCheckout(t, client, plan)
 	if err != nil {
 		t.Fatalf("create a checkout for %s: %v", plan, err)

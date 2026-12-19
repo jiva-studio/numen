@@ -59,7 +59,8 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	t.Helper()
 	host, sync := newReverseProxy(t, stack.URL)
 	accountHost, account := newReverseProxy(t, stack.AccountURL)
-	s := newProxyOf(t, sync, account)
+	s := newServer()
+	s.URL, s.AccountURL = serveProxy(t, s, sync), serveProxy(t, s, account)
 	s.routes = map[string]string{host: s.URL[len("http://"):], accountHost: s.AccountURL[len("http://"):]}
 	s.URL, s.AccountURL, s.roots, s.Stack = stack.URL, stack.AccountURL, stack.Roots, stack
 	t.Cleanup(func() { s.closeChannels(t) })
@@ -83,13 +84,8 @@ func newReverseProxy(t *testing.T, address string) (string, http.Handler) {
 
 func NewProxy(t *testing.T, backend http.Handler) *Server {
 	t.Helper()
-	return newProxyOf(t, backend, backend)
-}
-
-func newProxyOf(t *testing.T, backend, accountBackend http.Handler) *Server {
-	t.Helper()
 	s := newServer()
-	s.URL, s.AccountURL = serveProxy(t, s, backend), serveProxy(t, s, accountBackend)
+	s.URL, s.AccountURL = serveProxy(t, s, backend), serveProxy(t, s, backend)
 	return s
 }
 
