@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
 
@@ -98,7 +97,7 @@ func TestExecute_SecondDeviceRotatesOnceAndFirstAdoptsItsKey(t *testing.T) {
 	if err := first.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(first.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := first.PublishChain(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v", published, err)
 	}
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)

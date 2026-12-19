@@ -5,7 +5,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 )
 
 func TestSyncVault_RestoreOnAnotherComputerKeepsTheFirstComputerWorking(t *testing.T) {
@@ -18,7 +17,7 @@ func TestSyncVault_RestoreOnAnotherComputerKeepsTheFirstComputerWorking(t *testi
 	sync(t, first, source)
 
 	restored := synctest.NewRestoredComputer(t, server, clock, string(target), words)
-	if _, err := chaincourier.NewAdopt(first.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := first.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 

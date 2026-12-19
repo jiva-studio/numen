@@ -1,0 +1,108 @@
+package revokeanswer_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
+	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokeanswer"
+)
+
+func getPhone() []byte { return []byte("phone-sign-key") }
+
+type core struct {
+	pending  account.ChainPublish
+	put      [][]ports.LogPosition
+	declined [][]byte
+}
+
+func (c *core) GetChainPublish(context.Context) (account.ChainPublish, error) { return c.pending, nil }
+
+func (c *core) PutRevokeBoundaries(_ context.Context, _ []byte, boundaries []ports.LogPosition) ([]byte, error) {
+	c.put = append(c.put, boundaries)
+	return nil, nil
+}
+
+func (c *core) DeclineRevoke(_ context.Context, device []byte) ([]byte, error) {
+	c.declined = append(c.declined, device)
+	return nil, nil
+}
+
+type choice bool
+
+func (c choice) Execute(context.Context) (bool, error) { return bool(c), nil }
+
+type endorser struct {
+	revoked [][]byte
+	err     error
+}
+
+func (e *endorser) Execute(_ context.Context, revoked [][]byte) error {
+	e.revoked = append(e.revoked, revoked...)
+	return e.err
+}
+
+type boundaries struct{ calls int }
+
+func (b *boundaries) Execute(context.Context, []byte) ([]identity.LogPosition, error) {
+	b.calls++
+	return []identity.LogPosition{{Log: []byte("catalog"), Version: 3, Hash: [32]byte{7}}}, nil
+}
+
+func getDue() account.ChainPublish {
+	return account.ChainPublish{IsPending: true, RevokedDevice: getPhone(), IsAnswerDue: true}
+}
+
+func TestAnswer_EndorsesTheDeviceAndPutsTheBoundariesWhereSyncIsChosen(t *testing.T) {
+	t.Parallel()
+	pending, endorse := &core{pending: getDue()}, &endorser{}
+
+	isAnswered, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(true), Endorse: endorse, Boundaries: &boundaries{}}).Execute(t.Context())
+
+	if err != nil || !isAnswered || len(endorse.revoked) != 1 || !bytes.Equal(endorse.revoked[0], getPhone()) {
+		t.Fatalf("Execute = %v, %v, endorsed %q; want the phone endorsed", isAnswered, err, endorse.revoked)
+	}
+	if len(pending.put) != 1 || len(pending.put[0]) != 1 || pending.put[0][0].Version != 3 {
+		t.Errorf("put = %+v, want the boundary of the catalog", pending.put)
+	}
+}
+
+func TestAnswer_DeclinesWithoutAskingTheSyncServerWhereSyncIsNotChosen(t *testing.T) {
+	t.Parallel()
+	pending, endorse, logs := &core{pending: getDue()}, &endorser{}, &boundaries{}
+
+	isAnswered, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(false), Endorse: endorse, Boundaries: logs}).Execute(t.Context())
+
+	if err != nil || !isAnswered || len(pending.declined) != 1 || len(endorse.revoked) != 0 || logs.calls != 0 {
+		t.Errorf("Execute = %v, %v, declined %d, endorsed %d, read %d; want a decline alone", isAnswered, err, len(pending.declined), len(endorse.revoked), logs.calls)
+	}
+}
+
+func TestAnswer_AnswersNothingTheCoreDoesNotWaitFor(t *testing.T) {
+	t.Parallel()
+	answered := getDue()
+	answered.IsAnswerDue = false
+	pending := &core{pending: answered}
+
+	isAnswered, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(true), Endorse: &endorser{}, Boundaries: &boundaries{}}).Execute(t.Context())
+
+	if err != nil || isAnswered || len(pending.put) != 0 {
+		t.Errorf("Execute = %v, %v with %d answers, want none", isAnswered, err, len(pending.put))
+	}
+}
+
+func TestAnswer_PutsNoBoundariesWhenTheEndorsementFails(t *testing.T) {
+	t.Parallel()
+	failed := errors.New("the sync server is away")
+	pending := &core{pending: getDue()}
+
+	_, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(true), Endorse: &endorser{err: failed}, Boundaries: &boundaries{}}).Execute(t.Context())
+
+	if !errors.Is(err, failed) || len(pending.put) != 0 {
+		t.Errorf("Execute = %v with %d answers, want the failure and no answer", err, len(pending.put))
+	}
+}

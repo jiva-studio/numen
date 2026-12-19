@@ -34,13 +34,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
@@ -48,7 +45,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -169,7 +165,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
-	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
+	if _, err := c.Join(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -184,7 +180,7 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
-	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
+	if _, err := c.Join(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -198,6 +194,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	t.Helper()
 	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
 	fake.SetClock(clock)
+	fake.SetRevokeAnswerers(syncprotocol.SignInPluginID)
 	healthHost := healthtest.NewHost(t)
 	accountEndpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
 	if err != nil {
@@ -331,10 +328,6 @@ func (c *Computer) PullDeps() groups.Pulls {
 	}
 }
 
-func (c *Computer) JoinDeps() join.Deps {
-	return join.Deps{Identity: c.Account, Server: c.Sessions, Choose: nil, Wake: nil}
-}
-
 func (c *Computer) SyncDeps() assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.Cloud, c.Cloud), cloud.NewShares(c.Cloud, c.Cloud), cloud.NewRevisions(c.Cloud)
 	return assembly.Deps{
@@ -357,7 +350,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Renewals: cloud.NewRenewals(c.Cloud), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
+		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth()},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,
@@ -451,22 +444,8 @@ func (c *Computer) NewCloud(address string, refresh func(context.Context) error)
 
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
 
-func (c *Computer) ChainDeps() chaincourier.Deps {
-	return chaincourier.Deps{
-		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, Endorse: endorse.NewEndorse(c.EndorseDeps()),
-		Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()), Choose: nil,
-	}
-}
-
 func (c *Computer) EndorseDeps() endorse.Deps {
 	return c.SyncDeps().Keys.NewEndorseDeps(readshares.NewReadShares(c.ShareSources().Read))
-}
-
-func (c *Computer) LinkDeps() linkcourier.Deps {
-	return linkcourier.Deps{
-		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Server: c.Server.URL,
-		IsSameAddress: cloud.IsSameAddress, Choose: nil,
-	}
 }
 
 func (c *Computer) ShareDeps() share.Deps { return c.ShareSources().NewShareDeps() }

@@ -9,7 +9,6 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
@@ -41,7 +40,7 @@ func (a *account) rotateVaultKeys(t *testing.T) uint32 {
 
 func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	t.Helper()
-	if _, err := chaincourier.NewAdopt(a.laptop.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := a.laptop.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.laptop.Fake.RevokeDevice(revoked.Fake.Public().DeviceSignKey); err != nil {

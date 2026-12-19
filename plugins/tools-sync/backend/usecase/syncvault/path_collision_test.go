@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/unsaved"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 )
 
 func newDiskPair(t *testing.T) *pair {
@@ -21,7 +20,7 @@ func newDiskPair(t *testing.T) *pair {
 	a.Connect(t, source)
 	b := synctest.NewComputer(t, server, clock, hosttest.CreateOnDisk(t, string(target), nil))
 	b.Fake.StartRestore(words)
-	if _, err := join.NewJoin(b.JoinDeps()).Execute(t.Context()); err != nil {
+	if _, err := b.Join(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.SignIn(t.Context()); err != nil {

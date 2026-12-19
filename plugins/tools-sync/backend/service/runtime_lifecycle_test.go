@@ -23,8 +23,8 @@ func chooseSync(t *testing.T, server *countingServer) (*computer, *Backend) {
 	t.Helper()
 	d := newComputer(t)
 	_, backend := d.start(t, server)
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
-	expectSignIn(t, server, 0, "after the plans opened")
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
+	expectSignIn(t, server, 0, "after the cloud vaults were listed")
 	return d, backend
 }
 

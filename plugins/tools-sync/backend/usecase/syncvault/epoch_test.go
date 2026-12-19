@@ -6,19 +6,18 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
 
 func advanceEpoch(t *testing.T, c *synctest.Computer) {
 	t.Helper()
-	if _, err := chaincourier.NewAdopt(c.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := c.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(c.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := c.PublishChain(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the chain of the epoch published", published, err)
 	}
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(c.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {

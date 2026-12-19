@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 )
 
@@ -38,7 +37,7 @@ func (w *revokedLaptop) revoke(t *testing.T) {
 	if err := w.desktop.Fake.RevokeDevice(w.a.GetDeviceSignKey(t)); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(w.desktop.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := w.desktop.PublishChain(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke of the laptop published", published, err)
 	}
 }

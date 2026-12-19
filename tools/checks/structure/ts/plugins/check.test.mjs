@@ -556,11 +556,13 @@ test('a use case can import identity and a pure shared library, and cannot impor
   )
 })
 
-test('plugin domain packages refuse sync protocol clients and adapters accept them', () => {
+test('plugin domain packages refuse protocol clients and adapters accept them', () => {
   const shared = 'github.com/jiva-studio/numen/libs/shared'
   const clients = [
     `${shared}/syncprotocol/client`,
     `${shared}/syncprotocol/gen/numen/sync/v1/syncv1connect`,
+    `${shared}/accountprotocol/client`,
+    `${shared}/accountprotocol/gen/numen/account/v1/accountv1connect`,
   ]
   assert.deepEqual(
     refusedImports('plugins/a/backend/domain/catalog/x.go', [

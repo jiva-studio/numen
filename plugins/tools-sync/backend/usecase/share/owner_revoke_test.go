@@ -7,7 +7,6 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 )
 
 // ownerRevokeWorld is a folder the owner shares from a laptop with Bo; the owner also signed in on a phone.
@@ -109,7 +108,7 @@ func TestSyncVault_TwoComputersOfTheOwnerRotateOnceAfterTheOwnerRevokesTheirPhon
 	tablet := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords)
 	tablet.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
 	revokePhone(t, w.owner, w.phone)
-	if _, err := chaincourier.NewAdopt(tablet.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := tablet.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
