@@ -78,3 +78,36 @@ func TestReadCallErrorMapsARevokeBoundaryStaleDetail(t *testing.T) {
 		t.Errorf("ReadCallError = %v, want ErrRevokeBoundaryStale", err)
 	}
 }
+
+func newAccountDeletedFailure(t *testing.T) *connect.Error {
+	t.Helper()
+	failure := connect.NewError(connect.CodeUnauthenticated, errors.New("the account is being deleted"))
+	detail, err := connect.NewErrorDetail(&syncv1.AccountDeleted{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure.AddDetail(detail)
+	return failure
+}
+
+func TestReadErrorMapsAnAccountDeletedDetailToErrAccountDeleted(t *testing.T) {
+	err := ReadError(newAccountDeletedFailure(t))
+
+	if !errors.Is(err, ErrAccountDeleted) {
+		t.Errorf("ReadError = %v, want ErrAccountDeleted", err)
+	}
+	if errors.Is(err, ErrUnauthenticated) {
+		t.Errorf("ReadError = %v, want no ErrUnauthenticated: the refusal says why", err)
+	}
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("code = %v, want Unauthenticated", connect.CodeOf(err))
+	}
+}
+
+func TestReadErrorMapsAnUnauthenticatedWithoutADetailToErrUnauthenticated(t *testing.T) {
+	err := ReadError(connect.NewError(connect.CodeUnauthenticated, errors.New("bad signature")))
+
+	if !errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrAccountDeleted) {
+		t.Errorf("ReadError = %v, want ErrUnauthenticated only", err)
+	}
+}

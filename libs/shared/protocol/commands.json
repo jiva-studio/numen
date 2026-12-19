@@ -45,6 +45,17 @@
       ]
     },
     {
+      "id": "app:plugin.enable",
+      "arguments": [
+        {
+          "name": "plugin",
+          "title": "Plugin",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
       "id": "app:file.reveal",
       "arguments": [
         {

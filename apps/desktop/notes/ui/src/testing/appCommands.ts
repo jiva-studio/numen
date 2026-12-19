@@ -76,6 +76,7 @@ export const createEmptyWindow = (
     listItems: () => Promise.resolve([]),
     writeMessage: discard,
   },
+  plugins: { enablePlugin: () => Promise.resolve(), writeMessage: discard },
 })
 
 /** Every command of the editor in the order the palette draws them. */

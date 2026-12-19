@@ -113,7 +113,7 @@ func (u *WatchChanges) countOwnSignIn(openErr error, seen uint64) uint64 {
 
 func isTerminal(err error) bool {
 	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
-		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated)
+		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated) || errors.Is(err, session.ErrAccountDeleted)
 }
 
 func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {

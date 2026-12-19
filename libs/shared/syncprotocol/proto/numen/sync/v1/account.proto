@@ -88,6 +88,10 @@ message DeviceRevoked {
   bytes chain = 1;
 }
 
+// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in of an account the person deleted, until the
+// server erased it. The device then drops its vault links and its choice of Numen Sync, and signs in no more on its own.
+message AccountDeleted {}
+
 message DeleteAccountRequest {
   // challenge_id is the id of a challenge asked with the device key of the session as device_sign_key.
   bytes challenge_id = 1;

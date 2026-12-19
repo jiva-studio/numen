@@ -67,6 +67,7 @@ export function createWindowSettingsPart(deps: WindowSettingsDeps) {
       health: deps.health ?? {
         items: shallowRef([]),
         commands: { getIds: () => [], run: () => Promise.resolve('') },
+        isPluginEnabled: () => true,
       },
     },
   })

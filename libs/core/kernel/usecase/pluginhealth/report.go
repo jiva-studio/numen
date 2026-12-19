@@ -28,7 +28,8 @@ func NewReport(items Items, plugins pluginport.PluginManifests) *Report {
 // plugin. It returns plugin.ErrInvalidHealth for a key of the core, an item past the limits, a ninth
 // key that is a warning or that comes when every item of the plugin is an error, an action naming a
 // command other than an app: command the app declares with its arguments or one of the plugin's own,
-// and values the command does not accept. The value plugin of app:settings.open is set to the plugin.
+// and values the command does not accept, and app:plugin.enable without the plugin it enables. The value plugin of
+// app:settings.open is set to the plugin.
 func (u *Report) Execute(pluginID string, item plugin.HealthItem) error {
 	item.PluginID = pluginID
 	if plugin.IsCoreHealthKey(item.Key) {
@@ -87,6 +88,9 @@ func (u *Report) listActionIssues(pluginID string, checked *plugin.HealthAction)
 			checked.Values = map[string]string{}
 		}
 		checked.Values[plugin.OpenSettingsPlugin] = pluginID
+	}
+	if checked.Command == plugin.AppCommandEnablePlugin && checked.Values[plugin.EnablePluginPlugin] == "" {
+		return nil, fmt.Errorf("%w: the action names %q without the plugin to enable", plugin.ErrInvalidHealth, checked.Command)
 	}
 	return manifest.ListAppValueIssues(checked.Command, checked.Values), nil
 }

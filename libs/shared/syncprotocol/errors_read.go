@@ -23,13 +23,16 @@ var (
 )
 
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
-// a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved
-// (ErrRevokeBoundaryStale), a limit of the server that names a wait (RateLimitedError), a refused sign-in, a server that
-// is not there. Each keeps the Connect error, so GetRequestID and the Retry-After of the server still answer. Any other
-// failure is returned as it came.
+// a sign-in refused for an account the person deleted (ErrAccountDeleted), a sign-in or a chain refused with the chain
+// of the server (ChainStaleError), a revoke whose log heads moved (ErrRevokeBoundaryStale), a limit of the server that
+// names a wait (RateLimitedError), a refused sign-in, a server that is not there. Each keeps the Connect error, so
+// GetRequestID and the Retry-After of the server still answer. Any other failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
 		return revoked
+	}
+	if deleted, ok := readAccountDeleted(err); ok {
+		return deleted
 	}
 	if stale, ok := readStaleRefusal(err); ok {
 		return stale
@@ -212,6 +215,21 @@ func readStaleRefusal(err error) (error, bool) {
 			return refusalError{sentinel: ChainStaleError{Head: stale.GetChain()}, cause: failure}, true
 		case *syncv1.RevokeBoundaryStale:
 			return refusalError{sentinel: ErrRevokeBoundaryStale, cause: failure}, true
+		}
+	}
+	return nil, false
+}
+
+func readAccountDeleted(err error) (error, bool) {
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok || failure.Code() != connect.CodeUnauthenticated {
+		return nil, false
+	}
+	for _, detail := range failure.Details() {
+		if value, valueErr := detail.Value(); valueErr == nil {
+			if _, isDeleted := value.(*syncv1.AccountDeleted); isDeleted {
+				return refusalError{sentinel: ErrAccountDeleted, cause: failure}, true
+			}
 		}
 	}
 	return nil, false
