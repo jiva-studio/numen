@@ -324,13 +324,13 @@ describe('the notes of the vault a plugin is handed', () => {
       ...unlinked,
       relatedNotes: [{ note: { path: 'Quay.md', title: 'Quay' }, relation: 2, relatedTo: '' }],
     }
-    const held: { answer?: (graphs: { graphs: (typeof unlinked)[] }) => void } = {}
+    const pendingRequest: { answer?: (graphs: { graphs: (typeof unlinked)[] }) => void } = {}
     const listRelatedNotes = vi
       .fn()
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            held.answer = resolve
+            pendingRequest.answer = resolve
           }),
       )
       .mockImplementation(() => ({ graphs: [linked] }))
@@ -346,7 +346,7 @@ describe('the notes of the vault a plugin is handed', () => {
     const beforeChange = notes.listRelatedNotes(['Harbour.md'], 1)
     await vi.waitFor(() => expect(listRelatedNotes).toHaveBeenCalledTimes(1))
     notes.clearRelatedNotes()
-    held.answer?.({ graphs: [unlinked] })
+    pendingRequest.answer?.({ graphs: [unlinked] })
     await beforeChange
     const [afterChange] = await notes.listRelatedNotes(['Harbour.md'], 1)
 
