@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/revokeanswerers"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -19,7 +20,7 @@ func TestListRevokeAnswerersNamesTheEnabledPluginsWithThePermissionIdentityRevok
 	} {
 		setPlugin(host.Management, id, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Permissions: permissions}})
 	}
-	if got := host.Management.Registry.ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares", "md.numen.tools.sync"}) {
+	if got := revokeanswerers.New(host.Management.Registry).ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares", "md.numen.tools.sync"}) {
 		t.Fatalf("ListRevokeAnswerers() = %v, want the two plugins that keep logs, in the order of their ids", got)
 	}
 
@@ -27,7 +28,7 @@ func TestListRevokeAnswerersNamesTheEnabledPluginsWithThePermissionIdentityRevok
 		t.Fatal(err)
 	}
 
-	if got := host.Management.Registry.ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares"}) {
+	if got := revokeanswerers.New(host.Management.Registry).ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares"}) {
 		t.Errorf("ListRevokeAnswerers() = %v, want the disabled plugin left out", got)
 	}
 }
