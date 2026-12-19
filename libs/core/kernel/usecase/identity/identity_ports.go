@@ -22,7 +22,8 @@ type ChainStore interface {
 
 // UserCheck asks the person at this machine to pass the check of the system before the recovery words are shown:
 // the password or Touch ID on macOS, Windows Hello on Windows. It returns identity.ErrUserCheckFailed when the
-// check did not pass or was closed. A machine without such a check passes at once.
+// check did not pass or was closed. A machine without such a check passes at once. reason completes the sentence the
+// system starts with the name of the app: "Numen is trying to <reason>".
 type UserCheck interface {
 	CheckUser(ctx context.Context, reason string) error
 }
