@@ -49,6 +49,10 @@ func (s *Server) ListModels(ctx context.Context, token string) ([]chatmodel.Mode
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return nil, readStatus(response)
 	}
+	return readModels(response)
+}
+
+func readModels(response *http.Response) ([]chatmodel.Model, error) {
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, errors.Join(session.ErrUnreachable, err)

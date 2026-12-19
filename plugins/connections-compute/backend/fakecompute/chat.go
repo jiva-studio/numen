@@ -86,16 +86,15 @@ func (s *Server) serveModels(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bearer := r.Header.Get("Authorization")
-	switch {
-	case bearer == "":
-		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.chatModels})
-	case bearer != "Bearer "+s.token:
+	if bearer != "" && bearer != "Bearer "+s.token {
 		writeError(w, http.StatusUnauthorized, "no live session")
-	case s.accountModels != nil:
-		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.accountModels})
-	default:
-		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.chatModels})
+		return
 	}
+	models := s.chatModels
+	if bearer != "" && s.accountModels != nil {
+		models = s.accountModels
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": models})
 }
 
 func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
