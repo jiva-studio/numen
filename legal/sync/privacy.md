@@ -3,7 +3,7 @@ title: Numen Sync Privacy Policy
 updated: 19 December 2026
 ---
 
-Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
+Capitalised terms have the meaning given in the [Terms of Service](/sync/terms). The Identity and the account server are described in clause 3 of the [Privacy Policy](/privacy) of the Numen application.
 
 ## Summary
 
@@ -17,7 +17,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 2. Data we process
 
-**2.1** Identity data: the public key of the Identity, the dates when it was created and last used, and the names you give to your devices. Purpose: providing the Service. Basis: performance of the contract.
+**2.1** Identity data: the data the account server holds for the Identity, as clause 3.2 of the [Privacy Policy](/privacy) states, among them the public key of the Identity, the dates when it was created and last used, and the names you give to your devices. Purpose: providing the Service. Basis: performance of the contract.
 
 **2.2** Cloud Data in encrypted form, and the information needed to store it: the number and size of the items and the times of change. We cannot read the content, the names or the paths of your files. Purpose: providing the Service. Basis: performance of the contract.
 
@@ -47,7 +47,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 5. Network addresses
 
-**5.1** When your device connects to the Service, our hosting provider and our storage provider receive the network address of the device. The Service does not write it into its database or its logs.
+**5.1** When your device connects to the Service, our hosting provider and our storage provider receive the network address of the device. The Service does not write it into its database or its logs. The account server handles it as clause 3.3 of the [Privacy Policy](/privacy) states.
 
 ## 6. Recipients and transfers
 
@@ -59,7 +59,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.1** Cloud Data is kept while the Subscription is active and after it ends for the periods stated in clause 5 of the Terms.
 
-**7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used. The Subscription data of a Subscription that a license key opens is kept as clause 7.4 states. The record of a restriction is kept as clause 7.3.2 states.
+**7.2** The Subscription data are deleted 180 days after the Subscription ended. The Identity data are deleted with the Identity: an Identity that holds nothing paid, such as one that only reads shares, is deleted at most 12 months after its last use, as clause 3.4 of the [Privacy Policy](/privacy) states, and loses its access to the shares it reads. The Subscription data of a Subscription that a license key opens is kept as clause 7.4 states. The record of a restriction is kept as clause 7.3.2 states.
 
 **7.3** If you delete the Identity and its Cloud Data with Delete cloud data, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
 

@@ -1,11 +1,12 @@
 ---
 title: Privacy Policy
-updated: 13 December 2026
+updated: 19 December 2026
 ---
 
 ## Summary
 
-- The Numen application stores your notes on your device. It has no account and sends no telemetry to us.
+- The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service.
+- The first use of Numen Sync or Numen Compute creates an Identity on your device, which replaces an account with a name and a password. Our account server holds its public key and the list of its devices, and deletes an Identity that holds nothing paid at most 12 months after its last use.
 - This website uses no analytics, no advertising and no cookies.
 
 ## 1. Controller
@@ -16,20 +17,38 @@ updated: 13 December 2026
 
 **2.1** The application keeps your notes and settings on your device and does not send them to us.
 
-**2.2** A feature that you switch on and that connects to a service sends data to that service, as described in the documents of that service. For Numen Sync, see the [Privacy Policy of Numen Sync](/sync/privacy).
+**2.2** A feature that connects to a service sends data to that service when you use it, as described in the documents of that service. For Numen Sync, see the [Privacy Policy of Numen Sync](/sync/privacy). For Numen Compute, see the [Privacy Policy of Numen Compute](/compute/privacy).
 
-## 3. This website
+**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute.
 
-**3.1** This website uses no analytics, no advertising and no cookies.
+**2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
 
-**3.2** Bunny.net (BunnyWay d.o.o., Slovenia) acts as our processor for this website, the Numen manual and the release feeds. To serve a request, Bunny.net processes your IP address and request details such as the requested address, time and browser. Our legitimate interest is delivering these services and protecting them from abuse. Bunny.net keeps standard CDN request logs for [three days](https://bunny.net/blog/introducing-permanent-log-storage-and-cdn-log-forwarding/). IP anonymization is enabled in the logs. See the [Bunny.net privacy policy](https://bunny.net/privacy/) for details.
+## 3. The Identity and the account server
 
-**3.3** The checkout page of Numen Sync loads Paddle.js and the checkout of Paddle. Paddle collects the data you enter there, such as your email address, country and payment details, and data about your browser, as an independent controller under its own [privacy notice](https://www.paddle.com/legal/privacy). See the [Privacy Policy of Numen Sync](/sync/privacy).
+**3.1** The “Identity” is your identity in Numen services. It replaces an account with a name and a password. The application creates it on your device from twelve recovery words (the “Recovery Words”) at the first use of Numen Sync or Numen Compute, or when you buy a Subscription of Numen Sync or enter a license key. The Recovery Words stay on your device until you back them up, by saving the Recovery Kit or by entering three of the words, and the application then deletes them from the device. We never receive the Recovery Words or a private key.
 
-## 4. Your rights
+**3.2** When the Identity is first used with a service, our account server opens an account for it. The account server holds the public key of the Identity, the chain of its devices (the public key of each device, signed by the Identity), the names you give to your devices, whether the backup of clause 3.1 is made, and the dates when the Identity was created and last used. It holds no name, email address or payment card details. Purpose: signing in to Numen Sync and Numen Compute and linking your devices. Basis: performance of the contract.
 
-**4.1** You have the right to ask us whether we process personal data about you, and the right of access, rectification, erasure, restriction, objection and data portability. You may also lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia. Write to [{{seller.email}}](mailto:{{seller.email}}).
+**3.3** To limit the number of new accounts opened from one network, the account server holds a keyed form of the network address of the device in memory for a short time. It never writes the address or its keyed form into its database or its logs. Basis: our legitimate interest in protecting the services from abuse.
 
-## 5. Changes
+**3.4** An Identity that holds nothing paid and is not used is deleted, with its account, at most 12 months after its last use. We do not warn before this deletion: we hold no way to reach you. The data that Numen Sync and Numen Compute keep for the Identity are deleted with it, as their policies state. If you use the Identity again after the deletion, the account server opens a new, empty account for it. An Identity is not deleted for lack of use while it holds a Subscription.
 
-**5.1** The date at the top of this page shows when it was last changed.
+**3.5** The account server uses the hosting, the database and the providers of Numen Sync, as clause 6 of the [Privacy Policy of Numen Sync](/sync/privacy) states.
+
+## 4. This website
+
+**4.1** This website uses no analytics, no advertising and no cookies.
+
+**4.2** Bunny.net (BunnyWay d.o.o., Slovenia) acts as our processor for this website, the Numen manual and the release feeds. To serve a request, Bunny.net processes your IP address and request details such as the requested address, time and browser. Our legitimate interest is delivering these services and protecting them from abuse. Bunny.net keeps standard CDN request logs for [three days](https://bunny.net/blog/introducing-permanent-log-storage-and-cdn-log-forwarding/). IP anonymization is enabled in the logs. See the [Bunny.net privacy policy](https://bunny.net/privacy/) for details.
+
+**4.3** The checkout page of Numen Sync loads Paddle.js and the checkout of Paddle. Paddle collects the data you enter there, such as your email address, country and payment details, and data about your browser, as an independent controller under its own [privacy notice](https://www.paddle.com/legal/privacy). See the [Privacy Policy of Numen Sync](/sync/privacy).
+
+## 5. Your rights
+
+**5.1** You have the right to ask us whether we process personal data about you, and the right of access, rectification, erasure, restriction, objection and data portability. You may also lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia. Write to [{{seller.email}}](mailto:{{seller.email}}).
+
+**5.2** We hold no name or email address of an Identity, so we can act on a request about the data of an Identity only if you show that you control its key.
+
+## 6. Changes
+
+**6.1** The date at the top of this page shows when it was last changed.

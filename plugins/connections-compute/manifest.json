@@ -114,6 +114,11 @@
   ],
   "legal": [
     {
+      "id": "terms",
+      "title": "Terms",
+      "url": "https://numen.md/compute/terms"
+    },
+    {
       "id": "privacy",
       "title": "Privacy",
       "url": "https://numen.md/compute/privacy"
