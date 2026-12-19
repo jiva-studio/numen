@@ -78,3 +78,37 @@ func TestReadAccountErrorMapsARevokeBoundaryStaleDetail(t *testing.T) {
 		t.Errorf("ReadAccountError = %v, want ErrRevokeBoundaryStale", err)
 	}
 }
+
+func newUpdateRequiredFailure(t *testing.T) *connect.Error {
+	t.Helper()
+	failure := connect.NewError(connect.CodeFailedPrecondition, ErrUpdateRequired)
+	detail, err := connect.NewErrorDetail(&accountv1.UpdateRequired{ServerVersion: Version + 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure.AddDetail(detail)
+	failure.Meta().Set(HeaderRequestID, "request-7")
+	return failure
+}
+
+func TestReadChangePlanErrorKeepsTheConnectErrorOfAnUpdateRequired(t *testing.T) {
+	err := ReadChangePlanError(newUpdateRequiredFailure(t))
+
+	if !errors.Is(err, ErrUpdateRequired) || connect.CodeOf(err) != connect.CodeFailedPrecondition || GetRequestID(err) != "request-7" {
+		t.Errorf("ReadChangePlanError = %v (code %v, request id %q), want ErrUpdateRequired with the Connect error kept", err, connect.CodeOf(err), GetRequestID(err))
+	}
+	if errors.Is(err, ErrNoActiveSubscription) {
+		t.Errorf("ReadChangePlanError = %v, want no ErrNoActiveSubscription", err)
+	}
+}
+
+func TestReadResumeErrorKeepsAnUpdateRequiredApartFromNoActiveSubscription(t *testing.T) {
+	err := ReadResumeError(newUpdateRequiredFailure(t))
+
+	if !errors.Is(err, ErrUpdateRequired) || GetRequestID(err) != "request-7" {
+		t.Errorf("ReadResumeError = %v, want ErrUpdateRequired with the Connect error kept", err)
+	}
+	if errors.Is(err, ErrNoActiveSubscription) {
+		t.Errorf("ReadResumeError = %v, want no ErrNoActiveSubscription", err)
+	}
+}
