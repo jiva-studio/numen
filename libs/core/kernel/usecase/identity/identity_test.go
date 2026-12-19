@@ -61,6 +61,7 @@ type kit struct {
 	generate *identity.GenerateRecoveryWords
 	create   *identity.SeededCreate
 	delete   *identity.DeleteIdentity
+	confirm  *identity.ConfirmRecoveryWords
 
 	saveKit *identity.SaveRecoveryKit
 	saver   *fakeKitSaver
@@ -77,6 +78,7 @@ func newKit(name string) kit {
 		generate: identity.NewGenerateRecoveryWords(deps),
 		create:   identity.NewSeededCreate(deps),
 		delete:   identity.NewDeleteIdentity(deps),
+		confirm:  identity.NewConfirmRecoveryWords(deps),
 		saveKit:  identity.NewSaveRecoveryKit(deps, saver),
 		saver:    saver,
 	}
@@ -187,10 +189,13 @@ func TestCreateIdentity_KeepsOneRecordThatGetIdentityReads(t *testing.T) {
 	}
 }
 
-func TestCreateIdentity_KeepsNoWordNoEntropyNoRecoverySecret(t *testing.T) {
+func TestCreateIdentity_KeepsNoWordNoEntropyNoRecoverySecretAfterTheBackup(t *testing.T) {
 	t.Parallel()
 	k := newKit("Laptop")
 	if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.confirm.Execute(t.Context(), getAnswers(getLegalWords(), 1, 4, 12)); err != nil {
 		t.Fatal(err)
 	}
 	entropy := bytes.Repeat([]byte{0x7f}, 16)
