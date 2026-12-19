@@ -52,7 +52,7 @@ type Deps struct {
 	Errors   VaultErrors
 }
 
-// Forget forgets the account of this device after the sync server refused its sign-in because the account was deleted.
+// Forget forgets the account of this device after the sign-in server refused its sign-in because the account was deleted.
 type Forget struct {
 	deps Deps
 
