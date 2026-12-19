@@ -8,7 +8,7 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 ## Summary
 
 - The Service receives only what you ask it to process: a recording you transcribe, the sound while you dictate, the text of the pieces of your notes you index, your search queries and the chat requests of the agent. It returns the result and keeps none of them.
-- It does not receive the names or paths of your files, and does not read or store your name, your email address or your payment card details.
+- It does not receive the names or paths of your files, except in the chat requests of the Numen agent (clause 2.1), and does not read or store your name, your email address or your payment card details.
 - It keeps counters of how much each Identity used, to apply the limits.
 
 ## 1. Controller
@@ -17,7 +17,7 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 
 ## 2. Data we process
 
-**2.1** Content you send: a recording when you transcribe it, the sound while you dictate, the text of each piece of a note or a document when you index it through a connection of the Service, each search query you make through it, and each chat request of the Numen agent when it uses a model of the Service. A chat request contains the conversation with the agent, the instructions of the agent and the results of its tools, which can include text of your notes. The paths, names and identifiers of your files stay on your device, except where they appear in the text of a chat request. Purpose: providing the result you asked for. Basis: performance of the contract. The Service passes the content to the provider of clause 4 and returns the result. It does not write the content into its database or its logs.
+**2.1** Content you send: a recording when you transcribe it, the sound while you dictate, the text of each piece of a note or a document when you index it through a connection of the Service, each search query you make through it, and each chat request of the Numen agent when it uses a model of the Service. A chat request contains the conversation with the agent, the instructions of the agent and the results of its tools, which can include text of your notes. The paths, names and identifiers of your files stay on your device, except in a chat request: the tools of the agent name the notes they read or change, so a chat request can contain their paths and names. Purpose: providing the result you asked for. Basis: performance of the contract. The Service passes the content to the provider of clause 4 and returns the result. It does not write the content into its database or its logs.
 
 **2.2** Identity data: the data the account server holds for the Identity, as clause 3.2 of the [Privacy Policy](/privacy) states, used to open a session. Purpose: providing the Service. Basis: performance of the contract.
 
@@ -27,7 +27,7 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 
 ## 3. Data the Service does not read or store
 
-**3.1** Your name, your email address, your payment card details, your Recovery Words and private keys, the names and paths of your files, and, after the answer is returned, the content of clause 2.1.
+**3.1** Your name, your email address, your payment card details, your Recovery Words and private keys, the names and paths of your files (except as clause 2.1 says for chat requests), and, after the answer is returned, the content of clause 2.1.
 
 ## 4. Providers that process the content
 
