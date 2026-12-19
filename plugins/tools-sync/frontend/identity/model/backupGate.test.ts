@@ -9,11 +9,13 @@ function createDeps(answers: readonly (boolean | Error)[]) {
   const queue = [...answers]
   const views: BackupGateView[] = []
   const closed = vi.fn()
+  const answer = (): Promise<boolean> => {
+    const next = queue.length > 1 ? queue.shift() : queue[0]
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next ?? false)
+  }
   const deps: BackupGateDeps = {
-    isBackedUp: vi.fn(() => {
-      const next = queue.length > 1 ? queue.shift() : queue[0]
-      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next ?? false)
-    }),
+    getOrCreate: vi.fn(answer),
+    isBackedUp: vi.fn(answer),
     openBackup: vi.fn(),
     openIdentity: vi.fn(),
     openDialog: vi.fn((view: BackupGateView) => {
@@ -37,7 +39,7 @@ describe('the backup before Numen Sync starts', () => {
     expect(deps.openDialog).not.toHaveBeenCalled()
   })
 
-  it('asks for the backup and goes on by itself once the words are checked', async () => {
+  it('asks for the backup and goes on once the words are checked, reading the identity without creating it', async () => {
     const { deps, views, closed } = createDeps([false, false, true])
     const action = vi.fn(() => Promise.resolve())
 
@@ -49,6 +51,8 @@ describe('the backup before Numen Sync starts', () => {
     await running
 
     expect(deps.openBackup).toHaveBeenCalledExactlyOnceWith('words')
+    expect(deps.getOrCreate).toHaveBeenCalledOnce()
+    expect(deps.isBackedUp).toHaveBeenCalledTimes(2)
     expect(closed).toHaveBeenCalled()
     expect(action).toHaveBeenCalledOnce()
   })

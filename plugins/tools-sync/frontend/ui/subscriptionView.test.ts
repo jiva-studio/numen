@@ -14,6 +14,7 @@ describe('createSubscriptionView', () => {
       deleteCloudData: vi.fn(),
       exportAccountData: vi.fn(),
       getOrCreateIdentity: vi.fn(),
+      isBackedUp: vi.fn(),
     }
 
     const View = createSubscriptionView(

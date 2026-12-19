@@ -302,6 +302,27 @@ describe('the backup before "Sync this vault"', () => {
     context.dispose()
   })
 
+  it('syncs the vault the command ran for once the backup is made, when another vault is open by then', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const server = { cloud: [], state: 'notConnected' as const, isBackedUp: false }
+    const { context, dialogs, host } = await run(server)
+
+    ;(dialogs.getOpened().at(-1)?.props as { onWords: () => void }).onWords()
+    const home = { id: 'v2', name: 'Home' }
+    ;(host.vault.vaults as MockVaultsHost).setState({
+      vaults: [{ id: 'v1', name: 'Work' }, home],
+      current: home,
+    })
+    server.isBackedUp = true
+    await vi.advanceTimersByTimeAsync(2_000)
+    await flushPromises()
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"new"}')
+    expect(calls.filter((one) => one.startsWith('ConnectVault'))).toHaveLength(1)
+    vi.useRealTimers()
+    context.dispose()
+  })
+
   it('leaves the vault as it was on Cancel', async () => {
     const { context, dialogs, running } = await run({
       cloud: [],

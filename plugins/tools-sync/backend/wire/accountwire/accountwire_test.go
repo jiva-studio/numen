@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/identitysetup"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 )
 
@@ -165,4 +166,27 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 			t.Fatalf("ExportAccountData err = %v, want boom", err)
 		}
 	})
+}
+
+type countedCreator struct {
+	stubIdentity
+	creations int
+}
+
+func (c *countedCreator) GetOrCreateIdentity(context.Context) (session.Identity, error) {
+	c.creations++
+	return session.Identity{AccountFingerprint: "acct", IsBackedUp: false}, nil
+}
+
+func TestGetOrCreateIdentity_CreatesNothingForARequestThatIsReadOnly(t *testing.T) {
+	creator := &countedCreator{stubIdentity: stubIdentity{err: session.ErrNoIdentity}}
+	acc := accountwire.New(identitysetup.NewGetOrCreate(creator))
+
+	read, err := acc.GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: true})
+	if err != nil || read.IsBackedUp || creator.creations != 0 {
+		t.Fatalf("read only = %+v, %v after %d creations, want no backup and no creation", read, err, creator.creations)
+	}
+	if _, err := acc.GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: false}); err != nil || creator.creations != 1 {
+		t.Errorf("error = %v after %d creations, want one creation", err, creator.creations)
+	}
 }
