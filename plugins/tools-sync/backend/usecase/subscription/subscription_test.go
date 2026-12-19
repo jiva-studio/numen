@@ -221,10 +221,10 @@ func (h *recordingHealth) Report(_ context.Context, item health.Item) error {
 func (*recordingHealth) Clear(context.Context, string) error { return nil }
 
 func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
-	for _, phase := range []syncv1.SubscriptionPhase{
-		syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY,
+	for _, phase := range []accountv1.SubscriptionPhase{
+		accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY,
 	} {
-		remote := &askedServer{server: server{state: syncprotocol.Subscription{Phase: phase}}}
+		remote := &askedServer{server: server{state: accountprotocol.Subscription{Phase: phase}}}
 		reports := &recordingHealth{}
 
 		if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: reports}).Execute(t.Context()); err != nil {
