@@ -75,7 +75,12 @@ export function createAccountClient(api: Api): AccountClient {
         api,
         'GetOrCreateIdentity',
         {},
-        { ifNoIdentity: NOT_BACKED_UP, ifNotStarted: NOT_BACKED_UP, toError: createFailure, startsPlugin: true },
+        {
+          ifNoIdentity: NOT_BACKED_UP,
+          ifNotStarted: NOT_BACKED_UP,
+          toError: createFailure,
+          startsPlugin: true,
+        },
       )
       return answer.isBackedUp
     },

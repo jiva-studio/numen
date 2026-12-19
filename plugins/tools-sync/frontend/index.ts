@@ -191,10 +191,12 @@ const connectCloudCopy = async (
   })
 }
 
-
 type RequireBackup = (action: () => Promise<unknown>) => Promise<void>
 
-const createRequireBackup = (host: HostServices, openIdentity: (() => void) | undefined): RequireBackup =>
+const createRequireBackup = (
+  host: HostServices,
+  openIdentity: (() => void) | undefined,
+): RequireBackup =>
   createBackupGate({
     isBackedUp: () => accountClient.getOrCreateIdentity(),
     openBackup: (way) =>

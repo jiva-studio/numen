@@ -18,7 +18,9 @@ const open = (problem = '') => {
     onIdentity: vi.fn(),
     onCancel: vi.fn(),
   }
-  mounted.push(mount(BackupGateDialog, { props: { problem, ...listeners }, attachTo: document.body }))
+  mounted.push(
+    mount(BackupGateDialog, { props: { problem, ...listeners }, attachTo: document.body }),
+  )
   return listeners
 }
 
@@ -29,7 +31,8 @@ const getDialog = (): HTMLElement => {
 }
 
 const getName = (): string =>
-  document.getElementById(getDialog().getAttribute('aria-labelledby') ?? '')?.textContent.trim() ?? ''
+  document.getElementById(getDialog().getAttribute('aria-labelledby') ?? '')?.textContent.trim() ??
+  ''
 
 const getButtonNames = (): string[] =>
   Array.from(getDialog().querySelectorAll('button')).map(

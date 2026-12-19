@@ -281,7 +281,11 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
 
 describe('the backup before "Sync this vault"', () => {
   it('asks to back up the identity first and opens the check of the words on Identity and licenses', async () => {
-    const { context, dialogs, host } = await run({ cloud: [], state: 'notConnected', isBackedUp: false })
+    const { context, dialogs, host } = await run({
+      cloud: [],
+      state: 'notConnected',
+      isBackedUp: false,
+    })
 
     const question = dialogs.getOpened().at(-1)
     expect(question?.component).toBe(BackupGateDialog)
@@ -299,7 +303,11 @@ describe('the backup before "Sync this vault"', () => {
   })
 
   it('leaves the vault as it was on Cancel', async () => {
-    const { context, dialogs, running } = await run({ cloud: [], state: 'notConnected', isBackedUp: false })
+    const { context, dialogs, running } = await run({
+      cloud: [],
+      state: 'notConnected',
+      isBackedUp: false,
+    })
 
     ;(dialogs.getOpened().at(-1)?.props as { onCancel: () => void }).onCancel()
     await running

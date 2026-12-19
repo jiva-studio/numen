@@ -77,7 +77,10 @@ const askForBackup = (
     }
   })
 
-const waitForBackup = async (deps: BackupGateDeps, action: () => Promise<unknown>): Promise<void> => {
+const waitForBackup = async (
+  deps: BackupGateDeps,
+  action: () => Promise<unknown>,
+): Promise<void> => {
   for (let waited = 0; waited < BACKUP_WAIT_MS; waited += BACKUP_POLL_MS) {
     await deps.wait(BACKUP_POLL_MS)
     if (await deps.isBackedUp().catch(() => false)) {
