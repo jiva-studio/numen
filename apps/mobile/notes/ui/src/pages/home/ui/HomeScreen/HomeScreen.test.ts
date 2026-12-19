@@ -600,7 +600,11 @@ function createAgentOfTheCore(
       },
     },
   })
-  return { tasks, undos, agent: createAgentApi(createAgentClients(transport)) }
+  return {
+    tasks,
+    undos,
+    agent: createAgentApi(createAgentClients(transport), () => Promise.resolve(undefined)),
+  }
 }
 
 const writeOf = (toolCallId: string, path: string) =>
