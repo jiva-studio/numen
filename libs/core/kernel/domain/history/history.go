@@ -12,6 +12,9 @@ import (
 // ErrContentNotKept is the content of a version that was never kept, was dropped, or does not match its hash.
 var ErrContentNotKept = errors.New("the content of this version is not kept")
 
+// ErrNoRun is an undo that names no run. The writes of the person carry no run, so an empty run would undo them.
+var ErrNoRun = errors.New("no run is named")
+
 // Kind is what a write did to a file.
 type Kind string
 

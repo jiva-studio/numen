@@ -75,6 +75,9 @@ func NewUndoRun(deps UndoRunDeps) *UndoRun {
 // it. Moves back go through the move a person makes, so the links that followed the file follow it back. The writes
 // of the undo are the person's.
 func (u *UndoRun) Execute(ctx context.Context, v domain.Vault, run string) (historydomain.UndoResult, error) {
+	if run == "" {
+		return historydomain.UndoResult{}, historydomain.ErrNoRun
+	}
 	entries, err := u.entries.ListRunEntries(ctx, v.ID, run)
 	if err != nil {
 		return historydomain.UndoResult{}, fmt.Errorf("undo run %s: %w", run, err)
@@ -133,6 +136,9 @@ func (u *UndoRun) restoreContent(ctx context.Context, v domain.Vault, entry hist
 }
 
 func isAsTheRunLeft(ctx context.Context, reader vaultport.VaultReader, entry historydomain.Entry) (bool, error) {
+	if entry.HashAfter == "" && isFolder(ctx, reader, entry.Path) {
+		return true, nil
+	}
 	file, err := reader.Open(ctx, entry.Path)
 	if errors.Is(err, edit.ErrNotExist) || errors.Is(err, edit.ErrNotANote) {
 		return false, nil
@@ -146,6 +152,11 @@ func isAsTheRunLeft(ctx context.Context, reader vaultport.VaultReader, entry his
 		return false, err
 	}
 	return entry.HashAfter == "" || hash == entry.HashAfter, nil
+}
+
+func isFolder(ctx context.Context, reader vaultport.VaultReader, path string) bool {
+	_, err := reader.List(ctx, path)
+	return err == nil
 }
 
 func isConflict(err error) bool {
