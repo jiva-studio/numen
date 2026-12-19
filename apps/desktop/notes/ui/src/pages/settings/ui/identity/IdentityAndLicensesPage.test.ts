@@ -10,7 +10,7 @@ import { nextTick, ref, type Ref } from 'vue'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { QrScanner } from '@numen/ui'
-import type { IdentityInfo } from '@/entities/identity'
+import type { IdentityInfo, WordAnswer } from '@/entities/identity'
 import type { LicenseInfo } from '@/entities/license'
 import {
   createInertDevices,
@@ -129,11 +129,18 @@ const createPage = async (
     }),
   }
   const kitCalls = {
-    saveKit: vi.fn((_proof: KitProof) => Promise.resolve(kitAnswers.saveKit ?? asValue(true))),
+    saveKit: vi.fn((_proof?: KitProof) => Promise.resolve(kitAnswers.saveKit ?? asValue(true))),
     restoreFromKit: vi.fn((_sheets: Sheets) => {
       const answer = kitAnswers.restoreFromKit ?? asValue(IDENTITY)
       if (answer.ok) identity.value = answer.value
       return Promise.resolve(answer)
+    }),
+  }
+  const backupCalls = {
+    getWords: vi.fn(() => Promise.resolve(asValue<readonly string[]>(RECOVERY_WORDS))),
+    confirmWords: vi.fn((_answers: readonly WordAnswer[]) => {
+      if (identity.value !== undefined) identity.value = { ...identity.value, isBackedUp: true }
+      return Promise.resolve(asValue<void>(undefined))
     }),
   }
   const installation = createInstallation({
@@ -155,6 +162,8 @@ const createPage = async (
         restore: (proof: KitProof) =>
           'words' in proof ? calls.restore(proof.words) : kitCalls.restoreFromKit(proof.sheets),
         saveKit: kitCalls.saveKit,
+        getWords: backupCalls.getWords,
+        confirmWords: backupCalls.confirmWords,
       },
       devices: createInertDevices(),
       keyFile: createInertKeyFile(),
@@ -167,7 +176,7 @@ const createPage = async (
   mounted.push(tab)
   await tab.get('button[aria-label="Identity and licenses"]').trigger('click')
   await flushPromises()
-  return { tab, identity, ...calls, ...kitCalls }
+  return { tab, identity, ...calls, ...kitCalls, ...backupCalls }
 }
 
 type Page = Awaited<ReturnType<typeof createPage>>['tab']
@@ -330,7 +339,8 @@ describe('the page "Identity and licenses"', () => {
     await press(tab, 'Create identity')
     expect(generateWords).toHaveBeenCalledOnce()
     expect(getShownWords(tab)).toStrictEqual(RECOVERY_WORDS)
-    expect(getDialog(tab).text()).toContain('Write the 12 words down in order. We show them once.')
+    expect(getDialog(tab).text()).toContain('Write the 12 words down in order.')
+    expect(getDialog(tab).text()).not.toContain('We show them once.')
     expect(getDialog(tab).text()).toContain('Neither Numen nor support can recover these words')
     expect(getConfirmInputs(tab)).toHaveLength(0)
     expect(findButton(tab, 'Cancel')).toBeDefined()
@@ -891,5 +901,130 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     await submitRestore(tab)
     expect(getTypedNote(tab).text()).toBe('The sheets belong to another identity.')
     expect(identity.value).toBeUndefined()
+  })
+})
+
+const UNSAVED: IdentityInfo = { ...IDENTITY, isBackedUp: false }
+
+const REMINDER = 'Back up your identity'
+
+const findAlertButton = (text: string) =>
+  Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')).find(
+    (one) => one.textContent?.trim() === text,
+  )
+
+describe('the backup of the identity on the page "Identity and licenses"', () => {
+  it('reminds to back up an identity whose words this device keeps, with the two ways and the manual', async () => {
+    const { tab } = await createPage(UNSAVED)
+    expect(tab.text()).toContain(REMINDER)
+    expect(tab.text()).toContain(
+      'Your identity is kept only on this device. Save the recovery kit or check the recovery words, so you can bring it back if you lose this device.',
+    )
+    expect(findButton(tab, 'Download recovery kit')).toBeDefined()
+    expect(findButton(tab, 'Check the words')).toBeDefined()
+    expect(tab.get('a[href="https://docs.numen.md/identity/#back-up-your-identity"]').text()).toBe(
+      'About the backup',
+    )
+    expect(hasDialog(tab)).toBe(false)
+  })
+
+  it('shows no reminder for an identity that is backed up', async () => {
+    const { tab } = await createPage(IDENTITY)
+    expect(tab.text()).not.toContain(REMINDER)
+  })
+
+  it('shows the kept words, checks three of them and makes the backup', async () => {
+    const { tab, getWords, confirmWords } = await createPage(UNSAVED)
+    await press(tab, 'Check the words')
+    expect(getWords).toHaveBeenCalledOnce()
+    expect(getShownWords(tab)).toStrictEqual(RECOVERY_WORDS)
+    expect(getDialog(tab).text()).toContain('Write the 12 words down in order.')
+    expect(getDialog(tab).text()).not.toContain('We show them once.')
+    expect(
+      getDialog(tab)
+        .find('a[href="https://docs.numen.md/identity/#back-up-your-identity"]')
+        .exists(),
+    ).toBe(true)
+    await press(tab, 'I wrote the words down')
+    const positions = getConfirmInputs(tab).map(getPosition)
+    await fillConfirmations(tab)
+    await press(tab, 'Continue')
+    expect(confirmWords).toHaveBeenCalledExactlyOnceWith(
+      positions.map((position) => ({ position, word: RECOVERY_WORDS[position - 1] })),
+    )
+    expect(hasDialog(tab)).toBe(false)
+    expect(tab.text()).not.toContain(REMINDER)
+    expect(readToasts()).toStrictEqual(['Recovery words checked'])
+  })
+
+  it('keeps the check open and makes no backup when a word is wrong', async () => {
+    const { tab, confirmWords } = await createPage(UNSAVED)
+    await press(tab, 'Check the words')
+    await press(tab, 'I wrote the words down')
+    await fillConfirmations(tab, { word: 'zoo' })
+    await press(tab, 'Continue')
+    expect(confirmWords).not.toHaveBeenCalled()
+    expect(getDialog(tab).text()).toContain('Some words are not valid.')
+    expect(tab.text()).toContain(REMINDER)
+  })
+
+  it('saves the kit of the kept words without asking for them, then asks for the check', async () => {
+    const { tab, saveKit, getWords, confirmWords } = await createPage(UNSAVED)
+    await press(tab, 'Download recovery kit')
+    expect(saveKit).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(readToasts()).toStrictEqual(['Recovery kit saved'])
+    expect(getWords).toHaveBeenCalledOnce()
+    expect(getShownWords(tab)).toStrictEqual(RECOVERY_WORDS)
+    expect(confirmWords).not.toHaveBeenCalled()
+    expect(tab.text()).toContain(REMINDER)
+  })
+
+  it('asks for no check when the person closes the save dialog', async () => {
+    const { tab, getWords } = await createPage(UNSAVED, undefined, { saveKit: asValue(false) })
+    await press(tab, 'Download recovery kit')
+    expect(getWords).not.toHaveBeenCalled()
+    expect(hasDialog(tab)).toBe(false)
+    expect(tab.text()).toContain(REMINDER)
+  })
+
+  it('makes the backup of a new identity with the three words the person checked', async () => {
+    const { tab, confirmWords } = await createPage()
+    await startSetup(tab)
+    const positions = getConfirmInputs(tab).map(getPosition)
+    await fillConfirmations(tab)
+    await press(tab, 'Continue')
+    expect(confirmWords).toHaveBeenCalledExactlyOnceWith(
+      positions.map((position) => ({ position, word: RECOVERY_WORDS[position - 1] })),
+    )
+  })
+
+  it('asks before a restore replaces an identity that is not backed up', async () => {
+    const { tab, delete: remove } = await createPage(UNSAVED)
+    await pressRestore(tab, 'Type the 12 words')
+    await nextTick()
+    const dialog = document.body.querySelector('[role="alertdialog"]')
+    expect(dialog?.textContent).toContain('Replace the identity of this device?')
+    expect(dialog?.textContent).toContain(
+      'This device has an identity that is not backed up. Its free use of Numen Compute goes with it.',
+    )
+    findAlertButton('Replace')?.click()
+    await flushPromises()
+    expect(getDialog(tab).text()).toContain('Enter your 12 recovery words.')
+    expect(remove).not.toHaveBeenCalled()
+  })
+
+  it('keeps the identity and opens no restore when the person cancels the replace', async () => {
+    const { tab } = await createPage(UNSAVED)
+    await pressRestore(tab, 'Type the 12 words')
+    findAlertButton('Cancel')?.click()
+    await flushPromises()
+    expect(hasDialog(tab)).toBe(false)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
+  })
+
+  it('offers no restore and no other identity over an identity that is backed up', async () => {
+    const { tab } = await createPage(IDENTITY)
+    expect(findButton(tab, 'Restore')).toBeUndefined()
+    expect(findButton(tab, 'Use existing')).toBeUndefined()
   })
 })

@@ -52,6 +52,8 @@ const createClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => 
   cancelLink: () => Promise.resolve(asStarted()),
   listDevices: () => Promise.resolve(asValue([])),
   revokeDevice: () => Promise.resolve(asStarted()),
+  getWords: () => Promise.resolve(asRefusal('noKeptWords')),
+  confirmWords: () => Promise.resolve(asStarted()),
   ...overrides,
 })
 
@@ -197,8 +199,7 @@ describe('the identity store', () => {
 
   it('drops a read started before a creation and answered after it', async () => {
     let answer = undefined as
-      | ((found: Result<IdentityInfo | undefined, IdentityFailure>) => void)
-      | undefined
+      ((found: Result<IdentityInfo | undefined, IdentityFailure>) => void) | undefined
     const { store } = createStore(
       createClient({ get: () => new Promise((resolve) => (answer = resolve)) }),
     )
@@ -211,8 +212,7 @@ describe('the identity store', () => {
 
   it('drops a read started before a deletion and answered after it', async () => {
     let answer = undefined as
-      | ((found: Result<IdentityInfo | undefined, IdentityFailure>) => void)
-      | undefined
+      ((found: Result<IdentityInfo | undefined, IdentityFailure>) => void) | undefined
     const { store } = createStore(
       createClient({ get: () => new Promise((resolve) => (answer = resolve)) }),
     )
@@ -260,7 +260,7 @@ describe('the identity store restoring from words', () => {
     const answer = await settle(store.restore({ words: WORDS }))
 
     expect(answer).toStrictEqual({ ok: true, value: createSampleIdentity() })
-    expect(startRestore).toHaveBeenCalledExactlyOnceWith(WORDS, true)
+    expect(startRestore).toHaveBeenCalledExactlyOnceWith(WORDS, true, true)
     expect(create).not.toHaveBeenCalled()
     expect(reads).toBe(3)
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
@@ -288,9 +288,7 @@ describe('the identity store restoring from words', () => {
   it('ends the wait with the words for an outdated chain at once', async () => {
     vi.useFakeTimers()
     const get = vi.fn(() =>
-      Promise.resolve(
-        asFailure({ error: 'chainOutdated', message: 'the server holds no chain' }),
-      ),
+      Promise.resolve(asFailure({ error: 'chainOutdated', message: 'the server holds no chain' })),
     )
     const { store } = createStore(createClient({ get }))
 
@@ -440,7 +438,7 @@ describe('the identity store and the recovery kit', () => {
   it('saves the kit for the words and holds no kit and no change of identity', async () => {
     const saveKit = vi.fn(() => Promise.resolve(asValue(true)))
     const { store } = createStore(createClient({ saveKit }))
-    const answer = await store.saveKit({ words: WORDS })
+    const answer = await store.backup.saveKit({ words: WORDS })
     expect(answer).toStrictEqual({ ok: true, value: true })
     expect(saveKit).toHaveBeenCalledExactlyOnceWith({ words: WORDS })
     expect(store.identity.value).toBeUndefined()
@@ -450,7 +448,7 @@ describe('the identity store and the recovery kit', () => {
   it('saves the kit for two sheets of an earlier kit and passes on a closed dialog', async () => {
     const saveKit = vi.fn(() => Promise.resolve(asValue(false)))
     const { store } = createStore(createClient({ saveKit }))
-    expect(await store.saveKit({ sheets: SHEETS })).toStrictEqual({ ok: true, value: false })
+    expect(await store.backup.saveKit({ sheets: SHEETS })).toStrictEqual({ ok: true, value: false })
     expect(saveKit).toHaveBeenCalledExactlyOnceWith({ sheets: SHEETS })
   })
 
@@ -460,7 +458,7 @@ describe('the identity store and the recovery kit', () => {
         saveKit: () => Promise.resolve(asFailure({ error: 'otherAccount', message: '' })),
       }),
     )
-    expect(await store.saveKit({ words: WORDS })).toStrictEqual({
+    expect(await store.backup.saveKit({ words: WORDS })).toStrictEqual({
       ok: false,
       error: 'The words belong to another identity.',
     })
@@ -472,7 +470,7 @@ describe('the identity store and the recovery kit', () => {
         saveKit: () => Promise.resolve(asFailure({ error: 'otherAccount', message: '' })),
       }),
     )
-    expect(await store.saveKit({ sheets: SHEETS })).toStrictEqual({
+    expect(await store.backup.saveKit({ sheets: SHEETS })).toStrictEqual({
       ok: false,
       error: 'The sheets belong to another identity.',
     })
@@ -484,7 +482,7 @@ describe('the identity store and the recovery kit', () => {
         saveKit: () => Promise.resolve(asFailure({ error: 'invalidWords', message: '' })),
       }),
     )
-    expect(await store.saveKit({ words: WORDS })).toStrictEqual({
+    expect(await store.backup.saveKit({ words: WORDS })).toStrictEqual({
       ok: false,
       error: 'Some words are not valid.',
     })
@@ -522,7 +520,7 @@ describe('the identity store and the recovery kit', () => {
         startRestoreFromKit: () => Promise.reject(new Error('offline')),
       }),
     )
-    expect((await store.saveKit({ words: WORDS })).ok).toBe(false)
+    expect((await store.backup.saveKit({ words: WORDS })).ok).toBe(false)
     expect((await store.restore({ sheets: SHEETS })).ok).toBe(false)
     expect(store.identity.value).toBeUndefined()
   })
@@ -543,7 +541,7 @@ describe('the identity store and the recovery kit', () => {
     const pending = store.restore({ sheets: SHEETS })
     await vi.advanceTimersByTimeAsync(2000)
     expect(await pending).toStrictEqual({ ok: true, value: createSampleIdentity() })
-    expect(startRestoreFromKit).toHaveBeenCalledExactlyOnceWith(SHEETS, true)
+    expect(startRestoreFromKit).toHaveBeenCalledExactlyOnceWith(SHEETS, true, true)
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
     vi.useRealTimers()
   })
@@ -631,5 +629,55 @@ describe('the devices and the link of the identity store', () => {
       ok: false,
       error: 'This text is not the link of a QR code.',
     })
+  })
+})
+
+describe('the backup of the identity in the store', () => {
+  it('reads the kept words of the core', async () => {
+    const { store } = createStore(createClient({ getWords: () => Promise.resolve(asValue(WORDS)) }))
+    expect(await store.backup.getWords()).toStrictEqual({ ok: true, value: WORDS })
+  })
+
+  it('reads the identity again once the core made the backup', async () => {
+    const confirmWords = vi.fn(() => Promise.resolve(asStarted()))
+    const { store } = createStore(
+      createClient({
+        confirmWords,
+        get: () => Promise.resolve(asValue(createSampleIdentity({ isBackedUp: true }))),
+      }),
+    )
+    const answers = [
+      { position: 2, word: 'winner' },
+      { position: 5, word: 'wave' },
+      { position: 12, word: 'yellow' },
+    ]
+
+    expect(await store.backup.confirmWords(answers)).toStrictEqual({ ok: true, value: undefined })
+    expect(confirmWords).toHaveBeenCalledExactlyOnceWith(answers)
+    expect(store.identity.value?.isBackedUp).toBe(true)
+  })
+
+  it('says that words are not valid when a checked word is wrong', async () => {
+    const { store } = createStore(
+      createClient({ confirmWords: () => Promise.resolve(asRefusal('invalidWords')) }),
+    )
+    expect(await store.backup.confirmWords([{ position: 1, word: 'zoo' }])).toStrictEqual({
+      ok: false,
+      error: 'Some words are not valid.',
+    })
+  })
+
+  it('saves a kit without a proof for the words the core keeps', async () => {
+    const saveKit = vi.fn(() => Promise.resolve(asValue(true)))
+    const { store } = createStore(createClient({ saveKit }))
+    expect(await store.backup.saveKit()).toStrictEqual({ ok: true, value: true })
+    expect(saveKit).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
+
+  it('shows no text when the person cancels the check of the system', async () => {
+    const { store } = createStore(
+      createClient({ getWords: () => Promise.resolve(asRefusal('checkFailed')) }),
+    )
+    expect(await store.backup.getWords()).toStrictEqual({ ok: false, error: '' })
   })
 })
