@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {
@@ -53,14 +52,7 @@ func openAccount(res *Resources) *identity.Account {
 
 func openAccountLink(res *Resources, account *identity.Account, registry *plugin.Registry) *devicelink.AccountLink {
 	deps := devicelink.NewDeps(identity.NewAccountIdentity(account), getDeviceName(res), GetClock(res), vaultwiring.GetEntropy(), res.links)
-	return devicelink.NewAccountLink(deps.WithRevokeAnswerers(revokeAnswerers{registry: registry}))
-}
-
-// revokeAnswerers lists the enabled plugins with the permission identity:revoke, which a pending revoke waits for.
-type revokeAnswerers struct{ registry *plugin.Registry }
-
-func (a revokeAnswerers) ListRevokeAnswerers() []string {
-	return a.registry.ListEnabledWithPermission(manifest.PermissionIdentityRevoke)
+	return devicelink.NewAccountLink(deps.WithRevokeAnswerers(registry))
 }
 
 func openWindowIdentityUseCases(install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {

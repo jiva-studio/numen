@@ -148,7 +148,7 @@ func newRevokeSetup(t *testing.T) *revokeSetup {
 	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink, manifest.PermissionIdentityRevoke}
 	endpoint := &Endpoint{callers: fake.asCallers()}
 	chain := devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), deviceNames{}, clock, testsupport.GetMachineEntropy(), links))
-	calls := AccountCalls{Chain: chain, Revoke: chain}
+	calls := AccountCalls{Link: chain, Chain: chain}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: calls}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)

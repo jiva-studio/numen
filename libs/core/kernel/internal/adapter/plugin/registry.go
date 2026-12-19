@@ -161,9 +161,13 @@ func (r *Registry) IsEnabled(pluginID string) bool {
 	return ok
 }
 
-// ListEnabledWithPermission returns the ids of the enabled plugins whose manifest declares the permission, in the order of their ids.
-// In safe mode it returns none.
-func (r *Registry) ListEnabledWithPermission(permission string) []string {
+// ListRevokeAnswerers returns the ids of the enabled plugins with the permission identity:revoke, in the order of their ids: a
+// pending revoke waits for their answers. In safe mode it returns none.
+func (r *Registry) ListRevokeAnswerers() []string {
+	return r.listEnabledWithPermission(manifest.PermissionIdentityRevoke)
+}
+
+func (r *Registry) listEnabledWithPermission(permission string) []string {
 	v, release := r.set.getView()
 	defer release()
 	var ids []string

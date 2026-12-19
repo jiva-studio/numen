@@ -10,13 +10,13 @@ import (
 
 // AdoptChain takes a chain the server holds.
 type AdoptChain struct {
-	links  linkHold
-	record IdentityRecord
+	revokes revokeHold
+	record  IdentityRecord
 }
 
 // NewAdoptChain returns the use case that adopts a chain.
 func NewAdoptChain(d Deps) *AdoptChain {
-	return &AdoptChain{links: d.links, record: d.record}
+	return &AdoptChain{revokes: d.revokes, record: d.record}
 }
 
 // Execute takes the chain when it is the chain of this device or a longer one that extends it (identitylib.ErrNotExtension otherwise).
@@ -24,11 +24,11 @@ func NewAdoptChain(d Deps) *AdoptChain {
 // and the device is revoked. Taking the same chain again changes nothing. Every call ends the wait for a longer chain that
 // PutChainStale started, whether the chain is taken or not.
 func (u *AdoptChain) Execute(ctx context.Context, chainBytes []byte) error {
-	store, release := u.links.hold()
+	store, release := u.revokes.hold()
 	defer release()
 	if store.staleLength > 0 {
 		store.staleLength = 0
-		store.bumpLocked()
+		store.notifyLocked()
 	}
 	chain, err := identitylib.ParseChain(chainBytes)
 	if err != nil {

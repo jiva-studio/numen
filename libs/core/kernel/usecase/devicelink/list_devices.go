@@ -9,13 +9,13 @@ import (
 )
 
 type ListDevices struct {
-	record IdentityRecord
-	links  linkHold
+	record  IdentityRecord
+	revokes revokeHold
 }
 
 // NewListDevices returns the use case that lists the devices of the account.
 func NewListDevices(d Deps) *ListDevices {
-	return &ListDevices{record: d.record, links: d.links}
+	return &ListDevices{record: d.record, revokes: d.revokes}
 }
 
 // Execute returns the active devices of the chain of this device in the order they were added; the revoked ones are left out. A device
@@ -28,7 +28,7 @@ func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, err
 	}
 	active := state.Chain.GetRoster().ListActive()
 	listed := listDevices(active, state.Record.Device.SignerKey())
-	store, release := u.links.hold()
+	store, release := u.revokes.hold()
 	defer release()
 	for at, device := range active {
 		if pending := store.revoke; pending != nil && bytes.Equal(device.Public.Sign, pending.device) {

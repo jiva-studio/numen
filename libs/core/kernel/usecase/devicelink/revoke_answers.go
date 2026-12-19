@@ -51,28 +51,12 @@ func mergeBoundaries(answers map[string]revokeAnswer) []identitylib.LogPosition 
 	return merged
 }
 
-func (p *pendingRevoke) getProgress() identitydomain.RevokeProgress {
-	switch {
-	case p.isHeld:
-		return identitydomain.RevokeHeld
-	case p.isSignedOut:
-		return identitydomain.RevokeSignedOut
-	}
-	return 0
-}
-
 func (p *pendingRevoke) getRemoval() identitydomain.DeviceRemoval {
 	switch {
-	case p.isHeld:
+	case p.progress == identitydomain.RevokeHeld:
 		return identitydomain.RemovalHeld
-	case p.isSignedOut:
+	case p.progress == identitydomain.RevokeSignedOut:
 		return identitydomain.RemovalSignedOut
 	}
 	return identitydomain.RemovalPending
-}
-
-func (s *linkStore) failRevokeLocked(reason string) {
-	s.failures[string(s.revoke.device)] = reason
-	s.revoke = nil
-	s.bumpLocked()
 }

@@ -11,13 +11,13 @@ import (
 
 // PutRevokeBoundaries keeps the answer of a plugin to the pending revoke and signs the revoke again with the boundaries of every answer.
 type PutRevokeBoundaries struct {
-	links      linkHold
+	revokes    revokeHold
 	revocation revocation
 }
 
 // NewPutRevokeBoundaries returns the use case that takes the answer of a plugin to the pending revoke.
 func NewPutRevokeBoundaries(d Deps) *PutRevokeBoundaries {
-	return &PutRevokeBoundaries{links: d.links, revocation: d.getRevocation()}
+	return &PutRevokeBoundaries{revokes: d.revokes, revocation: d.getRevocation()}
 }
 
 // Execute keeps the answer of the plugin pluginID to the pending revoke of the device, in place of an earlier answer of the same
@@ -27,7 +27,7 @@ func NewPutRevokeBoundaries(d Deps) *PutRevokeBoundaries {
 func (u *PutRevokeBoundaries) Execute(
 	ctx context.Context, pluginID string, device []byte, boundaries []identitylib.LogPosition, isDeclined bool,
 ) ([]byte, error) {
-	store, release := u.links.hold()
+	store, release := u.revokes.hold()
 	defer release()
 	pending := store.revoke
 	if pending == nil || !bytes.Equal(pending.device, device) {
@@ -49,7 +49,9 @@ func (u *PutRevokeBoundaries) Execute(
 		return nil, err
 	}
 	pending.chain, pending.answers = chain, answers
-	pending.isHeld = pending.isHeld && isDeclined
-	store.bumpLocked()
+	if !isDeclined {
+		pending.endHold()
+	}
+	store.notifyLocked()
 	return chain.Bytes(), nil
 }
