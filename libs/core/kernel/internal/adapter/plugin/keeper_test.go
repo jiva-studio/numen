@@ -37,6 +37,7 @@ type keptLauncher struct {
 	launched chan struct{}
 	launches atomic.Int32
 	mode     atomic.Int32
+	held     chan struct{}
 }
 
 func newKeptLauncher(t *testing.T, port int) *keptLauncher {
@@ -55,6 +56,9 @@ func (l *keptLauncher) launch(ctx context.Context, _ catalogmanifest.DiscoveredP
 	select {
 	case l.launched <- struct{}{}:
 	default:
+	}
+	if l.held != nil {
+		<-l.held
 	}
 	cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
 	if err := cmd.Start(); err != nil {
@@ -84,6 +88,16 @@ func (l *keptLauncher) launch(ctx context.Context, _ catalogmanifest.DiscoveredP
 		return cmd.Process, silent, nil
 	}
 	return cmd.Process, io.NopCloser(strings.NewReader(fmt.Sprintf("NUMEN_READY port=%d\n", l.port))), nil
+}
+
+// holdLaunches makes every launch wait until the returned function is called.
+func (l *keptLauncher) holdLaunches(t *testing.T) func() {
+	t.Helper()
+	l.held = make(chan struct{})
+	var once sync.Once
+	release := func() { once.Do(func() { close(l.held) }) }
+	t.Cleanup(release)
+	return release
 }
 
 func (l *keptLauncher) killLast() {
@@ -364,6 +378,30 @@ func TestAShutDownStopsAPersistentPluginAndStartsNoneAgain(t *testing.T) {
 	if host.isRunning(keptPlugin) || host.launcher.launches.Load() != 1 {
 		t.Errorf("running = %v, launches = %d, want stopped after one start", host.isRunning(keptPlugin), host.launcher.launches.Load())
 	}
+}
+
+func TestAShutDownReturnsOnlyOnceAStartOfTheKeeperUnderWayHasEnded(t *testing.T) {
+	host := newKeptHost(t)
+	releaseLaunch := host.launcher.holdLaunches(t)
+	host.Management.Keeper.KeepAll(t.Context())
+	<-host.launcher.launched
+	tornDown := make(chan error, 1)
+
+	go func() { tornDown <- host.Management.Teardown.TeardownAll(t.Context(), releaseGrace) }()
+
+	select {
+	case <-tornDown:
+		t.Fatal("TeardownAll returned while a start of the keeper was under way")
+	case <-time.After(quietPeriod):
+	}
+	releaseLaunch()
+	if err := <-tornDown; err != nil {
+		t.Fatal(err)
+	}
+	if sup := supervisorOf(host.Management, keptPlugin); sup == nil || sup.GetState() != lifecycle.StateDormant {
+		t.Errorf("the plugin is not dormant once TeardownAll returned")
+	}
+	host.checkNoLaunchPast(t, 1)
 }
 
 func TestAPersistentPluginOfAnotherVersionIsStartedAgainWhenTheKeeperKeepsItAgain(t *testing.T) {
