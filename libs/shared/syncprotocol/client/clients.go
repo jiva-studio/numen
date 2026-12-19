@@ -1,3 +1,6 @@
+// Package client is the Go client of the sync server: the catalog, revision, blob, restore, share and watch services,
+// the challenge that deletes a vault and the transfer of a blob over a presigned URL. The sign-in and the account
+// services are in accountprotocol/client. It reaches the network, so a use case does not import it.
 package client
 
 import (

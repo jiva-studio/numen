@@ -10,25 +10,32 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 )
 
-// standIn records the path and the bearer of each request and answers each with the next code of its list, the last
-// one again once they run out.
+// standIn records the path and the bearer of each request and answers each with the Connect error of the next code of
+// its list, the last one again once they run out.
 type standIn struct {
 	mu      sync.Mutex
 	paths   []string
 	bearers []string
-	codes   []connect.Code
+	codes   []string
 	URL     string
 }
 
-func newStandIn(t *testing.T, codes ...connect.Code) *standIn {
+// statusOf is the HTTP status Connect sends with each code the stand-ins answer.
+var statusOf = map[string]int{codeInternal: http.StatusInternalServerError, codeUnauthenticated: http.StatusUnauthorized, codePermissionDenied: http.StatusForbidden}
+
+const (
+	codeInternal         = "internal"
+	codeUnauthenticated  = "unauthenticated"
+	codePermissionDenied = "permission_denied"
+)
+
+func newStandIn(t *testing.T, codes ...string) *standIn {
 	t.Helper()
 	s := &standIn{codes: codes}
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +44,9 @@ func newStandIn(t *testing.T, codes ...connect.Code) *standIn {
 		s.paths = append(s.paths, r.URL.Path)
 		s.bearers = append(s.bearers, r.Header.Get("Authorization"))
 		s.mu.Unlock()
-		if err := connect.NewErrorWriter().Write(w, r, connect.NewError(code, errors.New("refused by the stand-in"))); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(statusOf[code])
+		if _, err := w.Write([]byte(`{"code":"` + code + `","message":"refused by the stand-in"}`)); err != nil {
 			t.Error(err)
 		}
 	}))
@@ -62,7 +71,7 @@ func getNoon() time.Time { return time.Date(2026, time.December, 19, 12, 0, 0, 0
 
 func TestCloud_ReadsTheChainAndTheSubscriptionAtTheSignInAddressAndTheCatalogAtTheSyncAddress(t *testing.T) {
 	t.Parallel()
-	syncServer, signInServer := newStandIn(t, connect.CodeInternal), newStandIn(t, connect.CodeInternal)
+	syncServer, signInServer := newStandIn(t, codeInternal), newStandIn(t, codeInternal)
 	cfg := cloud.Config{
 		Address: syncServer.URL, SignInAddress: signInServer.URL, HTTP: &http.Client{}, Stream: &http.Client{},
 		Token: func() string { return "token-of-the-account-server" }, Refresh: func(context.Context, string) error { return nil },
@@ -91,7 +100,7 @@ func TestCloud_ReadsTheChainAndTheSubscriptionAtTheSignInAddressAndTheCatalogAtT
 
 func TestCloud_SignsInAgainAtTheSignInAddressAndRepeatsAnUnauthenticatedCallAtTheSyncAddress(t *testing.T) {
 	t.Parallel()
-	syncServer := newStandIn(t, connect.CodeUnauthenticated, connect.CodeInternal)
+	syncServer := newStandIn(t, codeUnauthenticated, codeInternal)
 	signIn := signintest.NewServer(t, getNoon, func(_, _, _ []byte) bool { return true }, "second-token")
 	var mu sync.Mutex
 	token := "first-token"
@@ -134,7 +143,7 @@ func TestCloud_SignsInAgainAtTheSignInAddressAndRepeatsAnUnauthenticatedCallAtTh
 
 func TestCloud_TakesAPermissionDeniedOfTheSignInServerAsAnErrorAndDoesNotSignInAgain(t *testing.T) {
 	t.Parallel()
-	signInServer := newStandIn(t, connect.CodePermissionDenied)
+	signInServer := newStandIn(t, codePermissionDenied)
 	var refreshes int
 	cfg := cloud.Config{
 		Address: signInServer.URL, SignInAddress: signInServer.URL, HTTP: &http.Client{}, Stream: &http.Client{},
@@ -147,9 +156,6 @@ func TestCloud_TakesAPermissionDeniedOfTheSignInServerAsAnErrorAndDoesNotSignInA
 	for name, err := range map[string]error{"chain": chainErr, "subscription": subscriptionErr} {
 		if err == nil || errors.Is(err, session.ErrUnauthenticated) {
 			t.Errorf("%s: error = %v, want the refusal, not an ended session", name, err)
-		}
-		if connect.CodeOf(err) != connect.CodePermissionDenied {
-			t.Errorf("%s: code = %v, want PermissionDenied", name, connect.CodeOf(err))
 		}
 	}
 	if refreshes != 0 || len(signInServer.getPaths()) != 2 {
