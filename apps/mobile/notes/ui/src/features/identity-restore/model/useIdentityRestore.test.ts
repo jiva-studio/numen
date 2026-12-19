@@ -1,5 +1,5 @@
 /**
- * How the phone restores the identity of the computer from its recovery words and waits until the sync server
+ * How the phone restores the identity of the computer from its recovery words and waits until the account server
  * answered.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +12,7 @@ import {
 import { useIdentityRestore } from './useIdentityRestore'
 
 const RESTORE_WAITING =
-  'The sync server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.'
+  'The account server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.'
 const CHAIN_OUTDATED =
   'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.'
 

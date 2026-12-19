@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 )
@@ -29,7 +28,7 @@ func newDevicePair(t *testing.T) *devicePair {
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	if _, err := chaincourier.NewAdopt(first.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := first.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return &devicePair{server: server, first: first, second: second}
@@ -47,7 +46,7 @@ func (p *devicePair) revokeSecond(t *testing.T) {
 	if err := p.first.Fake.RevokeDevice(p.second.Fake.Public().DeviceSignKey); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(p.first.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := p.first.PublishChain(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke published", published, err)
 	}
 }

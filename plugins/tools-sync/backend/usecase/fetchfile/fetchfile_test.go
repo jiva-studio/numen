@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
@@ -238,13 +237,13 @@ func TestFetchFile_PlacesAFileSealedAtALaterEpochOfTheVault(t *testing.T) {
 	words := synctest.NewWords(t)
 	computer := synctest.NewFirstComputer(t, server, clock, synctest.ComputerVault, words)
 	computer.Connect(t, synctest.ComputerVault)
-	if _, err := chaincourier.NewAdopt(computer.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := computer.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := computer.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(computer.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := computer.PublishChain(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the chain of the epoch published", published, err)
 	}
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(computer.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {

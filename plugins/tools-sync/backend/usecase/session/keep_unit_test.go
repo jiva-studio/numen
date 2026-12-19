@@ -194,9 +194,6 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 	if h.signIn.GetToken() != "" {
 		t.Fatalf("initial token = %q, want empty", h.signIn.GetToken())
 	}
-	if h.signIn.IsDeleted() {
-		t.Fatalf("initial IsDeleted = true, want false")
-	}
 
 	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 		t.Fatalf("Refresh returned error: %v", err)
@@ -224,22 +221,11 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 		t.Errorf("unexpected proof: %+v", proof)
 	}
 
-	h.signIn.SetDeleted()
-	if !h.signIn.IsDeleted() {
-		t.Errorf("IsDeleted = false after SetDeleted")
-	}
-	if h.signIn.GetToken() != "" {
-		t.Errorf("token = %q after SetDeleted, want empty", h.signIn.GetToken())
-	}
-
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(5 * time.Minute)}, nil
 	}
 	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 		t.Fatalf("second Refresh returned error: %v", err)
-	}
-	if h.signIn.IsDeleted() {
-		t.Errorf("IsDeleted = true after successful Refresh")
 	}
 	if h.signIn.GetToken() != "tok-2" {
 		t.Errorf("token = %q, want tok-2", h.signIn.GetToken())
@@ -449,7 +435,6 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 
 	cases := []struct {
 		name      string
-		isDeleted bool
 		err       error
 		wantKey   string
 		wantText  string
@@ -472,30 +457,12 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 			wantRetry: retryAfterFailure,
 		},
 		{
-			name:      "account deleted when deleted and unauthenticated",
-			isDeleted: true,
-			err:       fmt.Errorf("wrap: %w", domain.ErrUnauthenticated),
-			wantKey:   "account-deleted",
-			wantText:  "Your cloud data was deleted",
-			wantRetry: retryAfterFailure,
-			isError:   true,
-		},
-		{
-			name:      "unauthenticated without deletion is sign-in-failed",
-			isDeleted: false,
+			name:      "unauthenticated is sign-in-failed",
 			err:       domain.ErrUnauthenticated,
 			wantKey:   "sign-in-failed",
 			wantText:  "Could not sign in",
 			wantRetry: retryAfterFailure,
 			isError:   true,
-		},
-		{
-			name:      "unreachable when deleted stays server-unreachable",
-			isDeleted: true,
-			err:       domain.ErrUnreachable,
-			wantKey:   "server-unreachable",
-			wantText:  "Could not reach the sync server",
-			wantRetry: retryAfterFailure,
 		},
 		{
 			name:      "key store failure",
@@ -518,9 +485,6 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newKeepHarness()
-			if tc.isDeleted {
-				h.signIn.SetDeleted()
-			}
 			gotRetry := h.keep.raise(t.Context(), tc.err)
 			if gotRetry != tc.wantRetry {
 				t.Errorf("retry = %v, want %v", gotRetry, tc.wantRetry)
@@ -644,7 +608,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		}
 	})
 
-	t.Run("clearLeft clears all seven keys once and retries after partial failure", func(t *testing.T) {
+	t.Run("clearLeft clears all six keys once and retries after partial failure", func(t *testing.T) {
 		h := newKeepHarness()
 		failOn := "update-required"
 		h.health.clearFn = func(_ context.Context, key string) error {
@@ -662,7 +626,6 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 			"server-unreachable",
 			"update-required",
 			"device-revoked",
-			"account-deleted",
 			"sign-in-failed",
 			"rate-limited",
 			"key-store-failed",
@@ -869,30 +832,6 @@ func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.
 			t.Errorf("Refresh of the other caller = %v with token %q, want the session", err, h.signIn.GetToken())
 		}
 	})
-}
-
-func TestKeepKeepsTheDeletionThatCameDuringASignIn(t *testing.T) {
-	h := newKeepHarness()
-	entered, release := make(chan struct{}), make(chan struct{})
-	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
-		close(entered)
-		<-release
-		return domain.Session{Token: "tok-1", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
-	}
-	done := make(chan error, 1)
-	go func() { done <- h.keep.Refresh(t.Context(), "") }()
-	<-entered
-
-	h.signIn.SetDeleted()
-	close(release)
-	err := <-done
-
-	if !h.signIn.IsDeleted() || h.signIn.GetToken() != "" {
-		t.Errorf("deleted = %v, token = %q, want the deletion kept and no session", h.signIn.IsDeleted(), h.signIn.GetToken())
-	}
-	if !errors.Is(err, domain.ErrUnauthenticated) {
-		t.Errorf("Refresh = %v, want a refused session", err)
-	}
 }
 
 func TestKeepPicksTheWaitAfterAFailureFromTheUpperHalfOfTheBackoff(t *testing.T) {

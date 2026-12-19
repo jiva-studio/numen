@@ -15,7 +15,7 @@ import (
 
 func (c *Computer) WatchDeps(waker ports.Waker) watchchanges.Deps {
 	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.signIns, Host: c.Host, Links: c.State, Waker: waker, Snapshot: cloud.NewSnapshot(c.Clock.Now),
-		Chain: loops.NewChainWake(), Clock: c.Clock, Jitter: NewJitter(1)}
+		Chain: c.Client, Clock: c.Clock, Jitter: NewJitter(1)}
 }
 
 // StartPush runs the sync loop and the stream of hints of this computer, as the plugin runs them, until the test ends.

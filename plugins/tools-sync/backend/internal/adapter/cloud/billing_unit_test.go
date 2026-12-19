@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 )
 
 type answeringServer struct {
@@ -51,22 +50,5 @@ func TestSubscriptionAccess_ReturnsTheErrorOfARejectedLicenseKey(t *testing.T) {
 
 	if !errors.Is(err, rejected) || state.Phase != 0 {
 		t.Errorf("LinkSubscription = %+v, %v, want no state and the error of the server", state, err)
-	}
-}
-
-type resumingServer struct{ answer syncprotocol.Subscription }
-
-func (s resumingServer) ResumeSubscription(context.Context, string) (syncprotocol.Subscription, error) {
-	return s.answer, nil
-}
-
-func TestRenewals_ReturnsTheSubscriptionAfterTheResume(t *testing.T) {
-	t.Parallel()
-	server := resumingServer{answer: syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "prod_basic"}}
-
-	state, err := NewRenewals(server).ResumeSubscription(t.Context(), "resume-1")
-
-	if err != nil || state.Phase != domain.PhaseActive || state.PlanID != "prod_basic" {
-		t.Errorf("ResumeSubscription = %+v, %v, want the active subscription of prod_basic", state, err)
 	}
 }

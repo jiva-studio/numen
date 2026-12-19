@@ -20,7 +20,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
@@ -340,13 +339,13 @@ func TestPullChanges_DownloadsANoteAgainAfterAStopBetweenTheBaseAndTheWrite(t *t
 
 func TestPullChanges_KeepsPositionOnRevisionOfUnfetchedEpoch(t *testing.T) {
 	p := newPair(t)
-	if _, err := chaincourier.NewAdopt(p.a.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := p.a.AdoptChain(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.a.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(p.a.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := p.a.PublishChain(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the chain of the epoch published", published, err)
 	}
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(p.a.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -21,7 +20,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process/processtest"
-	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -317,7 +315,6 @@ func TestRuntime_SendsNothingToTheSyncServerWhileNumenSyncIsNotChosen(t *testing
 
 	logError(t, getError(backend.Vaults.GetStatus(ctx, api.GetStatusRequest{})))
 	logError(t, getError(backend.Subscription.GetSubscription(ctx, api.GetSubscriptionRequest{})))
-	logError(t, getError(backend.Account.GetAccountState(ctx, api.GetAccountStateRequest{})))
 	logError(t, getError(backend.Vaults.ListVaults(ctx, api.ListVaultsRequest{})))
 	d.awaitChoiceRead(t, 0)
 
@@ -365,15 +362,6 @@ func TestRuntime_RaisesNoHealthItemWhileNumenSyncIsNotChosen(t *testing.T) {
 
 func TestRuntime_SignsInAfterEachActionThatChoosesNumenSync(t *testing.T) {
 	for name, act := range map[string]func(ctx context.Context, backend *Backend) error{
-		"Choose a plan opens the plans": func(ctx context.Context, backend *Backend) error {
-			return getError(backend.Subscription.ListPlans(ctx, api.ListPlansRequest{}))
-		},
-		"the person buys a plan": func(ctx context.Context, backend *Backend) error {
-			return getError(backend.Payments.CreateCheckout(ctx, api.CreateCheckoutRequest{Plan: "prod_basic", RequestID: "buy-basic"}))
-		},
-		"the person links a license key": func(ctx context.Context, backend *Backend) error {
-			return getError(backend.Subscription.LinkSubscription(ctx, api.LinkSubscriptionRequest{LicenseKey: "KEY-1234"}))
-		},
 		"Get a vault from the cloud lists the synced vaults": func(ctx context.Context, backend *Backend) error {
 			return getError(backend.Vaults.ListRemoteVaults(ctx, api.ListRemoteVaultsRequest{}))
 		},
@@ -400,8 +388,8 @@ func TestRuntime_SignsInAfterARestartOnceNumenSyncIsChosen(t *testing.T) {
 	d := newComputer(t)
 	first, backend := d.start(t, server)
 	d.awaitChoiceRead(t, 0)
-	expectNoRequest(t, server, "before the plans opened")
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
+	expectNoRequest(t, server, "before the cloud vaults were listed")
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
 	first.stop()
 	before := server.countPath(syncv1connect.SignInServiceGetChallengeProcedure)
 
@@ -415,8 +403,8 @@ func TestRuntime_ANewIdentityStartsWithoutTheChoiceOfTheIdentityBefore(t *testin
 	d := newComputer(t)
 	first, backend := d.start(t, server)
 	d.awaitChoiceRead(t, 0)
-	expectNoRequest(t, server, "before the plans opened")
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
+	expectNoRequest(t, server, "before the cloud vaults were listed")
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
 	first.stop()
 	d.identity.CreateIdentity()
 	before := len(server.getPaths())
@@ -435,8 +423,8 @@ func TestRuntime_KeepsTheChoiceForTheServerAddressItWasMadeAt(t *testing.T) {
 	d := newComputer(t)
 	first, backend := d.start(t, chosen)
 	d.awaitChoiceRead(t, 0)
-	expectNoRequest(t, chosen, "before the plans opened")
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
+	expectNoRequest(t, chosen, "before the cloud vaults were listed")
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
 	first.stop()
 	reads := d.clock.countWaits(choiceReadInterval)
 
@@ -444,62 +432,6 @@ func TestRuntime_KeepsTheChoiceForTheServerAddressItWasMadeAt(t *testing.T) {
 	d.awaitChoiceRead(t, reads)
 
 	expectNoRequest(t, other, "at another server address")
-}
-
-func TestRuntime_SignsInAfterThePersonApprovesANewDevice(t *testing.T) {
-	server := newCountingServer(t)
-	d := newComputer(t)
-	d.start(t, server)
-	d.awaitChoiceRead(t, 0)
-	expectNoRequest(t, server, "before the approval")
-	phone, err := identity.NewDeviceKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := d.identity.AddDeviceAt(phone.Public(), "Phone", clock.System{}.Now()); err != nil {
-		t.Fatal(err)
-	}
-
-	expectSignIn(t, server, 0, "after the approval of a new device")
-}
-
-// scannedChannel is the channel of a QR code this device scans to join an identity.
-const scannedChannel = "0123456789abcdef"
-
-func TestRuntime_SignsInAfterThisDeviceJoinsAnIdentityByAQRCode(t *testing.T) {
-	server := newCountingServer(t)
-	d := newComputer(t)
-	d.start(t, server)
-	d.awaitChoiceRead(t, 0)
-	expectNoRequest(t, server, "before the QR code was scanned")
-	if err := d.identity.ScanLink([]byte(scannedChannel), ""); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := d.identity.JoinLink(); err != nil {
-		t.Fatal(err)
-	}
-
-	expectSignIn(t, server, 0, "after the join")
-}
-
-func TestRuntime_DoesNotSignInAfterALinkThatEndedWithoutAJoin(t *testing.T) {
-	server := newCountingServer(t)
-	d := newComputer(t)
-	d.start(t, server)
-	if err := d.identity.ScanLink([]byte(scannedChannel), ""); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := d.identity.CloseLink(); err != nil {
-		t.Fatal(err)
-	}
-	waitUntil(t, "the close of the relay channel", func() bool { return server.countPath(syncv1connect.LinkServiceCloseChannelProcedure) > 0 })
-
-	if count := server.countPath(syncv1connect.SignInServiceGetChallengeProcedure); count != 0 {
-		t.Errorf("the plugin signed in %d times after a link that ended without a join, want never", count)
-	}
 }
 
 func TestRuntime_ListsTheCloudVaultsForTheVaultListWithoutSigningIn(t *testing.T) {
@@ -548,19 +480,19 @@ func TestRuntime_DoesNotAskTheHostToKeepItRunningWhileNumenSyncIsNotChosen(t *te
 func TestRuntime_AsksTheHostToKeepItRunningOnceNumenSyncIsChosen(t *testing.T) {
 	d := newComputer(t)
 	_, backend := d.start(t, newCountingServer(t))
-	expectKeeps(t, d, []bool{false}, "before the plans opened")
+	expectKeeps(t, d, []bool{false}, "before the cloud vaults were listed")
 
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
 
-	expectKeeps(t, d, []bool{false, true}, "after the plans opened")
+	expectKeeps(t, d, []bool{false, true}, "after the cloud vaults were listed")
 }
 
 func TestRuntime_AsksTheHostToKeepItRunningAfterARestartOnceNumenSyncIsChosen(t *testing.T) {
 	d, server := newComputer(t), newCountingServer(t)
 	first, backend := d.start(t, server)
-	expectKeeps(t, d, []bool{false}, "before the plans opened")
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
-	expectKeeps(t, d, []bool{false, true}, "after the plans opened")
+	expectKeeps(t, d, []bool{false}, "before the cloud vaults were listed")
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
+	expectKeeps(t, d, []bool{false, true}, "after the cloud vaults were listed")
 	first.stop()
 
 	d.start(t, server)

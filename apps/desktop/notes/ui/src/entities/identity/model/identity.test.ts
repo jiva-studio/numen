@@ -318,7 +318,7 @@ describe('the identity store restoring from words', () => {
     expect(store.identity.value).toBeUndefined()
   })
 
-  it('stops waiting after one minute and says the sync server has not answered', async () => {
+  it('stops waiting after one minute and says the account server has not answered', async () => {
     vi.useFakeTimers()
     const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
 
