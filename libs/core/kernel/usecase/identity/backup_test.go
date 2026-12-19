@@ -602,11 +602,15 @@ func TestStartRestoreAndGetOrCreateIdentity_FinishBothWhenTheyRunAtTheSameTime(t
 		begin := make(chan struct{})
 		calls.Go(func() {
 			<-begin
-			_ = k.start.Execute(t.Context(), getLegalWords(), "", true)
+			if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil && !errors.Is(err, identitydomain.ErrIdentityExists) {
+				t.Errorf("StartRestore() error = %v, want none or ErrIdentityExists", err)
+			}
 		})
 		calls.Go(func() {
 			<-begin
-			_, _ = k.getOrCreate.Execute(t.Context())
+			if _, err := k.getOrCreate.Execute(t.Context()); err != nil && !errors.Is(err, identitydomain.ErrRestorePending) {
+				t.Errorf("GetOrCreateIdentity() error = %v, want none or ErrRestorePending", err)
+			}
 		})
 		finished := make(chan struct{})
 		go func() {
