@@ -31,7 +31,7 @@ func TestAChallengeThatNamesAnotherServerIsRefusedAtTheSignInAddress(t *testing.
 	}
 }
 
-func TestTheChallengeThatDeletesAVaultComesFromTheSignInServer(t *testing.T) {
+func TestGetVaultDeleteChallengeAsksTheSignInServer(t *testing.T) {
 	account := signintest.NewServer(t, getNoon, func(_, _, _ []byte) bool { return false }, "token")
 	signIn := server.New(server.Config{Address: account.URL, HTTP: &http.Client{}, Now: getNoon})
 	vault := bytes.Repeat([]byte{5}, 16)

@@ -26,34 +26,30 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
 )
 
-// Server is a proxy of the test in front of the real sync server and the real account server: a switch that makes them unreachable, a hook that loses one response, a hook that runs after a server answered, and the counters of the calls.
+// Server is a proxy of the test in front of the real sync server and the real account server (the sign-in, the link relay, the chain and the subscription): a switch that makes them unreachable, a hook that loses one response, a hook that runs after a server answered, and the counters of the calls.
 // URL is the public address of the real sync server and AccountURL the one of the real account server, which the computers dial and each server names as its own.
-// The sign-in, the link relay, the chain and the subscription go to the account server.
 type Server struct {
 	URL        string
 	AccountURL string
 	Stack      *Stack
 
-	dial          string
-	origin        string
-	accountDial   string
-	accountOrigin string
-	roots         []ed25519.PublicKey
-	calls         map[string]int
-	mu            sync.Mutex
-	isDown        bool
-	lostPath      string
-	hookPath      string
-	hookCallback  func()
-	requests      int
-	protocol      string
-	seen          map[string]bool
-	ended         map[string]bool
-	streams       map[int]context.CancelFunc
-	channels      [][]byte
-	nextStream    int
-	bucketHost    string
-	blob          blobEdge
+	routes       map[string]string
+	roots        []ed25519.PublicKey
+	calls        map[string]int
+	mu           sync.Mutex
+	isDown       bool
+	lostPath     string
+	hookPath     string
+	hookCallback func()
+	requests     int
+	protocol     string
+	seen         map[string]bool
+	ended        map[string]bool
+	streams      map[int]context.CancelFunc
+	channels     [][]byte
+	nextStream   int
+	bucketHost   string
+	blob         blobEdge
 }
 
 func (s *Server) SetDown(isDown bool) {
@@ -169,7 +165,7 @@ func replay(w http.ResponseWriter, recorded *httptest.ResponseRecorder) {
 
 func newServer() *Server {
 	return &Server{
-		URL: "", AccountURL: "", Stack: nil, dial: "", origin: "", accountDial: "", accountOrigin: "", roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
+		URL: "", AccountURL: "", Stack: nil, routes: nil, roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
 		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, protocol: "", seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
 		nextStream: 0, channels: nil, bucketHost: "",
 		blob: blobEdge{mu: sync.Mutex{}, gets: 0, budget: 0, hasBudget: false, isCorrupted: false, uploadLimit: 0, hasUpLimit: false, downLimit: 0, hasDownLimit: false, log: nil, putStatuses: nil},
@@ -253,13 +249,12 @@ func (s *Server) SetProtocol(version uint32) {
 	s.protocol = strconv.FormatUint(uint64(version), 10)
 }
 
-// NewHTTP returns a client that reaches both servers through the proxy.
 func (s *Server) NewHTTP() *http.Client {
 	return &http.Client{Transport: s.newLink()}
 }
 
 func (s *Server) newLink() *link {
-	return &link{isOffline: atomic.Bool{}, routes: map[string]string{s.origin: s.dial, s.accountOrigin: s.accountDial}, server: s, writes: writegate.New()}
+	return &link{isOffline: atomic.Bool{}, routes: s.routes, server: s, writes: writegate.New()}
 }
 
 func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {

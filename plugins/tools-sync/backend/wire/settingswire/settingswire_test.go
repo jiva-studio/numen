@@ -29,7 +29,7 @@ func newSettings(t *testing.T) (*settingswire.Settings, *healthtest.Host) {
 	return settingswire.New(health.NewClient(endpoint), func(string, error) {}, checkAddress), host
 }
 
-func TestReadServerAddressReportsAnInsecureSignInServerUnderItsOwnSetting(t *testing.T) {
+func TestReadServerAddressReportsAnInsecureSignInServerWithItsOwnSetting(t *testing.T) {
 	settings, host := newSettings(t)
 
 	got := settings.ReadServerAddress(settingswire.SettingSignInServer, "http://account.example.test")

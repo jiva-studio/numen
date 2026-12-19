@@ -38,7 +38,7 @@ func PublishChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 	if err != nil || !pending.IsPending || !pending.IsReady {
 		return false, err
 	}
-	token, err := c.SignInAsAccount(ctx)
+	token, err := signInAsAccount(ctx, c)
 	if err != nil {
 		return false, err
 	}
@@ -80,7 +80,7 @@ func AdoptChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 // DeleteAccount deletes the account of the computer on the account server: the computer signs the delete challenge with
 // its device key as Numen Account, and the server ends every session of the account.
 func DeleteAccount(ctx context.Context, c *synctest.Computer) error {
-	token, err := c.SignInAsAccount(ctx)
+	token, err := signInAsAccount(ctx, c)
 	if err != nil {
 		return err
 	}
@@ -101,4 +101,25 @@ func DeleteAccount(ctx context.Context, c *synctest.Computer) error {
 
 func newAccountClient(c *synctest.Computer, token string) *accountclient.AccountClient {
 	return accountclient.NewAccountClient(c.Server.AccountURL, c.Server.NewHTTP(), func() string { return token })
+}
+
+func signInAsAccount(ctx context.Context, c *synctest.Computer) (string, error) {
+	public, err := c.Account.GetPublicIdentity(ctx)
+	if err != nil {
+		return "", err
+	}
+	signIn := accountclient.NewSignInClient(c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
+	challenge, err := signIn.GetChallenge(ctx, public.DeviceSignKey)
+	if err != nil {
+		return "", err
+	}
+	signature, err := c.Fake.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
+	if err != nil {
+		return "", err
+	}
+	opened, err := signIn.SignIn(ctx, accountclient.Proof{ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain})
+	if err != nil {
+		return "", err
+	}
+	return opened.Token, nil
 }

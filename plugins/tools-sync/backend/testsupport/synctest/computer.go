@@ -18,7 +18,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -166,7 +165,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
-	if _, err := restoretest.Complete(t.Context(), c.Client, c.SignAsRecoveryForAccount, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -181,7 +180,7 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
-	if _, err := restoretest.Complete(t.Context(), c.Client, c.SignAsRecoveryForAccount, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -256,34 +255,6 @@ func (c *Computer) SignIn(ctx context.Context) error {
 	c.token.Store(opened.Token)
 	c.signIns.AddSignIn()
 	return nil
-}
-
-// SignInAsAccount signs the device in at the account server as Numen Account signs it in, and returns the token of that session,
-// which may write the chain and delete the account where a session of Sync may only read.
-func (c *Computer) SignInAsAccount(ctx context.Context) (string, error) {
-	public, err := c.Account.GetPublicIdentity(ctx)
-	if err != nil {
-		return "", err
-	}
-	signIn := accountclient.NewSignInClient(c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
-	challenge, err := signIn.GetChallenge(ctx, public.DeviceSignKey)
-	if err != nil {
-		return "", err
-	}
-	signature, err := c.Fake.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
-	if err != nil {
-		return "", err
-	}
-	opened, err := signIn.SignIn(ctx, accountclient.Proof{ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain})
-	if err != nil {
-		return "", err
-	}
-	return opened.Token, nil
-}
-
-// SignAsRecoveryForAccount signs the message with the recovery key of the pending restore as Numen Account signs it.
-func (c *Computer) SignAsRecoveryForAccount(message []byte) ([]byte, error) {
-	return c.Fake.SignRecoveryForPlugin(accountprotocol.AccountPluginID, message)
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {

@@ -52,17 +52,16 @@ func GetStack(t *testing.T) *Stack {
 	return &Stack{URL: address, AccountURL: accountAddress, PaymentURL: os.Getenv(EnvPaymentURL), BucketURL: os.Getenv(EnvBucketURL), Roots: []ed25519.PublicKey{root}}
 }
 
-// NewRealServer puts a proxy of the test in front of the real sync server and the real account server of the stack. The computers keep
-// the public addresses of the servers, which each server names as its own in a challenge, and their requests for them go to the proxy,
-// which runs the switches, the lost responses, the hooks and the counters before and after the servers. A link call the account server
-// refuses for its limit of new channels (6 a minute for one source, which every test of a run is) waits and goes again, and the channels
-// a test opened are closed when it ends.
+// NewRealServer puts a proxy of the test in front of the real sync server and account server of the stack. The computers keep the public
+// addresses, which each server names as its own in a challenge, and their requests go to the proxy, which runs the switches, the lost
+// responses, the hooks and the counters. A link call refused for the limit of new channels waits and goes again; the channels a test opened are closed when it ends.
 func NewRealServer(t *testing.T, stack *Stack) *Server {
 	t.Helper()
-	target, sync := newReverseProxy(t, stack.URL)
-	accountTarget, account := newReverseProxy(t, stack.AccountURL)
+	host, sync := newReverseProxy(t, stack.URL)
+	accountHost, account := newReverseProxy(t, stack.AccountURL)
 	s := newProxyOf(t, sync, account)
-	s.URL, s.AccountURL, s.roots, s.origin, s.accountOrigin, s.Stack = stack.URL, stack.AccountURL, stack.Roots, target.Host, accountTarget.Host, stack
+	s.routes = map[string]string{host: s.URL[len("http://"):], accountHost: s.AccountURL[len("http://"):]}
+	s.URL, s.AccountURL, s.roots, s.Stack = stack.URL, stack.AccountURL, stack.Roots, stack
 	t.Cleanup(func() { s.closeChannels(t) })
 	if bucket, err := url.Parse(stack.BucketURL); err == nil {
 		s.bucketHost = bucket.Host
@@ -70,7 +69,7 @@ func NewRealServer(t *testing.T, stack *Stack) *Server {
 	return s
 }
 
-func newReverseProxy(t *testing.T, address string) (*url.URL, http.Handler) {
+func newReverseProxy(t *testing.T, address string) (string, http.Handler) {
 	t.Helper()
 	target, err := url.Parse(address)
 	if err != nil {
@@ -79,10 +78,9 @@ func newReverseProxy(t *testing.T, address string) (*url.URL, http.Handler) {
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.FlushInterval = -1
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) { w.WriteHeader(http.StatusBadGateway) }
-	return target, proxy
+	return target.Host, proxy
 }
 
-// NewProxy puts the proxy in front of backend, which answers as both the sync server and the account server.
 func NewProxy(t *testing.T, backend http.Handler) *Server {
 	t.Helper()
 	return newProxyOf(t, backend, backend)
@@ -91,12 +89,11 @@ func NewProxy(t *testing.T, backend http.Handler) *Server {
 func newProxyOf(t *testing.T, backend, accountBackend http.Handler) *Server {
 	t.Helper()
 	s := newServer()
-	s.URL, s.dial, s.origin = serveProxy(t, s, backend)
-	s.AccountURL, s.accountDial, s.accountOrigin = serveProxy(t, s, accountBackend)
+	s.URL, s.AccountURL = serveProxy(t, s, backend), serveProxy(t, s, accountBackend)
 	return s
 }
 
-func serveProxy(t *testing.T, s *Server, backend http.Handler) (address, dial, origin string) {
+func serveProxy(t *testing.T, s *Server, backend http.Handler) string {
 	t.Helper()
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The proxy forwards the request and response bodies independently.
@@ -108,11 +105,7 @@ func serveProxy(t *testing.T, s *Server, backend http.Handler) (address, dial, o
 		s.serve(w, r, backend)
 	}))
 	t.Cleanup(served.Close)
-	parsed, err := url.Parse(served.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return served.URL, parsed.Host, parsed.Host
+	return served.URL
 }
 
 func (s *Server) getRoots() []ed25519.PublicKey { return s.roots }

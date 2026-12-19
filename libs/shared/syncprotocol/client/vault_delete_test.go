@@ -12,7 +12,7 @@ import (
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 )
 
-func TestGetVaultDeleteChallengeSignsTheVaultUnderTheChallengeOfTheAccountServer(t *testing.T) {
+func TestGetVaultDeleteChallengeReturnsTheVaultMessageOfTheAccountServer(t *testing.T) {
 	t.Parallel()
 	account := signintest.NewServer(t, getNoon, func(_, _, _ []byte) bool { return false }, "token")
 	key, vault := bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{5}, 16)

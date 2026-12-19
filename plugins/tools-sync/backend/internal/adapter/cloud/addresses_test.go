@@ -26,7 +26,6 @@ type standIn struct {
 	URL     string
 }
 
-// getStatus returns the HTTP status Connect sends with each code the stand-ins answer.
 func getStatus(code string) int {
 	switch code {
 	case codeUnauthenticated:
@@ -150,7 +149,7 @@ func TestCloud_SignsInAgainAtTheSignInAddressAndRepeatsAnUnauthenticatedCallAtTh
 	}
 }
 
-func TestCloud_TakesAPermissionDeniedOfTheSignInServerAsAnErrorAndDoesNotSignInAgain(t *testing.T) {
+func TestCloud_ReturnsAPermissionDeniedOfTheSignInServerWithoutASignIn(t *testing.T) {
 	t.Parallel()
 	signInServer := newStandIn(t, codePermissionDenied)
 	var refreshes int

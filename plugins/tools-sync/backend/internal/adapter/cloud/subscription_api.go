@@ -71,7 +71,6 @@ func (c *SubscriptionAPI) ResumeSubscription(ctx context.Context, requestID stri
 	return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.ResumeSubscription(ctx, requestID) })
 }
 
-// LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
 func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (accountprotocol.Subscription, error) {
 	defer c.dropSubscription()
 	return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.LinkSubscription(ctx, licenseKey) })
