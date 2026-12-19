@@ -130,6 +130,11 @@ is_booted() {
   [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]
 }
 
+# The storage of an application opens once the screen lock of the phone has been passed after the boot.
+is_unlocked() {
+  [[ "$(adb shell getprop sys.user.0.ce_available 2>/dev/null | tr -d '\r')" == "true" ]]
+}
+
 start_emulator() {
   if adb devices | grep -q '^emulator-'; then
     fail "an emulator runs already; this check starts its own and stops only that one"
@@ -138,6 +143,7 @@ start_emulator() {
   EMULATOR_PID=$!
   adb wait-for-device
   wait_until 300 "the emulator to boot" is_booted
+  wait_until 300 "the screen lock of the emulator to be passed" is_unlocked
 }
 
 start_server() {
