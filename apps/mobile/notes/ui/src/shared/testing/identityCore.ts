@@ -178,5 +178,9 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     sent,
     getIdentity: () => identity,
     getKeptWords: () => keptWords,
+    /** Makes the next call of `name` fail as a lost connection. */
+    failNext: (name: keyof typeof failing): void => {
+      failing[name] = calls[name] + 1
+    },
   }
 }

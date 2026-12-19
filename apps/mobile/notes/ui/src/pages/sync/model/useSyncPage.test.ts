@@ -122,6 +122,21 @@ describe('useSyncPage creating an identity', () => {
 
     expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
   })
+
+  it('shows the identity as backed up once the three words are right, though it cannot read the identity again', async () => {
+    const { core, page } = await openSync()
+    await flushPromises()
+    await page.steps.startCreate()
+    await page.steps.finishCreate()
+    for (const position of page.recoveryWords.check.positions.value) {
+      page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
+    }
+    core.failNext('getIdentity')
+
+    await page.steps.confirmWords()
+
+    expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
+  })
 })
 
 describe('useSyncPage replacing an identity without backup', () => {
@@ -144,6 +159,15 @@ describe('useSyncPage replacing an identity without backup', () => {
     page.steps.confirmReplace()
 
     expect(page.stage.value).toBe('restore')
+  })
+
+  it('asks before a restore when the identity of the phone could not be read', async () => {
+    const { page } = await openSync({ hasIdentity: true, core: { failingCalls: { getIdentity: 1 } } })
+    await flushPromises()
+
+    page.steps.startRestore()
+
+    expect(page.stage.value).toBe('replace')
   })
 })
 

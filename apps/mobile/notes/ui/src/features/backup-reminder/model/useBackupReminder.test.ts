@@ -81,6 +81,17 @@ describe('useBackupReminder', () => {
     expect(due.isShown.value).toBe(true)
   })
 
+  it('keeps the reminder put away when it is closed while it is read', async () => {
+    const phone = await createPhone('notBackedUp')
+    const reminder = phone.open()
+
+    const reading = reminder.load()
+    await reminder.close()
+    await reading
+
+    expect(reminder.isShown.value).toBe(false)
+  })
+
   it('shows no reminder once the backup is made, though it was due', async () => {
     const phone = await createPhone('notBackedUp')
     await phone.identity.confirmWords([

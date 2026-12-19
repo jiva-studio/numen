@@ -83,6 +83,22 @@ describe('useRecoveryWords showing the kept words', () => {
   })
 })
 
+describe('useRecoveryWords hiding the words', () => {
+  it('shows no words that arrive after the words were hidden', async () => {
+    let unlock: () => void = () => undefined
+    numenCore.checkScreenLock.mockReturnValue(new Promise((resolve) => (unlock = () => resolve(undefined))))
+    const { words } = await createWords()
+
+    const opening = words.actions.open('show')
+    words.actions.hide()
+    unlock()
+    await opening
+
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
+  })
+})
+
 describe('useRecoveryWords checking three words', () => {
   it('asks for the words #3, #7 and #11 after the person wrote the words down', async () => {
     const { words } = await createWords()
