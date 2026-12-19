@@ -10,7 +10,6 @@ import {
   GenerateRecoveryWordsResponseSchema,
   GetIdentityResponseSchema,
   GetLinkResponseSchema,
-  GetOrCreateIdentityResponseSchema,
   GetRecoveryWordsResponseSchema,
   ErrorCode,
   LinkMode,
@@ -458,30 +457,6 @@ describe('createIdentityClient link', () => {
 })
 
 describe('createIdentityClient backup', () => {
-  it('reads the identity the core returns or creates and whether it is backed up', async () => {
-    const client = createClient({
-      getOrCreateIdentity: () =>
-        create(GetOrCreateIdentityResponseSchema, { identity: { ...INFO, isBackedUp: false } }),
-    })
-    expect(await client.backup.getOrCreate()).toStrictEqual({ ok: true, value: EXPECTED })
-  })
-
-  it('reads a pending restore and a refused key store as failures of getOrCreate', async () => {
-    for (const [code, error] of [
-      [ErrorCode.CONFLICT, 'restorePending'],
-      [ErrorCode.KEY_STORE_FAILED, 'keyStoreFailed'],
-    ] as const) {
-      const client = createClient({
-        getOrCreateIdentity: () =>
-          create(GetOrCreateIdentityResponseSchema, { error: code, detail: 'refused' }),
-      })
-      expect(await client.backup.getOrCreate()).toStrictEqual({
-        ok: false,
-        error: { error, message: 'refused' },
-      })
-    }
-  })
-
   it('reads the kept words, and no kept words and a failed check as failures', async () => {
     const client = createClient({
       getRecoveryWords: () => create(GetRecoveryWordsResponseSchema, { words: WORDS }),

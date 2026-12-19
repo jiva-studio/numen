@@ -126,7 +126,7 @@ func newAccountHost(t *testing.T) accountHost {
 	fake.confined = true
 	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink}
 	endpoint := &Endpoint{callers: fake.asCallers()}
-	calls := AccountCalls{Account: operations, Restore: operations}
+	calls := AccountCalls{Account: operations, Setup: operations}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: calls}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)

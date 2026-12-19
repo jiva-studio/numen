@@ -471,7 +471,7 @@ func TestGetIdentity_ReadsTheBackupFromItsSource(t *testing.T) {
 	}
 }
 
-func TestAccountGetOrCreateIdentity_ReturnsThePublicIdentityItCreates(t *testing.T) {
+func TestAccountSetupGetOrCreateIdentity_ReturnsThePublicIdentityItCreates(t *testing.T) {
 	t.Parallel()
 	keys := newFakeKeyStore()
 	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()),
@@ -480,7 +480,7 @@ func TestAccountGetOrCreateIdentity_ReturnsThePublicIdentityItCreates(t *testing
 		t.Fatalf("before: error = %v, want ErrNoIdentity", err)
 	}
 
-	created, err := account.GetOrCreateIdentity(t.Context())
+	created, err := identity.NewAccountSetup(account).GetOrCreateIdentity(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +503,7 @@ func TestStartRestoreOverUnsaved_ReplacesAnIdentityThatIsNotBackedUp(t *testing.
 		t.Fatalf("a plain restore over the identity: error = %v, want ErrIdentityExists", err)
 	}
 
-	if err := identity.NewStartRestoreOverUnsaved(k.deps).Execute(t.Context(), getLegalWords(), "", true); err != nil {
+	if err := identity.NewStartRestore(k.deps).ExecuteOverUnsaved(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
@@ -523,7 +523,7 @@ func TestStartRestoreOverUnsaved_KeepsTheIdentityForWordsThatAreNotValid(t *test
 	}
 	wrong := slices.Repeat([]string{"zoo"}, 12)
 
-	if err := identity.NewStartRestoreOverUnsaved(k.deps).Execute(t.Context(), wrong, "", true); !errors.Is(err, identitydomain.ErrInvalidWords) {
+	if err := identity.NewStartRestore(k.deps).ExecuteOverUnsaved(t.Context(), wrong, "", true); !errors.Is(err, identitydomain.ErrInvalidWords) {
 		t.Errorf("error = %v, want ErrInvalidWords", err)
 	}
 	if found, err := k.get.Execute(t.Context()); err != nil || found.AccountFingerprint != created.AccountFingerprint {
@@ -542,7 +542,7 @@ func TestStartRestoreOverUnsaved_KeepsABackedUpIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = identity.NewStartRestoreOverUnsaved(k.deps).Execute(t.Context(), getLegalWords(), "", true)
+	err = identity.NewStartRestore(k.deps).ExecuteOverUnsaved(t.Context(), getLegalWords(), "", true)
 	if !errors.Is(err, identitydomain.ErrIdentityExists) {
 		t.Errorf("error = %v, want ErrIdentityExists", err)
 	}

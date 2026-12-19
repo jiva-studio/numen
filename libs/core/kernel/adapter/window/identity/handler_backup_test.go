@@ -1,7 +1,6 @@
 package identity_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -11,9 +10,13 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-func getOrCreate(t *testing.T, h *windowidentity.Handler) *v1.IdentityInfo {
+func createKept(t *testing.T, h *windowidentity.Handler) *v1.IdentityInfo {
 	t.Helper()
-	answer, err := h.GetOrCreateIdentity(t.Context(), connect.NewRequest(&v1.GetOrCreateIdentityRequest{}))
+	generated, err := h.GenerateRecoveryWords(t.Context(), connect.NewRequest(&v1.GenerateRecoveryWordsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := h.CreateIdentity(t.Context(), connect.NewRequest(&v1.CreateIdentityRequest{Words: generated.Msg.GetWords()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,11 +35,11 @@ func readKeptWords(t *testing.T, h *windowidentity.Handler) []string {
 	return answer.Msg.GetWords()
 }
 
-func TestGetOrCreateIdentity_AnswersAnIdentityThatIsNotBackedUp(t *testing.T) {
+func TestCreateIdentity_AnswersAnIdentityThatIsNotBackedUpBeforeTheCheck(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
 
-	created := getOrCreate(t, h)
+	created := createKept(t, h)
 
 	read, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
 	if err != nil {
@@ -46,29 +49,14 @@ func TestGetOrCreateIdentity_AnswersAnIdentityThatIsNotBackedUp(t *testing.T) {
 		t.Errorf("created %v, read %v", created, read.Msg.GetIdentity())
 	}
 	if read.Msg.GetIdentity().GetIsBackedUp() {
-		t.Error("an automatic identity reads as backed up")
-	}
-}
-
-func TestGetOrCreateIdentity_AnswersKeyStoreFailedWhenTheKeyStoreRefuses(t *testing.T) {
-	t.Parallel()
-	keys := newKeys()
-	keys.setFails = errors.New("the keychain is locked")
-	h := newHandler(keys)
-
-	answer, err := h.GetOrCreateIdentity(t.Context(), connect.NewRequest(&v1.GetOrCreateIdentityRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED || answer.Msg.GetIdentity() != nil {
-		t.Errorf("answer = %v, want KEY_STORE_FAILED and no identity", answer.Msg)
+		t.Error("an identity before the check of its words reads as backed up")
 	}
 }
 
 func TestConfirmRecoveryWords_MakesTheBackupAfterThreeRightWords(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
-	getOrCreate(t, h)
+	createKept(t, h)
 	words := readKeptWords(t, h)
 	if len(words) != 12 {
 		t.Fatalf("kept words = %d, want 12", len(words))
@@ -99,7 +87,7 @@ func TestConfirmRecoveryWords_MakesTheBackupAfterThreeRightWords(t *testing.T) {
 func TestConfirmRecoveryWords_AnswersInvalidWordsWithThePositionOfAWrongWord(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
-	getOrCreate(t, h)
+	createKept(t, h)
 	words := readKeptWords(t, h)
 	wrong := "zoo"
 	if words[6] == wrong {
@@ -124,7 +112,7 @@ func TestSaveRecoveryKit_SavesTheStoredWordsWithoutAProof(t *testing.T) {
 	t.Parallel()
 	saver := &kitSaver{}
 	h := newHandlerWith(newKeys(), saver)
-	created := getOrCreate(t, h)
+	created := createKept(t, h)
 
 	answer, err := h.SaveRecoveryKit(t.Context(), connect.NewRequest(&v1.SaveRecoveryKitRequest{}))
 	if err != nil {
@@ -154,7 +142,7 @@ func TestSaveRecoveryKit_AnswersNoIdentityWithoutAProofOnADeviceWithout(t *testi
 func TestStartRestore_ReplacesAnIdentityThatIsNotBackedUpWhenAsked(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
-	getOrCreate(t, h)
+	createKept(t, h)
 
 	plain, err := h.StartRestore(t.Context(), connect.NewRequest(&v1.StartRestoreRequest{Words: getLegalWords(), ConfirmUnmarked: true}))
 	if err != nil || plain.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {

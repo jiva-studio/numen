@@ -279,7 +279,7 @@ func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing
 	case <-ctx.Done():
 		t.Fatal("the health items gave no first answer")
 	}
-	const want = "Numen Compute chat limit reached until 1 January 2027"
+	want := "Numen Compute chat limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006, 15:04")
 	for _, item := range items {
 		if item.GetPluginId() == computePlugin && item.GetKey() == "chat-limit" && item.GetText() == want {
 			return
