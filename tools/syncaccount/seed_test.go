@@ -288,7 +288,8 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -sign-in-server and -out") {
 		t.Errorf("runSeed missing -out = %v, want missing flags error", err)
 	}
-	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir(), "-plan", "prod_basic"}, &out); err == nil || !strings.Contains(err.Error(), "-plan needs -payment") {
+	args := []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir(), "-plan", "prod_basic"}
+	if err := runSeed(t.Context(), args, &out); err == nil || !strings.Contains(err.Error(), "-plan needs -payment") {
 		t.Errorf("runSeed -plan without -payment = %v, want -plan needs -payment", err)
 	}
 

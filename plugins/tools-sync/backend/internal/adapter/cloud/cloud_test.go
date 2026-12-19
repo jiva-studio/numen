@@ -47,7 +47,8 @@ func newVaultID(t *testing.T) []byte {
 
 func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *synctest.Cloud {
 	return synctest.NewCloudFor(cloud.Config{
-		Address: c.Server.URL, SignInAddress: c.Server.AccountURL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
+		Address: c.Server.URL, SignInAddress: c.Server.AccountURL, HTTP: c.NewHTTP(), Token: func() string { return token },
+		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
 		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
 	})
 }

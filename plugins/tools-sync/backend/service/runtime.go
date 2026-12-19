@@ -191,7 +191,8 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	keep, signIn, choose := signIns.NewChoosingKeep(s.contact)
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
-	c, snapshot := newClouds(cloud.Config{Address: address, SignInAddress: addresses.SignIn, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
+	c, snapshot := newClouds(cloud.Config{Address: address, SignInAddress: addresses.SignIn, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh,
+		Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)}), cloud.NewSnapshot(p.clock.Now)
 	snapshot.Serve(c.account, c.catalog, c.subscription, c.shares, c.revisions)
 	c.hints = cloud.NewSubscriptionHints(snapshot)
