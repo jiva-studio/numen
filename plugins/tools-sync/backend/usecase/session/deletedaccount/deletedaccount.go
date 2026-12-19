@@ -37,6 +37,11 @@ type Links interface {
 	ForgetVault(ctx context.Context, id domain.VaultID) error
 }
 
+// VaultErrors clears the errors the sync raised for a vault, so a vault that no longer syncs shows none.
+type VaultErrors interface {
+	ClearVault(ctx context.Context, id domain.VaultID) error
+}
+
 // Deps are what Forget needs.
 type Deps struct {
 	Identity Identity
@@ -44,6 +49,7 @@ type Deps struct {
 	Links    Links
 	Choice   ports.SyncChoice
 	Health   ports.Health
+	Errors   VaultErrors
 }
 
 // Forget forgets the account of this device after the sync server refused its sign-in because the account was deleted.
@@ -118,7 +124,10 @@ func (u *Forget) forgetLink(ctx context.Context, id domain.VaultID) error {
 	if err != nil {
 		return err
 	}
-	return u.deps.Links.ForgetVault(ctx, id)
+	if err := u.deps.Links.ForgetVault(ctx, id); err != nil {
+		return err
+	}
+	return u.deps.Errors.ClearVault(ctx, id)
 }
 
 func (u *Forget) setRaised(isRaised bool) {
