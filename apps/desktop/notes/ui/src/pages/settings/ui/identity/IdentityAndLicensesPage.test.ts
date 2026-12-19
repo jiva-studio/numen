@@ -918,7 +918,7 @@ describe('the backup of the identity on the page "Identity and licenses"', () =>
     const { tab } = await createPage(UNSAVED)
     expect(tab.text()).toContain(REMINDER)
     expect(tab.text()).toContain(
-      'Your identity is kept only on this device. Save the recovery kit or check the recovery words, so you can bring it back if you lose this device.',
+      'Your identity is kept only on this device. Save the recovery kit or check the recovery words to bring it back if this device is lost.',
     )
     expect(findButton(tab, 'Download recovery kit')).toBeDefined()
     expect(findButton(tab, 'Check the words')).toBeDefined()
@@ -1005,7 +1005,7 @@ describe('the backup of the identity on the page "Identity and licenses"', () =>
     const dialog = document.body.querySelector('[role="alertdialog"]')
     expect(dialog?.textContent).toContain('Replace the identity of this device?')
     expect(dialog?.textContent).toContain(
-      'This device has an identity that is not backed up. Its free use of Numen Compute goes with it.',
+      'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
     )
     findAlertButton('Replace')?.click()
     await flushPromises()
