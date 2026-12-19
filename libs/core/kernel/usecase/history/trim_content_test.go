@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -76,7 +77,7 @@ func TestUnreferencedContentYoungerThanAnHourIsKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.clock.Set(time.Now().Add(30 * time.Minute))
+	f.clock.Set(testsupport.GetMachine().Now().Add(30 * time.Minute))
 
 	f.trim(t, unlimited)
 
@@ -91,7 +92,7 @@ func TestUnreferencedContentOlderThanAnHourIsRemoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.clock.Set(time.Now().Add(2 * time.Hour))
+	f.clock.Set(testsupport.GetMachine().Now().Add(2 * time.Hour))
 
 	f.trim(t, unlimited)
 
@@ -103,7 +104,7 @@ func TestUnreferencedContentOlderThanAnHourIsRemoved(t *testing.T) {
 func TestReferencedContentOlderThanAnHourIsKept(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1)})
 	f.write(t.Context(), t, "Alpha.md", getProse(11))
-	f.clock.Set(time.Now().Add(2 * time.Hour))
+	f.clock.Set(testsupport.GetMachine().Now().Add(2 * time.Hour))
 
 	f.trim(t, unlimited)
 

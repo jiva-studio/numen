@@ -12,6 +12,7 @@ import (
 
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/historyobjects"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -55,7 +56,7 @@ func TestContentIsKeptGzippedUnderItsHash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("no content file under objects/<2 hex>/<rest>: %v", err)
 	}
-	defer file.Close()
+	testsupport.CloseAfter(t, file)
 	unzipped, err := gzip.NewReader(file)
 	if err != nil {
 		t.Fatalf("the content file is not gzip: %v", err)

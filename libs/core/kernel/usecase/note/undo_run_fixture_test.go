@@ -114,20 +114,20 @@ func (f undoFixture) exists(path string) bool {
 func (f undoFixture) findInTrash(t *testing.T, content string) (string, bool) {
 	t.Helper()
 	var found string
-	trash := filepath.Join(f.vault.Path, note.TrashDir)
-	err := filepath.WalkDir(trash, func(path string, d fs.DirEntry, err error) error {
+	trash := os.DirFS(filepath.Join(f.vault.Path, note.TrashDir))
+	err := fs.WalkDir(trash, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
 			return nil
 		}
-		raw, err := os.ReadFile(path)
+		raw, err := fs.ReadFile(trash, path)
 		if err != nil {
 			return err
 		}
 		if string(raw) == content {
-			found, _ = filepath.Rel(f.vault.Path, path)
+			found = filepath.Join(note.TrashDir, filepath.FromSlash(path))
 		}
 		return nil
 	})

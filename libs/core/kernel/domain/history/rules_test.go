@@ -13,7 +13,7 @@ const (
 	heatRun      = "01JRUNHEAT0000000000000000"
 )
 
-var noon = time.Date(2026, 3, 14, 12, 0, 0, 0, time.UTC)
+func getNoon() time.Time { return time.Date(2026, 3, 14, 12, 0, 0, 0, time.UTC) }
 
 func getSave(path string, at time.Time) history.Entry {
 	return history.Entry{Kind: history.KindWrite, Path: path, HashBefore: "a", HashAfter: "b", Time: at}
@@ -52,49 +52,49 @@ func TestAWriteUnderTheServiceFolderIsNotRecorded(t *testing.T) {
 }
 
 func TestSavesOfThePersonWithinTenSecondsMerge(t *testing.T) {
-	last := getSave("Heat.md", noon)
+	last := getSave("Heat.md", getNoon())
 
 	for _, after := range []time.Duration{time.Second, 5 * time.Second, 10 * time.Second} {
-		if !history.CanMerge(last, getSave("Heat.md", noon.Add(after))) {
+		if !history.CanMerge(last, getSave("Heat.md", getNoon().Add(after))) {
 			t.Errorf("a save %v after the last one does not merge", after)
 		}
 	}
 }
 
 func TestASaveOfThePersonElevenSecondsLaterDoesNotMerge(t *testing.T) {
-	if history.CanMerge(getSave("Heat.md", noon), getSave("Heat.md", noon.Add(11*time.Second))) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(11*time.Second))) {
 		t.Error("a save 11 s after the last one merges")
 	}
 }
 
 func TestSavesOfTwoNotesDoNotMerge(t *testing.T) {
-	if history.CanMerge(getSave("Heat.md", noon), getSave("Cold.md", noon.Add(time.Second))) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Cold.md", getNoon().Add(time.Second))) {
 		t.Error("saves of two notes merge")
 	}
 }
 
 func TestWritesOfAnAgentNeverMerge(t *testing.T) {
-	if history.CanMerge(getAgentWrite("Heat.md", noon), getAgentWrite("Heat.md", noon.Add(time.Second))) {
+	if history.CanMerge(getAgentWrite("Heat.md", getNoon()), getAgentWrite("Heat.md", getNoon().Add(time.Second))) {
 		t.Error("two writes of an agent run merge")
 	}
 }
 
 func TestASaveOfThePersonDoesNotMergeIntoAnAgentWrite(t *testing.T) {
-	if history.CanMerge(getAgentWrite("Heat.md", noon), getSave("Heat.md", noon.Add(2*time.Second))) {
+	if history.CanMerge(getAgentWrite("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(2*time.Second))) {
 		t.Error("a save of the person merges into a write of an agent")
 	}
 }
 
 func TestAnAgentWriteDoesNotMergeIntoASaveOfThePerson(t *testing.T) {
-	if history.CanMerge(getSave("Heat.md", noon), getAgentWrite("Heat.md", noon.Add(2*time.Second))) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getAgentWrite("Heat.md", getNoon().Add(2*time.Second))) {
 		t.Error("a write of an agent merges into a save of the person")
 	}
 }
 
 func TestAMoveDoesNotMergeIntoASave(t *testing.T) {
-	move := history.Entry{Kind: history.KindMove, PathBefore: "Heat.md", Path: "Physics/Heat.md", Time: noon.Add(time.Second)}
+	move := history.Entry{Kind: history.KindMove, PathBefore: "Heat.md", Path: "Physics/Heat.md", Time: getNoon().Add(time.Second)}
 
-	if history.CanMerge(getSave("Heat.md", noon), move) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), move) {
 		t.Error("a move merges into a save")
 	}
 }
