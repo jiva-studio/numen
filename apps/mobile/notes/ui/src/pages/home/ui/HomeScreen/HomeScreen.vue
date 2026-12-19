@@ -230,6 +230,7 @@ function onBack(): void {
     :identity="identity"
     :storage="device.storage"
     :is-allowed="!pages.page.value && !notice.text.value && !device.dictation?.isFinishing"
+    :dictation-error="device.dictation?.error"
     @back-up="pages.open({ kind: 'sync' })"
   />
 </template>

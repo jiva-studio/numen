@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The reminder to back up the identity, at the top of the home screen while `isAllowed`: "Back up" emits `back-up`,
- * Close puts it away until its schedule shows it again. It reads the identity again each time it is allowed and each
- * time the phone shows the app again.
+ * Close puts it away until its schedule shows it again. It reads the identity again each time it is allowed, each time
+ * the phone shows the app again and each time a dictation fails, since the dictation may have created the identity.
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { ReminderCard } from '@numen/mobile-ui'
@@ -18,6 +18,7 @@ const props = defineProps<{
   identity: Pick<IdentityApi, 'getIdentity'>
   storage: DevicePreferences
   isAllowed: boolean
+  dictationError?: string | null | undefined
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -39,6 +40,12 @@ watch(
   () => props.isAllowed,
   (isAllowed) => {
     if (isAllowed) runInBackground(reminder.load(), reportFailure)
+  },
+)
+watch(
+  () => props.dictationError,
+  (dictationError) => {
+    if (dictationError && props.isAllowed) runInBackground(reminder.load(), reportFailure)
   },
 )
 
