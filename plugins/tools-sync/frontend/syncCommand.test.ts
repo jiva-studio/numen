@@ -9,6 +9,7 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_COMMAND } from './index'
+import { BackupGateDialog } from './identity'
 import { ConfirmDialog } from '@numen/ui'
 import { flushPromises } from '@vue/test-utils'
 import { WORDS } from './words'
@@ -19,6 +20,7 @@ interface Server {
   readonly differCount?: number
   readonly phase?: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
   readonly isSyncChosen?: boolean
+  readonly isBackedUp?: boolean
 }
 
 const calls: string[] = []
@@ -47,6 +49,8 @@ const stubServer = (server: Server) => {
       case 'ListRemoteVaults':
         isSyncChosen = true
         return Promise.resolve(Response.json({ vaults: server.cloud }))
+      case 'GetOrCreateIdentity':
+        return Promise.resolve(Response.json({ isBackedUp: server.isBackedUp ?? true }))
       case 'PreviewConnect':
         return Promise.resolve(Response.json({ differCount: server.differCount ?? 0 }))
       case 'GetSubscription':
@@ -270,6 +274,66 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
     const { context, dialogs } = await useCloudCopy(0)
 
     expect(isConnected()).toBe(true)
+    expect(dialogs.getOpened()).toHaveLength(0)
+    context.dispose()
+  })
+})
+
+describe('the backup before "Sync this vault"', () => {
+  it('asks to back up the identity first and opens the check of the words on Identity and licenses', async () => {
+    const { context, dialogs, host } = await run({
+      cloud: [],
+      state: 'notConnected',
+      isBackedUp: false,
+    })
+
+    const question = dialogs.getOpened().at(-1)
+    expect(question?.component).toBe(BackupGateDialog)
+    expect(question?.props).toMatchObject({ problem: '' })
+    expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+
+    ;(question?.props as { onWords: () => void }).onWords()
+    await flushPromises()
+
+    expect(host.ui.commands.getRuns()).toStrictEqual([
+      { ...OPEN_PLANS, values: { page: SETTINGS_IDENTITY_PAGE, setting: 'backup.words' } },
+    ])
+    expect(dialogs.getOpened()).toHaveLength(0)
+    context.dispose()
+  })
+
+  it('syncs the vault the command ran for once the backup is made, when another vault is open by then', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const server = { cloud: [], state: 'notConnected' as const, isBackedUp: false }
+    const { context, dialogs, host } = await run(server)
+
+    ;(dialogs.getOpened().at(-1)?.props as { onWords: () => void }).onWords()
+    const home = { id: 'v2', name: 'Home' }
+    ;(host.vault.vaults as MockVaultsHost).setState({
+      vaults: [{ id: 'v1', name: 'Work' }, home],
+      current: home,
+    })
+    server.isBackedUp = true
+    await vi.advanceTimersByTimeAsync(2_000)
+    await flushPromises()
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"new"}')
+    expect(calls.filter((one) => one.startsWith('ConnectVault'))).toHaveLength(1)
+    vi.useRealTimers()
+    context.dispose()
+  })
+
+  it('leaves the vault as it was on Cancel', async () => {
+    const { context, dialogs, running } = await run({
+      cloud: [],
+      state: 'notConnected',
+      isBackedUp: false,
+    })
+
+    ;(dialogs.getOpened().at(-1)?.props as { onCancel: () => void }).onCancel()
+    await running
+
+    expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
     expect(dialogs.getOpened()).toHaveLength(0)
     context.dispose()
   })

@@ -211,7 +211,7 @@ func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.Get
 	return connect.NewResponse(&v1.GetPublicIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
 		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
-		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked,
+		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
 	}), nil
 }
 
@@ -229,10 +229,19 @@ func (s *service) GetOrCreateIdentity(
 	return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
 		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
-		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked,
+		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
 	}), nil
 }
 
+// MakeBackup makes the backup of the identity GetOrCreateIdentity created, as the check of three of its words does;
+// an identity the test set up some other way is backed up from the start.
+func (f *Fake) MakeBackup() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.record != nil {
+		f.record.isUnsaved = false
+	}
+}
 func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
 	f.t.Helper()
 	record, code, err := f.read()
@@ -240,6 +249,7 @@ func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
 		return record, code, err
 	}
 	created := newRecord(f.t)
+	created.isUnsaved = true
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.pending != nil && !f.pending.refused {
@@ -277,6 +287,7 @@ func toPublicIdentity(record fakeIdentity) account.PublicIdentity {
 		KeyEpoch:           record.Chain.GetKeyHistory().Epoch(),
 		ChainLength:        checkedint.ClampUint32(record.Chain.Len()),
 		IsRevoked:          isRevoked(record),
+		IsBackedUp:         !record.isUnsaved,
 	}
 }
 
@@ -322,9 +333,10 @@ func joinChain(t *testing.T, chain identity.Chain, root identity.RecoveryKey, ke
 // fakeIdentity is the identity of the fake: the record, the chain and the keys that make a revoke possible.
 type fakeIdentity struct {
 	identity.Record
-	Chain identity.Chain
-	root  identity.RecoveryKey
-	keys  identity.AccountKeys
+	Chain     identity.Chain
+	root      identity.RecoveryKey
+	keys      identity.AccountKeys
+	isUnsaved bool
 }
 
 func isRevoked(record fakeIdentity) bool {

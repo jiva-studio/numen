@@ -120,6 +120,7 @@ func newAccountHost(t *testing.T) accountHost {
 			DeviceFingerprint:  "AAAA BBBB 0000 0000 0000 0000 0000 0000",
 			DeviceSignKey:      bytes.Repeat([]byte{1}, 32),
 			Chain:              []byte("chain"),
+			IsBackedUp:         true,
 		},
 	}
 	fake := newCallers()
@@ -272,11 +273,11 @@ func TestThePublicIdentityHasFingerprintsTheSignKeyAndTheChainAndNothingSecret(t
 	got := response.Msg
 	want := h.operations.public
 	if got.GetAccountFingerprint() != want.AccountFingerprint || got.GetDeviceFingerprint() != want.DeviceFingerprint ||
-		!bytes.Equal(got.GetDeviceSignKey(), want.DeviceSignKey) || !bytes.Equal(got.GetChain(), want.Chain) {
+		!bytes.Equal(got.GetDeviceSignKey(), want.DeviceSignKey) || !bytes.Equal(got.GetChain(), want.Chain) || !got.GetIsBackedUp() {
 		t.Errorf("response = %v, want %+v", got, want)
 	}
-	if fields := got.ProtoReflect().Descriptor().Fields().Len(); fields != 8 {
-		t.Errorf("the response has %d fields, want the 7 public ones and error", fields)
+	if fields := got.ProtoReflect().Descriptor().Fields().Len(); fields != 9 {
+		t.Errorf("the response has %d fields, want the 8 public ones and error", fields)
 	}
 }
 

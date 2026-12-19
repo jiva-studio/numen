@@ -128,7 +128,7 @@ export const WORDS = {
   deleted: 'Deleted',
   deletedText: 'The cloud deleted your vaults. Buy a subscription to sync again.',
   noIdentityText:
-    'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
+    'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
   switchQuestion: (name: string): string => `Switch to ${name}?`,
@@ -193,6 +193,12 @@ export const WORDS = {
   getVault: 'Get vault',
   cancel: 'Cancel',
   closeDialog: 'Close',
+  backupFirstTitle: 'Back up your identity first',
+  backupFirstText:
+    'Numen Sync and subscriptions belong to your identity. Without a backup, losing this device loses them.',
+  backupDownloadKit: 'Download recovery kit',
+  backupCheckWords: 'Check the words',
+  openIdentity: 'Open Identity and licenses',
   notesDiffer: (count: number): string =>
     count === 1
       ? '1 note differs from the vault in the cloud. Get it anyway?'

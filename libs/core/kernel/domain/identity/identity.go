@@ -68,7 +68,7 @@ type WordAnswer struct {
 const CheckedWordCount = 3
 
 // Public is what the identity of this device shows to a plugin and to a server: fingerprints, the
-// public signing key of the device and the signed device chain. It holds no secret.
+// public signing key of the device, the signed device chain and whether its backup is made. It holds no secret.
 type Public struct {
 	AccountFingerprint string
 	DeviceFingerprint  string
@@ -77,6 +77,7 @@ type Public struct {
 	KeyEpoch           uint32
 	ChainLength        int
 	IsRevoked          bool
+	IsBackedUp         bool
 }
 
 // PendingRestore is what a restore that waits for the account chain shows to a plugin: public keys only.

@@ -13,6 +13,8 @@ const createClient = (
   getAccountState: vi.fn(() => Promise.resolve(state)),
   deleteCloudData: vi.fn(() => Promise.resolve()),
   exportAccountData: vi.fn(() => Promise.resolve('{"ok":true}')),
+  getOrCreateIdentity: vi.fn(() => Promise.resolve(true)),
+  isBackedUp: vi.fn(() => Promise.resolve(true)),
 })
 
 const createSaveFile = () => vi.fn<SaveFile>(() => Promise.resolve(undefined))

@@ -81,7 +81,10 @@ const mountCard = (props: InstanceType<typeof SubscriptionCard>['$props']) => {
 
 const render = async (
   response: SubscriptionResponse,
-  extra: { isPurchaseBlocked?: boolean } = {},
+  extra: {
+    isPurchaseBlocked?: boolean
+    requireBackup?: (action: () => Promise<unknown>) => Promise<void>
+  } = {},
   selectPlans: (plans: typeof PLANS) => typeof PLANS = (plans) => plans,
 ) => {
   const client = createClient(() => Promise.resolve(response))
@@ -344,7 +347,7 @@ describe('SubscriptionCard', () => {
     const { wrapper } = await render(createResponse({ hasIdentity: false, phase: '' }))
 
     expect(wrapper.text()).toContain(
-      'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
+      'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
     )
     expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(getHeadings(wrapper)).toContain('No identity on this device')
@@ -411,6 +414,22 @@ describe('SubscriptionCard', () => {
     await subscribeTo(wrapper, '250 GB', 'Yearly')
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro-yearly', expect.any(String))
+  })
+
+  it('buys the plan only once the backup of the identity is made', async () => {
+    const waiting: (() => Promise<unknown>)[] = []
+    const requireBackup = vi.fn((action: () => Promise<unknown>) => {
+      waiting.push(action)
+      return Promise.resolve()
+    })
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }), { requireBackup })
+
+    await subscribeTo(wrapper, '100 GB')
+
+    expect(requireBackup).toHaveBeenCalledOnce()
+    expect(client.createCheckout).not.toHaveBeenCalled()
+    await waiting[0]?.()
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
   })
 
   it('buys nothing when Choose a plan is closed', async () => {
@@ -514,7 +533,7 @@ describe('SubscriptionCard', () => {
     })
     await flushPromises()
     expect(wrapper.text()).toContain(
-      'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
+      'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
     )
 
     answer = createResponse({ phase: 'none' })
