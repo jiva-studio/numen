@@ -28,7 +28,10 @@ func getEntries() []entry {
 		{context.DeadlineExceeded, server.CodeUnavailable, "The account server did not answer in time. Try again."},
 		{session.ErrRateLimited, server.CodeUnavailable, "The account server is busy. Try again in a minute."},
 		{session.ErrNoServer, server.CodeUnavailable, "No account server is set. Enter the server address in the settings of Numen Account."},
-		{session.ErrInsecureAddress, server.CodeInvalidArgument, "The server address must start with https://, or be an http address on this computer. Check the server address in the settings of Numen Account."},
+		{
+			session.ErrInsecureAddress, server.CodeInvalidArgument,
+			"The server address must start with https://, or be an http address on this computer. Check the server address in the settings of Numen Account.",
+		},
 		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already."},
 		{subscription.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already."},
 		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan."},
