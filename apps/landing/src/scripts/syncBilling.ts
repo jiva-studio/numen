@@ -1,4 +1,4 @@
-/** The two billing calls the site makes to the sync server, and the text the person reads for each refusal. */
+/** The two billing calls the site makes to the account server, and the text the person reads for each refusal. */
 
 /** The refusals the server names, and `network` and `unexpected` for an answer the page did not get or cannot read. */
 export type BillingError =
@@ -25,12 +25,12 @@ const SERVER_ERRORS: ReadonlySet<string> = new Set([
   'not_found',
 ])
 
-/** Asks the sync server for a Paddle transaction of the price; the value is its transaction id. */
+/** Asks the account server for a Paddle transaction of the price; the value is its transaction id. */
 export function startCheckout(serverUrl: string, priceId: string): Promise<BillingResult> {
   return sendBillingRequest(serverUrl, '/billing/checkout', { price_id: priceId }, 'transaction_id')
 }
 
-/** Asks the sync server for a new license key of the subscription the transaction bought; the value is the key. */
+/** Asks the account server for a new license key of the subscription the transaction bought; the value is the key. */
 export function recoverKey(serverUrl: string, transactionId: string): Promise<BillingResult> {
   return sendBillingRequest(
     serverUrl,
@@ -40,7 +40,7 @@ export function recoverKey(serverUrl: string, transactionId: string): Promise<Bi
   )
 }
 
-/** Returns the page of the sync server that shows the license key once the transaction is paid. */
+/** Returns the page of the account server that shows the license key once the transaction is paid. */
 export function getSuccessUrl(serverUrl: string, transactionId: string): string {
   const url = new URL('/billing/done', serverUrl)
   url.searchParams.set('transaction_id', transactionId)

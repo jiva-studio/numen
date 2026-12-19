@@ -103,7 +103,7 @@ test('a page address without a transaction opens no checkout', () => {
   for (const search of ['', '?transaction=', '?transaction=pri_01abc']) {
     const source = getCheckoutSource(search)
     assert.deepEqual(source, { kind: 'none' })
-    openCheckout(paddle, source, 'https://sync.numen.md', 'light')
+    openCheckout(paddle, source, 'https://account.numen.md', 'light')
   }
 
   assert.deepEqual(paddle.calls.open, [])
@@ -138,7 +138,7 @@ test('a live page leaves the environment of Paddle.js as it is', () => {
 test('a website purchase opens inline and returns to the page of the sync server that shows the key', () => {
   const paddle = new PaddleStandIn()
 
-  openCheckout(paddle, getCheckoutSource('?transaction=txn_01abc'), 'https://sync.numen.md', 'light')
+  openCheckout(paddle, getCheckoutSource('?transaction=txn_01abc'), 'https://account.numen.md', 'light')
 
   assert.equal(paddle.calls.open.length, 1)
   const [options] = paddle.calls.open
@@ -146,13 +146,13 @@ test('a website purchase opens inline and returns to the page of the sync server
   assert.equal(options.settings.displayMode, 'inline')
   assert.equal(options.settings.theme, 'light')
   assert.equal(options.settings.frameTarget, CHECKOUT_FRAME)
-  assert.equal(options.settings.successUrl, 'https://sync.numen.md/billing/done?transaction_id=txn_01abc')
+  assert.equal(options.settings.successUrl, 'https://account.numen.md/billing/done?transaction_id=txn_01abc')
 })
 
 test('a payment link is left to Paddle.js, which opens it on initialization', () => {
   const paddle = new PaddleStandIn()
 
-  openCheckout(paddle, getCheckoutSource('?_ptxn=txn_01abc'), 'https://sync.numen.md', 'light')
+  openCheckout(paddle, getCheckoutSource('?_ptxn=txn_01abc'), 'https://account.numen.md', 'light')
 
   assert.deepEqual(paddle.calls.open, [])
 })
@@ -160,9 +160,9 @@ test('a payment link is left to Paddle.js, which opens it on initialization', ()
 test('a checkout opens again in the theme the site switches to, a website purchase still returning to its key', () => {
   const paddle = new PaddleStandIn()
 
-  reopenCheckout(paddle, getCheckoutSource('?transaction=txn_01abc'), 'https://sync.numen.md', 'dark')
-  reopenCheckout(paddle, getCheckoutSource('?_ptxn=txn_01def'), 'https://sync.numen.md', 'dark')
-  reopenCheckout(paddle, getCheckoutSource(''), 'https://sync.numen.md', 'dark')
+  reopenCheckout(paddle, getCheckoutSource('?transaction=txn_01abc'), 'https://account.numen.md', 'dark')
+  reopenCheckout(paddle, getCheckoutSource('?_ptxn=txn_01def'), 'https://account.numen.md', 'dark')
+  reopenCheckout(paddle, getCheckoutSource(''), 'https://account.numen.md', 'dark')
 
   const [closeFirst, website, closeSecond, paymentLink] = paddle.calls.open
   assert.equal(paddle.calls.open.length, 4)
@@ -170,7 +170,7 @@ test('a checkout opens again in the theme the site switches to, a website purcha
   assert.equal(closeSecond, 'close')
   assert.equal(website.transactionId, 'txn_01abc')
   assert.equal(website.settings.theme, 'dark')
-  assert.equal(website.settings.successUrl, 'https://sync.numen.md/billing/done?transaction_id=txn_01abc')
+  assert.equal(website.settings.successUrl, 'https://account.numen.md/billing/done?transaction_id=txn_01abc')
   assert.equal(paymentLink.transactionId, 'txn_01def')
   assert.equal(paymentLink.settings.theme, 'dark')
   assert.equal(paymentLink.settings.successUrl, undefined)

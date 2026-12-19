@@ -26,7 +26,7 @@ function findPage(): KeyRecoveryPage | undefined {
 }
 
 /**
- * Sends the transaction ID of the lost key page to the sync server and shows the new key once. The form goes away
+ * Sends the transaction ID of the lost key page to the account server and shows the new key once. The form goes away
  * after a key is shown, because a second request would revoke that key too.
  */
 export function initKeyRecovery(serverUrl: string): void {
