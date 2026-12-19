@@ -23,15 +23,24 @@ async function* watchNothing(signal: AbortSignal): AsyncGenerator<VaultChangeEve
   yield* []
 }
 
-/** The phone already has its identity, as the vault in Numen Sync implies; making or restoring one is refused. */
+/**
+ * The phone already has its identity with its backup, as the vault in Numen Sync implies; making, restoring or backing
+ * up one is refused.
+ */
 const IDENTITY: IdentityApi = {
   getIdentity: () =>
     Promise.resolve(
-      asValue({ accountFingerprint: 'story-account', deviceFingerprint: 'story-phone' }),
+      asValue({
+        accountFingerprint: 'story-account',
+        deviceFingerprint: 'story-phone',
+        isBackedUp: true,
+      }),
     ),
   generateWords: () => Promise.resolve(asFailure('not in the story')),
   createIdentity: () => Promise.resolve(asFailure('not in the story')),
   startRestore: () => Promise.resolve(asFailure('not in the story')),
+  getWords: () => Promise.resolve(asFailure('not in the story')),
+  confirmWords: () => Promise.resolve(asFailure('not in the story')),
 }
 
 /** The calls the home screen makes, answered by a core in memory that opens with the garden. */

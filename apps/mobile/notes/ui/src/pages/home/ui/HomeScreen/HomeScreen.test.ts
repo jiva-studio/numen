@@ -374,26 +374,16 @@ describe('the home screen', () => {
   })
 
   it('captures the Plex note path when sending', async () => {
-    const phone = createStoryPhone()
     const asked: Question[] = []
-    let readIdentity = phone.identity.getIdentity
-    const home = await mountHome(
-      {
-        agent: createListeningAgent(asked),
-        identity: { ...phone.identity, getIdentity: () => readIdentity() },
-        message: 'Add a child note',
-        plexPath: 'Beds/Compost.md',
-      },
-      phone,
-    )
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+      plexPath: 'Beds/Compost.md',
+    })
     await tap(home, '.message-field__agent')
 
-    const identity = await phone.identity.getIdentity()
-    let finishIdentity: () => void = () => undefined
-    readIdentity = () => new Promise((resolve) => (finishIdentity = () => resolve(identity)))
-    await tap(home, '.message-field__agent')
+    await home.get('.message-field__agent').trigger('click')
     await home.setProps({ plexPath: 'Garden.md' })
-    finishIdentity()
     await flushPromises()
 
     expect(asked[0]?.screen).toEqual({
@@ -471,7 +461,7 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Chats')).toBe(true)
   })
 
-  it('opens Numen Sync, where the identity is made, for a message sent on a phone with no identity', async () => {
+  it('sends a message on a phone with no identity to the agent, which makes the identity', async () => {
     const phone = createStoryPhone()
     const asked: Question[] = []
     const home = await mountHome(
@@ -486,8 +476,8 @@ describe('the home screen', () => {
     await home.get('.message-field__agent').trigger('click')
     await flushPromises()
 
-    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
-    expect(asked).toStrictEqual([])
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
+    expect(asked.map((question) => question.text)).toStrictEqual(['Water the beans'])
   })
 
   it('puts the next message to the model chosen on the chat page', async () => {
@@ -542,5 +532,51 @@ describe('the home screen', () => {
     await flushPromises()
     expect(home.emitted('vault-opened')).toEqual([[{ id: 'work', name: 'Work' }]])
     expect(home.get('.home-screen').attributes('inert')).toBeUndefined()
+  })
+})
+
+describe('the reminder to back up the identity', () => {
+  const NOT_BACKED_UP = { accountFingerprint: 'account', deviceFingerprint: 'phone', isBackedUp: false }
+  const REMINDER = 'section[aria-label="Back up your identity"]'
+
+  async function mountWithoutBackup() {
+    const phone = createStoryPhone()
+    return mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) } },
+      phone,
+    )
+  }
+
+  it('shows the reminder while the identity of the phone has no backup', async () => {
+    const home = await mountWithoutBackup()
+
+    expect(home.get(REMINDER).text()).toContain(
+      'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
+    )
+  })
+
+  it('shows no reminder for an identity with a backup', async () => {
+    const home = await mountHome()
+
+    expect(home.find(REMINDER).exists()).toBe(false)
+  })
+
+  it('opens Numen Sync, where the backup is made, from the reminder', async () => {
+    const home = await mountWithoutBackup()
+
+    const backUp = home.get(REMINDER).findAll('button').find((one) => one.text() === 'Back up')
+    await backUp?.trigger('click')
+    await flushPromises()
+
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
+  })
+
+  it('puts the reminder away on Close and keeps the closing on the phone', async () => {
+    const home = await mountWithoutBackup()
+
+    await tap(home, `${REMINDER} button[aria-label="Close"]`)
+
+    expect(home.find(REMINDER).exists()).toBe(false)
+    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({ count: 1 })
   })
 })

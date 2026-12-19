@@ -39,20 +39,38 @@ describe('createIdentityApi', () => {
     expect(Object.keys(identity ?? {}).sort()).toStrictEqual([
       'accountFingerprint',
       'deviceFingerprint',
+      'isBackedUp',
     ])
     expect(await api.getIdentity()).toStrictEqual({ ok: true, value: identity })
     expect(core.sent.created).toStrictEqual([[...RECOVERY_WORDS]])
   })
 
-  it('starts a restore with the words and the confirmation to restore without a chain mark', async () => {
+  it('starts a restore with the words, the confirmation to restore without a chain mark and the leave to replace an identity without backup', async () => {
     const core = createIdentityCore()
     const api = createIdentityApi(core.rpc)
 
     expect(await api.startRestore(COMPUTER_WORDS)).toStrictEqual({ ok: true, value: undefined })
     expect(core.sent.restored).toStrictEqual([
-      { words: [...COMPUTER_WORDS], confirmUnmarked: true },
+      { words: [...COMPUTER_WORDS], confirmUnmarked: true, replaceUnsavedIdentity: true },
     ])
-    expect(await api.getIdentity()).toStrictEqual({ ok: true, value: { ...COMPUTER_IDENTITY } })
+    expect(await api.getIdentity()).toStrictEqual({
+      ok: true,
+      value: { ...COMPUTER_IDENTITY, isBackedUp: true },
+    })
+  })
+
+  it('restores the identity of the computer in place of an identity of the phone without backup', async () => {
+    const core = createIdentityCore()
+    const api = createIdentityApi(core.rpc)
+    await api.createIdentity(RECOVERY_WORDS)
+
+    expect(await api.startRestore(COMPUTER_WORDS)).toStrictEqual({ ok: true, value: undefined })
+
+    expect(await api.getIdentity()).toStrictEqual({
+      ok: true,
+      value: { ...COMPUTER_IDENTITY, isBackedUp: true },
+    })
+    expect(core.getKeptWords()).toBeUndefined()
   })
 
   it('says that some words are not valid when the core refuses the words of a restore', async () => {
@@ -75,5 +93,59 @@ describe('createIdentityApi', () => {
       error:
         'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
     })
+  })
+
+describe('createIdentityApi backup', () => {
+  it('reads a new identity as not backed up while the core keeps its words', async () => {
+    const core = createIdentityCore()
+    const api = createIdentityApi(core.rpc)
+    await api.createIdentity(RECOVERY_WORDS)
+
+    const found = await api.getIdentity()
+
+    expect(found.ok && found.value?.isBackedUp).toBe(false)
+  })
+
+  it('reads the words the core keeps', async () => {
+    const core = createIdentityCore()
+    const api = createIdentityApi(core.rpc)
+    await api.createIdentity(RECOVERY_WORDS)
+
+    expect(await api.getWords()).toStrictEqual({ ok: true, value: [...RECOVERY_WORDS] })
+  })
+
+  it('makes the backup with three right words, and then the core keeps no word', async () => {
+    const core = createIdentityCore()
+    const api = createIdentityApi(core.rpc)
+    await api.createIdentity(RECOVERY_WORDS)
+
+    const confirmed = await api.confirmWords([
+      { position: 3, word: 'thank' },
+      { position: 7, word: 'worth' },
+      { position: 11, word: 'orbit' },
+    ])
+
+    expect(confirmed).toStrictEqual({ ok: true, value: undefined })
+    const found = await api.getIdentity()
+    expect(found.ok && found.value?.isBackedUp).toBe(true)
+    expect(await api.getWords()).toStrictEqual({
+      ok: false,
+      error: 'This device keeps no recovery words.',
+    })
+  })
+
+  it('keeps the words and makes no backup when a word is wrong', async () => {
+    const core = createIdentityCore()
+    const api = createIdentityApi(core.rpc)
+    await api.createIdentity(RECOVERY_WORDS)
+
+    const confirmed = await api.confirmWords([
+      { position: 3, word: 'thank' },
+      { position: 7, word: 'wave' },
+      { position: 11, word: 'orbit' },
+    ])
+
+    expect(confirmed).toStrictEqual({ ok: false, error: 'Some words are not valid.' })
+    expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
   })
 })
