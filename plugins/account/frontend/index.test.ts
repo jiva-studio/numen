@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { SETTINGS_OPEN_COMMAND } from '@numen/plugin-sdk'
-import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
+import {
+  createMockDialogHost,
+  createMockHostServices,
+  createMockPluginContext,
+} from '@numen/plugin-sdk/testing'
+import { BackupGateDialog } from './identity'
 import { activate, SUBSCRIPTION_VIEW } from './index'
 import { WORDS } from './words'
 
@@ -9,6 +14,7 @@ const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 
 interface Server {
   readonly hasIdentity: boolean
+  readonly isBackedUp?: boolean
 }
 
 const PLANS = [
@@ -53,6 +59,8 @@ const answer = (server: Server, method: string | undefined): Response => {
       return Response.json({ plans: PLANS })
     case 'CreateCheckout':
       return Response.json({ checkoutUrl: CHECKOUT_URL })
+    case 'GetOrCreateIdentity':
+      return Response.json({ isBackedUp: server.isBackedUp ?? true })
     default:
       return Response.json({ code: 'internal', message: 'unknown' }, { status: 500 })
   }
@@ -69,12 +77,25 @@ const stubServer = (server: Server) => {
 const mountCard = async (server: Server) => {
   stubServer(server)
   const context = createMockPluginContext({ pluginId: 'md.numen.account' })
-  activate(context, createMockHostServices())
+  const dialogs = createMockDialogHost()
+  activate(context, createMockHostServices({ dialogs }))
   const card = context.getRegisteredSettingsViews().find((one) => one.id === SUBSCRIPTION_VIEW)
   const wrapper = mount(card?.component as never)
   await vi.advanceTimersByTimeAsync(0)
   await flushPromises()
-  return { context, wrapper }
+  return { context, wrapper, dialogs }
+}
+
+const choosePlan = async (wrapper: Awaited<ReturnType<typeof mountCard>>['wrapper']) => {
+  await wrapper
+    .findAll('button')
+    .find((one) => one.text() === 'Choose a plan')
+    ?.trigger('click')
+  await flushPromises()
+  Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+    .find((one) => one.textContent.trim() === 'Subscribe')
+    ?.click()
+  await flushPromises()
 }
 
 beforeEach(() => {
@@ -144,17 +165,19 @@ describe('the Numen Account plugin frontend', () => {
   it('opens the payment page of the chosen plan through the identity of the plugin when the person buys', async () => {
     const { context, wrapper } = await mountCard({ hasIdentity: true })
 
-    await wrapper
-      .findAll('button')
-      .find((one) => one.text() === 'Choose a plan')
-      ?.trigger('click')
-    await flushPromises()
-    Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
-      .find((one) => one.textContent.trim() === 'Subscribe')
-      ?.click()
-    await flushPromises()
+    await choosePlan(wrapper)
 
     expect(context.getOpenedAddresses()).toStrictEqual([CHECKOUT_URL])
+    wrapper.unmount()
+  })
+
+  it('asks to back up the identity first and opens no payment page while the backup is not made', async () => {
+    const { context, wrapper, dialogs } = await mountCard({ hasIdentity: true, isBackedUp: false })
+
+    await choosePlan(wrapper)
+
+    expect(dialogs.getOpened().at(-1)?.component).toBe(BackupGateDialog)
+    expect(context.getOpenedAddresses()).toStrictEqual([])
     wrapper.unmount()
   })
 
