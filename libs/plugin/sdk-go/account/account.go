@@ -66,6 +66,8 @@ type PublicIdentity struct {
 	ChainLength uint32
 	// IsRevoked is true when the account revoked this device.
 	IsRevoked bool
+	// IsBackedUp is true once the backup of the identity is made: the check of three of its recovery words.
+	IsBackedUp bool
 }
 
 // Client asks the host for the identity of this device.

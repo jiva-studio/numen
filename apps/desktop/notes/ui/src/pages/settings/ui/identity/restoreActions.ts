@@ -1,5 +1,5 @@
 /** The actions that bring an identity to this device: a restore from the words or a kit, and the link of another device. */
-import { Keyboard, KeyRound, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
+import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
 import type { Result } from '@numen/result'
 import type { CardActionItem } from '@numen/ui'
 import { WORDS as words } from '../../words'
@@ -32,6 +32,19 @@ export const getRestoreActions = (isDisabled: boolean): readonly CardActionItem[
     ],
   },
   { id: 'join', label: words.identityJoin, icon: QrCode, isDisabled },
+]
+
+/** The actions of a device with no identity: the restores, the link of another device and the creation. */
+export const getNoneActions = (isDisabled: boolean): readonly CardActionItem[] => [
+  ...getRestoreActions(isDisabled),
+  {
+    id: 'create',
+    label: words.identityCreate,
+    icon: Plus,
+    isDisabled,
+    isPrimary: true,
+    isLabelKept: true,
+  },
 ]
 
 /** Deletes the identity of this device before the link of another device takes its place. */

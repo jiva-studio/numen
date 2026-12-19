@@ -105,6 +105,8 @@ message GetPublicIdentityResponse {
   // is_revoked is true when the account revoked this device.
   bool is_revoked = 7;
   ErrorCode error = 8;
+  // is_backed_up is true once the backup of the identity is made: the check of three of its recovery words.
+  bool is_backed_up = 9;
 }
 
 message HostAccountServiceGetOrCreateIdentityRequest {}
@@ -119,6 +121,7 @@ message HostAccountServiceGetOrCreateIdentityResponse {
   uint32 chain_length = 6;
   bool is_revoked = 7;
   ErrorCode error = 8;
+  bool is_backed_up = 9;
 }
 
 message SealDataRequest {

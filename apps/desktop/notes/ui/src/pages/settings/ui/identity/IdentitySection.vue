@@ -7,15 +7,8 @@
  * identity of another device may replace it once the person confirms.
  */
 import { computed } from 'vue'
-import { KeyRound, Plus } from '@lucide/vue'
-import {
-  CardActions,
-  EmptyBlock,
-  IslandCard,
-  Toast,
-  runInBackground,
-  type CardActionItem,
-} from '@numen/ui'
+import { KeyRound } from '@lucide/vue'
+import { CardActions, EmptyBlock, IslandCard, Toast, runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { InstallationIdentity } from '../../types'
 import { useIdentityJoin } from '../../model/useIdentityJoin'
@@ -34,10 +27,14 @@ import {
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
 import IdentityDetails from './IdentityDetails.vue'
-import { deleteBeforeJoin, getRestoreActions } from './restoreActions'
+import { deleteBeforeJoin, getNoneActions } from './restoreActions'
+import { watchBackupRequest, type BackupRequest } from './backupRequest'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ identity: InstallationIdentity }>()
+const props = defineProps<{
+  identity: InstallationIdentity
+  backupRequest?: BackupRequest | null
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const backup = useWordsBackup(() => props.identity)
@@ -69,17 +66,15 @@ const toast = computed(() => {
   return kit.isSaved.value ? words.kitSaved : ''
 })
 
-const noneActions = computed<readonly CardActionItem[]>(() => [
-  ...getRestoreActions(call.isBusy.value),
-  {
-    id: 'create',
-    label: words.identityCreate,
-    icon: Plus,
-    isDisabled: call.isBusy.value,
-    isPrimary: true,
-    isLabelKept: true,
-  },
-])
+const noneActions = computed(() => getNoneActions(call.isBusy.value))
+
+/* --------------------------------- Hooks ---------------------------------- */
+watchBackupRequest(() => props.backupRequest, current, {
+  create: () => actions.startSetup(),
+  downloadKit: () => kit.actions.download(),
+  checkWords: () => backup.actions.open(),
+  report: (caught) => (call.problem.value = formatError(caught)),
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChooseNone(id: string): void {

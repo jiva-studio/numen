@@ -477,3 +477,15 @@ type ResumeSubscriptionRequest struct {
 type ResumeSubscriptionResponse struct {
 	Subscription GetSubscriptionResponse `json:"subscription"`
 }
+
+// MethodGetOrCreateIdentity has the host create the identity of this device where there is none and answers whether
+// its backup is made.
+const MethodGetOrCreateIdentity = "GetOrCreateIdentity"
+
+// GetOrCreateIdentityRequest asks for the identity of this device, created where there is none.
+type GetOrCreateIdentityRequest struct{}
+
+// GetOrCreateIdentityResponse holds whether the backup of the identity is made.
+type GetOrCreateIdentityResponse struct {
+	IsBackedUp bool `json:"isBackedUp"`
+}

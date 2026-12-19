@@ -169,8 +169,10 @@ type GetPublicIdentityResponse struct {
 	// chain_length is the number of entries of chain.
 	ChainLength uint32 `protobuf:"varint,6,opt,name=chain_length,json=chainLength,proto3" json:"chain_length,omitempty"`
 	// is_revoked is true when the account revoked this device.
-	IsRevoked     bool      `protobuf:"varint,7,opt,name=is_revoked,json=isRevoked,proto3" json:"is_revoked,omitempty"`
-	Error         ErrorCode `protobuf:"varint,8,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	IsRevoked bool      `protobuf:"varint,7,opt,name=is_revoked,json=isRevoked,proto3" json:"is_revoked,omitempty"`
+	Error     ErrorCode `protobuf:"varint,8,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// is_backed_up is true once the backup of the identity is made: the check of three of its recovery words.
+	IsBackedUp    bool `protobuf:"varint,9,opt,name=is_backed_up,json=isBackedUp,proto3" json:"is_backed_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -261,6 +263,13 @@ func (x *GetPublicIdentityResponse) GetError() ErrorCode {
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
+func (x *GetPublicIdentityResponse) GetIsBackedUp() bool {
+	if x != nil {
+		return x.IsBackedUp
+	}
+	return false
+}
+
 type HostAccountServiceGetOrCreateIdentityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -308,6 +317,7 @@ type HostAccountServiceGetOrCreateIdentityResponse struct {
 	ChainLength        uint32                 `protobuf:"varint,6,opt,name=chain_length,json=chainLength,proto3" json:"chain_length,omitempty"`
 	IsRevoked          bool                   `protobuf:"varint,7,opt,name=is_revoked,json=isRevoked,proto3" json:"is_revoked,omitempty"`
 	Error              ErrorCode              `protobuf:"varint,8,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	IsBackedUp         bool                   `protobuf:"varint,9,opt,name=is_backed_up,json=isBackedUp,proto3" json:"is_backed_up,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -396,6 +406,13 @@ func (x *HostAccountServiceGetOrCreateIdentityResponse) GetError() ErrorCode {
 		return x.Error
 	}
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *HostAccountServiceGetOrCreateIdentityResponse) GetIsBackedUp() bool {
+	if x != nil {
+		return x.IsBackedUp
+	}
+	return false
 }
 
 type SealDataRequest struct {
@@ -1807,7 +1824,7 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"\x14SignAsDeviceResponse\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\x1a\n" +
-	"\x18GetPublicIdentityRequest\"\xc3\x02\n" +
+	"\x18GetPublicIdentityRequest\"\xe5\x02\n" +
 	"\x19GetPublicIdentityResponse\x12/\n" +
 	"\x13account_fingerprint\x18\x01 \x01(\tR\x12accountFingerprint\x12-\n" +
 	"\x12device_fingerprint\x18\x02 \x01(\tR\x11deviceFingerprint\x12&\n" +
@@ -1817,8 +1834,10 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"\fchain_length\x18\x06 \x01(\rR\vchainLength\x12\x1d\n" +
 	"\n" +
 	"is_revoked\x18\a \x01(\bR\tisRevoked\x12)\n" +
-	"\x05error\x18\b \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\".\n" +
-	",HostAccountServiceGetOrCreateIdentityRequest\"\xd7\x02\n" +
+	"\x05error\x18\b \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12 \n" +
+	"\fis_backed_up\x18\t \x01(\bR\n" +
+	"isBackedUp\".\n" +
+	",HostAccountServiceGetOrCreateIdentityRequest\"\xf9\x02\n" +
 	"-HostAccountServiceGetOrCreateIdentityResponse\x12/\n" +
 	"\x13account_fingerprint\x18\x01 \x01(\tR\x12accountFingerprint\x12-\n" +
 	"\x12device_fingerprint\x18\x02 \x01(\tR\x11deviceFingerprint\x12&\n" +
@@ -1828,7 +1847,9 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"\fchain_length\x18\x06 \x01(\rR\vchainLength\x12\x1d\n" +
 	"\n" +
 	"is_revoked\x18\a \x01(\bR\tisRevoked\x12)\n" +
-	"\x05error\x18\b \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"A\n" +
+	"\x05error\x18\b \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12 \n" +
+	"\fis_backed_up\x18\t \x01(\bR\n" +
+	"isBackedUp\"A\n" +
 	"\x0fSealDataRequest\x12\x18\n" +
 	"\acontext\x18\x01 \x01(\fR\acontext\x12\x14\n" +
 	"\x05plain\x18\x02 \x01(\fR\x05plain\"U\n" +

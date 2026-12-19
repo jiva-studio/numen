@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/identitysetup"
 )
 
 type accountUses struct {
@@ -18,17 +19,30 @@ type accountUses struct {
 
 // Account answers the methods of the settings view about the account on the server.
 type Account struct {
-	uses *accountUses
+	uses  *accountUses
+	setup *identitysetup.GetOrCreate
 }
 
 // New returns the methods with no account data until Use gives them.
-func New() *Account { return &Account{uses: nil} }
+func New() *Account { return &Account{uses: nil, setup: nil} }
 
 // Use gives the methods the use cases that read the state of the account, delete its cloud data and export it.
 func (a *Account) Use(read *accountdata.ReadState, remove *accountdata.DeleteCloudData, export *accountdata.ExportAccount) {
 	a.uses = &accountUses{ReadState: read, DeleteCloudData: remove, ExportAccount: export}
 }
 
+// UseSetup gives the methods the creation of the identity before Numen Sync is turned on.
+func (a *Account) UseSetup(setup *identitysetup.GetOrCreate) { a.setup = setup }
+
+// GetOrCreateIdentity has the host create the identity of this device where there is none and answers whether its backup
+// is made.
+func (a *Account) GetOrCreateIdentity(ctx context.Context, _ api.GetOrCreateIdentityRequest) (api.GetOrCreateIdentityResponse, error) {
+	if a.setup == nil {
+		return api.GetOrCreateIdentityResponse{}, errNoAccountData
+	}
+	isBackedUp, err := a.setup.Execute(ctx)
+	return api.GetOrCreateIdentityResponse{IsBackedUp: isBackedUp}, err
+}
 func (a *Account) getUses() (accountUses, error) {
 	if a.uses == nil {
 		return accountUses{}, errNoAccountData
