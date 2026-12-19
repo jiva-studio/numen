@@ -8,6 +8,10 @@ import android.os.Build;
 import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.OutOfQuotaPolicy;
+import androidx.work.WorkManager;
 
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -38,10 +42,11 @@ public class NumenCorePlugin extends Plugin {
     private static final String TAG = "NumenCore";
     private static final String MICROPHONE = "microphone";
     private static final String MICROPHONE_DENIED = "microphone-denied";
+    private static final String SUSPEND_WORK = "md.numen.notes.suspend";
 
     private static final CoreHolder<core.Core_> CORE_HOLDER = new CoreHolder<>(core.Core::newCore);
 
-    private static final ExecutorService LIFECYCLE_EXECUTOR = Executors.newSingleThreadExecutor();
+    static final ExecutorService LIFECYCLE_EXECUTOR = Executors.newSingleThreadExecutor();
 
     // The vault of the recovery words is used one step at a time, off the thread that draws.
     private static final ExecutorService WORDS_EXECUTOR = Executors.newSingleThreadExecutor();
@@ -218,6 +223,17 @@ public class NumenCorePlugin extends Plugin {
                 }
             }
         });
+        if (!isOnScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            enqueueSuspendWork();
+        }
+    }
+
+    // A running job keeps the process out of the cached state, where the freezer would stop the suspend mid-way.
+    private void enqueueSuspendWork() {
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(SuspendWorker.class)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build();
+        WorkManager.getInstance(getContext()).enqueueUniqueWork(SUSPEND_WORK, ExistingWorkPolicy.REPLACE, request);
     }
 
     private void cancelMicrophone() {
