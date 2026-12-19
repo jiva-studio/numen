@@ -112,10 +112,6 @@ function onFindItem(path: string): void {
   items.focus(path)
 }
 
-function onOpenAnswer(): void {
-  agentTalk.openChat(talk.card.value?.chatId ?? '')
-}
-
 function onBack(): void {
   items.note.stop()
   pages.back()
@@ -199,7 +195,7 @@ function onBack(): void {
     @open-item="onFindItem"
     @create-note="newNote.start"
     @choose-role="newNote.choose"
-    @open-answer="onOpenAnswer"
+    @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"

@@ -583,14 +583,14 @@ describe('the reminder to back up the identity', () => {
 
   it('shows the reminder once a dictation that made the identity is finished', async () => {
     const phone = createStoryPhone()
-    let found: typeof NOT_BACKED_UP | undefined
+    const found: { value?: typeof NOT_BACKED_UP } = {}
     const home = await mountHome(
-      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found)) } },
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
       phone,
     )
     const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
     await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: true } } })
-    found = NOT_BACKED_UP
+    found.value = NOT_BACKED_UP
 
     await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
     await flushPromises()
