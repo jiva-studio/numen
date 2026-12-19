@@ -12,9 +12,10 @@ Feature: Revoke a device
     And a sync server runs
     And the person creates an identity
     And the application "editor" starts
-    And the person opens the plans
+    And the person buys the plan "Basic"
+    And the person syncs the vault "Test"
     And the second computer is linked to the identity of the person
-    And the second computer opens the plans
+    And the second computer connects its vault "Copy" to the synced vault "Test"
 
   Rule: A revoked device leaves the identity
 

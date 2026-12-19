@@ -1,7 +1,9 @@
-# The real sync server and what it needs, for the tests of Numen Sync. The three images are private packages, tagged main; NUMEN_SYNC_IMAGE, NUMEN_SYNC_DEVTOOLS_IMAGE and
-# NUMEN_MIGRATE_IMAGE name others, such as a local build or the digests `eval "$(tests/server/stack.sh resolve)"` pins for a whole run.
+# The real sync server, the real account server and what they need, for the tests of Numen Sync and Numen Account. The four images are private packages, tagged main;
+# NUMEN_SYNC_IMAGE, NUMEN_SYNC_DEVTOOLS_IMAGE, NUMEN_MIGRATE_IMAGE and NUMEN_ACCOUNT_IMAGE name others, such as a local build or the digests
+# `eval "$(tests/server/stack.sh resolve)"` pins for a whole run. The account server runs under the profile account, which stack.sh turns on when its image
+# can be read; without it the stack starts with the sync server only, and the tests that sign in skip.
 # Bring it up with `make sync_stack_up`; `make sync_stack_env` prints the settings the tests read.
-# The ports are on 127.0.0.1 only. A second stack beside this one takes other ports: stack.sh derives the five from NUMEN_SYNC_PORT_BASE (default 8787). Development keys and passwords: this stack holds no real data.
+# The ports are on 127.0.0.1 only. A second stack beside this one takes other ports: stack.sh derives the six from NUMEN_SYNC_PORT_BASE (default 8787). Development keys and passwords: this stack holds no real data.
 # The real server cannot delete uploaded files: a full test run leaves about 1.8 GB in the bucket, and the Docker disk fills. After a full run recreate the stand
 # empty with `make sync_stack_fresh PROJECT=<name> [COMPOSE=<file>]`; it names what it removes first and refuses to run without the project name.
 # A stand made from an older copy of this file lacks NUMEN_SYNC_LIMIT_REQUESTS_ENABLED=false (as the stand numen-dev does); recreating it from this file makes the link tests fast.
@@ -74,15 +76,16 @@ services:
       - -listen=0.0.0.0:${NUMEN_SYNC_PORT_PAYMENT:-8788}
       - -public-url=http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}
       - -control=0.0.0.0:8789
-      - -webhook-target=http://127.0.0.1:8787/webhooks/paddle
+      - -webhook-target=http://127.0.0.1:${NUMEN_SYNC_WEBHOOK_PORT:-8787}/webhooks/paddle
       - -webhook-secret=pdl_ntfset_numen_dev_standin_secret
-    # The server and the stand control share this container's network, so their ports are published here too. The stand-in is at 127.0.0.1 for the server, which the real client
+    # The servers and the stand control share this container's network, so their ports are published here too. The stand-in is at 127.0.0.1 for the server, which the real client
     # accepts for a payment page over plain http, so no host name needs an entry in /etc/hosts.
     ports:
       - "127.0.0.1:${NUMEN_SYNC_PORT_SERVER:-8787}:8787"
       - "127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}:${NUMEN_SYNC_PORT_PAYMENT:-8788}"
       - "127.0.0.1:${NUMEN_SYNC_PORT_CONTROL:-8789}:8789"
       - "127.0.0.1:${NUMEN_SYNC_PORT_STAND:-8791}:8791"
+      - "127.0.0.1:${NUMEN_SYNC_PORT_ACCOUNT:-8792}:8792"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8789/checkouts"]
       interval: 3s
@@ -95,6 +98,7 @@ services:
       NUMEN_MIGRATE_DB_URL: postgres://numen_sync_owner:numen_sync_owner@postgres:5432/numen_sync?sslmode=disable
       NUMEN_MIGRATE_SYNC_ROLE: numen_sync
       NUMEN_MIGRATE_COMPUTE_ROLE: numen_compute
+      NUMEN_MIGRATE_ACCOUNT_ROLE: numen_account
     depends_on:
       postgres: {condition: service_healthy}
     restart: "no"
@@ -144,6 +148,40 @@ services:
       interval: 3s
       retries: 40
 
+  # The account server: sign-in, the chain of the account, device links and the subscription. It shares the database and the sessions of the sync server.
+  account:
+    image: ${NUMEN_ACCOUNT_IMAGE:-ghcr.io/jiva-studio/numen-account:main}
+    profiles: [account]
+    environment:
+      NUMEN_ACCOUNT_ENV: dev
+      NUMEN_ACCOUNT_LISTEN_ADDR: 0.0.0.0:8792
+      NUMEN_ACCOUNT_PUBLIC_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_ACCOUNT:-8792}
+      NUMEN_ACCOUNT_DB_URL: postgres://numen_account:numen_account@postgres:5432/numen_sync?sslmode=disable
+      NUMEN_ACCOUNT_HEALTH_TOKEN: numen-dev-health-token
+      NUMEN_ACCOUNT_PAYMENT_API_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}
+      NUMEN_ACCOUNT_PAYMENT_ENVIRONMENT: sandbox
+      NUMEN_ACCOUNT_PAYMENT_API_KEY: pdl_sdbx_apikey_standin
+      NUMEN_ACCOUNT_PAYMENT_PORTAL_URL: https://sandbox-customer-portal.paddle.com/cpl_standin
+      NUMEN_ACCOUNT_PAYMENT_CHECKOUT_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}/pay
+      NUMEN_ACCOUNT_PAYMENT_WEBHOOK_SECRET: pdl_ntfset_numen_dev_standin_secret
+      NUMEN_ACCOUNT_PAYMENT_PLANS_INTERVAL: 5s
+      NUMEN_ACCOUNT_LIMIT_SIGN_IN_SOURCE_PER_MINUTE: "100000"
+      NUMEN_ACCOUNT_LIMIT_ACCOUNTS_NEW_IPV4_PER_DAY: "100000"
+      NUMEN_ACCOUNT_LIMIT_ACCOUNTS_NEW_IPV6_PER_DAY: "100000"
+      NUMEN_ACCOUNT_LIMIT_ACCOUNTS_NEW_GLOBAL_PER_HOUR: "100000"
+      NUMEN_ACCOUNT_LIMIT_CHALLENGES_GLOBAL_PER_MINUTE: "100000"
+      NUMEN_ACCOUNT_LIMIT_REQUESTS_ENABLED: "false"
+    network_mode: "service:payment"
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      payment: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/numen-account", "healthcheck"]
+      interval: 3s
+      retries: 40
+
   # The stand control API, through which the tests change the server and its database. It runs with the environment of the server.
   stand:
     image: ${NUMEN_SYNC_DEVTOOLS_IMAGE:-ghcr.io/jiva-studio/numen-sync-devtools:main}
@@ -171,10 +209,11 @@ configs:
       CREATE USER numen_sync_owner PASSWORD 'numen_sync_owner';
       CREATE USER numen_sync PASSWORD 'numen_sync';
       CREATE USER numen_compute PASSWORD 'numen_compute';
+      CREATE USER numen_account PASSWORD 'numen_account';
       CREATE DATABASE numen_sync OWNER numen_sync_owner;
       \connect numen_sync
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute;
+      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute, numen_account;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO numen_sync;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO numen_sync;
 

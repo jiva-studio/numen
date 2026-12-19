@@ -131,6 +131,7 @@ describe('stand isolation', () => {
     for (const profile of [scenario, second]) {
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'server', 'http://127.0.0.1:18787')
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'signInServer', 'http://127.0.0.1:18792')
+      expect(profile.setPluginSetting).toHaveBeenCalledWith('md.numen.account', 'server', 'http://127.0.0.1:18792')
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'epochRootKey', currentKey)
       expect(profile.setPluginSetting).not.toHaveBeenCalledWith(SYNC_PLUGIN, 'downloadOnDemand', expect.anything())
       expect(profile.usePlaintextKeyFile).toHaveBeenCalledOnce()
