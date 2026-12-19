@@ -34,9 +34,17 @@ type toolList struct {
 	tools *v1.ListToolsResponse
 }
 
-// listings keeps the ListTools answer of every plugin by plugin id, the revision of the plugin's configuration
+// Listings is where the catalog keeps the tool listings and what it keys them by: the configuration revision of each
+// plugin and the revision of the catalog of search functions the tool descriptions name.
+type Listings struct {
+	Configs  ConfigRevisions
+	Files    ListingFiles
+	Revision func() string
+}
+
+// listingCache keeps the ListTools answer of every plugin by plugin id, the revision of the plugin's configuration
 // and the revision of the catalog of search functions the tool descriptions name, in memory and in files.
-type listings struct {
+type listingCache struct {
 	files       ListingFiles
 	configs     ConfigRevisions
 	getRevision func() string
@@ -44,13 +52,13 @@ type listings struct {
 	byPlugin    map[string]toolList
 }
 
-func newListings(files ListingFiles, configs ConfigRevisions, getRevision func() string) *listings {
-	return &listings{files: files, configs: configs, getRevision: getRevision, byPlugin: map[string]toolList{}}
+func newListingCache(inputs Listings) *listingCache {
+	return &listingCache{files: inputs.Files, configs: inputs.Configs, getRevision: inputs.Revision, byPlugin: map[string]toolList{}}
 }
 
 // getKey returns the key a listing of the plugin is kept under now, and false while the plugin has no
 // configuration revision.
-func (l *listings) getKey(pluginID string) (string, bool) {
+func (l *listingCache) getKey(pluginID string) (string, bool) {
 	config := l.configs.GetPluginConfigRevision(pluginID)
 	if config == "" {
 		return "", false
@@ -58,7 +66,7 @@ func (l *listings) getKey(pluginID string) (string, bool) {
 	return config + "+" + l.getRevision(), true
 }
 
-func (l *listings) get(pluginID, key string) (*v1.ListToolsResponse, bool) {
+func (l *listingCache) get(pluginID, key string) (*v1.ListToolsResponse, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if kept, isKept := l.byPlugin[pluginID]; isKept && kept.key == key {
@@ -72,7 +80,7 @@ func (l *listings) get(pluginID, key string) (*v1.ListToolsResponse, bool) {
 	return read.tools, true
 }
 
-func (l *listings) put(pluginID, key string, tools *v1.ListToolsResponse) {
+func (l *listingCache) put(pluginID, key string, tools *v1.ListToolsResponse) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.byPlugin[pluginID] = toolList{key: key, tools: tools}

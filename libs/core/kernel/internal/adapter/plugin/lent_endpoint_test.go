@@ -19,7 +19,7 @@ func lendEndpoint(host *pluginhost.Host, address string) (*hostendpoint.Lender, 
 		Lent:       services,
 		GetTools: func() hostendpoint.PluginTools {
 			toolHost := plugin.NewToolHost(host.Management.Activation, host.Management.Registry)
-			return toolbridge.NewCatalog(toolHost, toolHost, host.Management.Config, host.Supervision.Storage, func() string { return "r1" }, testsupport.NewClock(), io.Discard)
+			return toolbridge.NewCatalog(toolHost, toolHost, toolbridge.Listings{Configs: host.Management.Config, Files: host.Supervision.Storage, Revision: func() string { return "r1" }}, testsupport.NewClock(), io.Discard)
 		},
 	}
 	host.Supervision.Endpoint.Replace(hostendpoint.NewServer(address, callers, hostendpoint.AccountCalls{}))

@@ -213,7 +213,8 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
 	manifests := pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
-	tools := toolbridge.NewCatalog(toolHost, toolHost, management.Config, processes.Storage, revision, processes.clock, toolbridge.GetErrorOutput())
+	listings := toolbridge.Listings{Configs: management.Config, Files: processes.Storage, Revision: revision}
+	tools := toolbridge.NewCatalog(toolHost, toolHost, listings, processes.clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{
 		Dependencies: hostendpoint.DependencyUseCases{
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},

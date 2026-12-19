@@ -33,7 +33,7 @@ type tool struct {
 type plugins struct {
 	activator bridge.Activator
 	host      Host
-	listings  *listings
+	listings  *listingCache
 }
 
 func (p plugins) listTools(ctx context.Context, except string) []tool {
