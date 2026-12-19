@@ -57,7 +57,7 @@ type ConfirmRecoveryWords struct {
 
 // NewConfirmRecoveryWords returns the use case that checks three kept words and makes the backup.
 func NewConfirmRecoveryWords(d Deps) *ConfirmRecoveryWords {
-	return &ConfirmRecoveryWords{records: d.records, gate: d.createLock, created: d.progress.created}
+	return &ConfirmRecoveryWords{records: d.records, gate: d.records.gate, created: d.progress.created}
 }
 
 // Execute compares the answers with the kept words, case and spaces aside, and then deletes the words from memory and

@@ -21,7 +21,7 @@ type GetOrCreateIdentity struct {
 
 // NewGetOrCreateIdentity returns the use case that returns or creates the identity of this device.
 func NewGetOrCreateIdentity(d Deps) *GetOrCreateIdentity {
-	return &GetOrCreateIdentity{records: d.records, builder: d.getBuilder(), created: d.progress.created, restores: d.progress.restores, gate: d.createLock}
+	return &GetOrCreateIdentity{records: d.records, builder: d.getBuilder(), created: d.progress.created, restores: d.progress.restores, gate: d.records.gate}
 }
 
 // Execute returns the identity this device holds. Where it holds none, it creates one under the creation gate, so
