@@ -1,31 +1,44 @@
 <script setup lang="ts">
 /**
  * The reminder to back up the identity, at the top of the home screen while `isAllowed`: "Back up" emits `back-up`,
- * Close puts it away until its schedule shows it again. It reads the identity again each time it is allowed.
+ * Close puts it away until its schedule shows it again. It reads the identity again each time it is allowed and each
+ * time the phone shows the app again (`watchShown`).
  */
-import { onMounted, watch } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { ReminderCard } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
+import { watchScreenShown } from '../api/screen'
 import { useBackupReminder } from '../model/useBackupReminder'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  identity: Pick<IdentityApi, 'getIdentity'>
-  storage: DevicePreferences
-  isAllowed: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    identity: Pick<IdentityApi, 'getIdentity'>
+    storage: DevicePreferences
+    isAllowed: boolean
+    watchShown?: (listener: () => void) => () => void
+  }>(),
+  { watchShown: watchScreenShown },
+)
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ 'back-up': [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const reminder = useBackupReminder(props.identity, props.storage)
+let stopWatch: () => void = () => undefined
 
 /* --------------------------------- Hooks ---------------------------------- */
-onMounted(() => runInBackground(reminder.load(), reportFailure))
+onMounted(() => {
+  runInBackground(reminder.load(), reportFailure)
+  stopWatch = props.watchShown(() => {
+    if (props.isAllowed) runInBackground(reminder.load(), reportFailure)
+  })
+})
+onBeforeUnmount(() => stopWatch())
 watch(
   () => props.isAllowed,
   (isAllowed) => {
