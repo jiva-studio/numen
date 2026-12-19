@@ -120,7 +120,7 @@ func TestConfirmRecoveryWords_AnswersInvalidWordsWithThePositionOfAWrongWord(t *
 	}
 }
 
-func TestSaveRecoveryKit_SavesTheKeptWordsWithoutAProof(t *testing.T) {
+func TestSaveRecoveryKit_SavesTheStoredWordsWithoutAProof(t *testing.T) {
 	t.Parallel()
 	saver := &kitSaver{}
 	h := newHandlerWith(newKeys(), saver)

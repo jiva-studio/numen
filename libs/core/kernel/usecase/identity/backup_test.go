@@ -197,7 +197,7 @@ func TestGetOrCreateIdentity_CreatesNothingWhileARestoreIsPending(t *testing.T) 
 	}
 }
 
-func TestGetOrCreateIdentity_TakesTheWordsTheCreateDialogShows(t *testing.T) {
+func TestGetOrCreateIdentity_UsesTheWordsOfTheCreateDialog(t *testing.T) {
 	t.Parallel()
 	k := newBackupKit()
 	words, err := k.generate.Execute(t.Context())
@@ -258,7 +258,7 @@ func TestCreateIdentity_KeepsTheWordsUntilTheCheck(t *testing.T) {
 	}
 }
 
-func TestGetRecoveryWords_ReturnsTheKeptWordsAfterTheUserCheck(t *testing.T) {
+func TestGetRecoveryWords_ReturnsTheStoredWordsAfterTheUserCheck(t *testing.T) {
 	t.Parallel()
 	k := newBackupKit()
 	if _, err := k.getOrCreate.Execute(t.Context()); err != nil {
@@ -294,7 +294,7 @@ func TestGetRecoveryWords_ReturnsNoWordWhenTheUserCheckFails(t *testing.T) {
 	}
 }
 
-func TestGetRecoveryWords_AsksNoUserCheckWhenNoWordsAreKept(t *testing.T) {
+func TestGetRecoveryWords_AsksNoUserCheckWithoutStoredWords(t *testing.T) {
 	t.Parallel()
 	k := newBackupKit()
 	if _, err := k.getWords.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
@@ -400,7 +400,7 @@ func TestConfirmRecoveryWords_KeepsTheWordsWhenTheWriteFails(t *testing.T) {
 	}
 }
 
-func TestSaveRecoveryKit_SavesAKitOfTheKeptWordsWithoutAProof(t *testing.T) {
+func TestSaveRecoveryKit_SavesAKitOfTheStoredWordsWithoutAProof(t *testing.T) {
 	t.Parallel()
 	k := newBackupKit()
 	created, err := k.getOrCreate.Execute(t.Context())

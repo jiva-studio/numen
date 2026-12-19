@@ -255,7 +255,7 @@ func TestASessionIsNotUsedAfterTheIdentityOfTheDeviceChanged(t *testing.T) {
 	}
 }
 
-func TestASessionIsDroppedOnceTheIdentityOfTheDeviceIsGone(t *testing.T) {
+func TestASessionIsDroppedOnceTheDeviceHasNoIdentity(t *testing.T) {
 	host := newIdentity()
 	sessions, remote := newSignInOver(host)
 	getToken(t, sessions)
