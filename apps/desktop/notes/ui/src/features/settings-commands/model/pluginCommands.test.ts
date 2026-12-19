@@ -2,6 +2,7 @@
  * The command that turns a plugin on, which a health item of a plugin offers as its fix.
  */
 import { describe, expect, it } from 'vitest'
+import { ReportedError } from '@numen/result'
 import type { CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
 import { createPluginCommands } from './pluginCommands'
@@ -54,7 +55,7 @@ describe('the command that enables a plugin', () => {
   it('writes why the plugin could not be turned on', async () => {
     const messages: string[] = []
     const commands = createPluginCommands({
-      enablePlugin: () => Promise.reject(new Error('the settings are read-only')),
+      enablePlugin: () => Promise.reject(new ReportedError('the settings are read-only')),
       writeMessage: (text) => {
         messages.push(text)
       },
