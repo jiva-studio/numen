@@ -299,6 +299,24 @@ describe('the identity store restoring from words', () => {
     expect(store.identity.value).toBeUndefined()
   })
 
+  it('drops the identity without backup once a restore over it starts, also when the restore fails', async () => {
+    vi.useFakeTimers()
+    const get = vi
+      .fn<() => Promise<Result<IdentityInfo | undefined, IdentityFailure>>>()
+      .mockResolvedValueOnce(asValue(createSampleIdentity({ isBackedUp: false })))
+      .mockResolvedValue(asValue(undefined))
+    const { store } = createStore(createClient({ get }))
+    await store.load()
+    const controller = new AbortController()
+
+    const pending = store.restore({ words: WORDS }, controller.signal)
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort()
+
+    expect((await pending).ok).toBe(false)
+    expect(store.identity.value).toBeUndefined()
+  })
+
   it('stops waiting when the signal is aborted and reads no more', async () => {
     vi.useFakeTimers()
     const get = vi.fn(() => Promise.resolve(asValue(undefined)))
