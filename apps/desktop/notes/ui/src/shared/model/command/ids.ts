@@ -24,6 +24,7 @@ export const COMMAND = {
   searchVault: formatAppCommandId('vault.search'),
   openCommands: formatAppCommandId('commands.open'),
   openSettings: formatAppCommandId('settings.open'),
+  enablePlugin: formatAppCommandId('plugin.enable'),
   openVault: formatAppCommandId('vault.open'),
   createVault: formatAppCommandId('vault.create'),
   renameVault: formatAppCommandId('vault.rename'),

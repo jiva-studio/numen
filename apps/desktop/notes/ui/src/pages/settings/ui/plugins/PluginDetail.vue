@@ -91,7 +91,7 @@ const items = computed(() =>
   props.manager.health.items.value.filter((item) => item.pluginId === props.plugin.id),
 )
 const health = computed(() =>
-  getManagedHealth(items.value, props.plugin.id, props.manager.health.canRunCommand),
+  getManagedHealth(items.value, props.plugin.id, props.manager.health),
 )
 const marked = computed(() => [
   ...getMarkedSettings(items.value, props.plugin.id),

@@ -88,6 +88,10 @@ message DeviceRevoked {
   bytes chain = 1;
 }
 
+// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in of an account the person deleted, until the
+// server erased it. The device forgets what it keeps of the account and does not sign in again on its own.
+message AccountDeleted {}
+
 message DeleteAccountRequest {
   // challenge_id is the id of a challenge asked with the device key of the session as device_sign_key.
   bytes challenge_id = 1;

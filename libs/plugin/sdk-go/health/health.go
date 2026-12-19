@@ -75,6 +75,12 @@ func OpenSettings(setting string) *Action {
 	return &Action{Command: "app:settings.open", Values: values}
 }
 
+// EnablePlugin is the action that turns on the plugin of the id, under the title. The window offers it only while that
+// plugin is off.
+func EnablePlugin(pluginID, title string) *Action {
+	return &Action{Command: "app:plugin.enable", Values: map[string]string{"plugin": pluginID}, Title: title}
+}
+
 // Client reports the items of the plugin to the host.
 type Client struct {
 	rpc numenv1connect.PluginHealthServiceClient

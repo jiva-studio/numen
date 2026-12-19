@@ -163,11 +163,15 @@ function createInstallationPluginFiles(
 
 function createInstallationHealth(
   { items, commands }: HealthDeps,
+  rest: SettingsStore,
   reportError: (error: unknown) => void,
 ) {
   return {
     items,
     canRunCommand: (command: string) => commands.getIds().includes(command),
+    isPluginEnabled: (pluginId: string) =>
+      !rest.state.plugins.value.some((one) => one.id === pluginId) ||
+      rest.read.getCommittedSetting([pluginId, 'enabled']) !== false,
     runCommand: (command: string, values: Readonly<Record<string, string>>) =>
       runInBackground(commands.run(command, undefined, undefined, values), reportError),
   }
@@ -197,7 +201,7 @@ function createInstallationPlugin(
   const { api, rest, retry, reportError } = deps
   const { settings, readReadme } = api
   return {
-    health: createInstallationHealth(deps.health, reportError),
+    health: createInstallationHealth(deps.health, rest, reportError),
     retryPlugin: (pluginId: string) => retry.retryPlugin(pluginId),
     choosePath: async (pluginId: string, key: string): Promise<string> => {
       try {

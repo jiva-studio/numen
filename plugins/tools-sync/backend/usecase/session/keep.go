@@ -48,20 +48,31 @@ type Contact interface {
 	Record(err error)
 }
 
-// Deps are what Keep signs in with. Chains and Contact are optional.
+// DeletedAccount forgets what this device keeps of an account the person deleted.
+type DeletedAccount interface {
+	// Execute forgets the links of the vaults and the choice of Numen Sync, and says that the account was deleted.
+	Execute(ctx context.Context) error
+	// ClearItem takes away what Execute said.
+	ClearItem(ctx context.Context)
+}
+
+// Deps are what Keep signs in with. Chains, Contact and Deleted are optional.
 type Deps struct {
 	SignIn   SignIns
 	Failures Failures
 	Clock    ports.Clock
 	Chains   Chains
 	Contact  Contact
+	Deleted  DeletedAccount
 }
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
 // cannot sign in again, and before the wait for an identity ends when Wake is called, as after a restore of the identity. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
 // when Wake is called, and raises nothing. While the sign-ins fail, a call keeps the session this device holds; one that
-// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff.
+// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff. A sign-in
+// refused because the account was deleted forgets the account through Deleted, after which the device signs in no more
+// until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff.
 type Keep struct {
 	deps  Deps
 	woken chan struct{}
@@ -101,6 +112,9 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 		u.deps.Failures.Clear(ctx)
 		return choiceReadInterval
 	}
+	if errors.Is(err, domain.ErrAccountDeleted) && u.deps.Deleted != nil && ctx.Err() == nil {
+		return u.forgetAccount(ctx, err)
+	}
 	if err != nil {
 		if ctx.Err() == nil {
 			u.record(err)
@@ -111,7 +125,22 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 	u.record(nil)
 	u.setFailure(nil)
 	u.deps.Failures.Clear(ctx)
+	if u.deps.Deleted != nil {
+		u.deps.Deleted.ClearItem(ctx)
+	}
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
+}
+
+func (u *Keep) forgetAccount(ctx context.Context, cause error) time.Duration {
+	u.record(cause)
+	if err := u.deps.Deleted.Execute(ctx); err != nil {
+		failure := errors.Join(cause, err)
+		u.setFailure(failure)
+		return u.raise(ctx, failure)
+	}
+	u.setFailure(nil)
+	u.deps.Failures.Clear(ctx)
+	return choiceReadInterval
 }
 
 func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {

@@ -22,7 +22,7 @@ const { installation, initialSearchQuery } = props.state
 const health = computed(() =>
   groupManagedHealth(
     installation.plugin.health.items.value,
-    installation.plugin.health.canRunCommand,
+    installation.plugin.health,
   ),
 )
 useLicensesPage(() => installation.licenses)

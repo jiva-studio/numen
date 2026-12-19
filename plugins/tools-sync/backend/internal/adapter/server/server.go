@@ -62,6 +62,7 @@ func readError(err error) error {
 		return session.RateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
 	}
 	for _, item := range []struct{ wire, domain error }{
+		{syncprotocol.ErrAccountDeleted, session.ErrAccountDeleted},
 		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
 		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
 		{syncprotocol.ErrUnreachable, session.ErrUnreachable},
