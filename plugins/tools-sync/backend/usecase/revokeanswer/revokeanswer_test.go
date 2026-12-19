@@ -54,7 +54,7 @@ func (b *boundaries) Execute(context.Context, []byte) ([]identity.LogPosition, e
 }
 
 func getDueRevoke() account.ChainPublish {
-	return account.ChainPublish{IsPending: true, RevokedDevice: getPhone(), IsAnswerDue: true}
+	return account.ChainPublish{IsPending: true, Chain: []byte("chain-1"), RevokedDevice: getPhone(), IsAnswerDue: true}
 }
 
 func TestAnswer_EndorsesTheDeviceAndSendsTheBoundariesWhereSyncIsChosen(t *testing.T) {
@@ -129,5 +129,21 @@ func TestAnswer_DeclinesOnceAndSendsTheBoundariesOnceSyncIsChosen(t *testing.T) 
 	}
 	if err != nil || !isAnswered || len(pending.put) != 1 {
 		t.Errorf("Execute = %v, %v with %d boundary answers, want the boundaries once Sync is chosen", isAnswered, err, len(pending.put))
+	}
+}
+
+func TestAnswer_DeclinesAgainARevokeTheCoreBuiltOverANewerChain(t *testing.T) {
+	t.Parallel()
+	pending := &core{pending: getDueRevoke()}
+	answer := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(false), Endorse: &endorser{}, Boundaries: &boundaries{}})
+	if _, err := answer.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	pending.pending.Chain = []byte("chain-2")
+	isAnswered, err := answer.Execute(t.Context())
+
+	if err != nil || !isAnswered || len(pending.declined) != 2 {
+		t.Errorf("Execute = %v, %v with %d declines, want the rebuilt revoke declined again", isAnswered, err, len(pending.declined))
 	}
 }
