@@ -49,7 +49,7 @@ func TestASignInRefusedForADeletedAccountReadsAsErrAccountDeleted(t *testing.T) 
 	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		body := `{"code":"unauthenticated","message":"refused","details":[{"type":"numen.sync.v1.AccountDeleted","value":""}]}`
+		body := `{"code":"unauthenticated","message":"refused","details":[{"type":"numen.account.v1.AccountDeleted","value":""}]}`
 		if _, err := w.Write([]byte(body)); err != nil {
 			t.Error(err)
 		}
