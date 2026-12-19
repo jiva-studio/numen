@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"math"
 	"strings"
 	"testing"
@@ -261,7 +262,7 @@ func TestAcceptInvitation_RefusesAnOwnerChainShorterThanTheOneOfTheInvitation(t 
 	}
 	before := page.OwnerChain
 	synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	if adopted, err := first.AdoptChain(t.Context()); err != nil || !adopted {
+	if adopted, err := chaintest.AdoptChain(t.Context(), first); err != nil || !adopted {
 		t.Fatalf("adopted = %v, error = %v, want the chain of the second device adopted", adopted, err)
 	}
 	second := synctest.NewReaderComputer(t, server, clock, "Second")

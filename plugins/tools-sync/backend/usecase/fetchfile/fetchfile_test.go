@@ -3,6 +3,7 @@ package fetchfile_test
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"io"
 	"strings"
 	"sync"
@@ -237,13 +238,13 @@ func TestFetchFile_PlacesAFileSealedAtALaterEpochOfTheVault(t *testing.T) {
 	words := synctest.NewWords(t)
 	computer := synctest.NewFirstComputer(t, server, clock, synctest.ComputerVault, words)
 	computer.Connect(t, synctest.ComputerVault)
-	if _, err := computer.AdoptChain(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), computer); err != nil {
 		t.Fatal(err)
 	}
 	if err := computer.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := computer.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), computer); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the chain of the epoch published", published, err)
 	}
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(computer.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {

@@ -31,6 +31,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/restoretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
@@ -165,7 +166,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
-	if _, err := c.Join(t.Context()); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, server.URL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -180,7 +181,7 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
-	if _, err := c.Join(t.Context()); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, server.URL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -224,7 +225,8 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	return c
 }
 
-func (c *Computer) getToken() string {
+// GetToken returns the session token of the last sign-in, or an empty string before one.
+func (c *Computer) GetToken() string {
 	token, ok := c.token.Load().(string)
 	if !ok {
 		return ""
@@ -437,7 +439,7 @@ func (c *Computer) RestoreDepsOver(recovery groups.Recovery) restore.VaultDeps {
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *Cloud {
 	return NewCloudFor(cloud.Config{
-		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.getToken, Roots: c.Roots, Now: c.Clock.Now,
+		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.GetToken, Roots: c.Roots, Now: c.Clock.Now,
 		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }

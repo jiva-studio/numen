@@ -284,7 +284,7 @@ func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {
 
 func (c *Computer) HasSession(t *testing.T) bool {
 	t.Helper()
-	_, isLive := c.Server.ReadSession(t, c.getToken())
+	_, isLive := c.Server.ReadSession(t, c.GetToken())
 	return isLive
 }
 

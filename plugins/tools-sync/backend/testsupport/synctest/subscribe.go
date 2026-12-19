@@ -55,7 +55,7 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	if stack.PaymentURL == "" {
 		t.Fatalf("no payment stand-in: set %s to the control API of the stack", EnvPaymentURL)
 	}
-	client := syncclient.NewSubscriptionClient(c.Server.URL, c.NewHTTP(), c.getToken)
+	client := syncclient.NewSubscriptionClient(c.Server.URL, c.NewHTTP(), c.GetToken)
 	address, err := createCheckout(t, client, plan)
 	if err != nil {
 		t.Fatalf("create a checkout for %s: %v", plan, err)

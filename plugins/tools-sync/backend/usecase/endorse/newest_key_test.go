@@ -2,6 +2,7 @@ package endorse_test
 
 import (
 	"bytes"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"slices"
 	"testing"
 
@@ -40,7 +41,7 @@ func (a *account) rotateVaultKeys(t *testing.T) uint32 {
 
 func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	t.Helper()
-	if _, err := a.laptop.AdoptChain(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), a.laptop); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.laptop.Fake.RevokeDevice(revoked.Fake.Public().DeviceSignKey); err != nil {

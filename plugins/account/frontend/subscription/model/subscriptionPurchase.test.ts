@@ -601,7 +601,9 @@ describe('useSubscription change of the plan', () => {
 
     await subscription.session.actions.change('pro')
 
-    expect(subscription.session.problem.value).toBe('the account server does not sell subscriptions')
+    expect(subscription.session.problem.value).toBe(
+      'the account server does not sell subscriptions',
+    )
     expect(subscription.summary.planLine.value).toBe('100 GB, $10 / month, billed monthly')
   })
 })

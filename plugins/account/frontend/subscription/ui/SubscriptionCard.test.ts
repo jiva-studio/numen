@@ -244,10 +244,10 @@ const subscribeTo = async (wrapper: VueWrapper, size: string, period = 'Monthly'
 }
 
 describe('SubscriptionCard', () => {
-  it('shows the title Numen Sync', async () => {
+  it('shows the title Subscription', async () => {
     const { wrapper } = await render(createResponse())
 
-    expect(wrapper.text()).toContain('Numen Sync')
+    expect(wrapper.text()).toContain('Subscription')
   })
 
   it('says what Numen Sync does with two links and no badge when there has been no subscription', async () => {
@@ -780,7 +780,9 @@ describe('SubscriptionCard', () => {
   it('shows the problem of a refused change and keeps the plan', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
     client.changePlan.mockRejectedValue(
-      Object.assign(new ReportedError('Could not reach the account server'), { code: 'unavailable' }),
+      Object.assign(new ReportedError('Could not reach the account server'), {
+        code: 'unavailable',
+      }),
     )
 
     await changePlanTo(wrapper, '250 GB')

@@ -1,11 +1,13 @@
 /** The list of devices, the revoke after a question, and the one way to join an account, against the real store. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createIdentityStore, type DeviceInfo } from '@/entities/identity'
+import { createIdentityStore, type AccountPlugin, type DeviceInfo } from '@/entities/identity'
 import { click, dispose, findButton, findMenuItem, findText, getScreen } from '@/testing/dom'
 import {
   createDeviceInfo,
   createIdentityClient,
+  createLinkInfo,
   type IdentityCalls,
   wrapIdentityClient,
 } from '@/testing/identityClient'
@@ -28,6 +30,7 @@ const mountSection = async (
   devices: readonly DeviceInfo[],
   overrides: Partial<IdentityCalls> = {},
   isLinking = false,
+  account?: AccountPlugin,
 ) => {
   const client = createIdentityClient({
     listDevices: () => Promise.resolve({ ok: true, value: devices }),
@@ -35,12 +38,17 @@ const mountSection = async (
   })
   const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
   wrapper = mount(DevicesSection, {
-    props: { calls: store.devices, isLinking },
+    props: { calls: store.devices, isLinking, ...(account === undefined ? {} : { account }) },
     attachTo: document.body,
   })
   await flushPromises()
   return wrapper
 }
+
+const createAccount = (isEnabled: boolean): AccountPlugin => ({
+  isEnabled: ref(isEnabled),
+  enable: vi.fn(() => Promise.resolve()),
+})
 
 const openMenu = async (index: number): Promise<void> => {
   const row = document.querySelectorAll('li')[index]
@@ -123,6 +131,22 @@ describe('the devices section', () => {
     )
   })
 
+  it('shows a removal that waits while Numen Account is off with the button that turns it on', async () => {
+    const account = createAccount(false)
+    const section = await mountSection([THIS, { ...OTHER, removal: 'signedOut' }], {}, false, account)
+
+    expect(section.findAll('li')[1]?.text()).toContain('Removing a device needs Numen Account')
+    await click(findButton(/^Enable Numen Account$/))
+    expect(account.enable).toHaveBeenCalledOnce()
+  })
+
+  it('shows the signed-out removal while Numen Account is on', async () => {
+    const section = await mountSection([THIS, { ...OTHER, removal: 'signedOut' }], {}, false, createAccount(true))
+
+    expect(section.findAll('li')[1]?.text()).toContain('Signed out, removal pending')
+    expect(section.text()).not.toContain('Removing a device needs Numen Account')
+  })
+
   it('shows why a removal failed and offers Remove again', async () => {
     const section = await mountSection([
       THIS,
@@ -166,6 +190,21 @@ describe('the devices section', () => {
   it('draws the link dialog when isLinking is set', async () => {
     await mountSection([THIS], {}, true)
     expect(getScreen().get('[role="dialog"] h2').text()).toBe('Link a device')
+  })
+
+  it('shows a link that waits for the account server while Numen Account is off with the button that turns it on', async () => {
+    const link = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
+    const account = createAccount(false)
+    await mountSection(
+      [THIS],
+      { startLink: () => Promise.resolve({ ok: true, value: link }), getLink: () => Promise.resolve({ ok: true, value: link }) },
+      true,
+      account,
+    )
+
+    expect(getScreen().get('[role="dialog"]').text()).toContain('Linking needs Numen Account')
+    await click(findButton(/^Enable Numen Account$/))
+    expect(account.enable).toHaveBeenCalledOnce()
   })
 
   it('draws no link dialog and no link button of its own', async () => {

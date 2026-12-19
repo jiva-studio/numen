@@ -3,6 +3,7 @@ package share_test
 import (
 	"bytes"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -453,13 +454,13 @@ func TestCreateShare_RewrapsAFileSealedAtALaterEpochOfTheVault(t *testing.T) {
 	w := newWorld(t)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
-	if _, err := w.owner.AdoptChain(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), w.owner); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.owner.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := w.owner.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), w.owner); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the chain of the epoch published", published, err)
 	}
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(w.owner.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {

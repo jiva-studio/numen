@@ -2,6 +2,7 @@ package share_test
 
 import (
 	"context"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -33,13 +34,13 @@ func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox
 
 func revokePhone(t *testing.T, laptop, phone *synctest.Computer) {
 	t.Helper()
-	if _, err := laptop.AdoptChain(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), laptop); err != nil {
 		t.Fatal(err)
 	}
 	if err := laptop.Fake.RevokeDevice(phone.GetDeviceSignKey(t)); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := laptop.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), laptop); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke of the phone published", published, err)
 	}
 }

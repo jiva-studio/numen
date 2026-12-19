@@ -53,13 +53,13 @@ func (b *boundaries) Execute(context.Context, []byte) ([]identity.LogPosition, e
 	return []identity.LogPosition{{Log: []byte("catalog"), Version: 3, Hash: [32]byte{7}}}, nil
 }
 
-func getDue() account.ChainPublish {
+func getDueRevoke() account.ChainPublish {
 	return account.ChainPublish{IsPending: true, RevokedDevice: getPhone(), IsAnswerDue: true}
 }
 
-func TestAnswer_EndorsesTheDeviceAndPutsTheBoundariesWhereSyncIsChosen(t *testing.T) {
+func TestAnswer_EndorsesTheDeviceAndSendsTheBoundariesWhereSyncIsChosen(t *testing.T) {
 	t.Parallel()
-	pending, endorse := &core{pending: getDue()}, &endorser{}
+	pending, endorse := &core{pending: getDueRevoke()}, &endorser{}
 
 	isAnswered, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(true), Endorse: endorse, Boundaries: &boundaries{}}).Execute(t.Context())
 
@@ -73,7 +73,7 @@ func TestAnswer_EndorsesTheDeviceAndPutsTheBoundariesWhereSyncIsChosen(t *testin
 
 func TestAnswer_DeclinesWithoutAskingTheSyncServerWhereSyncIsNotChosen(t *testing.T) {
 	t.Parallel()
-	pending, endorse, logs := &core{pending: getDue()}, &endorser{}, &boundaries{}
+	pending, endorse, logs := &core{pending: getDueRevoke()}, &endorser{}, &boundaries{}
 
 	isAnswered, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(false), Endorse: endorse, Boundaries: logs}).Execute(t.Context())
 
@@ -84,7 +84,7 @@ func TestAnswer_DeclinesWithoutAskingTheSyncServerWhereSyncIsNotChosen(t *testin
 
 func TestAnswer_AnswersNothingTheCoreDoesNotWaitFor(t *testing.T) {
 	t.Parallel()
-	answered := getDue()
+	answered := getDueRevoke()
 	answered.IsAnswerDue = false
 	pending := &core{pending: answered}
 
@@ -95,10 +95,10 @@ func TestAnswer_AnswersNothingTheCoreDoesNotWaitFor(t *testing.T) {
 	}
 }
 
-func TestAnswer_PutsNoBoundariesWhenTheEndorsementFails(t *testing.T) {
+func TestAnswer_SendsNoBoundariesWhenTheEndorsementFails(t *testing.T) {
 	t.Parallel()
 	failed := errors.New("the sync server is away")
-	pending := &core{pending: getDue()}
+	pending := &core{pending: getDueRevoke()}
 
 	_, err := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: choice(true), Endorse: &endorser{err: failed}, Boundaries: &boundaries{}}).Execute(t.Context())
 

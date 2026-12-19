@@ -158,6 +158,8 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
       saveKit: fn(() => Promise.resolve(asFailure('Not saved.'))),
     },
     devices: createInertDevices(),
+    account: { isEnabled: ref(true), enable: fn(() => Promise.resolve()) },
+    isRestoreWaiting: ref(false),
   },
   licenses: overrides.licenses ?? {
     list: ref([]),

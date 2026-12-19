@@ -2,6 +2,7 @@ package endorse_test
 
 import (
 	"bytes"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -46,7 +47,7 @@ func newAccount(t *testing.T) *account {
 	if text, isThere := a.laptop.ReadNote(laptop, list); !isThere || text != "milk" {
 		t.Fatalf("the laptop reads %q (%v) before the revoke, want what the phone wrote", text, isThere)
 	}
-	if _, err := a.laptop.AdoptChain(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), a.laptop); err != nil {
 		t.Fatal(err)
 	}
 	return a
@@ -75,7 +76,7 @@ func (a *account) publishWithoutEndorsing(t *testing.T) {
 
 func (a *account) publish(t *testing.T) {
 	t.Helper()
-	if published, err := a.laptop.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), a.laptop); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke published", published, err)
 	}
 }

@@ -1,6 +1,7 @@
 package syncvault_test
 
 import (
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/restoretest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,7 @@ func newDiskPair(t *testing.T) *pair {
 	a.Connect(t, source)
 	b := synctest.NewComputer(t, server, clock, hosttest.CreateOnDisk(t, string(target), nil))
 	b.Fake.StartRestore(words)
-	if _, err := b.Join(t.Context()); err != nil {
+	if _, err := restoretest.Complete(t.Context(), b.Client, b.Server.URL, b.Server.NewHTTP(), b.Clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.SignIn(t.Context()); err != nil {

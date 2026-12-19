@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"testing"
 	"time"
 
@@ -97,7 +98,7 @@ func TestExecute_SecondDeviceRotatesOnceAndFirstAdoptsItsKey(t *testing.T) {
 	if err := first.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := first.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), first); err != nil || !published {
 		t.Fatalf("published = %v, error = %v", published, err)
 	}
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)

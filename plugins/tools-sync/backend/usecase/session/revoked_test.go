@@ -3,6 +3,7 @@ package session_test
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"slices"
 	"testing"
 
@@ -28,7 +29,7 @@ func newDevicePair(t *testing.T) *devicePair {
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	if _, err := first.AdoptChain(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), first); err != nil {
 		t.Fatal(err)
 	}
 	return &devicePair{server: server, first: first, second: second}
@@ -46,7 +47,7 @@ func (p *devicePair) revokeSecond(t *testing.T) {
 	if err := p.first.Fake.RevokeDevice(p.second.Fake.Public().DeviceSignKey); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := p.first.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), p.first); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke published", published, err)
 	}
 }

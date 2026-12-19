@@ -6,6 +6,7 @@ package share_test
 import (
 	"errors"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"slices"
 	"testing"
 
@@ -195,7 +196,7 @@ func TestRemoveReader_RemovesAReaderWhoseAccountIsDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.reader.DeleteAccount(t.Context()); err != nil {
+	if err := chaintest.DeleteAccount(t.Context(), w.reader); err != nil {
 		t.Fatal(err)
 	}
 

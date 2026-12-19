@@ -2,6 +2,7 @@ package restore_test
 
 import (
 	"errors"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -37,7 +38,7 @@ func (w *revokedLaptop) revoke(t *testing.T) {
 	if err := w.desktop.Fake.RevokeDevice(w.a.GetDeviceSignKey(t)); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := w.desktop.PublishChain(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), w.desktop); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke of the laptop published", published, err)
 	}
 }
