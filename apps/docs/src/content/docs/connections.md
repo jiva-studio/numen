@@ -25,7 +25,7 @@ A request sends the text a plugin asks the model about, such as a note being pro
 
 ## Numen Compute
 
-**Numen Compute** is listed on every computer and needs no key: it is Numen's own server for search by meaning, chat and transcription, free to use within its limits. Its first request creates your identity on this computer, without a dialog, and signs in with it. Until you back up the identity, **Identity and licenses** in the settings asks you to: download the recovery kit, or check three of your recovery words. What Numen Compute receives and keeps is in the [Numen Compute Privacy Policy](https://numen.md/compute/privacy).
+**Numen Compute** is listed on every computer and needs no key: it is Numen's own server for search by meaning, chat and transcription, free to use within its limits. Its first request creates your identity on this computer, without a dialog, and signs in with it. Until you [back up the identity](/identity/#back-up-your-identity), **Identity and licenses** in the settings asks you to: download the recovery kit, or check three of your recovery words. What Numen Compute receives and keeps is in the [Numen Compute Privacy Policy](https://numen.md/compute/privacy).
 
 ## A server on your computer or network
 
