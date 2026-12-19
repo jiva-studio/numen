@@ -7,5 +7,10 @@ export const WORDS = {
   noIdentity:
     'Numen Sync needs an identity on this phone: a new one, or the identity of your computer from its 12 recovery words.',
   identityFingerprint: 'Identity fingerprint',
+  replaceTitle: 'Replace the identity of this device?',
+  replaceText:
+    'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
+  replace: 'Replace',
+  cancel: 'Cancel',
   phoneVault: 'Vault on this phone',
 } as const

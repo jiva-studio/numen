@@ -1,6 +1,5 @@
-import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
-import type { IdentityApi } from '@/entities/identity'
 import {
   CHAT_WORDS,
   useAgentModels,
@@ -12,23 +11,20 @@ import {
 import { getPageChatId } from '../lib/home'
 import type { usePage } from './usePage'
 
-/** What the talk with the agent on the home screen works with: `message` is the text of the floating bar. */
+/** What the talk with the agent on the home screen works with. */
 interface AgentTalkOptions {
   readonly agent: Agent
   readonly chats: readonly Chat[]
   readonly vaultId: string
-  readonly identity: IdentityApi
   readonly pages: ReturnType<typeof usePage>
-  readonly message: Ref<string>
   readonly getScreen: () => AgentScreenContext | undefined
   readonly onError: (text: string) => void
 }
 
 /**
  * The chats with the agent on the home screen and the model it answers with. A message goes to the chat open on the
- * page, if any, and only once the phone holds an identity, which Numen Compute needs; on a phone with none Numen
- * Sync opens, where the identity is made, and the message goes back to the bar. `isChoosing` is the sheet of models,
- * read again each time it opens.
+ * page, if any; on a phone with no identity, the first request of Numen Compute makes one. `isChoosing` is the sheet
+ * of models, read again each time it opens.
  */
 export function useAgentTalk(options: AgentTalkOptions) {
   const { pages } = options
@@ -43,38 +39,19 @@ export function useAgentTalk(options: AgentTalkOptions) {
   })
   const isChoosing = ref(false)
 
-  async function loadModelsWhenSignedIn(): Promise<void> {
-    if (models.models.value.length > 0) return
-    const identity = await options.identity.getIdentity()
-    if (identity.ok && identity.value !== undefined) await models.load()
-  }
-
   async function loadForDisplay(): Promise<void> {
     await models.load()
     const problem = models.problem.value
     if (problem && (!isChoosing.value || models.models.value.length > 0)) options.onError(problem)
   }
 
-  onMounted(() => runInBackground(loadModelsWhenSignedIn(), reportFailure))
-  watch(
-    () => pages.page.value?.kind,
-    (kind, previous) => {
-      if (previous === 'sync' && kind !== 'sync')
-        runInBackground(loadModelsWhenSignedIn(), reportFailure)
-    },
-  )
+  onMounted(() => runInBackground(models.load(), reportFailure))
 
-  async function sendTo(text: string): Promise<void> {
-    const startedAt = browserClock.now()
-    const inChat = getPageChatId(pages.page.value)
-    const screen = options.getScreen()
-    const identity = await options.identity.getIdentity()
-    if (identity.ok && identity.value === undefined) {
-      options.message.value = text
-      pages.open({ kind: 'sync' })
-      return
-    }
-    talk.send(text, inChat, { startedAt, screen })
+  function sendTo(text: string): void {
+    talk.send(text, getPageChatId(pages.page.value), {
+      startedAt: browserClock.now(),
+      screen: options.getScreen(),
+    })
   }
 
   return {
@@ -87,7 +64,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
       const live = talk.live.value
       return live?.chatId === chatId ? live.turn : null
     },
-    send: (text: string): void => runInBackground(sendTo(text), reportFailure),
+    send: sendTo,
     /** Opens the chat on the page in place of the card, and reads the models for the name of the one in use. */
     openChat: (chatId: string): void => {
       talk.dismiss()
