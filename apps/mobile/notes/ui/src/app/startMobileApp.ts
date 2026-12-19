@@ -25,7 +25,12 @@ import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import { createFileTextClients, createMobileClients, createSettingsClients, startCore } from '@/shared/api/clients'
+import {
+  createFileTextClients,
+  createMobileClients,
+  createSettingsClients,
+  startCore,
+} from '@/shared/api/clients'
 import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
