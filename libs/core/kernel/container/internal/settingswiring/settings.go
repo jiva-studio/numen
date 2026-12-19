@@ -38,6 +38,7 @@ type Parts struct {
 	Declarations    SettingDeclarer
 	ConnectionTypes connectionport.Types
 	PluginInfos     settingsusecase.PluginInfos
+	PluginStates    settingsusecase.PluginStates
 	Checks          settingsusecase.PluginSettings
 	Detection       connectionport.DetectedConnections
 	HandleError     func(error)
@@ -221,5 +222,9 @@ func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) plug
 }
 
 func OpenGetSettings(s Parts) *settingsusecase.Get {
-	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, s.Infos.GetPluginInfos, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
+	var listPlugins settingsusecase.PluginInfosAt
+	if s.PluginStates != nil {
+		listPlugins = s.PluginStates.GetPluginInfosAt
+	}
+	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
 }
