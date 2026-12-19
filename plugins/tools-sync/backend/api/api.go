@@ -171,52 +171,16 @@ const (
 	PhaseDeleted Phase = "deleted"
 )
 
-// Role is what the account is to the subscription.
-type Role string
-
-const (
-	// RoleOwner is the account that purchased the subscription.
-	RoleOwner Role = "owner"
-	// RoleMember is an account the subscription was linked to.
-	RoleMember Role = "member"
-)
-
-// Action is an operation on the subscription that the server allows the account.
-type Action string
-
-const (
-	// ActionChangePlan moves the subscription to another plan.
-	ActionChangePlan Action = "changePlan"
-	// ActionOpenBillingPortal opens the page where the subscription is managed.
-	ActionOpenBillingPortal Action = "openBillingPortal"
-	// ActionUnlink releases the subscription the account was given.
-	ActionUnlink Action = "unlink"
-	// ActionResume takes back the cancellation of a subscription that does not renew.
-	ActionResume Action = "resume"
-)
-
 // GetSubscriptionRequest asks for the subscription of the account.
 type GetSubscriptionRequest struct{}
 
-// GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none, and
-// IsSyncChosen is false when the person did not choose Numen Sync on it; in both cases the server is not asked and Phase
-// is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
-// none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
-// and Actions has none when it sent none, and the view offers only the listed actions. IsCanceled is true while the subscription
-// does not renew; it stays in its phase until PeriodEndAt.
+// GetSubscriptionResponse is the phase of the subscription of the account, which gates the changes Sync sends. HasIdentity is
+// false when this device has none, and IsSyncChosen is false when the person did not choose Numen Sync on it; in both
+// cases the server is not asked and Phase is empty.
 type GetSubscriptionResponse struct {
-	HasIdentity  bool     `json:"hasIdentity"`
-	IsSyncChosen bool     `json:"isSyncChosen"`
-	Phase        Phase    `json:"phase"`
-	PeriodEndAt  string   `json:"periodEndAt"`
-	WritesEndAt  string   `json:"writesEndAt"`
-	DeleteAt     string   `json:"deleteAt"`
-	Plan         string   `json:"plan"`
-	QuotaBytes   uint64   `json:"quotaBytes"`
-	UsedBytes    uint64   `json:"usedBytes"`
-	IsCanceled   bool     `json:"isCanceled,omitempty"`
-	Role         Role     `json:"role,omitempty"`
-	Actions      []Action `json:"actions,omitempty"`
+	HasIdentity  bool  `json:"hasIdentity"`
+	IsSyncChosen bool  `json:"isSyncChosen"`
+	Phase        Phase `json:"phase"`
 }
 
 // FetchFileRequest asks to download the absent file at Path of a vault.

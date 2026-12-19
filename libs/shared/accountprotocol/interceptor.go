@@ -84,7 +84,13 @@ func readUpdateRequired(err error) error {
 	return err
 }
 
-type versionHandlerInterceptor struct{ version uint32 }
+// versionHandlerInterceptor takes WrapStreamingClient, which passes next through, from the nil UnaryInterceptorFunc:
+// a server opens no client stream.
+type versionHandlerInterceptor struct {
+	connect.UnaryInterceptorFunc
+
+	version uint32
+}
 
 // NewVersionHandlerInterceptor returns the server interceptor that answers a request whose header holds
 // another version than version, or none, or something that is no number, with FAILED_PRECONDITION and an
@@ -100,10 +106,6 @@ func (i versionHandlerInterceptor) WrapUnary(next connect.UnaryFunc) connect.Una
 		}
 		return next(ctx, req)
 	}
-}
-
-func (versionHandlerInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
-	return next
 }
 
 func (i versionHandlerInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {

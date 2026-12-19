@@ -25,7 +25,7 @@ var (
 // ReadError maps the failure of a call to the server to the errors of the protocol: a server of another version,
 // a sign-in or a chain refused with the chain of the server (ChainStaleError), a revoke whose log heads moved
 // (ErrRevokeBoundaryStale), a limit of the server that names a wait (RateLimitedError), a refused sign-in, a server that
-// is not there. Each keeps the Connect error, so GetRequestID and the Retry-After of the server still answer. Any other
+// is not there. Each keeps the Connect error, so the Retry-After of the server still answers. Any other
 // failure is returned as it came.
 func ReadError(err error) error {
 	if revoked, ok := readDeviceRevoked(err); ok {
@@ -51,15 +51,6 @@ func ReadError(err error) error {
 		return refusalError{sentinel: ErrUnreachable, cause: err}
 	}
 	return err
-}
-
-// GetRequestID returns the id the server gave to the call that failed with err, from its X-Request-Id header, or an
-// empty string.
-func GetRequestID(err error) string {
-	if failure, ok := errors.AsType[*connect.Error](err); ok {
-		return failure.Meta().Get(HeaderRequestID)
-	}
-	return ""
 }
 
 func isGeneralRefusal(err error) bool {

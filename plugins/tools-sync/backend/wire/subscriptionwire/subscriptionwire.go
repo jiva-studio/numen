@@ -5,7 +5,6 @@ package subscriptionwire
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -48,47 +47,11 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 }
 
 func getNoSubscriptionResponse() api.GetSubscriptionResponse {
-	return api.GetSubscriptionResponse{
-		HasIdentity: false, IsSyncChosen: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "",
-		QuotaBytes: 0, UsedBytes: 0, IsCanceled: false, Role: "", Actions: nil,
-	}
+	return api.GetSubscriptionResponse{HasIdentity: false, IsSyncChosen: false, Phase: ""}
 }
 
 func getSubscriptionResponse(state subscription.State) api.GetSubscriptionResponse {
-	return api.GetSubscriptionResponse{
-		HasIdentity: true, IsSyncChosen: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
-		WritesEndAt: formatTime(state.WritesEnd), DeleteAt: formatTime(state.DeleteAt),
-		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsCanceled: state.IsCanceled,
-		Role: getRole(state.Role), Actions: getActions(state.Actions),
-	}
-}
-
-func getRole(role subscription.Role) api.Role {
-	switch role {
-	case subscription.RoleOwner:
-		return api.RoleOwner
-	case subscription.RoleMember:
-		return api.RoleMember
-	case subscription.RoleNone:
-	}
-	return ""
-}
-
-func getActions(actions []subscription.Action) []api.Action {
-	var wire []api.Action
-	for _, action := range actions {
-		switch action {
-		case subscription.ActionChangePlan:
-			wire = append(wire, api.ActionChangePlan)
-		case subscription.ActionOpenBillingPortal:
-			wire = append(wire, api.ActionOpenBillingPortal)
-		case subscription.ActionUnlink:
-			wire = append(wire, api.ActionUnlink)
-		case subscription.ActionResume:
-			wire = append(wire, api.ActionResume)
-		}
-	}
-	return wire
+	return api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: getPhase(state.Phase)}
 }
 
 func getPhase(phase subscription.Phase) api.Phase {
@@ -104,11 +67,4 @@ func getPhase(phase subscription.Phase) api.Phase {
 	case subscription.PhaseNone:
 	}
 	return api.PhaseNone
-}
-
-func formatTime(at time.Time) string {
-	if at.IsZero() {
-		return ""
-	}
-	return at.UTC().Format(time.RFC3339)
 }

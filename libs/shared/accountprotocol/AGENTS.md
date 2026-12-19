@@ -26,7 +26,7 @@ The module requires `connectrpc.com/connect`, `google.golang.org/protobuf`, `gol
 
 ## Error details live in one package
 
-A Connect error detail is decoded by its full message name, so each detail both servers send is declared here only: `UpdateRequired`, `RateLimited`, `ChainStale`, `RevokeBoundaryStale`, `DeviceRevoked` and `AccountRestricted`. `ReadError` maps them, and a limit that names a wait in `Retry-After`, to the errors of the package; each mapped refusal keeps the Connect error, so `GetRequestID` returns the `X-Request-Id` the server logged the call under. `ReadAccountError` adds `AccountRestrictedError` and `ErrWriteNotAllowed` for the account service, and `ReadSubscriptionError`, `ReadChangePlanError`, `ReadResumeError` and `ReadLinkError` the refusals of the subscription service. `client.BusyTransport` reads a 429 or 503 with a `Retry-After` as `RateLimitedError`.
+A Connect error detail is decoded by its full message name, so each detail both servers send is declared here only: `UpdateRequired`, `RateLimited`, `ChainStale`, `RevokeBoundaryStale`, `DeviceRevoked` and `AccountRestricted`. `ReadError` maps them, and a limit that names a wait in `Retry-After`, to the errors of the package; each mapped refusal keeps the Connect error with the `X-Request-Id` the server logged the call under. `ReadAccountError` adds `AccountRestrictedError` and `ErrWriteNotAllowed` for the account service, and `ReadSubscriptionError`, `ReadChangePlanError`, `ReadResumeError` and `ReadLinkError` the refusals of the subscription service. `client.BusyTransport` reads a 429 or 503 with a `Retry-After` as `RateLimitedError`.
 
 ## What is signed
 
