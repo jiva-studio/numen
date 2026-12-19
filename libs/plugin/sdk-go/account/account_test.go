@@ -206,3 +206,20 @@ func TestGetOrCreateIdentity_ReturnsErrKeyStoreWhenTheKeyStoreFails(t *testing.T
 		t.Errorf("error = %v, want ErrKeyStore", err)
 	}
 }
+
+func TestGetOrCreateIdentity_ReadsWhetherTheBackupIsMade(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	fake.RemoveIdentity()
+	client := newClient(t, fake)
+
+	created, err := client.GetOrCreateIdentity(t.Context())
+	if err != nil || created.IsBackedUp {
+		t.Fatalf("created: backed up %v, %v; want no backup", created.IsBackedUp, err)
+	}
+	fake.MakeBackup()
+	read, err := client.GetPublicIdentity(t.Context())
+
+	if err != nil || !read.IsBackedUp {
+		t.Errorf("after the backup: backed up %v, %v; want the backup", read.IsBackedUp, err)
+	}
+}

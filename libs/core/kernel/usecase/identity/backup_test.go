@@ -570,3 +570,25 @@ func TestStartRestoreOverUnsaved_KeepsTheIdentityWhenTheKeyStoreRefusesTheRestor
 		t.Errorf("the identity is gone after a refused write of the restore: %v", err)
 	}
 }
+
+func TestGetPublicIdentity_ReadsWhetherTheBackupIsMade(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	if _, err := k.getOrCreate.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	read := identity.NewGetPublicIdentity(k.deps)
+	before, err := read.Execute(t.Context())
+	if err != nil || before.IsBackedUp {
+		t.Fatalf("before the check: %+v, %v, want no backup", before.IsBackedUp, err)
+	}
+	if err := k.confirm.Execute(t.Context(), getAnswers(k.readKeptWords(t), 1, 5, 9)); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := read.Execute(t.Context())
+
+	if err != nil || !after.IsBackedUp {
+		t.Errorf("after the check: %+v, %v, want the backup", after.IsBackedUp, err)
+	}
+}

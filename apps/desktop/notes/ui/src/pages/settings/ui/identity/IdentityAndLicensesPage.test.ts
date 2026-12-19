@@ -169,14 +169,15 @@ const createPage = async (
       keyFile: createInertKeyFile(),
     },
   })
+  const state = createSettingsState(installation, { initialSearchQuery: ref('') })
   const tab = mount(SettingsTab, {
-    props: { state: createSettingsState(installation, { initialSearchQuery: ref('') }) },
+    props: { state },
     attachTo: document.body,
   })
   mounted.push(tab)
   await tab.get('button[aria-label="Identity and licenses"]').trigger('click')
   await flushPromises()
-  return { tab, identity, ...calls, ...kitCalls, ...backupCalls }
+  return { tab, state, identity, ...calls, ...kitCalls, ...backupCalls }
 }
 
 type Page = Awaited<ReturnType<typeof createPage>>['tab']
@@ -955,6 +956,30 @@ describe('the backup of the identity on the page "Identity and licenses"', () =>
     expect(hasDialog(tab)).toBe(false)
     expect(tab.text()).not.toContain(REMINDER)
     expect(readToasts()).toStrictEqual(['Recovery words checked'])
+  })
+
+  it('opens the check of the words and downloads the kit when a plugin asks for them', async () => {
+    const { tab, state, getWords, saveKit } = await createPage(UNSAVED)
+
+    state.markedSetting.value = { pluginId: 'identity', setting: 'backup.words' }
+    await flushPromises()
+    expect(getWords).toHaveBeenCalledOnce()
+    expect(getShownWords(tab)).toStrictEqual(RECOVERY_WORDS)
+    await press(tab, 'Cancel')
+
+    state.markedSetting.value = { pluginId: 'identity', setting: 'backup.kit' }
+    await flushPromises()
+    expect(saveKit).toHaveBeenCalledOnce()
+  })
+
+  it('starts a new identity when a plugin asks for the backup on a device without one', async () => {
+    const { tab, state, generateWords } = await createPage()
+
+    state.markedSetting.value = { pluginId: 'identity', setting: 'backup.words' }
+    await flushPromises()
+
+    expect(generateWords).toHaveBeenCalledOnce()
+    expect(getShownWords(tab)).toStrictEqual(RECOVERY_WORDS)
   })
 
   it('keeps the check open and makes no backup when a word is wrong', async () => {
