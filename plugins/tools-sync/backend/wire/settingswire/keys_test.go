@@ -7,7 +7,7 @@ import (
 )
 
 func TestHealthKeysAreValid(t *testing.T) {
-	for _, key := range []string{keyEpochRoot, keyInsecureServer} {
+	for _, key := range []string{keyEpochRoot, keyInsecureServer, keyInsecureSignInServer} {
 		if !healthkeytest.IsValid(key) {
 			t.Errorf("the key %q is not valid", key)
 		}

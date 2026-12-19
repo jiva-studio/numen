@@ -3,15 +3,15 @@ title: Cancel Numen Sync
 description: How to cancel the Numen Sync subscription, in the app or without it, and what happens to your vaults in the cloud afterwards.
 ---
 
-Numen Sync is paid through Paddle, which takes the payment and keeps the subscription. You cancel it in the app, or without the app on the Paddle website with the email you paid with. The sync server does not store that email. You can also write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Paddle transaction ID, and we cancel the subscription for you.
+Numen Sync is paid through Paddle, which takes the payment and keeps the subscription. You cancel it in the app, or without the app on the Paddle website with the email you paid with. The account server does not store that email. You can also write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Paddle transaction ID, and we cancel the subscription for you.
 
 ## In the app
 
 1. Open the settings and go to **Identity and licenses**.
-2. On the card **Numen Sync**, choose **Manage subscription** in the card header. The Paddle customer portal opens in your browser.
+2. On the card **Subscription** of Numen Account, choose **Manage subscription** in the card header. The Paddle customer portal opens in your browser.
 3. Cancel the subscription in the portal.
 
-The card shows the new state the next time it asks the sync server.
+The card shows the new state the next time it asks the account server.
 
 If you linked a license key from a website purchase, **Manage subscription** opens the Paddle sign-in page. Sign in with the email address you used when you paid.
 

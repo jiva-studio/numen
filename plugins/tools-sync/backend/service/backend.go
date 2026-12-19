@@ -5,15 +5,14 @@ package service
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/lifecyclewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
@@ -31,15 +30,13 @@ type Backend struct {
 	ReceivedShares *sharewire.ReceivedShares
 	Invites        *invitewire.Invites
 	Subscription   *subscriptionwire.Subscription
-	Payments       *subscriptionwire.Payments
-	Account        *accountwire.Account
+	Identity       *identitywire.Identity
 }
 
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
-	listing, shares, subscription := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host), deps.Subscription.NewSubscriptionUses()
-	pay := deps.Subscription.NewPaymentUses()
+	listing, shares := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host)
 	return &Backend{
 		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing,
 		Vaults: vaultwire.New(
@@ -49,17 +46,9 @@ func NewBackend(deps assembly.Deps) *Backend {
 		),
 		Shares:         sharewire.New(shares.List, shares.Get, shares.Remove, shares.Stop),
 		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave(), deps.Choose),
-		Subscription: subscriptionwire.New(subscription.Identity, subscriptionwire.UseCases{Read: subscription.Read, List: subscription.List,
-			Change: subscription.Change, Link: subscription.Link, Unlink: subscription.Unlink}),
-		Payments: subscriptionwire.NewPayments(pay.Identity, pay.Checkout, pay.Portal, pay.Resume),
-		Account:  accountwire.New(),
+		Subscription:   subscriptionwire.New(deps.Subscription.Identity, deps.Subscription.NewReadSubscription()),
+		Identity:       identitywire.New(deps.Subscription.NewGetOrCreate()),
 	}
-}
-
-// WithAccountData gives the backend the deletion, the restore and the export of the account.
-func (b *Backend) WithAccountData(deps accountdata.Deps) *Backend {
-	b.Account.Use(assembly.NewAccountUses(deps))
-	return b
 }
 
 // WithDeletions gives the backend the answer to the pause before many removals.

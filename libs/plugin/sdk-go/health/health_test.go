@@ -49,3 +49,10 @@ func TestOpenSettingsWithoutASettingOpensThePlugin(t *testing.T) {
 		t.Errorf("action = %+v, want the settings of the plugin with no setting", action)
 	}
 }
+
+func TestEnablePluginNamesThePluginAndTheTitle(t *testing.T) {
+	action := health.EnablePlugin("org.example.atlas", "Enable Atlas")
+	if action.Command != "app:plugin.enable" || action.Values["plugin"] != "org.example.atlas" || action.Title != "Enable Atlas" {
+		t.Errorf("action = %+v, want the enabling of the plugin under the title", action)
+	}
+}

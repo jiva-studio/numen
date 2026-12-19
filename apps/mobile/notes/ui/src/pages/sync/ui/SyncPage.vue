@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The Numen Sync screen of the phone. With no identity it offers "Create identity" and "Restore from words"; with one
- * it shows the identity fingerprint, the recovery words the phone keeps, and the vault of the phone: the synced vaults
- * to connect it to, or its status once it is connected.
+ * it shows the identity fingerprint, the backup of the identity while it is not made, and the vault of the phone: the
+ * synced vaults to connect it to, or its status once it is connected. An identity without backup also offers "Restore
+ * from words", which asks first whether to replace it.
  */
 import { computed } from 'vue'
 import { Button, Spinner } from '@numen/ui'
@@ -56,10 +57,25 @@ const noticeClass = computed(() =>
       :words="create.words.value"
       :problem="create.problem.value"
       :is-busy="create.isBusy.value"
-      @share="recoveryWords.share(create.words.value)"
-      @copy="recoveryWords.copy(create.words.value)"
+      @share="recoveryWords.handOff.share(create.words.value)"
+      @copy="recoveryWords.handOff.copy(create.words.value)"
       @finish="steps.finishCreate"
     />
+    <section v-if="stage === 'replace'" class="sync__block sync__choice">
+      <h2 class="sync__question">{{ WORDS.replaceTitle }}</h2>
+      <p class="sync__lead">{{ WORDS.replaceText }}</p>
+      <Button class="sync__action" data-testid="replace-identity" @click="steps.confirmReplace">
+        {{ WORDS.replace }}
+      </Button>
+      <Button
+        class="sync__action"
+        variant="outline"
+        data-testid="keep-identity"
+        @click="steps.cancelRestore"
+      >
+        {{ WORDS.cancel }}
+      </Button>
+    </section>
     <RestoreWords
       v-if="stage === 'restore'"
       v-model:text="restore.text.value"
@@ -67,22 +83,41 @@ const noticeClass = computed(() =>
       :problem="restore.problem.value"
       :is-busy="restore.isBusy.value"
       @restore="steps.finishRestore"
-      @cancel="restore.cancel"
+      @cancel="steps.cancelRestore"
     />
     <section v-if="stage === 'identity' && phoneIdentity" class="sync__block sync__card">
       <span class="sync__label">{{ WORDS.identityFingerprint }}</span>
       <span class="sync__fingerprint">{{ phoneIdentity.accountFingerprint }}</span>
     </section>
     <RecoveryWordsPanel
-      v-if="stage === 'identity'"
+      v-if="stage === 'identity' && phoneIdentity"
       class="sync__block"
-      :state="recoveryWords.state.value"
+      :is-backed-up="phoneIdentity.isBackedUp"
+      :step="recoveryWords.step.value"
+      :purpose="recoveryWords.purpose.value"
       :shown="recoveryWords.shown.value"
-      @show="recoveryWords.show"
-      @share="recoveryWords.share(recoveryWords.shown.value)"
-      @copy="recoveryWords.copy(recoveryWords.shown.value)"
-      @finish="recoveryWords.finish"
+      :positions="recoveryWords.check.positions.value"
+      :entered="recoveryWords.check.entered.value"
+      :wrong="recoveryWords.check.wrong.value"
+      :is-busy="recoveryWords.isBusy.value"
+      @check="recoveryWords.actions.open('check')"
+      @show="recoveryWords.actions.open('show')"
+      @share="recoveryWords.handOff.share(recoveryWords.shown.value)"
+      @copy="recoveryWords.handOff.copy(recoveryWords.shown.value)"
+      @finish="recoveryWords.actions.finish"
+      @back="recoveryWords.actions.back"
+      @confirm="steps.confirmWords"
+      @set-entered="recoveryWords.check.setEntered"
     />
+    <Button
+      v-if="stage === 'identity' && phoneIdentity && !phoneIdentity.isBackedUp"
+      class="sync__block sync__restore"
+      variant="outline"
+      data-testid="restore-from-words"
+      @click="steps.startRestore"
+    >
+      {{ WORDS.restoreFromWords }}
+    </Button>
     <section v-if="stage === 'identity' && connection.label.value" class="sync__block sync__card">
       <span class="sync__label">{{ WORDS.phoneVault }}</span>
       <span class="sync__status" data-testid="vault-status">{{ connection.label.value }}</span>
@@ -132,6 +167,12 @@ const noticeClass = computed(() =>
   gap: 0.75rem;
 }
 
+.sync__question {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--numen-weight-semibold);
+}
+
 .sync__lead {
   margin: 0 0 0.5rem;
   color: var(--numen-hushed);
@@ -139,6 +180,12 @@ const noticeClass = computed(() =>
 }
 
 .sync__action {
+  inline-size: 100%;
+  min-block-size: 3rem;
+}
+
+.sync__restore {
+  display: flex;
   inline-size: 100%;
   min-block-size: 3rem;
 }

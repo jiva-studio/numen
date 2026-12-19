@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -31,7 +32,7 @@ func serveCatalog(t *testing.T, advance func(call int64, since uint64) []*syncv1
 	t.Helper()
 	stub := &pagedCatalog{advance: advance}
 	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewCatalogServiceHandler(stub, connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(syncprotocol.Version))))
+	mux.Handle(syncv1connect.NewCatalogServiceHandler(stub, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return stub, syncclient.NewCatalogClient(server.URL, http.DefaultClient, func() string { return "t" })
@@ -88,7 +89,7 @@ func serveShareLog(t *testing.T, advance func(since uint64) []*syncv1.ShareLogEn
 	t.Helper()
 	stub := &pagedShareLog{advance: advance}
 	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewShareServiceHandler(stub, connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(syncprotocol.Version))))
+	mux.Handle(syncv1connect.NewShareServiceHandler(stub, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return stub, syncclient.NewShareClient(server.URL, http.DefaultClient, func() string { return "t" })

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
@@ -30,7 +31,7 @@ func TestCloud_SignsInAgainOnceForEachCallOfTheShareService(t *testing.T) {
 	_, urlsErr := stale.GetShareBlobUrls(t.Context(), shareID, [][]byte{newVaultID(t)})
 
 	for name, err := range map[string]error{"ListShares": listErr, "GetShareLog": logErr, "GetShareChanges": changesErr, "GetShareBlobUrls": urlsErr} {
-		if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
+		if !errors.Is(err, accountprotocol.ErrUnauthenticated) {
 			t.Errorf("%s: error = %v, want ErrUnauthenticated", name, err)
 		}
 	}

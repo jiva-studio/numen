@@ -1,0 +1,66 @@
+package settingswire_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
+)
+
+var errInsecure = errors.New("the address is not https")
+
+func newSettings(t *testing.T) (*settingswire.Settings, *healthtest.Host) {
+	t.Helper()
+	host := healthtest.NewHost(t)
+	endpoint, err := hostcall.ReadVars(host.BuildVars("token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkAddress := func(address string) error {
+		if strings.HasPrefix(address, "https://") {
+			return nil
+		}
+		return errInsecure
+	}
+	return settingswire.New(health.NewClient(endpoint), func(string, error) {}, checkAddress), host
+}
+
+func TestReadServerAddressReportsAnInsecureSignInServerWithItsOwnSetting(t *testing.T) {
+	settings, host := newSettings(t)
+
+	got := settings.ReadServerAddress(settingswire.SettingSignInServer, "http://account.example.test")
+
+	if got != "" {
+		t.Errorf("address = %q, want none", got)
+	}
+	items := host.List()
+	if len(items) != 1 {
+		t.Fatalf("health items = %v, want one", items)
+	}
+	if items[0].Text != "Numen Sync is off: the sign-in server address is not https" {
+		t.Errorf("text = %q, want the sign-in server named", items[0].Text)
+	}
+	if items[0].Action == nil || items[0].Action.Values["setting"] != settingswire.SettingSignInServer {
+		t.Errorf("action = %+v, want the setting of the sign-in server opened", items[0].Action)
+	}
+}
+
+func TestReadServerAddressClearsOnlyTheItemOfItsOwnSetting(t *testing.T) {
+	settings, host := newSettings(t)
+	settings.ReadServerAddress(settingswire.SettingServer, "http://sync.example.test")
+	settings.ReadServerAddress(settingswire.SettingSignInServer, "http://account.example.test")
+
+	got := settings.ReadServerAddress(settingswire.SettingSignInServer, "https://account.example.test")
+
+	if got != "https://account.example.test" {
+		t.Errorf("address = %q, want the https address", got)
+	}
+	items := host.List()
+	if len(items) != 1 || items[0].Text != "Numen Sync is off: the sync server address is not https" {
+		t.Errorf("health items = %v, want the item of the sync server only", items)
+	}
+}

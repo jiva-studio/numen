@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -17,13 +17,13 @@ import (
 )
 
 type server struct {
-	state    syncprotocol.Subscription
+	state    accountprotocol.Subscription
 	checkout string
-	plans    []syncprotocol.Plan
+	plans    []accountprotocol.Plan
 	err      error
 }
 
-func (s server) GetSubscription(context.Context) (syncprotocol.Subscription, error) {
+func (s server) GetSubscription(context.Context) (accountprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
@@ -33,37 +33,37 @@ func (s server) CreateCheckout(context.Context, string, string) (string, error) 
 
 func (s server) CreatePortalSession(context.Context) (string, error) { return "", s.err }
 
-func (s server) ListPlans(context.Context) ([]syncprotocol.Plan, error) { return s.plans, s.err }
+func (s server) ListPlans(context.Context) ([]accountprotocol.Plan, error) { return s.plans, s.err }
 
-func (s server) LinkSubscription(context.Context, string) (syncprotocol.Subscription, error) {
+func (s server) LinkSubscription(context.Context, string) (accountprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
-func (s server) UnlinkSubscription(context.Context, string) (syncprotocol.Subscription, error) {
+func (s server) UnlinkSubscription(context.Context, string) (accountprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
-func (s server) ResumeSubscription(context.Context, string) (syncprotocol.Subscription, error) {
+func (s server) ResumeSubscription(context.Context, string) (accountprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
-func (s server) ChangePlan(context.Context, string, string) (syncprotocol.Subscription, error) {
+func (s server) ChangePlan(context.Context, string, string) (accountprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
 func TestReadSubscription_ReturnsThePhaseAndTheTimesTheServerSent(t *testing.T) {
 	periodEnd := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	for name, one := range map[string]struct {
-		wire syncv1.SubscriptionPhase
+		wire accountv1.SubscriptionPhase
 		want domain.Phase
 	}{
-		"none":      {wire: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, want: domain.PhaseNone},
-		"active":    {wire: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, want: domain.PhaseActive},
-		"grace":     {wire: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE, want: domain.PhaseGrace},
-		"read only": {wire: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, want: domain.PhaseReadOnly},
-		"deleted":   {wire: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_DELETED, want: domain.PhaseDeleted},
+		"none":      {wire: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, want: domain.PhaseNone},
+		"active":    {wire: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, want: domain.PhaseActive},
+		"grace":     {wire: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE, want: domain.PhaseGrace},
+		"read only": {wire: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, want: domain.PhaseReadOnly},
+		"deleted":   {wire: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_DELETED, want: domain.PhaseDeleted},
 	} {
-		state := syncprotocol.Subscription{Phase: one.wire, PeriodEnd: periodEnd, WritesEnd: periodEnd.Add(7 * 24 * time.Hour), DeleteAt: periodEnd.Add(60 * 24 * time.Hour)}
+		state := accountprotocol.Subscription{Phase: one.wire, PeriodEnd: periodEnd, WritesEnd: periodEnd.Add(7 * 24 * time.Hour), DeleteAt: periodEnd.Add(60 * 24 * time.Hour)}
 
 		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
 		if err != nil {
@@ -77,7 +77,7 @@ func TestReadSubscription_ReturnsThePhaseAndTheTimesTheServerSent(t *testing.T) 
 }
 
 func TestReadSubscription_RefusesAPhaseItDoesNotKnow(t *testing.T) {
-	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase(42)}
+	state := accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase(42)}
 
 	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
 
@@ -87,34 +87,16 @@ func TestReadSubscription_RefusesAPhaseItDoesNotKnow(t *testing.T) {
 }
 
 func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
-	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: syncprotocol.ErrUnreachable})}).Execute(t.Context())
+	_, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: accountprotocol.ErrUnreachable})}).Execute(t.Context())
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 }
 
-func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{checkout: "https://pay.example/checkout/abc"}}).Execute(t.Context(), "plus", "buy-plus")
-
-	if err != nil || got != "https://pay.example/checkout/abc" {
-		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
-	}
-}
-
-func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
-	for _, want := range []error{syncprotocol.ErrAlreadySubscribed, syncprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(subscription.ShopDeps{Shop: server{err: want}}).Execute(t.Context(), "plus", "buy-plus")
-
-		if !errors.Is(err, want) {
-			t.Errorf("error = %v, want %v", err, want)
-		}
-	}
-}
-
 func TestReadSubscription_ReturnsThePlanTheQuotaAndTheUsedBytes(t *testing.T) {
-	state := syncprotocol.Subscription{
-		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "plus", QuotaBytes: 100 << 30, UsedBytes: 2 << 30,
+	state := accountprotocol.Subscription{
+		Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "plus", QuotaBytes: 100 << 30, UsedBytes: 2 << 30,
 	}
 
 	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
@@ -128,8 +110,8 @@ func TestReadSubscription_ReturnsThePlanTheQuotaAndTheUsedBytes(t *testing.T) {
 }
 
 func TestReadSubscription_KeepsTheUsedBytesAboveTheQuota(t *testing.T) {
-	state := syncprotocol.Subscription{
-		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "basic", QuotaBytes: 10 << 30, UsedBytes: 20 << 30,
+	state := accountprotocol.Subscription{
+		Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "basic", QuotaBytes: 10 << 30, UsedBytes: 20 << 30,
 	}
 
 	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
@@ -143,7 +125,7 @@ func TestReadSubscription_KeepsTheUsedBytesAboveTheQuota(t *testing.T) {
 }
 
 func TestReadSubscription_KeepsThePlanOfAnEndedSubscription(t *testing.T) {
-	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, PlanID: "plus", QuotaBytes: 100 << 30}
+	state := accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, PlanID: "plus", QuotaBytes: 100 << 30}
 
 	got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
 	if err != nil {
@@ -155,130 +137,39 @@ func TestReadSubscription_KeepsThePlanOfAnEndedSubscription(t *testing.T) {
 	}
 }
 
-func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
-	immediate, deferred := true, false
-	plans := []syncprotocol.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &deferred, PriceCents: 500, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_MONTH},
-		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: syncv1.BillingPeriod_BILLING_PERIOD_YEAR},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
-	}
-
-	got, err := subscription.NewListPlans(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{plans: plans})}).Execute(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := []domain.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &deferred, PriceCents: 500, Currency: "USD", Period: domain.PeriodMonth},
-		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: domain.PeriodYear},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("plans = %+v, want %+v", got, want)
-	}
-}
-
-func TestListPlans_RefusesAPeriodItDoesNotKnow(t *testing.T) {
-	plans := []syncprotocol.Plan{{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: syncv1.BillingPeriod(42)}}
-
-	_, err := subscription.NewListPlans(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{plans: plans})}).Execute(t.Context())
-
-	if err == nil {
-		t.Error("Execute of an unknown period succeeded, want an error")
-	}
-}
-
-func TestListPlans_ReturnsTheErrorOfTheServer(t *testing.T) {
-	_, err := subscription.NewListPlans(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: syncprotocol.ErrBillingUnavailable})}).Execute(t.Context())
-
-	if !errors.Is(err, syncprotocol.ErrBillingUnavailable) {
-		t.Errorf("error = %v, want ErrBillingUnavailable", err)
-	}
-}
-
-func TestChangePlan_ReturnsTheSubscriptionAfterTheChange(t *testing.T) {
-	state := syncprotocol.Subscription{
-		Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "pro", QuotaBytes: 250 << 30, UsedBytes: 1 << 30,
-	}
-
-	got, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "pro", "change-to-pro")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got.Phase != domain.PhaseActive || got.PlanID != "pro" || got.QuotaBytes != 250<<30 || got.UsedBytes != 1<<30 {
-		t.Errorf("state = %+v, want active on the plan pro with 250 GiB", got)
-	}
-}
-
-func TestChangePlan_ReturnsServerErrorsUnchanged(t *testing.T) {
-	for _, want := range []error{
-		syncprotocol.ErrNoActiveSubscription, syncprotocol.ErrSamePlan, syncprotocol.ErrUnknownPlan, syncprotocol.ErrBillingUnavailable, syncprotocol.ErrUnreachable,
-	} {
-		_, err := subscription.NewChangePlan(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "plus", "change-to-plus")
-
-		if !errors.Is(err, want) {
-			t.Errorf("error = %v, want %v", err, want)
-		}
-	}
-}
-
-func TestLinkSubscription_ReturnsTheSubscriptionOfTheAccount(t *testing.T) {
-	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "plus", QuotaBytes: 100 << 30}
-
-	got, err := subscription.NewLinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "key")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got.Phase != domain.PhaseActive || got.PlanID != "plus" || got.QuotaBytes != 100<<30 {
-		t.Errorf("state = %+v, want active on the plan plus with 100 GiB", got)
-	}
-}
-
-func TestLinkSubscription_ReturnsTheWaitOfTheLimit(t *testing.T) {
-	refusing := server{err: syncprotocol.RateLimitedError{RetryAfter: 90 * time.Second}}
-	_, err := subscription.NewLinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(refusing)}).Execute(t.Context(), "key")
-
-	limited, ok := errors.AsType[domain.KeyRateLimitedError](err)
-	if !ok || limited.RetryAfter != 90*time.Second {
-		t.Errorf("error = %v, want KeyRateLimitedError after 90 seconds", err)
-	}
-}
-
 func TestReadSubscription_ReturnsTheRoleAndTheActionsTheServerSent(t *testing.T) {
 	for name, one := range map[string]struct {
-		role        syncv1.SubscriptionRole
-		actions     []syncv1.SubscriptionAction
+		role        accountv1.SubscriptionRole
+		actions     []accountv1.SubscriptionAction
 		wantRole    domain.Role
 		wantActions []domain.Action
 	}{
 		"owner": {
-			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
-			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN, syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL},
+			role:        accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
+			actions:     []accountv1.SubscriptionAction{accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN, accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL},
 			wantRole:    domain.RoleOwner,
 			wantActions: []domain.Action{domain.ActionChangePlan, domain.ActionOpenBillingPortal},
 		},
 		"member": {
-			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER,
-			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK},
+			role:        accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER,
+			actions:     []accountv1.SubscriptionAction{accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK},
 			wantRole:    domain.RoleMember,
 			wantActions: []domain.Action{domain.ActionUnlink},
 		},
-		"nothing sent": {role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED, actions: nil, wantRole: domain.RoleNone, wantActions: nil},
-		"unknown role": {role: syncv1.SubscriptionRole(99), actions: nil, wantRole: domain.RoleNone, wantActions: nil},
+		"nothing sent": {role: accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED, actions: nil, wantRole: domain.RoleNone, wantActions: nil},
+		"unknown role": {role: accountv1.SubscriptionRole(99), actions: nil, wantRole: domain.RoleNone, wantActions: nil},
 		"unspecified action": {
-			role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER, actions: []syncv1.SubscriptionAction{syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED},
+			role: accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER, actions: []accountv1.SubscriptionAction{accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED},
 			wantRole: domain.RoleOwner, wantActions: nil,
 		},
 		"unknown action kept out": {
-			role:        syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
-			actions:     []syncv1.SubscriptionAction{syncv1.SubscriptionAction(99), syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN},
+			role:        accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER,
+			actions:     []accountv1.SubscriptionAction{accountv1.SubscriptionAction(99), accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN},
 			wantRole:    domain.RoleOwner,
 			wantActions: []domain.Action{domain.ActionChangePlan},
 		},
 	} {
-		state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Role: one.role, Actions: one.actions}
+		state := accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Role: one.role, Actions: one.actions}
 
 		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
 		if err != nil {
@@ -291,36 +182,13 @@ func TestReadSubscription_ReturnsTheRoleAndTheActionsTheServerSent(t *testing.T)
 	}
 }
 
-func TestUnlinkSubscription_ReturnsTheSubscriptionOfTheAccountAfterTheRelease(t *testing.T) {
-	state := syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Role: syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED}
-
-	got, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{state: state})}).Execute(t.Context(), "leave-the-family")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got.Phase != domain.PhaseNone || got.Role != domain.RoleNone || len(got.Actions) != 0 {
-		t.Errorf("state = %+v, want none with no role and no actions", got)
-	}
-}
-
-func TestUnlinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
-	want := syncprotocol.ErrUnreachable
-
-	_, err := subscription.NewUnlinkSubscription(subscription.Deps{Subscriptions: cloud.NewSubscriptionAccess(server{err: want})}).Execute(t.Context(), "leave-the-family")
-
-	if !errors.Is(err, want) {
-		t.Errorf("error = %v, want %v", err, want)
-	}
-}
-
 // askedServer is the server of a subscription that records whether each read asked for an answer from the server.
 type askedServer struct {
 	server
 	asked []bool
 }
 
-func (s *askedServer) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+func (s *askedServer) GetSubscription(ctx context.Context) (accountprotocol.Subscription, error) {
 	s.asked = append(s.asked, ports.IsFreshAsked(ctx))
 	return s.state, s.err
 }
@@ -332,7 +200,7 @@ func (quietHealth) Report(context.Context, health.Item) error { return nil }
 func (quietHealth) Clear(context.Context, string) error { return nil }
 
 func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
-	remote := &askedServer{server: server{state: syncprotocol.Subscription{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY}}}
+	remote := &askedServer{server: server{state: accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY}}}
 
 	if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: quietHealth{}}).Execute(t.Context()); err != nil {
 		t.Fatal(err)
@@ -340,5 +208,35 @@ func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
 
 	if !slices.Equal(remote.asked, []bool{true}) {
 		t.Errorf("reads asked from the server = %v, want one: an end of the subscription has no hint", remote.asked)
+	}
+}
+
+type recordingHealth struct{ items []health.Item }
+
+func (h *recordingHealth) Report(_ context.Context, item health.Item) error {
+	h.items = append(h.items, item)
+	return nil
+}
+
+func (*recordingHealth) Clear(context.Context, string) error { return nil }
+
+func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
+	for _, phase := range []accountv1.SubscriptionPhase{
+		accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY,
+	} {
+		remote := &askedServer{server: server{state: accountprotocol.Subscription{Phase: phase}}}
+		reports := &recordingHealth{}
+
+		if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: reports}).Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(reports.items) != 1 {
+			t.Fatalf("%v: items = %+v, want the warning", phase, reports.items)
+		}
+		action := reports.items[0].Action
+		if action == nil || action.Command != "app:plugin.enable" || action.Values["plugin"] != "md.numen.account" || action.Title != "Enable Numen Account" {
+			t.Errorf("%v: action = %+v, want the one that enables Numen Account", phase, action)
+		}
 	}
 }

@@ -10,6 +10,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -47,7 +50,7 @@ func callCatalog(t *testing.T, address string) error {
 
 func callSignIn(t *testing.T, address string) error {
 	t.Helper()
-	_, err := syncclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
+	_, err := accountclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
 	return err
 }
 
@@ -58,12 +61,12 @@ func TestReadErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
 		detail proto.Message
 		is     error
 	}{
-		{"unauthenticated", connect.CodeUnauthenticated, nil, syncprotocol.ErrUnauthenticated},
-		{"unavailable", connect.CodeUnavailable, nil, syncprotocol.ErrUnreachable},
-		{"deadline", connect.CodeDeadlineExceeded, nil, syncprotocol.ErrUnreachable},
-		{"update required", connect.CodeFailedPrecondition, &syncv1.UpdateRequired{}, syncprotocol.ErrUpdateRequired},
-		{"revoked", connect.CodePermissionDenied, &syncv1.DeviceRevoked{Chain: []byte("chain")}, nil},
-		{"chain stale", connect.CodeFailedPrecondition, &syncv1.ChainStale{Chain: []byte("chain")}, nil},
+		{"unauthenticated", connect.CodeUnauthenticated, nil, accountprotocol.ErrUnauthenticated},
+		{"unavailable", connect.CodeUnavailable, nil, accountprotocol.ErrUnreachable},
+		{"deadline", connect.CodeDeadlineExceeded, nil, accountprotocol.ErrUnreachable},
+		{"update required", connect.CodeFailedPrecondition, &accountv1.UpdateRequired{}, accountprotocol.ErrUpdateRequired},
+		{"revoked", connect.CodePermissionDenied, &accountv1.DeviceRevoked{Chain: []byte("chain")}, nil},
+		{"chain stale", connect.CodeFailedPrecondition, &accountv1.ChainStale{Chain: []byte("chain")}, nil},
 		{"internal", connect.CodeInternal, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -88,12 +91,12 @@ func TestReadCallErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
 		detail proto.Message
 		is     error
 	}{
-		{"not allowed", connect.CodePermissionDenied, nil, syncprotocol.ErrWriteNotAllowed},
+		{"not allowed", connect.CodePermissionDenied, nil, accountprotocol.ErrWriteNotAllowed},
 		{"no vault", connect.CodeNotFound, nil, syncprotocol.ErrNoVault},
 		{"vault exists", connect.CodeAlreadyExists, nil, syncprotocol.ErrVaultExists},
 		{"reservations", connect.CodeResourceExhausted, &syncv1.UploadReservationsFull{}, syncprotocol.ErrUploadReservationsFull},
 		{"quota", connect.CodeResourceExhausted, &syncv1.QuotaExceeded{UsedBytes: 9, LimitBytes: 10}, nil},
-		{"restricted", connect.CodePermissionDenied, &syncv1.AccountRestricted{ReasonCode: "abuse"}, nil},
+		{"restricted", connect.CodePermissionDenied, &accountv1.AccountRestricted{ReasonCode: "abuse"}, nil},
 		{"blob not ready", connect.CodeFailedPrecondition, &syncv1.BlobNotReady{RevisionIndex: 2}, nil},
 		{"blob missing", connect.CodeNotFound, &syncv1.BlobMissing{BlobIds: [][]byte{[]byte("blob")}}, syncprotocol.ErrBlobMissing},
 		{"multipart", connect.CodeFailedPrecondition, &syncv1.MultipartIncomplete{Missing: []uint32{1}}, nil},
@@ -129,14 +132,14 @@ func writeWithRetryAfter(code connect.Code, detail proto.Message) func(w http.Re
 
 func TestALimitOfTheServerReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T) {
 	for name, write := range map[string]func(http.ResponseWriter, *http.Request){
-		"detail":      writeWithRetryAfter(connect.CodeResourceExhausted, &syncv1.RateLimited{RetryAfterSeconds: 30}),
+		"detail":      writeWithRetryAfter(connect.CodeResourceExhausted, &accountv1.RateLimited{RetryAfterSeconds: 30}),
 		"header only": writeTooManyRefusedCredentials,
 	} {
 		t.Run(name, func(t *testing.T) {
 			address := startRefusingServer(t, write)
 
 			for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-				if limited, ok := errors.AsType[syncprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
+				if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
 					t.Errorf("%s = %v, want RateLimitedError after 30 seconds", call, err)
 				}
 				if connect.CodeOf(err) != connect.CodeResourceExhausted {
@@ -151,13 +154,13 @@ func TestAnUnavailableServerWithRetryAfterReadsAsUnreachableAndKeepsTheWait(t *t
 	address := startRefusingServer(t, writeWithRetryAfter(connect.CodeUnavailable, nil))
 
 	for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-		if !errors.Is(err, syncprotocol.ErrUnreachable) {
+		if !errors.Is(err, accountprotocol.ErrUnreachable) {
 			t.Errorf("%s = %v, want ErrUnreachable", call, err)
 		}
 		if failure, ok := errors.AsType[*connect.Error](err); !ok || failure.Meta().Get("Retry-After") != "30" {
 			t.Errorf("%s = %v, want the Retry-After of the server kept", call, err)
 		}
-		if errors.As(err, new(syncprotocol.RateLimitedError)) {
+		if errors.As(err, new(accountprotocol.RateLimitedError)) {
 			t.Errorf("%s = %v, want no RateLimitedError for a server that is away", call, err)
 		}
 	}
@@ -169,7 +172,7 @@ func TestALackOfQuotaIsNoRateLimit(t *testing.T) {
 	if quota, ok := errors.AsType[syncprotocol.QuotaExceededError](err); !ok || quota.Used != 9 || quota.Limit != 10 {
 		t.Errorf("GetCatalog = %v, want QuotaExceededError", err)
 	}
-	if errors.As(err, new(syncprotocol.RateLimitedError)) {
+	if errors.As(err, new(accountprotocol.RateLimitedError)) {
 		t.Errorf("GetCatalog = %v, want no RateLimitedError", err)
 	}
 }
@@ -178,23 +181,10 @@ func TestAResourceExhaustedWithoutAWaitStaysTheConnectError(t *testing.T) {
 	address := startRefusingServer(t, writeRefusal(connect.CodeResourceExhausted, nil))
 
 	for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-		if errors.As(err, new(syncprotocol.RateLimitedError)) || connect.CodeOf(err) != connect.CodeResourceExhausted {
+		if errors.As(err, new(accountprotocol.RateLimitedError)) || connect.CodeOf(err) != connect.CodeResourceExhausted {
 			t.Errorf("%s = %v, want the Connect error ResourceExhausted", call, err)
 		}
 	}
 }
 
 func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }
-
-func TestALimitOfTheRelayReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T) {
-	address := startRefusingServer(t, writeWithRetryAfter(connect.CodeResourceExhausted, &syncv1.RateLimited{RetryAfterSeconds: 30}))
-
-	_, err := syncclient.NewLinkClient(address, &http.Client{}).WaitMessages(t.Context(), make([]byte, 16), syncclient.LinkSideScanner, 0, time.Second)
-
-	if !errors.Is(err, syncprotocol.ErrRateLimited) {
-		t.Errorf("WaitMessages = %v, want ErrRateLimited", err)
-	}
-	if limited, ok := errors.AsType[syncprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
-		t.Errorf("WaitMessages = %v, want RateLimitedError after 30 seconds", err)
-	}
-}

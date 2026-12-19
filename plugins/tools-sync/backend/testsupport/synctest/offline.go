@@ -11,13 +11,13 @@ import (
 var errOffline = errors.New("this computer is offline")
 
 // link is the connection of one computer to the network: its requests fail while it is off.
-// A request for origin goes to dial: the public address of a server stays the address the computer dials, and the proxy of the test answers.
+// A request for a host of routes goes to the address it maps to: the public address of a server stays the address the computer dials, and the proxy of the test answers.
 // writes refuses the writes of this computer only, so another computer of the same account still writes.
 type link struct {
-	isOffline    atomic.Bool
-	origin, dial string
-	server       *Server
-	writes       *writegate.Gate
+	isOffline atomic.Bool
+	routes    map[string]string
+	server    *Server
+	writes    *writegate.Gate
 }
 
 func (l *link) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -30,9 +30,9 @@ func (l *link) RoundTrip(r *http.Request) (*http.Response, error) {
 	if l.server != nil && l.server.isBlobHost(r.URL.Host) {
 		return l.server.roundTripBlob(r)
 	}
-	if l.dial != "" && r.URL.Host == l.origin {
+	if dial, isRouted := l.routes[r.URL.Host]; isRouted && dial != "" {
 		r = r.Clone(r.Context())
-		r.URL.Host = l.dial
+		r.URL.Host = dial
 	}
 	return http.DefaultTransport.RoundTrip(r)
 }

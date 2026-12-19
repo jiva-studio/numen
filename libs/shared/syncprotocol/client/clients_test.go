@@ -15,6 +15,8 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -25,13 +27,11 @@ type stubServer struct {
 	syncv1connect.UnimplementedCatalogServiceHandler
 	syncv1connect.UnimplementedRevisionServiceHandler
 	syncv1connect.UnimplementedBlobServiceHandler
-	syncv1connect.UnimplementedAccountServiceHandler
 
 	mu        sync.Mutex
 	headers   []http.Header
 	fail      error
 	pageCalls []uint64
-	chain     []byte
 }
 
 func (s *stubServer) record(header http.Header) error {
@@ -121,48 +121,14 @@ func (s *stubServer) GetBlobUrls(_ context.Context, req *connect.Request[syncv1.
 	return connect.NewResponse(response), nil
 }
 
-func (s *stubServer) GetAccountChain(_ context.Context, req *connect.Request[syncv1.GetAccountChainRequest]) (*connect.Response[syncv1.GetAccountChainResponse], error) {
-	if err := s.record(req.Header()); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&syncv1.GetAccountChainResponse{Chain: s.chain}), nil
-}
-
-func (s *stubServer) DeleteAccount(_ context.Context, req *connect.Request[syncv1.DeleteAccountRequest]) (*connect.Response[syncv1.DeleteAccountResponse], error) {
-	if err := s.record(req.Header()); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&syncv1.DeleteAccountResponse{DeleteAt: 1_800_000_000}), nil
-}
-
-func (s *stubServer) ExportAccount(_ context.Context, req *connect.Request[syncv1.ExportAccountRequest], stream *connect.ServerStream[syncv1.ExportAccountResponse]) error {
-	if err := s.record(req.Header()); err != nil {
-		return err
-	}
-	for _, part := range []string{`{"vau`, `lts"`, `:[]}`} {
-		if err := stream.Send(&syncv1.ExportAccountResponse{Data: []byte(part)}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *stubServer) GetAccountChainByRoot(_ context.Context, req *connect.Request[syncv1.GetAccountChainByRootRequest]) (*connect.Response[syncv1.GetAccountChainByRootResponse], error) {
-	if err := s.record(req.Header()); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&syncv1.GetAccountChainByRootResponse{Found: len(s.chain) > 0, Chain: s.chain}), nil
-}
-
 func serveStub(tb testing.TB, serverVersion uint32) (*stubServer, string) {
 	tb.Helper()
 	stub := &stubServer{}
 	mux := http.NewServeMux()
-	options := connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(serverVersion))
+	options := connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(serverVersion))
 	mux.Handle(syncv1connect.NewCatalogServiceHandler(stub, options))
 	mux.Handle(syncv1connect.NewRevisionServiceHandler(stub, options))
 	mux.Handle(syncv1connect.NewBlobServiceHandler(stub, options))
-	mux.Handle(syncv1connect.NewAccountServiceHandler(stub, options))
 	server := httptest.NewServer(mux)
 	tb.Cleanup(server.Close)
 	return stub, server.URL
@@ -172,7 +138,6 @@ type stubCalls struct {
 	catalog  *syncclient.CatalogClient
 	revision *syncclient.RevisionClient
 	blob     *syncclient.BlobClient
-	account  *syncclient.AccountClient
 }
 
 func newStubCalls(address string, token func() string) stubCalls {
@@ -180,7 +145,6 @@ func newStubCalls(address string, token func() string) stubCalls {
 		catalog:  syncclient.NewCatalogClient(address, http.DefaultClient, token),
 		revision: syncclient.NewRevisionClient(address, http.DefaultClient, token),
 		blob:     syncclient.NewBlobClient(address, http.DefaultClient, token),
-		account:  syncclient.NewAccountClient(address, http.DefaultClient, token),
 	}
 }
 
@@ -195,16 +159,12 @@ func (c stubCalls) callAll(ctx context.Context) map[string]error {
 	_, errs["GetChanges"] = c.revision.GetChanges(ctx, vault, 0, 0)
 	_, errs["ReserveBlobs"] = c.blob.ReserveBlobs(ctx, vault, []uint64{4096})
 	_, errs["GetBlobUrls"] = c.blob.GetBlobUrls(ctx, vault, [][]byte{bytes.Repeat([]byte{4}, 16)})
-	_, errs["GetAccountChain"] = c.account.GetAccountChain(ctx)
-	_, _, errs["GetAccountChainByRoot"] = c.account.GetAccountChainByRoot(ctx, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64))
-	errs["DeleteAccount"] = c.account.DeleteAccount(ctx, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{8}, 64))
-	_, errs["ExportAccount"] = c.account.ExportAccount(ctx)
 	return errs
 }
 
 func TestEveryClientSendsTheVersionAndTheBearerOfTheTokenInEachRequest(t *testing.T) {
 	t.Parallel()
-	stub, address := serveStub(t, syncprotocol.Version)
+	stub, address := serveStub(t, accountprotocol.Version)
 
 	for name, err := range newStubCalls(address, func() string { return "token-of-the-session" }).callAll(t.Context()) {
 		if err != nil {
@@ -213,22 +173,22 @@ func TestEveryClientSendsTheVersionAndTheBearerOfTheTokenInEachRequest(t *testin
 	}
 
 	calls := stub.calls()
-	if len(calls) != 12 {
-		t.Fatalf("the server saw %d requests, want 12", len(calls))
+	if len(calls) != 8 {
+		t.Fatalf("the server saw %d requests, want 8", len(calls))
 	}
 	for i, header := range calls {
 		if got := header.Get("Authorization"); got != "Bearer token-of-the-session" {
 			t.Errorf("request %d: Authorization = %q, want the bearer of the token", i, got)
 		}
-		if got := header.Get(syncprotocol.HeaderVersion); got != "2" {
-			t.Errorf("request %d: %s = %q, want 2", i, syncprotocol.HeaderVersion, got)
+		if got := header.Get(accountprotocol.HeaderVersion); got != "2" {
+			t.Errorf("request %d: %s = %q, want 2", i, accountprotocol.HeaderVersion, got)
 		}
 	}
 }
 
 func TestEveryClientReadsTheTokenAtEachCall(t *testing.T) {
 	t.Parallel()
-	stub, address := serveStub(t, syncprotocol.Version)
+	stub, address := serveStub(t, accountprotocol.Version)
 	var mu sync.Mutex
 	token := "first"
 	catalog := syncclient.NewCatalogClient(address, http.DefaultClient, func() string {
@@ -255,10 +215,10 @@ func TestEveryClientReadsTheTokenAtEachCall(t *testing.T) {
 
 func TestEveryClientReportsAServerOfAnotherVersionAsUpdateRequired(t *testing.T) {
 	t.Parallel()
-	stub, address := serveStub(t, syncprotocol.Version+1)
+	stub, address := serveStub(t, accountprotocol.Version+1)
 
 	for name, err := range newStubCalls(address, func() string { return "t" }).callAll(t.Context()) {
-		if !errors.Is(err, syncprotocol.ErrUpdateRequired) {
+		if !errors.Is(err, accountprotocol.ErrUpdateRequired) {
 			t.Errorf("%s: error = %v, want ErrUpdateRequired", name, err)
 		}
 	}
@@ -291,10 +251,10 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 		err  error
 		want error
 	}{
-		"unauthenticated":   {err: connect.NewError(connect.CodeUnauthenticated, errors.New("no")), want: syncprotocol.ErrUnauthenticated},
-		"unavailable":       {err: connect.NewError(connect.CodeUnavailable, errors.New("down")), want: syncprotocol.ErrUnreachable},
-		"deadline":          {err: connect.NewError(connect.CodeDeadlineExceeded, errors.New("slow")), want: syncprotocol.ErrUnreachable},
-		"permission":        {err: connect.NewError(connect.CodePermissionDenied, errors.New("no")), want: syncprotocol.ErrWriteNotAllowed},
+		"unauthenticated":   {err: connect.NewError(connect.CodeUnauthenticated, errors.New("no")), want: accountprotocol.ErrUnauthenticated},
+		"unavailable":       {err: connect.NewError(connect.CodeUnavailable, errors.New("down")), want: accountprotocol.ErrUnreachable},
+		"deadline":          {err: connect.NewError(connect.CodeDeadlineExceeded, errors.New("slow")), want: accountprotocol.ErrUnreachable},
+		"permission":        {err: connect.NewError(connect.CodePermissionDenied, errors.New("no")), want: accountprotocol.ErrWriteNotAllowed},
 		"no vault":          {err: connect.NewError(connect.CodeNotFound, errors.New("no")), want: syncprotocol.ErrNoVault},
 		"vault exists":      {err: connect.NewError(connect.CodeAlreadyExists, errors.New("no")), want: syncprotocol.ErrVaultExists},
 		"invalid revision":  {err: connect.NewError(connect.CodeInvalidArgument, errors.New("invalid revision")), want: nil},
@@ -303,13 +263,13 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 		"quota":             {err: withDetail(connect.CodeResourceExhausted, quotaDetail), want: syncprotocol.QuotaExceededError{Used: 7, Limit: 5}},
 		"blob not ready":    {err: withDetail(connect.CodeFailedPrecondition, notReadyDetail), want: syncprotocol.BlobNotReadyError{Index: 3}},
 	} {
-		stub, address := serveStub(t, syncprotocol.Version)
+		stub, address := serveStub(t, accountprotocol.Version)
 		stub.fail = one.err
 		calls := newStubCalls(address, func() string { return "t" })
 
 		for method, got := range calls.callAll(t.Context()) {
 			if one.want == nil {
-				if got == nil || errors.Is(got, syncprotocol.ErrUnreachable) || errors.Is(got, syncprotocol.ErrUnauthenticated) {
+				if got == nil || errors.Is(got, accountprotocol.ErrUnreachable) || errors.Is(got, accountprotocol.ErrUnauthenticated) {
 					t.Errorf("%s of %s: error = %v, want the refusal left as the server sent it", method, name, got)
 				}
 				continue
@@ -327,7 +287,7 @@ func TestErrQuotaExceededCarriesTheUsedAndTheLimitOfTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stub, address := serveStub(t, syncprotocol.Version)
+	stub, address := serveStub(t, accountprotocol.Version)
 	failure := connect.NewError(connect.CodeResourceExhausted, errors.New("full"))
 	failure.AddDetail(detail)
 	stub.fail = failure
@@ -345,7 +305,7 @@ func TestErrQuotaExceededCarriesTheUsedAndTheLimitOfTheServer(t *testing.T) {
 
 func TestGetCatalogReadsEveryPageAndReturnsTheEntriesInOrder(t *testing.T) {
 	t.Parallel()
-	stub, address := serveStub(t, syncprotocol.Version)
+	stub, address := serveStub(t, accountprotocol.Version)
 
 	entries, err := syncclient.NewCatalogClient(address, http.DefaultClient, func() string { return "t" }).GetCatalog(t.Context(), 0)
 	if err != nil {
@@ -369,7 +329,7 @@ func TestGetCatalogReadsEveryPageAndReturnsTheEntriesInOrder(t *testing.T) {
 
 func TestGetCatalogStartsAfterTheVersionOfTheRequest(t *testing.T) {
 	t.Parallel()
-	_, address := serveStub(t, syncprotocol.Version)
+	_, address := serveStub(t, accountprotocol.Version)
 
 	entries, err := syncclient.NewCatalogClient(address, http.DefaultClient, func() string { return "t" }).GetCatalog(t.Context(), 3)
 	if err != nil {
@@ -383,7 +343,7 @@ func TestGetCatalogStartsAfterTheVersionOfTheRequest(t *testing.T) {
 
 func TestTheWrappersReturnWhatTheServerAnswered(t *testing.T) {
 	t.Parallel()
-	_, address := serveStub(t, syncprotocol.Version)
+	_, address := serveStub(t, accountprotocol.Version)
 	calls := newStubCalls(address, func() string { return "t" })
 	vault := bytes.Repeat([]byte{1}, 16)
 
@@ -417,35 +377,6 @@ func TestTheWrappersReturnWhatTheServerAnswered(t *testing.T) {
 	}
 }
 
-func TestGetAccountChainByRootReportsWhetherTheAccountExists(t *testing.T) {
-	t.Parallel()
-	stub, address := serveStub(t, syncprotocol.Version)
-	account := syncclient.NewAccountClient(address, http.DefaultClient, func() string { return "" })
-	id, root, signature := bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64)
-
-	chain, found, err := account.GetAccountChainByRoot(t.Context(), id, root, signature)
-	if err != nil || found || len(chain) != 0 {
-		t.Errorf("unknown root: chain = %x, found = %v, error = %v, want none", chain, found, err)
-	}
-	stub.chain = []byte("chain bytes")
-	chain, found, err = account.GetAccountChainByRoot(t.Context(), id, root, signature)
-	if err != nil || !found || string(chain) != "chain bytes" {
-		t.Errorf("known root: chain = %q, found = %v, error = %v, want the chain", chain, found, err)
-	}
-}
-
-func TestGetAccountChainReturnsTheChainOfTheSession(t *testing.T) {
-	t.Parallel()
-	stub, address := serveStub(t, syncprotocol.Version)
-	stub.chain = []byte("chain bytes")
-
-	chain, err := syncclient.NewAccountClient(address, http.DefaultClient, func() string { return "t" }).GetAccountChain(t.Context())
-
-	if err != nil || string(chain) != "chain bytes" {
-		t.Errorf("chain = %q, error = %v, want the chain", chain, err)
-	}
-}
-
 func TestACallToAServerThatIsNotThereIsUnreachable(t *testing.T) {
 	t.Parallel()
 	address := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
@@ -455,7 +386,7 @@ func TestACallToAServerThatIsNotThereIsUnreachable(t *testing.T) {
 
 	_, err := syncclient.NewCatalogClient(address.URL, http.DefaultClient, func() string { return "t" }).GetCatalog(ctx, 0)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 }
@@ -470,7 +401,7 @@ func TestACallOnABrokenConnectionIsUnreachable(t *testing.T) {
 
 			_, err := catalog.GetCatalog(t.Context(), 0)
 
-			if !errors.Is(err, syncprotocol.ErrUnreachable) {
+			if !errors.Is(err, accountprotocol.ErrUnreachable) {
 				t.Errorf("error = %v, want ErrUnreachable", err)
 			}
 		})
@@ -588,23 +519,9 @@ func TestEveryClientSendsNoBearerOverPlainHTTPToAnotherHost(t *testing.T) {
 	}
 }
 
-func TestDeleteAccountSucceedsAndExportAccountReturnsTheDocument(t *testing.T) {
-	t.Parallel()
-	_, address := serveStub(t, syncprotocol.Version)
-	account := syncclient.NewAccountClient(address, http.DefaultClient, func() string { return "token" })
-
-	if err := account.DeleteAccount(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{8}, 64)); err != nil {
-		t.Errorf("delete account: %v", err)
-	}
-	document, err := account.ExportAccount(t.Context())
-	if err != nil || string(document) != `{"vaults":[]}` {
-		t.Errorf("document = %q, error = %v, want the JSON of the server", document, err)
-	}
-}
-
 func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testing.T) {
 	t.Parallel()
-	detail, err := connect.NewErrorDetail(&syncv1.AccountRestricted{Kind: syncv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY, ReasonCode: "abuse_review"})
+	detail, err := connect.NewErrorDetail(&accountv1.AccountRestricted{Kind: accountv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY, ReasonCode: "abuse_review"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -619,19 +536,19 @@ func TestAPermissionDeniedWithTheRestrictionDetailIsNotWriteNotAllowed(t *testin
 		"with the detail": {err: restricted, wantRestrict: true},
 		"plain":           {err: plain, wantRestrict: false},
 	} {
-		stub, address := serveStub(t, syncprotocol.Version)
+		stub, address := serveStub(t, accountprotocol.Version)
 		stub.fail = one.err
 		calls := newStubCalls(address, func() string { return "t" })
 
 		for method, got := range calls.callAll(t.Context()) {
-			var restrictedErr syncprotocol.AccountRestrictedError
+			var restrictedErr accountprotocol.AccountRestrictedError
 			if errors.As(got, &restrictedErr) != one.wantRestrict {
 				t.Errorf("%s of %s: error = %v, want restricted %v", method, name, got, one.wantRestrict)
 			}
-			if errors.Is(got, syncprotocol.ErrWriteNotAllowed) == one.wantRestrict {
+			if errors.Is(got, accountprotocol.ErrWriteNotAllowed) == one.wantRestrict {
 				t.Errorf("%s of %s: error = %v, want ErrWriteNotAllowed %v", method, name, got, !one.wantRestrict)
 			}
-			if one.wantRestrict && (restrictedErr.Kind != syncv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY || restrictedErr.ReasonCode != "abuse_review") {
+			if one.wantRestrict && (restrictedErr.Kind != accountv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY || restrictedErr.ReasonCode != "abuse_review") {
 				t.Errorf("%s of %s: error = %+v, want read only and abuse_review", method, name, restrictedErr)
 			}
 		}

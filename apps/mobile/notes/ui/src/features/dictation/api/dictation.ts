@@ -2,7 +2,6 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import { createConnectionCallClient, type ConnectionCallFailure } from '@numen/core-client'
 import { asFailure, asValue } from '@numen/result'
 import { speech } from '@numen/plugin-sdk/contracts'
-import type { IdentityApi } from '@/entities/identity'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import type { NumenCorePlugin } from '@/shared/api/numenCore'
@@ -25,7 +24,6 @@ function getFailureLine(failure: ConnectionCallFailure): string {
       return WORDS.limitReached
     case 'rejectedKey':
     case 'paymentRequired':
-      return WORDS.notSignedIn
     case 'unavailable':
       return WORDS.notStarted
     default:
@@ -33,22 +31,10 @@ function getFailureLine(failure: ConnectionCallFailure): string {
   }
 }
 
-async function readFailure(
-  failure: ConnectionCallFailure,
-  identity: Pick<IdentityApi, 'getIdentity'>,
-): Promise<string> {
-  if (failure.error === 'noConnection') {
-    const found = await identity.getIdentity()
-    if (found.ok && found.value === undefined) return WORDS.notSignedIn
-  }
-  return getFailureLine(failure)
-}
-
 /** Opens the native microphone and reads the recognition through a core connection. */
 export function createDictationApi(
   rpc: MobileClients['connectionCalls'],
   capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>,
-  identity: Pick<IdentityApi, 'getIdentity'>,
 ) {
   const client = createConnectionCallClient(rpc)
   return {
@@ -101,7 +87,7 @@ export function createDictationApi(
           if (next.done)
             return next.value.ok
               ? asValue(null)
-              : asFailure(await readFailure(next.value.error, identity))
+              : asFailure(getFailureLine(next.value.error))
           const { text, isFinal } = fromBinary(speech.DictateFrameSchema, next.value)
           onFrame({ text, isFinal })
         }

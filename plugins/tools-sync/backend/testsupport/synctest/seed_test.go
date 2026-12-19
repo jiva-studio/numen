@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -29,8 +29,8 @@ func TestSeedAccount_JoinsTheSecondAndTheThirdComputerToTheAccountOfTheFirst(t *
 			t.Errorf("the %s computer is of account %s, want %s", name, got, first.AccountFingerprint)
 		}
 	}
-	if server.CountCalls(syncv1connect.SignInServiceSignInProcedure) < 3 {
-		t.Errorf("sign-ins counted by the proxy = %d, want one for each computer", server.CountCalls(syncv1connect.SignInServiceSignInProcedure))
+	if server.CountCalls(accountv1connect.SignInServiceSignInProcedure) < 3 {
+		t.Errorf("sign-ins counted by the proxy = %d, want one for each computer", server.CountCalls(accountv1connect.SignInServiceSignInProcedure))
 	}
 }
 

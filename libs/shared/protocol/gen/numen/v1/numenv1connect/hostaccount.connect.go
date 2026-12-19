@@ -39,6 +39,9 @@ const (
 	// HostAccountServiceGetPublicIdentityProcedure is the fully-qualified name of the
 	// HostAccountService's GetPublicIdentity RPC.
 	HostAccountServiceGetPublicIdentityProcedure = "/numen.v1.HostAccountService/GetPublicIdentity"
+	// HostAccountServiceGetOrCreateIdentityProcedure is the fully-qualified name of the
+	// HostAccountService's GetOrCreateIdentity RPC.
+	HostAccountServiceGetOrCreateIdentityProcedure = "/numen.v1.HostAccountService/GetOrCreateIdentity"
 	// HostAccountServiceSealDataProcedure is the fully-qualified name of the HostAccountService's
 	// SealData RPC.
 	HostAccountServiceSealDataProcedure = "/numen.v1.HostAccountService/SealData"
@@ -78,6 +81,12 @@ const (
 	// HostAccountServicePutRevokeBoundariesProcedure is the fully-qualified name of the
 	// HostAccountService's PutRevokeBoundaries RPC.
 	HostAccountServicePutRevokeBoundariesProcedure = "/numen.v1.HostAccountService/PutRevokeBoundaries"
+	// HostAccountServicePutRevokeProgressProcedure is the fully-qualified name of the
+	// HostAccountService's PutRevokeProgress RPC.
+	HostAccountServicePutRevokeProgressProcedure = "/numen.v1.HostAccountService/PutRevokeProgress"
+	// HostAccountServicePutChainStaleProcedure is the fully-qualified name of the HostAccountService's
+	// PutChainStale RPC.
+	HostAccountServicePutChainStaleProcedure = "/numen.v1.HostAccountService/PutChainStale"
 )
 
 // HostAccountServiceClient is a client for the numen.v1.HostAccountService service.
@@ -87,6 +96,11 @@ type HostAccountServiceClient interface {
 	SignAsDevice(context.Context, *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error)
 	// GetPublicIdentity returns what is public of the identity of this device.
 	GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error)
+	// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+	// the identity without showing its words where the device holds none. A plugin calls it before a request a person
+	// made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+	// ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+	GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error)
 	// SealData encrypts the data under a key only the plugin of the token can derive from the account keys
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
 	SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error)
@@ -115,17 +129,29 @@ type HostAccountServiceClient interface {
 	SetLinkChannel(context.Context, *connect.Request[v1.SetLinkChannelRequest]) (*connect.Response[v1.SetLinkChannelResponse], error)
 	// PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
 	PutLinkInbound(context.Context, *connect.Request[v1.PutLinkInboundRequest]) (*connect.Response[v1.PutLinkInboundResponse], error)
-	// GetChainPublish returns the chain the core waits to have accepted by the server.
+	// GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
+	// plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
+	// it owes its answer, and stays true after a decline so the plugin can send boundaries later.
 	GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error)
 	// PutChainPublished tells the core the answer of the server to the chain it published.
 	PutChainPublished(context.Context, *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error)
 	// AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-	// of this device sets ERROR_CODE_INVALID_CHAIN on the response.
+	// of this device sets ERROR_CODE_INVALID_CHAIN on the response. Either way it ends the wait PutChainStale started.
 	AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error)
-	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-	// the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
-	// position of a log answers INVALID_ARGUMENT.
+	// PutRevokeBoundaries is the answer of the plugin of the token to the pending revoke of the device: the head of each log it keeps
+	// that holds an entry of the device, or a decline where the plugin keeps no such logs on this device. The core keeps the answer of
+	// each plugin, signs the boundaries of all of them into the one revoke and returns the chain to publish. No pending revoke of the
+	// device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a position of a log, or a decline with
+	// boundaries, answers INVALID_ARGUMENT.
 	PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error)
+	// PutRevokeProgress tells the core how the revoke of the device goes at the server: the sessions of the device ended; the revoke
+	// is held because the device wrote log entries no plugin on this device answered for; the server found a boundary stale, and the
+	// answers are asked for again; or the revoke failed, which ends it and keeps the device. No pending revoke of the device sets
+	// ERROR_CODE_NO_PENDING_REVOKE on the response.
+	PutRevokeProgress(context.Context, *connect.Request[v1.PutRevokeProgressRequest]) (*connect.Response[v1.PutRevokeProgressResponse], error)
+	// PutChainStale tells the core that the server holds a chain of the account longer than the chain of this device. Until a plugin
+	// calls AdoptChain, GetChainPublish returns the length and the core keeps the plugins that adopt chains running.
+	PutChainStale(context.Context, *connect.Request[v1.PutChainStaleRequest]) (*connect.Response[v1.PutChainStaleResponse], error)
 }
 
 // NewHostAccountServiceClient constructs a client for the numen.v1.HostAccountService service. By
@@ -149,6 +175,12 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+HostAccountServiceGetPublicIdentityProcedure,
 			connect.WithSchema(hostAccountServiceMethods.ByName("GetPublicIdentity")),
+			connect.WithClientOptions(opts...),
+		),
+		getOrCreateIdentity: connect.NewClient[v1.HostAccountServiceGetOrCreateIdentityRequest, v1.HostAccountServiceGetOrCreateIdentityResponse](
+			httpClient,
+			baseURL+HostAccountServiceGetOrCreateIdentityProcedure,
+			connect.WithSchema(hostAccountServiceMethods.ByName("GetOrCreateIdentity")),
 			connect.WithClientOptions(opts...),
 		),
 		sealData: connect.NewClient[v1.SealDataRequest, v1.SealDataResponse](
@@ -229,6 +261,18 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(hostAccountServiceMethods.ByName("PutRevokeBoundaries")),
 			connect.WithClientOptions(opts...),
 		),
+		putRevokeProgress: connect.NewClient[v1.PutRevokeProgressRequest, v1.PutRevokeProgressResponse](
+			httpClient,
+			baseURL+HostAccountServicePutRevokeProgressProcedure,
+			connect.WithSchema(hostAccountServiceMethods.ByName("PutRevokeProgress")),
+			connect.WithClientOptions(opts...),
+		),
+		putChainStale: connect.NewClient[v1.PutChainStaleRequest, v1.PutChainStaleResponse](
+			httpClient,
+			baseURL+HostAccountServicePutChainStaleProcedure,
+			connect.WithSchema(hostAccountServiceMethods.ByName("PutChainStale")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -236,6 +280,7 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 type hostAccountServiceClient struct {
 	signAsDevice        *connect.Client[v1.SignAsDeviceRequest, v1.SignAsDeviceResponse]
 	getPublicIdentity   *connect.Client[v1.GetPublicIdentityRequest, v1.GetPublicIdentityResponse]
+	getOrCreateIdentity *connect.Client[v1.HostAccountServiceGetOrCreateIdentityRequest, v1.HostAccountServiceGetOrCreateIdentityResponse]
 	sealData            *connect.Client[v1.SealDataRequest, v1.SealDataResponse]
 	openData            *connect.Client[v1.OpenDataRequest, v1.OpenDataResponse]
 	openSealedBox       *connect.Client[v1.OpenSealedBoxRequest, v1.OpenSealedBoxResponse]
@@ -249,6 +294,8 @@ type hostAccountServiceClient struct {
 	putChainPublished   *connect.Client[v1.PutChainPublishedRequest, v1.PutChainPublishedResponse]
 	adoptChain          *connect.Client[v1.AdoptChainRequest, v1.AdoptChainResponse]
 	putRevokeBoundaries *connect.Client[v1.PutRevokeBoundariesRequest, v1.PutRevokeBoundariesResponse]
+	putRevokeProgress   *connect.Client[v1.PutRevokeProgressRequest, v1.PutRevokeProgressResponse]
+	putChainStale       *connect.Client[v1.PutChainStaleRequest, v1.PutChainStaleResponse]
 }
 
 // SignAsDevice calls numen.v1.HostAccountService.SignAsDevice.
@@ -259,6 +306,11 @@ func (c *hostAccountServiceClient) SignAsDevice(ctx context.Context, req *connec
 // GetPublicIdentity calls numen.v1.HostAccountService.GetPublicIdentity.
 func (c *hostAccountServiceClient) GetPublicIdentity(ctx context.Context, req *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error) {
 	return c.getPublicIdentity.CallUnary(ctx, req)
+}
+
+// GetOrCreateIdentity calls numen.v1.HostAccountService.GetOrCreateIdentity.
+func (c *hostAccountServiceClient) GetOrCreateIdentity(ctx context.Context, req *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
+	return c.getOrCreateIdentity.CallUnary(ctx, req)
 }
 
 // SealData calls numen.v1.HostAccountService.SealData.
@@ -326,6 +378,16 @@ func (c *hostAccountServiceClient) PutRevokeBoundaries(ctx context.Context, req 
 	return c.putRevokeBoundaries.CallUnary(ctx, req)
 }
 
+// PutRevokeProgress calls numen.v1.HostAccountService.PutRevokeProgress.
+func (c *hostAccountServiceClient) PutRevokeProgress(ctx context.Context, req *connect.Request[v1.PutRevokeProgressRequest]) (*connect.Response[v1.PutRevokeProgressResponse], error) {
+	return c.putRevokeProgress.CallUnary(ctx, req)
+}
+
+// PutChainStale calls numen.v1.HostAccountService.PutChainStale.
+func (c *hostAccountServiceClient) PutChainStale(ctx context.Context, req *connect.Request[v1.PutChainStaleRequest]) (*connect.Response[v1.PutChainStaleResponse], error) {
+	return c.putChainStale.CallUnary(ctx, req)
+}
+
 // HostAccountServiceHandler is an implementation of the numen.v1.HostAccountService service.
 type HostAccountServiceHandler interface {
 	// SignAsDevice signs the message with the key of this device. The signed bytes are
@@ -333,6 +395,11 @@ type HostAccountServiceHandler interface {
 	SignAsDevice(context.Context, *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error)
 	// GetPublicIdentity returns what is public of the identity of this device.
 	GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error)
+	// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+	// the identity without showing its words where the device holds none. A plugin calls it before a request a person
+	// made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+	// ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+	GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error)
 	// SealData encrypts the data under a key only the plugin of the token can derive from the account keys
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
 	SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error)
@@ -361,17 +428,29 @@ type HostAccountServiceHandler interface {
 	SetLinkChannel(context.Context, *connect.Request[v1.SetLinkChannelRequest]) (*connect.Response[v1.SetLinkChannelResponse], error)
 	// PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
 	PutLinkInbound(context.Context, *connect.Request[v1.PutLinkInboundRequest]) (*connect.Response[v1.PutLinkInboundResponse], error)
-	// GetChainPublish returns the chain the core waits to have accepted by the server.
+	// GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
+	// plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
+	// it owes its answer, and stays true after a decline so the plugin can send boundaries later.
 	GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error)
 	// PutChainPublished tells the core the answer of the server to the chain it published.
 	PutChainPublished(context.Context, *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error)
 	// AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-	// of this device sets ERROR_CODE_INVALID_CHAIN on the response.
+	// of this device sets ERROR_CODE_INVALID_CHAIN on the response. Either way it ends the wait PutChainStale started.
 	AdoptChain(context.Context, *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error)
-	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-	// the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
-	// position of a log answers INVALID_ARGUMENT.
+	// PutRevokeBoundaries is the answer of the plugin of the token to the pending revoke of the device: the head of each log it keeps
+	// that holds an entry of the device, or a decline where the plugin keeps no such logs on this device. The core keeps the answer of
+	// each plugin, signs the boundaries of all of them into the one revoke and returns the chain to publish. No pending revoke of the
+	// device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a position of a log, or a decline with
+	// boundaries, answers INVALID_ARGUMENT.
 	PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error)
+	// PutRevokeProgress tells the core how the revoke of the device goes at the server: the sessions of the device ended; the revoke
+	// is held because the device wrote log entries no plugin on this device answered for; the server found a boundary stale, and the
+	// answers are asked for again; or the revoke failed, which ends it and keeps the device. No pending revoke of the device sets
+	// ERROR_CODE_NO_PENDING_REVOKE on the response.
+	PutRevokeProgress(context.Context, *connect.Request[v1.PutRevokeProgressRequest]) (*connect.Response[v1.PutRevokeProgressResponse], error)
+	// PutChainStale tells the core that the server holds a chain of the account longer than the chain of this device. Until a plugin
+	// calls AdoptChain, GetChainPublish returns the length and the core keeps the plugins that adopt chains running.
+	PutChainStale(context.Context, *connect.Request[v1.PutChainStaleRequest]) (*connect.Response[v1.PutChainStaleResponse], error)
 }
 
 // NewHostAccountServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -391,6 +470,12 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 		HostAccountServiceGetPublicIdentityProcedure,
 		svc.GetPublicIdentity,
 		connect.WithSchema(hostAccountServiceMethods.ByName("GetPublicIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostAccountServiceGetOrCreateIdentityHandler := connect.NewUnaryHandler(
+		HostAccountServiceGetOrCreateIdentityProcedure,
+		svc.GetOrCreateIdentity,
+		connect.WithSchema(hostAccountServiceMethods.ByName("GetOrCreateIdentity")),
 		connect.WithHandlerOptions(opts...),
 	)
 	hostAccountServiceSealDataHandler := connect.NewUnaryHandler(
@@ -471,12 +556,26 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 		connect.WithSchema(hostAccountServiceMethods.ByName("PutRevokeBoundaries")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostAccountServicePutRevokeProgressHandler := connect.NewUnaryHandler(
+		HostAccountServicePutRevokeProgressProcedure,
+		svc.PutRevokeProgress,
+		connect.WithSchema(hostAccountServiceMethods.ByName("PutRevokeProgress")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostAccountServicePutChainStaleHandler := connect.NewUnaryHandler(
+		HostAccountServicePutChainStaleProcedure,
+		svc.PutChainStale,
+		connect.WithSchema(hostAccountServiceMethods.ByName("PutChainStale")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostAccountService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostAccountServiceSignAsDeviceProcedure:
 			hostAccountServiceSignAsDeviceHandler.ServeHTTP(w, r)
 		case HostAccountServiceGetPublicIdentityProcedure:
 			hostAccountServiceGetPublicIdentityHandler.ServeHTTP(w, r)
+		case HostAccountServiceGetOrCreateIdentityProcedure:
+			hostAccountServiceGetOrCreateIdentityHandler.ServeHTTP(w, r)
 		case HostAccountServiceSealDataProcedure:
 			hostAccountServiceSealDataHandler.ServeHTTP(w, r)
 		case HostAccountServiceOpenDataProcedure:
@@ -503,6 +602,10 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 			hostAccountServiceAdoptChainHandler.ServeHTTP(w, r)
 		case HostAccountServicePutRevokeBoundariesProcedure:
 			hostAccountServicePutRevokeBoundariesHandler.ServeHTTP(w, r)
+		case HostAccountServicePutRevokeProgressProcedure:
+			hostAccountServicePutRevokeProgressHandler.ServeHTTP(w, r)
+		case HostAccountServicePutChainStaleProcedure:
+			hostAccountServicePutChainStaleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -518,6 +621,10 @@ func (UnimplementedHostAccountServiceHandler) SignAsDevice(context.Context, *con
 
 func (UnimplementedHostAccountServiceHandler) GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.GetPublicIdentity is not implemented"))
+}
+
+func (UnimplementedHostAccountServiceHandler) GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.GetOrCreateIdentity is not implemented"))
 }
 
 func (UnimplementedHostAccountServiceHandler) SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error) {
@@ -570,4 +677,12 @@ func (UnimplementedHostAccountServiceHandler) AdoptChain(context.Context, *conne
 
 func (UnimplementedHostAccountServiceHandler) PutRevokeBoundaries(context.Context, *connect.Request[v1.PutRevokeBoundariesRequest]) (*connect.Response[v1.PutRevokeBoundariesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.PutRevokeBoundaries is not implemented"))
+}
+
+func (UnimplementedHostAccountServiceHandler) PutRevokeProgress(context.Context, *connect.Request[v1.PutRevokeProgressRequest]) (*connect.Response[v1.PutRevokeProgressResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.PutRevokeProgress is not implemented"))
+}
+
+func (UnimplementedHostAccountServiceHandler) PutChainStale(context.Context, *connect.Request[v1.PutChainStaleRequest]) (*connect.Response[v1.PutChainStaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.PutChainStale is not implemented"))
 }

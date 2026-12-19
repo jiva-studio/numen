@@ -172,18 +172,3 @@ func TestWakes_ReturnsAPassOverEveryVaultAskedForNowWhileTheLoopBacksOff(t *test
 		t.Errorf("every vault asked now = %v, asked later = %v while backing off; want true, then false", backingOff.IsAll, next.IsAll)
 	}
 }
-
-func TestChainWake_KeepsHintsSentBeforeTheTakeAsOne(t *testing.T) {
-	t.Parallel()
-	wake := NewChainWake()
-
-	wake.WakeChain()
-	wake.WakeChain()
-
-	<-wake.WatchChain()
-	select {
-	case <-wake.WatchChain():
-		t.Error("a second hint was kept")
-	default:
-	}
-}

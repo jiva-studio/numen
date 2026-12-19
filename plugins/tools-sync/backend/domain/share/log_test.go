@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -114,7 +115,7 @@ func (w *world) append(t *testing.T, entry *share.LogEntry) {
 
 func (w *world) sign(entry *share.LogEntry, device identity.DeviceKey) {
 	entry.AuthorKey = device.Public().Sign
-	signature := device.SignForPlugin(syncprotocol.SignInPluginID, (cloud.ShareFormat{}).GetEntryMessage(entry))
+	signature := device.SignForPlugin(accountprotocol.SignInPluginID, (cloud.ShareFormat{}).GetEntryMessage(entry))
 	entry.Signature = signature[:]
 }
 
@@ -125,7 +126,7 @@ func (w *world) rules(t *testing.T) share.Rules {
 		t.Fatal(err)
 	}
 	open := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
-		return w.reader.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
+		return w.reader.keys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
 	}
 	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open,
 		Codec: syncformat.New(), Format: cloud.ShareFormat{}, LogID: syncprotocol.GetShareLogID(getLogShareID())}

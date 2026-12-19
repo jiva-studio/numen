@@ -97,6 +97,14 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `credentialsFile` | text | without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files.. One of `unset`, `passphrase`, `plaintext`. |
 
+### `md.numen.account`
+
+The settings of the plugin Numen Account.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the account server this device signs in to. |
+
 ### `md.numen.agents.acp`
 
 The settings of the plugin ACP Agents.
@@ -266,7 +274,8 @@ The settings of the plugin Numen Sync.
 
 | | | |
 | --- | --- | --- |
-| `server` | text | address of the server this device signs in to. |
+| `server` | text | address of the server this device syncs with. |
+| `signInServer` | text | address of the server this device signs in to. |
 | `syncIntervalSeconds` | a number | seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour. |
 | `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
 | `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |

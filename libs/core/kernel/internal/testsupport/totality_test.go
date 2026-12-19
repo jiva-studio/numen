@@ -13,6 +13,7 @@ func getWalkedMessages() map[protoreflect.FullName]string {
 	return map[protoreflect.FullName]string{
 		"numen.v1.CatalogIncompatibility": "adapter/window/catalog: written by newWireIncompatibility",
 		"numen.v1.CatalogState":           "adapter/window/catalog: written by newWireState",
+		"numen.v1.DeviceRemoval":          "adapter/window/identity: written by getRemovalCode",
 		"numen.v1.ErrorCode":              "unified error code across all services; walked by wire and adapter tests",
 		"numen.v1.FlushResult":            "internal/adapterlib/wire: read by left",
 		"numen.v1.HealthSeverity":         "internal/adapterlib/wire: walked by TestEverySeverityOfAnItemRoundTripsTheWire",
@@ -35,6 +36,7 @@ func getWalkedMessages() map[protoreflect.FullName]string {
 		"numen.v1.Marker":                 "internal/adapterlib/wire: round trip through ConvertMarkerFromWire and ConvertMarkerToWire",
 		"numen.v1.SearchMode":             "adapter/window/editor: read by modeOf",
 		"numen.v1.SearchFloorSource":      "plugin/sdk-go/host: read by readFloorSource",
+		"numen.v1.RevokeProgress":         "adapter/plugin/hostendpoint: read by readRevokeProgress, plugin/sdk-go/account: written by getRevokeProgressCode",
 		"numen.v1.Relation":               "adapter/window/editor: written by convertRelationToWire",
 		"numen.v1.Origin":                 "adapter/window/theme: written by encodeOrigin",
 		"numen.v1.TaskKind":               "internal/adapterlib/wire: written by convertKind",

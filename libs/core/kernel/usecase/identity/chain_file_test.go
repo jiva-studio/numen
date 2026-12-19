@@ -19,8 +19,8 @@ func TestCreateIdentity_KeepsTheChainInTheFileAndOnlyTheSmallRecordInTheKeyStore
 		t.Errorf("the chain file lists %d devices, want 1", got)
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(device.keys.snapshot()[keyName])
-	if err != nil || len(raw) != 146 {
-		t.Errorf("the key store record has %d bytes, error = %v, want 146", len(raw), err)
+	if err != nil || len(raw) != 162 {
+		t.Errorf("the key store record has %d bytes, error = %v, want 162: the seed, the wrapped keys and the words until the backup", len(raw), err)
 	}
 }
 

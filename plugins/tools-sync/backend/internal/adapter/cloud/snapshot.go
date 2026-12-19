@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -25,7 +25,7 @@ type Snapshot struct {
 	isOpen       bool
 	chain        snapshotEntry[[]byte]
 	catalog      snapshotEntry[[]*syncv1.CatalogEntry]
-	subscription snapshotEntry[syncprotocol.Subscription]
+	subscription snapshotEntry[accountprotocol.Subscription]
 	shares       snapshotEntry[[]*syncv1.ShareSummary]
 }
 
@@ -47,7 +47,7 @@ type catalogReads interface {
 }
 
 type subscriptionReads interface {
-	readSubscription(ctx context.Context, fetch func() (syncprotocol.Subscription, error)) (syncprotocol.Subscription, error)
+	readSubscription(ctx context.Context, fetch func() (accountprotocol.Subscription, error)) (accountprotocol.Subscription, error)
 	dropSubscription()
 }
 
@@ -59,7 +59,7 @@ type shareReads interface {
 // NewSnapshot returns an empty snapshot over the clock now.
 func NewSnapshot(now func() time.Time) *Snapshot {
 	return &Snapshot{mu: sync.Mutex{}, now: now, isOpen: false, chain: newEntry[[]byte](), catalog: newEntry[[]*syncv1.CatalogEntry](),
-		subscription: newEntry[syncprotocol.Subscription](), shares: newEntry[[]*syncv1.ShareSummary]()}
+		subscription: newEntry[accountprotocol.Subscription](), shares: newEntry[[]*syncv1.ShareSummary]()}
 }
 
 // Serve keeps the reads of each API in the snapshot; a write of an API drops what it changes.
@@ -181,7 +181,7 @@ func (s *Snapshot) readChain(ctx context.Context, fetch func() ([]byte, error)) 
 	return readEntry(ctx, s, &s.chain, fetch)
 }
 
-func (s *Snapshot) readSubscription(ctx context.Context, fetch func() (syncprotocol.Subscription, error)) (syncprotocol.Subscription, error) {
+func (s *Snapshot) readSubscription(ctx context.Context, fetch func() (accountprotocol.Subscription, error)) (accountprotocol.Subscription, error) {
 	return readEntry(ctx, s, &s.subscription, fetch)
 }
 

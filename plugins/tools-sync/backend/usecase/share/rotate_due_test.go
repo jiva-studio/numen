@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -102,7 +102,7 @@ func TestSyncVault_RotatesTheKeyOfAShareWhoseReaderRevokedADeviceAndTheRevokedDe
 	}
 	seal := page.GetReaderSeal()
 	openWithPhone := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
-		return phoneKeys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
+		return phoneKeys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
 	}
 	if _, err := domainshare.OpenSeal(t.Context(), openWithPhone, w.readShareID(t), readRoot(t, w.laptop), seal.GetEpoch(), seal.GetSealed()); err == nil {
 		t.Error("the keys of the revoked phone open the seal of the rotated key")

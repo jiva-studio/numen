@@ -99,6 +99,8 @@ type account struct {
 	hostEnd   linkEnd
 	joinerEnd linkEnd
 	store     *linkStore
+	revokes   *revokeStore
+	signal    *changeSignal
 	deps      Deps
 }
 
@@ -116,11 +118,15 @@ func newAccount(t *testing.T) *account {
 	}
 	hostEnd, joinerEnd := newChannelPair(t)
 	clock := testsupport.NewClockAt(getStart())
-	store := newLinkStore(&changeSignal{})
+	signal := &changeSignal{}
+	store, revokes := newLinkStore(signal), newRevokeStore(signal)
 	return &account{
 		record: record, state: state, keys: keys, joiner: joiner, joined: joined, clock: clock,
-		hostEnd: hostEnd, joinerEnd: joinerEnd, store: store,
-		deps: Deps{record: record, names: staticDeviceName{name: "Laptop"}, clock: clock, random: rand.Reader, links: store},
+		hostEnd: hostEnd, joinerEnd: joinerEnd, store: store, revokes: revokes, signal: signal,
+		deps: Deps{
+			record: record, names: staticDeviceName{name: "Laptop"}, clock: clock, random: rand.Reader, links: store, revokes: revokes,
+			answerers: noAnswerers{},
+		},
 	}
 }
 
@@ -745,7 +751,7 @@ func TestAnExpiredLinkPublishesNoChain(t *testing.T) {
 	a := newAccount(t)
 	a.startHost(identitydomain.LinkPhasePublishing).progress.StartedAt = getStart().Add(-11 * time.Minute)
 
-	pending, err := NewGetChainPublish(a.deps).Execute(t.Context())
+	pending, err := NewGetChainPublish(a.deps).Execute(t.Context(), "md.numen.account")
 
 	if err != nil || pending.IsPending {
 		t.Errorf("the publish is %+v (%v), want none", pending, err)
@@ -835,7 +841,7 @@ func TestARevokeFailsWithTheRecord(t *testing.T) {
 
 		err := NewRevokeDevice(a.withRecord(c.record)).Execute(t.Context(), target)
 
-		if err == nil || (c.want != nil && !errors.Is(err, c.want)) || a.store.revoke != nil {
+		if err == nil || (c.want != nil && !errors.Is(err, c.want)) || a.revokes.revoke != nil {
 			t.Errorf("%s: the error is %v, want %v and no revoke", name, err, c.want)
 		}
 	}
@@ -843,14 +849,15 @@ func TestARevokeFailsWithTheRecord(t *testing.T) {
 
 func TestARevokeIsAChangeOfTheLinks(t *testing.T) {
 	a, _ := newTwoDevices(t)
-	before := a.store.ticker.getVersion()
+	changes := 0
+	a.signal.subscribe(func() { changes++ })
 
 	if err := NewRevokeDevice(a.deps).Execute(t.Context(), a.joiner.Public().Fingerprint().String()); err != nil {
 		t.Fatal(err)
 	}
 
-	if a.store.ticker.getVersion() == before || a.store.revoke == nil {
-		t.Errorf("the version is %d and the revoke %+v, want a new version and a revoke", a.store.ticker.getVersion(), a.store.revoke)
+	if changes == 0 || a.revokes.revoke == nil {
+		t.Errorf("the links changed %d times and the revoke is %+v, want a change and a revoke", changes, a.revokes.revoke)
 	}
 }
 
@@ -860,14 +867,16 @@ func TestARevokeIsBuiltAgainThreeTimesAtMost(t *testing.T) {
 		t.Fatal(err)
 	}
 	answer := NewPutChainPublished(a.deps)
+	changes := 0
+	a.signal.subscribe(func() { changes++ })
 
 	for attempt := 1; attempt <= 3; attempt++ {
-		before := a.store.ticker.getVersion()
+		before := changes
 		if err := answer.Execute(t.Context(), false, state.Chain.Bytes()); err != nil {
 			t.Fatalf("rejection %d: %v", attempt, err)
 		}
-		if a.store.revoke == nil || a.store.revoke.attempts != attempt || a.store.ticker.getVersion() == before {
-			t.Fatalf("after rejection %d the revoke is %+v, want it built again", attempt, a.store.revoke)
+		if a.revokes.revoke == nil || a.revokes.revoke.attempts != attempt || changes == before {
+			t.Fatalf("after rejection %d the revoke is %+v, want it built again", attempt, a.revokes.revoke)
 		}
 	}
 	if err := answer.Execute(t.Context(), false, state.Chain.Bytes()); !errors.Is(err, identitydomain.ErrRevokeRaced) {
@@ -903,7 +912,7 @@ func TestAnAnswerToARevokeFailsWithTheRecord(t *testing.T) {
 		if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Errorf("%s: the error is %v, want %v", name, err, c.want)
 		}
-		a.store.revoke = nil
+		a.revokes.revoke = nil
 	}
 }
 
@@ -916,8 +925,8 @@ func TestARevokeOfADeviceTheHeadNoLongerListsEnds(t *testing.T) {
 
 	err := NewPutChainPublished(a.withRecord(faultyRecord{IdentityRecord: a.record, adopted: &alone})).Execute(t.Context(), false, state.Chain.Bytes())
 
-	if err != nil || a.store.revoke != nil {
-		t.Errorf("the error is %v and the revoke %+v, want no error and no revoke", err, a.store.revoke)
+	if err != nil || a.revokes.revoke != nil {
+		t.Errorf("the error is %v and the revoke %+v, want no error and no revoke", err, a.revokes.revoke)
 	}
 }
 
@@ -931,7 +940,7 @@ func TestBoundariesNeedTheStateAndTheKeys(t *testing.T) {
 	for name, record := range map[string]faultyRecord{"the state": {read: errFaulty}, "the keys": {state: &noKeys}} {
 		record.IdentityRecord = a.record
 
-		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), a.joiner.Public().Sign, nil)
+		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false)
 
 		if err == nil || chain != nil || (name == "the state" && !errors.Is(err, errFaulty)) {
 			t.Errorf("%s: the chain is %x and the error %v, want none and a failure", name, chain, err)
@@ -969,7 +978,7 @@ func TestAnUnknownFingerprintIsNoDeviceOfTheAccount(t *testing.T) {
 
 	err := NewRevokeDevice(a.deps).Execute(t.Context(), "0000 0000 0000 0000 0000 0000 0000 0000")
 
-	if !errors.Is(err, identitydomain.ErrUnknownDevice) || a.store.revoke != nil {
+	if !errors.Is(err, identitydomain.ErrUnknownDevice) || a.revokes.revoke != nil {
 		t.Errorf("the error is %v, want ErrUnknownDevice and no revoke", err)
 	}
 }
@@ -1108,14 +1117,15 @@ func TestTheBoundariesOfARevokeAreAChangeOfTheLinks(t *testing.T) {
 	if err := NewRevokeDevice(a.deps).Execute(t.Context(), a.joiner.Public().Fingerprint().String()); err != nil {
 		t.Fatal(err)
 	}
-	before := a.store.ticker.getVersion()
+	changes := 0
+	a.signal.subscribe(func() { changes++ })
 
-	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), a.joiner.Public().Sign, nil); err != nil {
+	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false); err != nil {
 		t.Fatal(err)
 	}
 
-	if a.store.ticker.getVersion() == before {
-		t.Errorf("the version stayed %d, want a new one", before)
+	if changes == 0 {
+		t.Error("the links did not change, want a change")
 	}
 }
 

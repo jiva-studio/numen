@@ -90,7 +90,8 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		}
 		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
-		return r.raiseAt(ctx, domain.WarningKey, r.getRefusedText(ctx), health.Error)
+		action := health.EnablePlugin(domain.AccountPluginID, domain.EnableAccountTitle)
+		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: r.getRefusedText(ctx), Detail: "", Action: action})
 	case errors.As(err, &pending):
 		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders))
 	case errors.As(err, &notReady):

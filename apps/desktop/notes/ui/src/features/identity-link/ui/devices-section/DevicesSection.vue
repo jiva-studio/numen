@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import { ConfirmDialog } from '@numen/ui'
-import type { DeviceInfo } from '@/entities/identity'
+import type { AccountPlugin, DeviceInfo } from '@/entities/identity'
 import type { DeviceCalls } from '../../model/types'
 import { useDevices } from '../../model/useDevices'
 import { useHostLink } from '../../model/useHostLink'
@@ -15,7 +15,12 @@ import { LinkDialog } from '../link-dialog'
 import DeviceRow from './DeviceRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ calls: DeviceCalls; current?: DeviceInfo; isLinking: boolean }>()
+const props = defineProps<{
+  calls: DeviceCalls
+  current?: DeviceInfo
+  isLinking: boolean
+  account?: AccountPlugin
+}>()
 
 const emit = defineEmits<{ (e: 'update:is-linking', value: boolean): void }>()
 
@@ -46,6 +51,7 @@ function onClose(): void {
         v-for="device in shown"
         :key="device.fingerprint"
         :device="device"
+        v-bind="account === undefined ? {} : { account }"
         @revoke="asked = $event"
       />
     </ul>
@@ -54,6 +60,7 @@ function onClose(): void {
     <LinkDialog
       v-if="host"
       :state="host.state.value"
+      v-bind="account === undefined ? {} : { account }"
       @extra="host.copy"
       @submit="host.submit"
       @decline="host.decline"

@@ -35,7 +35,15 @@ export class ReaderDriver {
   }
 
   async clickButton(label: string, kind: TabKindChoice, reference: string, name: string): Promise<void> {
-    await (await this.getButton(label, kind, reference, name)).click()
+    const button = await this.getButton(label, kind, reference, name)
+    const hasMenu = (await button.getAttribute('aria-haspopup')) === 'menu'
+    await button.click()
+    if (!hasMenu) return
+    await this.getMenuItemOnThisDevice().click()
+  }
+
+  private getMenuItemOnThisDevice(): Locator {
+    return this.scenario.page.getByRole('menu').getByRole('menuitem', { name: /^On this device/ }).first()
   }
 
   async expectButtonEnabled(label: string, kind: TabKindChoice, reference: string, name: string): Promise<void> {

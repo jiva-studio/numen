@@ -26,6 +26,10 @@ func (signingAccount) GetPublicIdentity(context.Context) (identitydomain.Public,
 	return identitydomain.Public{DeviceSignKey: make([]byte, 32)}, nil
 }
 
+func (signingAccount) GetOrCreateIdentity(context.Context) (identitydomain.Public, error) {
+	return identitydomain.Public{DeviceSignKey: make([]byte, 32)}, nil
+}
+
 func (signingAccount) SealData(_ context.Context, _ string, _, plain []byte) ([]byte, error) {
 	return plain, nil
 }
@@ -53,7 +57,7 @@ func TestAnAccountCallWithoutTheIdentityPermissionIsRefusedByTheCore(t *testing.
 		"token-vault":    `{"id":"md.numen.vault","name":"Vault","version":"1.0.0","protocol":1,"permissions":["vault:read","vault:write"]}`,
 		"token-none":     `{"id":"md.numen.none","name":"None","version":"1.0.0","protocol":1,"permissions":[]}`,
 	})
-	accounts := hostendpoint.AccountCalls{Account: signingAccount{}, Restore: signingAccount{}}
+	accounts := hostendpoint.AccountCalls{Account: signingAccount{}, Setup: signingAccount{}}
 	endpoint, err := hostendpoint.Open(t.Context(), hostendpoint.Address, lentCallers(host), accounts)
 	if err != nil {
 		t.Fatal(err)

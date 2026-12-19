@@ -1,5 +1,5 @@
 /**
- * How the phone restores the identity of the computer from its recovery words and waits until the sync server
+ * How the phone restores the identity of the computer from its recovery words and waits until the account server
  * answered.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +12,7 @@ import {
 import { useIdentityRestore } from './useIdentityRestore'
 
 const RESTORE_WAITING =
-  'The sync server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.'
+  'The account server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.'
 const CHAIN_OUTDATED =
   'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.'
 
@@ -48,7 +48,7 @@ describe('useIdentityRestore', () => {
     const restore = useIdentityRestore(createIdentityApi(core.rpc), wait)
     restore.text.value = COMPUTER_WORDS.join(' ')
 
-    expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY })
+    expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY, isBackedUp: true })
     expect(core.calls.startRestore).toBe(1)
     expect(core.calls.getIdentity).toBe(3)
     expect(waited).toStrictEqual([1000, 1000, 1000])
@@ -71,7 +71,7 @@ describe('useIdentityRestore', () => {
     const restore = useIdentityRestore(createIdentityApi(core.rpc), createWait().wait)
     restore.text.value = COMPUTER_WORDS.map((word, index) => `${index + 1}. ${word}`).join('\n')
 
-    expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY })
+    expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY, isBackedUp: true })
     expect(core.sent.restored.map((sent) => sent.words)).toStrictEqual([[...COMPUTER_WORDS]])
   })
 
@@ -220,7 +220,7 @@ describe('useIdentityRestore with the clock of the phone', () => {
     expect(core.calls.getIdentity).toBe(0)
     await vi.advanceTimersByTimeAsync(1)
 
-    expect(await restoring).toStrictEqual({ ...COMPUTER_IDENTITY })
+    expect(await restoring).toStrictEqual({ ...COMPUTER_IDENTITY, isBackedUp: true })
   })
 
   it('stops waiting at once and leaves no timer running when the person cancels', async () => {

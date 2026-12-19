@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/epochtrust"
@@ -51,7 +52,7 @@ func serveRestoreStub(tb testing.TB, response *syncv1.GetRestoreEpochResponse, r
 	tb.Helper()
 	stub := &restoreStub{response: response}
 	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewRestoreServiceHandler(stub, connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(syncprotocol.Version))))
+	mux.Handle(syncv1connect.NewRestoreServiceHandler(stub, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
 	server := httptest.NewServer(mux)
 	tb.Cleanup(server.Close)
 	return stub, syncclient.NewRestoreClient(server.URL, http.DefaultClient, func() string { return "token-of-the-session" }, roots, getTestNow)
@@ -217,7 +218,7 @@ func newBlobMissingFailure(tb testing.TB, ids ...[]byte) error {
 func newBlobClientFailing(tb testing.TB, failure error) *syncclient.BlobClient {
 	tb.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewBlobServiceHandler(&blobStub{fail: failure}, connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(syncprotocol.Version))))
+	mux.Handle(syncv1connect.NewBlobServiceHandler(&blobStub{fail: failure}, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
 	server := httptest.NewServer(mux)
 	tb.Cleanup(server.Close)
 	return syncclient.NewBlobClient(server.URL, http.DefaultClient, func() string { return "token-of-the-session" })

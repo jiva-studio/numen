@@ -18,6 +18,7 @@ import type {
 } from '@/features/plugin-settings'
 import type { IdentityCalls } from '@/features/identity-settings'
 import type { KeyFileStore } from '@/entities/key-file'
+import type { AccountPlugin } from '@/entities/identity'
 import type { DeviceCalls } from '@/features/identity-link'
 import type { InstallationLicenses } from '@/features/license-settings'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
@@ -54,10 +55,11 @@ export interface InstallationPlugin extends PluginFieldsHost {
   readonly files: InstallationPluginFiles
 }
 
-/** The health items of the plugins, and the commands their fixes run. */
+/** The health items of the plugins, the commands their fixes run, and which plugins are on. */
 interface InstallationHealth {
   readonly items: Readonly<Ref<readonly PluginHealthItem[]>>
   readonly canRunCommand: (command: string) => boolean
+  readonly isPluginEnabled: (pluginId: string) => boolean
   readonly runCommand: (command: string, values: Readonly<Record<string, string>>) => void
 }
 
@@ -78,6 +80,8 @@ interface InstallationPluginFiles {
 export interface InstallationIdentity extends IdentityCalls {
   readonly keyFile: KeyFileStore
   readonly devices: DeviceCalls
+  readonly account: AccountPlugin
+  readonly isRestoreWaiting: Readonly<Ref<boolean>>
 }
 
 /** What the settings tab holds. */

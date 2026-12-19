@@ -13,12 +13,16 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityErrorCode, string>>> = {
   notAllowedThisDevice: 'This device cannot revoke itself.',
   linkTextInvalid: 'This text is not the link of a QR code.',
   linkActive: 'Another link is in progress.',
+  restorePending: 'A restore is in progress on this device.',
+  noKeptWords: 'This device keeps no recovery words.',
+  checkFailed: '',
 }
 
 export const IDENTITY_WORDS = {
+  enableAccount: 'Enable Numen Account',
   loadFailed: 'The identity could not be read.',
   restoreWaiting:
-    'The sync server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.',
+    'The account server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.',
   chainOutdated:
     'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
   describeFailure: (

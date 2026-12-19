@@ -3,9 +3,16 @@
  * from them or from the sheets of a recovery kit, saving a new kit as a PDF, and deleting it from this
  * device; the link of a device; the devices of the identity.
  */
-import type { AccountClient, DevicesClient, LinkClient } from '@numen/core-client'
+import type { AccountClient, BackupClient, DevicesClient, LinkClient } from '@numen/core-client'
 import { ReportedError, type Result } from '@numen/result'
-import type { IdentityFailure, IdentityInfo, KitProof, LinkMode, LinkRole } from '../lib/types'
+import type {
+  IdentityFailure,
+  IdentityInfo,
+  KitProof,
+  LinkMode,
+  LinkRole,
+  WordAnswer,
+} from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 
 /** The core ended the restore because the server holds an older chain than the kit names, or none. */
@@ -43,24 +50,27 @@ export const createAccountApi = (identity: AccountClient) => ({
   startRestore: (
     words: readonly string[],
     isUnmarkedConfirmed: boolean,
+    isUnsavedReplaced = false,
   ): Promise<Result<undefined, IdentityFailure>> =>
-    identity.startRestore(words, isUnmarkedConfirmed),
+    identity.startRestore(words, isUnmarkedConfirmed, isUnsavedReplaced),
 
   /** Removes the identity from this device. */
   deleteIdentity: (): Promise<void> => identity.delete(),
 
   /**
    * Saves a new kit of three sheets as a PDF where the person chooses, once `proof` fits the account
-   * of this device: true when it was saved, false when no file was chosen.
+   * of this device: true when it was saved, false when no file was chosen. Without a proof the words this
+   * device keeps until the backup prove it.
    */
-  saveKit: (proof: KitProof): Promise<Result<boolean, IdentityFailure>> => identity.saveKit(proof),
+  saveKit: (proof?: KitProof): Promise<Result<boolean, IdentityFailure>> => identity.saveKit(proof),
 
   /** Starts to restore the cloud data of two `sheets` of a kit; the core completes it in the background. */
   startRestoreFromKit: (
     sheets: readonly (readonly string[])[],
     isUnmarkedConfirmed: boolean,
+    isUnsavedReplaced = false,
   ): Promise<Result<undefined, IdentityFailure>> =>
-    identity.startRestoreFromKit(sheets, isUnmarkedConfirmed),
+    identity.startRestoreFromKit(sheets, isUnmarkedConfirmed, isUnsavedReplaced),
 })
 
 /** The calls of a link of this device to an account. */
@@ -91,13 +101,23 @@ export const createDevicesApi = (identity: DevicesClient) => ({
   revokeDevice: (fingerprint: string) => identity.revokeDevice(fingerprint),
 })
 
+/** The calls of the backup of the recovery words this device keeps until then. */
+export const createBackupApi = (identity: BackupClient) => ({
+  /** The kept words, once the check of the system passed. */
+  getWords: () => identity.getWords(),
+
+  /** Makes the backup when the words typed for three positions are right. */
+  confirmWords: (answers: readonly WordAnswer[]) => identity.confirmWords(answers),
+})
 type AccountApi = ReturnType<typeof createAccountApi>
 export type LinkApi = ReturnType<typeof createDeviceLinkApi>
 export type DevicesApi = ReturnType<typeof createDevicesApi>
+type BackupApi = ReturnType<typeof createBackupApi>
 
-/** The calls of the identity of this device, in the three groups the store keeps apart. */
+/** The calls of the identity of this device, in the four groups the store keeps apart. */
 export interface IdentityApi {
   readonly account: AccountApi
   readonly link: LinkApi
   readonly devices: DevicesApi
+  readonly backup: BackupApi
 }

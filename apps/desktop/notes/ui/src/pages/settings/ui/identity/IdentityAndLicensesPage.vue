@@ -23,6 +23,7 @@ const props = defineProps<{
   identity: InstallationIdentity
   licenses: InstallationLicenses
   plugin: Pick<InstallationPlugin, 'getIdentityViews'>
+  markedSetting?: { readonly setting: string } | null
 }>()
 
 const emit = defineEmits<{
@@ -82,7 +83,11 @@ function onPlaintext(): void {
         @passphrase="props.identity.keyFile.dialog.askPassphrase"
       />
 
-      <IdentitySection v-else :identity="props.identity" />
+      <IdentitySection
+        v-else
+        :identity="props.identity"
+        :backup-request="props.markedSetting ?? null"
+      />
 
       <template v-if="isPageShown">
         <component

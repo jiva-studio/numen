@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/accountcheck"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/deletedaccount"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncchoice"
@@ -15,20 +16,23 @@ import (
 // Session is what the sign-in of this device works with. Chains and Choices are optional; Report writes a failed sign-in to
 // the log. Choices keeps whether the person chose Numen Sync on this device, and a vault of Host that Links links to the
 // server counts as that choice. Keeper, optional, receives the request to keep the backend running while the choice
-// holds, and Warn logs a failed request.
+// holds, and Warn logs a failed request. Forgetter and Errors, optional with Choices and Host, drop the links of the vaults and
+// their sync errors once the server refuses the sign-in because the account was deleted.
 type Session struct {
-	Identity signin.Identity
-	Server   signin.Server
-	Health   ports.Health
-	Clock    ports.Clock
-	Chains   signin.Chains
-	Jitter   ports.Jitter
-	Report   func(ctx context.Context, err error)
-	Choices  ports.SyncChoice
-	Host     ports.Host
-	Links    ports.Links
-	Keeper   ports.ProcessKeeper
-	Warn     func(message string, err error)
+	Identity  signin.Identity
+	Server    signin.Server
+	Health    ports.Health
+	Clock     ports.Clock
+	Chains    signin.Chains
+	Jitter    ports.Jitter
+	Report    func(ctx context.Context, err error)
+	Choices   ports.SyncChoice
+	Host      ports.Host
+	Links     ports.Links
+	Keeper    ports.ProcessKeeper
+	Warn      func(message string, err error)
+	Forgetter deletedaccount.Links
+	Errors    deletedaccount.VaultErrors
 }
 
 // NewKeep returns the use case that keeps this device signed in and reports the sign-ins that fail, and the sign-in it
@@ -62,7 +66,15 @@ func (g Session) newKeep(met *contact.Contact) (*session.Keep, *signin.SignIn) {
 	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
 	return session.NewKeep(session.Deps{
 		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Clock: g.Clock, Chains: g.Chains, Contact: recorder,
+		Deleted: g.newDeletedAccount(),
 	}), signIn
+}
+
+func (g Session) newDeletedAccount() session.DeletedAccount {
+	if g.Choices == nil || g.Host == nil || g.Forgetter == nil || g.Errors == nil {
+		return nil
+	}
+	return deletedaccount.NewForget(deletedaccount.Deps{Identity: g.Identity, Vaults: g.Host, Links: g.Forgetter, Choice: g.Choices, Health: g.Health, Errors: g.Errors})
 }
 
 // NewGetChoice returns the use case that reads, on this device, whether the person chose Numen Sync on it. Choices must

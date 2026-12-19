@@ -44,7 +44,7 @@ const createSettings = (
     onSizeChanged: vi.fn(),
     getSettingsViews: () => new Map(),
     getPlatform: () => 'linux',
-    health: { items: ref([]), commands },
+    health: { items: ref([]), commands, isPluginEnabled: () => true },
   })
 }
 

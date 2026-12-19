@@ -47,7 +47,7 @@ func TestRenameRetriesWhileAHandleIsHeld(t *testing.T) {
 		return err
 	}
 
-	if err := retryRename(t.Context(), rename, isFileInUse, getWaits()); err != nil {
+	if err := retryRename(getContextWait(t.Context()), rename, isFileInUse, getWaits()); err != nil {
 		t.Fatalf("the rename failed while the file was held: %v", errors.Join(err, closeErr))
 	}
 	if closeErr != nil {

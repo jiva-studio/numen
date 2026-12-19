@@ -50,6 +50,7 @@ const ICONS: ReadonlyMap<string, LucideIcon> = new Map([
   [ROW.goToNote, Navigation],
   [COMMAND.searchVault, Search],
   [COMMAND.openSettings, Settings],
+  [COMMAND.enablePlugin, Puzzle],
   [COMMANDS_ROW, Command],
   // create
   [COMMAND.createNote, FilePlus],

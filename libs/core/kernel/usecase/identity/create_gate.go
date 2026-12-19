@@ -17,3 +17,12 @@ func (g CreateGate) acquire(ctx context.Context) (func(), error) {
 		return nil, ctx.Err()
 	}
 }
+
+func (g CreateGate) tryAcquire() (func(), bool) {
+	select {
+	case g <- struct{}{}:
+		return func() { <-g }, true
+	default:
+		return nil, false
+	}
+}

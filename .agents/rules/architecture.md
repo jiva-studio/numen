@@ -45,6 +45,7 @@ numen/
 │   │   ├── protocol/             # Go and TypeScript (`@numen/protocol`): the schema, and the code generated from it; not for plugins, which use it through the plugin SDK
 │   │   ├── rerank/               # Go and TypeScript (`@numen/rerank`): the messages of the operation `llm.rerank`; a plugin frontend takes them through the plugin SDK
 │   │   ├── result/               # TypeScript (`@numen/result`): `Result`, `ErrorCode` and the words of an error; a plugin takes them through the plugin SDK
+│   │   ├── accountprotocol/      # Go: the protocol of the account server (sign-in, account, link, subscription), shared with that server
 │   │   ├── syncprotocol/         # Go: the protocol of Numen Sync, shared with the sync server
 │   │   └── tokenizer/            # Go: Hugging Face tokenizers
 │   └── ui/                       # Vue 3: `components` holds components that do not use the domain, `workbench` the window chrome

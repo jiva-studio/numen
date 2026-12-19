@@ -250,14 +250,11 @@ func TestSaveRecoveryKit_RefusesAnInvalidProof(t *testing.T) {
 	}
 }
 
-func TestSaveRecoveryKit_RefusesNoProofOrTwoProofs(t *testing.T) {
+func TestSaveRecoveryKit_RefusesTwoProofs(t *testing.T) {
 	t.Parallel()
 	k := newKit("Laptop")
 	createdWith(t, k, getLegalWords())
 	made := kitOf(t, k, getLegalWords())
-	if _, err := k.saveKit.Execute(t.Context(), nil, nil); err == nil {
-		t.Error("no proof saves a kit")
-	}
 	if _, err := k.saveKit.Execute(t.Context(), getLegalWords(), pick(t, made, 1, 2)); err == nil {
 		t.Error("words and sheets together save a kit")
 	}

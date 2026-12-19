@@ -217,9 +217,9 @@ func TestTheWindowTurnsSemanticSearchOnThroughNumenCompute(t *testing.T) {
 	}
 }
 
-// Semantic search turned on before the person has an identity, while Numen Compute cannot answer, starts once the
-// identity is made: a search after it embeds the query through Compute without a new start.
-func TestSemanticSearchTurnedOnBeforeTheIdentityStartsWhenTheIdentityIsMade(t *testing.T) {
+// Semantic search turned on through Numen Compute on a phone without an identity creates the identity at its first
+// embedding, without a screen of the identity, and embeds the notes through Compute.
+func TestSemanticSearchThroughComputeCreatesTheIdentityAtItsFirstEmbedding(t *testing.T) {
 	stand := startComputeStandIn(t)
 	model := embedding.GetComputeModel()
 	stand.compute.SetModel(model.Name, model.Dimensions)
@@ -235,14 +235,12 @@ func TestSemanticSearchTurnedOnBeforeTheIdentityStartsWhenTheIdentityIsMade(t *t
 	if err := os.WriteFile(filepath.Join(p.dir, "vault", "Heron.md"), []byte(heronNote), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(ctx, t, "the note found by its words", func() bool {
-		return slices.Contains(findPaths(ctx, t, clients, "heron", v1.SearchMode_SEARCH_MODE_HYBRID), "Heron.md")
-	})
 
-	createIdentity(t, p)
-
-	waitForQueryEmbedded(ctx, t, clients, stand)
 	waitFor(ctx, t, "the vectors of Numen Compute", func() bool { return hasCurrentVectors(ctx, t, clients, model.Dimensions) })
+	waitForQueryEmbedded(ctx, t, clients, stand)
+	if p.getAccountFingerprint(t) == "" {
+		t.Error("the phone has no identity after the first embedding through Numen Compute")
+	}
 }
 
 // The window of the phone reads the settings of the plugin of semantic search alone, and writes only whether

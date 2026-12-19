@@ -80,8 +80,14 @@ func TestNumenSyncRecordsWhetherItKeepsRunningOnAPhoneWithoutANamedSettingsFile(
 	}
 
 	// Reading the status reads whether the person chose Numen Sync, and that answer goes to the host before the status
-	// is answered.
-	p.ask(t, "/"+p.core.SyncService()+"/GetStatus", map[string]any{})
+	// is answered. The host meets the requirement identity of Numen Sync after CreateIdentity answers, so a read before
+	// that is refused.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	waitFor(ctx, t, "the status of Numen Sync", func() bool {
+		status, _ := p.send(t, "/"+p.core.SyncService()+"/GetStatus", map[string]any{}, true)
+		return status == http.StatusOK
+	})
 
 	path := filepath.Join(p.dir, "numen.json")
 	content, err := os.ReadFile(path)

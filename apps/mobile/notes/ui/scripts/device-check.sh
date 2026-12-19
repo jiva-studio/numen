@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks Numen Sync on the phone end to end: the debug build on the arm64 emulator, the local sync server of
-# tests/server, and a computer (numen-notes-debug) of the same account. Run on mridanga; it is not run by CI.
+# tests/server with its account server, and a computer (numen-notes-debug) of the same account. Run on mridanga; it is not run by CI.
 #
 # The steps are the scenarios of features/mobile/sync. Covered: a note written while Numen is closed arrives when it
 # opens; a note arrives while Numen is open; a large file is listed and not downloaded; an opened file is downloaded;
@@ -13,7 +13,7 @@
 # no move and no delete).
 #
 # Needs: adb, emulator, docker, node, go, jq and curl on PATH; the AVD numen-arm64; the images NUMEN_SYNC_IMAGE,
-# NUMEN_SYNC_DEVTOOLS_IMAGE and NUMEN_MIGRATE_IMAGE present on the host; ANDROID_NDK_HOME and JAVA_HOME unless SKIP_BUILD=1.
+# NUMEN_SYNC_DEVTOOLS_IMAGE, NUMEN_MIGRATE_IMAGE and NUMEN_ACCOUNT_IMAGE present on the host; ANDROID_NDK_HOME and JAVA_HOME unless SKIP_BUILD=1.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../.." && pwd)"
@@ -24,6 +24,8 @@ PROJECT="${PROJECT:-numen-device-check}"
 SERVER_PORT="${SERVER_PORT:-18700}"
 SERVER_URL="http://127.0.0.1:${SERVER_PORT}"
 BUCKET_PORT=$((SERVER_PORT + 3))
+ACCOUNT_PORT=$((SERVER_PORT + 5))
+ACCOUNT_URL="http://127.0.0.1:${ACCOUNT_PORT}"
 CDP_PORT="${CDP_PORT:-9333}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 KEEP_WORK="${KEEP_WORK:-0}"
@@ -148,8 +150,8 @@ start_emulator() {
 
 start_server() {
   local image
-  for image in "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${NUMEN_MIGRATE_IMAGE:-}"; do
-    [[ -n ${image} ]] || fail "NUMEN_SYNC_IMAGE, NUMEN_SYNC_DEVTOOLS_IMAGE and NUMEN_MIGRATE_IMAGE must name the server images on this host"
+  for image in "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${NUMEN_MIGRATE_IMAGE:-}" "${NUMEN_ACCOUNT_IMAGE:-}"; do
+    [[ -n ${image} ]] || fail "NUMEN_SYNC_IMAGE, NUMEN_SYNC_DEVTOOLS_IMAGE, NUMEN_MIGRATE_IMAGE and NUMEN_ACCOUNT_IMAGE must name the server images on this host"
     docker image inspect "${image}" >/dev/null 2>&1 || fail "the image ${image} is not on this host"
   done
   SERVER_STARTED=1
@@ -157,23 +159,25 @@ start_server() {
   settings="$(NUMEN_SYNC_PORT_BASE="${SERVER_PORT}" "${REPO}/tests/server/stack.sh" fresh "${PROJECT}")"
   eval "${settings}"
   [[ ${NUMEN_SYNC_TEST_URL} == "${SERVER_URL}" ]] || fail "the stack names itself ${NUMEN_SYNC_TEST_URL}, not ${SERVER_URL}"
+  [[ ${NUMEN_ACCOUNT_TEST_URL:-} == "${ACCOUNT_URL}" ]] || fail "the stack runs no account server at ${ACCOUNT_URL}"
 }
 
 forward_server_ports() {
   adb reverse "tcp:${SERVER_PORT}" "tcp:${SERVER_PORT}"
   adb reverse "tcp:${BUCKET_PORT}" "tcp:${BUCKET_PORT}"
+  adb reverse "tcp:${ACCOUNT_PORT}" "tcp:${ACCOUNT_PORT}"
 }
 
 seed_account() {
-  "${REPO}/tools/syncaccount/bin/syncaccount" seed -label "device-check $$ $(date +%s)" -server "${SERVER_URL}" \
+  "${REPO}/tools/syncaccount/bin/syncaccount" seed -label "device-check $$ $(date +%s)" -sign-in-server "${ACCOUNT_URL}" \
     -out "${WORK}/seed" -plan prod_basic -payment "${NUMEN_SYNC_TEST_PAYMENT_URL}"
   WORDS="$(jq -r '.words | join(" ")' "${WORK}/seed/identity.json")"
 }
 
-# Prints the sync settings both devices have: the server, its root key, and a short interval and removal delay.
+# Prints the sync settings both devices have: the server, the sign-in server, the root key, and a short interval and removal delay.
 write_sync_settings() {
-  jq -n --arg server "${SERVER_URL}" --arg root "${NUMEN_SYNC_TEST_ROOT_KEY}" --arg plugin "${SYNC_PLUGIN}" \
-    '{v: 1, ($plugin): {server: $server, epochRootKey: $root, syncIntervalSeconds: 1, removalDelaySeconds: 1}}'
+  jq -n --arg server "${SERVER_URL}" --arg signIn "${ACCOUNT_URL}" --arg root "${NUMEN_SYNC_TEST_ROOT_KEY}" --arg plugin "${SYNC_PLUGIN}" \
+    '{v: 1, ($plugin): {server: $server, signInServer: $signIn, epochRootKey: $root, syncIntervalSeconds: 1, removalDelaySeconds: 1}}'
 }
 
 get_computer_settings_folder() {
@@ -330,7 +334,8 @@ expect_phone_size() {
 compose_server() {
   NUMEN_SYNC_PORT_SERVER="${SERVER_PORT}" NUMEN_SYNC_PORT_PAYMENT=$((SERVER_PORT + 1)) \
     NUMEN_SYNC_PORT_CONTROL=$((SERVER_PORT + 2)) NUMEN_SYNC_PORT_BUCKET="${BUCKET_PORT}" \
-    NUMEN_SYNC_PORT_STAND=$((SERVER_PORT + 4)) \
+    NUMEN_SYNC_PORT_STAND=$((SERVER_PORT + 4)) NUMEN_SYNC_PORT_ACCOUNT="${ACCOUNT_PORT}" \
+    COMPOSE_PROFILES=account NUMEN_SYNC_WEBHOOK_PORT=8792 \
     docker compose -p "${PROJECT}" -f "${REPO}/tests/server/compose.yaml" "$@"
 }
 

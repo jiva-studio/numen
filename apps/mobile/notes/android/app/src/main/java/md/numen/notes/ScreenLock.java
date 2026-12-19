@@ -12,8 +12,8 @@ import android.os.CancellationSignal;
 import java.util.concurrent.Executor;
 
 /**
- * Asks the person for the screen lock of the phone: the fingerprint or the PIN, pattern or password. Passing it lets
- * the key of the recovery words be used for {@link RecoveryWordsVault#LOCK_SECONDS} seconds.
+ * Asks the person for the screen lock of the phone: the fingerprint or the PIN, pattern or password. The page shows
+ * the recovery words the core keeps only after it passed.
  */
 final class ScreenLock {
     /** What becomes of one request for the screen lock. */

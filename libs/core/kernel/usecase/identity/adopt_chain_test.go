@@ -11,7 +11,12 @@ import (
 
 func rotateWithRecoveryWords(tb testing.TB, base identitylib.Chain) identitylib.Chain {
 	tb.Helper()
-	words, err := identitylib.ParseRecoveryWords(getLegalWords())
+	return rotateWithWords(tb, base, getLegalWords())
+}
+
+func rotateWithWords(tb testing.TB, base identitylib.Chain, list []string) identitylib.Chain {
+	tb.Helper()
+	words, err := identitylib.ParseRecoveryWords(list)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -78,5 +83,61 @@ func TestGetIdentity_ReturnsTheNewerChainWhenTheRepairedRecordDoesNotWrite(t *te
 	}
 	if held.BoxPublicKey() != rotated.GetKeyHistory().AccountBoxKey() {
 		t.Error("the record still holds the account keys of before the rotation, want the keys the rotated chain wrapped for the device")
+	}
+}
+
+func TestAdoptChain_KeepsTheBackupMadeAfterTheStateWasRead(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	if _, err := k.getOrCreate.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	words := k.readKeptWords(t)
+	stored := identity.NewStoredIdentity(k.deps)
+	state, err := stored.ReadState(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := k.confirm.Execute(t.Context(), getAnswers(words, 2, 5, 9)); err != nil {
+		t.Fatal(err)
+	}
+
+	rotated := rotateWithWords(t, state.Chain, words)
+	if _, err := stored.AdoptChain(t.Context(), state, rotated); err != nil {
+		t.Fatalf("AdoptChain() with the state read before the check = %v", err)
+	}
+	if k.readKeptWords(t) != nil {
+		t.Error("the adoption wrote back the words the check deleted")
+	}
+	found, err := k.get.Execute(t.Context())
+	if err != nil || !found.IsBackedUp || found.KeyEpoch != rotated.GetKeyHistory().Epoch() {
+		t.Errorf("GetIdentity() after the adoption = %+v, %v, want backed up at key epoch %d", found, err, rotated.GetKeyHistory().Epoch())
+	}
+}
+
+func TestGetIdentity_KeepsTheBackupMadeWhileTheRecordIsRepaired(t *testing.T) {
+	t.Parallel()
+	device := newStoredDevice("Laptop", testsupport.NewClockAt(getNow()))
+	device.createAccount(t)
+	rotated := rotateWithRecoveryWords(t, device.readChain(t))
+	if err := device.chains.Write(t.Context(), rotated.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	confirm := identity.NewConfirmRecoveryWords(device.deps)
+	device.chains.runBeforeNextRead(func() {
+		if err := confirm.Execute(t.Context(), getAnswers(getLegalWords(), 1, 4, 8)); err != nil {
+			t.Errorf("ConfirmRecoveryWords() between the read of the record and of the chain = %v", err)
+		}
+	})
+
+	if _, err := device.get().Execute(t.Context()); err != nil {
+		t.Fatalf("GetIdentity() with the rotated chain and the record of before = %v", err)
+	}
+	if device.readRecord(t).Words != nil {
+		t.Error("the repair of the record wrote back the words the check deleted")
+	}
+	found, err := device.get().Execute(t.Context())
+	if err != nil || !found.IsBackedUp || found.KeyEpoch != rotated.GetKeyHistory().Epoch() {
+		t.Errorf("GetIdentity() after the repair = %+v, %v, want backed up at key epoch %d", found, err, rotated.GetKeyHistory().Epoch())
 	}
 }

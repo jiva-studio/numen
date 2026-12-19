@@ -12,10 +12,10 @@ afterEach(() => {
 })
 
 const WARNING =
-  'The sync server cannot be checked against your recovery kit. If you have another device, open it and confirm the devices listed are yours.'
+  'The account server cannot be checked against your recovery kit. If you have another device, open it and confirm the devices listed are yours.'
 
 describe('the restore dialogs', () => {
-  it('tell the person that the sync server cannot be checked against the recovery kit', () => {
+  it('tell the person that the account server cannot be checked against the recovery kit', () => {
     mounted.push(
       mount(RestoreWordsDialog, {
         attachTo: document.body,

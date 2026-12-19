@@ -24,7 +24,7 @@ const UNLISTED_PAGES = new Set(['/sync/checkout/', '/sync/key/'])
  * release notes of plugins published outside this repository.
  *
  * The Numen Sync checkout needs the Paddle environment, its client token and
- * the sync server. They have no defaults: a build without one of them fails.
+ * the account server. They have no defaults: a build without one of them fails.
  */
 export default defineConfig({
   site: 'https://numen.md',

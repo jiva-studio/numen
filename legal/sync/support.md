@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 11 December 2026
+updated: 19 December 2026
 ---
 
 ## 1. Contact
@@ -21,7 +21,7 @@ updated: 11 December 2026
 
 ## 3. Cancelling a Subscription
 
-**3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Numen Sync card. For a website purchase linked by key, sign in with the email address used for the payment.
+**3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Subscription card of Numen Account. For a website purchase linked by key, sign in with the email address used for the payment.
 
 **3.2** In the customer portal of Paddle, signing in with the email address used for the payment. The receipt contains a link to the portal. You can also ask Paddle to cancel at [paddle.net](https://www.paddle.net).
 
@@ -45,7 +45,7 @@ updated: 11 December 2026
 
 **6.1** We issue a license key after a payment on the website. The page shows the key after the payment.
 
-**6.2** Enter the key in the Numen desktop application. Open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
+**6.2** Enter the key in the Numen desktop application. Open Settings, go to Identity and licenses and select I have a key on the Subscription card of Numen Account.
 
 **6.3** Keep the key private. The first Identity that enters it receives the Subscription.
 
@@ -69,7 +69,7 @@ updated: 11 December 2026
 
 **8.3** If the key was entered by someone else and not by you, write to the same address with the same details, and we can release the key.
 
-## 9. Paid, but nothing on the card
+## 9. Paid, but nothing on the Subscription card
 
 **9.1** Check that you linked the key in the Numen desktop application and that the device uses the same Identity.
 
