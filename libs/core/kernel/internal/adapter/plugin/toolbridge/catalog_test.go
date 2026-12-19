@@ -29,16 +29,37 @@ const (
 	callerPlugin  = "md.test.caller"
 )
 
-// toolPlugin answers ListTools with its tools and every call with the tool's name.
+// toolPlugin answers ListTools with its tools and every call with the tool's name. onList, when set, runs
+// while ListTools answers.
 type toolPlugin struct {
 	numenv1connect.UnimplementedPluginToolServiceHandler
-	tools []*v1.PluginTool
+	mu     sync.Mutex
+	tools  []*v1.PluginTool
+	onList func()
 }
 
 func (p *toolPlugin) ListTools(
 	context.Context, *connect.Request[v1.ListToolsRequest],
 ) (*connect.Response[v1.ListToolsResponse], error) {
-	return connect.NewResponse(&v1.ListToolsResponse{Tools: p.tools}), nil
+	p.mu.Lock()
+	tools, onList := p.tools, p.onList
+	p.mu.Unlock()
+	if onList != nil {
+		onList()
+	}
+	return connect.NewResponse(&v1.ListToolsResponse{Tools: tools}), nil
+}
+
+func (p *toolPlugin) setTools(tools ...*v1.PluginTool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.tools = tools
+}
+
+func (p *toolPlugin) setOnList(onList func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.onList = onList
 }
 
 func (p *toolPlugin) CallTool(
@@ -53,6 +74,7 @@ type pluginHost struct {
 	mu        sync.Mutex
 	infos     []plugin.Info
 	disabled  map[string]bool
+	settings  map[string]string
 	ports     map[string]int
 	starts    []string
 	questions []string
@@ -61,7 +83,7 @@ type pluginHost struct {
 
 func newPluginHost(t *testing.T, plugins map[string]*toolPlugin) *pluginHost {
 	t.Helper()
-	host := &pluginHost{disabled: map[string]bool{}, ports: map[string]int{}}
+	host := &pluginHost{disabled: map[string]bool{}, settings: map[string]string{}, ports: map[string]int{}}
 	ids := slices.Sorted(maps.Keys(plugins))
 	for _, id := range ids {
 		mux := http.NewServeMux()
@@ -110,6 +132,24 @@ func (h *pluginHost) IsEnabled(pluginID string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return !h.disabled[pluginID]
+}
+
+// GetPluginConfigRevision names the configuration of the plugin by its version and its settings.
+func (h *pluginHost) GetPluginConfigRevision(pluginID string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, info := range h.infos {
+		if info.ID == pluginID {
+			return info.Version + "/" + h.settings[pluginID]
+		}
+	}
+	return ""
+}
+
+func (h *pluginHost) setSettings(pluginID, settings string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.settings[pluginID] = settings
 }
 
 func (h *pluginHost) setVersion(pluginID, version string) {
@@ -360,7 +400,7 @@ func TestAListingOfAnotherCatalogRevisionIsAskedAgain(t *testing.T) {
 func TestTheListingsAreAskedAgainWhenTheRevisionOfTheRunningCatalogChanges(t *testing.T) {
 	host := newTwoPlugins(t)
 	revision := "r1"
-	catalog := toolbridge.NewCatalog(host, host, filesIn(t, t.TempDir()), func() string { return revision }, testsupport.NewClock(), io.Discard)
+	catalog := toolbridge.NewCatalog(host, host, toolbridge.Listings{Configs: host, Files: filesIn(t, t.TempDir()), Revision: func() string { return revision }}, testsupport.NewClock(), io.Discard)
 	catalog.ListTools(t.Context(), callerPlugin)
 	host.takeStarts()
 
@@ -420,5 +460,80 @@ func TestAToolNameOfTwoPluginsIsListedAndCalledOnlyFromThePluginOfTheFirstID(t *
 	}
 	if starts := host.takeStarts(); err != nil || !slices.Equal(starts, []string{gardenPlugin}) {
 		t.Errorf("the call started %v (%v), want the garden", starts, err)
+	}
+}
+
+func TestASettingsChangeOfOnePluginListsOnlyThatPluginAgain(t *testing.T) {
+	host := newTwoPlugins(t)
+	catalog := newCatalog(host, filesIn(t, ""))
+	catalog.ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+
+	host.setSettings(orchardPlugin, `{"rows":"12"}`)
+	catalog.ListTools(t.Context(), callerPlugin)
+
+	if starts := host.takeStarts(); !slices.Equal(starts, []string{orchardPlugin}) {
+		t.Errorf("the listing after the settings change started %v, want the orchard", starts)
+	}
+}
+
+func TestAListingDuringWhichTheSettingsChangedIsAskedAgain(t *testing.T) {
+	orchard := &toolPlugin{tools: []*v1.PluginTool{{Name: "tree_count", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY}}}
+	host := newPluginHost(t, map[string]*toolPlugin{orchardPlugin: orchard})
+	orchard.setOnList(func() { host.setSettings(orchardPlugin, `{"rows":"12"}`) })
+	catalog := newCatalog(host, filesIn(t, ""))
+	catalog.ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+	orchard.setOnList(nil)
+
+	catalog.ListTools(t.Context(), callerPlugin)
+	if starts := host.takeStarts(); !slices.Equal(starts, []string{orchardPlugin}) {
+		t.Errorf("the listing after a change during the first started %v, want the orchard", starts)
+	}
+	catalog.ListTools(t.Context(), callerPlugin)
+	if starts := host.takeStarts(); len(starts) != 0 {
+		t.Errorf("the listing under unchanged settings started %v", starts)
+	}
+}
+
+func TestTheTranscriptionToolOfComputeReplacesTheLocalOneWhileItsSettingIsOn(t *testing.T) {
+	const (
+		computePlugin       = "md.numen.connections.compute"
+		transcriptionPlugin = "md.numen.engines.transcription"
+	)
+	compute := &toolPlugin{}
+	host := newPluginHost(t, map[string]*toolPlugin{
+		computePlugin: compute,
+		transcriptionPlugin: {tools: []*v1.PluginTool{
+			{Name: "transcript_create", Title: "Transcribe on this device", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY},
+		}},
+	})
+	catalog := newCatalog(host, filesIn(t, ""))
+
+	listed := catalog.ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+	if _, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: "transcript_create"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].GetTitle() != "Transcribe on this device" {
+		t.Errorf("with the setting off the listing gave %v, want the tool of the device", listed)
+	}
+	if starts := host.takeStarts(); !slices.Equal(starts, []string{transcriptionPlugin}) {
+		t.Errorf("with the setting off the call started %v, want Audio Transcription", starts)
+	}
+
+	compute.setTools(&v1.PluginTool{Name: "transcript_create", Title: "Transcribe with Numen Compute", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY})
+	host.setSettings(computePlugin, `{"offerTranscriptionToAgent":"true"}`)
+
+	listed = catalog.ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+	if _, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: "transcript_create"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].GetTitle() != "Transcribe with Numen Compute" {
+		t.Errorf("with the setting on the listing gave %v, want the tool of Numen Compute", listed)
+	}
+	if starts := host.takeStarts(); !slices.Equal(starts, []string{computePlugin}) {
+		t.Errorf("with the setting on the call started %v, want Numen Compute", starts)
 	}
 }

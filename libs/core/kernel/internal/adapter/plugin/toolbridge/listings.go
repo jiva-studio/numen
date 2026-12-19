@@ -16,68 +16,85 @@ type ListingFiles interface {
 	WriteToolListing(pluginID string, content []byte)
 }
 
-// listingFile is the on-disk shape of the tools one version of a plugin listed.
+// ConfigRevisions names the configuration a plugin has now: its version and its settings. Equal revisions are one
+// configuration.
+type ConfigRevisions interface {
+	GetPluginConfigRevision(pluginID string) string
+}
+
+// listingFile is the on-disk shape of the tools a plugin listed under one key.
 type listingFile struct {
-	Version string          `json:"version"`
+	Key     string          `json:"key"`
 	Listing json.RawMessage `json:"listing"`
 }
 
-// toolList is the answer one version of a plugin gave to ListTools.
+// toolList is the answer a plugin gave to ListTools under one key.
 type toolList struct {
-	version string
-	tools   *v1.ListToolsResponse
+	key   string
+	tools *v1.ListToolsResponse
 }
 
-// listings keeps the ListTools answer of every plugin by plugin id, version and revision of the catalog of
-// search functions the tool descriptions name, in memory and in files.
-type listings struct {
+// Listings is where the catalog keeps the tool listings and what it keys them by: the configuration revision of each
+// plugin and the revision of the catalog of search functions the tool descriptions name.
+type Listings struct {
+	Configs  ConfigRevisions
+	Files    ListingFiles
+	Revision func() string
+}
+
+// listingCache keeps the ListTools answer of every plugin by plugin id, the revision of the plugin's configuration
+// and the revision of the catalog of search functions the tool descriptions name, in memory and in files.
+type listingCache struct {
 	files       ListingFiles
+	configs     ConfigRevisions
 	getRevision func() string
 	mu          sync.Mutex
 	byPlugin    map[string]toolList
 }
 
-func newListings(files ListingFiles, getRevision func() string) *listings {
-	return &listings{files: files, getRevision: getRevision, byPlugin: map[string]toolList{}}
+func newListingCache(inputs Listings) *listingCache {
+	return &listingCache{files: inputs.Files, configs: inputs.Configs, getRevision: inputs.Revision, byPlugin: map[string]toolList{}}
 }
 
-func (l *listings) getKey(version string) string {
-	return version + "+" + l.getRevision()
+func (l *listingCache) getKey(pluginID string) (string, bool) {
+	config := l.configs.GetPluginConfigRevision(pluginID)
+	if config == "" {
+		return "", false
+	}
+	return config + "+" + l.getRevision(), true
 }
 
-func (l *listings) get(pluginID, version string) (*v1.ListToolsResponse, bool) {
-	version = l.getKey(version)
+func (l *listingCache) get(pluginID, key string) (*v1.ListToolsResponse, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if kept, isKept := l.byPlugin[pluginID]; isKept && kept.version == version {
+	if kept, isKept := l.byPlugin[pluginID]; isKept && kept.key == key {
 		return kept.tools, true
 	}
-	read, isRead := l.read(pluginID)
-	if !isRead || read.version != version {
+	read, isRead := readListing(l.files, pluginID)
+	if !isRead || read.key != key {
 		return nil, false
 	}
 	l.byPlugin[pluginID] = read
 	return read.tools, true
 }
 
-func (l *listings) put(pluginID, version string, tools *v1.ListToolsResponse) {
-	version = l.getKey(version)
+func (l *listingCache) put(pluginID, key string, tools *v1.ListToolsResponse) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.byPlugin[pluginID] = toolList{version: version, tools: tools}
+	l.byPlugin[pluginID] = toolList{key: key, tools: tools}
 	encoded, err := protojson.Marshal(tools)
 	if err != nil {
 		return
 	}
-	content, err := json.Marshal(listingFile{Version: version, Listing: encoded})
+	content, err := json.Marshal(listingFile{Key: key, Listing: encoded})
 	if err != nil {
 		return
 	}
 	l.files.WriteToolListing(pluginID, content)
 }
 
-func (l *listings) read(pluginID string) (toolList, bool) {
-	content, isKept := l.files.ReadToolListing(pluginID)
+func readListing(files ListingFiles, pluginID string) (toolList, bool) {
+	content, isKept := files.ReadToolListing(pluginID)
 	if !isKept {
 		return toolList{}, false
 	}
@@ -89,13 +106,13 @@ func (l *listings) read(pluginID string) (toolList, bool) {
 	if err := protojson.Unmarshal(file.Listing, tools); err != nil {
 		return toolList{}, false
 	}
-	return toolList{version: file.Version, tools: tools}, true
+	return toolList{key: file.Key, tools: tools}, true
 }
 
 // ListKeptTools returns the tools the plugin last listed, read from the files and not from the plugin,
 // and nil where none are kept.
 func ListKeptTools(files ListingFiles, pluginID string) []*v1.PluginTool {
-	read, isRead := newListings(files, func() string { return "" }).read(pluginID)
+	read, isRead := readListing(files, pluginID)
 	if !isRead {
 		return nil
 	}

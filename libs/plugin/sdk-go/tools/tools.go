@@ -54,6 +54,9 @@ type Spec struct {
 	// GetDescription, when set, returns the description each time the host lists the tools; Description is
 	// listed when it fails.
 	GetDescription func(ctx context.Context) (string, error)
+	// IsOffered, when set, decides each time the host lists or calls the tool whether the plugin offers it; a tool
+	// not offered is not listed, and a call of it is answered as an unknown tool.
+	IsOffered func(ctx context.Context) bool
 }
 
 // ErrDuplicate is a second tool added under a name.
@@ -68,6 +71,7 @@ type Registry struct {
 type registration struct {
 	tool           *v1.PluginTool
 	getDescription func(ctx context.Context) (string, error)
+	isOffered      func(ctx context.Context) bool
 	run            func(ctx context.Context, arguments []byte) *v1.ToolResult
 }
 
@@ -97,6 +101,7 @@ func Add[In, Out any](r *Registry, spec Spec, run func(ctx context.Context, in I
 	}
 	return r.add(registration{
 		getDescription: spec.GetDescription,
+		isOffered:      spec.IsOffered,
 		tool: &v1.PluginTool{
 			Name:         spec.Name,
 			Title:        spec.Title,
@@ -156,7 +161,9 @@ func (r *Registry) getListing(ctx context.Context) *v1.ListToolsResponse {
 	r.mu.RUnlock()
 	items := make([]*v1.PluginTool, 0, len(kept))
 	for _, one := range kept {
-		items = append(items, one.describe(ctx))
+		if one.isOfferedNow(ctx) {
+			items = append(items, one.describe(ctx))
+		}
 	}
 	return &v1.ListToolsResponse{Tools: items}
 }
@@ -174,7 +181,7 @@ func (h registryHandler) CallTool(
 		one = r.tools[index]
 	}
 	r.mu.RUnlock()
-	if index < 0 {
+	if index < 0 || !one.isOfferedNow(ctx) {
 		return connect.NewResponse(&v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}), nil
 	}
 	if arguments := req.Msg.GetArguments(); len(arguments) > 0 && !isObject(arguments) {
@@ -271,6 +278,10 @@ func (r *Registry) InvokeTool(ctx context.Context, call Call) (*CallResponse, er
 		return nil, err
 	}
 	return readCallResponse(res.Msg), nil
+}
+
+func (one registration) isOfferedNow(ctx context.Context) bool {
+	return one.isOffered == nil || one.isOffered(ctx)
 }
 
 func (one registration) describe(ctx context.Context) *v1.PluginTool {
