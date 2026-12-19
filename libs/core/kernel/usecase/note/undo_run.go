@@ -31,14 +31,14 @@ type FileWriters interface {
 	OpenFileWriter(v domain.Vault) (vaultport.FileWriter, error)
 }
 
-// FileMove moves a file the way a person does, with the links that point at it.
+// FileMove moves a file the way a person does, with the links that point at it, when its hash is still the one given.
 type FileMove interface {
-	Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, bool, error)
+	ExecuteIfUnchanged(ctx context.Context, v domain.Vault, from, to, hash string) (domain.MoveResult, bool, error)
 }
 
-// FileRemove puts a file in the trash the way a person does.
+// FileRemove puts a file in the trash the way a person does, when its hash is still the one given.
 type FileRemove interface {
-	Execute(ctx context.Context, v domain.Vault, path string) (RemoveResult, bool, error)
+	ExecuteIfUnchanged(ctx context.Context, v domain.Vault, path, hash string) (RemoveResult, bool, error)
 }
 
 // UndoRunDeps are what an undo of an agent run reads and writes through.
@@ -107,9 +107,9 @@ func (u *UndoRun) undoEntry(ctx context.Context, v domain.Vault, reader vaultpor
 	case entry.Kind == historydomain.KindWrite:
 		err = u.restoreContent(ctx, v, entry)
 	case entry.Kind == historydomain.KindCreate:
-		_, _, err = u.remove.Execute(ctx, v, entry.Path)
+		_, _, err = u.remove.ExecuteIfUnchanged(ctx, v, entry.Path, entry.HashAfter)
 	case entry.PathBefore != "" && entry.PathBefore != entry.Path:
-		_, _, err = u.move.Execute(ctx, v, entry.Path, entry.PathBefore)
+		_, _, err = u.move.ExecuteIfUnchanged(ctx, v, entry.Path, entry.PathBefore, entry.HashAfter)
 	default:
 		return false, nil
 	}
@@ -136,8 +136,8 @@ func (u *UndoRun) restoreContent(ctx context.Context, v domain.Vault, entry hist
 }
 
 func isAsTheRunLeft(ctx context.Context, reader vaultport.VaultReader, entry historydomain.Entry) (bool, error) {
-	if entry.HashAfter == "" && isFolder(ctx, reader, entry.Path) {
-		return true, nil
+	if entry.HashAfter == "" {
+		return isFolder(ctx, reader, entry.Path), nil
 	}
 	file, err := reader.Open(ctx, entry.Path)
 	if errors.Is(err, edit.ErrNotExist) || errors.Is(err, edit.ErrNotANote) {
@@ -151,7 +151,7 @@ func isAsTheRunLeft(ctx context.Context, reader vaultport.VaultReader, entry his
 	if err != nil {
 		return false, err
 	}
-	return entry.HashAfter == "" || hash == entry.HashAfter, nil
+	return hash == entry.HashAfter, nil
 }
 
 func isFolder(ctx context.Context, reader vaultport.VaultReader, path string) bool {
