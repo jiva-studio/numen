@@ -56,7 +56,7 @@ type Answer struct {
 	declined *declinedRevoke
 }
 
-// declinedRevoke is the revoke Answer declined: the device and the chain that removes it.
+// declinedRevoke is the revoke Answer declined: the device and the chain the core holds once it took the decline.
 type declinedRevoke struct {
 	device []byte
 	chain  []byte
@@ -85,10 +85,11 @@ func (u *Answer) Execute(ctx context.Context) (bool, error) {
 		if u.declined.isOf(pending) {
 			return false, nil
 		}
-		if _, err := u.deps.Core.DeclineRevoke(ctx, device); err != nil {
+		chain, err := u.deps.Core.DeclineRevoke(ctx, device)
+		if err != nil {
 			return false, err
 		}
-		u.declined = &declinedRevoke{device: device, chain: pending.Chain}
+		u.declined = &declinedRevoke{device: device, chain: chain}
 		return true, nil
 	}
 	if err := u.deps.Endorse.Execute(ctx, [][]byte{device}); err != nil {

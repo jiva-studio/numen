@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
@@ -29,7 +30,8 @@ func (c *core) PutRevokeBoundaries(_ context.Context, _ []byte, boundaries []por
 
 func (c *core) DeclineRevoke(_ context.Context, device []byte) ([]byte, error) {
 	c.declined = append(c.declined, device)
-	return nil, nil
+	c.pending.Chain = append(slices.Clone(c.pending.Chain), "+declined"...)
+	return c.pending.Chain, nil
 }
 
 type choice bool
@@ -140,7 +142,7 @@ func TestAnswer_DeclinesAgainARevokeTheCoreBuiltOverANewerChain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pending.pending.Chain = []byte("chain-2")
+	pending.pending.Chain = []byte("chain-2 over a newer chain")
 	isAnswered, err := answer.Execute(t.Context())
 
 	if err != nil || !isAnswered || len(pending.declined) != 2 {
