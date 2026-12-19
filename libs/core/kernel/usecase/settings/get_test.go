@@ -50,9 +50,7 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 	}
 }
 
-// The plugins of the answer carry the values of the state the settings were read in: a value the host has not
-// applied yet is the one the page shows, and the settings it governs are shown under it.
-func TestGetListsThePluginsUnderTheValuesOfTheStateItRead(t *testing.T) {
+func TestGetListsThePluginsWithTheValuesOfTheReadState(t *testing.T) {
 	t.Parallel()
 	state := map[string]map[string]any{"md.numen.test": {"source": "connection"}}
 	var listedUnder map[string]map[string]any
@@ -73,7 +71,7 @@ func TestGetListsThePluginsUnderTheValuesOfTheStateItRead(t *testing.T) {
 	}
 
 	if got := listedUnder["md.numen.test"]["source"]; got != "connection" {
-		t.Errorf("the plugins are listed under the source %v, want the one of the state read", got)
+		t.Errorf("the plugins are listed with the source %v, want the one of the state read", got)
 	}
 }
 

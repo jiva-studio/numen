@@ -164,8 +164,6 @@ func (PluginLister) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
 
 func (PluginLister) GetPluginInfos() []plugindomain.Info { return nil }
 
-func (PluginLister) GetPluginInfosAt(map[string]map[string]any) []plugindomain.Info { return nil }
-
 // IsPluginEnabled reports that no plugin is enabled.
 func (PluginLister) IsPluginEnabled(string) bool { return false }
 

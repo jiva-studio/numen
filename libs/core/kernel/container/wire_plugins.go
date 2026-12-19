@@ -5,7 +5,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
@@ -47,7 +46,6 @@ type installedPlugins interface {
 	pluginmanifest.PluginLister
 	pluginport.PluginManifests
 	ListPlugins() []manifest.DiscoveredPlugin
-	GetPluginInfosAt(stored map[string]map[string]any) []plugindomain.Info
 }
 
 // pluginResolver supplies the plugin lookups used during host assembly and the answer whether a call to a plugin starts
@@ -97,6 +95,7 @@ type pluginViews struct {
 	Operations   connection.OperationTitles
 	Declarations license.Declarations
 	Infos        settingsusecase.PluginInfos
+	States       settingsusecase.PluginStates
 	Checks       settingsusecase.PluginSettings
 	Follow       func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber
 }
@@ -184,7 +183,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		}).Execute,
 		views: pluginViews{
 			Types: types, Operations: types,
-			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings,
+			Declarations: management.Registry, Infos: management.Registry, States: management.Registry, Checks: management.Settings,
 			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {

@@ -113,13 +113,7 @@ func (v setView) isKept(pluginID string) bool {
 }
 
 func (v setView) getSettings(pluginID string) map[string]any {
-	return v.resolveSettings(pluginID, v.set.values.get(pluginID))
-}
-
-// resolveSettings returns the values in force of the plugin under its stored values: the defaults of its manifest
-// overlaid by them.
-func (v setView) resolveSettings(pluginID string, stored map[string]any) map[string]any {
-	result := stored
+	result := v.set.values.get(pluginID)
 	p, ok := v.set.plugins[pluginID]
 	if ok {
 		result = p.Manifest.Settings.Resolve(result)

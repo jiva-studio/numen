@@ -70,20 +70,18 @@ func (r *Registry) GetPluginStatuses() []PluginStatus {
 // GetPluginInfos returns specifications of all registered plugins and their settings schemas, in
 // the order of their ids.
 func (r *Registry) GetPluginInfos() []plugindomain.Info {
-	v, release := r.set.getView()
-	defer release()
-	return r.listInfos(v, v.getSettings)
+	return r.listInfos(r.set.values.get)
 }
 
 // GetPluginInfosAt returns the plugins as GetPluginInfos does, with the values in force of their settings resolved
 // from stored, the values of each plugin by id and setting key, in place of the values the host applied so far.
 func (r *Registry) GetPluginInfosAt(stored map[string]map[string]any) []plugindomain.Info {
-	v, release := r.set.getView()
-	defer release()
-	return r.listInfos(v, func(pluginID string) map[string]any { return v.resolveSettings(pluginID, stored[pluginID]) })
+	return r.listInfos(func(pluginID string) map[string]any { return stored[pluginID] })
 }
 
-func (r *Registry) listInfos(v setView, getSettings func(pluginID string) map[string]any) []plugindomain.Info {
+func (r *Registry) listInfos(getStored func(pluginID string) map[string]any) []plugindomain.Info {
+	v, release := r.set.getView()
+	defer release()
 	enabled := v.enabled()
 	ordered := v.ordered()
 	result := make([]plugindomain.Info, 0, len(ordered))
@@ -94,7 +92,7 @@ func (r *Registry) listInfos(v setView, getSettings func(pluginID string) map[st
 			Version:        p.Manifest.Version,
 			Description:    p.Manifest.Description,
 			Capabilities:   p.Manifest.Capabilities,
-			Settings:       listSettings(p.Manifest, getSettings(p.Manifest.ID)),
+			Settings:       listSettings(p.Manifest, p.Manifest.Settings.Resolve(getStored(p.Manifest.ID))),
 			IsActive:       r.sups.IsActive(p.Manifest.ID),
 			Permissions:    p.Manifest.Permissions,
 			HasFrontend:    p.Manifest.Frontend.IsDeclared(),

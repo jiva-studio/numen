@@ -17,8 +17,7 @@ type Current struct {
 	AppGroups []manifest.SettingGroup
 }
 
-// PluginInfosAt lists the plugins with the values in force of their settings resolved from stored, the values of each
-// plugin by id and setting key, and not from the values the host applied so far.
+// PluginInfosAt is PluginStates.GetPluginInfosAt.
 type PluginInfosAt func(stored map[string]map[string]any) []plugin.Info
 
 // Get reads every setting, the plugins and the settings the app declares. The plugins carry the values of the state

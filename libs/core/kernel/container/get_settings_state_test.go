@@ -15,8 +15,6 @@ import (
 
 const embedderPlugin = "org.example.embedder"
 
-// openBusyEmbedder is an installation whose embedder plugin takes its texts from a local model, and whose host does
-// not get to apply a setting change until the test ends, as a host still stopping the plugin for the change before.
 func openBusyEmbedder(t *testing.T) container.TestInstallation {
 	t.Helper()
 	root := t.TempDir()
@@ -80,10 +78,11 @@ func findSetting(t *testing.T, infos []plugindomain.Info, pluginID, key string) 
 	return plugindomain.Setting{}
 }
 
-// The settings page reads the settings again on each change and shows the source and the settings under it from the
-// plugins of the answer. Those stand for the version the answer carries, even while the host is still applying the
-// change: otherwise the page shows the source before the change, with the settings of that source, and keeps it.
-func TestGetSettingsAnswersThePluginsAsTheFileStandsBeforeTheHostAppliesIt(t *testing.T) {
+// The host of this installation does not apply a setting change until the test ends, as a host still stopping the
+// plugin for the change before. The settings page reads the settings again on each change and shows the source and
+// the settings that depend on it from the plugins of the answer, so those match the version the answer carries:
+// otherwise the page shows the source before the change, with the settings of that source, and keeps it.
+func TestGetSettingsListsThePluginValuesOfTheFileBeforeTheHostAppliesThem(t *testing.T) {
 	cfg := openBusyEmbedder(t)
 
 	if err := container.GetSettingsWriter(cfg)([]settings.Setting{
