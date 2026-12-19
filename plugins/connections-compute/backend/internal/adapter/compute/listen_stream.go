@@ -25,6 +25,9 @@ const (
 	listenModel = "nova-3"
 	// anyLanguage asks the model to recognize the languages it knows, switching between them.
 	anyLanguage = "multi"
+	// switchingEndpointing is the silence in milliseconds that ends an utterance of anyLanguage, the value Deepgram
+	// gives for code-switching.
+	switchingEndpointing = "100"
 	// rawFormat is the media type of samples with no container, which the query of the stream describes.
 	rawFormat = "audio/x-raw"
 	// closeStream is the message of Deepgram that ends the sound: the server sends the rest of the text and closes.
@@ -80,6 +83,9 @@ func getStreamQuery(stream dictation.Stream) (url.Values, error) {
 	query := url.Values{"model": {listenModel}, "interim_results": {listenQueryTrue}, "smart_format": {listenQueryTrue}, "language": {anyLanguage}}
 	if stream.Language != "" {
 		query.Set("language", stream.Language)
+	}
+	if query.Get("language") == anyLanguage {
+		query.Set("endpointing", switchingEndpointing)
 	}
 	mediaType, params, err := mime.ParseMediaType(stream.Format)
 	if err != nil {
