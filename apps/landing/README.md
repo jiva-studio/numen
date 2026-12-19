@@ -32,12 +32,12 @@ Change what is in the picture by changing the story, not by editing the file.
 
 The checkout is `/sync/checkout`: the order summary of the site beside the
 inline Paddle checkout, in the theme the site has when the page opens.
-Subscribe on `/sync` asks the sync server for a transaction
+Subscribe on `/sync` asks the account server for a transaction
 (`POST /billing/checkout`) and opens `/sync/checkout?transaction=txn_...`,
-which returns to the key page of the sync server once paid. The default
+which returns to the key page of the account server once paid. The default
 payment link of the Paddle account is `https://numen.md/sync`: `/sync`
 forwards the `_ptxn` query of a purchase in the app to `/sync/checkout`, where
-Paddle.js opens that transaction. `/sync/key` asks the sync server for a new
+Paddle.js opens that transaction. `/sync/key` asks the account server for a new
 license key (`POST /billing/key/recover`).
 
 Paddle draws the inside of the inline checkout from the inline checkout styles
@@ -45,17 +45,17 @@ of the account. `paddle-checkout-styles.json` is the body of
 `PATCH /checkout-styles` that matches the site, for light and dark; it is
 applied to the sandbox and the live account by hand.
 
-The build needs three variables and has no default for any of them:
+The build needs three variables; only the account server has a default in CI:
 
 ```
 PUBLIC_PADDLE_ENVIRONMENT=sandbox        # or production
 PUBLIC_PADDLE_CLIENT_TOKEN=test_...      # live_... in production
-PUBLIC_SYNC_SERVER_URL=https://sync.numen.md
+PUBLIC_ACCOUNT_SERVER_URL=https://account.numen.md
 ```
 
 The price ids of each plan and period are in
 `src/components/page/syncPrices.ts`, one set per environment. In CI the
-variables come from the repository variables `NUMEN_PADDLE_ENVIRONMENT`, `NUMEN_PADDLE_CLIENT_TOKEN` and `NUMEN_SYNC_SERVER_URL`.
+variables come from the repository variables `NUMEN_PADDLE_ENVIRONMENT` and `NUMEN_PADDLE_CLIENT_TOKEN`, and the account server from `NUMEN_ACCOUNT_SERVER_URL`, https://account.numen.md when it is not set.
 
 ## The plugin catalog
 

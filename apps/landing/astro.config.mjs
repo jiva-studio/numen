@@ -35,7 +35,7 @@ export default defineConfig({
     schema: {
       PUBLIC_PADDLE_ENVIRONMENT: envField.enum({ context: 'client', access: 'public', values: ['sandbox', 'production'] }),
       PUBLIC_PADDLE_CLIENT_TOKEN: envField.string({ context: 'client', access: 'public' }),
-      PUBLIC_SYNC_SERVER_URL: envField.string({ context: 'client', access: 'public', url: true }),
+      PUBLIC_ACCOUNT_SERVER_URL: envField.string({ context: 'client', access: 'public', url: true }),
     },
   },
   markdown: {
