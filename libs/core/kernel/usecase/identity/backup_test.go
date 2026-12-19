@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -19,15 +21,17 @@ import (
 
 // fakeUserCheck stands for the check of the system: it passes, or fails with the error it holds.
 type fakeUserCheck struct {
-	mu    sync.Mutex
-	fails error
-	count int
+	mu      sync.Mutex
+	fails   error
+	count   int
+	reasons []string
 }
 
-func (c *fakeUserCheck) CheckUser(_ context.Context, _ string) error {
+func (c *fakeUserCheck) CheckUser(_ context.Context, reason string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.count++
+	c.reasons = append(c.reasons, reason)
 	return c.fails
 }
 
@@ -35,6 +39,12 @@ func (c *fakeUserCheck) getCount() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.count
+}
+
+func (c *fakeUserCheck) getReasons() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.reasons)
 }
 
 // fakeBackupSource answers the backup state it holds for every identity.
@@ -600,6 +610,34 @@ func TestStartRestoreAndGetOrCreateIdentity_FinishBothWhenTheyRunAtTheSameTime(t
 		case <-finished:
 		case <-time.After(10 * time.Second):
 			t.Fatal("a restore and the creation of the identity wait for each other")
+		}
+	}
+}
+
+// TestRecoveryWordsCheck_AsksWithReasonsThatCompleteTheSentenceOfTheSystem checks the reasons the system check shows:
+// macOS shows a reason after the name of the app ("Numen is trying to …"), so each starts in lower case and has no
+// final period.
+func TestRecoveryWordsCheck_AsksWithReasonsThatCompleteTheSentenceOfTheSystem(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	if _, err := k.getOrCreate.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.getWords.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.saveKit.Execute(t.Context(), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	reasons := k.check.getReasons()
+	if len(reasons) != 2 {
+		t.Fatalf("the system check was asked %d times, want 2", len(reasons))
+	}
+	for _, reason := range reasons {
+		first, _ := utf8.DecodeRuneInString(reason)
+		if !unicode.IsLower(first) || strings.HasSuffix(reason, ".") {
+			t.Errorf("reason %q does not complete the sentence \"Numen is trying to …\"", reason)
 		}
 	}
 }
