@@ -102,8 +102,7 @@ async function runTask(
   request: acp.TaskRequest,
   model: AgentModel,
   show: (live: LiveTurn) => void,
-  readLimitLine: ReadLimitLine,
-): Promise<Result<Reply, string>> {
+): Promise<Result<Reply, ConnectionCallFailure>> {
   const measurements = createTaskMeasurements()
   const frames = client.call(
     {
@@ -127,7 +126,7 @@ async function runTask(
       }
       const { text, done } = state
       show({ step: '', text, isRunning: false })
-      if (!next.value.ok) return asFailure(await getFailureLine(next.value.error, readLimitLine))
+      if (!next.value.ok) return asFailure(next.value.error)
       return asValue(done ? { text, action: done.line, path: done.path } : { text })
     }
   } finally {
@@ -160,7 +159,8 @@ export function createAgentApi(
           : {}),
       })
       try {
-        return await runTask(client, request, question.model, show, readLimitLine)
+        const reply = await runTask(client, request, question.model, show)
+        return reply.ok ? reply : asFailure(await getFailureLine(reply.error, readLimitLine))
       } catch (error) {
         show({ step: '', text: '', isRunning: false })
         return asFailure(formatError(error))
