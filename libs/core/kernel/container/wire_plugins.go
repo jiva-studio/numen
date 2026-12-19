@@ -87,6 +87,13 @@ type PluginWatch struct {
 	contenttypeport.ContentTypeTable
 }
 
+// pluginInfos lists the plugins with the values of their settings as the host applied them, or as a state of the
+// settings file holds them.
+type pluginInfos interface {
+	settingsusecase.PluginInfos
+	settingsusecase.PluginStates
+}
+
 // pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
 // nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. Follow returns the
 // subscription to the setting changes that the host follows, or none.
@@ -94,8 +101,7 @@ type pluginViews struct {
 	Types        connectionport.Types
 	Operations   connection.OperationTitles
 	Declarations license.Declarations
-	Infos        settingsusecase.PluginInfos
-	States       settingsusecase.PluginStates
+	Infos        pluginInfos
 	Checks       settingsusecase.PluginSettings
 	Follow       func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber
 }
@@ -183,7 +189,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		}).Execute,
 		views: pluginViews{
 			Types: types, Operations: types,
-			Declarations: management.Registry, Infos: management.Registry, States: management.Registry, Checks: management.Settings,
+			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings,
 			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {

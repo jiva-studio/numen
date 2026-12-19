@@ -200,7 +200,7 @@ func createSettingsWiring(c Config, exec *PluginExecution, prefs *PluginPreferen
 		Declarations:    prefs.configuration.pluginSettingDeclarer,
 		ConnectionTypes: prefs.views.Types,
 		PluginInfos:     prefs.views.Infos,
-		PluginStates:    prefs.views.States,
+		PluginStates:    prefs.views.Infos,
 		Checks:          prefs.views.Checks,
 		Detection:       prefs.detection,
 		HandleError:     getErrorHandler(c.IndexPath, res),
