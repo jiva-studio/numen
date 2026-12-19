@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Shows Plex, notes and chats in the open vault. Note, recording, chat, Sync and search settings open over those views.
+ * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
  * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
  * When the phone has no identity, sending a message opens Sync and keeps the draft.
  */
@@ -138,6 +138,7 @@ function onBack(): void {
         :fresh="recent.fresh.value"
         :query="search.query.value"
         :text-hits="search.textHits.value"
+        :is-search-pending="search.isPending.value"
         :downloading="items.downloading.value"
         :new-title="newNote.title.value"
         :chats="talk.chats.value"
@@ -178,9 +179,6 @@ function onBack(): void {
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" :dictation="pages.dictation" />
       </div>
-      <div v-else-if="pages.page.value?.kind === 'search-settings'" class="home-screen__panel">
-        <slot name="search-settings" />
-      </div>
     </template>
   </ScreenSwitch>
   <HomeFoot
@@ -191,7 +189,7 @@ function onBack(): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
-    :text-hits="search.textHits.value"
+    :text-search="{ hits: search.textHits.value, isPending: search.isPending.value }"
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"
@@ -217,7 +215,6 @@ function onBack(): void {
     @busy="isSwitching = $event"
     @error="notice.show"
     @open-settings="pages.open({ kind: 'sync' })"
-    @open-search="pages.open({ kind: 'search-settings' })"
   >
     <template v-if="health.lines.value.length > 0" #health>
       <PluginHealthLines :lines="health.lines.value" />

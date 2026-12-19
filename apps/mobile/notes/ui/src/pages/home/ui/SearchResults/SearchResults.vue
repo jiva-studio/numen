@@ -5,16 +5,18 @@
  */
 import { computed } from 'vue'
 import { ListRow } from '@numen/mobile-ui'
-import type { VaultFile } from '@/entities/file'
+import type { TextSearchHits, VaultFile } from '@/entities/file'
 import { NewNoteRow } from '@/features/note-create'
-import { findItems, getItemMeta } from '../../lib/home'
+import { getItemMeta } from '../../lib/home'
+import { useSearchRows } from '../../model/useSearchRows'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   files: readonly VaultFile[]
   query: string
-  textHits: ReadonlyMap<string, string>
+  textHits: TextSearchHits
+  isSearchPending?: boolean
   downloading: string
   newTitle: string
 }>()
@@ -24,10 +26,11 @@ const emit = defineEmits<{ open: [path: string]; create: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
-const RESULT_COUNT = 6
+const TITLE_COUNT = 6
 
-const found = computed(() =>
-  findItems(props.files, props.query, props.textHits).slice(0, RESULT_COUNT),
+const found = useSearchRows(props, TITLE_COUNT)
+const isShown = computed<boolean>((wasShown) =>
+  Boolean(wasShown || found.value.length || !props.isSearchPending),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -41,28 +44,43 @@ function onCreate(): void {
 </script>
 
 <template>
-  <section class="search-results card-numen" :aria-label="WORDS.results">
-    <ListRow
-      v-for="item in found"
-      :key="item.path"
-      :title="item.title"
-      :meta="textHits.get(item.path) || getItemMeta(item, MARKS, item.path === downloading)"
-      :kind="item.kind"
-      :is-absent="item.isAbsent"
-      :absent-label="WORDS.absent"
-      @open="onOpen(item.path)"
-    />
-    <NewNoteRow v-if="newTitle" :title="newTitle" @create="onCreate" />
-    <p v-if="found.length === 0 && !newTitle" class="search-results__none">{{ WORDS.noMatch }}</p>
+  <section v-if="isShown" class="search-results card-numen" :aria-label="WORDS.results">
+    <TransitionGroup name="search-row" tag="div" class="search-row-list" appear>
+      <ListRow
+        v-for="{ file: item, excerpt } in found"
+        :key="`file:${item.path}`"
+        class="search-match"
+        :title="item.title"
+        :meta="getItemMeta(item, MARKS, item.path === downloading)"
+        :excerpt="excerpt"
+        :kind="item.kind"
+        :is-absent="item.isAbsent"
+        :absent-label="WORDS.absent"
+        is-search-result
+        @open="onOpen(item.path)"
+      />
+    </TransitionGroup>
+    <div
+      v-if="newTitle"
+      class="search-create-footer"
+      :class="{ 'search-create-footer--separated': found.length }"
+    >
+      <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
+    </div>
+    <p v-if="!isSearchPending && found.length === 0 && !newTitle" class="search-results__none">
+      {{ WORDS.noMatch }}
+    </p>
   </section>
 </template>
+
+<style scoped src="../searchRows.css"></style>
 
 <style scoped>
 .search-results {
   box-sizing: border-box;
   max-block-size: 24rem;
   overflow-y: auto;
-  padding: var(--numen-sheet-inset);
+  padding: 0.35rem 0.55rem;
 }
 
 .search-results__none {

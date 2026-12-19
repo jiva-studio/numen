@@ -11,6 +11,7 @@ import { useRecipeList } from './useRecipeList'
  */
 export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
   const search = shallowRef<SemanticSearch | undefined>()
+  const isLoading = ref(true)
   const isSwitching = ref(false)
   const deleting = ref('')
   const problem = ref('')
@@ -76,7 +77,11 @@ export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
     }
   }
 
-  open().catch(report)
+  open()
+    .catch(report)
+    .finally(() => {
+      isLoading.value = false
+    })
 
-  return { search, isSwitching, recipes, deleting, problem, setOn, remove }
+  return { search, isLoading, isSwitching, recipes, deleting, problem, setOn, remove }
 }

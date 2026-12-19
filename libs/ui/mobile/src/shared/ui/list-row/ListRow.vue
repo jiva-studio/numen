@@ -5,37 +5,54 @@
  * whole row is one button that opens it.
  */
 import { CloudDownload } from '@lucide/vue'
-import { computed, type Component } from 'vue'
+import { computed } from 'vue'
 import { KIND_ICONS } from './kindIcons'
-import type { RowKind } from './ListRow.types'
+import type { ListRowProps } from './ListRow.types'
 
-const props = withDefaults(
-  defineProps<{
-    title: string
-    meta?: string
-    kind?: RowKind
-    icon?: Component
-    isAbsent?: boolean
-    absentLabel?: string
-  }>(),
-  { meta: '', kind: 'text', isAbsent: false, absentLabel: '' },
-)
+/* --------------------------------- Props ---------------------------------- */
+const props = withDefaults(defineProps<ListRowProps>(), {
+  meta: '',
+  kind: 'text',
+  isAbsent: false,
+  absentLabel: '',
+  hasLeadingIcon: true,
+})
 
+/* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [] }>()
 
+/* --------------------------------- State ---------------------------------- */
 const shownIcon = computed(() => props.icon ?? KIND_ICONS[props.kind])
 
+/* -------------------------------- Handlers -------------------------------- */
 function onClick(): void {
   emit('open')
 }
 </script>
 
 <template>
-  <button type="button" class="numen list-row" @click="onClick">
-    <span class="list-row__kind"><component :is="shownIcon" :size="18" aria-hidden="true" /></span>
+  <button
+    type="button"
+    class="numen list-row"
+    :class="{ 'list-row--search': isSearchResult }"
+    @click="onClick"
+  >
+    <span v-if="hasLeadingIcon" class="list-row__kind">
+      <component :is="shownIcon" :size="18" aria-hidden="true" />
+    </span>
     <span class="list-row__text">
       <span class="list-row__title">{{ title }}</span>
-      <span v-if="meta" class="list-row__meta">{{ meta }}</span>
+      <span v-if="excerpt?.length || meta" class="list-row__meta">
+        <component
+          :is="part.isMatch ? 'strong' : 'span'"
+          v-for="(part, index) in excerpt"
+          :key="index"
+          class="list-row__part"
+        >
+          {{ part.text }}
+        </component>
+        <template v-if="!excerpt?.length">{{ meta }}</template>
+      </span>
     </span>
     <CloudDownload
       v-if="isAbsent"
@@ -101,6 +118,41 @@ function onClick(): void {
   margin-block-start: 0.125rem;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
+}
+
+.list-row--search {
+  gap: 0.55rem;
+  min-block-size: 3.45rem;
+  padding: 0.35rem 0.43rem;
+}
+
+.list-row--search .list-row__kind {
+  inline-size: 1.5rem;
+}
+
+.list-row--search .list-row__kind svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.list-row--search .list-row__title {
+  font-size: 0.99rem;
+  font-weight: var(--numen-weight-phone-search-title);
+  line-height: var(--numen-line-height-phone-search-title);
+}
+
+.list-row--search .list-row__meta {
+  margin-block-start: 0;
+  overflow: hidden;
+  font-size: 0.82rem;
+  line-height: var(--numen-line-height-phone-search-excerpt);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+strong.list-row__part {
+  color: var(--numen-ink);
+  font-weight: var(--numen-weight-bold);
 }
 
 .list-row__absent {

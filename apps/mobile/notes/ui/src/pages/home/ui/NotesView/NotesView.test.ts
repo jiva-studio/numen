@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import type { VaultFile } from '@/entities/file'
+import type { SearchExcerpt, TextSearchHits, VaultFile } from '@/entities/file'
 import NotesView from './NotesView.vue'
 
 const FILES: readonly VaultFile[] = [
@@ -33,12 +33,15 @@ const EMPTY = {
   newTitle: '',
 }
 
+const excerpt = (text: string): SearchExcerpt => [{ text, isMatch: false }]
+
 const mountView = (
   props: Partial<{
     recent: string[]
     fresh: string
     query: string
-    textHits: ReadonlyMap<string, string>
+    textHits: TextSearchHits
+    isSearchPending: boolean
     downloading: string
     newTitle: string
   }> = {},
@@ -51,6 +54,7 @@ describe('the notes of a vault', () => {
   it('lists the recent files, then every file by title, each with its quiet line', () => {
     const view = mountView({ recent: ['Peas.md'] })
     expect(getTitles(view)).toEqual(['Peas', 'Beans', 'bed.jpg', 'catalog.pdf', 'Peas'])
+    expect(view.findAll('.list-row__kind')).toHaveLength(5)
     expect(view.text()).toContain('Plans · PDF · not downloaded')
     expect(view.find('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
   })
@@ -63,19 +67,45 @@ describe('the notes of a vault', () => {
   it('keeps the files a query finds and hides the recent ones', () => {
     const view = mountView({ recent: ['Peas.md'], query: 'bea' })
     expect(getTitles(view)).toEqual(['Beans'])
+    expect(view.findAll('.list-row__kind')).toHaveLength(1)
   })
 
   it('shows excerpts with the ranked files whose text matches the query', () => {
     const view = mountView({
       query: 'pea',
       textHits: new Map([
-        ['catalog.pdf', 'Plant peas in early spring.'],
-        ['Peas.md', 'Soak the peas overnight.'],
+        ['catalog.pdf', excerpt('Plant peas in early spring.')],
+        ['Peas.md', excerpt('Soak the peas overnight.')],
       ]),
     })
     expect(getTitles(view)).toEqual(['catalog.pdf', 'Peas'])
     expect(view.get('[data-path="catalog.pdf"]').text()).toContain('Plant peas in early spring.')
     expect(view.get('[data-path="Peas.md"]').text()).toContain('Soak the peas overnight.')
+  })
+
+  it('shows each ready result before other searches finish', async () => {
+    const view = mountView({ query: 'pea', isSearchPending: true })
+    expect(getTitles(view)).toEqual([])
+    expect(view.find('[data-testid="notes-empty"]').exists()).toBe(false)
+
+    await view.setProps({
+      textHits: new Map([['catalog.pdf', excerpt('Plant peas in early spring.')]]),
+    })
+    const row = view.get('[data-path="catalog.pdf"]').element
+    expect(getTitles(view)).toEqual(['catalog.pdf'])
+
+    await view.setProps({
+      isSearchPending: false,
+      textHits: new Map([
+        ['Peas.md', excerpt('Soak the peas overnight.')],
+        ['catalog.pdf', excerpt('Plant peas in early spring.')],
+      ]),
+    })
+    expect(getTitles(view)).toEqual(['catalog.pdf', 'Peas'])
+    expect(view.get('[data-path="catalog.pdf"]').element).toBe(row)
+    expect(view.get('[data-path="Peas.md"] .list-row__meta').text()).toBe(
+      'Soak the peas overnight.',
+    )
   })
 
   it('says so when a query finds nothing and no note is offered', () => {

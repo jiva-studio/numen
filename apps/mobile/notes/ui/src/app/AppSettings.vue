@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@numen/ui'
-import type { IdentityApi } from '@/entities/identity'
-import type { SyncApi } from '@/entities/synced-vault'
-import { DictationLanguageSetting, type useDictationLanguage } from '@/features/dictation'
+import { DictationLanguageSetting } from '@/features/dictation'
+import { SearchSettings } from '@/features/search-settings'
 import { SyncPage } from '@/pages/sync'
-import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import type { AppSettingsProps } from './AppSettings.types'
 import { WORDS } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{
-  identity: IdentityApi
-  sync: SyncApi
-  words: RecoveryWordsApi
-  language: ReturnType<typeof useDictationLanguage>
-  isDictationOpen: boolean
-}>()
+defineProps<AppSettingsProps>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ 'open-dictation': [] }>()
@@ -23,6 +16,7 @@ const emit = defineEmits<{ 'open-dictation': [] }>()
 <template>
   <SyncPage v-show="!isDictationOpen" :identity="identity" :sync="sync" :words="words">
     <template #preferences>
+      <SearchSettings v-if="!isDictationOpen" :api="search" :timer="timer" />
       <Button
         class="app-settings__action"
         variant="outline"

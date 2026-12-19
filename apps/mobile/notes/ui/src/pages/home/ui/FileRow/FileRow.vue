@@ -7,13 +7,17 @@
 import { computed } from 'vue'
 import { CloudOff } from '@lucide/vue'
 import { ListRow } from '@numen/mobile-ui'
-import type { VaultFile } from '@/entities/file'
+import type { SearchExcerpt, VaultFile } from '@/entities/file'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<{ file: VaultFile; meta: string; isFresh?: boolean }>(), {
-  isFresh: false,
-})
+const props = defineProps<{
+  file: VaultFile
+  meta: string
+  isFresh?: boolean
+  isSearchResult?: boolean
+  excerpt?: SearchExcerpt | undefined
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [path: string]; drop: [path: string] }>()
@@ -37,6 +41,8 @@ function onDrop(): void {
       class="file-row__open"
       :title="file.title"
       :meta="meta"
+      :is-search-result="isSearchResult"
+      :excerpt="excerpt"
       :kind="file.kind"
       :is-absent="file.isAbsent"
       :absent-label="WORDS.absent"
