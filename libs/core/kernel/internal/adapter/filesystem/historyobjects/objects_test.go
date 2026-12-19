@@ -40,7 +40,7 @@ func countObjects(t *testing.T, dir string) int {
 	return count
 }
 
-func TestContentIsKeptGzippedUnderItsHash(t *testing.T) {
+func TestContentIsStoredGzippedByItsHash(t *testing.T) {
 	dir := t.TempDir()
 	objects := historyobjects.New(dir)
 
@@ -67,7 +67,7 @@ func TestContentIsKeptGzippedUnderItsHash(t *testing.T) {
 	}
 }
 
-func TestKeptContentReadsBack(t *testing.T) {
+func TestStoredContentReadsBack(t *testing.T) {
 	objects := historyobjects.New(t.TempDir())
 	hash, err := objects.PutContent(t.Context(), []byte(heat))
 	if err != nil {
@@ -81,7 +81,7 @@ func TestKeptContentReadsBack(t *testing.T) {
 	}
 }
 
-func TestEqualContentIsKeptOnce(t *testing.T) {
+func TestEqualContentIsStoredOnce(t *testing.T) {
 	dir := t.TempDir()
 	objects := historyobjects.New(dir)
 
@@ -99,7 +99,7 @@ func TestEqualContentIsKeptOnce(t *testing.T) {
 	}
 }
 
-func TestMissingContentReadsAsNotKept(t *testing.T) {
+func TestMissingContentReadsAsNotStored(t *testing.T) {
 	objects := historyobjects.New(t.TempDir())
 
 	_, err := objects.ReadContent(t.Context(), domain.HashContent([]byte(heat)))
@@ -109,7 +109,7 @@ func TestMissingContentReadsAsNotKept(t *testing.T) {
 	}
 }
 
-func TestTornContentReadsAsNotKept(t *testing.T) {
+func TestTornContentReadsAsNotStored(t *testing.T) {
 	dir := t.TempDir()
 	objects := historyobjects.New(dir)
 	hash, err := objects.PutContent(t.Context(), []byte(heat))
@@ -132,7 +132,7 @@ func TestTornContentReadsAsNotKept(t *testing.T) {
 	}
 }
 
-func TestContentThatDoesNotMatchItsHashReadsAsNotKept(t *testing.T) {
+func TestContentThatDoesNotMatchItsHashReadsAsNotStored(t *testing.T) {
 	dir := t.TempDir()
 	objects := historyobjects.New(dir)
 	hash, err := objects.PutContent(t.Context(), []byte(heat))

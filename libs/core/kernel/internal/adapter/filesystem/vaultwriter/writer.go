@@ -121,9 +121,8 @@ type moveEnds struct {
 	leaves, arrives, from, to string
 }
 
-// moveRecorded renames the file or the folder and records the move.
 func (r recording) moveRecorded(ctx context.Context, root *os.Root, ends moveEnds, hasBaseline bool) error {
-	found, recorded := r.readBefore(ctx, root, ends.leaves, ends.from, ends.to)
+	found, recorded := r.readPrior(ctx, root, ends.leaves, ends.from, ends.to)
 	if err := renameToTarget(ctx, root, ends.leaves, ends.arrives, ends.to, hasBaseline); err != nil {
 		return err
 	}
@@ -227,7 +226,7 @@ func (w *VaultWriter) Remove(ctx context.Context, path string) (err error) {
 	defer closeAndJoin(&err, root)
 	w.lock.write.Lock()
 	defer w.lock.write.Unlock()
-	found, recorded := w.record.readBefore(ctx, root, name, path)
+	found, recorded := w.record.readPrior(ctx, root, name, path)
 	if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

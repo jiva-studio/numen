@@ -30,8 +30,6 @@ type author struct {
 	run    string
 }
 
-// sendWrite sends one write with the run header to a handler behind the caller interceptor of auth, and
-// returns the caller and the run the handler found in its context.
 func sendWrite(t *testing.T, auth Authority, run string) author {
 	t.Helper()
 	var found author

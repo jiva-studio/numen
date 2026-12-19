@@ -69,10 +69,8 @@ type Config struct {
 	SafeMode           bool
 	Absent             bool
 	Scales             Scales
-	// HistorySize is the bytes the contents of the history of the vaults take at most; zero is the size for a
-	// computer.
-	HistorySize int64
-	machine     Machine
+	HistorySize        int64
+	machine            Machine
 }
 
 // Resources holds the services shared by the parts of one installation.
@@ -225,14 +223,12 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	return settings, plan, base
 }
 
-// recordHistory makes the writers of plan and v record every write into the history kept in db.
 func recordHistory(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index) (vaultwiring.IndexPlan, vaultwiring.Parts) {
 	v = vaultwiring.RecordHistory(v, db)
 	plan.Writers = v.Writers
 	return plan, v
 }
 
-// newHistoryTrims returns the trims of the contents of the history kept in db while a window is open.
 func newHistoryTrims(c Config, res *Resources, v vaultwiring.Parts, db *vaultwiring.Index) *windowhistory.Trims {
 	limit := c.HistorySize
 	if limit == 0 {

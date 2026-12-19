@@ -13,7 +13,6 @@ import (
 // DesktopHistorySize is the bytes the contents of the history take at most on a computer.
 const DesktopHistorySize = 500 << 20
 
-// openHistoryContents is the folder of the contents of the history, beside the index.
 func openHistoryContents(indexPath string) *historyobjects.Objects {
 	return historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"))
 }

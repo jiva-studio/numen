@@ -61,7 +61,6 @@ func openUndoFixture(t *testing.T, notes map[string]string) undoFixture {
 	}
 }
 
-// asAgent is the context of a host call the agent tools plugin makes for a tool call of the run.
 func asAgent(ctx context.Context, run string) context.Context {
 	return vaultdomain.WithRun(vaultdomain.WithCaller(ctx, agentsPlugin), run)
 }
@@ -88,7 +87,6 @@ func (f undoFixture) create(ctx context.Context, t *testing.T, path, content str
 	}
 }
 
-// writeOutside changes a file the way another program does: past the core.
 func (f undoFixture) writeOutside(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(f.vault.Path, filepath.FromSlash(path)), []byte(content), 0o644); err != nil {
@@ -110,7 +108,6 @@ func (f undoFixture) exists(path string) bool {
 	return err == nil
 }
 
-// findInTrash returns the path, relative to the vault, of a file in the vault's trash that holds content.
 func (f undoFixture) findInTrash(t *testing.T, content string) (string, bool) {
 	t.Helper()
 	var found string
@@ -176,8 +173,6 @@ func (f undoFixture) remove() note.Remove {
 	return note.NewRemove(f.writers, f.db.Notes().Queries(), f.db.Chunks().Sources(), f.db.Chunks().Sources(), f.index, nil)
 }
 
-// undoRun is the use case with the move and the removal the window uses, so a note moved back has its links
-// repaired and a note the run created goes to the vault's trash.
 func (f undoFixture) undoRun() *note.UndoRun {
 	remove := f.remove()
 	return note.NewUndoRun(note.UndoRunDeps{

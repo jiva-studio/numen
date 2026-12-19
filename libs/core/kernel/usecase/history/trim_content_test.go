@@ -58,7 +58,7 @@ func TestRowsStayWhenTheirContentIsDropped(t *testing.T) {
 	}
 }
 
-func TestContentUnderTheLimitIsKept(t *testing.T) {
+func TestContentInsideTheLimitIsStored(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1)})
 	f.write(t.Context(), t, "Alpha.md", getProse(11))
 
@@ -71,7 +71,7 @@ func TestContentUnderTheLimitIsKept(t *testing.T) {
 	}
 }
 
-func TestUnreferencedContentYoungerThanAnHourIsKept(t *testing.T) {
+func TestUnreferencedContentYoungerThanAnHourIsStored(t *testing.T) {
 	f := openHistoryFixture(t, nil)
 	hash, err := f.objects.PutContent(t.Context(), []byte(getProse(5)))
 	if err != nil {
@@ -101,7 +101,7 @@ func TestUnreferencedContentOlderThanAnHourIsRemoved(t *testing.T) {
 	}
 }
 
-func TestReferencedContentOlderThanAnHourIsKept(t *testing.T) {
+func TestReferencedContentOlderThanAnHourIsStored(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1)})
 	f.write(t.Context(), t, "Alpha.md", getProse(11))
 	f.clock.Set(testsupport.GetMachine().Now().Add(2 * time.Hour))

@@ -177,7 +177,7 @@ func TestTheWritesOfAnUndoAreRecordedAsThePersons(t *testing.T) {
 	}
 }
 
-func TestUndoOfARunLeavesTheWritesOfAnotherRun(t *testing.T) {
+func TestUndoOfARunSkipsTheWritesOfAnotherRun(t *testing.T) {
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.write(asAgent(t.Context(), otherRun), t, "Cold.md", coldAfter)

@@ -41,15 +41,13 @@ func (o *Objects) PutContent(ctx context.Context, content []byte) (string, error
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", fmt.Errorf("keep content %s: %w", hash, err)
 	}
-	if err := writeCompressed(path, content); err != nil {
+	if err := writeGzip(path, content); err != nil {
 		return "", fmt.Errorf("keep content %s: %w", hash, err)
 	}
 	return hash, nil
 }
 
-// writeCompressed writes the content to a temporary file beside path and renames it there, so a reader finds the
-// whole file or none. A crash can leave a torn file; ReadContent reads it as not kept.
-func writeCompressed(path string, content []byte) (err error) {
+func writeGzip(path string, content []byte) (err error) {
 	temp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
 	if err != nil {
 		return err

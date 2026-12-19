@@ -80,7 +80,6 @@ func (r *Repository) list(ctx context.Context, query string, args ...any) (entri
 	return entries, rows.Err()
 }
 
-// addEntry inserts the entry, or replaces the after of the last entry of its file where history.CanMerge admits it.
 func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		id, last, err := scan(tx.QueryRowContext(ctx, lastOfFileSQL, string(vaultID), entry.Path))

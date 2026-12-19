@@ -38,14 +38,12 @@ type noteWriteOut struct {
 	Path string `json:"path"`
 }
 
-// newToolClient serves one write tool that writes a note through the host clients, and returns the
-// client an agent calls the tool with.
 func newToolClient(t *testing.T, hosts *host.Host) numenv1connect.PluginToolServiceClient {
 	t.Helper()
 	registry := tools.New()
 	err := tools.Add(registry, tools.Spec{Name: "note_write", Effect: tools.ReadWrite}, func(ctx context.Context, in noteWriteIn) (noteWriteOut, error) {
 		_, err := hosts.Files.Write(ctx, in.Path, []byte("# Heat\nMeasured at noon.\n"), domain.FileStat{})
-		return noteWriteOut{Path: in.Path}, err
+		return noteWriteOut(in), err
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -26,7 +26,7 @@ type Recorder struct {
 	clock    Clock
 }
 
-// NewRecorder returns the recorder into the history and the contents.
+// NewRecorder returns a recorder whose entries carry the time of clock.
 func NewRecorder(repo *Repository, contents Contents, clock Clock) *Recorder {
 	return &Recorder{repo: repo, contents: contents, clock: clock}
 }

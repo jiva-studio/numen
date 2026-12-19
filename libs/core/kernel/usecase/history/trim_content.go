@@ -19,7 +19,7 @@ type ContentReferences interface {
 	ListReferencedHashes(ctx context.Context) ([]string, error)
 }
 
-// ContentStore holds the contents of the history.
+// ContentStore is the folder the trim removes contents from, with the size and time of each.
 type ContentStore interface {
 	ListContents(ctx context.Context) ([]historydomain.StoredContent, error)
 	RemoveContent(ctx context.Context, hash string) error
@@ -50,7 +50,7 @@ func (u *TrimContent) Execute(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("trim the history: %w", err)
 	}
-	left, err := u.removeUnreferenced(ctx, stored, referenced)
+	left, err := u.removeOrphans(ctx, stored, referenced)
 	if err != nil {
 		return err
 	}
@@ -77,8 +77,7 @@ type keptContents struct {
 	total int64
 }
 
-// removeUnreferenced removes the old contents no entry references and returns the contents left.
-func (u *TrimContent) removeUnreferenced(ctx context.Context, stored []historydomain.StoredContent, referenced []string) (keptContents, error) {
+func (u *TrimContent) removeOrphans(ctx context.Context, stored []historydomain.StoredContent, referenced []string) (keptContents, error) {
 	isReferenced := make(map[string]bool, len(referenced))
 	for _, hash := range referenced {
 		isReferenced[hash] = true

@@ -12,8 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 )
 
-// isHistoryEmpty reports whether no content file is left. A trim may remove files while it walks them, so a walk
-// that fails counts as not empty yet.
 func (f historyFixture) isHistoryEmpty() bool {
 	empty := true
 	err := filepath.WalkDir(f.historyDir, func(_ string, d fs.DirEntry, err error) error {

@@ -43,7 +43,7 @@ func TestAWriteOfSyncIsNotRecorded(t *testing.T) {
 	}
 }
 
-func TestAWriteUnderTheServiceFolderIsNotRecorded(t *testing.T) {
+func TestAWriteInsideTheServiceFolderIsNotRecorded(t *testing.T) {
 	for _, path := range []string{".numen/workspace.json", ".numen/plugins/md.numen.agents.tools.vault/state.json"} {
 		if history.IsRecorded("", path) {
 			t.Errorf("a write of %s is recorded", path)
@@ -99,7 +99,7 @@ func TestAMoveDoesNotMergeIntoASave(t *testing.T) {
 	}
 }
 
-func TestTheContentOfANoteUpToOneMegabyteIsKept(t *testing.T) {
+func TestTheContentOfANoteUpToOneMegabyteIsStored(t *testing.T) {
 	for _, size := range []int64{0, 3000, 1 << 20} {
 		if !history.IsContentKept("Heat.md", size) {
 			t.Errorf("the content of a note of %d bytes is not kept", size)
@@ -107,13 +107,13 @@ func TestTheContentOfANoteUpToOneMegabyteIsKept(t *testing.T) {
 	}
 }
 
-func TestTheContentOfANotePastOneMegabyteIsNotKept(t *testing.T) {
+func TestTheContentOfANotePastOneMegabyteIsNotStored(t *testing.T) {
 	if history.IsContentKept("Heat.md", 1<<20+1) {
 		t.Error("the content of a note past 1 MB is kept")
 	}
 }
 
-func TestTheContentOfAFileThatIsNotTextIsNotKept(t *testing.T) {
+func TestTheContentOfAFileThatIsNotTextIsNotStored(t *testing.T) {
 	for _, path := range []string{"Lectures/Heat.pdf", "Images/Kettle.png", "Recordings/Lecture.m4a"} {
 		if history.IsContentKept(path, 3000) {
 			t.Errorf("the content of %s is kept", path)

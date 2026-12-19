@@ -128,7 +128,6 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	w.Installation.Mount(editor.NewRoute(path, served))
 }
 
-// mountHistory serves the undo of an agent run, which moves and removes as the file tree of the window does.
 func mountHistory(w *Routes, ports registry.Ports, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, placing *vaultwiring.NotePlacementUseCases) {
 	moveFile := note.NewMoveFile(placing.Move, db.Chunks().Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
 	removeFile := note.NewRemoveFile(&placing.Remove)

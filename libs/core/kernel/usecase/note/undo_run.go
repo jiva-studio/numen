@@ -102,7 +102,7 @@ func (u *UndoRun) undoEntry(ctx context.Context, v domain.Vault, reader vaultpor
 	}
 	switch {
 	case entry.Kind == historydomain.KindWrite:
-		err = u.writeBefore(ctx, v, entry)
+		err = u.restoreContent(ctx, v, entry)
 	case entry.Kind == historydomain.KindCreate:
 		_, _, err = u.remove.Execute(ctx, v, entry.Path)
 	case entry.PathBefore != "" && entry.PathBefore != entry.Path:
@@ -116,7 +116,7 @@ func (u *UndoRun) undoEntry(ctx context.Context, v domain.Vault, reader vaultpor
 	return err == nil, err
 }
 
-func (u *UndoRun) writeBefore(ctx context.Context, v domain.Vault, entry historydomain.Entry) error {
+func (u *UndoRun) restoreContent(ctx context.Context, v domain.Vault, entry historydomain.Entry) error {
 	if entry.HashBefore == "" {
 		return historydomain.ErrContentNotKept
 	}
@@ -132,8 +132,6 @@ func (u *UndoRun) writeBefore(ctx context.Context, v domain.Vault, entry history
 	return err
 }
 
-// isAsTheRunLeft reports whether the file at the path of the entry is the one the run left there: a file with the
-// hash after the write, or any file where the entry has no hash.
 func isAsTheRunLeft(ctx context.Context, reader vaultport.VaultReader, entry historydomain.Entry) (bool, error) {
 	file, err := reader.Open(ctx, entry.Path)
 	if errors.Is(err, edit.ErrNotExist) || errors.Is(err, edit.ErrNotANote) {
@@ -150,13 +148,11 @@ func isAsTheRunLeft(ctx context.Context, reader vaultport.VaultReader, entry his
 	return entry.HashAfter == "" || hash == entry.HashAfter, nil
 }
 
-// isConflict reports whether the step found the vault changed since the run, so the file is left as it is.
 func isConflict(err error) bool {
 	return errors.Is(err, edit.ErrStale) || errors.Is(err, vaultdomain.ErrAlreadyExists) ||
 		errors.Is(err, edit.ErrNotExist) || errors.Is(err, historydomain.ErrContentNotKept)
 }
 
-// getEntryName is the path a person knows the file of the entry by: where it was before a move or a removal.
 func getEntryName(entry historydomain.Entry) string {
 	if entry.PathBefore != "" {
 		return entry.PathBefore

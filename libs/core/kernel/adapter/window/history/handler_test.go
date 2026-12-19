@@ -32,8 +32,6 @@ type vaultList []domain.Vault
 
 func (l vaultList) List() ([]domain.Vault, error) { return l, nil }
 
-// openGarden serves the undo over a vault whose writes are recorded in a real index, and returns the writers that
-// write into it.
 func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault, vaultwriter.VaultWriters) {
 	t.Helper()
 	v := vaulttest.NewVault(t, map[string]string{"Beds/Tomatoes.md": "Water every morning.\n"})

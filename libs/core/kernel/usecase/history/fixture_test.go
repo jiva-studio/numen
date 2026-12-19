@@ -82,7 +82,6 @@ func (f historyFixture) isContentKept(t *testing.T, hash string) bool {
 	return true
 }
 
-// getHistorySize is the bytes the content files take on disk.
 func (f historyFixture) getHistorySize(t *testing.T) int64 {
 	t.Helper()
 	var size int64
@@ -106,7 +105,6 @@ func (f historyFixture) getHistorySize(t *testing.T) int64 {
 	return size
 }
 
-// getProse is text of about three kilobytes that gzip cannot shrink much, different for every seed.
 func getProse(seed uint64) string {
 	words := []string{"heat", "cold", "flow", "body", "warm", "noon", "steam", "frost", "river", "stone", "field", "light"}
 	random := rand.New(rand.NewPCG(seed, seed+1))

@@ -53,7 +53,6 @@ func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 	}
 }
 
-// asAgent is the context of a host call the agent tools plugin makes for a tool call of the run.
 func asAgent(ctx context.Context, run string) context.Context {
 	return vaultdomain.WithRun(vaultdomain.WithCaller(ctx, agentsPlugin), run)
 }
@@ -91,7 +90,6 @@ func (f historyFixture) move(ctx context.Context, t *testing.T, from, to string)
 	}
 }
 
-// writeOutside changes a file the way another program does: past the core.
 func (f historyFixture) writeOutside(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(f.vault.Path, filepath.FromSlash(path)), []byte(content), 0o644); err != nil {

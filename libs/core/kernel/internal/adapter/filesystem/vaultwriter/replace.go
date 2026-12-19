@@ -53,7 +53,7 @@ func (r replacement) write(ctx context.Context, path string, content []byte, sta
 		return vault.WriteResult{}, err
 	}
 
-	found, recorded := w.record.readBefore(ctx, root, name, path)
+	found, recorded := w.record.readPrior(ctx, root, name, path)
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return vault.WriteResult{}, err
 	}

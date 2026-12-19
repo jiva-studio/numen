@@ -41,8 +41,6 @@ func (r recording) isRecorded(ctx context.Context, paths ...string) bool {
 	return false
 }
 
-// record hands the change to the history. A change the history cannot record does not fail the write; it goes to
-// report.
 func (r recording) record(ctx context.Context, change history.Change) {
 	change.Vault = r.vault
 	err := r.history.Record(ctx, change)
@@ -51,7 +49,6 @@ func (r recording) record(ctx context.Context, change history.Change) {
 	}
 }
 
-// recordWrite records a write of content with the hash to path over the file the write found there.
 func (r recording) recordWrite(ctx context.Context, path string, found before, content []byte, hash string) {
 	if found.existed && found.version.Hash == hash {
 		return
@@ -67,7 +64,6 @@ func (r recording) recordWrite(ctx context.Context, path string, found before, c
 	r.record(ctx, history.Change{Kind: kind, Path: filepath.ToSlash(path), Before: found.version, After: after})
 }
 
-// recordMove records the move of the file or the folder from to to. A move into the trash is a removal.
 func (r recording) recordMove(ctx context.Context, from, to string, moved history.Version) {
 	kind := history.KindMove
 	if isInTrash(to) && !isInTrash(from) {
@@ -79,8 +75,6 @@ func (r recording) recordMove(ctx context.Context, from, to string, moved histor
 	})
 }
 
-// recordRemoval records the deletion of the file at path, which held removed. A file taken off the disk keeps no
-// content in the history.
 func (r recording) recordRemoval(ctx context.Context, path string, removed history.Version) {
 	removed.Content, removed.HasContent = nil, false
 	slashed := filepath.ToSlash(path)
@@ -92,8 +86,6 @@ func isInTrash(path string) bool {
 	return strings.EqualFold(first, TrashDir)
 }
 
-// readVersion reads the file at name as a version: its hash and its content where the history keeps them, and
-// whether a file is there. A folder is not a file; a file too large to keep is a version without a hash.
 func readVersion(root *os.Root, name, path string) (history.Version, bool, error) {
 	info, err := root.Stat(name)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -121,9 +113,7 @@ type before struct {
 	existed bool
 }
 
-// readBefore reads the file at name before a write to path, and returns false where the write is not recorded. A
-// file that cannot be read leaves the write unrecorded and goes to report.
-func (r recording) readBefore(ctx context.Context, root *os.Root, name string, paths ...string) (before, bool) {
+func (r recording) readPrior(ctx context.Context, root *os.Root, name string, paths ...string) (before, bool) {
 	if !r.isRecorded(ctx, paths...) {
 		return before{}, false
 	}
@@ -137,8 +127,6 @@ func (r recording) readBefore(ctx context.Context, root *os.Root, name string, p
 	return before{version: version, existed: existed}, true
 }
 
-// recordStreamed records a write that streamed its content into the file at name, reading the file back where the
-// history keeps its content.
 func (r recording) recordStreamed(ctx context.Context, root *os.Root, name, path string, found before) {
 	after, _, err := readVersion(root, name, path)
 	if err != nil {
@@ -157,9 +145,8 @@ func (r recording) recordStreamed(ctx context.Context, root *os.Root, name, path
 	r.record(ctx, history.Change{Kind: kind, Path: filepath.ToSlash(path), Before: found.version, After: after})
 }
 
-// renameRecorded runs the rename of a streamed write under the write lock and records the write.
 func (r recording) renameRecorded(ctx context.Context, root *os.Root, name, path string, rename func() error) error {
-	found, recorded := r.readBefore(ctx, root, name, path)
+	found, recorded := r.readPrior(ctx, root, name, path)
 	if err := rename(); err != nil {
 		return err
 	}
