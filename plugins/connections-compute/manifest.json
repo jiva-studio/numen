@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Connects Numen to the Numen Compute server for embeddings, chat and transcription, signed in with the identity of this device",
+  "capabilities": ["tools"],
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [
     {
@@ -101,6 +102,13 @@
       "title": "Transcribe automatically",
       "description": "Transcribe every recording that has no transcript",
       "details": "Transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice.",
+      "default": false
+    },
+    {
+      "key": "offerTranscriptionToAgent",
+      "type": "boolean",
+      "title": "Offer transcription to the agent",
+      "description": "Let the agent transcribe recordings with Numen Compute",
       "default": false
     }
   ],

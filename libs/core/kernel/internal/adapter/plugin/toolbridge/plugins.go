@@ -29,7 +29,7 @@ type tool struct {
 }
 
 // plugins calls the PluginToolService of every plugin that declares the tools
-// capability. A version of a plugin is asked for its tools once; its answer is kept in listings.
+// capability. A plugin is asked for its tools once per configuration; its answer is kept in listings.
 type plugins struct {
 	activator bridge.Activator
 	host      Host
@@ -61,14 +61,19 @@ func (p plugins) listTools(ctx context.Context, except string) []tool {
 }
 
 func (p plugins) getPluginTools(ctx context.Context, info plugin.Info) (*v1.ListToolsResponse, error) {
-	if kept, isKept := p.listings.get(info.ID, info.Version); isKept {
+	key, hasKey := p.listings.getKey(info.ID)
+	if kept, isKept := p.listings.get(info.ID, key); hasKey && isKept {
 		return kept, nil
 	}
 	listed, err := p.listPluginTools(ctx, info.ID)
 	if err != nil {
 		return nil, err
 	}
-	p.listings.put(info.ID, info.Version, listed)
+	// A configuration that changed while the plugin answered may have reached it after it listed; that
+	// listing is not kept, so the next listing asks again.
+	if after, hasAfter := p.listings.getKey(info.ID); hasKey && hasAfter && after == key {
+		p.listings.put(info.ID, key, listed)
+	}
 	return listed, nil
 }
 

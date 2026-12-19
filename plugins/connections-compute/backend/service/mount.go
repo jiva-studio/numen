@@ -1,6 +1,6 @@
 // Package service is the backend of Numen Compute: the composition root, the provider of its connection type, its
-// handler of the shared command app:file.createText, and the transcription of the recordings the file change feed
-// names on each onFilesChanged event.
+// handler of the shared command app:file.createText, its agent tool transcript_create, and the transcription of the
+// recordings the file change feed names on each onFilesChanged event.
 package service
 
 import (
@@ -58,9 +58,9 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 	return a.auto.HandleEvent(ctx, event)
 }
 
-// Mount serves the provider of the connection type and the handler of app:file.createText on s. The plugin signs in
-// with the identity the host keeps, at the sign-in server of the settings, and calls the Compute server of the
-// settings. The transcriptions end with s.
+// Mount serves the provider of the connection type, the handler of app:file.createText and the agent tools on s. The
+// plugin signs in with the identity the host keeps, at the sign-in server of the settings, and calls the Compute
+// server of the settings. The transcriptions end with s.
 func (a *App) Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
@@ -85,8 +85,13 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
+	agentTools, err := newTools(transcriber, settings)
+	if err != nil {
+		return err
+	}
 	connection.Mount(s, built.provider.roles())
 	command.Mount(s, commands)
+	agentTools.Mount(s)
 	s.AddCloser(func() error {
 		auto.Close()
 		transcriber.Close()
