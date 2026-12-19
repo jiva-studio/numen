@@ -16,9 +16,9 @@ const props = withDefaults(
   defineProps<{
     screens: readonly SwitchScreen[]
     isSwipeable?: boolean
-    motion?: 'staged' | 'standard' | 'simple'
+    motion?: 'standard' | 'simple'
   }>(),
-  { isSwipeable: true, motion: 'staged' },
+  { isSwipeable: true, motion: 'standard' },
 )
 
 const current = defineModel<string>({ default: '' })
@@ -109,9 +109,9 @@ function getIndex(id: string): number {
 
 .screen-switch__screen {
   --screen-radius: var(--numen-radius-screen);
-  --screen-scale: 0.88;
+  --screen-scale: var(--numen-screen-transition-scale, 0.88);
   --screen-distance: 104%;
-  --screen-duration: var(--numen-motion-screen);
+  --screen-duration: var(--numen-screen-transition-duration, var(--numen-motion-screen));
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -124,13 +124,9 @@ function getIndex(id: string): number {
   animation-fill-mode: both;
 }
 
-.screen-switch--standard > .screen-switch__screen,
 .screen-switch--simple > .screen-switch__screen {
   --screen-duration: var(--numen-motion-marker);
   animation-timing-function: var(--numen-easing-screen);
-}
-
-.screen-switch--simple > .screen-switch__screen {
   --screen-radius: 0;
   --screen-scale: 1;
   --screen-distance: 100%;
@@ -181,42 +177,12 @@ function getIndex(id: string): number {
   animation-name: screen-out;
 }
 
-.screen-switch--standard > :is(.screen-switch--in-left, .screen-switch--in-right) {
-  animation-name: screen-arrive;
-}
-
-.screen-switch--standard > :is(.screen-switch--out-left, .screen-switch--out-right) {
-  animation-name: screen-leave;
-}
-
 .screen-switch--simple > :is(.screen-switch--in-left, .screen-switch--in-right) {
   animation-name: screen-slide-in;
 }
 
 .screen-switch--simple > :is(.screen-switch--out-left, .screen-switch--out-right) {
   animation-name: screen-slide-out;
-}
-
-@keyframes screen-arrive {
-  from {
-    border-radius: var(--screen-radius);
-    transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
-  }
-  to {
-    border-radius: 0;
-    transform: translateX(0) scale(1);
-  }
-}
-
-@keyframes screen-leave {
-  from {
-    border-radius: 0;
-    transform: translateX(0) scale(1);
-  }
-  to {
-    border-radius: var(--screen-radius);
-    transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
-  }
 }
 
 @keyframes screen-slide-in {
@@ -245,13 +211,13 @@ function getIndex(id: string): number {
   }
   22% {
     border-radius: var(--numen-radius-screen);
-    transform: scale(0.88);
+    transform: scale(var(--screen-scale));
     animation-timing-function: var(--numen-easing-screen);
   }
   78%,
   100% {
     border-radius: var(--numen-radius-screen);
-    transform: translateX(var(--screen-offset)) scale(0.88);
+    transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
   }
 }
 
@@ -259,12 +225,12 @@ function getIndex(id: string): number {
   0%,
   22% {
     border-radius: var(--numen-radius-screen);
-    transform: translateX(var(--screen-offset)) scale(0.88);
+    transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
     animation-timing-function: var(--numen-easing-screen);
   }
   78% {
     border-radius: var(--numen-radius-screen);
-    transform: scale(0.88);
+    transform: scale(var(--screen-scale));
     animation-timing-function: var(--numen-easing-screen);
   }
   100% {
