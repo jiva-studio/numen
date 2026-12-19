@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -104,7 +105,7 @@ func (l *ownedLog) rules(t *testing.T, authors share.Authors) share.Rules {
 		authors = own
 	}
 	open := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
-		return l.owner.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
+		return l.owner.keys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
 	}
 	return share.Rules{
 		ShareRootID: getLogShareID(), Reader: nil, Authors: authors, Open: open, Codec: syncformat.New(), Format: cloud.ShareFormat{},

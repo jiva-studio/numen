@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -287,7 +288,7 @@ func TestShares_GetSharePage(t *testing.T) {
 		t.Errorf("change[1] = %+v", change)
 	}
 
-	client.changesErr = syncprotocol.RateLimitedError{RetryAfter: 12 * time.Second}
+	client.changesErr = accountprotocol.RateLimitedError{RetryAfter: 12 * time.Second}
 	_, err = shares.GetSharePage(t.Context(), shareID, 9, 50)
 	if limited, ok := errors.AsType[share.RateLimitedError](err); !ok || limited.RetryAfter != 12*time.Second {
 		t.Errorf("GetSharePage(RateLimitedError) = %v, want RateLimitedError{12s}", err)
@@ -371,7 +372,7 @@ func TestClassifyShareError(t *testing.T) {
 		t.Errorf("classifyShareError(ShareEndedError) = %v", gotEnded)
 	}
 
-	wrappedRate := fmt.Errorf("rpc: %w", syncprotocol.RateLimitedError{RetryAfter: 30 * time.Second})
+	wrappedRate := fmt.Errorf("rpc: %w", accountprotocol.RateLimitedError{RetryAfter: 30 * time.Second})
 	gotRate := classifyShareError(wrappedRate)
 	if limited, ok := errors.AsType[share.RateLimitedError](gotRate); !ok || limited.RetryAfter != 30*time.Second || !errors.Is(gotRate, wrappedRate) {
 		t.Errorf("classifyShareError(RateLimitedError) = %v", gotRate)
@@ -423,7 +424,7 @@ func TestShareFormat_AndRevisionFormatShareMethods(t *testing.T) {
 	if len(msg) == 0 || !bytes.Equal(msg, syncprotocol.GetShareLogEntryMessage(convertWireLogEntry(createEntry))) {
 		t.Errorf("GetEntryMessage mismatch")
 	}
-	sig := device.SignForPlugin(syncprotocol.SignInPluginID, msg)
+	sig := device.SignForPlugin(accountprotocol.SignInPluginID, msg)
 	createEntry.Signature = sig[:]
 	if !format.VerifySignature(device.Public().Sign, createEntry.Signature, msg) {
 		t.Error("VerifySignature(valid) = false, want true")

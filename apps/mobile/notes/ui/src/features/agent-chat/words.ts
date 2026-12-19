@@ -15,4 +15,7 @@ export const WORDS = {
   limitReached: 'The limit of Numen Compute is reached',
   notSignedIn: 'Numen Compute is not signed in',
   notStarted: 'Numen Compute did not start',
+  undo: 'Undo',
+  undone: 'Undone',
+  kept: 'Changed since, kept',
 } as const

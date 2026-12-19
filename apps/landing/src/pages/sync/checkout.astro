@@ -53,13 +53,13 @@ const product = getProduct('sync')
   </main>
 
   <script>
-    import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
+    import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_ACCOUNT_SERVER_URL } from 'astro:env/client'
     import { initCheckoutPage } from '../../scripts/checkoutPage'
 
     await initCheckoutPage({
       environment: PUBLIC_PADDLE_ENVIRONMENT,
       token: PUBLIC_PADDLE_CLIENT_TOKEN,
-      serverUrl: PUBLIC_SYNC_SERVER_URL,
+      serverUrl: PUBLIC_ACCOUNT_SERVER_URL,
     })
   </script>
 </Page>

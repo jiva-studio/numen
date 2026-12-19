@@ -17,10 +17,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
 )
 
@@ -279,7 +279,7 @@ func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing
 	case <-ctx.Done():
 		t.Fatal("the health items gave no first answer")
 	}
-	const want = "Numen Compute chat limit reached until 1 January 2027"
+	want := "Numen Compute chat limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006, 15:04")
 	for _, item := range items {
 		if item.GetPluginId() == computePlugin && item.GetKey() == "chat-limit" && item.GetText() == want {
 			return

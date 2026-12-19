@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -143,9 +145,10 @@ func newRevokeSetup(t *testing.T) *revokeSetup {
 	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, deviceNames{}, clock, testsupport.GetMachineEntropy(), progress, chains)
 	fake := newCallers()
 	fake.confined = true
-	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink}
+	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink, manifest.PermissionIdentityRevoke}
 	endpoint := &Endpoint{callers: fake.asCallers()}
-	calls := AccountCalls{Chain: devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), deviceNames{}, clock, testsupport.GetMachineEntropy(), links))}
+	chain := devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), deviceNames{}, clock, testsupport.GetMachineEntropy(), links))
+	calls := AccountCalls{Link: chain, Chain: chain}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: calls}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)
@@ -321,5 +324,89 @@ func TestABoundaryWithAHashThatIsNotThirtyTwoBytesIsAnInvalidArgument(t *testing
 
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("error = %v, want invalid argument", err)
+	}
+}
+
+func TestAPendingRevokeNoPluginKeepsLogsForIsReadyAndNamesTheDeviceItRemoves(t *testing.T) {
+	s := newRevokeSetup(t)
+
+	pending := s.getPendingChain(t)
+
+	if !pending.GetIsPending() || !pending.GetIsReady() || pending.GetIsBounded() || pending.GetIsAnswerDue() {
+		t.Errorf("GetChainPublish() = %v, want a ready revoke no plugin bounded", pending)
+	}
+	if !bytes.Equal(pending.GetRevokedDeviceSignKey(), s.phone.Public().Sign) {
+		t.Error("the pending revoke does not name the key of the phone")
+	}
+}
+
+func TestADeclineThatCarriesBoundariesIsAnInvalidArgument(t *testing.T) {
+	s := newRevokeSetup(t)
+	catalog := &v1.LogPosition{Log: []byte{0x01}, Version: 3, Hash: bytes.Repeat([]byte{3}, 32)}
+
+	_, err := s.client.PutRevokeBoundaries(t.Context(), connect.NewRequest(&v1.PutRevokeBoundariesRequest{
+		DeviceSignKey: s.phone.Public().Sign, Boundaries: []*v1.LogPosition{catalog}, IsDeclined: true,
+	}))
+
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("error = %v, want invalid argument", err)
+	}
+}
+
+func TestTheProgressOfARevokeReachesTheCourier(t *testing.T) {
+	s := newRevokeSetup(t)
+
+	answer, err := s.client.PutRevokeProgress(t.Context(), connect.NewRequest(&v1.PutRevokeProgressRequest{
+		DeviceSignKey: s.phone.Public().Sign, Progress: v1.RevokeProgress_REVOKE_PROGRESS_HELD,
+	}))
+
+	if err != nil || answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("PutRevokeProgress() = %v, %v", answer, err)
+	}
+	if got := s.getPendingChain(t).GetRevokeProgress(); got != v1.RevokeProgress_REVOKE_PROGRESS_HELD {
+		t.Errorf("revoke progress = %v, want held", got)
+	}
+}
+
+func TestAnUnknownRevokeProgressIsAnInvalidArgument(t *testing.T) {
+	s := newRevokeSetup(t)
+
+	_, err := s.client.PutRevokeProgress(t.Context(), connect.NewRequest(&v1.PutRevokeProgressRequest{DeviceSignKey: s.phone.Public().Sign}))
+
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("error = %v, want invalid argument", err)
+	}
+}
+
+func TestAFailedRevokeEndsAndALongReasonIsAnInvalidArgument(t *testing.T) {
+	s := newRevokeSetup(t)
+	failed := func(detail string) (*connect.Response[v1.PutRevokeProgressResponse], error) {
+		return s.client.PutRevokeProgress(t.Context(), connect.NewRequest(&v1.PutRevokeProgressRequest{
+			DeviceSignKey: s.phone.Public().Sign, Progress: v1.RevokeProgress_REVOKE_PROGRESS_FAILED, Detail: detail,
+		}))
+	}
+
+	if _, err := failed(strings.Repeat("a", maxRevokeDetail+1)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a reason of %d characters: error = %v, want invalid argument", maxRevokeDetail+1, err)
+	}
+	if _, err := failed("refused"); err != nil {
+		t.Fatal(err)
+	}
+	if s.getPendingChain(t).GetIsPending() {
+		t.Error("the failed revoke is still pending")
+	}
+}
+
+func TestALongerChainOfTheServerIsShownToTheCourierUntilOneIsAdopted(t *testing.T) {
+	s := newRevokeSetup(t)
+	length := checkedint.ClampUint32(s.account.Len() + 1)
+
+	answer, err := s.client.PutChainStale(t.Context(), connect.NewRequest(&v1.PutChainStaleRequest{ChainLength: length}))
+
+	if err != nil || answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("PutChainStale() = %v, %v", answer, err)
+	}
+	if got := s.getPendingChain(t).GetStaleChainLength(); got != length {
+		t.Errorf("stale chain length = %d, want %d", got, length)
 	}
 }

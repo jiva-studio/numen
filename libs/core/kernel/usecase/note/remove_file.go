@@ -21,6 +21,15 @@ func (u RemoveFile) Execute(ctx context.Context, v domain.Vault, path string) (R
 	return u.execute(ctx, v, path, nil)
 }
 
+// ExecuteIfUnchanged puts the file at path in the trash as Execute does, when its hash under the write lock is hash,
+// and returns edit.ErrStale otherwise. An empty hash removes whatever is there, a folder included.
+func (u RemoveFile) ExecuteIfUnchanged(ctx context.Context, v domain.Vault, path, hash string) (RemoveResult, bool, error) {
+	if hash == "" {
+		return u.execute(ctx, v, path, nil)
+	}
+	return u.execute(ctx, v, path, &domain.FileStat{Path: path, Hash: hash})
+}
+
 func (u RemoveFile) execute(ctx context.Context, v domain.Vault, path string, baseline *domain.FileStat) (RemoveResult, bool, error) {
 	removed, err := u.remove.execute(ctx, v, path, baseline)
 	if isIndexOutdated(err) {

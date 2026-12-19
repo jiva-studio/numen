@@ -21,7 +21,7 @@ import (
 const keyStoreDetail = "The key store of this computer is not available."
 
 var (
-	errNoProof  = errors.New("give the recovery words or the sheets as the proof")
+	errNoProof  = errors.New("a proof given holds no words and no sheets")
 	errNoSheets = errors.New("give the sheets")
 )
 
@@ -31,6 +31,7 @@ type UseCases struct {
 	Kit      KitUseCases
 	Link     LinkUseCases
 	Account  AccountUseCases
+	Backup   *identity.WordsBackup
 }
 
 // IdentityUseCases are the use cases that read, create and delete the identity.
@@ -115,7 +116,11 @@ func (h *Handler) StartRestore(
 	ctx context.Context,
 	r *connect.Request[v1.StartRestoreRequest],
 ) (*connect.Response[v1.StartRestoreResponse], error) {
-	if err := h.identity.Identity.StartRestore.Execute(ctx, r.Msg.GetWords(), r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
+	start := h.identity.Identity.StartRestore.Execute
+	if r.Msg.GetReplaceUnsavedIdentity() {
+		start = h.identity.Identity.StartRestore.ExecuteOverUnsaved
+	}
+	if err := start(ctx, r.Msg.GetWords(), r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
 		code, served := getErrorCode(err)
 		if !served {
 			return nil, newInternalError(err)
@@ -147,11 +152,13 @@ func writeIdentity(found identitydomain.Identity) *v1.IdentityInfo {
 		DeviceAddedAt:      found.DeviceAddedAt.UTC().Format(time.RFC3339),
 		IsRevoked:          found.IsRevoked,
 		KeyEpoch:           found.KeyEpoch,
+		IsBackedUp:         found.IsBackedUp,
 	}
 }
 
 // SaveRecoveryKit makes a kit of three sheets for the account of this device once the caller has
-// proved the account, and saves it in the file the person chooses. It keeps nothing and answers no
+// proved the account, with the words or the sheets given or, without a proof, with the words this device keeps,
+// and saves it in the file the person chooses. It keeps nothing and answers no
 // sheet. A machine that shows no save dialog answers Unavailable.
 func (h *Handler) SaveRecoveryKit(
 	ctx context.Context,
@@ -159,7 +166,7 @@ func (h *Handler) SaveRecoveryKit(
 ) (*connect.Response[v1.SaveRecoveryKitResponse], error) {
 	words := r.Msg.GetWords().GetWords()
 	sheets := readSheets(r.Msg.GetSheets().GetSheets())
-	if len(words) == 0 && len(sheets) == 0 {
+	if r.Msg.GetProof() != nil && len(words) == 0 && len(sheets) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errNoProof)
 	}
 	isSaved, err := h.identity.Kit.Save.Execute(ctx, words, sheets)
@@ -185,7 +192,11 @@ func (h *Handler) StartRestoreFromKit(
 	if len(sheets) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errNoSheets)
 	}
-	if err := h.identity.Kit.Restore.Execute(ctx, sheets, r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
+	restore := h.identity.Kit.Restore.Execute
+	if r.Msg.GetReplaceUnsavedIdentity() {
+		restore = h.identity.Kit.Restore.ExecuteOverUnsaved
+	}
+	if err := restore(ctx, sheets, r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
 		code, served := getErrorCode(err)
 		if !served {
 			return nil, newInternalError(err)
@@ -242,6 +253,10 @@ func getRefusals() []refusal {
 		{identitydomain.ErrNoIdentity, v1.ErrorCode_ERROR_CODE_NO_IDENTITY},
 		{identitydomain.ErrInvalidChainMark, v1.ErrorCode_ERROR_CODE_INVALID},
 		{identitydomain.ErrChainOutdated, v1.ErrorCode_ERROR_CODE_CHAIN_OUTDATED},
+		{identitydomain.ErrNoKeptWords, v1.ErrorCode_ERROR_CODE_NOT_FOUND},
+		{identitydomain.ErrWrongWord, v1.ErrorCode_ERROR_CODE_INVALID_WORDS},
+		{identitydomain.ErrRestorePending, v1.ErrorCode_ERROR_CODE_CONFLICT},
+		{identitydomain.ErrUserCheckFailed, v1.ErrorCode_ERROR_CODE_CANCELED},
 	}
 }
 

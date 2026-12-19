@@ -38,9 +38,13 @@ type Fake struct {
 	failure           error
 	isKeyStoreFailing bool
 	signed            int
+	created           int
 	pending           *pendingRestore
 	clock             interface{ Now() time.Time }
 	linkStarted       chan struct{}
+	revokeAnswerers   []string
+	revokeFailures    map[string]string
+	staleLength       uint32
 
 	completeHook func()
 }
@@ -158,6 +162,31 @@ func (f *Fake) SignCount() int {
 	return f.signed
 }
 
+// SignForPlugin signs the message with the key of the device under another plugin id, as the host signs for that plugin,
+// so a test signs in as a plugin it does not run, such as Numen Account. It fails with account.ErrNoIdentity where the
+// host has no identity.
+func (f *Fake) SignForPlugin(pluginID string, message []byte) ([]byte, error) {
+	record, code, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	if code == v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
+		return nil, account.ErrKeyStore
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return nil, account.ErrNoIdentity
+	}
+	signature := record.Device.SignForPlugin(pluginID, message)
+	return signature[:], nil
+}
+
+// CreateCount is the number of identities GetOrCreateIdentity made.
+func (f *Fake) CreateCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.created
+}
+
 // Public is what is public of the identity of the host now. It is the zero value where the host has none.
 func (f *Fake) Public() account.PublicIdentity {
 	f.mu.Lock()
@@ -203,8 +232,55 @@ func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.Get
 	return connect.NewResponse(&v1.GetPublicIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
 		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
-		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked,
+		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
 	}), nil
+}
+
+func (s *service) GetOrCreateIdentity(
+	_ context.Context, _ *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest],
+) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
+	record, code, err := s.fake.readOrCreate()
+	if err != nil {
+		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{Error: code}), nil
+	}
+	public := toPublicIdentity(record)
+	return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{
+		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
+		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
+		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
+	}), nil
+}
+
+// MakeBackup makes the backup of the identity GetOrCreateIdentity created, as the check of three of its words does;
+// an identity the test set up some other way is backed up from the start.
+func (f *Fake) MakeBackup() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.record != nil {
+		f.record.isUnsaved = false
+	}
+}
+func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
+	f.t.Helper()
+	record, code, err := f.read()
+	if err != nil || code != v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
+		return record, code, err
+	}
+	created := newRecord(f.t)
+	created.isUnsaved = true
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.pending != nil && !f.pending.refused {
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_CONFLICT, nil
+	}
+	if f.record == nil {
+		f.record = &created
+		f.created++
+	}
+	return *f.record, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
 func (f *Fake) read() (fakeIdentity, v1.ErrorCode, error) {
@@ -232,6 +308,7 @@ func toPublicIdentity(record fakeIdentity) account.PublicIdentity {
 		KeyEpoch:           record.Chain.GetKeyHistory().Epoch(),
 		ChainLength:        checkedint.ClampUint32(record.Chain.Len()),
 		IsRevoked:          isRevoked(record),
+		IsBackedUp:         !record.isUnsaved,
 	}
 }
 
@@ -277,9 +354,10 @@ func joinChain(t *testing.T, chain identity.Chain, root identity.RecoveryKey, ke
 // fakeIdentity is the identity of the fake: the record, the chain and the keys that make a revoke possible.
 type fakeIdentity struct {
 	identity.Record
-	Chain identity.Chain
-	root  identity.RecoveryKey
-	keys  identity.AccountKeys
+	Chain     identity.Chain
+	root      identity.RecoveryKey
+	keys      identity.AccountKeys
+	isUnsaved bool
 }
 
 func isRevoked(record fakeIdentity) bool {

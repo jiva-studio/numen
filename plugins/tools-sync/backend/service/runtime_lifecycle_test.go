@@ -10,8 +10,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
 )
@@ -23,8 +23,8 @@ func chooseSync(t *testing.T, server *countingServer) (*computer, *Backend) {
 	t.Helper()
 	d := newComputer(t)
 	_, backend := d.start(t, server)
-	logError(t, getError(backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})))
-	expectSignIn(t, server, 0, "after the plans opened")
+	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
+	expectSignIn(t, server, 0, "after the cloud vaults were listed")
 	return d, backend
 }
 
@@ -64,7 +64,7 @@ func TestRuntime_AsksTheServerAgainAfterThePhoneResumes(t *testing.T) {
 	if _, err := backend.Lifecycle.Suspend(t.Context(), api.SuspendRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	signIns := server.countPath(syncv1connect.SignInServiceGetChallengeProcedure)
+	signIns := server.countPath(accountv1connect.SignInServiceGetChallengeProcedure)
 
 	if _, err := backend.Lifecycle.Resume(t.Context(), api.ResumeRequest{}); err != nil {
 		t.Fatal(err)
@@ -91,8 +91,9 @@ func (h *countingHost) serve(t *testing.T) hostcall.Endpoint {
 
 func TestRuntime_KeepsPassingOverTheVaultsWithoutResumeAsTheDesktopRunsIt(t *testing.T) {
 	host := &countingHost{}
-	d := newComputerOf(t, accounttest.NewFake(t, syncprotocol.SignInPluginID), host.serve(t))
-	d.startWith(t, map[string]string{settingswire.SettingServer: newCountingServer(t).URL, settingswire.SettingInterval: "1"})
+	d := newComputerOf(t, accounttest.NewFake(t, accountprotocol.SignInPluginID), host.serve(t))
+	server := newCountingServer(t)
+	d.startWith(t, map[string]string{settingswire.SettingServer: server.URL, settingswire.SettingSignInServer: server.URL, settingswire.SettingInterval: "1"})
 
 	waitUntil(t, "three passes over the vaults", func() bool { return host.lists.Load() >= 3 })
 }

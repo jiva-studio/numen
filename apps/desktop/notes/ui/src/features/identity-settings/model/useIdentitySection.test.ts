@@ -34,6 +34,8 @@ describe('the identity section', () => {
         generateWords: () => new Promise((resolve) => (finish = resolve)),
         restore: vi.fn(),
         saveKit: vi.fn(),
+        getWords: vi.fn(),
+        confirmWords: vi.fn(),
       },
     }
     let section: ReturnType<typeof useIdentitySection> | undefined
@@ -74,6 +76,8 @@ describe('the identity section restoring from words', () => {
           return new Promise(() => undefined)
         },
         saveKit: vi.fn(),
+        getWords: vi.fn(),
+        confirmWords: vi.fn(),
       },
     }
     let section: ReturnType<typeof useIdentitySection> | undefined
@@ -111,6 +115,8 @@ describe('the identity section restoring from words', () => {
             given?.addEventListener('abort', () => reject(given.reason), { once: true })
           }),
         saveKit: vi.fn(),
+        getWords: vi.fn(),
+        confirmWords: vi.fn(),
       },
     }
     let section: ReturnType<typeof useIdentitySection> | undefined

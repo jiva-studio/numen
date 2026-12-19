@@ -227,6 +227,7 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
           health: {
             items: ref([]),
             commands: { getIds: () => [], run: () => Promise.resolve('') },
+            isPluginEnabled: () => true,
           },
         },
       },

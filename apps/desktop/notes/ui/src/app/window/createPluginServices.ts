@@ -76,11 +76,15 @@ export interface PluginBackgroundTasksDeps {
   readonly health: PluginHealthDeps
 }
 
-/** What the health items of the plugins read: the commands they offer, their titles and the names of the plugins. */
+/**
+ * What the health items of the plugins read: the commands they offer, their titles, the names of the
+ * plugins and which plugins are on.
+ */
 interface PluginHealthDeps {
   readonly commands: Pick<CommandsHost, 'getIds' | 'run'>
   readonly getCommandTitle: (command: string) => string
   readonly getPluginName: (pluginId: string) => string
+  readonly isPluginEnabled: (pluginId: string) => boolean
 }
 
 /** The tasks of the window and the health of the plugins, as the background tasks a plugin lists. */

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -296,9 +296,9 @@ type countedReads struct {
 	shares        int
 }
 
-func (c *countedReads) readSubscription() (syncprotocol.Subscription, error) {
+func (c *countedReads) readSubscription() (accountprotocol.Subscription, error) {
 	c.subscriptions++
-	return syncprotocol.Subscription{PlanID: "prod_basic"}, nil
+	return accountprotocol.Subscription{PlanID: "prod_basic"}, nil
 }
 
 func (c *countedReads) readShares() ([]*syncv1.ShareSummary, error) {

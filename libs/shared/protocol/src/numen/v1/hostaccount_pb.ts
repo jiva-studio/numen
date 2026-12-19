@@ -2,8 +2,8 @@
 // @generated from file numen/v1/hostaccount.proto (package numen.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ErrorCode } from "./shared_pb.js";
 import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostaccount.proto.
  */
 export const file_numen_v1_hostaccount: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS9ob3N0YWNjb3VudC5wcm90bxIIbnVtZW4udjEiJgoTU2lnbkFzRGV2aWNlUmVxdWVzdBIPCgdtZXNzYWdlGAEgASgMIk0KFFNpZ25Bc0RldmljZVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIaChhHZXRQdWJsaWNJZGVudGl0eVJlcXVlc3Qi3QEKGUdldFB1YmxpY0lkZW50aXR5UmVzcG9uc2USGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYAiABKAkSFwoPZGV2aWNlX3NpZ25fa2V5GAMgASgMEg0KBWNoYWluGAQgASgMEhEKCWtleV9lcG9jaBgFIAEoDRIUCgxjaGFpbl9sZW5ndGgYBiABKA0SEgoKaXNfcmV2b2tlZBgHIAEoCBIiCgVlcnJvchgIIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIxCg9TZWFsRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBINCgVwbGFpbhgCIAEoDCJGChBTZWFsRGF0YVJlc3BvbnNlEg4KBnNlYWxlZBgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIyCg9PcGVuRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBIOCgZzZWFsZWQYAiABKAwiRQoQT3BlbkRhdGFSZXNwb25zZRINCgVwbGFpbhgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI3ChRPcGVuU2VhbGVkQm94UmVxdWVzdBIPCgdjb250ZXh0GAEgASgMEg4KBnNlYWxlZBgCIAEoDCJKChVPcGVuU2VhbGVkQm94UmVzcG9uc2USDQoFcGxhaW4YASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiGgoYR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0IoMBChlHZXRQZW5kaW5nUmVzdG9yZVJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSFQoNcm9vdF9zaWduX2tleRgCIAEoDBIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSIgoFZXJyb3IYBCABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiKAoVU2lnbkFzUmVjb3ZlcnlSZXF1ZXN0Eg8KB21lc3NhZ2UYASABKAwiTwoWU2lnbkFzUmVjb3ZlcnlSZXNwb25zZRIRCglzaWduYXR1cmUYASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJwoWQ29tcGxldGVSZXN0b3JlUmVxdWVzdBINCgVjaGFpbhgBIAEoDCI9ChdDb21wbGV0ZVJlc3RvcmVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJBChJHZXRMaW5rV29ya1JlcXVlc3QSFQoNc2luY2VfdmVyc2lvbhgBIAEoBBIUCgx3YWl0X3NlY29uZHMYAiABKA0i0AEKE0dldExpbmtXb3JrUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoBBIRCglpc19hY3RpdmUYAiABKAgSFQoNd2FudHNfY2hhbm5lbBgDIAEoCBISCgpjaGFubmVsX2lkGAQgASgMEg4KBnNlcnZlchgFIAEoCRIQCghvdXRib3VuZBgGIAMoDBIRCglpc19jbG9zZWQYByABKAgSEQoJaXNfam9pbmVkGAggASgIEiIKBWVycm9yGAkgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIisKFVNldExpbmtDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgMIjwKFlNldExpbmtDaGFubmVsUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJQoVUHV0TGlua0luYm91bmRSZXF1ZXN0EgwKBGJsb2IYASABKAwiPAoWUHV0TGlua0luYm91bmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIYChZHZXRDaGFpblB1Ymxpc2hSZXF1ZXN0ImAKF0dldENoYWluUHVibGlzaFJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSDQoFY2hhaW4YAiABKAwSIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiPAoYUHV0Q2hhaW5QdWJsaXNoZWRSZXF1ZXN0EhAKCGFjY2VwdGVkGAEgASgIEg4KBmxhdGVzdBgCIAEoDCI/ChlQdXRDaGFpblB1Ymxpc2hlZFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIiIKEUFkb3B0Q2hhaW5SZXF1ZXN0Eg0KBWNoYWluGAEgASgMIjgKEkFkb3B0Q2hhaW5SZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI5CgtMb2dQb3NpdGlvbhILCgNsb2cYASABKAwSDwoHdmVyc2lvbhgCIAEoBBIMCgRoYXNoGAMgASgMImAKGlB1dFJldm9rZUJvdW5kYXJpZXNSZXF1ZXN0EhcKD2RldmljZV9zaWduX2tleRgBIAEoDBIpCgpib3VuZGFyaWVzGAIgAygLMhUubnVtZW4udjEuTG9nUG9zaXRpb24iUAobUHV0UmV2b2tlQm91bmRhcmllc1Jlc3BvbnNlEg0KBWNoYWluGAEgASgMEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlMv0JChJIb3N0QWNjb3VudFNlcnZpY2USTQoMU2lnbkFzRGV2aWNlEh0ubnVtZW4udjEuU2lnbkFzRGV2aWNlUmVxdWVzdBoeLm51bWVuLnYxLlNpZ25Bc0RldmljZVJlc3BvbnNlElwKEUdldFB1YmxpY0lkZW50aXR5EiIubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXF1ZXN0GiMubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXNwb25zZRJBCghTZWFsRGF0YRIZLm51bWVuLnYxLlNlYWxEYXRhUmVxdWVzdBoaLm51bWVuLnYxLlNlYWxEYXRhUmVzcG9uc2USQQoIT3BlbkRhdGESGS5udW1lbi52MS5PcGVuRGF0YVJlcXVlc3QaGi5udW1lbi52MS5PcGVuRGF0YVJlc3BvbnNlElAKDU9wZW5TZWFsZWRCb3gSHi5udW1lbi52MS5PcGVuU2VhbGVkQm94UmVxdWVzdBofLm51bWVuLnYxLk9wZW5TZWFsZWRCb3hSZXNwb25zZRJcChFHZXRQZW5kaW5nUmVzdG9yZRIiLm51bWVuLnYxLkdldFBlbmRpbmdSZXN0b3JlUmVxdWVzdBojLm51bWVuLnYxLkdldFBlbmRpbmdSZXN0b3JlUmVzcG9uc2USUwoOU2lnbkFzUmVjb3ZlcnkSHy5udW1lbi52MS5TaWduQXNSZWNvdmVyeVJlcXVlc3QaIC5udW1lbi52MS5TaWduQXNSZWNvdmVyeVJlc3BvbnNlElYKD0NvbXBsZXRlUmVzdG9yZRIgLm51bWVuLnYxLkNvbXBsZXRlUmVzdG9yZVJlcXVlc3QaIS5udW1lbi52MS5Db21wbGV0ZVJlc3RvcmVSZXNwb25zZRJKCgtHZXRMaW5rV29yaxIcLm51bWVuLnYxLkdldExpbmtXb3JrUmVxdWVzdBodLm51bWVuLnYxLkdldExpbmtXb3JrUmVzcG9uc2USUwoOU2V0TGlua0NoYW5uZWwSHy5udW1lbi52MS5TZXRMaW5rQ2hhbm5lbFJlcXVlc3QaIC5udW1lbi52MS5TZXRMaW5rQ2hhbm5lbFJlc3BvbnNlElMKDlB1dExpbmtJbmJvdW5kEh8ubnVtZW4udjEuUHV0TGlua0luYm91bmRSZXF1ZXN0GiAubnVtZW4udjEuUHV0TGlua0luYm91bmRSZXNwb25zZRJWCg9HZXRDaGFpblB1Ymxpc2gSIC5udW1lbi52MS5HZXRDaGFpblB1Ymxpc2hSZXF1ZXN0GiEubnVtZW4udjEuR2V0Q2hhaW5QdWJsaXNoUmVzcG9uc2USXAoRUHV0Q2hhaW5QdWJsaXNoZWQSIi5udW1lbi52MS5QdXRDaGFpblB1Ymxpc2hlZFJlcXVlc3QaIy5udW1lbi52MS5QdXRDaGFpblB1Ymxpc2hlZFJlc3BvbnNlEkcKCkFkb3B0Q2hhaW4SGy5udW1lbi52MS5BZG9wdENoYWluUmVxdWVzdBocLm51bWVuLnYxLkFkb3B0Q2hhaW5SZXNwb25zZRJiChNQdXRSZXZva2VCb3VuZGFyaWVzEiQubnVtZW4udjEuUHV0UmV2b2tlQm91bmRhcmllc1JlcXVlc3QaJS5udW1lbi52MS5QdXRSZXZva2VCb3VuZGFyaWVzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared]);
+  fileDesc("ChpudW1lbi92MS9ob3N0YWNjb3VudC5wcm90bxIIbnVtZW4udjEiJgoTU2lnbkFzRGV2aWNlUmVxdWVzdBIPCgdtZXNzYWdlGAEgASgMIk0KFFNpZ25Bc0RldmljZVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIaChhHZXRQdWJsaWNJZGVudGl0eVJlcXVlc3Qi8wEKGUdldFB1YmxpY0lkZW50aXR5UmVzcG9uc2USGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYAiABKAkSFwoPZGV2aWNlX3NpZ25fa2V5GAMgASgMEg0KBWNoYWluGAQgASgMEhEKCWtleV9lcG9jaBgFIAEoDRIUCgxjaGFpbl9sZW5ndGgYBiABKA0SEgoKaXNfcmV2b2tlZBgHIAEoCBIiCgVlcnJvchgIIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIUCgxpc19iYWNrZWRfdXAYCSABKAgiLgosSG9zdEFjY291bnRTZXJ2aWNlR2V0T3JDcmVhdGVJZGVudGl0eVJlcXVlc3QihwIKLUhvc3RBY2NvdW50U2VydmljZUdldE9yQ3JlYXRlSWRlbnRpdHlSZXNwb25zZRIbChNhY2NvdW50X2ZpbmdlcnByaW50GAEgASgJEhoKEmRldmljZV9maW5nZXJwcmludBgCIAEoCRIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSDQoFY2hhaW4YBCABKAwSEQoJa2V5X2Vwb2NoGAUgASgNEhQKDGNoYWluX2xlbmd0aBgGIAEoDRISCgppc19yZXZva2VkGAcgASgIEiIKBWVycm9yGAggASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhQKDGlzX2JhY2tlZF91cBgJIAEoCCIxCg9TZWFsRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBINCgVwbGFpbhgCIAEoDCJGChBTZWFsRGF0YVJlc3BvbnNlEg4KBnNlYWxlZBgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIyCg9PcGVuRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBIOCgZzZWFsZWQYAiABKAwiRQoQT3BlbkRhdGFSZXNwb25zZRINCgVwbGFpbhgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI3ChRPcGVuU2VhbGVkQm94UmVxdWVzdBIPCgdjb250ZXh0GAEgASgMEg4KBnNlYWxlZBgCIAEoDCJKChVPcGVuU2VhbGVkQm94UmVzcG9uc2USDQoFcGxhaW4YASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiGgoYR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0IoMBChlHZXRQZW5kaW5nUmVzdG9yZVJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSFQoNcm9vdF9zaWduX2tleRgCIAEoDBIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSIgoFZXJyb3IYBCABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiKAoVU2lnbkFzUmVjb3ZlcnlSZXF1ZXN0Eg8KB21lc3NhZ2UYASABKAwiTwoWU2lnbkFzUmVjb3ZlcnlSZXNwb25zZRIRCglzaWduYXR1cmUYASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJwoWQ29tcGxldGVSZXN0b3JlUmVxdWVzdBINCgVjaGFpbhgBIAEoDCI9ChdDb21wbGV0ZVJlc3RvcmVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJBChJHZXRMaW5rV29ya1JlcXVlc3QSFQoNc2luY2VfdmVyc2lvbhgBIAEoBBIUCgx3YWl0X3NlY29uZHMYAiABKA0i0AEKE0dldExpbmtXb3JrUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoBBIRCglpc19hY3RpdmUYAiABKAgSFQoNd2FudHNfY2hhbm5lbBgDIAEoCBISCgpjaGFubmVsX2lkGAQgASgMEg4KBnNlcnZlchgFIAEoCRIQCghvdXRib3VuZBgGIAMoDBIRCglpc19jbG9zZWQYByABKAgSEQoJaXNfam9pbmVkGAggASgIEiIKBWVycm9yGAkgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIisKFVNldExpbmtDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgMIjwKFlNldExpbmtDaGFubmVsUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJQoVUHV0TGlua0luYm91bmRSZXF1ZXN0EgwKBGJsb2IYASABKAwiPAoWUHV0TGlua0luYm91bmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIYChZHZXRDaGFpblB1Ymxpc2hSZXF1ZXN0Io0CChdHZXRDaGFpblB1Ymxpc2hSZXNwb25zZRISCgppc19wZW5kaW5nGAEgASgIEg0KBWNoYWluGAIgASgMEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhAKCGlzX3JlYWR5GAQgASgIEhIKCmlzX2JvdW5kZWQYBSABKAgSHwoXcmV2b2tlZF9kZXZpY2Vfc2lnbl9rZXkYBiABKAwSFQoNaXNfYW5zd2VyX2R1ZRgHIAEoCBIxCg9yZXZva2VfcHJvZ3Jlc3MYCCABKA4yGC5udW1lbi52MS5SZXZva2VQcm9ncmVzcxIaChJzdGFsZV9jaGFpbl9sZW5ndGgYCSABKA0ibwoYUHV0UmV2b2tlUHJvZ3Jlc3NSZXF1ZXN0EhcKD2RldmljZV9zaWduX2tleRgBIAEoDBIqCghwcm9ncmVzcxgCIAEoDjIYLm51bWVuLnYxLlJldm9rZVByb2dyZXNzEg4KBmRldGFpbBgDIAEoCSI/ChlQdXRSZXZva2VQcm9ncmVzc1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIiwKFFB1dENoYWluU3RhbGVSZXF1ZXN0EhQKDGNoYWluX2xlbmd0aBgBIAEoDSI7ChVQdXRDaGFpblN0YWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiPAoYUHV0Q2hhaW5QdWJsaXNoZWRSZXF1ZXN0EhAKCGFjY2VwdGVkGAEgASgIEg4KBmxhdGVzdBgCIAEoDCI/ChlQdXRDaGFpblB1Ymxpc2hlZFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIiIKEUFkb3B0Q2hhaW5SZXF1ZXN0Eg0KBWNoYWluGAEgASgMIjgKEkFkb3B0Q2hhaW5SZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI5CgtMb2dQb3NpdGlvbhILCgNsb2cYASABKAwSDwoHdmVyc2lvbhgCIAEoBBIMCgRoYXNoGAMgASgMInUKGlB1dFJldm9rZUJvdW5kYXJpZXNSZXF1ZXN0EhcKD2RldmljZV9zaWduX2tleRgBIAEoDBIpCgpib3VuZGFyaWVzGAIgAygLMhUubnVtZW4udjEuTG9nUG9zaXRpb24SEwoLaXNfZGVjbGluZWQYAyABKAgiUAobUHV0UmV2b2tlQm91bmRhcmllc1Jlc3BvbnNlEg0KBWNoYWluGAEgASgMEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlKqsBCg5SZXZva2VQcm9ncmVzcxIfChtSRVZPS0VfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIeChpSRVZPS0VfUFJPR1JFU1NfU0lHTkVEX09VVBABEhgKFFJFVk9LRV9QUk9HUkVTU19IRUxEEAISIgoeUkVWT0tFX1BST0dSRVNTX0JPVU5EQVJZX1NUQUxFEAMSGgoWUkVWT0tFX1BST0dSRVNTX0ZBSUxFRBAEMrYMChJIb3N0QWNjb3VudFNlcnZpY2USTQoMU2lnbkFzRGV2aWNlEh0ubnVtZW4udjEuU2lnbkFzRGV2aWNlUmVxdWVzdBoeLm51bWVuLnYxLlNpZ25Bc0RldmljZVJlc3BvbnNlElwKEUdldFB1YmxpY0lkZW50aXR5EiIubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXF1ZXN0GiMubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXNwb25zZRKGAQoTR2V0T3JDcmVhdGVJZGVudGl0eRI2Lm51bWVuLnYxLkhvc3RBY2NvdW50U2VydmljZUdldE9yQ3JlYXRlSWRlbnRpdHlSZXF1ZXN0GjcubnVtZW4udjEuSG9zdEFjY291bnRTZXJ2aWNlR2V0T3JDcmVhdGVJZGVudGl0eVJlc3BvbnNlEkEKCFNlYWxEYXRhEhkubnVtZW4udjEuU2VhbERhdGFSZXF1ZXN0GhoubnVtZW4udjEuU2VhbERhdGFSZXNwb25zZRJBCghPcGVuRGF0YRIZLm51bWVuLnYxLk9wZW5EYXRhUmVxdWVzdBoaLm51bWVuLnYxLk9wZW5EYXRhUmVzcG9uc2USUAoNT3BlblNlYWxlZEJveBIeLm51bWVuLnYxLk9wZW5TZWFsZWRCb3hSZXF1ZXN0Gh8ubnVtZW4udjEuT3BlblNlYWxlZEJveFJlc3BvbnNlElwKEUdldFBlbmRpbmdSZXN0b3JlEiIubnVtZW4udjEuR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0GiMubnVtZW4udjEuR2V0UGVuZGluZ1Jlc3RvcmVSZXNwb25zZRJTCg5TaWduQXNSZWNvdmVyeRIfLm51bWVuLnYxLlNpZ25Bc1JlY292ZXJ5UmVxdWVzdBogLm51bWVuLnYxLlNpZ25Bc1JlY292ZXJ5UmVzcG9uc2USVgoPQ29tcGxldGVSZXN0b3JlEiAubnVtZW4udjEuQ29tcGxldGVSZXN0b3JlUmVxdWVzdBohLm51bWVuLnYxLkNvbXBsZXRlUmVzdG9yZVJlc3BvbnNlEkoKC0dldExpbmtXb3JrEhwubnVtZW4udjEuR2V0TGlua1dvcmtSZXF1ZXN0Gh0ubnVtZW4udjEuR2V0TGlua1dvcmtSZXNwb25zZRJTCg5TZXRMaW5rQ2hhbm5lbBIfLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVxdWVzdBogLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVzcG9uc2USUwoOUHV0TGlua0luYm91bmQSHy5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlcXVlc3QaIC5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlc3BvbnNlElYKD0dldENoYWluUHVibGlzaBIgLm51bWVuLnYxLkdldENoYWluUHVibGlzaFJlcXVlc3QaIS5udW1lbi52MS5HZXRDaGFpblB1Ymxpc2hSZXNwb25zZRJcChFQdXRDaGFpblB1Ymxpc2hlZBIiLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVxdWVzdBojLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVzcG9uc2USRwoKQWRvcHRDaGFpbhIbLm51bWVuLnYxLkFkb3B0Q2hhaW5SZXF1ZXN0GhwubnVtZW4udjEuQWRvcHRDaGFpblJlc3BvbnNlEmIKE1B1dFJldm9rZUJvdW5kYXJpZXMSJC5udW1lbi52MS5QdXRSZXZva2VCb3VuZGFyaWVzUmVxdWVzdBolLm51bWVuLnYxLlB1dFJldm9rZUJvdW5kYXJpZXNSZXNwb25zZRJcChFQdXRSZXZva2VQcm9ncmVzcxIiLm51bWVuLnYxLlB1dFJldm9rZVByb2dyZXNzUmVxdWVzdBojLm51bWVuLnYxLlB1dFJldm9rZVByb2dyZXNzUmVzcG9uc2USUAoNUHV0Q2hhaW5TdGFsZRIeLm51bWVuLnYxLlB1dENoYWluU3RhbGVSZXF1ZXN0Gh8ubnVtZW4udjEuUHV0Q2hhaW5TdGFsZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.SignAsDeviceRequest
@@ -125,6 +125,13 @@ export type GetPublicIdentityResponse = Message<"numen.v1.GetPublicIdentityRespo
    * @generated from field: numen.v1.ErrorCode error = 8;
    */
   error: ErrorCode;
+
+  /**
+   * is_backed_up is true once the backup of the identity is made: the check of three of its recovery words.
+   *
+   * @generated from field: bool is_backed_up = 9;
+   */
+  isBackedUp: boolean;
 };
 
 /**
@@ -133,6 +140,78 @@ export type GetPublicIdentityResponse = Message<"numen.v1.GetPublicIdentityRespo
  */
 export const GetPublicIdentityResponseSchema: GenMessage<GetPublicIdentityResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_hostaccount, 3);
+
+/**
+ * @generated from message numen.v1.HostAccountServiceGetOrCreateIdentityRequest
+ */
+export type HostAccountServiceGetOrCreateIdentityRequest = Message<"numen.v1.HostAccountServiceGetOrCreateIdentityRequest"> & {
+};
+
+/**
+ * Describes the message numen.v1.HostAccountServiceGetOrCreateIdentityRequest.
+ * Use `create(HostAccountServiceGetOrCreateIdentityRequestSchema)` to create a new message.
+ */
+export const HostAccountServiceGetOrCreateIdentityRequestSchema: GenMessage<HostAccountServiceGetOrCreateIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 4);
+
+/**
+ * HostAccountServiceGetOrCreateIdentityResponse holds the fields of GetPublicIdentityResponse.
+ *
+ * @generated from message numen.v1.HostAccountServiceGetOrCreateIdentityResponse
+ */
+export type HostAccountServiceGetOrCreateIdentityResponse = Message<"numen.v1.HostAccountServiceGetOrCreateIdentityResponse"> & {
+  /**
+   * @generated from field: string account_fingerprint = 1;
+   */
+  accountFingerprint: string;
+
+  /**
+   * @generated from field: string device_fingerprint = 2;
+   */
+  deviceFingerprint: string;
+
+  /**
+   * @generated from field: bytes device_sign_key = 3;
+   */
+  deviceSignKey: Uint8Array;
+
+  /**
+   * @generated from field: bytes chain = 4;
+   */
+  chain: Uint8Array;
+
+  /**
+   * @generated from field: uint32 key_epoch = 5;
+   */
+  keyEpoch: number;
+
+  /**
+   * @generated from field: uint32 chain_length = 6;
+   */
+  chainLength: number;
+
+  /**
+   * @generated from field: bool is_revoked = 7;
+   */
+  isRevoked: boolean;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 8;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: bool is_backed_up = 9;
+   */
+  isBackedUp: boolean;
+};
+
+/**
+ * Describes the message numen.v1.HostAccountServiceGetOrCreateIdentityResponse.
+ * Use `create(HostAccountServiceGetOrCreateIdentityResponseSchema)` to create a new message.
+ */
+export const HostAccountServiceGetOrCreateIdentityResponseSchema: GenMessage<HostAccountServiceGetOrCreateIdentityResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 5);
 
 /**
  * @generated from message numen.v1.SealDataRequest
@@ -158,7 +237,7 @@ export type SealDataRequest = Message<"numen.v1.SealDataRequest"> & {
  * Use `create(SealDataRequestSchema)` to create a new message.
  */
 export const SealDataRequestSchema: GenMessage<SealDataRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 4);
+  messageDesc(file_numen_v1_hostaccount, 6);
 
 /**
  * @generated from message numen.v1.SealDataResponse
@@ -180,7 +259,7 @@ export type SealDataResponse = Message<"numen.v1.SealDataResponse"> & {
  * Use `create(SealDataResponseSchema)` to create a new message.
  */
 export const SealDataResponseSchema: GenMessage<SealDataResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 5);
+  messageDesc(file_numen_v1_hostaccount, 7);
 
 /**
  * @generated from message numen.v1.OpenDataRequest
@@ -202,7 +281,7 @@ export type OpenDataRequest = Message<"numen.v1.OpenDataRequest"> & {
  * Use `create(OpenDataRequestSchema)` to create a new message.
  */
 export const OpenDataRequestSchema: GenMessage<OpenDataRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 6);
+  messageDesc(file_numen_v1_hostaccount, 8);
 
 /**
  * @generated from message numen.v1.OpenDataResponse
@@ -224,7 +303,7 @@ export type OpenDataResponse = Message<"numen.v1.OpenDataResponse"> & {
  * Use `create(OpenDataResponseSchema)` to create a new message.
  */
 export const OpenDataResponseSchema: GenMessage<OpenDataResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 7);
+  messageDesc(file_numen_v1_hostaccount, 9);
 
 /**
  * @generated from message numen.v1.OpenSealedBoxRequest
@@ -248,7 +327,7 @@ export type OpenSealedBoxRequest = Message<"numen.v1.OpenSealedBoxRequest"> & {
  * Use `create(OpenSealedBoxRequestSchema)` to create a new message.
  */
 export const OpenSealedBoxRequestSchema: GenMessage<OpenSealedBoxRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 8);
+  messageDesc(file_numen_v1_hostaccount, 10);
 
 /**
  * @generated from message numen.v1.OpenSealedBoxResponse
@@ -270,7 +349,7 @@ export type OpenSealedBoxResponse = Message<"numen.v1.OpenSealedBoxResponse"> & 
  * Use `create(OpenSealedBoxResponseSchema)` to create a new message.
  */
 export const OpenSealedBoxResponseSchema: GenMessage<OpenSealedBoxResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 9);
+  messageDesc(file_numen_v1_hostaccount, 11);
 
 /**
  * @generated from message numen.v1.GetPendingRestoreRequest
@@ -283,7 +362,7 @@ export type GetPendingRestoreRequest = Message<"numen.v1.GetPendingRestoreReques
  * Use `create(GetPendingRestoreRequestSchema)` to create a new message.
  */
 export const GetPendingRestoreRequestSchema: GenMessage<GetPendingRestoreRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 10);
+  messageDesc(file_numen_v1_hostaccount, 12);
 
 /**
  * @generated from message numen.v1.GetPendingRestoreResponse
@@ -319,7 +398,7 @@ export type GetPendingRestoreResponse = Message<"numen.v1.GetPendingRestoreRespo
  * Use `create(GetPendingRestoreResponseSchema)` to create a new message.
  */
 export const GetPendingRestoreResponseSchema: GenMessage<GetPendingRestoreResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 11);
+  messageDesc(file_numen_v1_hostaccount, 13);
 
 /**
  * @generated from message numen.v1.SignAsRecoveryRequest
@@ -338,7 +417,7 @@ export type SignAsRecoveryRequest = Message<"numen.v1.SignAsRecoveryRequest"> & 
  * Use `create(SignAsRecoveryRequestSchema)` to create a new message.
  */
 export const SignAsRecoveryRequestSchema: GenMessage<SignAsRecoveryRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 12);
+  messageDesc(file_numen_v1_hostaccount, 14);
 
 /**
  * @generated from message numen.v1.SignAsRecoveryResponse
@@ -362,7 +441,7 @@ export type SignAsRecoveryResponse = Message<"numen.v1.SignAsRecoveryResponse"> 
  * Use `create(SignAsRecoveryResponseSchema)` to create a new message.
  */
 export const SignAsRecoveryResponseSchema: GenMessage<SignAsRecoveryResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 13);
+  messageDesc(file_numen_v1_hostaccount, 15);
 
 /**
  * @generated from message numen.v1.CompleteRestoreRequest
@@ -381,7 +460,7 @@ export type CompleteRestoreRequest = Message<"numen.v1.CompleteRestoreRequest"> 
  * Use `create(CompleteRestoreRequestSchema)` to create a new message.
  */
 export const CompleteRestoreRequestSchema: GenMessage<CompleteRestoreRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 14);
+  messageDesc(file_numen_v1_hostaccount, 16);
 
 /**
  * @generated from message numen.v1.CompleteRestoreResponse
@@ -398,7 +477,7 @@ export type CompleteRestoreResponse = Message<"numen.v1.CompleteRestoreResponse"
  * Use `create(CompleteRestoreResponseSchema)` to create a new message.
  */
 export const CompleteRestoreResponseSchema: GenMessage<CompleteRestoreResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 15);
+  messageDesc(file_numen_v1_hostaccount, 17);
 
 /**
  * @generated from message numen.v1.GetLinkWorkRequest
@@ -422,7 +501,7 @@ export type GetLinkWorkRequest = Message<"numen.v1.GetLinkWorkRequest"> & {
  * Use `create(GetLinkWorkRequestSchema)` to create a new message.
  */
 export const GetLinkWorkRequestSchema: GenMessage<GetLinkWorkRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 16);
+  messageDesc(file_numen_v1_hostaccount, 18);
 
 /**
  * @generated from message numen.v1.GetLinkWorkResponse
@@ -491,7 +570,7 @@ export type GetLinkWorkResponse = Message<"numen.v1.GetLinkWorkResponse"> & {
  * Use `create(GetLinkWorkResponseSchema)` to create a new message.
  */
 export const GetLinkWorkResponseSchema: GenMessage<GetLinkWorkResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 17);
+  messageDesc(file_numen_v1_hostaccount, 19);
 
 /**
  * @generated from message numen.v1.SetLinkChannelRequest
@@ -508,7 +587,7 @@ export type SetLinkChannelRequest = Message<"numen.v1.SetLinkChannelRequest"> & 
  * Use `create(SetLinkChannelRequestSchema)` to create a new message.
  */
 export const SetLinkChannelRequestSchema: GenMessage<SetLinkChannelRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 18);
+  messageDesc(file_numen_v1_hostaccount, 20);
 
 /**
  * @generated from message numen.v1.SetLinkChannelResponse
@@ -525,7 +604,7 @@ export type SetLinkChannelResponse = Message<"numen.v1.SetLinkChannelResponse"> 
  * Use `create(SetLinkChannelResponseSchema)` to create a new message.
  */
 export const SetLinkChannelResponseSchema: GenMessage<SetLinkChannelResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 19);
+  messageDesc(file_numen_v1_hostaccount, 21);
 
 /**
  * @generated from message numen.v1.PutLinkInboundRequest
@@ -542,7 +621,7 @@ export type PutLinkInboundRequest = Message<"numen.v1.PutLinkInboundRequest"> & 
  * Use `create(PutLinkInboundRequestSchema)` to create a new message.
  */
 export const PutLinkInboundRequestSchema: GenMessage<PutLinkInboundRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 20);
+  messageDesc(file_numen_v1_hostaccount, 22);
 
 /**
  * @generated from message numen.v1.PutLinkInboundResponse
@@ -559,7 +638,7 @@ export type PutLinkInboundResponse = Message<"numen.v1.PutLinkInboundResponse"> 
  * Use `create(PutLinkInboundResponseSchema)` to create a new message.
  */
 export const PutLinkInboundResponseSchema: GenMessage<PutLinkInboundResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 21);
+  messageDesc(file_numen_v1_hostaccount, 23);
 
 /**
  * @generated from message numen.v1.GetChainPublishRequest
@@ -572,7 +651,7 @@ export type GetChainPublishRequest = Message<"numen.v1.GetChainPublishRequest"> 
  * Use `create(GetChainPublishRequestSchema)` to create a new message.
  */
 export const GetChainPublishRequestSchema: GenMessage<GetChainPublishRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 22);
+  messageDesc(file_numen_v1_hostaccount, 24);
 
 /**
  * @generated from message numen.v1.GetChainPublishResponse
@@ -592,6 +671,51 @@ export type GetChainPublishResponse = Message<"numen.v1.GetChainPublishResponse"
    * @generated from field: numen.v1.ErrorCode error = 3;
    */
   error: ErrorCode;
+
+  /**
+   * is_ready is true when the chain may go to the server: always for a link, and for a revoke once every enabled plugin with the
+   * permission identity:revoke answered it.
+   *
+   * @generated from field: bool is_ready = 4;
+   */
+  isReady: boolean;
+
+  /**
+   * is_bounded is true for a ready revoke that a plugin answered with the boundaries of the logs it keeps. A ready revoke no plugin
+   * bounded goes out only where the server holds no log entry of the device.
+   *
+   * @generated from field: bool is_bounded = 5;
+   */
+  isBounded: boolean;
+
+  /**
+   * revoked_device_sign_key is the Ed25519 public key of the device the pending revoke removes, 32 bytes; empty for a link.
+   *
+   * @generated from field: bytes revoked_device_sign_key = 6;
+   */
+  revokedDeviceSignKey: Uint8Array;
+
+  /**
+   * is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke,
+   * or declined it.
+   *
+   * @generated from field: bool is_answer_due = 7;
+   */
+  isAnswerDue: boolean;
+
+  /**
+   * revoke_progress is how far the pending revoke went at the server, as PutRevokeProgress last told it.
+   *
+   * @generated from field: numen.v1.RevokeProgress revoke_progress = 8;
+   */
+  revokeProgress: RevokeProgress;
+
+  /**
+   * stale_chain_length is the length of the chain the server holds, set from PutChainStale until a plugin adopts a chain; 0 for none.
+   *
+   * @generated from field: uint32 stale_chain_length = 9;
+   */
+  staleChainLength: number;
 };
 
 /**
@@ -599,7 +723,89 @@ export type GetChainPublishResponse = Message<"numen.v1.GetChainPublishResponse"
  * Use `create(GetChainPublishResponseSchema)` to create a new message.
  */
 export const GetChainPublishResponseSchema: GenMessage<GetChainPublishResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 23);
+  messageDesc(file_numen_v1_hostaccount, 25);
+
+/**
+ * @generated from message numen.v1.PutRevokeProgressRequest
+ */
+export type PutRevokeProgressRequest = Message<"numen.v1.PutRevokeProgressRequest"> & {
+  /**
+   * @generated from field: bytes device_sign_key = 1;
+   */
+  deviceSignKey: Uint8Array;
+
+  /**
+   * @generated from field: numen.v1.RevokeProgress progress = 2;
+   */
+  progress: RevokeProgress;
+
+  /**
+   * detail is the reason of REVOKE_PROGRESS_FAILED, shown to the person, at most 500 characters.
+   *
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.PutRevokeProgressRequest.
+ * Use `create(PutRevokeProgressRequestSchema)` to create a new message.
+ */
+export const PutRevokeProgressRequestSchema: GenMessage<PutRevokeProgressRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 26);
+
+/**
+ * @generated from message numen.v1.PutRevokeProgressResponse
+ */
+export type PutRevokeProgressResponse = Message<"numen.v1.PutRevokeProgressResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+};
+
+/**
+ * Describes the message numen.v1.PutRevokeProgressResponse.
+ * Use `create(PutRevokeProgressResponseSchema)` to create a new message.
+ */
+export const PutRevokeProgressResponseSchema: GenMessage<PutRevokeProgressResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 27);
+
+/**
+ * @generated from message numen.v1.PutChainStaleRequest
+ */
+export type PutChainStaleRequest = Message<"numen.v1.PutChainStaleRequest"> & {
+  /**
+   * chain_length is the number of entries of the chain the server holds.
+   *
+   * @generated from field: uint32 chain_length = 1;
+   */
+  chainLength: number;
+};
+
+/**
+ * Describes the message numen.v1.PutChainStaleRequest.
+ * Use `create(PutChainStaleRequestSchema)` to create a new message.
+ */
+export const PutChainStaleRequestSchema: GenMessage<PutChainStaleRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 28);
+
+/**
+ * @generated from message numen.v1.PutChainStaleResponse
+ */
+export type PutChainStaleResponse = Message<"numen.v1.PutChainStaleResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+};
+
+/**
+ * Describes the message numen.v1.PutChainStaleResponse.
+ * Use `create(PutChainStaleResponseSchema)` to create a new message.
+ */
+export const PutChainStaleResponseSchema: GenMessage<PutChainStaleResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 29);
 
 /**
  * @generated from message numen.v1.PutChainPublishedRequest
@@ -623,7 +829,7 @@ export type PutChainPublishedRequest = Message<"numen.v1.PutChainPublishedReques
  * Use `create(PutChainPublishedRequestSchema)` to create a new message.
  */
 export const PutChainPublishedRequestSchema: GenMessage<PutChainPublishedRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 24);
+  messageDesc(file_numen_v1_hostaccount, 30);
 
 /**
  * @generated from message numen.v1.PutChainPublishedResponse
@@ -640,7 +846,7 @@ export type PutChainPublishedResponse = Message<"numen.v1.PutChainPublishedRespo
  * Use `create(PutChainPublishedResponseSchema)` to create a new message.
  */
 export const PutChainPublishedResponseSchema: GenMessage<PutChainPublishedResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 25);
+  messageDesc(file_numen_v1_hostaccount, 31);
 
 /**
  * @generated from message numen.v1.AdoptChainRequest
@@ -657,7 +863,7 @@ export type AdoptChainRequest = Message<"numen.v1.AdoptChainRequest"> & {
  * Use `create(AdoptChainRequestSchema)` to create a new message.
  */
 export const AdoptChainRequestSchema: GenMessage<AdoptChainRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 26);
+  messageDesc(file_numen_v1_hostaccount, 32);
 
 /**
  * @generated from message numen.v1.AdoptChainResponse
@@ -674,7 +880,7 @@ export type AdoptChainResponse = Message<"numen.v1.AdoptChainResponse"> & {
  * Use `create(AdoptChainResponseSchema)` to create a new message.
  */
 export const AdoptChainResponseSchema: GenMessage<AdoptChainResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 27);
+  messageDesc(file_numen_v1_hostaccount, 33);
 
 /**
  * LogPosition is an entry of a log a plugin keeps outside the chain: the id of the log (1 to 32 bytes), the version of the entry
@@ -704,7 +910,7 @@ export type LogPosition = Message<"numen.v1.LogPosition"> & {
  * Use `create(LogPositionSchema)` to create a new message.
  */
 export const LogPositionSchema: GenMessage<LogPosition> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 28);
+  messageDesc(file_numen_v1_hostaccount, 34);
 
 /**
  * @generated from message numen.v1.PutRevokeBoundariesRequest
@@ -721,6 +927,13 @@ export type PutRevokeBoundariesRequest = Message<"numen.v1.PutRevokeBoundariesRe
    * @generated from field: repeated numen.v1.LogPosition boundaries = 2;
    */
   boundaries: LogPosition[];
+
+  /**
+   * is_declined is true where the plugin keeps no logs of the account on this device; such an answer bounds nothing.
+   *
+   * @generated from field: bool is_declined = 3;
+   */
+  isDeclined: boolean;
 };
 
 /**
@@ -728,7 +941,7 @@ export type PutRevokeBoundariesRequest = Message<"numen.v1.PutRevokeBoundariesRe
  * Use `create(PutRevokeBoundariesRequestSchema)` to create a new message.
  */
 export const PutRevokeBoundariesRequestSchema: GenMessage<PutRevokeBoundariesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 29);
+  messageDesc(file_numen_v1_hostaccount, 35);
 
 /**
  * @generated from message numen.v1.PutRevokeBoundariesResponse
@@ -750,11 +963,58 @@ export type PutRevokeBoundariesResponse = Message<"numen.v1.PutRevokeBoundariesR
  * Use `create(PutRevokeBoundariesResponseSchema)` to create a new message.
  */
 export const PutRevokeBoundariesResponseSchema: GenMessage<PutRevokeBoundariesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 30);
+  messageDesc(file_numen_v1_hostaccount, 36);
+
+/**
+ * RevokeProgress is how the revoke of a device goes at the server.
+ *
+ * @generated from enum numen.v1.RevokeProgress
+ */
+export enum RevokeProgress {
+  /**
+   * @generated from enum value: REVOKE_PROGRESS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * REVOKE_PROGRESS_SIGNED_OUT is a device whose sessions the server ended, so it cannot sign in while its revoke waits.
+   *
+   * @generated from enum value: REVOKE_PROGRESS_SIGNED_OUT = 1;
+   */
+  SIGNED_OUT = 1,
+
+  /**
+   * REVOKE_PROGRESS_HELD is a revoke held because the server holds log entries of the device and no plugin on this device bounded them.
+   *
+   * @generated from enum value: REVOKE_PROGRESS_HELD = 2;
+   */
+  HELD = 2,
+
+  /**
+   * REVOKE_PROGRESS_BOUNDARY_STALE is a revoke the server refused because a log moved past a boundary; the core asks for the answers again.
+   *
+   * @generated from enum value: REVOKE_PROGRESS_BOUNDARY_STALE = 3;
+   */
+  BOUNDARY_STALE = 3,
+
+  /**
+   * REVOKE_PROGRESS_FAILED is a revoke that cannot go out; the core ends it and keeps the reason for the list of devices.
+   *
+   * @generated from enum value: REVOKE_PROGRESS_FAILED = 4;
+   */
+  FAILED = 4,
+}
+
+/**
+ * Describes the enum numen.v1.RevokeProgress.
+ */
+export const RevokeProgressSchema: GenEnum<RevokeProgress> = /*@__PURE__*/
+  enumDesc(file_numen_v1_hostaccount, 0);
 
 /**
  * HostAccountService serves the identity of this device to the plugins. The host identifies the plugin
- * by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link. No call returns or accepts a secret key.
+ * by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link, and
+ * PutRevokeBoundaries, which needs identity:revoke. No call returns or accepts a secret key.
  *
  * A device with no identity sets ERROR_CODE_NO_IDENTITY on the response.
  *
@@ -781,6 +1041,19 @@ export const HostAccountService: GenService<{
     methodKind: "unary";
     input: typeof GetPublicIdentityRequestSchema;
     output: typeof GetPublicIdentityResponseSchema;
+  },
+  /**
+   * GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+   * the identity without showing its words where the device holds none. A plugin calls it before a request a person
+   * made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+   * ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+   *
+   * @generated from rpc numen.v1.HostAccountService.GetOrCreateIdentity
+   */
+  getOrCreateIdentity: {
+    methodKind: "unary";
+    input: typeof HostAccountServiceGetOrCreateIdentityRequestSchema;
+    output: typeof HostAccountServiceGetOrCreateIdentityResponseSchema;
   },
   /**
    * SealData encrypts the data under a key only the plugin of the token can derive from the account keys
@@ -883,7 +1156,9 @@ export const HostAccountService: GenService<{
     output: typeof PutLinkInboundResponseSchema;
   },
   /**
-   * GetChainPublish returns the chain the core waits to have accepted by the server.
+   * GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
+   * plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
+   * it owes its answer, and stays true after a decline so the plugin can send boundaries later.
    *
    * @generated from rpc numen.v1.HostAccountService.GetChainPublish
    */
@@ -904,7 +1179,7 @@ export const HostAccountService: GenService<{
   },
   /**
    * AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-   * of this device sets ERROR_CODE_INVALID_CHAIN on the response.
+   * of this device sets ERROR_CODE_INVALID_CHAIN on the response. Either way it ends the wait PutChainStale started.
    *
    * @generated from rpc numen.v1.HostAccountService.AdoptChain
    */
@@ -914,9 +1189,11 @@ export const HostAccountService: GenService<{
     output: typeof AdoptChainResponseSchema;
   },
   /**
-   * PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-   * the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
-   * position of a log answers INVALID_ARGUMENT.
+   * PutRevokeBoundaries is the answer of the plugin of the token to the pending revoke of the device: the head of each log it keeps
+   * that holds an entry of the device, or a decline where the plugin keeps no such logs on this device. The core keeps the answer of
+   * each plugin, signs the boundaries of all of them into the one revoke and returns the chain to publish. No pending revoke of the
+   * device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a position of a log, or a decline with
+   * boundaries, answers INVALID_ARGUMENT.
    *
    * @generated from rpc numen.v1.HostAccountService.PutRevokeBoundaries
    */
@@ -924,6 +1201,30 @@ export const HostAccountService: GenService<{
     methodKind: "unary";
     input: typeof PutRevokeBoundariesRequestSchema;
     output: typeof PutRevokeBoundariesResponseSchema;
+  },
+  /**
+   * PutRevokeProgress tells the core how the revoke of the device goes at the server: the sessions of the device ended; the revoke
+   * is held because the device wrote log entries no plugin on this device answered for; the server found a boundary stale, and the
+   * answers are asked for again; or the revoke failed, which ends it and keeps the device. No pending revoke of the device sets
+   * ERROR_CODE_NO_PENDING_REVOKE on the response.
+   *
+   * @generated from rpc numen.v1.HostAccountService.PutRevokeProgress
+   */
+  putRevokeProgress: {
+    methodKind: "unary";
+    input: typeof PutRevokeProgressRequestSchema;
+    output: typeof PutRevokeProgressResponseSchema;
+  },
+  /**
+   * PutChainStale tells the core that the server holds a chain of the account longer than the chain of this device. Until a plugin
+   * calls AdoptChain, GetChainPublish returns the length and the core keeps the plugins that adopt chains running.
+   *
+   * @generated from rpc numen.v1.HostAccountService.PutChainStale
+   */
+  putChainStale: {
+    methodKind: "unary";
+    input: typeof PutChainStaleRequestSchema;
+    output: typeof PutChainStaleResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_hostaccount, 0);

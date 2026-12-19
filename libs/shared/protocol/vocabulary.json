@@ -58,7 +58,11 @@
     },
     {
       "name": "identity:link",
-      "about": "carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the sync server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The plugin never sees the QR text or the confirmation code"
+      "about": "carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the account server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The plugin never sees the QR text or the confirmation code"
+    },
+    {
+      "name": "identity:revoke",
+      "about": "answering a pending revoke of a device with the heads of the logs of the account the plugin keeps that hold an entry of the device. The core holds the revoke until every enabled plugin with this permission has answered"
     },
     {
       "name": "dependency:fetch",

@@ -20,12 +20,22 @@ func New(client *sdk.Client) *Account { return &Account{client: client} }
 // GetPublicIdentity returns what is public of the identity, or session.ErrNoIdentity.
 func (a *Account) GetPublicIdentity(ctx context.Context) (session.Identity, error) {
 	public, err := a.client.GetPublicIdentity(ctx)
+	return toIdentity(public, err)
+}
+
+// GetOrCreateIdentity returns what is public of the identity, and has the host create the identity where there is none.
+func (a *Account) GetOrCreateIdentity(ctx context.Context) (session.Identity, error) {
+	public, err := a.client.GetOrCreateIdentity(ctx)
+	return toIdentity(public, err)
+}
+
+func toIdentity(public sdk.PublicIdentity, err error) (session.Identity, error) {
 	if err != nil {
 		return session.Identity{}, readError(err)
 	}
 	return session.Identity{
 		AccountFingerprint: public.AccountFingerprint, DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
-		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked,
+		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
 	}, nil
 }
 

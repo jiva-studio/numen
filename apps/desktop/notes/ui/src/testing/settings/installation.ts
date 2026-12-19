@@ -68,7 +68,7 @@ const PLUGIN_KEYS = [
   'getReport',
 ]
 const FILES_KEYS = ['getPluginData', 'deletePluginData', 'getReadme']
-const HEALTH_KEYS = ['items', 'canRunCommand', 'runCommand']
+const HEALTH_KEYS = ['items', 'canRunCommand', 'isPluginEnabled', 'runCommand']
 const EDITS_KEYS = ['create', 'update', 'delete']
 const CONNECTIONS_KEYS = [
   'list',
@@ -115,6 +115,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     health: {
       items: ref([]),
       canRunCommand: () => true,
+      isPluginEnabled: () => true,
       runCommand: fn(),
       ...pickOf(overrides, HEALTH_KEYS),
     },
@@ -156,8 +157,12 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
       generateWords: fn(() => Promise.resolve(asFailure('No words.'))),
       restore: fn(() => Promise.resolve(asFailure('Not restored.'))),
       saveKit: fn(() => Promise.resolve(asFailure('Not saved.'))),
+      getWords: fn(() => Promise.resolve(asFailure('No words.'))),
+      confirmWords: fn(() => Promise.resolve(asFailure('Not checked.'))),
     },
     devices: createInertDevices(),
+    account: { isEnabled: ref(true), enable: fn(() => Promise.resolve()) },
+    isRestoreWaiting: ref(false),
   },
   licenses: overrides.licenses ?? {
     list: ref([]),

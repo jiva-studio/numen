@@ -96,6 +96,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	}
 	install := newPluginInstall(c, prefs, endpoints, res)
 	settingsDeps, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
+	vaultDeps = vaultwiring.RecordHistory(vaultDeps, db)
 
 	log := opening.Log
 	calls := connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, GetPluginEndpoint(install.Endpoints))

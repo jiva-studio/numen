@@ -47,7 +47,9 @@ type Locations struct {
 	IndexPath, RegistryPath, ServiceDir string
 }
 
-func OpenAccess(paths Locations, timer Clock, locks *vaultwriter.Locks, watches *vaultwatch.Hub, texts *TextVersions) Parts {
+// OpenAccess returns the readers, writers and watcher of the vaults. What the writers cannot record into the history
+// goes to report.
+func OpenAccess(paths Locations, timer Clock, locks *vaultwriter.Locks, watches *vaultwatch.Hub, texts *TextVersions, report func(error)) Parts {
 	options := vaultconfig.Options{ServiceDir: paths.ServiceDir}
 	return Parts{
 		IndexPath:    paths.IndexPath,
@@ -56,7 +58,7 @@ func OpenAccess(paths Locations, timer Clock, locks *vaultwriter.Locks, watches 
 		Clock:        timer,
 		TextVersions: texts,
 		Readers:      vaultreader.Readers{Options: options},
-		Writers:      vaultwriter.VaultWriters{Options: options, Locks: locks},
+		Writers:      vaultwriter.VaultWriters{Options: options, Locks: locks, ReportError: report},
 		Watcher:      vaultwatch.Watcher{Options: options, Hub: watches.GetShared()},
 	}
 }

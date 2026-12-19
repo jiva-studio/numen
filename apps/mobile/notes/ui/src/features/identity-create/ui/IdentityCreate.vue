@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The recovery words of a new identity, the ways to save them, and "Continue", which creates the identity. */
+/** The recovery words of a new identity, the ways to save them, and "I wrote the words down", which creates it. */
 import { RecoveryWordsSheet } from '@/entities/identity'
 import { WORDS } from '../words'
 
@@ -7,7 +7,7 @@ import { WORDS } from '../words'
 defineProps<{ words: readonly string[]; problem: string; isBusy: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ share: []; copy: []; finish: [isSaved: boolean] }>()
+const emit = defineEmits<{ share: []; copy: []; finish: [] }>()
 </script>
 
 <template>
@@ -15,11 +15,11 @@ const emit = defineEmits<{ share: []; copy: []; finish: [isSaved: boolean] }>()
     <h2 class="identity-create__title">{{ WORDS.title }}</h2>
     <RecoveryWordsSheet
       :words="words"
-      :action="WORDS.continue"
+      :action="WORDS.written"
       :is-busy="isBusy"
       @share="emit('share')"
       @copy="emit('copy')"
-      @finish="(isSaved: boolean) => emit('finish', isSaved)"
+      @finish="emit('finish')"
     />
     <p v-if="problem" class="identity-create__problem" role="alert">{{ problem }}</p>
   </section>

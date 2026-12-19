@@ -22,7 +22,7 @@ func newRefusingSignIn(t *testing.T) (cloud.Config, *atomic.Int64, *atomic.Int64
 	}))
 	t.Cleanup(served.Close)
 	return cloud.Config{
-		Address: served.URL, HTTP: served.Client(), Stream: served.Client(),
+		Address: served.URL, SignInAddress: served.URL, HTTP: served.Client(), Stream: served.Client(),
 		Token:   func() string { return "" },
 		Refresh: func(context.Context, string) error { signIns.Add(1); return errNoSignIn },
 	}, &requests, &signIns

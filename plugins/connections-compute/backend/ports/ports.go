@@ -28,6 +28,8 @@ type Clock interface {
 type Identity interface {
 	// GetPublicIdentity returns session.ErrNoIdentity where the device holds none.
 	GetPublicIdentity(ctx context.Context) (session.Identity, error)
+	// GetOrCreateIdentity returns the identity of the device, which the host creates where there is none.
+	GetOrCreateIdentity(ctx context.Context) (session.Identity, error)
 	// SignAsDevice signs the message with the key of the device, under the id of this plugin.
 	SignAsDevice(ctx context.Context, message []byte) ([]byte, error)
 }
@@ -46,9 +48,16 @@ type Servers interface {
 	GetAddresses() session.Addresses
 }
 
+// LiveSession gives the token of the session of this device while it lives, without signing in.
+type LiveSession interface {
+	// GetLiveToken returns the token of a session that lasts at least a minute more, or an empty token.
+	GetLiveToken(ctx context.Context) (string, error)
+}
+
 // Sessions gives the token of a live session of this device.
 type Sessions interface {
-	// GetToken returns the token of a session that lasts at least a minute more, signing in for one if needed.
+	// GetToken returns the token of a session that lasts at least a minute more, signing in for one if needed and creating
+	// the identity of the device where there is none. It is called for a request a person made.
 	GetToken(ctx context.Context) (string, error)
 	// Refresh signs in again after the server refused the failed token, unless the session changed since.
 	Refresh(ctx context.Context, failed string) error
@@ -64,7 +73,8 @@ type Embedder interface {
 type Chatter interface {
 	// Chat sends the frames of the next turn of the model as they arrive and returns why the turn ended.
 	Chat(ctx context.Context, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error)
-	// ListModels returns the chat models the server offers, in its order.
+	// ListModels returns the chat models the server offers, in its order: those the account of the session may use, or
+	// the public list for an empty token.
 	ListModels(ctx context.Context, token string) ([]chatmodel.Model, error)
 }
 

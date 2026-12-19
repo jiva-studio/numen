@@ -156,8 +156,8 @@ test('a linked subscription and an unknown transaction get no key and say why', 
 
 test('the checkout returns to the page of the sync server that shows the key of the transaction', () => {
   assert.equal(
-    getSuccessUrl('https://sync.numen.md', 'txn_01abc'),
-    'https://sync.numen.md/billing/done?transaction_id=txn_01abc',
+    getSuccessUrl('https://account.numen.md', 'txn_01abc'),
+    'https://account.numen.md/billing/done?transaction_id=txn_01abc',
   )
 })
 

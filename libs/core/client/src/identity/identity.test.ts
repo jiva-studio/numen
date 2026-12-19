@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import {
   CancelLinkResponseSchema,
+  ConfirmRecoveryWordsResponseSchema,
   ConfirmJoinResponseSchema,
   CreateIdentityResponseSchema,
   DecideLinkResponseSchema,
   DeleteIdentityResponseSchema,
+  DeviceRemoval,
   GenerateRecoveryWordsResponseSchema,
   GetIdentityResponseSchema,
   GetLinkResponseSchema,
+  GetRecoveryWordsResponseSchema,
   ErrorCode,
   LinkMode,
   LinkPhase,
@@ -47,7 +50,7 @@ const INFO = {
   deviceAddedAt: '2026-11-22T12:00:00Z',
 }
 
-const EXPECTED: IdentityInfo = { ...INFO, isRevoked: false, keyEpoch: 0 }
+const EXPECTED: IdentityInfo = { ...INFO, isRevoked: false, keyEpoch: 0, isBackedUp: false }
 
 const createClient = (answers: CoreAnswers['identity'] = {}) =>
   createIdentityClient(createIdentityRpc(createCoreTransport({ identity: answers })))
@@ -413,10 +416,51 @@ describe('createIdentityClient link', () => {
     expect(await client.devices.listDevices()).toStrictEqual({
       ok: true,
       value: [
-        { name: 'Laptop', fingerprint: 'A', addedAt: 'x', isThis: true, isRevoked: false },
-        { name: 'Phone', fingerprint: 'B', addedAt: 'y', isThis: false, isRevoked: true },
+        {
+          name: 'Laptop',
+          fingerprint: 'A',
+          addedAt: 'x',
+          isThis: true,
+          isRevoked: false,
+          removal: 'none',
+          removalDetail: '',
+        },
+        {
+          name: 'Phone',
+          fingerprint: 'B',
+          addedAt: 'y',
+          isThis: false,
+          isRevoked: true,
+          removal: 'none',
+          removalDetail: '',
+        },
       ],
     })
+  })
+
+  it('reads the removal state of each device', async () => {
+    const removals: Array<[DeviceRemoval, string]> = [
+      [DeviceRemoval.UNSPECIFIED, 'none'],
+      [DeviceRemoval.PENDING, 'pending'],
+      [DeviceRemoval.SIGNED_OUT, 'signedOut'],
+      [DeviceRemoval.HELD, 'held'],
+      [DeviceRemoval.FAILED, 'failed'],
+    ]
+    const client = createClient({
+      listDevices: () =>
+        create(ListDevicesResponseSchema, {
+          devices: removals.map(([removal]) => ({
+            name: 'Phone',
+            removal,
+            removalDetail: 'refused',
+          })),
+        }),
+    })
+    const answer = await client.devices.listDevices()
+    expect(answer.ok && answer.value.map((device) => device.removal)).toStrictEqual(
+      removals.map(([, removal]) => removal),
+    )
+    expect(answer.ok && answer.value[4]?.removalDetail).toBe('refused')
   })
 
   it('sends the fingerprint to revoke and reads each refusal', async () => {
@@ -451,5 +495,79 @@ describe('createIdentityClient link', () => {
       ok: true,
       value: { isRevoked: true, keyEpoch: 2 },
     })
+  })
+})
+
+describe('createIdentityClient backup', () => {
+  it('reads the kept words, and no kept words and a failed check as failures', async () => {
+    const client = createClient({
+      getRecoveryWords: () => create(GetRecoveryWordsResponseSchema, { words: WORDS }),
+    })
+    expect(await client.backup.getWords()).toStrictEqual({ ok: true, value: WORDS })
+    for (const [code, error] of [
+      [ErrorCode.NOT_FOUND, 'noKeptWords'],
+      [ErrorCode.CANCELED, 'checkFailed'],
+    ] as const) {
+      const refusing = createClient({
+        getRecoveryWords: () => create(GetRecoveryWordsResponseSchema, { error: code, detail: 'no' }),
+      })
+      expect(await refusing.backup.getWords()).toStrictEqual({
+        ok: false,
+        error: { error, message: 'no' },
+      })
+    }
+  })
+
+  it('sends the three answers to confirm and reads a wrong word as a failure', async () => {
+    let sent: unknown
+    const client = createClient({
+      confirmRecoveryWords: (request) => {
+        sent = request.answers
+        return create(ConfirmRecoveryWordsResponseSchema, {
+          error: ErrorCode.INVALID_WORDS,
+          detail: 'word 7',
+        })
+      },
+    })
+    const answers = [
+      { position: 3, word: 'thank' },
+      { position: 7, word: 'zoo' },
+      { position: 11, word: 'thank' },
+    ]
+    expect(await client.backup.confirmWords(answers)).toStrictEqual({
+      ok: false,
+      error: { error: 'invalidWords', message: 'word 7' },
+    })
+    expect(sent).toMatchObject(answers)
+  })
+
+  it('sends no proof to save a kit of the kept words', async () => {
+    let sent: unknown = 'unset'
+    const client = createClient({
+      saveRecoveryKit: (request) => {
+        sent = request.proof.case
+        return create(SaveRecoveryKitResponseSchema, { isSaved: true })
+      },
+    })
+    expect(await client.account.saveKit()).toStrictEqual({ ok: true, value: true })
+    expect(sent).toBeUndefined()
+  })
+
+  it('asks a restore to replace an identity that is not backed up', async () => {
+    const replaces: boolean[] = []
+    const client = createClient({
+      startRestore: (request) => {
+        replaces.push(request.replaceUnsavedIdentity)
+        return create(StartRestoreResponseSchema, {})
+      },
+      startRestoreFromKit: (request) => {
+        replaces.push(request.replaceUnsavedIdentity)
+        return create(StartRestoreFromKitResponseSchema, {})
+      },
+    })
+    await client.account.startRestore(WORDS, true, true)
+    await client.account.startRestoreFromKit([SHEET_ONE, SHEET_TWO], true, true)
+    await client.account.startRestore(WORDS, true)
+    expect(replaces).toStrictEqual([true, true, false])
   })
 })

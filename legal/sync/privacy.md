@@ -73,7 +73,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **8.1** You have the right of access, rectification, erasure, restriction, objection (including to processing based on our legitimate interest) and data portability, and the right to lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia.
 
-**8.2** You can delete the Cloud Data of your Identity (Delete cloud data) and save the data of your Identity (Export identity data) in the Numen application, in Settings, Identity and licenses, on the Numen Sync card.
+**8.2** You can delete the Cloud Data of your Identity (Delete cloud data) and save the data of your Identity (Export identity data) in the Numen application, in Settings, Identity and licenses, on the Subscription card of Numen Account.
 
 **8.3** You can send other requests to [{{seller.email}}](mailto:{{seller.email}}). The Service holds no name or email address, so we can act on a request about Identity data only if you show that you control the key of the Identity.
 

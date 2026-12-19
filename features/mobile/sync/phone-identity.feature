@@ -22,6 +22,20 @@ Feature: An identity and Numen Sync on a phone
       Then the phone warns about "Some words are not valid."
       And the phone has no identity
 
+  Rule: The recovery words replace an identity of the phone without backup
+
+    Background:
+      Given the person creates an identity
+      And the phone has an identity without backup
+
+    Scenario: The phone gets the identity of the computer in place of its own
+      When the person replaces the identity of the phone with the identity from its recovery words
+      Then the identity fingerprint of the phone is the same as on the computer
+
+    Scenario: The phone keeps its identity when the person does not replace it
+      When the person restores the identity from its recovery words on the phone and keeps the identity of the phone
+      Then the sync settings of the phone show "Back up your identity"
+
   Rule: The phone connects its vault to a synced vault of the identity
 
     Background:

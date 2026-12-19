@@ -484,7 +484,7 @@ func listValidPluginKinds() []string {
 }
 
 func listDomainPlugins() []string {
-	return []string{"notes", "todos"}
+	return []string{"account", "notes", "todos"}
 }
 
 func getKebabName(id string) string {

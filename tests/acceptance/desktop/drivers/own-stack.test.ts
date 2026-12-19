@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ENV_STAND_URL, OwnStack } from './own-stack.js'
+import { ENV_STAND_URL, getComposeEnvironment, OwnStack } from './own-stack.js'
 
 const SWEEP_LINE = '{"level":"INFO","msg":"retention sweep","removed":0}\n'
 const LOGS_COMMAND = /^logs --no-color --since \S+ sync$/
@@ -350,5 +350,30 @@ describe('stand removal expiry', () => {
     await stack.forgetRemovals([])
 
     expect(stand.calls).toEqual([])
+  })
+})
+
+describe('stand compose environment', () => {
+  it('publishes the six ports from the port base', () => {
+    expect(getComposeEnvironment({ NUMEN_SYNC_PORT_BASE: '18787' })).toMatchObject({
+      NUMEN_SYNC_PORT_SERVER: '18787',
+      NUMEN_SYNC_PORT_PAYMENT: '18788',
+      NUMEN_SYNC_PORT_CONTROL: '18789',
+      NUMEN_SYNC_PORT_BUCKET: '18790',
+      NUMEN_SYNC_PORT_STAND: '18791',
+      NUMEN_SYNC_PORT_ACCOUNT: '18792',
+    })
+  })
+
+  it('starts the account server again and sends it the payment webhooks when the stand has one', () => {
+    const environment = getComposeEnvironment({ NUMEN_SYNC_PORT_BASE: '18787', NUMEN_ACCOUNT_TEST_URL: 'http://127.0.0.1:18792' })
+    expect(environment.COMPOSE_PROFILES).toBe('account')
+    expect(environment.NUMEN_SYNC_WEBHOOK_PORT).toBe('8792')
+  })
+
+  it('runs the sync server alone when the stand has no account server', () => {
+    const environment = getComposeEnvironment({ NUMEN_SYNC_PORT_BASE: '18787' })
+    expect(environment.COMPOSE_PROFILES).toBeUndefined()
+    expect(environment.NUMEN_SYNC_WEBHOOK_PORT).toBeUndefined()
   })
 })

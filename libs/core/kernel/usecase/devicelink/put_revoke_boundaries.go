@@ -3,26 +3,31 @@ package devicelink
 import (
 	"bytes"
 	"context"
+	"maps"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-// PutRevokeBoundaries signs the pending revoke again with the heads of the logs the revoked device wrote.
+// PutRevokeBoundaries keeps the answer of a plugin to the pending revoke and signs the revoke again with the boundaries of every answer.
 type PutRevokeBoundaries struct {
-	links      linkHold
+	revokes    revokeHold
 	revocation revocation
 }
 
-// NewPutRevokeBoundaries returns the use case that signs the pending revoke again with its boundaries.
+// NewPutRevokeBoundaries returns the use case that takes the answer of a plugin to the pending revoke.
 func NewPutRevokeBoundaries(d Deps) *PutRevokeBoundaries {
-	return &PutRevokeBoundaries{links: d.links, revocation: d.getRevocation()}
+	return &PutRevokeBoundaries{revokes: d.revokes, revocation: d.getRevocation()}
 }
 
-// Execute signs the pending revoke of the device again with the boundaries and returns the chain to publish, which replaces the
-// pending one. It returns ErrNoPendingRevoke when no revoke of the device waits for the server.
-func (u *PutRevokeBoundaries) Execute(ctx context.Context, device []byte, boundaries []identitylib.LogPosition) ([]byte, error) {
-	store, release := u.links.hold()
+// Execute keeps the answer of the plugin pluginID to the pending revoke of the device, in place of an earlier answer of the same
+// plugin: the heads of the logs it keeps that hold an entry of the device, or a decline. The revoke is signed again with the
+// boundaries of every answer, one per log, and the chain to publish is returned, which replaces the pending one. An answer with
+// boundaries ends a hold. It returns ErrNoPendingRevoke when no revoke of the device waits for the server.
+func (u *PutRevokeBoundaries) Execute(
+	ctx context.Context, pluginID string, device []byte, boundaries []identitylib.LogPosition, isDeclined bool,
+) ([]byte, error) {
+	store, release := u.revokes.hold()
 	defer release()
 	pending := store.revoke
 	if pending == nil || !bytes.Equal(pending.device, device) {
@@ -36,11 +41,17 @@ func (u *PutRevokeBoundaries) Execute(ctx context.Context, device []byte, bounda
 	if err != nil {
 		return nil, err
 	}
-	chain, err := u.revocation.revokeWith(state, keys, device, boundaries)
+	answers := make(map[string]revokeAnswer, len(pending.answers)+1)
+	maps.Copy(answers, pending.answers)
+	answers[pluginID] = revokeAnswer{boundaries: boundaries, isDeclined: isDeclined}
+	chain, err := u.revocation.revokeWith(state, keys, device, mergeBoundaries(answers))
 	if err != nil {
 		return nil, err
 	}
-	pending.chain = chain
-	store.bumpLocked()
+	pending.chain, pending.answers = chain, answers
+	if !isDeclined {
+		pending.endHold()
+	}
+	store.notifyLocked()
 	return chain.Bytes(), nil
 }

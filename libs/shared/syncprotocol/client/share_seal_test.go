@@ -7,13 +7,14 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
 func TestAppendShareLogEntry_SendsTheSealsNextToTheEntry(t *testing.T) {
 	t.Parallel()
-	stub, address := serveShareStub(t, syncprotocol.Version)
+	stub, address := serveShareStub(t, accountprotocol.Version)
 	stub.appended = &syncv1.AppendShareLogEntryResponse{Committed: true}
 	entry := newLogEntry(4)
 	entry.Kind, entry.KeyCommitment = syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE, bytes.Repeat([]byte{12}, 32)
@@ -43,7 +44,7 @@ func TestAppendShareLogEntry_SendsTheSealsNextToTheEntry(t *testing.T) {
 
 func TestGetShareLog_ReturnsTheSealOfTheReaderFromTheLastPage(t *testing.T) {
 	t.Parallel()
-	stub, address := serveShareStub(t, syncprotocol.Version)
+	stub, address := serveShareStub(t, accountprotocol.Version)
 	stub.pages = [][]*syncv1.ShareLogEntry{{newLogEntry(1), newLogEntry(2)}, {newLogEntry(3)}}
 	stub.seals = []*syncv1.ReaderSeal{nil, {Epoch: 3, Sealed: []byte("the key of epoch 3")}}
 
@@ -62,7 +63,7 @@ func TestGetShareLog_ReturnsTheSealOfTheReaderFromTheLastPage(t *testing.T) {
 
 func TestGetShareLog_ReadsNoSealFromAPageWithMoreAfterIt(t *testing.T) {
 	t.Parallel()
-	stub, address := serveShareStub(t, syncprotocol.Version)
+	stub, address := serveShareStub(t, accountprotocol.Version)
 	stub.pages = [][]*syncv1.ShareLogEntry{{newLogEntry(1)}, {newLogEntry(2)}}
 	stub.seals = []*syncv1.ReaderSeal{{Epoch: 0, Sealed: []byte("the key of epoch 0")}, nil}
 
@@ -78,7 +79,7 @@ func TestGetShareLog_ReadsNoSealFromAPageWithMoreAfterIt(t *testing.T) {
 
 func TestShareClient_ReadsAShareWithTheMostReadersAndNamesTheNumber(t *testing.T) {
 	t.Parallel()
-	stub, address := serveShareStub(t, syncprotocol.Version)
+	stub, address := serveShareStub(t, accountprotocol.Version)
 	stub.fail = newDetailedError(t, connect.CodeResourceExhausted, &syncv1.ShareFull{MaxReaders: 10_000})
 	entry := &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER}
 
@@ -88,7 +89,7 @@ func TestShareClient_ReadsAShareWithTheMostReadersAndNamesTheNumber(t *testing.T
 	if !isFull || full.MaxReaders != 10_000 || !errors.Is(err, syncprotocol.ErrShareFull) {
 		t.Errorf("error = %v, want ShareFullError of 10000 readers that is ErrShareFull", err)
 	}
-	if errors.Is(err, syncprotocol.ErrReaderRefused) || errors.As(err, new(syncprotocol.RateLimitedError)) {
+	if errors.Is(err, syncprotocol.ErrReaderRefused) || errors.As(err, new(accountprotocol.RateLimitedError)) {
 		t.Errorf("error = %v reads as a refused reader or a rate limit", err)
 	}
 }
@@ -96,7 +97,7 @@ func TestShareClient_ReadsAShareWithTheMostReadersAndNamesTheNumber(t *testing.T
 func TestShareClient_ReadsAFullShareLogAndNamesTheBound(t *testing.T) {
 	t.Parallel()
 	for _, bound := range []string{"share_entries", "share_bytes", "account_entries", "account_bytes"} {
-		stub, address := serveShareStub(t, syncprotocol.Version)
+		stub, address := serveShareStub(t, accountprotocol.Version)
 		stub.fail = newDetailedError(t, connect.CodeResourceExhausted, &syncv1.LogFull{Bound: bound})
 		entry := &syncv1.ShareLogEntry{Kind: syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE}
 
@@ -106,7 +107,7 @@ func TestShareClient_ReadsAFullShareLogAndNamesTheBound(t *testing.T) {
 		if !isFull || full.Bound != bound || !errors.Is(err, syncprotocol.ErrLogFull) {
 			t.Errorf("%s: error = %v, want LogFullError of the bound that is ErrLogFull", bound, err)
 		}
-		if errors.As(err, new(syncprotocol.RateLimitedError)) {
+		if errors.As(err, new(accountprotocol.RateLimitedError)) {
 			t.Errorf("%s: error = %v reads as a rate limit", bound, err)
 		}
 	}

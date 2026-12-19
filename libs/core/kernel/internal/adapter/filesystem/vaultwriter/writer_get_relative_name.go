@@ -77,10 +77,13 @@ func (w *VaultWriter) isWritableFile(path string) bool {
 	return true
 }
 
-// VaultWriters opens vaults for writing. Writers that must exclude each other share Locks.
+// VaultWriters opens vaults for writing. Writers that must exclude each other share Locks. History, where set,
+// records every write of a file through the writers, and ReportError receives what it could not record.
 type VaultWriters struct {
-	Options vaultconfig.Options
-	Locks   *Locks
+	Options     vaultconfig.Options
+	Locks       *Locks
+	History     History
+	ReportError func(error)
 }
 
 func (w VaultWriters) Open(v domain.Vault) (*VaultWriter, error) {
@@ -91,6 +94,7 @@ func (w VaultWriters) Open(v domain.Vault) (*VaultWriter, error) {
 	if w.Locks != nil {
 		opened.lock = w.Locks.getLock(opened.root)
 	}
+	opened.record = recording{history: w.History, vault: v.ID, report: w.ReportError}
 	return opened, nil
 }
 
@@ -146,7 +150,7 @@ func (w *VaultWriter) Create(ctx context.Context, path string, content []byte) (
 	if err != nil {
 		return err
 	}
-	return w.createFile(path, target, content)
+	return w.createFile(ctx, path, target, content)
 }
 
 // CreateFile creates a visible vault file exclusively.
@@ -162,10 +166,10 @@ func (w VaultWriters) CreateFile(ctx context.Context, v domain.Vault, path strin
 	if err != nil {
 		return err
 	}
-	return writer.createFile(path, target, content)
+	return writer.createFile(ctx, path, target, content)
 }
 
-func (w *VaultWriter) createFile(path, target string, content []byte) (err error) {
+func (w *VaultWriter) createFile(ctx context.Context, path, target string, content []byte) (err error) {
 	root, name, err := w.openRoot(target)
 	if err != nil {
 		return err
@@ -192,6 +196,9 @@ func (w *VaultWriter) createFile(path, target string, content []byte) (err error
 	}
 	if err := file.Close(); err != nil {
 		return err
+	}
+	if w.record.isRecorded(ctx, path) {
+		w.record.recordWrite(ctx, path, before{}, content, domain.HashContent(content))
 	}
 	return atomicfile.SyncDirectory(root, filepath.Dir(name))
 }
@@ -228,7 +235,7 @@ func (w *VaultWriter) Import(ctx context.Context, path string, content io.Reader
 		if err := checkImportTarget(root, name, path); err != nil {
 			return err
 		}
-		return rename()
+		return w.record.renameRecorded(ctx, root, name, path, rename)
 	})
 	return err
 }
@@ -263,7 +270,7 @@ func (w *VaultWriter) Replace(ctx context.Context, path string, content io.Reade
 		if err := checkReplaceBaseline(ctx, root, name, path, baseline); err != nil {
 			return err
 		}
-		return rename()
+		return w.record.renameRecorded(ctx, root, name, path, rename)
 	})
 	return err
 }

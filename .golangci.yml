@@ -213,6 +213,7 @@ linters:
             - "**/internal/adapter/settingevents/**"
             - "**/internal/adapter/themefiles/**"
             - "**/internal/adapter/trash/**"
+            - "**/internal/adapter/usercheck/**"
             - "**/internal/adapter/windowview/**"
             - "!$test"
           deny:
@@ -308,6 +309,8 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/trash"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/usercheck"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/windowfocus"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"

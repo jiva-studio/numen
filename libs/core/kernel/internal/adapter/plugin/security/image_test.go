@@ -49,14 +49,21 @@ func (m appImageMachine) writeMounts(t *testing.T, imageOptions string, extra ..
 	t.Helper()
 	lines := []string{
 		"22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw",
-		"30 22 0:30 / " + m.temp + " rw,nosuid shared:5 - tmpfs tmpfs rw",
-		"41 30 0:41 / " + m.image + " " + imageOptions + ",nosuid,nodev shared:9 - fuse.numen.AppImage numen.AppImage " + imageOptions,
-		"42 30 0:42 / " + m.other + " ro,nosuid,nodev shared:10 - fuse.other.AppImage other.AppImage ro",
+		"30 22 0:30 / " + escapeMountField(m.temp) + " rw,nosuid shared:5 - tmpfs tmpfs rw",
+		"41 30 0:41 / " + escapeMountField(m.image) + " " + imageOptions + ",nosuid,nodev shared:9 - fuse.numen.AppImage numen.AppImage " + imageOptions,
+		"42 30 0:42 / " + escapeMountField(m.other) + " ro,nosuid,nodev shared:10 - fuse.other.AppImage other.AppImage ro",
 	}
 	lines = append(lines, extra...)
 	if err := os.WriteFile(m.mountInfo, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func escapeMountField(path string) string {
+	// The kernel writes a space, a tab, a line break and a backslash of a mount point as octal codes. A
+	// temporary folder on Windows holds a backslash followed by digits, as in `\001`, which reads back as a
+	// code when written plainly.
+	return strings.NewReplacer(`\`, `\134`, " ", `\040`, "\t", `\011`, "\n", `\012`).Replace(path)
 }
 
 func (m appImageMachine) readImage() imageMount {
@@ -145,7 +152,7 @@ func TestValidateExecutablePathInAppImage(t *testing.T) {
 	t.Run("a mount below the image is refused", func(t *testing.T) {
 		m := createAppImageMachine(t)
 		nested := filepath.Join(m.image, "usr", "bin", "plugins")
-		m.writeMounts(t, "ro", "50 41 0:50 / "+nested+" rw - tmpfs tmpfs rw")
+		m.writeMounts(t, "ro", "50 41 0:50 / "+escapeMountField(nested)+" rw - tmpfs tmpfs rw")
 		_, err := validateExecutablePath(filepath.Join(nested, "ocr"), "bin/ocr", m.readImage())
 		if !errors.Is(err, ErrProhibitedTempDir) {
 			t.Fatalf("expected ErrProhibitedTempDir, got %v", err)

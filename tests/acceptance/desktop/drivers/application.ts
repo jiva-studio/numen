@@ -96,15 +96,16 @@ export class ApplicationDriver {
       .toBe(true)
   }
 
-  async pickItem(value: string): Promise<void> {
+  /** Picks the item named value, or the first item whose name matches it. */
+  async pickItem(value: string | RegExp): Promise<void> {
     const field = this.palette.searchField()
     const kind = await this.readPaletteKind(field)
     assertPaletteField('pick', kind)
-    const name = new RegExp(`^${escapeRegExp(value)}$`)
+    const name = typeof value === 'string' ? new RegExp(`^${escapeRegExp(value)}$`) : value
     if (kind === 'item') {
-      await this.palette.getRowNamed(name).click()
+      await this.palette.getRowNamed(name).first().click()
     } else {
-      await field.fill(value)
+      if (typeof value === 'string') await field.fill(value)
       await this.palette.getRowNamed(name).first().click()
     }
     await expect(field).toBeHidden()

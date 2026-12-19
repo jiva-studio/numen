@@ -1,16 +1,14 @@
 /**
- * The native half of the application: the NumenCore plugin of Capacitor, which starts the core and keeps the recovery
- * words of the identity behind the screen lock of the phone. In a desktop browser under `npm run dev` the dev core
- * replaces it; a release build has no such code.
+ * The native half of the application: the NumenCore plugin of Capacitor, which starts the core, asks for the screen
+ * lock of the phone before the recovery words are shown, and hands text to the share sheet and the clipboard. In a
+ * desktop browser under `npm run dev` the dev core replaces it; a release build has no such code.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 export interface NumenCorePlugin {
   start(): Promise<{ port: number; dir: string; token: string; syncService: string }>
-  saveRecoveryWords(request: { words: string[]; isSaved: boolean }): Promise<void>
-  markRecoveryWordsSaved(): Promise<void>
-  getRecoveryWordsState(): Promise<{ isKept: boolean; isSaved: boolean }>
-  readRecoveryWords(): Promise<{ words: string[] }>
+  /** Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass. */
+  checkScreenLock(): Promise<void>
   shareText(request: { text: string }): Promise<void>
   copySensitiveText(request: { text: string }): Promise<void>
   openAudio(): Promise<{ sourceId: string }>

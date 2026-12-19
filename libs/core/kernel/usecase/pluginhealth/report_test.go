@@ -148,6 +148,8 @@ func TestAnActionNamesAnAppCommandOrACommandOfThePluginItself(t *testing.T) {
 		"a value the app command does not take":            {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"row": "2"}}, false},
 		"a value outside the options":                      {plugin.HealthAction{Command: "app:file.open", Values: map[string]string{"placement": "floating"}}, false},
 		"a value the command does not declare":             {plugin.HealthAction{Command: atlasID + ":tiles.download", Values: map[string]string{"zoom": "4"}}, false},
+		"the app command that enables a plugin":            {plugin.HealthAction{Command: plugin.AppCommandEnablePlugin, Values: map[string]string{plugin.EnablePluginPlugin: gazetteID}}, true},
+		"the enabling of no plugin":                        {plugin.HealthAction{Command: plugin.AppCommandEnablePlugin}, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -292,5 +294,21 @@ func TestAKeyThatIsNotAKeyCannotBeReportedOKOrCleared(t *testing.T) {
 	}
 	if len(items.ListItems()) != 1 {
 		t.Errorf("items = %+v, want the connection item alone", items.ListItems())
+	}
+}
+
+func TestEnablePluginKeepsThePluginTheActionNames(t *testing.T) {
+	report, items := newReport()
+	item := connectionItem()
+	item.Action = &plugin.HealthAction{
+		Command: plugin.AppCommandEnablePlugin, Values: map[string]string{plugin.EnablePluginPlugin: gazetteID}, Title: "Enable Gazette",
+	}
+
+	if err := report.Execute(atlasID, item); err != nil {
+		t.Fatal(err)
+	}
+
+	if action := items.ListItems()[0].Action; action.Values[plugin.EnablePluginPlugin] != gazetteID {
+		t.Errorf("values = %v, want the plugin the action names", action.Values)
 	}
 }

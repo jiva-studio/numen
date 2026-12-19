@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
  * The identity of this device as two cards: the identity fingerprint, the rows the default slot adds
- * and the way to delete the identity after a confirmation, and the list of the devices of the identity
- * with the link of a new one and the revoke of another. A revoked device shows only itself.
+ * and the way to delete the identity after a confirmation (or, while no backup is made, to replace it
+ * by a restore or by the identity of another device after a confirmation), and the list of the devices
+ * of the identity with the link of a new one and the revoke of another. A revoked device shows only
+ * itself.
  */
 import { computed, ref } from 'vue'
 import { Link, Trash2 } from '@lucide/vue'
@@ -15,16 +17,18 @@ import {
   type CardActionItem,
 } from '@numen/ui'
 import { NavigationRow } from '@numen/plugin-manager'
-import type { DeviceInfo, IdentityInfo } from '@/entities/identity'
+import type { AccountPlugin, DeviceInfo, IdentityInfo } from '@/entities/identity'
 import { DevicesSection, type DeviceCalls } from '@/features/identity-link'
 import { WORDS as words } from '../../words'
 import { formatLongDate } from '@/shared/lib/dates'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
+import { getRestoreActions } from './restoreActions'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   info: IdentityInfo
   devices: DeviceCalls
+  account?: AccountPlugin
   problem: string
   isBusy: boolean
   isAskingDelete: boolean
@@ -32,13 +36,16 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'ask'): void
+  (e: 'replace', id: string): void
   (e: 'confirm'): void
   (e: 'cancel'): void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const isLinking = ref(false)
+const replacing = ref('')
 const accountActions = computed<readonly CardActionItem[]>(() => [
+  ...(props.info.isBackedUp || props.info.isRevoked ? [] : getRestoreActions(props.isBusy)),
   {
     id: 'delete',
     label: props.info.isRevoked ? words.deviceDeleteRevoked : words.identityDelete,
@@ -54,17 +61,27 @@ const thisDevice = computed<DeviceInfo>(() => ({
   addedAt: props.info.deviceAddedAt,
   isThis: true,
   isRevoked: false,
+  removal: 'none',
+  removalDetail: '',
 }))
+
+/* -------------------------------- Handlers -------------------------------- */
+function onChoose(id: string): void {
+  if (id === 'delete') emit('ask')
+  else replacing.value = id
+}
+
+function onConfirmReplace(): void {
+  const id = replacing.value
+  replacing.value = ''
+  emit('replace', id)
+}
 </script>
 
 <template>
   <IslandCard :title="words.identitySection">
     <template #aside>
-      <CardActions
-        :items="accountActions"
-        :more-label="words.moreActions"
-        @choose="() => emit('ask')"
-      />
+      <CardActions :items="accountActions" :more-label="words.moreActions" @choose="onChoose" />
     </template>
     <SettingRow
       class="identity-details__fact"
@@ -101,6 +118,7 @@ const thisDevice = computed<DeviceInfo>(() => ({
       v-model:is-linking="isLinking"
       :calls="devices"
       :current="thisDevice"
+      v-bind="account === undefined ? {} : { account }"
     />
     <NavigationRow
       v-else
@@ -132,6 +150,18 @@ const thisDevice = computed<DeviceInfo>(() => ({
     :cancel-text="words.identityDeleteCancel"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
+  />
+
+  <ConfirmDialog
+    v-if="replacing !== ''"
+    tone="danger"
+    :text="words.replaceText"
+    :label="words.replaceTitle"
+    :close-label="words.replaceCancel"
+    :confirm-text="words.replaceConfirm"
+    :cancel-text="words.replaceCancel"
+    @confirm="onConfirmReplace"
+    @cancel="replacing = ''"
   />
 </template>
 

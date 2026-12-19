@@ -5,7 +5,6 @@ import { createCoreTransport } from '@numen/core-client/testing'
 import { speech } from '@numen/plugin-sdk/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
-import { asValue } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
 import { createDictationApi } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
@@ -26,6 +25,8 @@ const frame = (text: string, isFinal = false) => ({
   },
 })
 const DONE = { frame: { case: 'done' as const, value: new Uint8Array() } }
+/** The reason a connection gives when it refuses the session or the key: FAILURE_REASON_REJECTED_KEY. */
+const REJECTED_KEY = 1
 
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => {
@@ -51,16 +52,10 @@ function createCapture() {
 function createField(
   answers: CoreAnswers,
   capture = createCapture(),
-  hasIdentity = true,
   getLanguage?: () => DictationLanguage | Promise<DictationLanguage>,
 ) {
   const client = createMobileClients(createCoreTransport(answers)).connectionCalls
-  const api = createDictationApi(client, capture, {
-    getIdentity: async () =>
-      asValue(
-        hasIdentity ? { accountFingerprint: 'account', deviceFingerprint: 'phone' } : undefined,
-      ),
-  })
+  const api = createDictationApi(client, capture)
   const message = ref('Buy ')
   const scope = effectScope()
   scopes.push(scope)
@@ -86,7 +81,6 @@ describe('dictating into the phone message', () => {
         },
       },
       createCapture(),
-      true,
       language.getLanguage,
     )
 
@@ -115,7 +109,6 @@ describe('dictating into the phone message', () => {
         },
       },
       createCapture(),
-      true,
       () => preference.promise,
     )
 
@@ -147,7 +140,6 @@ describe('dictating into the phone message', () => {
       const field = createField(
         { connectionCalls: { call } },
         createCapture(),
-        true,
         () => preference.promise,
       )
 
@@ -183,7 +175,6 @@ describe('dictating into the phone message', () => {
         },
       },
       capture,
-      true,
       () => language.value,
     )
 
@@ -295,22 +286,28 @@ describe('dictating into the phone message', () => {
     expect(field.message.value).toBe('Buy ')
   })
 
-  it('asks the person to sign in when no connection and no identity are available', async () => {
-    const field = createField(
-      {
-        connectionCalls: {
-          async *call() {
-            yield { frame: { case: 'failure', value: { error: WIRE_ERROR_CODE.NO_CONNECTION } } }
-          },
+  it('says that dictation could not start when Numen Compute refuses the session', async () => {
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield {
+            frame: {
+              case: 'failure',
+              value: {
+                error: WIRE_ERROR_CODE.ALL_FAILED,
+                failures: [
+                  { connectionName: 'Numen Compute', reason: 'session refused', code: REJECTED_KEY },
+                ],
+              },
+            },
+          }
         },
       },
-      createCapture(),
-      false,
-    )
+    })
     field.record('start')
     await flushPromises()
 
-    expect(field.error.value).toBe(WORDS.notSignedIn)
+    expect(field.error.value).toBe('Could not start dictation.')
   })
 
   it('stops the microphone and shows when no connection can dictate', async () => {

@@ -8,4 +8,5 @@ export interface IdentitySetupProps {
   problem: string
   isBusy: boolean
   isCopied: boolean
+  isBackup?: boolean
 }

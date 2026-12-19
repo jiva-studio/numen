@@ -111,14 +111,14 @@ jobs:
           key: landing-astro-${{ github.run_id }}
           restore-keys: landing-astro-
 
-      # The Paddle environment, its client token and the sync server have no defaults: the build fails without them.
+      # The Paddle environment, its client token and the account server have no defaults: the build fails without them.
       - name: Build landing page
         env:
           PUBLIC_NUMEN_DOWNLOADS_BASE: ${{ vars.PUBLIC_NUMEN_DOWNLOADS_BASE }}
           PUBLIC_NUMEN_STATUS_FEED: ${{ vars.PUBLIC_NUMEN_STATUS_FEED }}
           PUBLIC_PADDLE_ENVIRONMENT: ${{ vars.NUMEN_PADDLE_ENVIRONMENT }}
           PUBLIC_PADDLE_CLIENT_TOKEN: ${{ vars.NUMEN_PADDLE_CLIENT_TOKEN }}
-          PUBLIC_SYNC_SERVER_URL: ${{ vars.NUMEN_SYNC_SERVER_URL }}
+          PUBLIC_ACCOUNT_SERVER_URL: ${{ vars.NUMEN_ACCOUNT_SERVER_URL }}
         run: npm run build --prefix apps/landing
 
       - name: Check what the built site tells search engines

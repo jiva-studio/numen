@@ -32,7 +32,7 @@ func TestAReachedSearchLimitIsAHealthItemUntilTheNextAnsweredEmbedding(t *testin
 	}
 
 	items := w.health.List()
-	if len(items) != 1 || items[0].Key != "search-limit" || items[0].Severity != health.Error || items[0].Text != "Numen Compute search limit reached until 1 January 2027" {
+	if len(items) != 1 || items[0].Key != "search-limit" || items[0].Severity != health.Error || items[0].Text != "Numen Compute search limit reached until 31 December 2026, 19:00" {
 		t.Fatalf("items = %+v, want the search limit until the reset of the server", items)
 	}
 
@@ -65,7 +65,7 @@ func TestAReachedChatLimitStaysAfterAnAnsweredEmbedding(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if texts := listHealthTexts(w); len(texts) != 1 || texts[0] != "Numen Compute chat limit reached until 1 January 2027" {
+	if texts := listHealthTexts(w); len(texts) != 1 || texts[0] != "Numen Compute chat limit reached until 31 December 2026, 19:00" {
 		t.Fatalf("items = %q, want the chat limit only", texts)
 	}
 
@@ -86,7 +86,7 @@ func TestAReachedTranscriptionLimitIsAHealthItemUntilTheNextAnsweredTranscriptio
 	w.waitUntilNoRun(t, lecture)
 
 	items := w.health.List()
-	if len(items) != 1 || items[0].Key != "transcription-limit" || items[0].Severity != health.Error || items[0].Text != "Numen Compute transcription limit reached until 1 January 2027" {
+	if len(items) != 1 || items[0].Key != "transcription-limit" || items[0].Severity != health.Error || items[0].Text != "Numen Compute transcription limit reached until 31 December 2026, 19:00" {
 		t.Fatalf("items = %+v, want the transcription limit until the reset of the server", items)
 	}
 

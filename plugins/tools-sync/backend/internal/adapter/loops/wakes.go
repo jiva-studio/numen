@@ -149,20 +149,3 @@ func (w *Wakes) notify() {
 	default:
 	}
 }
-
-// ChainWake carries the hint of a longer chain to the loop of the chain: hints sent before the loop takes one are kept as one.
-type ChainWake struct{ signal chan struct{} }
-
-// NewChainWake returns a wake that holds one hint.
-func NewChainWake() *ChainWake { return &ChainWake{signal: make(chan struct{}, 1)} }
-
-// WakeChain asks the loop of the chain to read the chain of the server.
-func (w *ChainWake) WakeChain() {
-	select {
-	case w.signal <- struct{}{}:
-	default:
-	}
-}
-
-// WatchChain returns the channel the loop of the chain waits on.
-func (w *ChainWake) WatchChain() <-chan struct{} { return w.signal }

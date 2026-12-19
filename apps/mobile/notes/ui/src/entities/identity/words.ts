@@ -5,12 +5,13 @@ export const WORDS = {
   keyStoreFailed: 'The identity could not be saved. Check the screen lock of the phone.',
   chainOutdated:
     'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
+  noKeptWords: 'This device keeps no recovery words.',
+  restorePending: 'A restore is in progress on this device.',
   readFailed: (reason: string): string => `The identity could not be read: ${reason}`,
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
   nobodyRecovers:
     'Neither Numen nor support can recover these words. If you lose the words and all your devices, you lose access to your cloud vaults.',
   share: 'Save',
   copy: 'Copy',
-  wordsSaved: 'I saved the words',
   recoveryWords: 'Recovery words',
 } as const

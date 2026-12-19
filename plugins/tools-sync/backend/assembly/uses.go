@@ -3,9 +3,6 @@ package assembly
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chainloop"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/droporphans"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
@@ -42,10 +39,6 @@ func NewDownloadUses(
 	}
 }
 
-func NewAccountUses(deps accountdata.Deps) (*accountdata.ReadState, *accountdata.DeleteCloudData, *accountdata.ExportAccount) {
-	return accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps)
-}
-
 func NewLinkUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.Start, *shareinvite.ListInvitations, *shareinvite.Revoke) {
 	return shareinvite.NewStart(deps, hub), shareinvite.NewListInvitations(hub), shareinvite.NewRevoke(deps, hub)
 }
@@ -56,15 +49,6 @@ func NewRequestUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.L
 
 func NewJoinUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.ReadLink, *shareinvite.Join, *shareinvite.GetStatus) {
 	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)
-}
-
-// NewChain returns the chain loop and the choice of Numen Sync that adopts the chain of the server through the adopt of the loop.
-// The loop adopts at once when hinted receives.
-func NewChain(deps chaincourier.Deps, jitter ports.Jitter, signIns ports.SignIns, hinted <-chan struct{}) (*chainloop.Loop, *chaincourier.Choose) {
-	adopt := chaincourier.NewAdopt(deps)
-	return chainloop.NewLoop(chainloop.Deps{
-		Publish: chaincourier.NewPublish(deps), Adopt: adopt, Clock: deps.Clock, Jitter: jitter, SignIns: signIns, Health: deps.Health, Hinted: hinted,
-	}), chaincourier.NewChoose(deps.Choose, adopt)
 }
 
 // NewLifecycle returns the owner of the loops of the sync, whose final pass passes over the vaults of final.

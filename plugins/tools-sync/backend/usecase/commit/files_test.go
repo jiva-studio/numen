@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -70,7 +71,7 @@ func TestCommitMoves_CommitsAMetadataOnlyRevisionThatNamesTheBlobOfTheHead(t *te
 	if !bytes.Equal(revision.GetPathHash(), note.HashPath(s.vault.Key, "Papers/Old report.pdf")) {
 		t.Error("the path hash is not the hash of the new path")
 	}
-	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
+	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), accountprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
 		t.Error("the signature of the revision of the move does not verify")
 	}
 	oldMeta, newMeta := synctest.OpenMeta(t, s.vault.Key, before), synctest.OpenMeta(t, s.vault.Key, revision)
@@ -164,7 +165,7 @@ func TestCommitRemovals_CommitsATombstoneWithNoBlobAndNoMetadata(t *testing.T) {
 	if !bytes.Equal(revision.GetPathHash(), note.HashPath(s.vault.Key, "Papers/Report.pdf")) {
 		t.Error("the path hash of the tombstone is not the hash of the removed path")
 	}
-	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
+	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), accountprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
 		t.Error("the signature of the tombstone does not verify")
 	}
 	if outcomes[0].Record.Path != "Papers/Report.pdf" || !bytes.Equal(outcomes[0].Record.FileID, first.FileID) {

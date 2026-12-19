@@ -20,6 +20,8 @@ type Authority interface {
 	// IsTakingFile reports whether the plugin takes the file at the path: a plugin whose manifest declares
 	// onFilesChanged with a mask takes the types it matches, and one that declares none takes every file.
 	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
+	// IsVaultProvider reports whether the manifest of the plugin declares the capability vault.provider.
+	IsVaultProvider(pluginID string) bool
 }
 
 // Source lends the vault the host works and the list of vaults a plugin changes.

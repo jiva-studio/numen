@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/sourcehealth"
+	windowhistory "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/history"
 	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
 
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
@@ -68,6 +69,7 @@ type Config struct {
 	SafeMode           bool
 	Absent             bool
 	Scales             Scales
+	HistorySize        int64
 	machine            Machine
 }
 
@@ -198,6 +200,7 @@ func createSettingsWiring(c Config, exec *PluginExecution, prefs *PluginPreferen
 		Declarations:    prefs.configuration.pluginSettingDeclarer,
 		ConnectionTypes: prefs.views.Types,
 		PluginInfos:     prefs.views.Infos,
+		PluginStates:    prefs.views.Infos,
 		Checks:          prefs.views.Checks,
 		Detection:       prefs.detection,
 		HandleError:     getErrorHandler(c.IndexPath, res),
@@ -208,7 +211,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	// texts are the text versions the open made over its index, or nil where it makes none.
 	exec = getPluginExecution(exec)
 	settings := createSettingsWiring(c, exec, prefs, res)
-	base := vaultwiring.OpenAccess(getVaultLocations(c.Paths), GetClock(res), res.vault.locks, res.vault.watches, texts)
+	base := vaultwiring.OpenAccess(getVaultLocations(c.Paths), GetClock(res), res.vault.locks, res.vault.watches, texts, settings.HandleError)
 	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles, exec.Runtime.Resolver.CanServe), res.absentFiles
 	plan := vaultwiring.IndexPlan{
 		ChunkPolicy:        vaultwiring.ChunkPolicy{Chunks: res.chunks, Profiles: exec.Runtime.Resolver},
@@ -219,6 +222,20 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
 	return settings, plan, base
+}
+
+func recordHistory(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index) (vaultwiring.IndexPlan, vaultwiring.Parts) {
+	v = vaultwiring.RecordHistory(v, db)
+	plan.Writers = v.Writers
+	return plan, v
+}
+
+func newHistoryTrims(c Config, res *Resources, v vaultwiring.Parts, db *vaultwiring.Index) *windowhistory.Trims {
+	limit := c.HistorySize
+	if limit == 0 {
+		limit = vaultwiring.DesktopHistorySize
+	}
+	return windowhistory.NewTrims(vaultwiring.NewKeepHistoryTrimmed(v, db, limit), getErrorHandler(c.IndexPath, res))
 }
 
 func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {

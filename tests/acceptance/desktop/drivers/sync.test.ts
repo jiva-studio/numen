@@ -4,7 +4,7 @@ import { BucketTransfer } from './bucketTransfer.js'
 import type { IdentityDriver } from './identity.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 import type { Scenario } from './scenario.js'
-import { ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
+import { ENV_ACCOUNT_URL, ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
 import { getIntervalSeconds, parsePlans } from '../support/syncArguments.js'
 import { findBackendPids, findChildBackendPids, SYNC_PLUGIN, SyncDriver } from './sync.js'
 
@@ -82,6 +82,7 @@ describe('stand isolation', () => {
   const createDriver = () => {
     vi.stubEnv(ENV_OWN_STACK, 'test')
     vi.stubEnv(ENV_URL, 'http://127.0.0.1:18787')
+    vi.stubEnv(ENV_ACCOUNT_URL, 'http://127.0.0.1:18792')
     vi.stubEnv(ENV_ROOT_KEY, initialKey)
     const scenario = { setPluginSetting: vi.fn(), usePlaintextKeyFile: vi.fn() }
     const sync = new SyncDriver(scenario as unknown as Scenario, {} as IdentityDriver)
@@ -129,6 +130,8 @@ describe('stand isolation', () => {
 
     for (const profile of [scenario, second]) {
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'server', 'http://127.0.0.1:18787')
+      expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'signInServer', 'http://127.0.0.1:18792')
+      expect(profile.setPluginSetting).toHaveBeenCalledWith('md.numen.account', 'server', 'http://127.0.0.1:18792')
       expect(profile.setPluginSetting).toHaveBeenCalledWith(SYNC_PLUGIN, 'epochRootKey', currentKey)
       expect(profile.setPluginSetting).not.toHaveBeenCalledWith(SYNC_PLUGIN, 'downloadOnDemand', expect.anything())
       expect(profile.usePlaintextKeyFile).toHaveBeenCalledOnce()

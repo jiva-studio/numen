@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/kitpdf"
 	licensingadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
@@ -17,7 +18,8 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 	}
 	entropy := vaultwiring.GetEntropy()
 	deps := identity.NewDeps(install.Keys.Store, getDeviceName(res), vaultDeps.Clock, entropy).
-		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
+		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock).
+		WithUserCheck(getUserCheck())
 	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
 	return &windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
@@ -27,6 +29,7 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 			Delete:        identity.NewDeleteIdentity(deps),
 			StartRestore:  identity.NewStartRestore(deps),
 		},
+		Backup: identity.NewWordsBackup(deps),
 		Kit: windowidentity.KitUseCases{
 			Save:    identity.NewSaveRecoveryKit(deps, kitpdf.NewSaver(dialog)),
 			Restore: identity.NewStartRestoreFromKit(deps),
@@ -49,8 +52,9 @@ func openAccount(res *Resources) *identity.Account {
 	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, getDeviceName(res), GetClock(res), vaultwiring.GetEntropy(), res.Stores.Progress, res.Stores.Chains)
 }
 
-func openAccountLink(res *Resources, account *identity.Account) *devicelink.AccountLink {
-	return devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), getDeviceName(res), GetClock(res), vaultwiring.GetEntropy(), res.links))
+func openAccountLink(res *Resources, account *identity.Account, registry *plugin.Registry) *devicelink.AccountLink {
+	deps := devicelink.NewDeps(identity.NewAccountIdentity(account), getDeviceName(res), GetClock(res), vaultwiring.GetEntropy(), res.links)
+	return devicelink.NewAccountLink(deps.WithRevokeAnswerers(devicelink.NewRevokeAnswerers(registry)))
 }
 
 func openWindowIdentityUseCases(install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {

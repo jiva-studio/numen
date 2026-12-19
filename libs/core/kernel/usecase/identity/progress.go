@@ -1,8 +1,8 @@
 package identity
 
-// Progress keeps in memory what the identity use cases have in progress: the restore that waits for the chain of a
-// sync plugin and the words made for the identity being created. The use cases of the windows and of the plugins of
-// one installation share one.
+// Progress keeps in memory what the identity use cases have in progress: the restore that waits for the chain of an
+// identity:link plugin and the words made for the identity being created. The use cases of the windows and of the
+// plugins of one installation share one.
 type Progress struct {
 	restores restoreHold
 	pending  restoreReader

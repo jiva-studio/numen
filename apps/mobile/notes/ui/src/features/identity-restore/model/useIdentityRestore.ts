@@ -23,7 +23,7 @@ const waitFor = (ms: number, signal: AbortSignal): Promise<void> =>
 
 /**
  * The restore of the identity of another device from its 12 recovery words: the words go to the core, and the phone
- * reads the identity a second apart, for a minute at most, until the sync server completed the restore. The words are
+ * reads the identity a second apart, for a minute at most, until the account server completed the restore. The words are
  * forgotten once the identity is restored or the person cancels.
  */
 export function useIdentityRestore(

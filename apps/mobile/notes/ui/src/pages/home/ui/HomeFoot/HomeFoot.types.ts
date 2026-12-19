@@ -2,11 +2,15 @@ import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 
-/** The answer of the agent shown above the bar: the step it runs now, its text, and whether it still works. */
+/**
+ * The answer of the agent shown above the bar: the step it runs now, its text, whether it still works, and the run it
+ * can undo, if any.
+ */
 interface FootAnswer {
   readonly step: string
   readonly text: string
   readonly isRunning: boolean
+  readonly agentRun?: string
 }
 
 /** The page open over the views, if any, and whether its note is being edited. */

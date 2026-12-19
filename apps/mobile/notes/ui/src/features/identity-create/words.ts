@@ -1,5 +1,5 @@
 /** The words of the creation of an identity on the phone. */
 export const WORDS = {
   title: 'Your recovery words',
-  continue: 'Continue',
+  written: 'I wrote the words down',
 } as const

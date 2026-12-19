@@ -26,6 +26,7 @@ import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import {
+  createAgentClients,
   createFileTextClients,
   createMobileClients,
   createSettingsClients,
@@ -131,11 +132,11 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity,
-    agent: createAgentApi(clients.connectionCalls, async () => {
+    agent: createAgentApi(createAgentClients(transport), async () => {
       const lines = await health.readHealthLines()
       return lines.find((line) => line.id === COMPUTE_CHAT_LIMIT)?.text
     }),
-    dictation: createDictationApi(clients.connectionCalls, NumenCore, identity),
+    dictation: createDictationApi(clients.connectionCalls, NumenCore),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     menu: { vaults, health },
     openVault,

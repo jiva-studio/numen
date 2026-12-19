@@ -10,6 +10,7 @@ use (
 	./libs/shared/licensing
 	./libs/shared/identity
 	./libs/shared/netaddr
+	./libs/shared/accountprotocol
 	./libs/shared/syncprotocol
 	./libs/core/kernel
 	./libs/core/platform
@@ -23,6 +24,7 @@ use (
 	./libs/plugin/sdk-go/host
 	./libs/plugin/sdk-go/wasm
 	./libs/shared/protocol
+	./plugins/account
 	./plugins/agents-acp
 	./plugins/agents-antigravity
 	./plugins/agents-claude
@@ -65,6 +67,7 @@ replace (
 	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0 => ./libs/shared/licensing
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0 => ./libs/shared/identity
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 => ./libs/shared/netaddr
+	github.com/jiva-studio/numen/libs/shared/accountprotocol v0.0.0 => ./libs/shared/accountprotocol
 	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0 => ./libs/shared/syncprotocol
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0 => ./libs/core/kernel
 	github.com/jiva-studio/numen/libs/core/platform v0.0.0 => ./libs/core/platform

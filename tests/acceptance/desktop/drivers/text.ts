@@ -14,7 +14,8 @@ const CREATE_TEXT = 'Create text'
 /** Recognizes the text of a PDF; beside PDF Reader, the palette names it by its plugin. */
 const DOCUMENT_OCR = 'Document OCR'
 const PROOFREAD_TEXT = 'Proofread text'
-const TRANSCRIBE = 'Transcribe'
+/** Transcribes a recording with a model on this device; beside Numen Compute, Create text lists each model. */
+const ON_THIS_DEVICE = /^On this device/
 const IMPORT_LINK = 'Import link'
 const DOWNLOAD_CAPTIONS = 'Download captions'
 const DOWNLOAD_MEDIA = 'Download media'
@@ -44,7 +45,8 @@ export class TextDriver {
 
   async transcribe(filePath: string): Promise<void> {
     await this.tab.showFile(filePath)
-    await this.application.runCommand(TRANSCRIBE)
+    await this.application.runCommand(CREATE_TEXT)
+    await this.application.pickItem(ON_THIS_DEVICE)
     await this.expectMadeText(filePath)
   }
 
