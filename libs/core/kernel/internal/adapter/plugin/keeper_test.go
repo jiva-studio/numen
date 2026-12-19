@@ -90,7 +90,6 @@ func (l *keptLauncher) launch(ctx context.Context, _ catalogmanifest.DiscoveredP
 	return cmd.Process, io.NopCloser(strings.NewReader(fmt.Sprintf("NUMEN_READY port=%d\n", l.port))), nil
 }
 
-// holdLaunches makes every launch wait until the returned function is called.
 func (l *keptLauncher) holdLaunches(t *testing.T) func() {
 	t.Helper()
 	l.held = make(chan struct{})
@@ -380,7 +379,7 @@ func TestAShutDownStopsAPersistentPluginAndStartsNoneAgain(t *testing.T) {
 	}
 }
 
-func TestAShutDownReturnsOnlyOnceAStartOfTheKeeperUnderWayHasEnded(t *testing.T) {
+func TestTeardownAllReturnsOnlyAfterAStartOfTheKeeperInProgressEnds(t *testing.T) {
 	host := newKeptHost(t)
 	releaseLaunch := host.launcher.holdLaunches(t)
 	host.Management.Keeper.KeepAll(t.Context())
@@ -390,8 +389,8 @@ func TestAShutDownReturnsOnlyOnceAStartOfTheKeeperUnderWayHasEnded(t *testing.T)
 	go func() { tornDown <- host.Management.Teardown.TeardownAll(t.Context(), releaseGrace) }()
 
 	select {
-	case <-tornDown:
-		t.Fatal("TeardownAll returned while a start of the keeper was under way")
+	case err := <-tornDown:
+		t.Fatalf("TeardownAll returned (%v) while a start of the keeper was in progress", err)
 	case <-time.After(quietPeriod):
 	}
 	releaseLaunch()

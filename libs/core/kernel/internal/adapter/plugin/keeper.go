@@ -42,8 +42,7 @@ type Keeper struct {
 	refreshing   bool
 	refreshAgain bool
 	isKeepingAll bool
-	isClosed     bool
-	starts       sync.WaitGroup
+	runs         runGroup
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -182,21 +181,12 @@ func (k *Keeper) endStart(ctx context.Context, pluginID string) {
 	}
 }
 
-// goStart starts the plugin on its own goroutine unless closeStarts was called.
 func (k *Keeper) goStart(ctx context.Context, pluginID string) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if !k.isClosed {
-		k.starts.Go(func() { k.start(ctx, pluginID) })
-	}
+	k.runs.goRun(func() { k.start(ctx, pluginID) })
 }
 
-// closeStarts refuses the starts and refreshes that would begin from now on and returns once those under way have ended.
 func (k *Keeper) closeStarts() {
-	k.mu.Lock()
-	k.isClosed = true
-	k.mu.Unlock()
-	k.starts.Wait()
+	k.runs.close()
 }
 
 func (k *Keeper) isHolding(pluginID string) bool {
@@ -218,15 +208,11 @@ func (k *Keeper) isHolding(pluginID string) bool {
 func (k *Keeper) Refresh(ctx context.Context) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if k.isClosed {
-		return
-	}
 	if k.refreshing {
 		k.refreshAgain = true
 		return
 	}
-	k.refreshing = true
-	k.starts.Go(func() { k.runRefresh(context.WithoutCancel(ctx)) })
+	k.refreshing = k.runs.goRun(func() { k.runRefresh(context.WithoutCancel(ctx)) })
 }
 
 func (k *Keeper) runRefresh(ctx context.Context) {
@@ -274,4 +260,28 @@ func (k *Keeper) stop(ctx context.Context, pluginID string) {
 	if err := k.stopper.StopPlugin(ctx, pluginID); err != nil {
 		k.report(fmt.Errorf("stop plugin %s: %w", pluginID, err))
 	}
+}
+
+// runGroup runs functions on their own goroutines until it is closed. Closing it waits for the functions that run.
+type runGroup struct {
+	mu       sync.Mutex
+	isClosed bool
+	running  sync.WaitGroup
+}
+
+func (g *runGroup) goRun(run func()) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.isClosed {
+		return false
+	}
+	g.running.Go(run)
+	return true
+}
+
+func (g *runGroup) close() {
+	g.mu.Lock()
+	g.isClosed = true
+	g.mu.Unlock()
+	g.running.Wait()
 }
