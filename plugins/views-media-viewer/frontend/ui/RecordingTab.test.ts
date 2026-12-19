@@ -7,6 +7,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 import RecordingTab from './RecordingTab.vue'
 import { CUES, TALK_URL, createPlayer, createRecordings, flush } from '../testing/fakes'
+import { createMediaPlayer } from '../model/mediaPlayer'
 import type { Recordings } from '../types'
 import { WORDS } from '../words'
 
@@ -77,6 +78,34 @@ describe('a recording tab', () => {
     answer({ mediaUrl: TALK_URL, mediaType: 'audio/mpeg', pageUrl: '' })
     await flush()
     expect(tab.find('.recording__note').text()).toBe(WORDS.unplayable)
+    tab.unmount()
+  })
+
+  it('plays a recording whose Play was pressed while the recording was still being read', async () => {
+    const { recordings } = createRecordings()
+    let answer: () => void = () => undefined
+    recordings.listTextItems = () => new Promise((resolve) => (answer = () => resolve([])))
+    const element = document.createElement('audio')
+    const play = vi.spyOn(element, 'play').mockImplementation(async () => {
+      element.dispatchEvent(new Event('play'))
+    })
+    const tab = mount(RecordingTab, {
+      props: {
+        path: 'talks/Ants.mp3',
+        recordings,
+        how: { audioPlayer: createMediaPlayer(() => element), plays: () => true },
+      },
+      attachTo: document.body,
+    })
+    await flush()
+
+    await tab.find(`button[aria-label="${WORDS.play}"]`).trigger('click')
+    answer()
+    await flush()
+
+    expect(play).toHaveBeenCalledOnce()
+    expect(element.src).toBe(TALK_URL)
+    expect(tab.find(`button[aria-label="${WORDS.pause}"]`).exists()).toBe(true)
     tab.unmount()
   })
 
