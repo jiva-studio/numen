@@ -24,10 +24,13 @@ func (stranger) Authenticate(string) (string, error) { return "", errors.New("un
 
 func (stranger) IsTakingFile(string, string, []domain.NoteType) bool { return false }
 
-// author is the caller and the run a request reached the host with.
+func (stranger) IsVaultProvider(string) bool { return true }
+
+// author is the caller, its declaration of vault.provider and the run a request reached the host with.
 type author struct {
-	caller string
-	run    string
+	caller          string
+	run             string
+	isVaultProvider bool
 }
 
 func sendWrite(t *testing.T, auth Authority, run string) author {
@@ -37,7 +40,9 @@ func sendWrite(t *testing.T, auth Authority, run string) author {
 	mux := http.NewServeMux()
 	mux.Handle(procedure, connect.NewUnaryHandler(procedure,
 		func(ctx context.Context, _ *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-			found = author{caller: vaultdomain.GetCaller(ctx), run: vaultdomain.GetRun(ctx)}
+			found = author{
+				caller: vaultdomain.GetCaller(ctx), run: vaultdomain.GetRun(ctx), isVaultProvider: vaultdomain.IsVaultProvider(ctx),
+			}
 			return connect.NewResponse(&v1.WriteFileResponse{}), nil
 		}, getCallerOption(auth)))
 	server := httptest.NewServer(mux)
@@ -76,5 +81,21 @@ func TestARunFromAnUnknownCallerIsNotTaken(t *testing.T) {
 
 	if got != (author{}) {
 		t.Errorf("a request without a known token reached the core as %+v", got)
+	}
+}
+
+func TestAWriteOfAVaultProviderCarriesItsDeclaration(t *testing.T) {
+	got := sendWrite(t, holder{id: "org.example.mirror", isVaultProvider: true}, "")
+
+	if got != (author{caller: "org.example.mirror", isVaultProvider: true}) {
+		t.Errorf("the write of a plugin that declares vault.provider reached the core as %+v", got)
+	}
+}
+
+func TestAWriteOfAnotherPluginCarriesNoDeclaration(t *testing.T) {
+	got := sendWrite(t, holder{id: "md.numen.agents.tools.vault"}, "")
+
+	if got.isVaultProvider {
+		t.Errorf("the write of a plugin that does not declare vault.provider reached the core as %+v", got)
 	}
 }

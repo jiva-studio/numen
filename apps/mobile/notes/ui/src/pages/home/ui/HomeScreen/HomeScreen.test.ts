@@ -3,15 +3,17 @@
  * note and file clients, and the chats with an agent that answers from a few rules.
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
+import { acp } from '@numen/plugin-sdk/contracts'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVaultFile } from '@/entities/file'
 import { createFileTextApi } from '@/features/file-text'
-import { createFileTextClients } from '@/shared/api/clients'
+import { createFileTextClients, createMobileClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import type { Agent } from '@/features/agent-chat'
+import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { CHATS, COMPUTE_LIMIT, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
@@ -542,5 +544,128 @@ describe('the home screen', () => {
     await flushPromises()
     expect(home.emitted('vault-opened')).toEqual([[{ id: 'work', name: 'Work' }]])
     expect(home.get('.home-screen').attributes('inert')).toBeUndefined()
+  })
+})
+
+/** The agent of the core, asked through the real connection call client and undone through the real history client. */
+function createAgentOfTheCore(
+  changes: readonly acp.ToolCall[],
+  undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },
+) {
+  const tasks: acp.TaskRequest[] = []
+  const undos: Array<{ vaultId: string; run: string }> = []
+  const frame = (update: MessageInitShape<typeof acp.TaskFrameSchema>['update']) => ({
+    frame: {
+      case: 'data' as const,
+      value: toBinary(acp.TaskFrameSchema, create(acp.TaskFrameSchema, { update })),
+    },
+  })
+  const transport = createCoreTransport({
+    connectionCalls: {
+      call: async function* (request) {
+        tasks.push(fromBinary(acp.TaskRequestSchema, request.payload))
+        for (const change of changes) {
+          yield frame({ case: 'toolCall', value: change })
+          yield frame({
+            case: 'toolCallUpdate',
+            value: { toolCallId: change.toolCallId, status: acp.ToolCallStatus.COMPLETED },
+          })
+        }
+        yield frame({ case: 'agentMessageChunk', value: { text: 'Added the seeds' } })
+        yield {
+          frame: {
+            case: 'done' as const,
+            value: toBinary(
+              acp.TaskDoneSchema,
+              create(acp.TaskDoneSchema, { stopReason: acp.StopReason.END_TURN }),
+            ),
+          },
+        }
+      },
+      listRows: () => ({
+        rows: [
+          {
+            connectionId: 'numen-agent',
+            connectionName: 'Numen agent',
+            options: {},
+            fields: [{ key: 'model', title: 'Model', optionsFrom: 'llm.models' }],
+          },
+        ],
+      }),
+      listRowOptions: () => ({ options: [{ value: 'example/heron', title: 'Heron' }] }),
+    },
+    history: {
+      undoRun: (request) => {
+        undos.push({ vaultId: request.vaultId, run: request.run })
+        return undoRun(request)
+      },
+    },
+  })
+  return { tasks, undos, agent: createAgentApi(createMobileClients(transport)) }
+}
+
+const writeOf = (toolCallId: string, path: string) =>
+  create(acp.ToolCallSchema, {
+    toolCallId,
+    title: 'note_write',
+    kind: acp.ToolKind.EDIT,
+    content: [path],
+    locations: [{ path }],
+  })
+
+async function sendFromTheViews(home: Home): Promise<void> {
+  await home.get('.message-field__agent').trigger('click')
+  await home.get('.message-field__agent').trigger('click')
+  await flushPromises()
+}
+
+const findUndo = (home: Home) =>
+  home.findAll('[role="status"] button').find((button) => button.text() === 'Undo')
+
+describe('the undo of an agent run on the home screen', () => {
+  it('offers Undo on the card of a run that wrote notes, undoes that run, and says which notes it undid and kept', async () => {
+    const core = createAgentOfTheCore(
+      [writeOf('one', 'Plans/Seeds 2027.md'), writeOf('two', 'Beds/Compost.md')],
+      () => ({ undone: ['Plans/Seeds 2027.md'], kept: ['Beds/Compost.md'] }),
+    )
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+
+    const undo = findUndo(home)
+    expect(undo).toBeDefined()
+    await undo?.trigger('click')
+    await flushPromises()
+
+    expect(core.undos).toEqual([{ vaultId: 'garden', run: core.tasks[0]?.toolContext['app/run'] }])
+    expect(core.undos[0]?.run).toBeTruthy()
+    expect(home.get('[role="status"]').text()).toContain(
+      'Undone: Seeds 2027. Changed since, kept: Compost',
+    )
+    expect(findUndo(home)).toBeUndefined()
+  })
+
+  it('says only what it undid when no note changed since the run', async () => {
+    const core = createAgentOfTheCore([writeOf('one', 'Plans/Seeds 2027.md')], () => ({
+      undone: ['Plans/Seeds 2027.md'],
+    }))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+
+    await findUndo(home)?.trigger('click')
+    await flushPromises()
+
+    const card = home.get('[role="status"]').text()
+    expect(card).toContain('Undone: Seeds 2027')
+    expect(card).not.toContain('Changed since, kept')
+  })
+
+  it('offers no Undo on the card of a run that wrote nothing', async () => {
+    const core = createAgentOfTheCore([], () => ({}))
+    const home = await mountHome({ message: 'When do peas go out?', agent: core.agent })
+    await sendFromTheViews(home)
+
+    expect(home.get('[role="status"]').text()).toContain('Added the seeds')
+    expect(findUndo(home)).toBeUndefined()
+    expect(core.undos).toEqual([])
   })
 })

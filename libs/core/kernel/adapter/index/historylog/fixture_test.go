@@ -21,7 +21,8 @@ import (
 
 const (
 	agentsPlugin = "md.numen.agents.tools.vault"
-	syncPlugin   = "md.numen.tools.sync"
+	// mirrorPlugin stands for a plugin whose manifest declares the capability vault.provider.
+	mirrorPlugin = "org.example.mirror"
 	heatRun      = "01JRUNHEAT0000000000000000"
 )
 
@@ -55,6 +56,12 @@ func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 
 func asAgent(ctx context.Context, run string) context.Context {
 	return vaultdomain.WithRun(vaultdomain.WithCaller(ctx, agentsPlugin), run)
+}
+
+// asVaultProvider is a write of mirrorPlugin as the host endpoint names it: the caller and its declaration of
+// vault.provider.
+func asVaultProvider(ctx context.Context) context.Context {
+	return vaultdomain.WithVaultProvider(vaultdomain.WithCaller(ctx, mirrorPlugin))
 }
 
 func (f historyFixture) write(ctx context.Context, t *testing.T, path, content string) {

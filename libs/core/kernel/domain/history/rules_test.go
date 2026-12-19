@@ -9,8 +9,14 @@ import (
 
 const (
 	agentsPlugin = "md.numen.agents.tools.vault"
-	syncPlugin   = "md.numen.tools.sync"
 	heatRun      = "01JRUNHEAT0000000000000000"
+)
+
+// byVaultProvider is a write of a plugin whose manifest declares the capability vault.provider: it copies the
+// writes of other devices into the vault. byOtherAuthor is a write of the person or of any other plugin.
+const (
+	byVaultProvider = true
+	byOtherAuthor   = false
 )
 
 func getNoon() time.Time { return time.Date(2026, 3, 14, 12, 0, 0, 0, time.UTC) }
@@ -25,27 +31,25 @@ func getAgentWrite(path string, at time.Time) history.Entry {
 	return entry
 }
 
-func TestAWriteOfThePersonIsRecorded(t *testing.T) {
-	if !history.IsRecorded("", "Heat.md") {
-		t.Error("a write of the person is not recorded")
+func TestAWriteOfThePersonOrAnotherPluginIsRecorded(t *testing.T) {
+	for _, path := range []string{"Heat.md", "Physics/Heat.md"} {
+		if !history.IsRecorded(byOtherAuthor, path) {
+			t.Errorf("a write of %s by the person or an agent is not recorded", path)
+		}
 	}
 }
 
-func TestAWriteOfAnAgentIsRecorded(t *testing.T) {
-	if !history.IsRecorded(agentsPlugin, "Physics/Heat.md") {
-		t.Error("a write of an agent is not recorded")
-	}
-}
-
-func TestAWriteOfSyncIsNotRecorded(t *testing.T) {
-	if history.IsRecorded(syncPlugin, "Heat.md") {
-		t.Error("a write of Sync is recorded")
+func TestAWriteOfAVaultProviderIsNotRecorded(t *testing.T) {
+	for _, path := range []string{"Heat.md", "Physics/Heat.md"} {
+		if history.IsRecorded(byVaultProvider, path) {
+			t.Errorf("a write of %s by a plugin that declares vault.provider is recorded", path)
+		}
 	}
 }
 
 func TestAWriteInsideTheServiceFolderIsNotRecorded(t *testing.T) {
 	for _, path := range []string{".numen/workspace.json", ".numen/plugins/md.numen.agents.tools.vault/state.json"} {
-		if history.IsRecorded("", path) {
+		if history.IsRecorded(byOtherAuthor, path) {
 			t.Errorf("a write of %s is recorded", path)
 		}
 	}

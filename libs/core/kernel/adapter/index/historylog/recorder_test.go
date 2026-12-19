@@ -64,19 +64,30 @@ func TestAPluginWriteRecordsThePluginAndTheRun(t *testing.T) {
 	}
 }
 
-func TestAWriteBySyncIsNotRecorded(t *testing.T) {
+func TestAWriteByAVaultProviderIsNotRecorded(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
 
-	f.write(vaultdomain.WithCaller(t.Context(), syncPlugin), t, "Heat.md", heatAfter)
+	f.write(asVaultProvider(t.Context()), t, "Heat.md", heatAfter)
 
 	if entries := f.fileEntries(t, "Heat.md"); len(entries) != 0 {
-		t.Errorf("a write by Sync was recorded: %+v", entries)
+		t.Errorf("a write by a plugin that declares vault.provider was recorded: %+v", entries)
 	}
 }
 
-func TestWhatSyncLeftIsTheBeforeOfTheNextWrite(t *testing.T) {
+func TestAWriteByTheSamePluginWithoutTheDeclarationIsRecorded(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
-	f.write(vaultdomain.WithCaller(t.Context(), syncPlugin), t, "Heat.md", heatAfter)
+
+	f.write(vaultdomain.WithCaller(t.Context(), mirrorPlugin), t, "Heat.md", heatAfter)
+
+	entries := f.fileEntries(t, "Heat.md")
+	if len(entries) != 1 || entries[0].Caller != mirrorPlugin {
+		t.Errorf("a write by a plugin that does not declare vault.provider was recorded as %+v", entries)
+	}
+}
+
+func TestWhatAVaultProviderLeftIsTheBeforeOfTheNextWrite(t *testing.T) {
+	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f.write(asVaultProvider(t.Context()), t, "Heat.md", heatAfter)
 
 	f.write(t.Context(), t, "Heat.md", heatLater)
 
@@ -85,7 +96,7 @@ func TestWhatSyncLeftIsTheBeforeOfTheNextWrite(t *testing.T) {
 		t.Fatalf("%d entries, want the write of the person only: %+v", len(entries), entries)
 	}
 	if got := f.readContent(t, entries[0].HashBefore); got != heatAfter {
-		t.Errorf("the content before reads %q, want what Sync left", got)
+		t.Errorf("the content before reads %q, want what the vault provider left", got)
 	}
 }
 
