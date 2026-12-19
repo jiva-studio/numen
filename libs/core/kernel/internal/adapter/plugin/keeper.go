@@ -42,6 +42,7 @@ type Keeper struct {
 	refreshing   bool
 	refreshAgain bool
 	isKeepingAll bool
+	starts       sync.WaitGroup
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -91,7 +92,7 @@ func (k *Keeper) Keep(ctx context.Context, pluginID string) {
 	k.mu.Lock()
 	k.kept[pluginID] = struct{}{}
 	k.mu.Unlock()
-	go k.start(context.WithoutCancel(ctx), pluginID)
+	k.goStart(context.WithoutCancel(ctx), pluginID)
 }
 
 // Drop stops keeping the plugin. The caller stops its process.
@@ -131,7 +132,7 @@ func (k *Keeper) restartAfterExit(pluginID string, exited <-chan struct{}) {
 	}
 	go func() {
 		<-exited
-		k.start(context.Background(), pluginID)
+		k.goStart(context.Background(), pluginID)
 	}()
 }
 
@@ -176,8 +177,24 @@ func (k *Keeper) endStart(ctx context.Context, pluginID string) {
 	delete(k.starting, pluginID)
 	k.mu.Unlock()
 	if isAskedAgain {
-		go k.start(ctx, pluginID)
+		k.goStart(ctx, pluginID)
 	}
+}
+
+func (k *Keeper) goStart(ctx context.Context, pluginID string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.mode.IsClosed() {
+		k.starts.Go(func() { k.start(ctx, pluginID) })
+	}
+}
+
+func (k *Keeper) closeStarts() {
+	// The host is closed before this lock is taken, so a start or refresh that takes the lock later does not begin.
+	k.mu.Lock()
+	clear(k.kept)
+	k.mu.Unlock()
+	k.starts.Wait()
 }
 
 func (k *Keeper) isHolding(pluginID string) bool {
@@ -198,14 +215,16 @@ func (k *Keeper) isHolding(pluginID string) bool {
 // if its requirements hold then. It returns at once; calls that come while a refresh runs make it run once more.
 func (k *Keeper) Refresh(ctx context.Context) {
 	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.mode.IsClosed() {
+		return
+	}
 	if k.refreshing {
 		k.refreshAgain = true
-		k.mu.Unlock()
 		return
 	}
 	k.refreshing = true
-	k.mu.Unlock()
-	go k.runRefresh(context.WithoutCancel(ctx))
+	k.starts.Go(func() { k.runRefresh(context.WithoutCancel(ctx)) })
 }
 
 func (k *Keeper) runRefresh(ctx context.Context) {
