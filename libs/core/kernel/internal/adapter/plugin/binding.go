@@ -1,12 +1,16 @@
 package plugin
 
+type safeModeSetter interface {
+	SetSafeMode(enabled bool)
+}
+
 // Binding gives the host the mode and the vault path the plugins run under.
 type Binding struct {
-	teardown *Teardown
+	teardown safeModeSetter
 	mode     *Mode
 }
 
-func NewBinding(teardown *Teardown, mode *Mode) Binding {
+func NewBinding(teardown safeModeSetter, mode *Mode) Binding {
 	return Binding{teardown: teardown, mode: mode}
 }
 
