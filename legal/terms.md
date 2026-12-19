@@ -1,6 +1,6 @@
 ---
 title: Terms of Use
-updated: 29 November 2026
+updated: 19 December 2026
 ---
 
 ## 1. Parties
@@ -11,11 +11,12 @@ updated: 29 November 2026
 
 **2.1** The Numen application is free software licensed under the AGPL-3.0. The licence governs its use, copying and modification. The application is provided without warranty to the extent stated in the licence.
 
-## 3. Paid products
+## 3. Services
 
-**3.1** Each paid product has its own terms, which apply to it:
+**3.1** Each service has its own terms, which apply to it:
 
 - Numen Sync: [Terms of Service](/sync/terms), [Privacy Policy](/sync/privacy), [Refund Policy](/sync/refunds) and [Support](/sync/support).
+- Numen Compute: [Terms of Service](/compute/terms) and [Privacy Policy](/compute/privacy).
 
 ## 4. This website
 
