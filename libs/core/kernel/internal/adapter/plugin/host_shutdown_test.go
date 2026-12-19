@@ -324,6 +324,7 @@ func readStartedChild(t *testing.T, file string) startedChild {
 	t.Cleanup(func() {
 		if proc, err := os.FindProcess(child.pid); err == nil {
 			wiretest.KillProcess(t, proc)
+			waitForExit(t, proc)
 		}
 	})
 	return child
