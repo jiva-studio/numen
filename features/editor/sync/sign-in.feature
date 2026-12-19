@@ -58,6 +58,7 @@ Feature: Numen Sync signs in
     Scenario: Numen Sync signs in again after the server signs this device out
       Given the person creates an identity
       And the application "editor" starts
-      And the person opens the plans
+      And the person buys the plan "Basic"
+      And the person syncs the vault "Test"
       When the account server signs this device out
       Then this device is signed in to the account server
