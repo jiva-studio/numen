@@ -1,7 +1,8 @@
 ---
 /**
- * The status page: whether the website, the docs, the forum and Numen Sync are up, with the uptime
- * of each over the last 90 days. The cards are drawn empty and filled from the status feed.
+ * The status page: whether the website, the docs, the forum, Numen Sync, the Numen account and
+ * Numen Compute are up, with the uptime of each over the last 90 days. The cards stand in the groups
+ * of the status feed, are drawn empty and are filled from the feed.
  */
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
@@ -10,8 +11,14 @@ import { STATUS_FEED } from '../components/page/site'
 import '../styles/status.css'
 
 const title = 'Status — numen'
-const description = 'Whether the Numen website, docs, forum and Numen Sync are up, and their uptime over the last 90 days.'
-const CARDS = ['Website', 'Docs', 'Forum', 'Sync']
+const description =
+  'Whether the Numen website, docs and forum, Numen Sync, the Numen account and Numen Compute are up, and their uptime over the last 90 days.'
+const GROUPS = [
+  { name: 'Site', cards: ['Website', 'Docs', 'Forum'] },
+  { name: 'Sync', cards: ['Sync', 'Numen Sync Flow'] },
+  { name: 'Account', cards: ['Account'] },
+  { name: 'Compute', cards: ['Compute', 'Numen Compute LLM Flow', 'Numen Compute Transcribe Flow'] },
+]
 const DAYS = Array.from({ length: 90 }, (_, index) => index)
 ---
 
@@ -24,31 +31,38 @@ const DAYS = Array.from({ length: 90 }, (_, index) => index)
         <h1 class="st-headline">All systems <em>operational.</em></h1>
         <p class="st-updated">&nbsp;</p>
       </div>
-      <div class="st-grid" id="status-cards" data-feed={STATUS_FEED}>
+      <div class="st-groups" id="status-cards" data-feed={STATUS_FEED}>
         {
-          CARDS.map((name) => (
-            <article class="st-card" data-card={name}>
-              <div class="st-card__head">
-                <h2>{name}</h2>
-                <span class="chip chip--paused">Checking</span>
-              </div>
-              <div class="bars">
-                {DAYS.map(() => (
-                  <i class="none" />
+          GROUPS.map((group) => (
+            <section class="st-group">
+              <h2 class="st-section-title">{group.name}</h2>
+              <div class="st-grid">
+                {group.cards.map((name) => (
+                  <article class="st-card" data-card={name}>
+                    <div class="st-card__head">
+                      <h3>{name}</h3>
+                      <span class="chip chip--paused">Checking</span>
+                    </div>
+                    <div class="bars">
+                      {DAYS.map(() => (
+                        <i class="none" />
+                      ))}
+                    </div>
+                    <div class="st-card__foot">
+                      <span>90 days ago</span>
+                      <span class="st-card__summary">&nbsp;</span>
+                      <span>Today</span>
+                    </div>
+                  </article>
                 ))}
               </div>
-              <div class="st-card__foot">
-                <span>90 days ago</span>
-                <span class="st-card__summary">&nbsp;</span>
-                <span>Today</span>
-              </div>
-            </article>
+            </section>
           ))
         }
       </div>
 
       <section class="st-incidents" id="status-incidents-section" aria-labelledby="status-incidents-title" hidden>
-        <h2 class="st-incidents__title" id="status-incidents-title">Incidents</h2>
+        <h2 class="st-section-title" id="status-incidents-title">Incidents</h2>
         <ul class="st-incidents__list" id="status-incidents"></ul>
       </section>
     </div>
