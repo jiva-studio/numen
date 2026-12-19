@@ -6,13 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
-	"syscall"
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/reflect/protodesc"
-	"google.golang.org/protobuf/types/descriptorpb"
-	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
@@ -49,16 +45,25 @@ func serve(t *testing.T, serverVersion uint32) (*recordingService, string) {
 	return service, server.URL
 }
 
+func sendVersion(version string) connect.ClientOption {
+	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			req.Header().Set(accountprotocol.HeaderVersion, version)
+			return next(ctx, req)
+		}
+	}))
+}
+
 func ask(url string, options ...connect.ClientOption) error {
 	client := accountv1connect.NewSignInServiceClient(http.DefaultClient, url, options...)
 	_, err := client.GetChallenge(context.Background(), connect.NewRequest(&accountv1.GetChallengeRequest{DeviceSignKey: make([]byte, 32)}))
 	return err
 }
 
-func TestAClientSendsTheProtocolVersionOfItsPackageInTheHeaderOfEveryRequest(t *testing.T) {
+func TestAServerOfTheSameVersionRunsTheCall(t *testing.T) {
 	service, url := serve(t, accountprotocol.Version)
 
-	if err := ask(url, connect.WithInterceptors(accountprotocol.NewVersionInterceptor())); err != nil {
+	if err := ask(url, sendVersion("2")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,20 +75,13 @@ func TestAClientSendsTheProtocolVersionOfItsPackageInTheHeaderOfEveryRequest(t *
 func TestAServerOfAnotherVersionAnswersFailedPreconditionAndNeverRunsTheCall(t *testing.T) {
 	service, url := serve(t, accountprotocol.Version+1)
 
-	err := ask(url, connect.WithInterceptors(accountprotocol.NewVersionInterceptor()))
+	err := ask(url, sendVersion("2"))
 
-	if !errors.Is(err, accountprotocol.ErrUpdateRequired) {
-		t.Fatalf("error = %v, want ErrUpdateRequired", err)
-	}
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("code = %v, want failed precondition", connect.CodeOf(err))
 	}
 	if got := service.calls(); len(got) != 0 {
 		t.Errorf("the service ran %d calls, want none", len(got))
-	}
-	failure, ok := errors.AsType[*connect.Error](err)
-	if !ok || len(failure.Details()) == 0 {
-		t.Fatalf("error = %v, want preserved UpdateRequired detail", err)
 	}
 }
 
@@ -111,14 +109,8 @@ func TestTheMismatchCarriesTheVersionOfTheServerInAnUpdateRequiredDetail(t *test
 
 func TestARequestWithoutTheHeaderOrWithAHeaderThatIsNoNumberIsAMismatch(t *testing.T) {
 	service, url := serve(t, accountprotocol.Version)
-	notANumber := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(accountprotocol.HeaderVersion, "one")
-			return next(ctx, req)
-		}
-	}))
 
-	for name, option := range map[string]connect.ClientOption{"no header": connect.WithInterceptors(), "not a number": notANumber} {
+	for name, option := range map[string]connect.ClientOption{"no header": connect.WithInterceptors(), "not a number": sendVersion("one")} {
 		err := ask(url, option)
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Errorf("%s: error = %v, want failed precondition", name, err)
@@ -131,25 +123,18 @@ func TestARequestWithoutTheHeaderOrWithAHeaderThatIsNoNumberIsAMismatch(t *testi
 
 func TestAnErrorThatIsNotAMismatchIsLeftAsTheServerSentIt(t *testing.T) {
 	_, url := serve(t, accountprotocol.Version)
-	client := accountv1connect.NewSignInServiceClient(http.DefaultClient, url, connect.WithInterceptors(accountprotocol.NewVersionInterceptor()))
+	client := accountv1connect.NewSignInServiceClient(http.DefaultClient, url, sendVersion("2"))
 
 	_, err := client.SignIn(t.Context(), connect.NewRequest(&accountv1.SignInRequest{}))
 
-	if errors.Is(err, accountprotocol.ErrUpdateRequired) || connect.CodeOf(err) != connect.CodeUnimplemented {
+	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("error = %v, want the unimplemented of the service", err)
 	}
 }
 
 type stubStreamingClientConn struct {
 	connect.StreamingClientConn
-	header       http.Header
-	receiveErr   error
-	closeRespErr error
 }
-
-func (s *stubStreamingClientConn) RequestHeader() http.Header { return s.header }
-func (s *stubStreamingClientConn) Receive(any) error          { return s.receiveErr }
-func (s *stubStreamingClientConn) CloseResponse() error       { return s.closeRespErr }
 
 type stubStreamingHandlerConn struct {
 	connect.StreamingHandlerConn
@@ -158,114 +143,6 @@ type stubStreamingHandlerConn struct {
 
 func (s *stubStreamingHandlerConn) RequestHeader() http.Header { return s.header }
 
-func newUnknownErrorDetail(t *testing.T) *connect.ErrorDetail {
-	t.Helper()
-	fileName := "unknown_detail_test.proto"
-	msgName := "UnknownDetail"
-	fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name:        &fileName,
-		MessageType: []*descriptorpb.DescriptorProto{{Name: &msgName}},
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	detail, err := connect.NewErrorDetail(dynamicpb.NewMessage(fd.Messages().Get(0)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return detail
-}
-
-func newUpdateRequiredError(t *testing.T, code connect.Code, extra ...*connect.ErrorDetail) *connect.Error {
-	t.Helper()
-	failure := connect.NewError(code, errors.New("mismatch"))
-	for _, d := range extra {
-		failure.AddDetail(d)
-	}
-	detail, err := connect.NewErrorDetail(&accountv1.UpdateRequired{ServerVersion: 9})
-	if err != nil {
-		t.Fatal(err)
-	}
-	failure.AddDetail(detail)
-	return failure
-}
-
-func TestVersionInterceptor_StreamingClientSetsHeaderAndMapsErrors(t *testing.T) {
-	t.Parallel()
-	interceptor := accountprotocol.NewVersionInterceptor()
-	mismatch := newUpdateRequiredError(t, connect.CodeFailedPrecondition)
-
-	stub := &stubStreamingClientConn{
-		header:       make(http.Header),
-		receiveErr:   mismatch,
-		closeRespErr: mismatch,
-	}
-	wrapped := interceptor.WrapStreamingClient(func(context.Context, connect.Spec) connect.StreamingClientConn {
-		return stub
-	})
-	conn := wrapped(t.Context(), connect.Spec{})
-	if got := stub.header.Get(accountprotocol.HeaderVersion); got != "2" {
-		t.Errorf("stream header = %q, want 2", got)
-	}
-	if err := conn.Receive(nil); !errors.Is(err, accountprotocol.ErrUpdateRequired) {
-		t.Errorf("Receive error = %v, want ErrUpdateRequired", err)
-	}
-	if err := conn.CloseResponse(); !errors.Is(err, accountprotocol.ErrUpdateRequired) {
-		t.Errorf("CloseResponse error = %v, want ErrUpdateRequired", err)
-	}
-
-	called := false
-	handler := interceptor.WrapStreamingHandler(func(context.Context, connect.StreamingHandlerConn) error {
-		called = true
-		return nil
-	})
-	if err := handler(t.Context(), &stubStreamingHandlerConn{header: make(http.Header)}); err != nil || !called {
-		t.Errorf("client WrapStreamingHandler err=%v called=%v, want nil and true", err, called)
-	}
-}
-
-func TestVersionInterceptor_MapsCanceledSocketAndUpdateDetails(t *testing.T) {
-	t.Parallel()
-	interceptor := accountprotocol.NewVersionInterceptor()
-	invoke := func(ctx context.Context, nextErr error) error {
-		fn := interceptor.WrapUnary(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
-			return nil, nextErr
-		})
-		_, err := fn(ctx, connect.NewRequest(&accountv1.GetChallengeRequest{}))
-		return err
-	}
-
-	canceledCtx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	sockErr := connect.NewError(connect.CodeCanceled, syscall.ECONNRESET)
-	if err := invoke(canceledCtx, sockErr); !errors.Is(err, context.Canceled) || !errors.Is(err, syscall.ECONNRESET) {
-		t.Errorf("canceled socket error = %v, want both context.Canceled and ECONNRESET", err)
-	}
-	if err := invoke(t.Context(), sockErr); errors.Is(err, context.Canceled) {
-		t.Errorf("active context socket error = %v, must not wrap context.Canceled", err)
-	}
-	otherErr := connect.NewError(connect.CodeUnavailable, errors.New("down"))
-	if err := invoke(canceledCtx, otherErr); errors.Is(err, context.Canceled) {
-		t.Errorf("canceled non-socket error = %v, must not wrap context.Canceled", err)
-	}
-
-	wrongCode := newUpdateRequiredError(t, connect.CodeInvalidArgument)
-	if err := invoke(t.Context(), wrongCode); errors.Is(err, accountprotocol.ErrUpdateRequired) {
-		t.Errorf("wrong code with UpdateRequired detail = %v, must not wrap ErrUpdateRequired", err)
-	}
-
-	withUnknownFirst := newUpdateRequiredError(t, connect.CodeFailedPrecondition, newUnknownErrorDetail(t))
-	if err := invoke(t.Context(), withUnknownFirst); !errors.Is(err, accountprotocol.ErrUpdateRequired) {
-		t.Errorf("unknown detail before UpdateRequired = %v, want ErrUpdateRequired", err)
-	}
-
-	plainPrecond := connect.NewError(connect.CodeFailedPrecondition, errors.New("other precondition"))
-	if err := invoke(t.Context(), plainPrecond); err == nil || errors.Is(err, accountprotocol.ErrUpdateRequired) || connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("plain precondition = %v, want original CodeFailedPrecondition", err)
-	}
-}
-
 func TestVersionHandlerInterceptor_StreamingAndVersionParsingBounds(t *testing.T) {
 	t.Parallel()
 	interceptor := accountprotocol.NewVersionHandlerInterceptor(10)
@@ -273,7 +150,7 @@ func TestVersionHandlerInterceptor_StreamingAndVersionParsingBounds(t *testing.T
 	clientCalled := false
 	clientFn := interceptor.WrapStreamingClient(func(context.Context, connect.Spec) connect.StreamingClientConn {
 		clientCalled = true
-		return &stubStreamingClientConn{header: make(http.Header)}
+		return &stubStreamingClientConn{}
 	})
 	_ = clientFn(t.Context(), connect.Spec{})
 	if !clientCalled {

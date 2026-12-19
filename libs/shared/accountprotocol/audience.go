@@ -44,13 +44,3 @@ func hasExtraAddressParts(parsed *url.URL) bool {
 func isDefaultPort(scheme, port string) bool {
 	return port == "" || (scheme == schemeHTTP && port == "80") || (scheme == schemeHTTPS && port == "443")
 }
-
-// IsSameAddress reports whether both are addresses of a server and name the same scheme, host and port.
-func IsSameAddress(a, b string) bool {
-	left, err := NormalizeAddress(a)
-	if err != nil {
-		return false
-	}
-	right, err := NormalizeAddress(b)
-	return err == nil && left == right
-}
