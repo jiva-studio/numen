@@ -89,6 +89,7 @@ describe('the request', () => {
 
     expect(agent.calls[0]?.request.toolContext).toStrictEqual({
       'md.numen.views.flashcards.studio/deck': 'decks/Orchard.md',
+      'app/run': expect.any(String),
     })
     expect(agent.calls[0]?.request.vaultId).toBe('vault-orchard')
   })

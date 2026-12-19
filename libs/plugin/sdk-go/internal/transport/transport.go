@@ -25,8 +25,8 @@ type bearer struct {
 	token string
 }
 
-// NewBearer presents the token as the plugin's own on every call, unary or streaming. An empty token
-// presents none.
+// NewBearer presents the token as the plugin's own on every call, unary or streaming, and on a unary call the
+// agent run WithRun named. An empty token presents none.
 func NewBearer(token string) connect.Interceptor {
 	return &bearer{token: token}
 }
@@ -35,6 +35,9 @@ func (b *bearer) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		if b.token != "" {
 			req.Header().Set("Authorization", "Bearer "+b.token)
+		}
+		if run := getRun(ctx); run != "" {
+			req.Header().Set(runHeader, run)
 		}
 		return next(ctx, req)
 	}

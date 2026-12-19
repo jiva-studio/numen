@@ -18,6 +18,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -188,6 +189,7 @@ func (h registryHandler) CallTool(
 		return connect.NewResponse(&v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
 	}
 	ctx = context.WithValue(ctx, callContextKey{}, req.Msg.GetContext())
+	ctx = transport.WithRun(ctx, req.Msg.GetContext()[transport.RunContextKey])
 	ctx = context.WithValue(ctx, vaultKey{}, req.Msg.GetVaultId())
 	return connect.NewResponse(&v1.CallToolResponse{Result: one.run(ctx, req.Msg.GetArguments())}), nil
 }

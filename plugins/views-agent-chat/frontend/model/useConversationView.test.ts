@@ -42,6 +42,7 @@ describe('the conversation view', () => {
 
     expect(calls[0]?.request.toolContext).toStrictEqual({
       'md.numen.views.flashcards.studio/card': 'k3v9q2m8xa',
+      'app/run': expect.any(String),
     })
     expect(calls[0]?.request.vaultId).toBe('vault-orchard')
   })

@@ -6,12 +6,39 @@ interface TurnGroup {
   readonly paths: readonly string[]
 }
 
-/** What the agent answers: plain text, a thing it did and the note it did it in, or notes in groups. */
+/**
+ * What the agent answers: plain text, a thing it did and the note it did it in, or notes in groups. `run` names the
+ * run of the question when it completed a change, which the core can undo.
+ */
 export interface Reply {
   readonly text: string
   readonly action?: string
   readonly path?: string
   readonly groups?: readonly TurnGroup[]
+  readonly run?: string
+}
+
+/** What an undo of a run did: the notes given back their state before it, and those kept because they changed since. */
+export interface Undone {
+  readonly undone: readonly string[]
+  readonly kept: readonly string[]
+}
+
+/** Undoes a run of the agent in the vault, or resolves to the line that says why it cannot. */
+export type Undo = (vaultId: string, run: string) => Promise<Result<Undone, string>>
+
+const getNoteName = (path: string): string => (path.split('/').at(-1) ?? path).replace(/\.md$/, '')
+
+/** Formats what an undo did: the names of the notes it undid, then the names of those it kept. */
+export function getUndoneText(result: Undone, words: { undone: string; kept: string }): string {
+  const list = (paths: readonly string[]) => paths.map(getNoteName).join(', ')
+  const lines = [
+    result.undone.length > 0 || result.kept.length === 0
+      ? [words.undone, list(result.undone)].filter(Boolean).join(': ')
+      : '',
+    result.kept.length > 0 ? `${words.kept}: ${list(result.kept)}` : '',
+  ]
+  return lines.filter(Boolean).join('. ')
 }
 
 /** One turn of a chat: the person's message, or the agent's reply. */
@@ -79,8 +106,9 @@ export function getChatTitle(text: string): string {
 /** Lists the models of the agent, the one it uses by default first, or says why it cannot. */
 export type ListModels = () => Promise<Result<readonly AgentModel[], string>>
 
-/** The agent a message is put to, and the models it answers with. */
+/** The agent a message is put to, the models it answers with, and the undo of a run that changed notes. */
 export interface Agent {
   readonly ask: Ask
   readonly listModels: ListModels
+  readonly undo: Undo
 }

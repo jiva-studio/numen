@@ -61,6 +61,7 @@ export const agent: Agent = {
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
+  undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
 }
 
 function answer(text: string): Reply {

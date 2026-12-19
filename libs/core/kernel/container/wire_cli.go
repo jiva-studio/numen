@@ -55,6 +55,7 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			if err != nil {
 				return cli.IndexRun{}, err
 			}
+			plan, vaultDeps = recordHistory(plan, vaultDeps, db)
 			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
@@ -239,6 +240,7 @@ func openCLIPluginWork(
 	if err != nil {
 		return nil, err
 	}
+	vaultDeps = vaultwiring.RecordHistory(vaultDeps, db)
 	storage := openVaultTextVersions(vaultDeps, db, plugins, chunks)
 	pluginWork, err := openWork(storage, db, v)
 	if err != nil {

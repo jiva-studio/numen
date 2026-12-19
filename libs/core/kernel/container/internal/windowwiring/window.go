@@ -146,6 +146,7 @@ func Build(
 	window.Installation.Mount(editor.NewRoute(windowstate.NewRoute(window.Page.Window, window.Page.Gate.CountQuestions())))
 	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake})
 	mountNote(window, &notes, db, plugins.Kinds.List, writeWake)
+	mountHistory(window, ports, vaultDeps, db, &notes.Place)
 	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
 	mountRemoteVaults(window, ports, moves.Change.Add, plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{

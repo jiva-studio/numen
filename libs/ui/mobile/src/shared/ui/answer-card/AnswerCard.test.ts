@@ -70,4 +70,21 @@ describe('an answer card', () => {
     await card.trigger('pointerup', pointer(110))
     expect(card.emitted('dismiss')).toBeUndefined()
   })
+
+  it('offers its action by its label and acts on it without opening', async () => {
+    const card = mountCard({ actionLabel: 'Undo' })
+    const action = card.findAll('button').find((button) => button.text() === 'Undo')
+    expect(action).toBeDefined()
+    await action?.trigger('click')
+    expect(card.emitted('act')).toHaveLength(1)
+    expect(card.emitted('open')).toBeUndefined()
+  })
+
+  it('offers no action without a label', () => {
+    expect(
+      mountCard()
+        .findAll('button')
+        .map((button) => button.text()),
+    ).not.toContain('Undo')
+  })
 })

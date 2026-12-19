@@ -27,6 +27,7 @@ type VaultWriter struct {
 	opts    vaultconfig.Options
 	ignored *vaultconfig.IgnoreRules
 	lock    *vaultLock
+	record  recording
 }
 
 // OpenForWriting prepares a vault to be changed. The folder must already be
@@ -112,7 +113,23 @@ func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string
 	if err := checkMove(ctx, root, leaves, arrives, hash, isAliasRequired); err != nil {
 		return err
 	}
-	return renameToTarget(ctx, root, leaves, arrives, to, hash != nil)
+	return w.record.moveRecorded(ctx, root, moveEnds{leaves: leaves, arrives: arrives, from: from, to: to}, hash != nil)
+}
+
+// moveEnds are the two ends of a move: as names under the root of the vault, and as the caller gave them.
+type moveEnds struct {
+	leaves, arrives, from, to string
+}
+
+func (r recording) moveRecorded(ctx context.Context, root *os.Root, ends moveEnds, hasBaseline bool) error {
+	found, recorded := r.readPrior(ctx, root, ends.leaves, ends.from, ends.to)
+	if err := renameToTarget(ctx, root, ends.leaves, ends.arrives, ends.to, hasBaseline); err != nil {
+		return err
+	}
+	if recorded {
+		r.recordMove(ctx, ends.from, ends.to, found.version)
+	}
+	return nil
 }
 
 func checkMove(ctx context.Context, root *os.Root, from, to string, hash *string, isAliasRequired bool) error {
@@ -209,8 +226,12 @@ func (w *VaultWriter) Remove(ctx context.Context, path string) (err error) {
 	defer closeAndJoin(&err, root)
 	w.lock.write.Lock()
 	defer w.lock.write.Unlock()
+	found, recorded := w.record.readPrior(ctx, root, name, path)
 	if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
+	}
+	if recorded && found.existed {
+		w.record.recordRemoval(ctx, path, found.version)
 	}
 	// A note that is already absent is a successful delete.
 	return nil

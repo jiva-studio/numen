@@ -59,6 +59,27 @@ func TestFindPluginByCapability_SelectsLowestID(t *testing.T) {
 	}
 }
 
+func TestHasCapabilityReadsTheManifestOfThePlugin(t *testing.T) {
+	host := newHostOfProviders(t)
+	setPlugin(host.Management, "org.example.mirror", manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
+		ID: "org.example.mirror", Capabilities: []string{bridge.CapabilityVaultProvider},
+	}})
+
+	for _, tc := range []struct {
+		pluginID, capability string
+		want                 bool
+	}{
+		{"org.example.mirror", bridge.CapabilityVaultProvider, true},
+		{"md.numen.provider-a", bridge.CapabilityVaultProvider, false},
+		{"md.numen.provider-a", bridge.CapabilitySearchSource, true},
+		{"org.example.unknown", bridge.CapabilityVaultProvider, false},
+	} {
+		if got := host.Management.Registry.HasCapability(tc.pluginID, tc.capability); got != tc.want {
+			t.Errorf("%s has %s: %v, want %v", tc.pluginID, tc.capability, got, tc.want)
+		}
+	}
+}
+
 func TestHost_ListsPluginsInIDOrder(t *testing.T) {
 	host := newHostOfProviders(t)
 	want := []string{"md.numen.provider-a", "md.numen.provider-b", "md.numen.provider-c"}

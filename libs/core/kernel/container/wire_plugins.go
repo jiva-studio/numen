@@ -220,7 +220,7 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
 		Activation: management.Activation,
 		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Keep: management.Settings, Details: processes.RunningProcesses},
-		Files:      management.ContentTypes,
+		Manifests:  plugin.NewCallerManifests(management.ContentTypes, management.Registry),
 		Lent:       services, CallCancels: searchcancel.NewSearches(processes.clock),
 		GetTools: func() hostendpoint.PluginTools { return tools },
 		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},

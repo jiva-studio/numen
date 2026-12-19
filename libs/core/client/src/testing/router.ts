@@ -6,6 +6,7 @@ import {
   ContributionService,
   FileService,
   FileDialogService,
+  HistoryService,
   LogService,
   IdentityService,
   LicenseService,
@@ -54,6 +55,7 @@ const SERVICES = {
   licenses: LicenseService,
   identity: IdentityService,
   vectorRecipes: VectorRecipeService,
+  history: HistoryService,
 } as const
 
 type ServiceName = keyof typeof SERVICES
