@@ -56,10 +56,13 @@ func (c restoreCompletion) startOver(ctx context.Context, secret identitylib.Rec
 	if _, err := checkRestoreMark(mark.text, mark.isUnmarkedConfirmed); err != nil {
 		return err
 	}
+	release, err := c.gate.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if replaced != nil {
-		if err := c.deleteUnsaved(ctx, replaced); err != nil {
-			return err
-		}
+		return c.startOverUnsaved(ctx, secret, mark, replaced)
 	}
 	if err := c.records.checkAbsent(ctx); err != nil {
 		return err

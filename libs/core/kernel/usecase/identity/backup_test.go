@@ -550,3 +550,23 @@ func TestStartRestoreOverUnsaved_KeepsABackedUpIdentity(t *testing.T) {
 		t.Errorf("the backed up identity is gone: %v", err)
 	}
 }
+
+func TestStartRestoreOverUnsaved_KeepsTheIdentityWhenTheKeyStoreRefusesTheRestore(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	created, err := k.getOrCreate.Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.keys.failSets(errBroken)
+
+	err = identity.NewStartRestore(k.deps).ExecuteOverUnsaved(t.Context(), getLegalWords(), "", true)
+	k.keys.failSets(nil)
+
+	if !errors.Is(err, identitydomain.ErrKeyStore) {
+		t.Errorf("error = %v, want ErrKeyStore", err)
+	}
+	if found, err := k.get.Execute(t.Context()); err != nil || found.AccountFingerprint != created.AccountFingerprint {
+		t.Errorf("the identity is gone after a refused write of the restore: %v", err)
+	}
+}

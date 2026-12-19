@@ -359,7 +359,11 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 			f.wakes.WakeForSeq("Journal", 9)
 		},
 		2 * time.Minute: func() {
-			<-hintPassed
+			select {
+			case <-hintPassed:
+			case <-time.After(10 * time.Second):
+				t.Error("no pass over Notes for its hint")
+			}
 			f.wakes.WakeForSeq("Notes", 5)
 		},
 	})
