@@ -20,7 +20,7 @@ func (c *fakeCreator) GetOrCreateIdentity(context.Context) (session.Identity, er
 	return c.identity, c.err
 }
 
-func TestGetOrCreate_AnswersWhetherTheBackupIsMade(t *testing.T) {
+func TestGetOrCreate_ReportsWhetherTheBackupIsMade(t *testing.T) {
 	for _, isBackedUp := range []bool{false, true} {
 		creator := &fakeCreator{identity: session.Identity{AccountFingerprint: "acct", IsBackedUp: isBackedUp}}
 
@@ -32,7 +32,7 @@ func TestGetOrCreate_AnswersWhetherTheBackupIsMade(t *testing.T) {
 	}
 }
 
-func TestGetOrCreate_ReturnsTheRefusalOfTheKeyStore(t *testing.T) {
+func TestGetOrCreate_FailsWithErrKeyStoreWhenTheKeyStoreRefuses(t *testing.T) {
 	creator := &fakeCreator{err: session.ErrKeyStore}
 
 	if _, err := identitysetup.NewGetOrCreate(creator).Execute(t.Context()); !errors.Is(err, session.ErrKeyStore) {

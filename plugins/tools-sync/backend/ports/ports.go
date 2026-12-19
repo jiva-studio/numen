@@ -46,11 +46,6 @@ type Identity interface {
 	SignAsDevice(ctx context.Context, message []byte) ([]byte, error)
 }
 
-// IdentityCreator has the host create the identity of this device where there is none.
-type IdentityCreator interface {
-	GetOrCreateIdentity(ctx context.Context) (session.Identity, error)
-}
-
 // Files is the files of one vault and the feed of their changes.
 type Files interface {
 	StatFile(ctx context.Context, path string) (domain.FileStat, error)

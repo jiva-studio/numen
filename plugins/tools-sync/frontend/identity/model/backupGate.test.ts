@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createBackupGate, type BackupGateDeps, type BackupGateView } from './backupGate'
+import { createBackupGate, type BackupGateDeps } from './backupGate'
+
+type BackupGateView = Parameters<BackupGateDeps['openDialog']>[0]
 
 const KEYCHAIN = "Could not read this device's identity. Check the system keychain."
 

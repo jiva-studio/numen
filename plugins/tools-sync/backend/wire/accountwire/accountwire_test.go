@@ -62,7 +62,7 @@ func (s stubAccountData) ExportAccount(context.Context) ([]byte, error) {
 }
 
 func TestAccount_ReturnsErrorBeforeUse(t *testing.T) {
-	acc := accountwire.New()
+	acc := accountwire.New(nil)
 	if _, err := acc.GetAccountState(t.Context(), api.GetAccountStateRequest{}); err == nil {
 		t.Error("GetAccountState before Use: expected error, got nil")
 	}
@@ -76,7 +76,7 @@ func TestAccount_ReturnsErrorBeforeUse(t *testing.T) {
 
 func TestAccount_GetAccountState(t *testing.T) {
 	t.Run("no identity returns empty state without error", func(t *testing.T) {
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{Identity: stubIdentity{err: session.ErrNoIdentity}, Deletion: &stubDeletion{}}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 
@@ -91,7 +91,7 @@ func TestAccount_GetAccountState(t *testing.T) {
 
 	t.Run("unexpected error is returned", func(t *testing.T) {
 		boom := errors.New("boom")
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{Identity: stubIdentity{err: boom}, Deletion: &stubDeletion{}}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 
@@ -101,7 +101,7 @@ func TestAccount_GetAccountState(t *testing.T) {
 	})
 
 	t.Run("returns account fingerprint and deletion state", func(t *testing.T) {
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp"}},
 			Deletion: &stubDeletion{deleted: true},
@@ -123,7 +123,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 
 	t.Run("delete succeeds and returns error on failure", func(t *testing.T) {
 		deletion := &stubDeletion{}
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Identity:   stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp", DeviceSignKey: []byte("k")}},
 			Challenges: stubChallenges{},
@@ -149,7 +149,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 	})
 
 	t.Run("delete and export propagate errors", func(t *testing.T) {
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Identity:   stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp"}},
 			Challenges: stubChallenges{},
