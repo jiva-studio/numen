@@ -68,7 +68,7 @@ message GetAccountChainByRootRequest {
   // root_sign_key is the Ed25519 public key of the recovery signing key, 32 bytes.
   bytes root_sign_key = 2;
   // signature is 64 bytes over accountprotocol.GetChainReadMessage, signed by the recovery key under the recovery
-  // domain of accountprotocol.SignInPluginID.
+  // domain of the plugin that reads the chain (identity.SignForRecovery).
   bytes signature = 3;
 }
 

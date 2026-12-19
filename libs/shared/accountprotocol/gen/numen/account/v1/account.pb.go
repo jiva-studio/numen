@@ -156,7 +156,7 @@ type GetAccountChainByRootRequest struct {
 	// root_sign_key is the Ed25519 public key of the recovery signing key, 32 bytes.
 	RootSignKey []byte `protobuf:"bytes,2,opt,name=root_sign_key,json=rootSignKey,proto3" json:"root_sign_key,omitempty"`
 	// signature is 64 bytes over accountprotocol.GetChainReadMessage, signed by the recovery key under the recovery
-	// domain of accountprotocol.SignInPluginID.
+	// domain of the plugin that reads the chain (identity.SignForRecovery).
 	Signature     []byte `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

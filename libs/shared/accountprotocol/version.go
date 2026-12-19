@@ -13,8 +13,7 @@ const HeaderRequestID = "X-Request-ID"
 // HeaderRetryAfter is the header in which the server names, in seconds, how long to wait before the next call.
 const HeaderRetryAfter = "Retry-After"
 
-// SignInPluginID is the plugin id a sign-in message of Numen Sync is signed under, and the one the recovery key signs a
-// chain read under.
+// SignInPluginID is the plugin id of Numen Sync, which its sign-in messages are signed under.
 const SignInPluginID = "md.numen.tools.sync"
 
 // AccountPluginID is the plugin id of Numen Account. Only a session of a sign-in signed under it may make the account
