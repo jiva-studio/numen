@@ -43,10 +43,7 @@ import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
 
-/**
- * The health items of the plugins, the commands of the window their fixes run, and which plugins
- * are on.
- */
+/** The health items of the plugins, the commands their fixes run, and which plugins are on. */
 interface HealthDeps {
   items: Readonly<Ref<readonly PluginHealthItem[]>>
   commands: Pick<CommandsHost, 'getIds' | 'run'>
@@ -166,11 +163,12 @@ function createInstallationPluginFiles(
 }
 
 function createInstallationHealth(
-  { commands, ...shown }: HealthDeps,
+  { items, commands, isPluginEnabled }: HealthDeps,
   reportError: (error: unknown) => void,
 ) {
   return {
-    ...shown,
+    items,
+    isPluginEnabled,
     canRunCommand: (command: string) => commands.getIds().includes(command),
     runCommand: (command: string, values: Readonly<Record<string, string>>) =>
       runInBackground(commands.run(command, undefined, undefined, values), reportError),
