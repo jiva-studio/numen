@@ -56,18 +56,20 @@ func (c restoreCompletion) startOver(ctx context.Context, secret identitylib.Rec
 	if _, err := checkRestoreMark(mark.text, mark.isUnmarkedConfirmed); err != nil {
 		return err
 	}
+	store, releaseRestores := c.restores.hold(ctx)
+	defer releaseRestores()
 	release, err := c.gate.acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
 	if replaced != nil {
-		return c.startOverUnsaved(ctx, secret, mark, replaced)
+		return c.startOverUnsaved(ctx, store, secret, mark, replaced)
 	}
 	if err := c.records.checkAbsent(ctx); err != nil {
 		return err
 	}
-	return c.start(ctx, secret, mark.text, mark.isUnmarkedConfirmed)
+	return c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed)
 }
 
 func readMark(text string) (identitylib.Mark, error) {
@@ -92,7 +94,7 @@ func checkRestoreMark(markText string, confirmUnmarked bool) (identitylib.Mark, 
 	return mark, nil
 }
 
-func (c restoreCompletion) start(ctx context.Context, secret identitylib.RecoverySecret, markText string, confirmUnmarked bool) error {
+func (c restoreCompletion) start(ctx context.Context, store *pendingStore, secret identitylib.RecoverySecret, markText string, confirmUnmarked bool) error {
 	mark, err := checkRestoreMark(markText, confirmUnmarked)
 	if err != nil {
 		return err
@@ -109,6 +111,6 @@ func (c restoreCompletion) start(ctx context.Context, secret identitylib.Recover
 	if err := c.records.keys.SetKey(ctx, keyentry.PendingRestore, encodePendingRestore(pending)); err != nil {
 		return fmt.Errorf("%w: keep the restore: %w", identitydomain.ErrKeyStore, err)
 	}
-	c.restores.replace(&pendingRestore{recovery: recovery, device: device, mark: mark})
+	store.replaceLocked(&pendingRestore{recovery: recovery, device: device, mark: mark})
 	return nil
 }
