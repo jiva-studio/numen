@@ -64,7 +64,7 @@ A file of a synced vault that is not a note and not an image of 5 MiB or less is
 
 Prerequisites:
 
-- the AVD `numen-arm64`, and no emulator running: the check starts its own and stops only that one;
+- the AVD `numen-arm64`, and no emulator running: the check starts its own and stops only that one; when the AVD has a screen lock, the check waits after the boot until the lock is passed (`adb shell input keyevent 82`, then `adb shell input text <PIN>` and `adb shell input keyevent 66`), and the lock returns whenever SystemUI restarts;
 - `ANDROID_HOME` and `ANDROID_SDK_ROOT` set to `~/Library/Android/sdk`, with its `platform-tools` and `emulator` on `PATH`;
 - `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/27.2.12479018` and JDK 21 as `JAVA_HOME`;
 - `gomobile` in `~/go/bin`, on `PATH`;

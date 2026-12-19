@@ -81,14 +81,17 @@ async function isCurrent(page, name) {
   return (await screen.count()) > 0 && (await screen.first().getAttribute('inert')) === null
 }
 
+// The Back button stays in the floating bar, sunk and inert, while no page is open.
 /**
  * Leaves an open page and goes to the view named by the capsule.
  * @param {Page} page
  * @param {string} name
  */
 async function openView(page, name) {
-  const back = page.locator(byTestId('back'))
-  if (await isShown(back)) await back.click()
+  if (await isCurrent(page, 'Page')) {
+    await page.locator(byTestId('back')).click()
+    await waitFor('the views', () => isCurrent(page, 'Views'))
+  }
   await page.locator(`button[aria-label="${name}"]`).click()
   await waitFor(`the ${name} view`, () => isCurrent(page, name))
 }
@@ -163,20 +166,18 @@ async function openFile(page, path) {
   await row.click()
 }
 
-// A note opens on its page; any other file is downloaded and becomes the focus of the plex.
+// A note opens on its page. Any other file is downloaded and brings Plex forward; the plex draws notes only, so it
+// keeps its focus.
 /**
  * @param {Page} page
  * @param {string} path
  */
 async function waitForShown(page, path) {
-  const name = path.split('/').at(-1) ?? path
-  await waitFor(`${path} to be shown`, async () => {
-    if (await isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))) return true
-    return (
-      (await isCurrent(page, 'Plex')) &&
-      (await getScreen(page, 'Plex').first().innerText()).includes(name)
-    )
-  })
+  await waitFor(`${path} to be shown`, async () =>
+    path.endsWith('.md')
+      ? isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))
+      : (await isCurrent(page, 'Views')) && (await isCurrent(page, 'Plex')),
+  )
 }
 
 /** @type {Partial<Record<string, Action>>} */
@@ -243,16 +244,15 @@ const actions = {
     )
   },
 
-  async 'expect-error'(page, text) {
+  // Taps the file and waits for the error, which the phone puts away after six seconds.
+  async 'expect-open-error'(page, path, text) {
+    await openFile(page, path)
     const alert = page.locator(`${byTestId('error')}[role="alert"]`)
     await waitFor(
       `the error "${text}"`,
       async () => (await isShown(alert)) && (await alert.first().innerText()).includes(text),
     )
   },
-
-  // Taps the file without waiting for it to be shown: a file that cannot be downloaded is not.
-  tap: (page, path) => openFile(page, path),
 
   async 'edit-note'(page, path, text) {
     await waitForRow(

@@ -29,7 +29,9 @@ SKIP_BUILD="${SKIP_BUILD:-0}"
 KEEP_WORK="${KEEP_WORK:-0}"
 SETTLE_S=10
 LEAVE_S=25
-WORK="$(mktemp -d)"
+# The computer reads its seeded keys only from a profile under the temporary folder Go names (TMPDIR, else /tmp), and finds
+# its vault only by the resolved path; mktemp on macOS falls back to /var/folders, a link to /private/var/folders.
+WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/device-check.XXXXXX")" && pwd -P)"
 COMPUTER_VAULT="${WORK}/computer/Test"
 SYNC_PLUGIN="md.numen.tools.sync"
 export CDP_PORT PACKAGE
@@ -128,6 +130,11 @@ is_booted() {
   [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]
 }
 
+# The storage of an application opens once the screen lock of the phone has been passed after the boot.
+is_unlocked() {
+  [[ "$(adb shell getprop sys.user.0.ce_available 2>/dev/null | tr -d '\r')" == "true" ]]
+}
+
 start_emulator() {
   if adb devices | grep -q '^emulator-'; then
     fail "an emulator runs already; this check starts its own and stops only that one"
@@ -136,6 +143,7 @@ start_emulator() {
   EMULATOR_PID=$!
   adb wait-for-device
   wait_until 300 "the emulator to boot" is_booted
+  wait_until 300 "the screen lock of the emulator to be passed" is_unlocked
 }
 
 start_server() {
@@ -286,7 +294,7 @@ expect_computer_note() {
 }
 
 read_phone_file() {
-  adb exec-out run-as "${PACKAGE}" cat "'files/vault/$1'"
+  adb shell "run-as ${PACKAGE} cat 'files/vault/$1'"
 }
 
 has_phone_text() {
@@ -393,12 +401,13 @@ check_download_again() {
   page remove-download Books/Guide.pdf
 }
 
+# Runs before the file is first downloaded: the phone keeps the bytes of a removed download and fills the file from
+# them without the server.
 check_server_away_on_open() {
   stop_sync_server
   local status=0
   {
-    page tap Books/Guide.pdf &&
-      page expect-error "Could not reach the sync server" &&
+    page expect-open-error Books/Guide.pdf "Can't connect right now" &&
       expect_phone_lacks Books/Guide.pdf
   } || status=$?
   start_sync_server
@@ -463,10 +472,10 @@ main() {
   run_step check_note_while_closed
   run_step check_note_while_open
   run_step check_large_file_listed
+  run_step check_server_away_on_open
   run_step check_open_on_tap
   run_step check_remove_download
   run_step check_download_again
-  run_step check_server_away_on_open
   run_step check_moved_file
   run_step check_deleted_file
   run_step check_no_changes_after_leave
