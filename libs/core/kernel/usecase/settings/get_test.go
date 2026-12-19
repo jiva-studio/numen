@@ -31,7 +31,7 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 		},
 	}
 	get := settings.NewGet(
-		read, getPath, func() []plugin.Info { return pluginList }, nil, nil,
+		read, getPath, func(map[string]map[string]any) []plugin.Info { return pluginList }, nil, nil,
 	)
 
 	got, err := get.Execute()
@@ -47,6 +47,31 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 	}
 	if len(got.Plugins) != 1 || got.Plugins[0].ID != "md.numen.test" {
 		t.Errorf("the plugins are %v", got.Plugins)
+	}
+}
+
+func TestGetListsThePluginsWithTheValuesOfTheReadState(t *testing.T) {
+	t.Parallel()
+	state := map[string]map[string]any{"md.numen.test": {"source": "connection"}}
+	var listedUnder map[string]map[string]any
+	get := settings.NewGet(
+		func() (settingsdomain.Snapshot, error) {
+			return settingsdomain.Snapshot{Content: `{"md.numen.test":{"source":"connection"}}`, Version: 4, Plugins: state}, nil
+		},
+		getPath,
+		func(stored map[string]map[string]any) []plugin.Info {
+			listedUnder = stored
+			return nil
+		},
+		nil, nil,
+	)
+
+	if _, err := get.Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := listedUnder["md.numen.test"]["source"]; got != "connection" {
+		t.Errorf("the plugins are listed with the source %v, want the one of the state read", got)
 	}
 }
 

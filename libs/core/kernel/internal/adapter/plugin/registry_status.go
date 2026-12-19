@@ -70,6 +70,16 @@ func (r *Registry) GetPluginStatuses() []PluginStatus {
 // GetPluginInfos returns specifications of all registered plugins and their settings schemas, in
 // the order of their ids.
 func (r *Registry) GetPluginInfos() []plugindomain.Info {
+	return r.listInfos(r.set.values.get)
+}
+
+// GetPluginInfosAt returns the plugins as GetPluginInfos does, with the values in force of their settings resolved
+// from stored, the values of each plugin by id and setting key, in place of the values the host applied so far.
+func (r *Registry) GetPluginInfosAt(stored map[string]map[string]any) []plugindomain.Info {
+	return r.listInfos(func(pluginID string) map[string]any { return stored[pluginID] })
+}
+
+func (r *Registry) listInfos(getStored func(pluginID string) map[string]any) []plugindomain.Info {
 	v, release := r.set.getView()
 	defer release()
 	enabled := v.enabled()
@@ -82,7 +92,7 @@ func (r *Registry) GetPluginInfos() []plugindomain.Info {
 			Version:        p.Manifest.Version,
 			Description:    p.Manifest.Description,
 			Capabilities:   p.Manifest.Capabilities,
-			Settings:       listSettings(p.Manifest, v.getSettings(p.Manifest.ID)),
+			Settings:       listSettings(p.Manifest, p.Manifest.Settings.Resolve(getStored(p.Manifest.ID))),
 			IsActive:       r.sups.IsActive(p.Manifest.ID),
 			Permissions:    p.Manifest.Permissions,
 			HasFrontend:    p.Manifest.Frontend.IsDeclared(),
