@@ -36,8 +36,9 @@ export class ReaderDriver {
 
   async clickButton(label: string, kind: TabKindChoice, reference: string, name: string): Promise<void> {
     const button = await this.getButton(label, kind, reference, name)
+    const hasMenu = (await button.getAttribute('aria-haspopup')) === 'menu'
     await button.click()
-    if ((await button.getAttribute('aria-haspopup')) !== 'menu') return
+    if (!hasMenu) return
     await this.getMenuItemOnThisDevice().click()
   }
 
