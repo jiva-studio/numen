@@ -51,7 +51,7 @@ func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock, random mac
 	progress := NewProgress()
 	progress.restores.attach(keys)
 	return Deps{
-		records: records{keys: keys, clock: clock}, names: names, random: random, progress: progress, createLock: progress.gate,
+		records: records{keys: keys, clock: clock, gate: progress.gate}, names: names, random: random, progress: progress, createLock: progress.gate,
 		backup: backupPorts{UserCheck: noUserCheck{}, BackupSource: deviceBackup{}},
 	}
 }
@@ -62,6 +62,7 @@ func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock, random mac
 func (d Deps) WithCreateLock(lock CreateGate) Deps {
 	if lock != nil {
 		d.createLock = lock
+		d.records.gate = lock
 	}
 	return d
 }
@@ -93,6 +94,7 @@ func (d Deps) WithProgress(progress *Progress) Deps {
 			d.records.keys = watchedKeys{KeyStore: d.records.keys, signal: progress.changes}
 		}
 		d.createLock = progress.gate
+		d.records.gate = progress.gate
 	}
 	return d
 }
