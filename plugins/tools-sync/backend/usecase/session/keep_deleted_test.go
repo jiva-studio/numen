@@ -45,7 +45,7 @@ func refuseAsDeleted(h *keepHarness) {
 	}
 }
 
-func TestKeep_ForgetsTheAccountOnARefusalForADeletedAccountAndStopsSigningIn(t *testing.T) {
+func TestKeep_ForgetsADeletedAccountAndStopsSigningIn(t *testing.T) {
 	choice := &fakeChoice{isChosen: true}
 	deleted := &fakeDeleted{choice: choice}
 	h := newKeepHarnessWithDeletion(choice, deleted)

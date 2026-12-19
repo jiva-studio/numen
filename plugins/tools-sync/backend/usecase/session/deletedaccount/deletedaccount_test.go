@@ -132,7 +132,7 @@ func TestForgetDropsTheLinksOfThisServerAndTheChoiceOfNumenSync(t *testing.T) {
 	}
 }
 
-func TestForgetSaysTheAccountWasDeleted(t *testing.T) {
+func TestForgetReportsThatTheAccountWasDeleted(t *testing.T) {
 	w := newWorld()
 
 	if err := w.forget.Execute(t.Context()); err != nil {
@@ -164,7 +164,7 @@ func TestForgetKeepsTheChoiceAndReturnsTheErrorWhenALinkCannotBeDropped(t *testi
 	}
 }
 
-func TestClearItemTakesTheItemAwayOnceAfterForget(t *testing.T) {
+func TestClearItemClearsTheItemOnceAfterForget(t *testing.T) {
 	w := newWorld()
 	w.forget.ClearItem(t.Context())
 	if len(w.health.cleared) != 0 {

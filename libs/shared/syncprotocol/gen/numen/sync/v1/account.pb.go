@@ -497,7 +497,7 @@ func (x *DeviceRevoked) GetChain() []byte {
 }
 
 // AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in of an account the person deleted, until the
-// server erased it. The device forgets what it keeps of the account and does not sign in again on its own.
+// server erased it. The device then drops its vault links and its choice of Numen Sync, and signs in no more on its own.
 type AccountDeleted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
