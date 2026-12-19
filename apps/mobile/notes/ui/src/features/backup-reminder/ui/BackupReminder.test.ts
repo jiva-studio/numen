@@ -10,7 +10,6 @@ const REMINDER = 'section[aria-label="Back up your identity"]'
 describe('BackupReminder', () => {
   it('shows the reminder once the app is shown again and the identity has no backup by then', async () => {
     const answers = [true, false]
-    let showApp: () => void = () => undefined
     const reminder = mount(BackupReminder, {
       props: {
         identity: {
@@ -25,16 +24,12 @@ describe('BackupReminder', () => {
         },
         storage: createMemoryStorage(),
         isAllowed: true,
-        watchShown: (listener: () => void) => {
-          showApp = listener
-          return () => undefined
-        },
       },
     })
     await flushPromises()
     expect(reminder.find(REMINDER).exists()).toBe(false)
 
-    showApp()
+    document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
 
     expect(reminder.find(REMINDER).exists()).toBe(true)

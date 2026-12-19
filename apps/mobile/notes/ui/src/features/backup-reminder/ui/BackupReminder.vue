@@ -2,7 +2,7 @@
 /**
  * The reminder to back up the identity, at the top of the home screen while `isAllowed`: "Back up" emits `back-up`,
  * Close puts it away until its schedule shows it again. It reads the identity again each time it is allowed and each
- * time the phone shows the app again (`watchShown`).
+ * time the phone shows the app again.
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { ReminderCard } from '@numen/mobile-ui'
@@ -14,15 +14,11 @@ import { useBackupReminder } from '../model/useBackupReminder'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(
-  defineProps<{
-    identity: Pick<IdentityApi, 'getIdentity'>
-    storage: DevicePreferences
-    isAllowed: boolean
-    watchShown?: (listener: () => void) => () => void
-  }>(),
-  { watchShown: watchScreenShown },
-)
+const props = defineProps<{
+  identity: Pick<IdentityApi, 'getIdentity'>
+  storage: DevicePreferences
+  isAllowed: boolean
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ 'back-up': [] }>()
@@ -34,7 +30,7 @@ let stopWatch: () => void = () => undefined
 /* --------------------------------- Hooks ---------------------------------- */
 onMounted(() => {
   runInBackground(reminder.load(), reportFailure)
-  stopWatch = props.watchShown(() => {
+  stopWatch = watchScreenShown(() => {
     if (props.isAllowed) runInBackground(reminder.load(), reportFailure)
   })
 })
