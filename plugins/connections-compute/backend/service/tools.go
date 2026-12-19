@@ -18,8 +18,6 @@ const (
 	transcriptOnceSentence       = "Call transcript_create once per recording: a second call while the first runs starts nothing and reports the state running, and a call on a recording already transcribed starts nothing and reports the state done with the version that is read."
 )
 
-// newTools returns the tools of the plugin: transcript_create, offered while the setting Offer transcription to the
-// agent is on.
 func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store) (*tools.Registry, error) {
 	formats := recording.JoinFormatNames()
 	useSentence := "Use transcript_create on a " + formats + " recording of the vault that has no transcript, when its words are needed now."

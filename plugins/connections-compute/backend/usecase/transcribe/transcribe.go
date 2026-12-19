@@ -304,8 +304,6 @@ func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Re
 	return t.deps.Server.TranscribeRecording(ctx, token, rec)
 }
 
-// findDoneVersion returns the live text version of the recording when it is a transcript of this plugin or made
-// from one, and false when the recording has none.
 func (t *Transcriber) findDoneVersion(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersionID, bool, error) {
 	listing, err := t.deps.Host.GetTexts(vault).ListVersions(ctx, path)
 	if err != nil {

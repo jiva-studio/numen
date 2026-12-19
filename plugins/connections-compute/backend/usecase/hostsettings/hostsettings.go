@@ -13,7 +13,7 @@ const (
 	SettingServer = "server"
 	// SettingSignInServer is the setting of the address of the server this device signs in to.
 	SettingSignInServer = "signInServer"
-	// SettingOfferTranscriptionToAgent is the setting that offers the transcription of recordings to the agent.
+	// SettingOfferTranscriptionToAgent lists transcript_create for the agent while "true"; the manifest has it off.
 	SettingOfferTranscriptionToAgent = "offerTranscriptionToAgent"
 )
 

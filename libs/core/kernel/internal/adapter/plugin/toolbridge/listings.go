@@ -56,8 +56,6 @@ func newListingCache(inputs Listings) *listingCache {
 	return &listingCache{files: inputs.Files, configs: inputs.Configs, getRevision: inputs.Revision, byPlugin: map[string]toolList{}}
 }
 
-// getKey returns the key a listing of the plugin is kept under now, and false while the plugin has no
-// configuration revision.
 func (l *listingCache) getKey(pluginID string) (string, bool) {
 	config := l.configs.GetPluginConfigRevision(pluginID)
 	if config == "" {
