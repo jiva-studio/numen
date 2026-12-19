@@ -8,7 +8,7 @@ import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/p
 import { createHealthClient, createPluginHealthRpc } from '@numen/core-client'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
-import { createMobileClients } from '@/shared/api/clients'
+import { createAgentClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import type { LiveTurn } from '../lib/chat'
 import { createAgentApi } from './agent'
@@ -141,7 +141,7 @@ function createAgentCore(
   return {
     calls,
     undos,
-    agent: createAgentApi(createMobileClients(transport), readLimitLine),
+    agent: createAgentApi(createAgentClients(transport), readLimitLine),
   }
 }
 

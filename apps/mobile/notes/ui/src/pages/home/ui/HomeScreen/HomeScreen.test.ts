@@ -10,7 +10,7 @@ import type { Timer } from '@numen/mobile-ui'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVaultFile } from '@/entities/file'
 import { createFileTextApi } from '@/features/file-text'
-import { createFileTextClients, createMobileClients } from '@/shared/api/clients'
+import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
@@ -547,7 +547,6 @@ describe('the home screen', () => {
   })
 })
 
-/** The agent of the core, asked through the real connection call client and undone through the real history client. */
 function createAgentOfTheCore(
   changes: readonly acp.ToolCall[],
   undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },
@@ -601,7 +600,7 @@ function createAgentOfTheCore(
       },
     },
   })
-  return { tasks, undos, agent: createAgentApi(createMobileClients(transport)) }
+  return { tasks, undos, agent: createAgentApi(createAgentClients(transport)) }
 }
 
 const writeOf = (toolCallId: string, path: string) =>

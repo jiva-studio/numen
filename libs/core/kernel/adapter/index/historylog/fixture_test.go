@@ -58,8 +58,6 @@ func asAgent(ctx context.Context, run string) context.Context {
 	return vaultdomain.WithRun(vaultdomain.WithCaller(ctx, agentsPlugin), run)
 }
 
-// asVaultProvider is a write of mirrorPlugin as the host endpoint names it: the caller and its declaration of
-// vault.provider.
 func asVaultProvider(ctx context.Context) context.Context {
 	return vaultdomain.WithVaultProvider(vaultdomain.WithCaller(ctx, mirrorPlugin))
 }
