@@ -108,11 +108,13 @@ func (h *Handler) ListDevices(
 	listed := make([]*v1.DeviceInfo, 0, len(devices))
 	for _, device := range devices {
 		listed = append(listed, &v1.DeviceInfo{
-			Name:        device.Name,
-			Fingerprint: device.Fingerprint,
-			AddedAt:     device.AddedAt.UTC().Format(time.RFC3339),
-			IsThis:      device.IsThis,
-			IsRevoked:   device.IsRevoked,
+			Name:          device.Name,
+			Fingerprint:   device.Fingerprint,
+			AddedAt:       device.AddedAt.UTC().Format(time.RFC3339),
+			IsThis:        device.IsThis,
+			IsRevoked:     device.IsRevoked,
+			Removal:       getRemovalCode(device.Removal),
+			RemovalDetail: device.RemovalDetail,
 		})
 	}
 	return connect.NewResponse(&v1.ListDevicesResponse{Devices: listed}), nil
@@ -224,4 +226,20 @@ func writeLinkReason(reason identitydomain.LinkReason) v1.LinkReason {
 		identitydomain.LinkReasonInvalid:           v1.LinkReason_LINK_REASON_INVALID,
 	}
 	return reasons[reason]
+}
+
+func getRemovalCode(removal identitydomain.DeviceRemoval) v1.DeviceRemoval {
+	switch removal {
+	case identitydomain.RemovalNone:
+		return v1.DeviceRemoval_DEVICE_REMOVAL_UNSPECIFIED
+	case identitydomain.RemovalPending:
+		return v1.DeviceRemoval_DEVICE_REMOVAL_PENDING
+	case identitydomain.RemovalSignedOut:
+		return v1.DeviceRemoval_DEVICE_REMOVAL_SIGNED_OUT
+	case identitydomain.RemovalHeld:
+		return v1.DeviceRemoval_DEVICE_REMOVAL_HELD
+	case identitydomain.RemovalFailed:
+		return v1.DeviceRemoval_DEVICE_REMOVAL_FAILED
+	}
+	return v1.DeviceRemoval_DEVICE_REMOVAL_UNSPECIFIED
 }

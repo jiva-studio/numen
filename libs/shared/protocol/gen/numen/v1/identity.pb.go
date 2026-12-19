@@ -254,6 +254,66 @@ func (LinkReason) EnumDescriptor() ([]byte, []int) {
 	return file_numen_v1_identity_proto_rawDescGZIP(), []int{3}
 }
 
+// DeviceRemoval is where the removal of a device stands until the account server took its revoke.
+type DeviceRemoval int32
+
+const (
+	DeviceRemoval_DEVICE_REMOVAL_UNSPECIFIED DeviceRemoval = 0
+	// DEVICE_REMOVAL_PENDING is a revoke that waits for the plugins that carry it to the server.
+	DeviceRemoval_DEVICE_REMOVAL_PENDING DeviceRemoval = 1
+	// DEVICE_REMOVAL_SIGNED_OUT is a device whose sessions the account server ended; its revoke still waits.
+	DeviceRemoval_DEVICE_REMOVAL_SIGNED_OUT DeviceRemoval = 2
+	// DEVICE_REMOVAL_HELD is a revoke held because the device wrote entries of logs no plugin on this device keeps.
+	DeviceRemoval_DEVICE_REMOVAL_HELD DeviceRemoval = 3
+	// DEVICE_REMOVAL_FAILED is a revoke that ended without the server taking it; the device stays and can be removed again.
+	DeviceRemoval_DEVICE_REMOVAL_FAILED DeviceRemoval = 4
+)
+
+// Enum value maps for DeviceRemoval.
+var (
+	DeviceRemoval_name = map[int32]string{
+		0: "DEVICE_REMOVAL_UNSPECIFIED",
+		1: "DEVICE_REMOVAL_PENDING",
+		2: "DEVICE_REMOVAL_SIGNED_OUT",
+		3: "DEVICE_REMOVAL_HELD",
+		4: "DEVICE_REMOVAL_FAILED",
+	}
+	DeviceRemoval_value = map[string]int32{
+		"DEVICE_REMOVAL_UNSPECIFIED": 0,
+		"DEVICE_REMOVAL_PENDING":     1,
+		"DEVICE_REMOVAL_SIGNED_OUT":  2,
+		"DEVICE_REMOVAL_HELD":        3,
+		"DEVICE_REMOVAL_FAILED":      4,
+	}
+)
+
+func (x DeviceRemoval) Enum() *DeviceRemoval {
+	p := new(DeviceRemoval)
+	*p = x
+	return p
+}
+
+func (x DeviceRemoval) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeviceRemoval) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_v1_identity_proto_enumTypes[4].Descriptor()
+}
+
+func (DeviceRemoval) Type() protoreflect.EnumType {
+	return &file_numen_v1_identity_proto_enumTypes[4]
+}
+
+func (x DeviceRemoval) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeviceRemoval.Descriptor instead.
+func (DeviceRemoval) EnumDescriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{4}
+}
+
 // IdentityInfo is what a person can see of the identity of this device.
 type IdentityInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1832,9 +1892,13 @@ type DeviceInfo struct {
 	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Fingerprint string                 `protobuf:"bytes,2,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	// added_at is RFC 3339 in UTC.
-	AddedAt       string `protobuf:"bytes,3,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
-	IsThis        bool   `protobuf:"varint,4,opt,name=is_this,json=isThis,proto3" json:"is_this,omitempty"`
-	IsRevoked     bool   `protobuf:"varint,5,opt,name=is_revoked,json=isRevoked,proto3" json:"is_revoked,omitempty"`
+	AddedAt   string `protobuf:"bytes,3,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	IsThis    bool   `protobuf:"varint,4,opt,name=is_this,json=isThis,proto3" json:"is_this,omitempty"`
+	IsRevoked bool   `protobuf:"varint,5,opt,name=is_revoked,json=isRevoked,proto3" json:"is_revoked,omitempty"`
+	// removal is where the removal of the device stands; DEVICE_REMOVAL_UNSPECIFIED where none was asked for.
+	Removal DeviceRemoval `protobuf:"varint,6,opt,name=removal,proto3,enum=numen.v1.DeviceRemoval" json:"removal,omitempty"`
+	// removal_detail is the reason a removal failed, set with DEVICE_REMOVAL_FAILED.
+	RemovalDetail string `protobuf:"bytes,7,opt,name=removal_detail,json=removalDetail,proto3" json:"removal_detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1902,6 +1966,20 @@ func (x *DeviceInfo) GetIsRevoked() bool {
 		return x.IsRevoked
 	}
 	return false
+}
+
+func (x *DeviceInfo) GetRemoval() DeviceRemoval {
+	if x != nil {
+		return x.Removal
+	}
+	return DeviceRemoval_DEVICE_REMOVAL_UNSPECIFIED
+}
+
+func (x *DeviceInfo) GetRemovalDetail() string {
+	if x != nil {
+		return x.RemovalDetail
+	}
+	return ""
 }
 
 type ListDevicesRequest struct {
@@ -2196,7 +2274,7 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x11CancelLinkRequest\"W\n" +
 	"\x12CancelLinkResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail\"\x95\x01\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xef\x01\n" +
 	"\n" +
 	"DeviceInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -2204,7 +2282,9 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\badded_at\x18\x03 \x01(\tR\aaddedAt\x12\x17\n" +
 	"\ais_this\x18\x04 \x01(\bR\x06isThis\x12\x1d\n" +
 	"\n" +
-	"is_revoked\x18\x05 \x01(\bR\tisRevoked\"\x14\n" +
+	"is_revoked\x18\x05 \x01(\bR\tisRevoked\x121\n" +
+	"\aremoval\x18\x06 \x01(\x0e2\x17.numen.v1.DeviceRemovalR\aremoval\x12%\n" +
+	"\x0eremoval_detail\x18\a \x01(\tR\rremovalDetail\"\x14\n" +
 	"\x12ListDevicesRequest\"\x88\x01\n" +
 	"\x13ListDevicesResponse\x12.\n" +
 	"\adevices\x18\x01 \x03(\v2\x14.numen.v1.DeviceInfoR\adevices\x12)\n" +
@@ -2241,7 +2321,13 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x17LINK_REASON_STALE_CHAIN\x10\x03\x12\x18\n" +
 	"\x14LINK_REASON_CANCELED\x10\x04\x12\x17\n" +
 	"\x13LINK_REASON_EXPIRED\x10\x05\x12\x17\n" +
-	"\x13LINK_REASON_INVALID\x10\x062\xfb\b\n" +
+	"\x13LINK_REASON_INVALID\x10\x06*\x9e\x01\n" +
+	"\rDeviceRemoval\x12\x1e\n" +
+	"\x1aDEVICE_REMOVAL_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16DEVICE_REMOVAL_PENDING\x10\x01\x12\x1d\n" +
+	"\x19DEVICE_REMOVAL_SIGNED_OUT\x10\x02\x12\x17\n" +
+	"\x13DEVICE_REMOVAL_HELD\x10\x03\x12\x19\n" +
+	"\x15DEVICE_REMOVAL_FAILED\x10\x042\xfb\b\n" +
 	"\x0fIdentityService\x12J\n" +
 	"\vGetIdentity\x12\x1c.numen.v1.GetIdentityRequest\x1a\x1d.numen.v1.GetIdentityResponse\x12h\n" +
 	"\x15GenerateRecoveryWords\x12&.numen.v1.GenerateRecoveryWordsRequest\x1a'.numen.v1.GenerateRecoveryWordsResponse\x12S\n" +
@@ -2272,110 +2358,112 @@ func file_numen_v1_identity_proto_rawDescGZIP() []byte {
 	return file_numen_v1_identity_proto_rawDescData
 }
 
-var file_numen_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_numen_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_numen_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_numen_v1_identity_proto_goTypes = []any{
 	(LinkRole)(0),                         // 0: numen.v1.LinkRole
 	(LinkMode)(0),                         // 1: numen.v1.LinkMode
 	(LinkPhase)(0),                        // 2: numen.v1.LinkPhase
 	(LinkReason)(0),                       // 3: numen.v1.LinkReason
-	(*IdentityInfo)(nil),                  // 4: numen.v1.IdentityInfo
-	(*GetIdentityRequest)(nil),            // 5: numen.v1.GetIdentityRequest
-	(*GetIdentityResponse)(nil),           // 6: numen.v1.GetIdentityResponse
-	(*GenerateRecoveryWordsRequest)(nil),  // 7: numen.v1.GenerateRecoveryWordsRequest
-	(*GenerateRecoveryWordsResponse)(nil), // 8: numen.v1.GenerateRecoveryWordsResponse
-	(*CreateIdentityRequest)(nil),         // 9: numen.v1.CreateIdentityRequest
-	(*CreateIdentityResponse)(nil),        // 10: numen.v1.CreateIdentityResponse
-	(*StartRestoreRequest)(nil),           // 11: numen.v1.StartRestoreRequest
-	(*StartRestoreResponse)(nil),          // 12: numen.v1.StartRestoreResponse
-	(*DeleteIdentityRequest)(nil),         // 13: numen.v1.DeleteIdentityRequest
-	(*DeleteIdentityResponse)(nil),        // 14: numen.v1.DeleteIdentityResponse
-	(*RecoverySheet)(nil),                 // 15: numen.v1.RecoverySheet
-	(*RecoveryWordsProof)(nil),            // 16: numen.v1.RecoveryWordsProof
-	(*RecoverySheetsProof)(nil),           // 17: numen.v1.RecoverySheetsProof
-	(*SaveRecoveryKitRequest)(nil),        // 18: numen.v1.SaveRecoveryKitRequest
-	(*SaveRecoveryKitResponse)(nil),       // 19: numen.v1.SaveRecoveryKitResponse
-	(*StartRestoreFromKitRequest)(nil),    // 20: numen.v1.StartRestoreFromKitRequest
-	(*StartRestoreFromKitResponse)(nil),   // 21: numen.v1.StartRestoreFromKitResponse
-	(*LinkInfo)(nil),                      // 22: numen.v1.LinkInfo
-	(*StartLinkRequest)(nil),              // 23: numen.v1.StartLinkRequest
-	(*StartLinkResponse)(nil),             // 24: numen.v1.StartLinkResponse
-	(*GetLinkRequest)(nil),                // 25: numen.v1.GetLinkRequest
-	(*GetLinkResponse)(nil),               // 26: numen.v1.GetLinkResponse
-	(*DecideLinkRequest)(nil),             // 27: numen.v1.DecideLinkRequest
-	(*DecideLinkResponse)(nil),            // 28: numen.v1.DecideLinkResponse
-	(*ConfirmJoinRequest)(nil),            // 29: numen.v1.ConfirmJoinRequest
-	(*ConfirmJoinResponse)(nil),           // 30: numen.v1.ConfirmJoinResponse
-	(*CancelLinkRequest)(nil),             // 31: numen.v1.CancelLinkRequest
-	(*CancelLinkResponse)(nil),            // 32: numen.v1.CancelLinkResponse
-	(*DeviceInfo)(nil),                    // 33: numen.v1.DeviceInfo
-	(*ListDevicesRequest)(nil),            // 34: numen.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),           // 35: numen.v1.ListDevicesResponse
-	(*RevokeDeviceRequest)(nil),           // 36: numen.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),          // 37: numen.v1.RevokeDeviceResponse
-	(ErrorCode)(0),                        // 38: numen.v1.ErrorCode
+	(DeviceRemoval)(0),                    // 4: numen.v1.DeviceRemoval
+	(*IdentityInfo)(nil),                  // 5: numen.v1.IdentityInfo
+	(*GetIdentityRequest)(nil),            // 6: numen.v1.GetIdentityRequest
+	(*GetIdentityResponse)(nil),           // 7: numen.v1.GetIdentityResponse
+	(*GenerateRecoveryWordsRequest)(nil),  // 8: numen.v1.GenerateRecoveryWordsRequest
+	(*GenerateRecoveryWordsResponse)(nil), // 9: numen.v1.GenerateRecoveryWordsResponse
+	(*CreateIdentityRequest)(nil),         // 10: numen.v1.CreateIdentityRequest
+	(*CreateIdentityResponse)(nil),        // 11: numen.v1.CreateIdentityResponse
+	(*StartRestoreRequest)(nil),           // 12: numen.v1.StartRestoreRequest
+	(*StartRestoreResponse)(nil),          // 13: numen.v1.StartRestoreResponse
+	(*DeleteIdentityRequest)(nil),         // 14: numen.v1.DeleteIdentityRequest
+	(*DeleteIdentityResponse)(nil),        // 15: numen.v1.DeleteIdentityResponse
+	(*RecoverySheet)(nil),                 // 16: numen.v1.RecoverySheet
+	(*RecoveryWordsProof)(nil),            // 17: numen.v1.RecoveryWordsProof
+	(*RecoverySheetsProof)(nil),           // 18: numen.v1.RecoverySheetsProof
+	(*SaveRecoveryKitRequest)(nil),        // 19: numen.v1.SaveRecoveryKitRequest
+	(*SaveRecoveryKitResponse)(nil),       // 20: numen.v1.SaveRecoveryKitResponse
+	(*StartRestoreFromKitRequest)(nil),    // 21: numen.v1.StartRestoreFromKitRequest
+	(*StartRestoreFromKitResponse)(nil),   // 22: numen.v1.StartRestoreFromKitResponse
+	(*LinkInfo)(nil),                      // 23: numen.v1.LinkInfo
+	(*StartLinkRequest)(nil),              // 24: numen.v1.StartLinkRequest
+	(*StartLinkResponse)(nil),             // 25: numen.v1.StartLinkResponse
+	(*GetLinkRequest)(nil),                // 26: numen.v1.GetLinkRequest
+	(*GetLinkResponse)(nil),               // 27: numen.v1.GetLinkResponse
+	(*DecideLinkRequest)(nil),             // 28: numen.v1.DecideLinkRequest
+	(*DecideLinkResponse)(nil),            // 29: numen.v1.DecideLinkResponse
+	(*ConfirmJoinRequest)(nil),            // 30: numen.v1.ConfirmJoinRequest
+	(*ConfirmJoinResponse)(nil),           // 31: numen.v1.ConfirmJoinResponse
+	(*CancelLinkRequest)(nil),             // 32: numen.v1.CancelLinkRequest
+	(*CancelLinkResponse)(nil),            // 33: numen.v1.CancelLinkResponse
+	(*DeviceInfo)(nil),                    // 34: numen.v1.DeviceInfo
+	(*ListDevicesRequest)(nil),            // 35: numen.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),           // 36: numen.v1.ListDevicesResponse
+	(*RevokeDeviceRequest)(nil),           // 37: numen.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),          // 38: numen.v1.RevokeDeviceResponse
+	(ErrorCode)(0),                        // 39: numen.v1.ErrorCode
 }
 var file_numen_v1_identity_proto_depIdxs = []int32{
-	4,  // 0: numen.v1.GetIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
-	38, // 1: numen.v1.GetIdentityResponse.error:type_name -> numen.v1.ErrorCode
-	4,  // 2: numen.v1.CreateIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
-	38, // 3: numen.v1.CreateIdentityResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 4: numen.v1.StartRestoreResponse.error:type_name -> numen.v1.ErrorCode
-	15, // 5: numen.v1.RecoverySheetsProof.sheets:type_name -> numen.v1.RecoverySheet
-	16, // 6: numen.v1.SaveRecoveryKitRequest.words:type_name -> numen.v1.RecoveryWordsProof
-	17, // 7: numen.v1.SaveRecoveryKitRequest.sheets:type_name -> numen.v1.RecoverySheetsProof
-	38, // 8: numen.v1.SaveRecoveryKitResponse.error:type_name -> numen.v1.ErrorCode
-	15, // 9: numen.v1.StartRestoreFromKitRequest.sheets:type_name -> numen.v1.RecoverySheet
-	38, // 10: numen.v1.StartRestoreFromKitResponse.error:type_name -> numen.v1.ErrorCode
+	5,  // 0: numen.v1.GetIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
+	39, // 1: numen.v1.GetIdentityResponse.error:type_name -> numen.v1.ErrorCode
+	5,  // 2: numen.v1.CreateIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
+	39, // 3: numen.v1.CreateIdentityResponse.error:type_name -> numen.v1.ErrorCode
+	39, // 4: numen.v1.StartRestoreResponse.error:type_name -> numen.v1.ErrorCode
+	16, // 5: numen.v1.RecoverySheetsProof.sheets:type_name -> numen.v1.RecoverySheet
+	17, // 6: numen.v1.SaveRecoveryKitRequest.words:type_name -> numen.v1.RecoveryWordsProof
+	18, // 7: numen.v1.SaveRecoveryKitRequest.sheets:type_name -> numen.v1.RecoverySheetsProof
+	39, // 8: numen.v1.SaveRecoveryKitResponse.error:type_name -> numen.v1.ErrorCode
+	16, // 9: numen.v1.StartRestoreFromKitRequest.sheets:type_name -> numen.v1.RecoverySheet
+	39, // 10: numen.v1.StartRestoreFromKitResponse.error:type_name -> numen.v1.ErrorCode
 	2,  // 11: numen.v1.LinkInfo.phase:type_name -> numen.v1.LinkPhase
 	1,  // 12: numen.v1.LinkInfo.mode:type_name -> numen.v1.LinkMode
 	0,  // 13: numen.v1.LinkInfo.role:type_name -> numen.v1.LinkRole
 	3,  // 14: numen.v1.LinkInfo.reason:type_name -> numen.v1.LinkReason
 	0,  // 15: numen.v1.StartLinkRequest.role:type_name -> numen.v1.LinkRole
 	1,  // 16: numen.v1.StartLinkRequest.mode:type_name -> numen.v1.LinkMode
-	22, // 17: numen.v1.StartLinkResponse.link:type_name -> numen.v1.LinkInfo
-	38, // 18: numen.v1.StartLinkResponse.error:type_name -> numen.v1.ErrorCode
-	22, // 19: numen.v1.GetLinkResponse.link:type_name -> numen.v1.LinkInfo
-	38, // 20: numen.v1.GetLinkResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 21: numen.v1.DecideLinkResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 22: numen.v1.ConfirmJoinResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 23: numen.v1.CancelLinkResponse.error:type_name -> numen.v1.ErrorCode
-	33, // 24: numen.v1.ListDevicesResponse.devices:type_name -> numen.v1.DeviceInfo
-	38, // 25: numen.v1.ListDevicesResponse.error:type_name -> numen.v1.ErrorCode
-	38, // 26: numen.v1.RevokeDeviceResponse.error:type_name -> numen.v1.ErrorCode
-	5,  // 27: numen.v1.IdentityService.GetIdentity:input_type -> numen.v1.GetIdentityRequest
-	7,  // 28: numen.v1.IdentityService.GenerateRecoveryWords:input_type -> numen.v1.GenerateRecoveryWordsRequest
-	9,  // 29: numen.v1.IdentityService.CreateIdentity:input_type -> numen.v1.CreateIdentityRequest
-	11, // 30: numen.v1.IdentityService.StartRestore:input_type -> numen.v1.StartRestoreRequest
-	13, // 31: numen.v1.IdentityService.DeleteIdentity:input_type -> numen.v1.DeleteIdentityRequest
-	18, // 32: numen.v1.IdentityService.SaveRecoveryKit:input_type -> numen.v1.SaveRecoveryKitRequest
-	20, // 33: numen.v1.IdentityService.StartRestoreFromKit:input_type -> numen.v1.StartRestoreFromKitRequest
-	23, // 34: numen.v1.IdentityService.StartLink:input_type -> numen.v1.StartLinkRequest
-	25, // 35: numen.v1.IdentityService.GetLink:input_type -> numen.v1.GetLinkRequest
-	27, // 36: numen.v1.IdentityService.DecideLink:input_type -> numen.v1.DecideLinkRequest
-	29, // 37: numen.v1.IdentityService.ConfirmJoin:input_type -> numen.v1.ConfirmJoinRequest
-	31, // 38: numen.v1.IdentityService.CancelLink:input_type -> numen.v1.CancelLinkRequest
-	34, // 39: numen.v1.IdentityService.ListDevices:input_type -> numen.v1.ListDevicesRequest
-	36, // 40: numen.v1.IdentityService.RevokeDevice:input_type -> numen.v1.RevokeDeviceRequest
-	6,  // 41: numen.v1.IdentityService.GetIdentity:output_type -> numen.v1.GetIdentityResponse
-	8,  // 42: numen.v1.IdentityService.GenerateRecoveryWords:output_type -> numen.v1.GenerateRecoveryWordsResponse
-	10, // 43: numen.v1.IdentityService.CreateIdentity:output_type -> numen.v1.CreateIdentityResponse
-	12, // 44: numen.v1.IdentityService.StartRestore:output_type -> numen.v1.StartRestoreResponse
-	14, // 45: numen.v1.IdentityService.DeleteIdentity:output_type -> numen.v1.DeleteIdentityResponse
-	19, // 46: numen.v1.IdentityService.SaveRecoveryKit:output_type -> numen.v1.SaveRecoveryKitResponse
-	21, // 47: numen.v1.IdentityService.StartRestoreFromKit:output_type -> numen.v1.StartRestoreFromKitResponse
-	24, // 48: numen.v1.IdentityService.StartLink:output_type -> numen.v1.StartLinkResponse
-	26, // 49: numen.v1.IdentityService.GetLink:output_type -> numen.v1.GetLinkResponse
-	28, // 50: numen.v1.IdentityService.DecideLink:output_type -> numen.v1.DecideLinkResponse
-	30, // 51: numen.v1.IdentityService.ConfirmJoin:output_type -> numen.v1.ConfirmJoinResponse
-	32, // 52: numen.v1.IdentityService.CancelLink:output_type -> numen.v1.CancelLinkResponse
-	35, // 53: numen.v1.IdentityService.ListDevices:output_type -> numen.v1.ListDevicesResponse
-	37, // 54: numen.v1.IdentityService.RevokeDevice:output_type -> numen.v1.RevokeDeviceResponse
-	41, // [41:55] is the sub-list for method output_type
-	27, // [27:41] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	23, // 17: numen.v1.StartLinkResponse.link:type_name -> numen.v1.LinkInfo
+	39, // 18: numen.v1.StartLinkResponse.error:type_name -> numen.v1.ErrorCode
+	23, // 19: numen.v1.GetLinkResponse.link:type_name -> numen.v1.LinkInfo
+	39, // 20: numen.v1.GetLinkResponse.error:type_name -> numen.v1.ErrorCode
+	39, // 21: numen.v1.DecideLinkResponse.error:type_name -> numen.v1.ErrorCode
+	39, // 22: numen.v1.ConfirmJoinResponse.error:type_name -> numen.v1.ErrorCode
+	39, // 23: numen.v1.CancelLinkResponse.error:type_name -> numen.v1.ErrorCode
+	4,  // 24: numen.v1.DeviceInfo.removal:type_name -> numen.v1.DeviceRemoval
+	34, // 25: numen.v1.ListDevicesResponse.devices:type_name -> numen.v1.DeviceInfo
+	39, // 26: numen.v1.ListDevicesResponse.error:type_name -> numen.v1.ErrorCode
+	39, // 27: numen.v1.RevokeDeviceResponse.error:type_name -> numen.v1.ErrorCode
+	6,  // 28: numen.v1.IdentityService.GetIdentity:input_type -> numen.v1.GetIdentityRequest
+	8,  // 29: numen.v1.IdentityService.GenerateRecoveryWords:input_type -> numen.v1.GenerateRecoveryWordsRequest
+	10, // 30: numen.v1.IdentityService.CreateIdentity:input_type -> numen.v1.CreateIdentityRequest
+	12, // 31: numen.v1.IdentityService.StartRestore:input_type -> numen.v1.StartRestoreRequest
+	14, // 32: numen.v1.IdentityService.DeleteIdentity:input_type -> numen.v1.DeleteIdentityRequest
+	19, // 33: numen.v1.IdentityService.SaveRecoveryKit:input_type -> numen.v1.SaveRecoveryKitRequest
+	21, // 34: numen.v1.IdentityService.StartRestoreFromKit:input_type -> numen.v1.StartRestoreFromKitRequest
+	24, // 35: numen.v1.IdentityService.StartLink:input_type -> numen.v1.StartLinkRequest
+	26, // 36: numen.v1.IdentityService.GetLink:input_type -> numen.v1.GetLinkRequest
+	28, // 37: numen.v1.IdentityService.DecideLink:input_type -> numen.v1.DecideLinkRequest
+	30, // 38: numen.v1.IdentityService.ConfirmJoin:input_type -> numen.v1.ConfirmJoinRequest
+	32, // 39: numen.v1.IdentityService.CancelLink:input_type -> numen.v1.CancelLinkRequest
+	35, // 40: numen.v1.IdentityService.ListDevices:input_type -> numen.v1.ListDevicesRequest
+	37, // 41: numen.v1.IdentityService.RevokeDevice:input_type -> numen.v1.RevokeDeviceRequest
+	7,  // 42: numen.v1.IdentityService.GetIdentity:output_type -> numen.v1.GetIdentityResponse
+	9,  // 43: numen.v1.IdentityService.GenerateRecoveryWords:output_type -> numen.v1.GenerateRecoveryWordsResponse
+	11, // 44: numen.v1.IdentityService.CreateIdentity:output_type -> numen.v1.CreateIdentityResponse
+	13, // 45: numen.v1.IdentityService.StartRestore:output_type -> numen.v1.StartRestoreResponse
+	15, // 46: numen.v1.IdentityService.DeleteIdentity:output_type -> numen.v1.DeleteIdentityResponse
+	20, // 47: numen.v1.IdentityService.SaveRecoveryKit:output_type -> numen.v1.SaveRecoveryKitResponse
+	22, // 48: numen.v1.IdentityService.StartRestoreFromKit:output_type -> numen.v1.StartRestoreFromKitResponse
+	25, // 49: numen.v1.IdentityService.StartLink:output_type -> numen.v1.StartLinkResponse
+	27, // 50: numen.v1.IdentityService.GetLink:output_type -> numen.v1.GetLinkResponse
+	29, // 51: numen.v1.IdentityService.DecideLink:output_type -> numen.v1.DecideLinkResponse
+	31, // 52: numen.v1.IdentityService.ConfirmJoin:output_type -> numen.v1.ConfirmJoinResponse
+	33, // 53: numen.v1.IdentityService.CancelLink:output_type -> numen.v1.CancelLinkResponse
+	36, // 54: numen.v1.IdentityService.ListDevices:output_type -> numen.v1.ListDevicesResponse
+	38, // 55: numen.v1.IdentityService.RevokeDevice:output_type -> numen.v1.RevokeDeviceResponse
+	42, // [42:56] is the sub-list for method output_type
+	28, // [28:42] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_identity_proto_init() }
@@ -2393,7 +2481,7 @@ func file_numen_v1_identity_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_identity_proto_rawDesc), len(file_numen_v1_identity_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,

@@ -62,6 +62,8 @@ export const createDeviceInfo = (overrides: Partial<DeviceInfo> = {}): DeviceInf
   addedAt: '2026-11-22T12:00:00Z',
   isThis: true,
   isRevoked: false,
+  removal: 'none',
+  removalDetail: '',
   ...overrides,
 })
 

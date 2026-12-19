@@ -87,17 +87,26 @@ type AccountLink interface {
 	PutLinkInbound(ctx context.Context, blob []byte) error
 }
 
-// AccountChain is what a plugin with the identity permission may ask of the chain of this device: the chain the core
+// AccountChain is what a plugin with the identity:link permission may ask of the chain of this device: the chain the core
 // waits to have accepted by the server, and the chain the server holds.
 type AccountChain interface {
-	// GetChainPublish returns the chain the server must hold before the core goes on.
-	GetChainPublish(ctx context.Context) (identitydomain.ChainPublish, error)
+	// GetChainPublish returns the chain the server must hold before the core goes on, as the plugin pluginID sees it.
+	GetChainPublish(ctx context.Context, pluginID string) (identitydomain.ChainPublish, error)
 	// PutChainPublished tells the core the answer of the server.
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	// AdoptChain gives the core a chain the server holds.
 	AdoptChain(ctx context.Context, chain []byte) error
-	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish.
-	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []identitylib.LogPosition) ([]byte, error)
+	// PutChainStale tells the core the length of a longer chain the server holds.
+	PutChainStale(ctx context.Context, length uint32) error
+}
+
+// AccountRevoke is what the plugins may tell the core of the pending revoke of a device. Its calls return
+// identity.ErrNoPendingRevoke when no revoke of the device is pending.
+type AccountRevoke interface {
+	// PutRevokeBoundaries keeps the answer of the plugin pluginID to the pending revoke and returns the chain to publish.
+	PutRevokeBoundaries(ctx context.Context, pluginID string, device []byte, boundaries []identitylib.LogPosition, isDeclined bool) ([]byte, error)
+	// PutRevokeProgress tells the core how the pending revoke goes at the server.
+	PutRevokeProgress(ctx context.Context, device []byte, progress identitydomain.RevokeProgress, detail string) error
 }
 
 // Activation is what the host knows of a plugin that runs: who made a call and what that plugin may do, and the
@@ -161,10 +170,11 @@ type AccountCalls struct {
 	Restore AccountRestore
 	Link    AccountLink
 	Chain   AccountChain
+	Revoke  AccountRevoke
 }
 
 func (c AccountCalls) isServed() bool {
-	return c.Account != nil || c.Restore != nil || c.Link != nil || c.Chain != nil
+	return c.Account != nil || c.Restore != nil || c.Link != nil || c.Chain != nil || c.Revoke != nil
 }
 
 // LogWriter records a structured log entry reported by a plugin backend.

@@ -54,6 +54,8 @@ const thisDevice = computed<DeviceInfo>(() => ({
   addedAt: props.info.deviceAddedAt,
   isThis: true,
   isRevoked: false,
+  removal: 'none',
+  removalDetail: '',
 }))
 </script>
 

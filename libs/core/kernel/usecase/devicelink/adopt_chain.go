@@ -21,14 +21,19 @@ func NewAdoptChain(d Deps) *AdoptChain {
 
 // Execute takes the chain when it is the chain of this device or a longer one that extends it (identitylib.ErrNotExtension otherwise).
 // When the epoch grew the record takes the keys the chain wraps for this device; when the chain revokes this device the record stays as it is
-// and the device is revoked. Taking the same chain again changes nothing.
+// and the device is revoked. Taking the same chain again changes nothing. Every call ends the wait for a longer chain that
+// PutChainStale started, whether the chain is taken or not.
 func (u *AdoptChain) Execute(ctx context.Context, chainBytes []byte) error {
+	store, release := u.links.hold()
+	defer release()
+	if store.staleLength > 0 {
+		store.staleLength = 0
+		store.bumpLocked()
+	}
 	chain, err := identitylib.ParseChain(chainBytes)
 	if err != nil {
 		return fmt.Errorf("%w: %w", identitydomain.ErrInvalidChain, err)
 	}
-	_, release := u.links.hold()
-	defer release()
 	state, err := u.record.ReadState(ctx)
 	if err != nil {
 		return err
