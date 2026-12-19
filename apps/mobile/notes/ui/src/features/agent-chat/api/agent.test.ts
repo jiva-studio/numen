@@ -8,15 +8,19 @@ import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/p
 import { createHealthClient, createPluginHealthRpc } from '@numen/core-client'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
-import { createMobileClients } from '@/shared/api/clients'
+import { createAgentClients } from '@/shared/api/clients'
+import { formatErrorCode } from '@/shared/api/errors'
 import type { LiveTurn } from '../lib/chat'
 import { createAgentApi } from './agent'
 
 type CallRequest = Parameters<NonNullable<NonNullable<CoreAnswers['connectionCalls']>['call']>>[0]
+type UndoRun = NonNullable<NonNullable<CoreAnswers['history']>['undoRun']>
+type UndoRequest = Parameters<UndoRun>[0]
 
 // The values of ErrorCode, FailureReason and HealthSeverity of numen.v1, which a window reads through @numen/core-client
 // only.
 const NO_CONNECTION = 21
+const NOT_FOUND = 2
 const ALL_FAILED = 22
 const RATE_LIMITED = 3
 const SEVERITY_ERROR = 3
@@ -77,8 +81,10 @@ function createAgentCore(
   frames: readonly object[],
   onFrame: (index: number) => void = () => undefined,
   healthItems: readonly (typeof CHAT_LIMIT)[] = [],
+  undoRun: UndoRun = () => ({ undone: [], kept: [] }),
 ) {
   const calls: CallRequest[] = []
+  const undos: UndoRequest[] = []
   const transport = createCoreTransport({
     connectionCalls: {
       call: async function* (request) {
@@ -114,6 +120,12 @@ function createAgentCore(
         await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
       },
     },
+    history: {
+      undoRun: (request, context) => {
+        undos.push(request)
+        return undoRun(request, context)
+      },
+    },
   })
   const health = createHealthClient(createPluginHealthRpc(transport))
   // The line the app gives the agent: the text of the chat limit item of Numen Compute in the first answer.
@@ -128,7 +140,8 @@ function createAgentCore(
   }
   return {
     calls,
-    agent: createAgentApi(createMobileClients(transport).connectionCalls, readLimitLine),
+    undos,
+    agent: createAgentApi(createAgentClients(transport), readLimitLine),
   }
 }
 
@@ -212,10 +225,54 @@ describe('the agent of the core', () => {
       { step: '', text: 'Added peas', isRunning: true },
       { step: '', text: 'Added peas', isRunning: false },
     ])
+    const run = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload).toolContext['app/run']
+    expect(run).toBeTruthy()
     expect(reply).toStrictEqual({
       ok: true,
-      value: { text: 'Added peas', action: 'note write Seeds 2027', path: 'Plans/Seeds 2027.md' },
+      value: {
+        text: 'Added peas',
+        action: 'note write Seeds 2027',
+        path: 'Plans/Seeds 2027.md',
+        run,
+      },
     })
+  })
+
+  it('names each question by a run of its own', async () => {
+    const core = createAgentCore([DONE])
+    const question = { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON }
+    await core.agent.ask(question, () => undefined)
+    await core.agent.ask(question, () => undefined)
+
+    const runs = core.calls.map(
+      (call) => fromBinary(acp.TaskRequestSchema, call.payload).toolContext['app/run'],
+    )
+    expect(runs[0]).toBeTruthy()
+    expect(runs[1]).toBeTruthy()
+    expect(runs[0]).not.toBe(runs[1])
+  })
+
+  it('undoes a run in its vault through the history of the core, and lists the notes undone and kept', async () => {
+    const core = createAgentCore([], undefined, [], () => ({
+      undone: ['Plans/Seeds 2027.md'],
+      kept: ['Beds/Compost.md'],
+    }))
+
+    const undone = await core.agent.undo('garden', 'run-seeds')
+
+    expect(core.undos).toMatchObject([{ vaultId: 'garden', run: 'run-seeds' }])
+    expect(undone).toStrictEqual({
+      ok: true,
+      value: { undone: ['Plans/Seeds 2027.md'], kept: ['Beds/Compost.md'] },
+    })
+  })
+
+  it('says why a run could not be undone', async () => {
+    const core = createAgentCore([], undefined, [], () => ({ error: NOT_FOUND }))
+
+    const undone = await core.agent.undo('garden', 'run-seeds')
+
+    expect(undone).toStrictEqual({ ok: false, error: formatErrorCode(NOT_FOUND) })
   })
 
   it('answers with no change when the call that would change a note failed', async () => {

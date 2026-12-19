@@ -14,4 +14,5 @@ export interface SubscriptionCardProps {
   openSettings?: (() => void) | undefined
   refreshMs?: UseSubscriptionOptions['refreshMs']
   hasIdentity?: UseSubscriptionOptions['hasIdentity']
+  requireBackup?: ((action: () => Promise<unknown>) => Promise<void>) | undefined
 }

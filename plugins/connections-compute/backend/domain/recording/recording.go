@@ -44,3 +44,14 @@ func IsRecording(file string) bool {
 	_, isRecording := GetContentType(file)
 	return isRecording
 }
+
+// JoinFormatNames names the formats of ListFormats by their first extensions, as "wav, mp3 or flac".
+func JoinFormatNames() string {
+	formats := ListFormats()
+	names := make([]string, 0, len(formats))
+	for _, format := range formats {
+		names = append(names, strings.TrimPrefix(format.Extensions[0], "."))
+	}
+	last := len(names) - 1
+	return strings.Join(names[:last], ", ") + " or " + names[last]
+}

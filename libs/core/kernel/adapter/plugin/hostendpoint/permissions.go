@@ -52,6 +52,7 @@ func getHostPermissions() map[string]string {
 		numenv1connect.HostCacheServiceWriteCacheProcedure:            noPermission,
 		numenv1connect.HostAccountServiceSignAsDeviceProcedure:        manifest.PermissionIdentity,
 		numenv1connect.HostAccountServiceGetPublicIdentityProcedure:   manifest.PermissionIdentity,
+		numenv1connect.HostAccountServiceGetOrCreateIdentityProcedure: manifest.PermissionIdentity,
 		numenv1connect.HostAccountServiceSealDataProcedure:            manifest.PermissionIdentity,
 		numenv1connect.HostAccountServiceOpenDataProcedure:            manifest.PermissionIdentity,
 		numenv1connect.HostAccountServiceOpenSealedBoxProcedure:       manifest.PermissionIdentity,

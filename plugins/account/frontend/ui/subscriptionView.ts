@@ -12,10 +12,14 @@ import './settings.css'
 
 const MOBILE_TARGET = 'mobile.notes'
 
-/** The client of the account data the card reads. openSettings opens the settings of the plugin. */
+/**
+ * The client of the account data the card reads. openSettings opens the settings of the plugin; requireBackup runs a
+ * purchase or the link of a key once the backup of the identity is made.
+ */
 export interface SubscriptionViewServices {
   readonly accountClient: AccountClient
   readonly openSettings?: (() => void) | undefined
+  readonly requireBackup?: ((action: () => Promise<unknown>) => Promise<void>) | undefined
 }
 
 export function createSubscriptionView(
@@ -26,7 +30,7 @@ export function createSubscriptionView(
   host: { readonly ui: PluginUi },
   services: SubscriptionViewServices,
 ) {
-  const { accountClient, openSettings } = services
+  const { accountClient, openSettings, requireBackup } = services
   const saveFile = createSaveFile(host.ui.dialogs)
   return defineComponent({
     name: 'SubscriptionView',
@@ -42,6 +46,7 @@ export function createSubscriptionView(
             legal: plugin.identity.legal,
             settings: plugin.settings,
             accountData,
+            requireBackup,
             openSettings,
           },
           {

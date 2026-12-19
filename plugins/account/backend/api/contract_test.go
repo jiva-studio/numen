@@ -40,6 +40,9 @@ func getContracts() map[string]plugintest.MessageContract {
 		},
 		api.MethodGetBackup:    {CreateRequest: func() any { return &api.GetBackupRequest{} }, CreateResponse: func() any { return &api.GetBackupResponse{} }},
 		api.MethodMarkBackedUp: {CreateRequest: func() any { return &api.MarkBackedUpRequest{} }, CreateResponse: func() any { return &api.MarkBackedUpResponse{} }},
+		api.MethodGetOrCreateIdentity: {
+			CreateRequest: func() any { return &api.GetOrCreateIdentityRequest{} }, CreateResponse: func() any { return &api.GetOrCreateIdentityResponse{} },
+		},
 	}
 }
 

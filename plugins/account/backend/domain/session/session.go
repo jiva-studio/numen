@@ -11,6 +11,9 @@ import (
 var (
 	// ErrNoIdentity means this device holds no identity yet.
 	ErrNoIdentity = errors.New("no identity on this device")
+	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
+	// refused to read the identity of this device.
+	ErrKeyStore = errors.New("the key store failed")
 	// ErrUpdateRequired means the server needs another protocol version.
 	ErrUpdateRequired = errors.New("the account server needs another version of Numen")
 	// ErrUnauthenticated means the server refused the sign-in.
@@ -77,6 +80,7 @@ type Identity struct {
 	AccountFingerprint string
 	DeviceSignKey      []byte
 	Chain              []byte
+	IsBackedUp         bool
 }
 
 // Challenge is what the server asks this device to sign: its id, the bytes to sign and its expiry on the clock of

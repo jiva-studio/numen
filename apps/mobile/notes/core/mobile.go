@@ -478,10 +478,14 @@ func (c *Core) Port() int {
 	return c.running.port
 }
 
+// phoneHistorySize is the bytes the contents of the history of the vaults take at most on a phone.
+const phoneHistorySize = 100 << 20
+
 func makeConfig(dir string) container.Config {
 	return container.Config{
-		Paths:  container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
-		Absent: true,
+		Paths:       container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
+		Absent:      true,
+		HistorySize: phoneHistorySize,
 	}
 }
 

@@ -16,6 +16,10 @@ interface AccountStateResponse {
   readonly isDeleted: boolean
 }
 
+interface GetOrCreateIdentityResponse {
+  readonly isBackedUp: boolean
+}
+
 interface ExportAccountDataResponse {
   readonly document: string
 }
@@ -25,6 +29,13 @@ export interface AccountClient {
   deleteCloudData(): Promise<void>
   /** The JSON document of what the server holds of the identity. */
   exportAccountData(): Promise<string>
+  /**
+   * Whether the backup of the identity is made; the backend has the host create the identity where there is none. A
+   * device whose backend does not run, as one without an identity, has no backup.
+   */
+  getOrCreateIdentity(): Promise<boolean>
+  /** Whether the backup of the identity is made, read without creating an identity. */
+  isBackedUp(): Promise<boolean>
 }
 
 const NO_IDENTITY: AccountStateResponse = {
@@ -35,6 +46,8 @@ const NO_IDENTITY: AccountStateResponse = {
 
 const createFailure = (error: ApiError): Error =>
   Object.assign(new ReportedError(error.message), { code: error.code })
+
+const NOT_BACKED_UP: GetOrCreateIdentityResponse = { isBackedUp: false }
 
 export function createAccountClient(api: Api): AccountClient {
   async function call<Req extends object, Res>(method: string, request: Req): Promise<Res> {
@@ -57,5 +70,17 @@ export function createAccountClient(api: Api): AccountClient {
     exportAccountData: async () =>
       (await call<Record<string, never>, ExportAccountDataResponse>('ExportAccountData', {}))
         .document,
+    getOrCreateIdentity: () => readBackup(api, false),
+    isBackedUp: () => readBackup(api, true),
   }
+}
+
+const readBackup = async (api: Api, isReadOnly: boolean): Promise<boolean> => {
+  const answer = await read<{ isReadOnly: boolean }, GetOrCreateIdentityResponse>(
+    api,
+    'GetOrCreateIdentity',
+    { isReadOnly },
+    { ifNoIdentity: NOT_BACKED_UP, toError: createFailure },
+  )
+  return answer.isBackedUp
 }

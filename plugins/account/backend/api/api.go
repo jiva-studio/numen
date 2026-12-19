@@ -19,6 +19,7 @@ const (
 	MethodExportAccountData   = "ExportAccountData"
 	MethodGetBackup           = "GetBackup"
 	MethodMarkBackedUp        = "MarkBackedUp"
+	MethodGetOrCreateIdentity = "GetOrCreateIdentity"
 )
 
 // Phase is where the subscription of the account stands, as the account server tells it.
@@ -231,4 +232,15 @@ type MarkBackedUpRequest struct{}
 // MarkBackedUpResponse is the time of the first record of the backup, RFC 3339.
 type MarkBackedUpResponse struct {
 	BackedUpAt string `json:"backedUpAt"`
+}
+
+// GetOrCreateIdentityRequest asks for the identity of this device, created where there is none unless IsReadOnly is
+// set.
+type GetOrCreateIdentityRequest struct {
+	IsReadOnly bool `json:"isReadOnly"`
+}
+
+// GetOrCreateIdentityResponse holds whether the backup of the identity is made.
+type GetOrCreateIdentityResponse struct {
+	IsBackedUp bool `json:"isBackedUp"`
 }

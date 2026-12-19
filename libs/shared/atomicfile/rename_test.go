@@ -47,7 +47,7 @@ func TestRetryRenameRetriesBusyErrorsUntilSuccessOrLimit(t *testing.T) {
 	waits := []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
 
 	attempts := 0
-	err := retryRename(t.Context(), func() error {
+	err := retryRename(getContextWait(t.Context()), func() error {
 		attempts++
 		if attempts < 3 {
 			return errBusy
@@ -59,7 +59,7 @@ func TestRetryRenameRetriesBusyErrorsUntilSuccessOrLimit(t *testing.T) {
 	}
 
 	attempts = 0
-	err = retryRename(t.Context(), func() error {
+	err = retryRename(getContextWait(t.Context()), func() error {
 		attempts++
 		return errBusy
 	}, isBusy, waits)
@@ -68,7 +68,7 @@ func TestRetryRenameRetriesBusyErrorsUntilSuccessOrLimit(t *testing.T) {
 	}
 
 	attempts = 0
-	err = retryRename(t.Context(), func() error {
+	err = retryRename(getContextWait(t.Context()), func() error {
 		attempts++
 		return errOther
 	}, isBusy, waits)
@@ -83,7 +83,7 @@ func TestRetryRenameStopsWhenContextIsCanceled(t *testing.T) {
 	cancel()
 
 	attempts := 0
-	err := retryRename(ctx, func() error {
+	err := retryRename(getContextWait(ctx), func() error {
 		attempts++
 		return errBusy
 	}, func(err error) bool { return errors.Is(err, errBusy) }, []time.Duration{time.Hour})

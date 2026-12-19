@@ -224,9 +224,6 @@ describe('a moment gone to', () => {
 describe('a recording played', () => {
   it('is played through the player at its address, and not once the tab is closed', () => {
     const { playback, state, play } = createPlayback()
-    playback.controls.play()
-    expect(play).not.toHaveBeenCalled()
-
     playback.source.setSource(FILE)
     playback.controls.play()
     expect(play).toHaveBeenCalledWith(TALK)
@@ -234,5 +231,43 @@ describe('a recording played', () => {
     state.isOpen = false
     playback.controls.play()
     expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('before the recording knows its address is played once the address is known', () => {
+    const { playback, play } = createPlayback()
+    playback.controls.play()
+    expect(play).not.toHaveBeenCalled()
+
+    playback.source.setSource(FILE)
+    expect(play).toHaveBeenCalledExactlyOnceWith(TALK)
+
+    playback.source.setSource(FILE)
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('before the address is known and paused again is not played', () => {
+    const { playback, play } = createPlayback()
+    playback.controls.play()
+    playback.controls.pause()
+
+    playback.source.setSource(FILE)
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('before the address is known is not played where the window cannot play it', () => {
+    const { playback, play } = createPlayback({ isPlayable: false })
+    playback.controls.play()
+
+    playback.source.setSource(FILE)
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('before the address is known is not played once the tab is closed', () => {
+    const { playback, state, play } = createPlayback()
+    playback.controls.play()
+    state.isOpen = false
+
+    playback.source.setSource(FILE)
+    expect(play).not.toHaveBeenCalled()
   })
 })

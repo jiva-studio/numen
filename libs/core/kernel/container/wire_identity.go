@@ -18,7 +18,8 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 	}
 	entropy := vaultwiring.GetEntropy()
 	deps := identity.NewDeps(install.Keys.Store, getDeviceName(res), vaultDeps.Clock, entropy).
-		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
+		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock).
+		WithUserCheck(getUserCheck())
 	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
 	return &windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
@@ -28,6 +29,7 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 			Delete:        identity.NewDeleteIdentity(deps),
 			StartRestore:  identity.NewStartRestore(deps),
 		},
+		Backup: identity.NewWordsBackup(deps),
 		Kit: windowidentity.KitUseCases{
 			Save:    identity.NewSaveRecoveryKit(deps, kitpdf.NewSaver(dialog)),
 			Restore: identity.NewStartRestoreFromKit(deps),

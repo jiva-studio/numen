@@ -5,7 +5,7 @@ export const WORDS = {
   identityRestoreSheets: 'Recovery kit: scan',
   identityRestoreRejectedCode: 'This code is not a sheet of the recovery kit.',
   identitySetupTitle: 'Recovery words',
-  identityWriteDown: 'Write the 12 words down in order. We show them once.',
+  identityWriteDown: 'Write the 12 words down in order.',
   identityNobodyRecovers:
     'Neither Numen nor support can recover these words. If you lose the words and all your devices, you lose access to your cloud vaults.',
   identityWordsWritten: 'I wrote the words down',
@@ -68,4 +68,12 @@ export const WORDS = {
   proofTooManySheets: 'Two sheets are enough. Remove the others.',
   proofOneSheet: (sheet: number) => `Sheet ${sheet} recognized, one more sheet needed`,
   proofTwoSheets: '2 of 3 sheets recognized',
+  /** The reminder to back up an identity whose recovery words this device keeps. */
+  backupTitle: 'Back up your identity',
+  backupText:
+    'Your identity is kept only on this device. Save the recovery kit or check the recovery words to bring it back if this device is lost.',
+  backupDownload: 'Download recovery kit',
+  backupCheck: 'Check the words',
+  backupAbout: 'About the backup',
+  backupDocsUrl: 'https://docs.numen.md/identity/#back-up-your-identity',
 }

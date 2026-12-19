@@ -1,7 +1,7 @@
 /**
  * The NumenCore plugin in a desktop browser under `npm run dev`: the core the dev command started, whose JSON line
- * `scripts/dev.mjs` passes as `VITE_NUMEN_DEV_CORE`, and recovery words held in memory for
- * the folder of the dev core.
+ * `scripts/dev.mjs` passes as `VITE_NUMEN_DEV_CORE`, a screen lock that a desktop browser does not have, and the
+ * clipboard for shared text.
  */
 import { WebPlugin } from '@capacitor/core'
 import type { NumenCorePlugin } from './numenCore'
@@ -12,13 +12,6 @@ interface DevCore {
   readonly token: string
   readonly syncService: string
 }
-
-interface KeptWords {
-  readonly words: string[]
-  readonly isSaved: boolean
-}
-
-const recoveryWords = new Map<string, KeptWords>()
 
 function createNotRunningError(cause?: unknown): Error {
   return new Error('the dev core is not running: start the page with npm run dev', { cause })
@@ -58,39 +51,16 @@ class DevMicrophone extends WebPlugin {
 }
 
 /**
- * The NumenCore plugin over the dev core named by `coreLine`, the words in `storage` and the text in `clipboard`. Every
- * call answers with a promise, the way the native plugin does, and a failed read rejects it.
+ * The NumenCore plugin over the dev core named by `coreLine` and the text in `clipboard`. Every call answers with a
+ * promise, the way the native plugin does, and a failed read rejects it.
  */
 export function createDevNumenCore(
   coreLine: string | undefined = import.meta.env.VITE_NUMEN_DEV_CORE,
-  storage = recoveryWords,
   clipboard: Pick<Clipboard, 'writeText'> = navigator.clipboard,
 ): NumenCorePlugin {
-  const getWordsKey = () => `numen-dev:recovery-words:${readDevCore(coreLine).dir}`
-  const readWords = (): KeptWords | undefined => storage.get(getWordsKey())
-  function writeWords(words: KeptWords): void {
-    storage.set(getWordsKey(), words)
-  }
-
   return Object.assign(new DevMicrophone(), {
     start: () => answer(() => readDevCore(coreLine)),
-    saveRecoveryWords: ({ words, isSaved }) => answer(() => writeWords({ words, isSaved })),
-    markRecoveryWordsSaved: () =>
-      answer(() => {
-        const kept = readWords()
-        if (kept !== undefined) writeWords({ ...kept, isSaved: true })
-      }),
-    getRecoveryWordsState: () =>
-      answer(() => {
-        const kept = readWords()
-        return { isKept: kept !== undefined, isSaved: kept?.isSaved ?? false }
-      }),
-    readRecoveryWords: () =>
-      answer(() => {
-        const kept = readWords()
-        if (kept === undefined) throw new Error('the phone keeps no recovery words')
-        return { words: kept.words }
-      }),
+    checkScreenLock: () => answer(() => undefined),
     shareText: ({ text }) => clipboard.writeText(text),
     copySensitiveText: ({ text }) => clipboard.writeText(text),
   } satisfies Omit<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>)

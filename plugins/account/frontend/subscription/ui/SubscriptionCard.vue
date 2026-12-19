@@ -18,7 +18,7 @@ import {
   type PlanOffer,
   type PlanPick,
 } from '../lib/subscriptionView'
-import { useSubscription } from '../model/subscription'
+import { runAfterBackup, useSubscription } from '../model/subscription'
 import { WORDS as words } from '../../words'
 import AccountActions from './AccountActions.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'
@@ -116,7 +116,7 @@ watch(isStart, (isShown) => {
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
   isChoosingAnother.value = false
-  run(() => startPurchase(offer.id))
+  run(() => runAfterBackup(props.requireBackup, () => startPurchase(offer.id)))
 }
 
 function onChooseAnother(): void {
@@ -129,7 +129,7 @@ function onOpenPlans(): void {
 }
 
 function onLinkKey(): void {
-  run(submitKey)
+  run(() => runAfterBackup(props.requireBackup, submitKey))
 }
 
 function onOpenPage(url: string): void {
@@ -236,7 +236,7 @@ function onOpenPage(url: string): void {
         :has-buy-offers="buyOffers.length > 0"
         :can-link-key="canLinkKey"
         @manage="run(manage)"
-        @subscribe-again="run(subscribeAgain)"
+        @subscribe-again="run(() => runAfterBackup(props.requireBackup, subscribeAgain))"
         @buy="onBuy"
         @choose-another="onChooseAnother"
         @link-key="isLinkingKey = true"

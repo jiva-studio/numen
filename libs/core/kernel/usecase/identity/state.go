@@ -22,6 +22,7 @@ type records struct {
 	keys   pluginport.KeyStore
 	chains ChainStore
 	clock  Clock
+	gate   CreateGate
 }
 
 func (r records) readRecord(ctx context.Context) (identitylib.Record, error) {
@@ -94,7 +95,7 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 		return identitylib.State{}, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
 	if changed {
-		r.writeRepairedRecord(ctx, state.Record)
+		r.writeRepairedRecord(ctx)
 	}
 	return state, nil
 }
@@ -155,9 +156,27 @@ func (r records) writeRecord(ctx context.Context, record identitylib.Record) err
 	return nil
 }
 
-func (r records) writeRepairedRecord(ctx context.Context, record identitylib.Record) {
+func (r records) writeRepairedRecord(ctx context.Context) {
+	// A write of the identity that holds the gate, or a record or chain that cannot be read or written now, leaves the record as before:
+	// the next read repairs it again, so the read goes on with the repaired state.
+	release, ok := r.gate.tryAcquire()
+	if !ok {
+		return
+	}
+	defer release()
+	record, err := r.readRecord(ctx)
+	if err != nil {
+		return
+	}
+	chain, err := r.readChain(ctx)
+	if err != nil {
+		return
+	}
+	record, changed, err := takeChainKeys(record, chain)
+	if err != nil || !changed {
+		return
+	}
 	if err := r.writeRecord(ctx, record); err != nil {
-		// The record stays as before and the next read repairs it again, so the read goes on with the repaired state.
 		return
 	}
 }
@@ -180,6 +199,17 @@ func (r records) adoptState(ctx context.Context, state identitylib.State, chain 
 	if bytes.Equal(next.Chain.Bytes(), state.Chain.Bytes()) {
 		return next, nil
 	}
+	current, err := r.readRecord(ctx)
+	if isNoKey(err) {
+		return identitylib.State{}, identitydomain.ErrNoIdentity
+	}
+	if err != nil {
+		return identitylib.State{}, err
+	}
+	if !current.Device.Public().Sign.Equal(state.Record.Device.Public().Sign) {
+		return identitylib.State{}, fmt.Errorf("%w: the identity of this device changed since its state was read", identitydomain.ErrInvalidChain)
+	}
+	next.Record.Words = current.Words
 	if err := raiseHighWater(ctx, r.keys, next.Chain); err != nil {
 		return identitylib.State{}, err
 	}
@@ -204,6 +234,7 @@ func toIdentity(state identitylib.State) (identitydomain.Identity, error) {
 				DeviceAddedAt:      time.Unix(device.AddedAt.Unix(), 0).UTC(),
 				IsRevoked:          state.Status == identitylib.StatusRevoked,
 				KeyEpoch:           state.KeyEpoch(),
+				IsBackedUp:         state.Record.Words == nil,
 			}, nil
 		}
 	}

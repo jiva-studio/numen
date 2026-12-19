@@ -33,6 +33,8 @@ func TestNewPluginServices(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_CACHE_HOME", "")
 	t.Setenv("HOME", "")
+	t.Setenv("AppData", "")
+	t.Setenv("LocalAppData", "")
 	noHome := NewPluginServices(TargetNotes, "")
 	if noHome.Resources.PluginCatalog.InstallDir != "" || noHome.Resources.PluginCatalog.CacheDir != "" {
 		t.Errorf("expected empty InstallDir and CacheDir without HOME, got %+v", noHome.Resources.PluginCatalog)
@@ -40,6 +42,8 @@ func TestNewPluginServices(t *testing.T) {
 }
 
 func TestPluginServicesUseTheSystemKeychain(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
 	services := NewPluginServices(TargetCards, "")
 	if services.Resources.Stores.Keys == nil {
 		t.Error("the desktop configuration names no key store")
@@ -157,6 +161,7 @@ func TestACredentialsFileWithoutAChoiceRefusesKeys(t *testing.T) {
 	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
 	store := getKeyStore()
 
 	applyCredentialsFile(store, &keychain.Passphrase{})

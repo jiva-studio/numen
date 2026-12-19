@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/lifecyclewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
@@ -67,6 +68,8 @@ func mountVaultMethods(service *server.API, r *runtime) {
 func mountSubscriptionMethods(service *server.API, r *runtime) {
 	subscription := func(b *Backend) *subscriptionwire.Subscription { return b.Subscription }
 	mountCall(service, r, api.MethodGetSubscription, subscription, (*subscriptionwire.Subscription).GetSubscription)
+	identity := func(b *Backend) *identitywire.Identity { return b.Identity }
+	mountCall(service, r, api.MethodGetOrCreateIdentity, identity, (*identitywire.Identity).GetOrCreateIdentity)
 }
 
 func mountShareMethods(service *server.API, r *runtime) {

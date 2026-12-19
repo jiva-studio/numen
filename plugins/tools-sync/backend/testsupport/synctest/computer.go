@@ -351,7 +351,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth()},
+		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth(), Creator: c.Account},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,

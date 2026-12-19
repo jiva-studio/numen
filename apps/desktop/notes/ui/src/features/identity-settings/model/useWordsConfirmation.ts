@@ -3,6 +3,7 @@
  * words typed for them compared with the words of the identity being set up.
  */
 import { computed, ref, type Ref } from 'vue'
+import type { WordAnswer } from '@/entities/identity'
 
 const WORD_COUNT = 12
 const CONFIRMED_COUNT = 3
@@ -68,3 +69,13 @@ export function useWordsConfirmation(recoveryWords: Readonly<Ref<readonly string
 
   return { positions, entered, wrong, isComplete, pick, clear, setEntered, check }
 }
+
+/** The words typed for the positions of a check, as the core takes them. */
+export const getWordAnswers = (confirmation: {
+  readonly positions: Readonly<Ref<readonly number[]>>
+  readonly entered: Readonly<Ref<Readonly<Record<number, string>>>>
+}): readonly WordAnswer[] =>
+  confirmation.positions.value.map((position) => ({
+    position,
+    word: normalize(confirmation.entered.value[position] ?? ''),
+  }))

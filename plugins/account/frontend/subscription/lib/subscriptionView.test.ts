@@ -196,7 +196,7 @@ describe('getSubscriptionView', () => {
 
     expect(view).toStrictEqual({
       badge: '',
-      text: 'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
+      text: 'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
       tone: 'neutral',
     })
   })

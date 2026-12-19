@@ -303,3 +303,34 @@ func TestEachListingReadsTheDescriptionAgainAndAFailureListsTheFixedOne(t *testi
 		t.Errorf("descriptions %q then %q after %d reads", first.Tools[0].Description, second.Tools[0].Description, asked)
 	}
 }
+
+func TestAToolIsListedAndCalledOnlyWhileItIsOffered(t *testing.T) {
+	registry := New()
+	isOffered := false
+	err := Add(registry, Spec{
+		Name: "greet", Title: "Greet", Description: "Greets.", Effect: ReadOnly,
+		IsOffered: func(context.Context) bool { return isOffered },
+	}, func(_ context.Context, in greetIn) (greetOut, error) {
+		return greetOut{Greeting: "hello " + in.Name}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	listing, err := registry.ListTools(t.Context())
+	if err != nil || len(listing.Tools) != 0 {
+		t.Errorf("a tool not offered is listed as %v (%v)", listing.Tools, err)
+	}
+	if got := call(t, registry, "greet", `{"name":"Sita"}`).GetError(); got != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		t.Errorf("a call of a tool not offered was answered %v", got)
+	}
+
+	isOffered = true
+	listing, err = registry.ListTools(t.Context())
+	if err != nil || len(listing.Tools) != 1 || listing.Tools[0].GetName() != "greet" {
+		t.Errorf("an offered tool is listed as %v (%v)", listing.Tools, err)
+	}
+	if answer := call(t, registry, "greet", `{"name":"Sita"}`); string(answer.GetResult().GetStructured()) != `{"greeting":"hello Sita"}` {
+		t.Errorf("a call of an offered tool was answered %v", answer)
+	}
+}

@@ -24,7 +24,7 @@ make run                       # binds, builds, installs, opens
 
 ## Developing in a desktop browser
 
-`npm run dev` in `ui/` starts the phone core on this computer (`go run -tags numen_debug ./cmd/dev` in this folder) and the page under Vite at `http://localhost:5173`, the one origin the core answers; open it in a desktop browser and debug with its developer tools. The core keeps the vault, the index and the keys in `numen/mobile-dev` of the user cache folder (`~/.cache` on Linux, `~/Library/Caches` on macOS; `NUMEN_DEV_DIR` sets another folder) and refuses to start without the settings file `numen.json` there (`NUMEN_DEV_SETTINGS` names another), so it never signs in at the production account server. Ctrl+C stops both; after a change to the Go code, start the command again. Recovery words are kept in the storage of the browser and shared or copied text goes to the clipboard. From the root of the repository:
+`npm run dev` in `ui/` starts the phone core on this computer (`go run -tags numen_debug ./cmd/dev` in this folder) and the page under Vite at `http://localhost:5173`, the one origin the core answers; open it in a desktop browser and debug with its developer tools. The core keeps the vault, the index and the keys in `numen/mobile-dev` of the user cache folder (`~/.cache` on Linux, `~/Library/Caches` on macOS; `NUMEN_DEV_DIR` sets another folder) and refuses to start without the settings file `numen.json` there (`NUMEN_DEV_SETTINGS` names another), so it never signs in at the production account server. Ctrl+C stops both; after a change to the Go code, start the command again. The screen lock always passes there, and shared or copied text goes to the clipboard. From the root of the repository:
 
 ```sh
 eval "$(tests/server/stack.sh fresh numen-dev)"     # the local sync server and account server
@@ -52,7 +52,7 @@ Three things are still to be checked on a device: that the style attributes the 
 
 ## Sync on the phone
 
-The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. There is no foreground service, no periodic job and no push channel.
+The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. On Android 12 and later one expedited job per leave keeps the application awake until that last pass ends. There is no foreground service, no periodic job and no push channel.
 
 A file of a synced vault that is not a note and not an image of 5 MiB or less is listed with the text "Not downloaded" and is downloaded when the person opens it. Removing a download frees the space and keeps the file in the vault.
 

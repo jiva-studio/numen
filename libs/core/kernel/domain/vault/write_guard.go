@@ -9,7 +9,7 @@ import (
 // CheckWrite allows a write to an unmanaged vault, or by the plugin that manages it.
 // The caller is the one WithCaller named; any other caller, the window included, gets ErrReadOnly.
 func CheckWrite(ctx context.Context, v domain.Vault) error {
-	if v.ManagedBy == "" || v.ManagedBy == getCaller(ctx) {
+	if v.ManagedBy == "" || v.ManagedBy == GetCaller(ctx) {
 		return nil
 	}
 	return ErrReadOnly

@@ -21,12 +21,15 @@ import (
 
 // holder is a plugin that makes the calls.
 type holder struct {
-	id string
+	id              string
+	isVaultProvider bool
 }
 
 func (h holder) Authenticate(string) (string, error) { return h.id, nil }
 
 func (holder) IsTakingFile(string, string, []domain.NoteType) bool { return true }
+
+func (h holder) IsVaultProvider(pluginID string) bool { return h.isVaultProvider && pluginID == h.id }
 
 // recordedOps answers the file operations with the error it holds and keeps what it was asked.
 type recordedOps struct {

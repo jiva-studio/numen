@@ -8,6 +8,7 @@ import {
   formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { ConfirmDialog, getCurrentDate, reportFailure } from '@numen/ui'
+import { BackupGateDialog, createBackupGate, identityClient } from './identity'
 import { GLOBAL_TIMER } from './api/polling'
 import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
 import { canSendChanges, subscriptionClient } from './subscription'
@@ -187,12 +188,36 @@ const connectCloudCopy = async (
   })
 }
 
+type RequireBackup = (action: () => Promise<unknown>) => Promise<void>
+
+const createRequireBackup = (
+  host: HostServices,
+  openIdentity: (() => void) | undefined,
+): RequireBackup =>
+  createBackupGate({
+    getOrCreate: () => identityClient.getOrCreateIdentity(),
+    isBackedUp: () => identityClient.isBackedUp(),
+    openBackup: (way) =>
+      createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE, setting: `backup.${way}` })?.(),
+    openIdentity: () => openIdentity?.(),
+    openDialog: (view) => {
+      const dialog = host.ui.dialogs?.open({ component: BackupGateDialog, props: { ...view } })
+      return () => dialog?.close()
+    },
+    describe: getFailureText,
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  })
+
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
-  actions: { readonly refreshStatus: () => void; readonly openPlans: (() => void) | undefined },
+  actions: {
+    readonly refreshStatus: () => void
+    readonly openPlans: (() => void) | undefined
+    readonly requireBackup: RequireBackup
+  },
 ): (() => Promise<void>) => {
-  const { refreshStatus, openPlans } = actions
+  const { refreshStatus, openPlans, requireBackup } = actions
   const show = (failure: unknown): void => host.ui.notices.show(getFailureText(failure), 'error')
   const choose = async (
     vaultId: string,
@@ -216,8 +241,7 @@ const registerSync = (
       await connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId))
     } else if (answer === SEND_AS_NEW) connect('')
   }
-  const sync = async (): Promise<void> => {
-    const vaultId = getCurrentVault(host)
+  const sync = async (vaultId: string): Promise<void> => {
     try {
       host.work.logs
         ?.write({
@@ -238,8 +262,12 @@ const registerSync = (
       show(failure)
     }
   }
-  plugin.register.addCommand({ id: SYNC_COMMAND, handler: sync })
-  return sync
+  const syncAfterBackup = (): Promise<void> => {
+    const vaultId = getCurrentVault(host)
+    return requireBackup(() => sync(vaultId)).catch(show)
+  }
+  plugin.register.addCommand({ id: SYNC_COMMAND, handler: syncAfterBackup })
+  return syncAfterBackup
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
@@ -253,6 +281,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
       .catch((failure: unknown) => host.ui.notices.show(getFailureText(failure), 'error')),
   )
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
+  const requireBackup = createRequireBackup(host, openIdentity)
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
     component: createVaultsView(host, status),
@@ -273,6 +302,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const sync = registerSync(plugin, host, {
     refreshStatus: status.refresh,
     openPlans: openIdentity,
+    requireBackup,
   })
   state.currentVault.setSyncAction(sync)
   const watched = host.vault.vaults?.watch((vaults) => state.currentVault.set(vaults.current))

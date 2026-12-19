@@ -65,7 +65,7 @@ func (e *accountEndpoint) OpenData(
 func (e *accountEndpoint) GetPendingRestore(
 	ctx context.Context, req *connect.Request[v1.GetPendingRestoreRequest],
 ) (*connect.Response[v1.GetPendingRestoreResponse], error) {
-	_, restore, err := getPart(e.auth, req.Header(), e.calls.Restore)
+	_, restore, err := getPart(e.auth, req.Header(), e.calls.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (e *accountEndpoint) GetPendingRestore(
 func (e *accountEndpoint) SignAsRecovery(
 	ctx context.Context, req *connect.Request[v1.SignAsRecoveryRequest],
 ) (*connect.Response[v1.SignAsRecoveryResponse], error) {
-	pluginID, restore, err := getPart(e.auth, req.Header(), e.calls.Restore)
+	pluginID, restore, err := getPart(e.auth, req.Header(), e.calls.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (e *accountEndpoint) SignAsRecovery(
 func (e *accountEndpoint) CompleteRestore(
 	ctx context.Context, req *connect.Request[v1.CompleteRestoreRequest],
 ) (*connect.Response[v1.CompleteRestoreResponse], error) {
-	pluginID, restore, err := getPart(e.auth, req.Header(), e.calls.Restore)
+	pluginID, restore, err := getPart(e.auth, req.Header(), e.calls.Setup)
 	if err != nil {
 		return nil, err
 	}

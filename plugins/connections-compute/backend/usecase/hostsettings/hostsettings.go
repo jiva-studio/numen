@@ -1,5 +1,5 @@
-// Package hostsettings keeps the server addresses the host sends to the plugin, for the calls that read them on
-// other goroutines.
+// Package hostsettings keeps the settings the host sends to the plugin, for the calls that read them on other
+// goroutines.
 package hostsettings
 
 import (
@@ -13,13 +13,16 @@ const (
 	SettingServer = "server"
 	// SettingSignInServer is the setting of the address of the server this device signs in to.
 	SettingSignInServer = "signInServer"
+	// SettingOfferTranscriptionToAgent lists transcript_create for the agent while "true"; the manifest has it off.
+	SettingOfferTranscriptionToAgent = "offerTranscriptionToAgent"
 )
 
-// Store holds the addresses in force; the zero value holds none.
+// Store holds the settings in force; the zero value holds none.
 type Store struct {
-	mu       sync.RWMutex
-	server   string
-	signInAt string
+	mu                     sync.RWMutex
+	server                 string
+	signInAt               string
+	isTranscriptionOffered bool
 }
 
 // Apply takes the settings the host sends.
@@ -27,6 +30,7 @@ func (s *Store) Apply(sent map[string]string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.server, s.signInAt = sent[SettingServer], sent[SettingSignInServer]
+	s.isTranscriptionOffered = sent[SettingOfferTranscriptionToAgent] == "true"
 }
 
 // GetServer returns the address of the Compute server.
@@ -48,4 +52,11 @@ func (s *Store) GetAddresses() session.Addresses {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return session.Addresses{Server: s.server, SignInServer: s.signInAt}
+}
+
+// IsTranscriptionOffered reports whether the agent is offered the transcription of recordings.
+func (s *Store) IsTranscriptionOffered() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.isTranscriptionOffered
 }

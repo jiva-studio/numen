@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/backup"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/chainloop"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/identitysetup"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/signin"
@@ -41,7 +42,7 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 		}),
 		Payments: subscriptionwire.NewPayments(p.identity, subscription.NewCreateCheckout(subscriptions), subscription.NewCreatePortalSession(subscriptions),
 			subscription.NewResumeSubscription(serveradapter.NewRenewals(subscriptions))),
-		Account: accountwire.New(),
+		Account: accountwire.New(identitysetup.NewGetOrCreate(p.identity)),
 		Backup:  backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
 	}
 	backend.Account.Use(accountdata.NewReadState(accountDeps), accountdata.NewDeleteCloudData(accountDeps), accountdata.NewExportAccount(accountDeps))

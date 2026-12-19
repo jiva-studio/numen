@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/lifecyclewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
@@ -29,6 +30,7 @@ type Backend struct {
 	ReceivedShares *sharewire.ReceivedShares
 	Invites        *invitewire.Invites
 	Subscription   *subscriptionwire.Subscription
+	Identity       *identitywire.Identity
 }
 
 // NewBackend returns the backend over the dependencies of a pass.
@@ -45,6 +47,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 		Shares:         sharewire.New(shares.List, shares.Get, shares.Remove, shares.Stop),
 		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave(), deps.Choose),
 		Subscription:   subscriptionwire.New(deps.Subscription.Identity, deps.Subscription.NewReadSubscription()),
+		Identity:       identitywire.New(deps.Subscription.NewGetOrCreate()),
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/account/backend/api"
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/identitysetup"
 	"github.com/jiva-studio/numen/plugins/account/backend/wire/accountwire"
 )
 
@@ -62,7 +63,7 @@ func (s stubAccountData) ExportAccount(context.Context) ([]byte, error) {
 }
 
 func TestAccount_ReturnsErrorBeforeUse(t *testing.T) {
-	acc := accountwire.New()
+	acc := accountwire.New(nil)
 	if _, err := acc.GetAccountState(t.Context(), api.GetAccountStateRequest{}); err == nil {
 		t.Error("GetAccountState before Use: expected error, got nil")
 	}
@@ -76,7 +77,7 @@ func TestAccount_ReturnsErrorBeforeUse(t *testing.T) {
 
 func TestAccount_GetAccountState(t *testing.T) {
 	t.Run("no identity returns empty state without error", func(t *testing.T) {
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{Identity: stubIdentity{err: session.ErrNoIdentity}, Deletion: &stubDeletion{}}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 
@@ -91,7 +92,7 @@ func TestAccount_GetAccountState(t *testing.T) {
 
 	t.Run("unexpected error is returned", func(t *testing.T) {
 		boom := errors.New("boom")
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{Identity: stubIdentity{err: boom}, Deletion: &stubDeletion{}}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 
@@ -101,7 +102,7 @@ func TestAccount_GetAccountState(t *testing.T) {
 	})
 
 	t.Run("returns account fingerprint and deletion state", func(t *testing.T) {
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp"}},
 			Deletion: &stubDeletion{deleted: true},
@@ -123,7 +124,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 
 	t.Run("delete succeeds and returns error on failure", func(t *testing.T) {
 		deletion := &stubDeletion{}
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Identity:   stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp", DeviceSignKey: []byte("k")}},
 			Challenges: stubChallenges{},
@@ -149,7 +150,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 	})
 
 	t.Run("delete and export propagate errors", func(t *testing.T) {
-		acc := accountwire.New()
+		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Identity:   stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp"}},
 			Challenges: stubChallenges{},
@@ -165,4 +166,27 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 			t.Fatalf("ExportAccountData err = %v, want boom", err)
 		}
 	})
+}
+
+type countedCreator struct {
+	stubIdentity
+	creations int
+}
+
+func (c *countedCreator) GetOrCreateIdentity(context.Context) (session.Identity, error) {
+	c.creations++
+	return session.Identity{AccountFingerprint: "acct", IsBackedUp: false}, nil
+}
+
+func TestGetOrCreateIdentity_CreatesNothingForARequestThatIsReadOnly(t *testing.T) {
+	creator := &countedCreator{stubIdentity: stubIdentity{err: session.ErrNoIdentity}}
+	acc := accountwire.New(identitysetup.NewGetOrCreate(creator))
+
+	read, err := acc.GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: true})
+	if err != nil || read.IsBackedUp || creator.creations != 0 {
+		t.Fatalf("read only = %+v, %v after %d creations, want no backup and no creation", read, err, creator.creations)
+	}
+	if _, err := acc.GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: false}); err != nil || creator.creations != 1 {
+		t.Errorf("error = %v after %d creations, want one creation", err, creator.creations)
+	}
 }

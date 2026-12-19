@@ -2,8 +2,8 @@
 /**
  * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
  * row that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
- * the agent gave outside its chat. The avatar of the vault opens the vaults; on a page the bar offers Back, and Edit
- * or Done for a note.
+ * the agent gave outside its chat, with Undo while its run can be undone. The avatar of the vault opens the vaults; on
+ * a page the bar offers Back, and Edit or Done for a note.
  */
 import { computed } from 'vue'
 import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
@@ -32,6 +32,7 @@ const emit = defineEmits<{
   'choose-role': [role: NoteRole]
   'open-answer': []
   'dismiss-answer': []
+  'undo-answer': []
   'open-vaults': []
   send: [text: string]
   record: [step: 'start' | 'stop' | 'cancel']
@@ -100,8 +101,10 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :is-running="answer.isRunning"
         :open-label="CHAT_WORDS.openChat"
         :close-label="CHAT_WORDS.close"
+        :action-label="answer.agentRun ? CHAT_WORDS.undo : undefined"
         @open="emit('open-answer')"
         @dismiss="emit('dismiss-answer')"
+        @act="emit('undo-answer')"
       />
     </RiseTransition>
     <FloatingBar

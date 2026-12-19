@@ -1,0 +1,21 @@
+package historylog
+
+import _ "embed"
+
+//go:embed sql/add.sql
+var addSQL string
+
+//go:embed sql/last_of_file.sql
+var lastOfFileSQL string
+
+//go:embed sql/merge.sql
+var mergeSQL string
+
+//go:embed sql/list_of_file.sql
+var listOfFileSQL string
+
+//go:embed sql/list_of_run.sql
+var listOfRunSQL string
+
+//go:embed sql/list_hashes.sql
+var listHashesSQL string

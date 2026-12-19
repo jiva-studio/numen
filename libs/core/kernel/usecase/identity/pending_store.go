@@ -17,10 +17,10 @@ type pendingRestore struct {
 	refusal  error
 }
 
-// restoreHold changes the restore that waits for the account chain of an identity:link plugin: replace and discard take the
-// lock of the store themselves, and hold waits for the lock and returns the store with the function that gives it back.
+// restoreHold changes the restore that waits for the account chain of an identity:link plugin: discard takes the lock of the
+// store itself, and hold waits for the lock and returns the store with the function that gives it back. A call that
+// holds the store as well as the creation gate takes the store first.
 type restoreHold interface {
-	replace(next *pendingRestore)
 	discard(ctx context.Context) error
 	attach(keys pluginport.KeyStore)
 	hold(ctx context.Context) (*pendingStore, func())
@@ -110,9 +110,7 @@ func (s *pendingStore) forgetLocked(ctx context.Context) error {
 
 func (s *pendingStore) clearLocked() { s.current = nil }
 
-func (s *pendingStore) replace(next *pendingRestore) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *pendingStore) replaceLocked(next *pendingRestore) {
 	s.loaded = true
 	s.current = next
 	s.signal.notify()
@@ -121,6 +119,10 @@ func (s *pendingStore) replace(next *pendingRestore) {
 func (s *pendingStore) discard(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.discardLocked(ctx)
+}
+
+func (s *pendingStore) discardLocked(ctx context.Context) error {
 	s.loaded = true
 	err := s.forgetLocked(ctx)
 	if s.current != nil {

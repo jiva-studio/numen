@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import {
   CancelLinkResponseSchema,
+  ConfirmRecoveryWordsResponseSchema,
   ConfirmJoinResponseSchema,
   CreateIdentityResponseSchema,
   DecideLinkResponseSchema,
@@ -10,6 +11,7 @@ import {
   GenerateRecoveryWordsResponseSchema,
   GetIdentityResponseSchema,
   GetLinkResponseSchema,
+  GetRecoveryWordsResponseSchema,
   ErrorCode,
   LinkMode,
   LinkPhase,
@@ -48,7 +50,7 @@ const INFO = {
   deviceAddedAt: '2026-11-22T12:00:00Z',
 }
 
-const EXPECTED: IdentityInfo = { ...INFO, isRevoked: false, keyEpoch: 0 }
+const EXPECTED: IdentityInfo = { ...INFO, isRevoked: false, keyEpoch: 0, isBackedUp: false }
 
 const createClient = (answers: CoreAnswers['identity'] = {}) =>
   createIdentityClient(createIdentityRpc(createCoreTransport({ identity: answers })))
@@ -493,5 +495,79 @@ describe('createIdentityClient link', () => {
       ok: true,
       value: { isRevoked: true, keyEpoch: 2 },
     })
+  })
+})
+
+describe('createIdentityClient backup', () => {
+  it('reads the kept words, and no kept words and a failed check as failures', async () => {
+    const client = createClient({
+      getRecoveryWords: () => create(GetRecoveryWordsResponseSchema, { words: WORDS }),
+    })
+    expect(await client.backup.getWords()).toStrictEqual({ ok: true, value: WORDS })
+    for (const [code, error] of [
+      [ErrorCode.NOT_FOUND, 'noKeptWords'],
+      [ErrorCode.CANCELED, 'checkFailed'],
+    ] as const) {
+      const refusing = createClient({
+        getRecoveryWords: () => create(GetRecoveryWordsResponseSchema, { error: code, detail: 'no' }),
+      })
+      expect(await refusing.backup.getWords()).toStrictEqual({
+        ok: false,
+        error: { error, message: 'no' },
+      })
+    }
+  })
+
+  it('sends the three answers to confirm and reads a wrong word as a failure', async () => {
+    let sent: unknown
+    const client = createClient({
+      confirmRecoveryWords: (request) => {
+        sent = request.answers
+        return create(ConfirmRecoveryWordsResponseSchema, {
+          error: ErrorCode.INVALID_WORDS,
+          detail: 'word 7',
+        })
+      },
+    })
+    const answers = [
+      { position: 3, word: 'thank' },
+      { position: 7, word: 'zoo' },
+      { position: 11, word: 'thank' },
+    ]
+    expect(await client.backup.confirmWords(answers)).toStrictEqual({
+      ok: false,
+      error: { error: 'invalidWords', message: 'word 7' },
+    })
+    expect(sent).toMatchObject(answers)
+  })
+
+  it('sends no proof to save a kit of the kept words', async () => {
+    let sent: unknown = 'unset'
+    const client = createClient({
+      saveRecoveryKit: (request) => {
+        sent = request.proof.case
+        return create(SaveRecoveryKitResponseSchema, { isSaved: true })
+      },
+    })
+    expect(await client.account.saveKit()).toStrictEqual({ ok: true, value: true })
+    expect(sent).toBeUndefined()
+  })
+
+  it('asks a restore to replace an identity that is not backed up', async () => {
+    const replaces: boolean[] = []
+    const client = createClient({
+      startRestore: (request) => {
+        replaces.push(request.replaceUnsavedIdentity)
+        return create(StartRestoreResponseSchema, {})
+      },
+      startRestoreFromKit: (request) => {
+        replaces.push(request.replaceUnsavedIdentity)
+        return create(StartRestoreFromKitResponseSchema, {})
+      },
+    })
+    await client.account.startRestore(WORDS, true, true)
+    await client.account.startRestoreFromKit([SHEET_ONE, SHEET_TWO], true, true)
+    await client.account.startRestore(WORDS, true)
+    expect(replaces).toStrictEqual([true, true, false])
   })
 })

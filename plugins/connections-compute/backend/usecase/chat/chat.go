@@ -41,8 +41,8 @@ func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest,
 	return finish, err
 }
 
-// ListModels returns the chat models of the server, chatmodel.DefaultID first, and never signs in: those the account may
-// use while a session lives, the public list without one or when the server ended it.
+// ListModels returns the chat models of the server, chatmodel.DefaultID first, and never signs in or creates an identity:
+// those the account may use while a session lives, the public list without one or when the server ended it.
 func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	token, err := u.deps.Live.GetLiveToken(ctx)
 	if err != nil {

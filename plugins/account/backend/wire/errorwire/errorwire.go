@@ -38,6 +38,7 @@ func getEntries() []entry {
 		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This account server does not sell subscriptions."},
 		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, "The account has no subscription to change."},
 		{session.ErrNoIdentity, server.CodeFailedPrecondition, "This computer has no identity. Create an identity or restore one in Identity and licenses."},
+		{session.ErrKeyStore, server.CodeFailedPrecondition, "Could not read this device's identity. Check the system keychain."},
 		{session.ErrUnauthenticated, server.CodeFailedPrecondition, "The server did not accept the sign-in of this computer. Try again later."},
 		{session.ErrUpdateRequired, server.CodeFailedPrecondition, "The account server needs a newer version of Numen. Update Numen."},
 	}

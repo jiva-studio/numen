@@ -2,9 +2,9 @@ import { ref, shallowRef } from 'vue'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 
 /**
- * A new identity: the core makes 12 recovery words, the person saves them, and `finish` creates the identity from
- * them. The words stay until `clear`, so the person still has them when the phone fails to keep them; `finish` creates
- * the identity once and returns the same identity on every later call.
+ * A new identity: the core makes 12 recovery words, the person writes them down, and `finish` creates the identity
+ * from them. The words stay until `clear`, so the person still has them when the identity is not created; `finish`
+ * creates the identity once and returns the same identity on every later call.
  */
 export function useIdentityCreate(api: IdentityApi) {
   const words = shallowRef<readonly string[]>([])

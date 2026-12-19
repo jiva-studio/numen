@@ -69,6 +69,7 @@ const {
           :identity="installation.identity"
           :licenses="installation.licenses"
           :plugin="installation.plugin"
+          :marked-setting="marked"
           @back="goBack"
         />
         <PluginDetail

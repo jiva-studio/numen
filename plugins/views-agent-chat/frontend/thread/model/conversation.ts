@@ -21,6 +21,9 @@ import { createWorkLine, type WorkLine } from './work'
 import type { PlanItem, PlanStatus, Turn } from '../../types'
 import type { ConversationStrings } from './conversationStrings'
 
+/** The key of the tool context that names the run of one question, which the core records the writes under. */
+const RUN_CONTEXT = 'app/run'
+
 /** getSourcePath returns the file the line of a turn works on, null where it works on none. */
 export interface Conversation {
   readonly turns: Ref<Turn[]>
@@ -74,7 +77,7 @@ export function useConversation(options: ConversationOptions): Conversation {
         {
           prompt: question,
           conversation,
-          toolContext: { ...options.toolContext },
+          toolContext: { ...options.toolContext, [RUN_CONTEXT]: crypto.randomUUID() },
           vaultId: options.vault ?? '',
         },
         {

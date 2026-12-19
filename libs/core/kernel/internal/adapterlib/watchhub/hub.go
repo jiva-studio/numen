@@ -6,6 +6,10 @@
 // watches replaces them. notify's recursive tree, which FSEvents uses, removes
 // the outer watch when a watch nested inside it stops. Place on Linux is the one nested
 // watch: it is an osWatch inside the recursive watch it lies in and is stopped with it.
+//
+// A follower receives the events that happened after it joined. FSEvents numbers its events, and notify
+// delivers each in a goroutine of its own, so they reach the hub out of order: an event numbered at or
+// below the last one the watch forwarded before a follower joined is not sent to that follower.
 package watchhub
 
 import (
@@ -25,17 +29,26 @@ const handover = 1024
 
 // follower is one caller following a folder.
 type follower struct {
-	dir         string
-	isRecursive bool
-	c           chan<- notify.EventInfo
-	lost        chan<- struct{}
-	watch       *osWatch
+	dir            string
+	isRecursive    bool
+	c              chan<- notify.EventInfo
+	lost           chan<- struct{}
+	watch          *osWatch
+	joinedAtNumber uint64
 }
 
 func (f *follower) signalLost() {
 	select {
 	case f.lost <- struct{}{}:
 	default:
+	}
+}
+
+func (f *follower) send(event notify.EventInfo) {
+	select {
+	case f.c <- event:
+	default:
+		f.signalLost()
 	}
 }
 
@@ -53,8 +66,9 @@ type osWatch struct {
 	raw         chan notify.EventInfo
 	quit        chan struct{}
 
-	mu        sync.Mutex
-	followers map[*follower]struct{}
+	mu           sync.Mutex
+	followers    map[*follower]struct{}
+	latestNumber uint64
 
 	inner chan notify.EventInfo
 }
@@ -72,19 +86,22 @@ func (p *osWatch) forward(raw <-chan notify.EventInfo, quit <-chan struct{}) {
 		case <-quit:
 			return
 		case event := <-raw:
-			p.mu.Lock()
-			for one := range p.followers {
-				if !one.isFollowing(event.Path()) {
-					continue
-				}
-				select {
-				case one.c <- event:
-				default:
-					one.signalLost()
-				}
-			}
-			p.mu.Unlock()
+			p.send(event)
 		}
+	}
+}
+
+func (p *osWatch) send(event notify.EventInfo) {
+	number, isNumbered := getEventNumber(event)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for one := range p.followers {
+		if one.isFollowing(event.Path()) && (!isNumbered || number > one.joinedAtNumber) {
+			one.send(event)
+		}
+	}
+	if isNumbered {
+		p.latestNumber = max(p.latestNumber, number)
 	}
 }
 
@@ -246,6 +263,7 @@ func (p *osWatch) add(one *follower) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	one.watch = p
+	one.joinedAtNumber = max(one.joinedAtNumber, p.latestNumber)
 	p.followers[one] = struct{}{}
 }
 

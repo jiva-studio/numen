@@ -1,6 +1,7 @@
 /** An identity client of the core that refuses every call; a test overrides the calls it needs. */
 import type {
   AccountClient,
+  BackupClient,
   DevicesClient,
   IdentityFailure,
   LinkClient,
@@ -9,6 +10,7 @@ import type {
 import type { Result } from '@numen/result'
 import {
   createAccountApi,
+  createBackupApi,
   createDevicesApi,
   createDeviceLinkApi,
   type DeviceInfo,
@@ -21,7 +23,7 @@ const asRefused = (): Result<never, IdentityFailure> => ({
   error: { error: 'noLink', message: 'No link.' },
 })
 
-export type IdentityCalls = AccountClient & LinkClient & DevicesClient
+export type IdentityCalls = AccountClient & LinkClient & DevicesClient & BackupClient
 
 export const createIdentityClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
   get: () => Promise.resolve({ ok: true, value: undefined }),
@@ -38,6 +40,8 @@ export const createIdentityClient = (overrides: Partial<IdentityCalls> = {}): Id
   cancelLink: () => Promise.resolve(asDone()),
   listDevices: () => Promise.resolve({ ok: true, value: [] }),
   revokeDevice: () => Promise.resolve(asDone()),
+  getWords: () => Promise.resolve(asRefused()),
+  confirmWords: () => Promise.resolve(asRefused()),
   ...overrides,
 })
 
@@ -72,4 +76,5 @@ export const wrapIdentityClient = (client: IdentityCalls): IdentityApi => ({
   account: createAccountApi(client),
   link: createDeviceLinkApi(client),
   devices: createDevicesApi(client),
+  backup: createBackupApi(client),
 })

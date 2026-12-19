@@ -176,7 +176,7 @@ func TestOpenIdentityUseCases_RestoresTheAccountFromTwoSheetsOfTheInstallation(t
 	if err := use.Kit.Restore.Execute(t.Context(), sheets, "", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := openAccount(res).CompleteRestore(t.Context(), syncPluginID, nil); err != nil {
+	if err := identity.NewAccountSetup(openAccount(res)).CompleteRestore(t.Context(), syncPluginID, nil); err != nil {
 		t.Fatal(err)
 	}
 	restored, err := use.Identity.Get.Execute(t.Context())

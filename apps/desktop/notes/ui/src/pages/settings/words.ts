@@ -38,6 +38,12 @@ export const WORDS = {
   identityDeleteCancel: 'Cancel',
   identityDeleteClose: 'Close',
   kitSaved: 'Recovery kit saved',
+  wordsChecked: 'Recovery words checked',
+  replaceTitle: 'Replace the identity of this device?',
+  replaceText:
+    'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
+  replaceConfirm: 'Replace',
+  replaceCancel: 'Cancel',
   deviceRevokedNotice: 'This device was revoked',
   deviceDeleteRevoked: 'Delete identity from this device',
   /** The page of identity and licenses while it reads how the keys are kept. */

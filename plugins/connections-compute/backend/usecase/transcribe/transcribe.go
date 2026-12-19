@@ -37,6 +37,10 @@ var (
 	ErrAlreadyTranscribing = errors.New("the recording is already being transcribed")
 	// errClosed is returned for a transcription requested after Close.
 	errClosed = errors.New("the transcriptions are closed")
+	// errNoVault is returned for a request that names no vault.
+	errNoVault = errors.New("no vault")
+	// errNoRecording is returned for a file whose format the Compute server does not transcribe.
+	errNoRecording = errors.New("not a recording")
 )
 
 // State is what a start did for a recording.
@@ -50,6 +54,15 @@ const (
 	// StateDone is a recording whose transcript of this plugin is the live text version, or the source of it.
 	StateDone
 )
+
+// Outcome is what Create did for a recording: the id of its task, the recording, the state, and with StateDone the
+// live text version.
+type Outcome struct {
+	TaskID  string
+	Path    string
+	State   State
+	Version domain.TextVersionID
+}
 
 // Files reads the files of the vaults known to the host.
 type Files interface {
@@ -144,7 +157,7 @@ func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultI
 	if t.IsRunning(vault, path) {
 		return StateRunning, nil
 	}
-	isDone, err := t.isDone(ctx, vault, path)
+	_, isDone, err := t.findDoneVersion(ctx, vault, path)
 	if err != nil || isDone {
 		return StateDone, err
 	}
@@ -153,6 +166,37 @@ func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultI
 		return StateRunning, err
 	}
 	return StateStarted, nil
+}
+
+// Create transcribes the recording of the vault as a person asked for it, unless a run has it or its transcript is
+// done, and returns which of the three it found. A file that is no recording of a listed format is refused.
+func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path string) (Outcome, error) {
+	if vault == "" {
+		return Outcome{}, errNoVault
+	}
+	if !recording.IsRecording(path) {
+		return Outcome{}, fmt.Errorf("%s: %w", path, errNoRecording)
+	}
+	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
+	if t.IsRunning(vault, path) {
+		return out, nil
+	}
+	version, isDone, err := t.findDoneVersion(ctx, vault, path)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if isDone {
+		out.State, out.Version = StateDone, version
+		return out, nil
+	}
+	isStarted, err := t.start(ctx, vault, path, true)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if isStarted {
+		out.State = StateStarted
+	}
+	return out, nil
 }
 
 // IsRunning reports whether a run transcribes the recording of the vault.
@@ -260,10 +304,10 @@ func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Re
 	return t.deps.Server.TranscribeRecording(ctx, token, rec)
 }
 
-func (t *Transcriber) isDone(ctx context.Context, vault domain.VaultID, path string) (bool, error) {
+func (t *Transcriber) findDoneVersion(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersionID, bool, error) {
 	listing, err := t.deps.Host.GetTexts(vault).ListVersions(ctx, path)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
 	for _, version := range listing.Versions {
@@ -272,10 +316,10 @@ func (t *Transcriber) isDone(ctx context.Context, vault domain.VaultID, path str
 	for id := listing.Live; ; {
 		version, isFound := byID[id]
 		if !isFound {
-			return false, nil
+			return "", false, nil
 		}
 		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
-			return true, nil
+			return listing.Live, true, nil
 		}
 		delete(byID, id)
 		id = version.Source

@@ -21,10 +21,22 @@ func New(client *sdk.Client) *Identity { return &Identity{client: client} }
 // GetPublicIdentity returns what is public of the identity, or session.ErrNoIdentity.
 func (a *Identity) GetPublicIdentity(ctx context.Context) (session.Identity, error) {
 	public, err := a.client.GetPublicIdentity(ctx)
+	return toIdentity(public, err)
+}
+
+// GetOrCreateIdentity returns what is public of the identity, and has the host create the identity where there is none.
+func (a *Identity) GetOrCreateIdentity(ctx context.Context) (session.Identity, error) {
+	public, err := a.client.GetOrCreateIdentity(ctx)
+	return toIdentity(public, err)
+}
+
+func toIdentity(public sdk.PublicIdentity, err error) (session.Identity, error) {
 	if err != nil {
 		return session.Identity{}, readError(err)
 	}
-	return session.Identity{AccountFingerprint: public.AccountFingerprint, DeviceSignKey: public.DeviceSignKey, Chain: public.Chain}, nil
+	return session.Identity{
+		AccountFingerprint: public.AccountFingerprint, DeviceSignKey: public.DeviceSignKey, Chain: public.Chain, IsBackedUp: public.IsBackedUp,
+	}, nil
 }
 
 // SignAsDevice signs the message with the key of the device, or fails with session.ErrNoIdentity.
@@ -59,6 +71,8 @@ func readError(err error) error {
 		return errors.Join(session.ErrNoIdentity, err)
 	case errors.Is(err, sdk.ErrNoPendingRestore):
 		return errors.Join(session.ErrNoPendingRestore, err)
+	case errors.Is(err, sdk.ErrKeyStore):
+		return errors.Join(session.ErrKeyStore, err)
 	}
 	return err
 }

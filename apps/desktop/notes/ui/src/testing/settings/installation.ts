@@ -157,6 +157,8 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
       generateWords: fn(() => Promise.resolve(asFailure('No words.'))),
       restore: fn(() => Promise.resolve(asFailure('Not restored.'))),
       saveKit: fn(() => Promise.resolve(asFailure('Not saved.'))),
+      getWords: fn(() => Promise.resolve(asFailure('No words.'))),
+      confirmWords: fn(() => Promise.resolve(asFailure('Not checked.'))),
     },
     devices: createInertDevices(),
     account: { isEnabled: ref(true), enable: fn(() => Promise.resolve()) },

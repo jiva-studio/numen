@@ -28,6 +28,8 @@ type Clock interface {
 type Identity interface {
 	// GetPublicIdentity returns session.ErrNoIdentity where the device holds none.
 	GetPublicIdentity(ctx context.Context) (session.Identity, error)
+	// GetOrCreateIdentity returns the identity of the device, which the host creates where there is none.
+	GetOrCreateIdentity(ctx context.Context) (session.Identity, error)
 	// SignAsDevice signs the message with the key of the device, under the id of this plugin.
 	SignAsDevice(ctx context.Context, message []byte) ([]byte, error)
 }
@@ -54,7 +56,8 @@ type LiveSession interface {
 
 // Sessions gives the token of a live session of this device.
 type Sessions interface {
-	// GetToken returns the token of a session that lasts at least a minute more, signing in for one if needed.
+	// GetToken returns the token of a session that lasts at least a minute more, signing in for one if needed and creating
+	// the identity of the device where there is none. It is called for a request a person made.
 	GetToken(ctx context.Context) (string, error)
 	// Refresh signs in again after the server refused the failed token, unless the session changed since.
 	Refresh(ctx context.Context, failed string) error

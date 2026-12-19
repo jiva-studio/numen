@@ -23,6 +23,7 @@ type pendingRestore struct {
 	recovery identity.RecoveryKey
 	device   identity.DeviceKey
 	rotates  bool
+	refused  bool
 }
 
 func newPendingRestore(t *testing.T, words []string) *pendingRestore {
@@ -147,6 +148,9 @@ func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.Com
 		return nil, err
 	}
 	if joinCode != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		s.fake.mu.Lock()
+		restore.refused = true
+		s.fake.mu.Unlock()
 		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: joinCode}), nil
 	}
 	s.fake.mu.Lock()

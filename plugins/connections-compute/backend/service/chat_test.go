@@ -219,3 +219,33 @@ func TestTheModelsAreListedFromThePublicListWhenTheServerEndedTheSession(t *test
 		t.Errorf("signed in %d times, want only the sign-in of the chat", got)
 	}
 }
+
+func TestTheFirstChatOfADeviceWithoutIdentityCreatesTheIdentityAndAnswers(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.identity.RemoveIdentity()
+	w.stand.SetReplies(fakecompute.Reply{Text: "The heron nests by the reeds.", ToolCalls: nil})
+
+	answer, err := chatWith(t, w, map[string]string{}, newChatRequest("Where does the heron nest?"))
+
+	if err != nil || answer.text != "The heron nests by the reeds." {
+		t.Fatalf("answer %+v, err %v; want the reply", answer, err)
+	}
+	if w.identity.CreateCount() != 1 || w.identity.Public().AccountFingerprint == "" {
+		t.Errorf("identities made = %d, want the one the chat made", w.identity.CreateCount())
+	}
+}
+
+func TestListingTheModelsOfADeviceWithoutIdentityCreatesNone(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.identity.RemoveIdentity()
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
+
+	ids := listModelIDs(t, w)
+
+	if !slices.Equal(ids, []string{chatmodel.DefaultID}) || w.signIn.CountSignIns() != 0 {
+		t.Errorf("models = %v after %d sign-ins, want the public list without a sign-in", ids, w.signIn.CountSignIns())
+	}
+	if w.identity.CreateCount() != 0 || w.identity.Public().AccountFingerprint != "" {
+		t.Errorf("identities made = %d, want none", w.identity.CreateCount())
+	}
+}

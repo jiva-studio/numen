@@ -1,10 +1,8 @@
 <script setup lang="ts">
 /**
  * The recovery words with the ways to take them off the phone: "Save" opens the share sheet, "Copy" puts them on the
- * clipboard. The person ticks "I saved the words" and goes on with the action button, which emits `finish` with the
- * tick.
+ * clipboard. The action button below them emits `finish`.
  */
-import { ref } from 'vue'
 import { Button } from '@numen/ui'
 import { WORDS } from '../words'
 import RecoveryWordList from './RecoveryWordList.vue'
@@ -13,15 +11,7 @@ import RecoveryWordList from './RecoveryWordList.vue'
 defineProps<{ words: readonly string[]; action: string; isBusy: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ share: []; copy: []; finish: [isSaved: boolean] }>()
-
-/* --------------------------------- State ---------------------------------- */
-const isSaved = ref(false)
-
-/* -------------------------------- Handlers -------------------------------- */
-function onSavedChange(event: Event): void {
-  if (event.target instanceof HTMLInputElement) isSaved.value = event.target.checked
-}
+const emit = defineEmits<{ share: []; copy: []; finish: [] }>()
 </script>
 
 <template>
@@ -47,15 +37,11 @@ function onSavedChange(event: Event): void {
       </Button>
     </div>
     <p class="words-sheet__caution">{{ WORDS.nobodyRecovers }}</p>
-    <label class="words-sheet__check">
-      <input type="checkbox" :checked="isSaved" data-testid="words-saved" @change="onSavedChange" />
-      <span>{{ WORDS.wordsSaved }}</span>
-    </label>
     <Button
       class="words-sheet__action"
       :disabled="isBusy"
       data-testid="continue"
-      @click="emit('finish', isSaved)"
+      @click="emit('finish')"
     >
       {{ action }}
     </Button>
@@ -89,18 +75,5 @@ function onSavedChange(event: Event): void {
 .words-sheet__action {
   inline-size: 100%;
   min-block-size: 3rem;
-}
-
-.words-sheet__check {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  min-block-size: 3rem;
-}
-
-.words-sheet__check input {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  accent-color: var(--numen-accent);
 }
 </style>

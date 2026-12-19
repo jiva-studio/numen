@@ -52,6 +52,9 @@ func (c Config) openWindow(
 	install := newPluginInstall(c, prefs, endpoints, res)
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
+	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db)
+	trims := newHistoryTrims(c, res, vaultDeps, db)
+	startup.Closers = append(startup.Closers, trims.Stop)
 	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)
 	if closeLicenses != nil {
 		startup.Closers = append(startup.Closers, closeLicenses)
@@ -81,6 +84,7 @@ func (c Config) openWindow(
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
+	trims.Start(ctx)
 	return connectWindow(ctx, install, exec, vaultDeps, opened, startup)
 }
 

@@ -112,6 +112,16 @@ describe('createAccountClient', () => {
     expect(sent).toStrictEqual([{ url: `http://window/${SERVICE}/ExportAccountData`, body: {} }])
   })
 
+  it('reads from GetOrCreateIdentity whether the backup of the identity is made', async () => {
+    const { client, sent } = createClient(() => answer(read('GetOrCreateIdentity.response')))
+
+    expect(read('GetOrCreateIdentity.request')).toStrictEqual({ isReadOnly: false })
+    expect(await client.getOrCreateIdentity()).toBe(false)
+    expect(await client.isBackedUp()).toBe(false)
+    expect(sent.map((one) => one.body)).toStrictEqual([{ isReadOnly: false }, { isReadOnly: true }])
+    expect(sent[0]?.url).toBe(`http://window/${SERVICE}/GetOrCreateIdentity`)
+  })
+
   it('throws an error with the code of a failed call', async () => {
     const { client } = createClient(
       () =>

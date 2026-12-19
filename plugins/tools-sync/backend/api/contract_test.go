@@ -60,6 +60,9 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodGetShareInvitationStatus: {
 			CreateRequest: func() any { return &api.GetShareInvitationStatusRequest{} }, CreateResponse: func() any { return &api.GetShareInvitationStatusResponse{} },
 		},
+		api.MethodGetOrCreateIdentity: {
+			CreateRequest: func() any { return &api.GetOrCreateIdentityRequest{} }, CreateResponse: func() any { return &api.GetOrCreateIdentityResponse{} },
+		},
 		api.MethodListReceived: {
 			CreateRequest: func() any { return &api.ListReceivedRequest{} }, CreateResponse: func() any { return &api.ListReceivedResponse{} },
 		},

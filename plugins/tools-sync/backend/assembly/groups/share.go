@@ -4,6 +4,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/identitysetup"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/invitation"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareapply"
@@ -144,6 +145,7 @@ type Subscription struct {
 	Subscriptions ports.Subscriptions
 	Identity      ports.Identity
 	Health        ports.Health
+	Creator       identitysetup.Creator
 }
 
 // NewReadSubscription returns the use case that reads the subscription of the account, which the warnings of a pass
@@ -155,4 +157,9 @@ func (g Subscription) NewReadSubscription() *subscription.ReadSubscription {
 // NewWarn returns the use case that tells, once per round of sync, what the subscription means for the changes.
 func (g Subscription) NewWarn() *subscription.Warn {
 	return subscription.NewWarn(subscription.WarnDeps{Subscriptions: g.Subscriptions, Health: g.Health})
+}
+
+// NewGetOrCreate returns the use case that creates the identity where there is none and reads whether its backup is made.
+func (g Subscription) NewGetOrCreate() *identitysetup.GetOrCreate {
+	return identitysetup.NewGetOrCreate(g.Creator)
 }

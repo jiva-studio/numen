@@ -12,6 +12,7 @@ import { NO_TRANSFER } from './testing/vaultFixture'
 
 interface Server {
   hasIdentity: boolean
+  isBackedUp?: boolean
   isSyncChosen?: boolean
   connected?: string[]
   phase?: 'none' | 'active'
@@ -93,6 +94,12 @@ const stubServer = (server: Server) => {
             isSyncChosen: server.hasIdentity,
             phase: server.phase ?? 'none',
           }),
+        )
+      case 'GetOrCreateIdentity':
+        return Promise.resolve(
+          server.hasIdentity
+            ? Response.json({ isBackedUp: server.isBackedUp ?? true })
+            : refuseNoIdentity(),
         )
       default:
         return Promise.resolve(
