@@ -95,8 +95,9 @@ export function useSyncPage(apis: {
     if (created === undefined) return
     const words = create.words.value
     create.clear()
-    await showIdentity(created)
+    const shown = showIdentity(created)
     recoveryWords.actions.startCheck(words)
+    await shown
   }
 
   /** Makes the backup when the three words are right, and shows the identity with its backup. */
