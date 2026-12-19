@@ -78,14 +78,19 @@ type Keep struct {
 	deps  Deps
 	woken chan struct{}
 
-	mu               sync.Mutex
-	failure          error
-	hasPendingForget bool
+	forget *pendingForget
+
+	mu      sync.Mutex
+	failure error
 }
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, woken: make(chan struct{}, 1), mu: sync.Mutex{}, failure: nil, hasPendingForget: false}
+	var forget *pendingForget
+	if deps.Deleted != nil {
+		forget = &pendingForget{deleted: deps.Deleted, mu: sync.Mutex{}, isPending: false}
+	}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1), forget: forget, mu: sync.Mutex{}, failure: nil}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -110,13 +115,18 @@ func (u *Keep) Execute(ctx context.Context) error {
 func (u *Keep) signIn(ctx context.Context) time.Duration {
 	var current domain.Session
 	var err error
-	if u.isForgetPending() {
+	if u.forget != nil && u.forget.isUnfinished() {
 		err = domain.ErrAccountDeleted
 	} else {
 		current, err = u.deps.SignIn.Execute(ctx)
 	}
-	if errors.Is(err, domain.ErrAccountDeleted) && u.deps.Deleted != nil && ctx.Err() == nil {
-		err = u.forgetAccount(ctx, err)
+	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil && ctx.Err() == nil {
+		if forgetErr := u.forget.execute(ctx); forgetErr != nil {
+			err = errors.Join(err, forgetErr)
+		} else {
+			u.record(err)
+			err = domain.ErrSyncNotChosen
+		}
 	}
 	if errors.Is(err, domain.ErrSyncNotChosen) {
 		u.setFailure(nil)
@@ -137,16 +147,6 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 		u.deps.Deleted.ClearItem(ctx)
 	}
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
-}
-
-func (u *Keep) forgetAccount(ctx context.Context, refusal error) error {
-	if err := u.deps.Deleted.Execute(ctx); err != nil {
-		u.setForgetPending(true)
-		return errors.Join(refusal, err)
-	}
-	u.setForgetPending(false)
-	u.record(refusal)
-	return domain.ErrSyncNotChosen
 }
 
 func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
@@ -231,18 +231,6 @@ func (u *Keep) getFailure() error {
 	return u.failure
 }
 
-func (u *Keep) setForgetPending(isPending bool) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	u.hasPendingForget = isPending
-}
-
-func (u *Keep) isForgetPending() bool {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.hasPendingForget
-}
-
 func (u *Keep) isReplaced(failed string) bool {
 	token := u.deps.SignIn.GetToken()
 	return token != "" && token != failed
@@ -253,4 +241,26 @@ func (u *Keep) wakeOnRefusal(failed string) {
 		return
 	}
 	u.Wake()
+}
+
+// pendingForget forgets a deleted account through DeletedAccount and keeps whether the last forget failed.
+type pendingForget struct {
+	deleted DeletedAccount
+
+	mu        sync.Mutex
+	isPending bool
+}
+
+func (f *pendingForget) execute(ctx context.Context) error {
+	err := f.deleted.Execute(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isPending = err != nil
+	return err
+}
+
+func (f *pendingForget) isUnfinished() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.isPending
 }
