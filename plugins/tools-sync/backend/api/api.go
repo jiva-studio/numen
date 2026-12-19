@@ -478,7 +478,7 @@ type ResumeSubscriptionResponse struct {
 	Subscription GetSubscriptionResponse `json:"subscription"`
 }
 
-// MethodGetOrCreateIdentity has the host create the identity of this device where there is none and answers whether
+// MethodGetOrCreateIdentity has the host create the identity of this device where there is none and reports whether
 // its backup is made.
 const MethodGetOrCreateIdentity = "GetOrCreateIdentity"
 

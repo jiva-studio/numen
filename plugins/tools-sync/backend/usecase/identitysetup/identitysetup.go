@@ -5,14 +5,19 @@ package identitysetup
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
+// Creator has the host create the identity of this device where there is none.
+type Creator interface {
+	GetOrCreateIdentity(ctx context.Context) (session.Identity, error)
+}
+
 // GetOrCreate returns whether the backup of the identity of this device is made, creating the identity where there is none.
-type GetOrCreate struct{ creator ports.IdentityCreator }
+type GetOrCreate struct{ creator Creator }
 
 // NewGetOrCreate returns the use case over the host.
-func NewGetOrCreate(creator ports.IdentityCreator) *GetOrCreate {
+func NewGetOrCreate(creator Creator) *GetOrCreate {
 	return &GetOrCreate{creator: creator}
 }
 

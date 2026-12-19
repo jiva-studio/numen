@@ -30,7 +30,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/identitysetup"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
@@ -158,7 +157,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 			Identity: s.checked, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
 		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Renewals: cloud.NewRenewals(c.subscription),
-			Shop: c.subscription, Identity: s.checked, Health: health, Choose: choose},
+			Shop: c.subscription, Identity: s.checked, Health: health, Choose: choose, Creator: p.identity},
 		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
 			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: s.checked, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,
 			Host: p.vaults, State: s.links, Clock: p.clock},
@@ -211,7 +210,6 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	accountDeps := accountdata.Deps{Identity: s.checked, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices,
 		Vaults: p.vaults, Links: s.links, Marks: r.choices.GetChoices(address)}
 	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithAccountData(accountDeps)
-	backend.Account.UseSetup(identitysetup.NewGetOrCreate(p.identity))
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.reports, Clock: p.clock, Sightings: s.account,
 		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose},

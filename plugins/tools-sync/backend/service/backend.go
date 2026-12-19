@@ -52,7 +52,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 		Subscription: subscriptionwire.New(subscription.Identity, subscriptionwire.UseCases{Read: subscription.Read, List: subscription.List,
 			Change: subscription.Change, Link: subscription.Link, Unlink: subscription.Unlink}),
 		Payments: subscriptionwire.NewPayments(pay.Identity, pay.Checkout, pay.Portal, pay.Resume),
-		Account:  accountwire.New(),
+		Account:  accountwire.New(deps.Subscription.NewGetOrCreate()),
 	}
 }
 

@@ -11,10 +11,10 @@ const BACKUP_WAIT_MS = 30 * 60_000
 const BACKUP_POLL_MS = 2_000
 
 /** The way of the backup the person chose: the recovery kit or the check of the words. */
-export type BackupWay = 'kit' | 'words'
+type BackupWay = 'kit' | 'words'
 
 /** The dialog of the gate: the failure to read the identity, empty while it asks for the backup. */
-export interface BackupGateView {
+interface BackupGateView {
   readonly problem: string
   readonly onKit: () => void
   readonly onWords: () => void
