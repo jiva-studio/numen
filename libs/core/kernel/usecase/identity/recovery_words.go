@@ -10,7 +10,7 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const showWordsReason = "Show the recovery words of your identity"
+const showWordsReason = "show the recovery words of your identity"
 
 // GetRecoveryWords returns the recovery words this device keeps until the backup of its identity is made.
 type GetRecoveryWords struct {

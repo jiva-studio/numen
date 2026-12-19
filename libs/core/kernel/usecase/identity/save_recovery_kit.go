@@ -73,7 +73,7 @@ func (u *SaveRecoveryKit) readSecret(ctx context.Context, words []string, sheets
 	return kept.DeriveRecoverySecret(), nil
 }
 
-const saveKitReason = "Save the recovery kit of your identity"
+const saveKitReason = "save the recovery kit of your identity"
 
 func proveSecret(words []string, sheets [][]string) (identitylib.RecoverySecret, error) {
 	if (len(words) > 0) == (len(sheets) > 0) {
