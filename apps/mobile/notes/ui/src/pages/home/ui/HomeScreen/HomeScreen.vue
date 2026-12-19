@@ -96,9 +96,7 @@ const footPage = computed<FootPage>(() => ({
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
   () => props.requested,
-  (asked) => {
-    if (asked) onOpenItem(asked.path)
-  },
+  (asked) => asked && onOpenItem(asked.path),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
