@@ -318,19 +318,19 @@ describe('the notes of the vault a plugin is handed', () => {
     expect(listRelatedNotes).toHaveBeenCalledTimes(3)
   })
 
-  it('keeps no related notes that were asked for before the vault changed', async () => {
+  it('stores no related notes answered after they were cleared', async () => {
     const unlinked = { focus: { path: 'Harbour.md', title: 'Harbour' }, focusType: 'note' }
     const linked = {
       ...unlinked,
       relatedNotes: [{ note: { path: 'Quay.md', title: 'Quay' }, relation: 2, relatedTo: '' }],
     }
-    let answerBeforeChange: (graphs: { graphs: (typeof unlinked)[] }) => void = () => {}
+    const held: { answer?: (graphs: { graphs: (typeof unlinked)[] }) => void } = {}
     const listRelatedNotes = vi
       .fn()
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            answerBeforeChange = resolve
+            held.answer = resolve
           }),
       )
       .mockImplementation(() => ({ graphs: [linked] }))
@@ -346,7 +346,7 @@ describe('the notes of the vault a plugin is handed', () => {
     const beforeChange = notes.listRelatedNotes(['Harbour.md'], 1)
     await vi.waitFor(() => expect(listRelatedNotes).toHaveBeenCalledTimes(1))
     notes.clearRelatedNotes()
-    answerBeforeChange({ graphs: [unlinked] })
+    held.answer?.({ graphs: [unlinked] })
     await beforeChange
     const [afterChange] = await notes.listRelatedNotes(['Harbour.md'], 1)
 
