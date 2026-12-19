@@ -82,13 +82,16 @@ func (f *fakeSystem) getWatchedPaths() []string {
 	return out
 }
 
-func (f *fakeSystem) emit(path string) {
+func (f *fakeSystem) emit(path string) { f.emitInfo(event{path: path}) }
+
+func (f *fakeSystem) emitInfo(info notify.EventInfo) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	path := info.Path()
 	for c, target := range f.watched {
 		base, isRecursive := getBase(target)
 		if (isRecursive && pathscope.IsWithin(base, path)) || path == base || filepath.Dir(path) == base {
-			c <- event{path: path}
+			c <- info
 		}
 	}
 }
