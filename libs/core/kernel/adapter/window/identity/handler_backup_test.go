@@ -10,7 +10,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-func createKept(t *testing.T, h *windowidentity.Handler) *v1.IdentityInfo {
+func createUnsavedIdentity(t *testing.T, h *windowidentity.Handler) *v1.IdentityInfo {
 	t.Helper()
 	generated, err := h.GenerateRecoveryWords(t.Context(), connect.NewRequest(&v1.GenerateRecoveryWordsRequest{}))
 	if err != nil {
@@ -39,7 +39,7 @@ func TestCreateIdentity_AnswersAnIdentityThatIsNotBackedUpBeforeTheCheck(t *test
 	t.Parallel()
 	h := newHandler(newKeys())
 
-	created := createKept(t, h)
+	created := createUnsavedIdentity(t, h)
 
 	read, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
 	if err != nil {
@@ -56,7 +56,7 @@ func TestCreateIdentity_AnswersAnIdentityThatIsNotBackedUpBeforeTheCheck(t *test
 func TestConfirmRecoveryWords_MakesTheBackupAfterThreeRightWords(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
-	createKept(t, h)
+	createUnsavedIdentity(t, h)
 	words := readKeptWords(t, h)
 	if len(words) != 12 {
 		t.Fatalf("kept words = %d, want 12", len(words))
@@ -87,7 +87,7 @@ func TestConfirmRecoveryWords_MakesTheBackupAfterThreeRightWords(t *testing.T) {
 func TestConfirmRecoveryWords_AnswersInvalidWordsWithThePositionOfAWrongWord(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
-	createKept(t, h)
+	createUnsavedIdentity(t, h)
 	words := readKeptWords(t, h)
 	wrong := "zoo"
 	if words[6] == wrong {
@@ -112,7 +112,7 @@ func TestSaveRecoveryKit_SavesTheStoredWordsWithoutAProof(t *testing.T) {
 	t.Parallel()
 	saver := &kitSaver{}
 	h := newHandlerWith(newKeys(), saver)
-	created := createKept(t, h)
+	created := createUnsavedIdentity(t, h)
 
 	answer, err := h.SaveRecoveryKit(t.Context(), connect.NewRequest(&v1.SaveRecoveryKitRequest{}))
 	if err != nil {
@@ -142,7 +142,7 @@ func TestSaveRecoveryKit_AnswersNoIdentityWithoutAProofOnADeviceWithout(t *testi
 func TestStartRestore_ReplacesAnIdentityThatIsNotBackedUpWhenAsked(t *testing.T) {
 	t.Parallel()
 	h := newHandler(newKeys())
-	createKept(t, h)
+	createUnsavedIdentity(t, h)
 
 	plain, err := h.StartRestore(t.Context(), connect.NewRequest(&v1.StartRestoreRequest{Words: getLegalWords(), ConfirmUnmarked: true}))
 	if err != nil || plain.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {

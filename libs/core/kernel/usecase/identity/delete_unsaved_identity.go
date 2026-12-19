@@ -7,8 +7,6 @@ import (
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 )
 
-// deleteUnsaved removes an identity whose backup is not made, so that a restore can take its place. Without an
-// identity it does nothing; a backed up identity stays and the answer is identity.ErrIdentityExists.
 func (c restoreCompletion) deleteUnsaved(ctx context.Context, backup BackupSource) error {
 	release, err := c.gate.acquire(ctx)
 	if err != nil {
