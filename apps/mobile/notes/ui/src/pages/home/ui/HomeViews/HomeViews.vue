@@ -43,6 +43,7 @@ function onOpenChat(id: string): void {
 <template>
   <ScreenSwitch
     v-model="view"
+    class="home-views"
     :screens="VIEWS"
     :motion="isSimpleTransition ? 'simple' : 'standard'"
   >
@@ -64,3 +65,10 @@ function onOpenChat(id: string): void {
     <template #chats><ChatsView :chats="chats" @open="onOpenChat" /></template>
   </ScreenSwitch>
 </template>
+
+<style scoped>
+.home-views {
+  --numen-screen-transition-duration: 550ms;
+  --numen-screen-transition-scale: 0.91;
+}
+</style>

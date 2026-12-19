@@ -250,7 +250,7 @@ describe('App and Numen Sync', () => {
     answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
-    expect(app.find('.screen-switch--standard').exists()).toBe(true)
+    expect(app.find('.home-screen .screen-switch--standard').exists()).toBe(true)
 
     await getButton(app, 'numen, switch vault').trigger('click')
     await flushPromises()
@@ -266,7 +266,7 @@ describe('App and Numen Sync', () => {
     await tap(app, 'button[aria-label="Notes"]')
 
     expect(app.find('.screen-switch--simple').exists()).toBe(true)
-    expect(app.find('.home-screen.screen-switch--staged').exists()).toBe(true)
+    expect(app.find('.home-screen.screen-switch--standard').exists()).toBe(true)
     app.unmount()
   })
 
