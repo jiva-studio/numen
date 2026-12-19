@@ -2,12 +2,12 @@ package share_test
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -93,7 +93,7 @@ func TestRemoveReader_SealsTheNextKeyToTheBoxOfAReaderThatRevokedADeviceAndNotTo
 	}
 	seal := page.GetReaderSeal()
 	openWithPhone := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
-		return phoneKeys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
+		return phoneKeys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
 	}
 	if _, err := domainshare.OpenSeal(t.Context(), openWithPhone, roots[0].ID, readRoot(t, laptop), seal.GetEpoch(), seal.GetSealed()); err == nil {
 		t.Error("the keys of the revoked phone open the seal of the next epoch, want it sealed to the box of the laptop only")

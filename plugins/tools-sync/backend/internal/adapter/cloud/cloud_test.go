@@ -11,9 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/slowwatchtest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -46,7 +47,7 @@ func newVaultID(t *testing.T) []byte {
 
 func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *synctest.Cloud {
 	return synctest.NewCloudFor(cloud.Config{
-		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
+		Address: c.Server.URL, SignInAddress: c.Server.AccountURL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
 		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
 	})
 }
@@ -110,7 +111,7 @@ func TestCloud_ReadsTheChainOfTheAccount(t *testing.T) {
 
 func TestCloud_SignsInAgainOnceWhenTheServerEndedTheSession(t *testing.T) {
 	c, server := newWorld(t)
-	before := server.CountCalls(syncv1connect.SignInServiceSignInProcedure)
+	before := server.CountCalls(accountv1connect.SignInServiceSignInProcedure)
 	server.EndSessions()
 
 	entries, err := c.Cloud.GetCatalog(t.Context(), 0)
@@ -121,7 +122,7 @@ func TestCloud_SignsInAgainOnceWhenTheServerEndedTheSession(t *testing.T) {
 	if len(entries) != 0 {
 		t.Errorf("entries = %v, want none", entries)
 	}
-	if got := server.CountCalls(syncv1connect.SignInServiceSignInProcedure) - before; got != 1 {
+	if got := server.CountCalls(accountv1connect.SignInServiceSignInProcedure) - before; got != 1 {
 		t.Errorf("sign-ins after the session ended = %d, want 1", got)
 	}
 }
@@ -136,7 +137,7 @@ func TestCloud_ReturnsUnauthenticatedWhenTheCallIsRefusedAfterOneSignIn(t *testi
 
 	_, err := stale.GetCatalog(t.Context(), 0)
 
-	if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
+	if !errors.Is(err, accountprotocol.ErrUnauthenticated) {
 		t.Errorf("error = %v, want ErrUnauthenticated", err)
 	}
 	if refreshed != 1 {
@@ -167,7 +168,7 @@ func TestCloud_ReturnsUnreachableWithoutSigningInWhenTheServerIsDown(t *testing.
 
 	_, err := counting.GetCatalog(t.Context(), 0)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 	if refreshed != 0 {
@@ -211,7 +212,7 @@ func TestCloud_ReadsNoChangesOfANewVaultAndRejectsAnInvalidRevision(t *testing.T
 }
 
 func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
-	want := []syncprotocol.Plan{
+	want := []accountprotocol.Plan{
 		{ID: "prod_basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD"},
 		{ID: "prod_plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
 		{ID: "prod_pro", Name: "Pro", QuotaBytes: 250 << 30, PriceCents: 3000, Currency: "USD"},
@@ -224,13 +225,13 @@ func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
 	}
 
 	for _, plan := range want {
-		if !slices.ContainsFunc(got, func(one syncprotocol.Plan) bool { return isSamePlan(one, plan) }) {
+		if !slices.ContainsFunc(got, func(one accountprotocol.Plan) bool { return isSamePlan(one, plan) }) {
 			t.Errorf("plans = %+v, want the plan %+v among them", got, plan)
 		}
 	}
 }
 
-func isSamePlan(a, b syncprotocol.Plan) bool {
+func isSamePlan(a, b accountprotocol.Plan) bool {
 	a.Period, b.Period = 0, 0
 	a.IsChargedNow, b.IsChargedNow = nil, nil
 	return a == b
@@ -240,15 +241,15 @@ func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanCha
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
 	c := synctest.NewUnsubscribedComputer(t, server, clock, "Test", synctest.NewWords(t))
-	before := server.CountCalls(syncv1connect.SignInServiceSignInProcedure)
+	before := server.CountCalls(accountv1connect.SignInServiceSignInProcedure)
 	server.EndSessions()
 
 	_, err := cloud.NewSubscriptionAccess(c.Cloud).ChangePlan(t.Context(), "prod_pro", "change-to-pro")
 
-	if !errors.Is(err, subscription.ErrNoActiveSubscription) || !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
+	if !errors.Is(err, subscription.ErrNoActiveSubscription) || !errors.Is(err, accountprotocol.ErrNoActiveSubscription) {
 		t.Errorf("error = %v, want the domain refusal and its wire cause", err)
 	}
-	if got := server.CountCalls(syncv1connect.SignInServiceSignInProcedure) - before; got != 1 {
+	if got := server.CountCalls(accountv1connect.SignInServiceSignInProcedure) - before; got != 1 {
 		t.Errorf("sign-ins after the session ended = %d, want 1", got)
 	}
 }
@@ -257,7 +258,7 @@ func TestCloud_WatchKeepsAStreamAliveLongerThanTheTimeoutOfTheRequestClient(t *t
 	served := httptest.NewServer(slowwatchtest.NewHandler(500 * time.Millisecond))
 	t.Cleanup(served.Close)
 	hints := synctest.NewCloudFor(cloud.Config{
-		Address: served.URL, HTTP: &http.Client{Timeout: 100 * time.Millisecond}, Stream: &http.Client{},
+		Address: served.URL, SignInAddress: served.URL, HTTP: &http.Client{Timeout: 100 * time.Millisecond}, Stream: &http.Client{},
 		Token: func() string { return "t" }, Refresh: nil, Now: synctest.NewClock(synctest.GetStart()).Now,
 	})
 	watch, err := hints.Watch(t.Context())
@@ -378,7 +379,7 @@ func TestCloud_NamesTheRefusedTokenWhenItSignsInAgain(t *testing.T) {
 	c, _ := newWorld(t)
 	var failed []string
 	stale := synctest.NewCloudFor(cloud.Config{
-		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return "not a session" }, Roots: c.Roots,
+		Address: c.Server.URL, SignInAddress: c.Server.AccountURL, HTTP: c.NewHTTP(), Token: func() string { return "not a session" }, Roots: c.Roots,
 		Refresh: func(_ context.Context, token string) error {
 			failed = append(failed, token)
 			return nil
@@ -386,7 +387,7 @@ func TestCloud_NamesTheRefusedTokenWhenItSignsInAgain(t *testing.T) {
 		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
 	})
 
-	if _, err := stale.GetCatalog(t.Context(), 0); !errors.Is(err, syncprotocol.ErrUnauthenticated) {
+	if _, err := stale.GetCatalog(t.Context(), 0); !errors.Is(err, accountprotocol.ErrUnauthenticated) {
 		t.Errorf("error = %v, want ErrUnauthenticated", err)
 	}
 

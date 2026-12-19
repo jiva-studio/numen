@@ -21,7 +21,7 @@ func newDiskPair(t *testing.T) *pair {
 	a.Connect(t, source)
 	b := synctest.NewComputer(t, server, clock, hosttest.CreateOnDisk(t, string(target), nil))
 	b.Fake.StartRestore(words)
-	if _, err := restoretest.Complete(t.Context(), b.Client, b.Server.URL, b.Server.NewHTTP(), b.Clock.Now); err != nil {
+	if _, err := restoretest.Complete(t.Context(), b.Client, b.SignAsRecoveryForAccount, b.Server.AccountURL, b.Server.NewHTTP(), b.Clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.SignIn(t.Context()); err != nil {

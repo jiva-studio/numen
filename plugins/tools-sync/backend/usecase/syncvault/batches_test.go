@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 )
 
@@ -18,7 +18,7 @@ func TestSyncVault_AnEditAfterALostAnswerToTheSecondBatchIsNotAConflict(t *testi
 		p.a.WriteNote(source, fmt.Sprintf("Recipes/Recipe %03d.md", i), fmt.Sprintf("recipe %d", i))
 	}
 	p.server.RunAfterNext("/CommitRevisions", func() { p.server.LoseNextResponse("/CommitRevisions") })
-	if err := p.a.Sync(t.Context(), source); !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if err := p.a.Sync(t.Context(), source); !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Fatalf("pass with the second answer lost = %v, want ErrUnreachable", err)
 	}
 	p.a.WriteNote(source, "Recipes/Recipe 000.md", "recipe 0 with salt")

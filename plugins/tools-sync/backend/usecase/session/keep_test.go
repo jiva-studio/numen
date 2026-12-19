@@ -12,8 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
@@ -48,7 +48,7 @@ func newKit(t *testing.T, s setup) *kit {
 	t.Helper()
 	k := &kit{clock: newManualClock(synctest.GetNow().Add(-s.serverSkew)), done: make(chan error, 1)}
 	if s.signAs == "" {
-		s.signAs = syncprotocol.SignInPluginID
+		s.signAs = accountprotocol.SignInPluginID
 	}
 	k.server = synctest.NewServer(t, synctest.NewClock(synctest.GetNow()))
 	if s.protocol != 0 {
@@ -204,7 +204,7 @@ func TestKeep_SignsInOnceTheIdentityIsCreated(t *testing.T) {
 }
 
 func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30SecondsWithBackoff(t *testing.T) {
-	k := newKit(t, setup{protocol: syncprotocol.Version + 1})
+	k := newKit(t, setup{protocol: accountprotocol.Version + 1})
 
 	first := k.clock.awaitWait(t)
 	k.clock.Advance(30 * time.Second)
@@ -217,7 +217,7 @@ func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30S
 	if first != 30*time.Second || second != time.Minute {
 		t.Errorf("waits = %v, %v, want 30s and 1m", first, second)
 	}
-	if opened := k.server.CountCalls(syncv1connect.SignInServiceSignInProcedure); opened != 0 || k.identity.SignCount() != 0 {
+	if opened := k.server.CountCalls(accountv1connect.SignInServiceSignInProcedure); opened != 0 || k.identity.SignCount() != 0 {
 		t.Errorf("sign-ins = %d, signatures = %d, want none: a mismatch is found before anything is signed", opened, k.identity.SignCount())
 	}
 }
@@ -255,7 +255,7 @@ func TestKeep_RaisesKeyStoreFailedWhenTheKeychainFailsAndSignsInOnceItWorks(t *t
 	if first != 30*time.Second || second != time.Minute {
 		t.Errorf("waits = %v, %v, want 30s and 1m", first, second)
 	}
-	if opened := k.server.CountCalls(syncv1connect.SignInServiceSignInProcedure); opened != 0 {
+	if opened := k.server.CountCalls(accountv1connect.SignInServiceSignInProcedure); opened != 0 {
 		t.Errorf("sign-ins = %d, want none while the identity cannot be read", opened)
 	}
 

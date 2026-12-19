@@ -20,8 +20,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process/processtest"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
@@ -164,7 +164,7 @@ type computer struct {
 
 func newComputer(t *testing.T) *computer {
 	t.Helper()
-	return newComputerOf(t, accounttest.NewFake(t, syncprotocol.SignInPluginID), newEmptyHost(t))
+	return newComputerOf(t, accounttest.NewFake(t, accountprotocol.SignInPluginID), newEmptyHost(t))
 }
 
 func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.Endpoint) *computer {
@@ -194,7 +194,7 @@ func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.E
 
 func (d *computer) start(t *testing.T, server *countingServer) (*runtime, *Backend) {
 	t.Helper()
-	return d.startWith(t, map[string]string{settingswire.SettingServer: server.URL})
+	return d.startWith(t, map[string]string{settingswire.SettingServer: server.URL, settingswire.SettingSignInServer: server.URL})
 }
 
 func (d *computer) startWith(t *testing.T, settings map[string]string) (*runtime, *Backend) {
@@ -221,7 +221,7 @@ func expectSignIn(t *testing.T, server *countingServer, after int, when string) 
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	deadline := time.After(signInLimit)
-	for server.countPath(syncv1connect.SignInServiceGetChallengeProcedure) <= after {
+	for server.countPath(accountv1connect.SignInServiceGetChallengeProcedure) <= after {
 		select {
 		case <-ticker.C:
 		case <-deadline:
@@ -391,7 +391,7 @@ func TestRuntime_SignsInAfterARestartOnceNumenSyncIsChosen(t *testing.T) {
 	expectNoRequest(t, server, "before the cloud vaults were listed")
 	logError(t, getError(backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})))
 	first.stop()
-	before := server.countPath(syncv1connect.SignInServiceGetChallengeProcedure)
+	before := server.countPath(accountv1connect.SignInServiceGetChallengeProcedure)
 
 	d.start(t, server)
 

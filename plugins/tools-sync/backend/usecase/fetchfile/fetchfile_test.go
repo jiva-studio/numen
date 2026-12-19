@@ -3,19 +3,19 @@ package fetchfile_test
 import (
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"io"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
@@ -151,7 +151,7 @@ func TestFetchFile_ReturnsUnreachableWhenTheServerIsAway(t *testing.T) {
 
 	err := w.Fetch(t.Context(), guidePath)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {

@@ -38,7 +38,7 @@ func newFailingWatch(t *testing.T, errJSON string) (string, *atomic.Int32) {
 func TestWatch_OpensTwiceWhenTheTokenStaysTheSameAfterTheSignIn(t *testing.T) {
 	address, opens := newFailingWatch(t, `{"error":{"code":"unauthenticated","message":"the session ended"}}`)
 	hints := synctest.NewCloudFor(cloud.Config{
-		Address: address, HTTP: &http.Client{}, Stream: &http.Client{}, Token: func() string { return "the same token" },
+		Address: address, SignInAddress: address, HTTP: &http.Client{}, Stream: &http.Client{}, Token: func() string { return "the same token" },
 		Refresh: func(context.Context, string) error { return nil }, Now: synctest.NewClock(synctest.GetStart()).Now,
 	})
 
@@ -56,7 +56,7 @@ func TestWatch_ReturnsTheErrorOfTheOpenWithTheTokenOfASignInElsewhere(t *testing
 	address, opens := newFailingWatch(t, `{"error":{"code":"unauthenticated","message":"the session ended"}}`)
 	var reads atomic.Int32
 	hints := synctest.NewCloudFor(cloud.Config{
-		Address: address, HTTP: &http.Client{}, Stream: &http.Client{},
+		Address: address, SignInAddress: address, HTTP: &http.Client{}, Stream: &http.Client{},
 		Token:   func() string { return "token " + strconv.Itoa(int(reads.Add(1))) },
 		Refresh: func(context.Context, string) error { return nil }, Now: synctest.NewClock(synctest.GetStart()).Now,
 	})
@@ -75,7 +75,7 @@ func TestWatch_DoesNotOpenAgainAfterAFailureThatIsNotARejectedSession(t *testing
 	address, opens := newFailingWatch(t, `{"error":{"code":"internal","message":"the server failed"}}`)
 	var reads atomic.Int32
 	hints := synctest.NewCloudFor(cloud.Config{
-		Address: address, HTTP: &http.Client{}, Stream: &http.Client{},
+		Address: address, SignInAddress: address, HTTP: &http.Client{}, Stream: &http.Client{},
 		Token:   func() string { return "token " + strconv.Itoa(int(reads.Add(1))) },
 		Refresh: func(context.Context, string) error { return nil }, Now: synctest.NewClock(synctest.GetStart()).Now,
 	})

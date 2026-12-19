@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
@@ -26,14 +28,14 @@ func (s *accountServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.calls[r.URL.Path]++
 	s.mu.Unlock()
 	answers := map[string]func() ([]byte, error){
-		syncv1connect.AccountServiceGetAccountChainProcedure: func() ([]byte, error) {
-			return wiretest.EncodeMessage(&syncv1.GetAccountChainResponse{Chain: []byte("chain")})
+		accountv1connect.AccountServiceGetAccountChainProcedure: func() ([]byte, error) {
+			return wiretest.EncodeMessage(&accountv1.GetAccountChainResponse{Chain: []byte("chain")})
 		},
 		syncv1connect.CatalogServiceGetCatalogProcedure: func() ([]byte, error) {
 			return wiretest.EncodeMessage(&syncv1.GetCatalogResponse{Entries: []*syncv1.CatalogEntry{{Version: 1}}})
 		},
-		syncv1connect.SubscriptionServiceGetSubscriptionProcedure: func() ([]byte, error) {
-			return wiretest.EncodeMessage(&syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"})
+		accountv1connect.SubscriptionServiceGetSubscriptionProcedure: func() ([]byte, error) {
+			return wiretest.EncodeMessage(&accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"})
 		},
 		syncv1connect.ShareServiceListSharesProcedure: func() ([]byte, error) {
 			return wiretest.EncodeMessage(&syncv1.ListSharesResponse{Shares: []*syncv1.ShareSummary{{ShareRootId: []byte("share")}}})
@@ -104,8 +106,8 @@ func TestSnapshot_ServesTheReadsOfEveryAPIFromOneServerRead(t *testing.T) {
 	}
 
 	for _, procedure := range []string{
-		syncv1connect.AccountServiceGetAccountChainProcedure, syncv1connect.CatalogServiceGetCatalogProcedure,
-		syncv1connect.SubscriptionServiceGetSubscriptionProcedure, syncv1connect.ShareServiceListSharesProcedure,
+		accountv1connect.AccountServiceGetAccountChainProcedure, syncv1connect.CatalogServiceGetCatalogProcedure,
+		accountv1connect.SubscriptionServiceGetSubscriptionProcedure, syncv1connect.ShareServiceListSharesProcedure,
 	} {
 		if got := apis.server.countCalls(procedure); got != 1 {
 			t.Errorf("server reads of %s = %d, want 1 for three reads", procedure, got)
@@ -147,7 +149,7 @@ func TestSnapshot_ReadsTheSubscriptionAgainAfterACommitOrAPlanChange(t *testing.
 				t.Fatal(err)
 			}
 
-			if got := apis.server.countCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure); got != 2 {
+			if got := apis.server.countCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure); got != 2 {
 				t.Errorf("server reads of the subscription = %d, want 2: one before and one after %s", got, tc.name)
 			}
 		})
@@ -170,7 +172,7 @@ func TestSubscriptionHints_PassesAHintOfTheChainToTheSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := apis.server.countCalls(syncv1connect.AccountServiceGetAccountChainProcedure); got != 2 {
+	if got := apis.server.countCalls(accountv1connect.AccountServiceGetAccountChainProcedure); got != 2 {
 		t.Errorf("server reads of the chain = %d, want 2: the hint of a longer chain drops the stored one", got)
 	}
 }

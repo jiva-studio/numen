@@ -86,7 +86,7 @@ func newStorageCloud(t *testing.T, statuses ...int) storageCloud {
 	server := httptest.NewServer(storage)
 	t.Cleanup(server.Close)
 	clock := &stepClock{now: synctest.GetStart()}
-	c := synctest.NewCloudFor(cloud.Config{Address: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
+	c := synctest.NewCloudFor(cloud.Config{Address: server.URL, SignInAddress: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
 	return storageCloud{cloud: c, storage: storage, clock: clock, url: server.URL + "/blob"}
 }
 

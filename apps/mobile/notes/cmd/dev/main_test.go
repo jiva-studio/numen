@@ -25,7 +25,7 @@ import (
 	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 )
 
-// The sync plugin signs in to https://sync.numen.md when no server is set. A proxy that refuses every connection keeps
+// The sync plugin signs in to https://account.numen.md when no sign-in server is set. A proxy that refuses every connection keeps
 // these tests off the network; a loopback address is never proxied.
 func TestMain(m *testing.M) {
 	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {

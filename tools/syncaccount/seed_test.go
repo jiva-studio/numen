@@ -18,8 +18,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
 
 type errCloser struct{ err error }
@@ -185,7 +185,7 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	}))
 	defer payServer.Close()
 
-	client := syncclient.NewSubscriptionClient(serverURL, http.DefaultClient, func() string { return "tok" })
+	client := accountclient.NewSubscriptionClient(serverURL, http.DefaultClient, func() string { return "tok" })
 
 	stub.mu.Lock()
 	stub.checkoutErr = connect.NewError(connect.CodeUnavailable, errors.New("checkout down"))
@@ -219,9 +219,9 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
 		{err: connect.NewError(connect.CodeUnavailable, errors.New("retry"))},
-		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_other"}},
-		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Plan: "prod_basic"}},
-		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"}},
+		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_other"}},
+		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Plan: "prod_basic"}},
+		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"}},
 	}
 	stub.mu.Unlock()
 
@@ -251,7 +251,7 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	stub.mu.Lock()
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
-		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}},
+		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}},
 	}
 	stub.onGetSubscription = cancel
 	stub.mu.Unlock()
@@ -279,23 +279,23 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	if err := runSeed(t.Context(), []string{"-unknown"}, &out); err == nil || !strings.Contains(err.Error(), "-unknown") {
 		t.Errorf("runSeed -unknown = %v, want -unknown error", err)
 	}
-	if err := runSeed(t.Context(), []string{"-server", serverURL, "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -server and -out") {
+	if err := runSeed(t.Context(), []string{"-sign-in-server", serverURL, "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -sign-in-server and -out") {
 		t.Errorf("runSeed missing -label = %v, want missing flags error", err)
 	}
-	if err := runSeed(t.Context(), []string{"-label", "a", "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -server and -out") {
-		t.Errorf("runSeed missing -server = %v, want missing flags error", err)
+	if err := runSeed(t.Context(), []string{"-label", "a", "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -sign-in-server and -out") {
+		t.Errorf("runSeed missing -sign-in-server = %v, want missing flags error", err)
 	}
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -server and -out") {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL}, &out); err == nil || !strings.Contains(err.Error(), "seed needs -label, -sign-in-server and -out") {
 		t.Errorf("runSeed missing -out = %v, want missing flags error", err)
 	}
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir(), "-plan", "prod_basic"}, &out); err == nil || !strings.Contains(err.Error(), "-plan needs -payment") {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir(), "-plan", "prod_basic"}, &out); err == nil || !strings.Contains(err.Error(), "-plan needs -payment") {
 		t.Errorf("runSeed -plan without -payment = %v, want -plan needs -payment", err)
 	}
 
 	stub.mu.Lock()
 	stub.challengeErr = connect.NewError(connect.CodeUnavailable, errors.New("no challenge"))
 	stub.mu.Unlock()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil ||
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir()}, &out); err == nil ||
 		!strings.Contains(err.Error(), "sign in the first computer") || errors.Unwrap(err) == nil {
 		t.Errorf("runSeed challenge error = %v, want wrapped sign-in error", err)
 	}
@@ -304,7 +304,7 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.challengeErr = nil
 	stub.signInErr = connect.NewError(connect.CodeUnauthenticated, errors.New("bad sig"))
 	stub.mu.Unlock()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "sign in the first computer") {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir()}, &out); err == nil || !strings.Contains(err.Error(), "sign in the first computer") {
 		t.Errorf("runSeed signIn error = %v, want sign-in error", err)
 	}
 
@@ -312,7 +312,7 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.signInErr = nil
 	stub.appendChainErr = connect.NewError(connect.CodeInternal, errors.New("append failed"))
 	stub.mu.Unlock()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, &out); err == nil ||
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir()}, &out); err == nil ||
 		!strings.Contains(err.Error(), "add the second and the third computer") || errors.Unwrap(err) == nil {
 		t.Errorf("runSeed appendChain error = %v, want wrapped append error", err)
 	}
@@ -324,7 +324,7 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.mu.Unlock()
 	outDir := t.TempDir()
 	out.Reset()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", outDir, "-payment", payServer.URL}, &out); err != nil {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", outDir, "-payment", payServer.URL}, &out); err != nil {
 		t.Fatalf("runSeed without plan = %v, want nil", err)
 	}
 	if strings.TrimSpace(out.String()) == "" {
@@ -345,11 +345,11 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.checkoutURL = "https://pay.test/pay?_ptxn=chk-99"
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
-		{resp: &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"}},
+		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"}},
 	}
 	stub.mu.Unlock()
 	out.Reset()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir(), "-payment", payServer.URL, "-plan", "prod_basic"}, &out); err != nil {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir(), "-payment", payServer.URL, "-plan", "prod_basic"}, &out); err != nil {
 		t.Fatalf("runSeed with plan = %v, want nil", err)
 	}
 	stub.mu.Lock()
@@ -362,7 +362,7 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	stub.mu.Lock()
 	stub.checkoutErr = connect.NewError(connect.CodeUnavailable, errors.New("sub failed"))
 	stub.mu.Unlock()
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir(), "-payment", payServer.URL, "-plan", "prod_basic"}, &out); err == nil {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir(), "-payment", payServer.URL, "-plan", "prod_basic"}, &out); err == nil {
 		t.Error("runSeed with failing subscribe succeeded, want error")
 	}
 	stub.mu.Lock()
@@ -373,12 +373,12 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", filepath.Join(blocker, "dir")}, &out); err == nil {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", filepath.Join(blocker, "dir")}, &out); err == nil {
 		t.Error("runSeed with unwritable -out succeeded, want error")
 	}
 
 	writeErr := errors.New("stdout broken")
-	if err := runSeed(t.Context(), []string{"-label", "a", "-server", serverURL, "-out", t.TempDir()}, errWriter{err: writeErr}); !errors.Is(err, writeErr) {
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir()}, errWriter{err: writeErr}); !errors.Is(err, writeErr) {
 		t.Errorf("runSeed failing writer = %v, want %v", err, writeErr)
 	}
 }
@@ -414,14 +414,14 @@ func TestRunAndExecute_DispatchCommandsAndCloseQuietly(t *testing.T) {
 	if err := run(t.Context(), []string{"seed"}, &out); err == nil {
 		t.Error("run seed without flags succeeded, want error")
 	}
-	if err := run(t.Context(), []string{"seed", "-label", "d", "-server", serverURL, "-out", t.TempDir()}, &out); err != nil {
+	if err := run(t.Context(), []string{"seed", "-label", "d", "-sign-in-server", serverURL, "-out", t.TempDir()}, &out); err != nil {
 		t.Errorf("run seed = %v, want nil", err)
 	}
 	if err := run(t.Context(), []string{"list-devices"}, &out); err == nil {
 		t.Error("run list-devices without flags succeeded, want error")
 	}
 	out.Reset()
-	if err := run(t.Context(), []string{"list-devices", "-server", serverURL, "-words", wordsArg}, &out); err != nil || strings.TrimSpace(out.String()) != "[]" {
+	if err := run(t.Context(), []string{"list-devices", "-sign-in-server", serverURL, "-words", wordsArg}, &out); err != nil || strings.TrimSpace(out.String()) != "[]" {
 		t.Errorf("run list-devices = (%q, %v), want ([], nil)", out.String(), err)
 	}
 	if err := run(t.Context(), []string{"find-text"}, &out); err == nil {

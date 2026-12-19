@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
@@ -34,7 +34,7 @@ func TestGetSubscription_ReportsNoPhaseAndAsksNoServerWhenThisDeviceHasNoIdentit
 	if !reflect.DeepEqual(got, api.GetSubscriptionResponse{}) {
 		t.Errorf("response = %+v, want no identity, no phase and no times", got)
 	}
-	if calls := w.server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure); calls != 0 {
+	if calls := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure); calls != 0 {
 		t.Errorf("the server ran %d subscription calls, want none", calls)
 	}
 }
@@ -99,7 +99,7 @@ func TestGetSubscription_ReturnsTheErrorOfAServerThatIsAway(t *testing.T) {
 
 	_, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) && !errors.Is(err, sessiondomain.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) && !errors.Is(err, sessiondomain.ErrUnreachable) {
 		t.Errorf("error = %v, want an unreachable server", err)
 	}
 }
@@ -107,7 +107,7 @@ func TestGetSubscription_ReturnsTheErrorOfAServerThatIsAway(t *testing.T) {
 func TestGetStatus_ReportsNoSubscriptionItem(t *testing.T) {
 	w := newBillingWorld(t)
 	w.c.SetPhase(t, "read_only")
-	before := w.server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure)
+	before := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure)
 	backend := service.NewBackend(w.c.SyncDeps())
 
 	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
@@ -118,7 +118,7 @@ func TestGetStatus_ReportsNoSubscriptionItem(t *testing.T) {
 	if len(status.Items) != 0 {
 		t.Errorf("items = %+v, want none", status.Items)
 	}
-	if calls := w.server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; calls != 0 {
+	if calls := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; calls != 0 {
 		t.Errorf("GetStatus ran %d subscription calls, want none", calls)
 	}
 }

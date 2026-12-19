@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -51,7 +51,7 @@ func TestConnectVault_SyncThisVaultLinksAVaultOfTheFormerSyncServerToTheNewOneAn
 	sync(t, p.a, source)
 
 	link := p.a.Link(t, source)
-	if address, err := syncprotocol.NormalizeAddress(p.server.URL); err != nil || link.Server != address {
+	if address, err := accountprotocol.NormalizeAddress(p.server.URL); err != nil || link.Server != address {
 		t.Errorf("server of the link = %s, want %s", link.Server, p.server.URL)
 	}
 	if link.RemoteVaultID == former {

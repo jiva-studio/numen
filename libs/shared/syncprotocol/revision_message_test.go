@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -208,7 +210,7 @@ func TestGetCatalogEntryMessage_ChangesWithEveryFieldItCovers(t *testing.T) {
 
 func TestGetChainReadMessage_ProducesTheFrozenBytes(t *testing.T) {
 	t.Parallel()
-	challenge := &syncv1.GetChallengeResponse{
+	challenge := &accountv1.GetChallengeResponse{
 		ChallengeId: bytes.Repeat([]byte{1}, 16), Nonce: bytes.Repeat([]byte{2}, 32),
 		ExpiresAt: 1_795_000_000, Audience: "https://sync.numen.md",
 	}
@@ -217,7 +219,7 @@ func TestGetChainReadMessage_ProducesTheFrozenBytes(t *testing.T) {
 			"02020202020202020202020202020202020202020202020202020202020202000000006afd86c0030303030303030303"+
 			"030303030303030303030303030303030303030303030300000001")
 
-	got := syncprotocol.GetChainReadMessage(challenge, bytes.Repeat([]byte{3}, 32), 1)
+	got := accountprotocol.GetChainReadMessage(challenge, bytes.Repeat([]byte{3}, 32), 1)
 
 	if !bytes.Equal(got, want) {
 		t.Errorf("message = %x\nwant      %x", got, want)
@@ -228,7 +230,7 @@ func TestGetChainReadMessage_DiffersFromTheSignInMessageOfTheSameInputs(t *testi
 	t.Parallel()
 	key := bytes.Repeat([]byte{3}, 32)
 
-	if bytes.Equal(syncprotocol.GetChainReadMessage(newChallenge(), key, 1), syncprotocol.GetSignInMessage(newChallenge(), key, 1)) {
+	if bytes.Equal(accountprotocol.GetChainReadMessage(newChallenge(), key, 1), accountprotocol.GetSignInMessage(newChallenge(), key, 1)) {
 		t.Error("a signature of a sign-in is also a signature of a chain read")
 	}
 }
@@ -236,14 +238,14 @@ func TestGetChainReadMessage_DiffersFromTheSignInMessageOfTheSameInputs(t *testi
 func TestGetChainReadMessage_ChangesWithEveryFieldItCovers(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{3}, 32)
-	base := syncprotocol.GetChainReadMessage(newChallenge(), key, 1)
+	base := accountprotocol.GetChainReadMessage(newChallenge(), key, 1)
 
 	for name, message := range map[string][]byte{
-		"audience": syncprotocol.GetChainReadMessage(withChallenge(func(c *syncv1.GetChallengeResponse) { c.Audience = "https://other.example" }), key, 1),
-		"nonce":    syncprotocol.GetChainReadMessage(withChallenge(func(c *syncv1.GetChallengeResponse) { c.Nonce[0] ^= 1 }), key, 1),
-		"expiry":   syncprotocol.GetChainReadMessage(withChallenge(func(c *syncv1.GetChallengeResponse) { c.ExpiresAt++ }), key, 1),
-		"key":      syncprotocol.GetChainReadMessage(newChallenge(), bytes.Repeat([]byte{4}, 32), 1),
-		"version":  syncprotocol.GetChainReadMessage(newChallenge(), key, 2),
+		"audience": accountprotocol.GetChainReadMessage(withChallenge(func(c *accountv1.GetChallengeResponse) { c.Audience = "https://other.example" }), key, 1),
+		"nonce":    accountprotocol.GetChainReadMessage(withChallenge(func(c *accountv1.GetChallengeResponse) { c.Nonce[0] ^= 1 }), key, 1),
+		"expiry":   accountprotocol.GetChainReadMessage(withChallenge(func(c *accountv1.GetChallengeResponse) { c.ExpiresAt++ }), key, 1),
+		"key":      accountprotocol.GetChainReadMessage(newChallenge(), bytes.Repeat([]byte{4}, 32), 1),
+		"version":  accountprotocol.GetChainReadMessage(newChallenge(), key, 2),
 	} {
 		if bytes.Equal(message, base) {
 			t.Errorf("a change of the %s leaves the message as it was", name)
