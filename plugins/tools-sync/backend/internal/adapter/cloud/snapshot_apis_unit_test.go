@@ -71,7 +71,7 @@ func newAccountAPIs(t *testing.T) accountAPIs {
 	server := &accountServer{t: t, mu: sync.Mutex{}, calls: map[string]int{}}
 	served := httptest.NewServer(server)
 	t.Cleanup(served.Close)
-	cfg := Config{Address: served.URL, HTTP: served.Client(), Token: func() string { return "session-token" }}
+	cfg := Config{Address: served.URL, SignInAddress: served.URL, HTTP: served.Client(), Token: func() string { return "session-token" }}
 	return accountAPIs{
 		server: server, account: NewAccountAPI(cfg), catalog: NewCatalogAPI(cfg), subscription: NewSubscriptionAPI(cfg),
 		shares: NewShareAPI(cfg), revisions: NewRevisionAPI(cfg),

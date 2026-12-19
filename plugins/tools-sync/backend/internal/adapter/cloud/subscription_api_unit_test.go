@@ -84,7 +84,7 @@ func TestSubscriptionAPI_SendsTheSameRequestIDAgainAfterItSignsInAgain(t *testin
 	t.Cleanup(served.Close)
 	token := "first"
 	api := NewSubscriptionAPI(Config{
-		Address: served.URL, HTTP: served.Client(), Token: func() string { return token },
+		Address: served.URL, SignInAddress: served.URL, HTTP: served.Client(), Token: func() string { return token },
 		Refresh: func(context.Context, string) error { token = "second"; return nil },
 	})
 
