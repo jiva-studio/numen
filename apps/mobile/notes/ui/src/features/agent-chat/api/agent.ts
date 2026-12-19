@@ -76,11 +76,17 @@ function readFrame(
   }
 }
 
-function getFailureLine(failure: ConnectionCallFailure): string {
+/** The line Numen Compute reports about its reached chat limit, or nothing when it reports none. */
+type ReadLimitLine = () => Promise<string | undefined>
+
+async function getFailureLine(
+  failure: ConnectionCallFailure,
+  readLimitLine: ReadLimitLine,
+): Promise<string> {
   if (failure.error === 'noConnection') return WORDS.noConnection
   switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
-      return WORDS.limitReached
+      return (await readLimitLine()) ?? WORDS.limitReached
     case 'rejectedKey':
     case 'paymentRequired':
       return WORDS.notSignedIn
@@ -96,6 +102,7 @@ async function runTask(
   request: acp.TaskRequest,
   model: AgentModel,
   show: (live: LiveTurn) => void,
+  readLimitLine: ReadLimitLine,
 ): Promise<Result<Reply, string>> {
   const measurements = createTaskMeasurements()
   const frames = client.call(
@@ -120,7 +127,7 @@ async function runTask(
       }
       const { text, done } = state
       show({ step: '', text, isRunning: false })
-      if (!next.value.ok) return asFailure(getFailureLine(next.value.error))
+      if (!next.value.ok) return asFailure(await getFailureLine(next.value.error, readLimitLine))
       return asValue(done ? { text, action: done.line, path: done.path } : { text })
     }
   } finally {
@@ -129,7 +136,10 @@ async function runTask(
 }
 
 /** The agent over the connection calls of the core. */
-export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
+export function createAgentApi(
+  rpc: MobileClients['connectionCalls'],
+  readLimitLine: ReadLimitLine,
+): Agent {
   const client = createConnectionCallClient(rpc)
   return {
     ask: async (question, show) => {
@@ -150,7 +160,7 @@ export function createAgentApi(rpc: MobileClients['connectionCalls']): Agent {
           : {}),
       })
       try {
-        return await runTask(client, request, question.model, show)
+        return await runTask(client, request, question.model, show, readLimitLine)
       } catch (error) {
         show({ step: '', text: '', isRunning: false })
         return asFailure(formatError(error))

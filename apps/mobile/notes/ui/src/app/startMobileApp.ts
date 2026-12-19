@@ -34,6 +34,9 @@ import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPho
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
 
+/** The health item Numen Compute reports while its chat limit is reached; its text names the day the limit ends. */
+const COMPUTE_CHAT_LIMIT = 'md.numen.connections.compute/chat-limit'
+
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
   readonly notes: NoteApi
@@ -88,6 +91,7 @@ function createFocus() {
 export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, syncService, dir } = await startCore()
   const clients = createMobileClients(transport)
+  const health = createPluginHealthApi(transport)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const notes = createNoteApi(clients.notes)
@@ -122,10 +126,13 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity,
-    agent: createAgentApi(clients.connectionCalls),
+    agent: createAgentApi(clients.connectionCalls, async () => {
+      const lines = await health.readHealthLines()
+      return lines.find((line) => line.id === COMPUTE_CHAT_LIMIT)?.text
+    }),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, identity),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
-    menu: { vaults, health: createPluginHealthApi(transport) },
+    menu: { vaults, health },
     openVault,
     words: createRecoveryWordsApi(),
     searchSettings: createSearchSettingsApi({
