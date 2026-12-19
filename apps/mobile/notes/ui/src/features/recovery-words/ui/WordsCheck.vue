@@ -26,7 +26,6 @@ const fields = computed(() =>
     label: WORDS.checkWord(position),
     value: props.entered[position] ?? '',
     isWrong: props.wrong.includes(position),
-    invalid: String(props.wrong.includes(position)),
   })),
 )
 
@@ -46,7 +45,7 @@ function onInput(position: number, event: Event): void {
         class="words-check__input"
         :class="{ 'words-check__input--wrong': field.isWrong }"
         :value="field.value"
-        :aria-invalid="field.invalid"
+        :aria-invalid="field.isWrong"
         autocapitalize="none"
         autocomplete="off"
         autocorrect="off"
