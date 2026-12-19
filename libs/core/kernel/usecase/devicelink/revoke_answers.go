@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -13,6 +14,28 @@ import (
 // those with the permission identity:revoke.
 type RevokeAnswerers interface {
 	ListRevokeAnswerers() []string
+}
+
+// PluginList is what the host knows of its plugins: those it knows, none in safe mode, and whether each is enabled.
+type PluginList interface {
+	ListPlugins() []manifest.DiscoveredPlugin
+	IsPluginEnabled(pluginID string) bool
+}
+
+type pluginAnswerers struct{ plugins PluginList }
+
+// NewRevokeAnswerers returns the answerers among the plugins of the list: the enabled ones with the permission identity:revoke, in
+// the order of their ids.
+func NewRevokeAnswerers(plugins PluginList) RevokeAnswerers { return pluginAnswerers{plugins: plugins} }
+
+func (a pluginAnswerers) ListRevokeAnswerers() []string {
+	var ids []string
+	for _, p := range a.plugins.ListPlugins() {
+		if p.Manifest.Permissions.Has(manifest.PermissionIdentityRevoke) && a.plugins.IsPluginEnabled(p.Manifest.ID) {
+			ids = append(ids, p.Manifest.ID)
+		}
+	}
+	return ids
 }
 
 type noAnswerers struct{}
