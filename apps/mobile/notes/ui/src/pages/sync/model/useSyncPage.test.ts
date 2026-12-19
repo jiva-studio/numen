@@ -27,17 +27,28 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 
 const scopes: ReturnType<typeof effectScope>[] = []
 
-async function openSync(options: { hasIdentity?: boolean; core?: Parameters<typeof createIdentityCore>[0] } = {}) {
+async function openSync(
+  options: {
+    hasIdentity?: boolean
+    core?: Parameters<typeof createIdentityCore>[0]
+    vaultList?: Promise<void>
+  } = {},
+) {
   const core = createIdentityCore(options.core)
   if (options.hasIdentity === true) await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
   const plugin = createPluginFetch({ ListRemoteVaults: { vaults: [] }, ConnectVault: {} })
+  const fetchPlugin: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input)
+    if (options.vaultList !== undefined && url.includes('ListRemoteVaults')) await options.vaultList
+    return plugin.fetch(input, init)
+  }
   const scope = effectScope()
   scopes.push(scope)
   const page = scope.run(() =>
     useSyncPage({
       identity: createIdentityApi(core.rpc),
       sync: createSyncApi(
-        createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch),
+        createPluginCaller('http://127.0.0.1:41234', 't0ken', fetchPlugin),
         SYNC_SERVICE,
         () => PHONE_VAULT_ID,
       ),
@@ -121,6 +132,29 @@ describe('useSyncPage creating an identity', () => {
     await page.steps.confirmWords()
 
     expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
+  })
+
+  it('keeps the check of a new identity done when the vaults of Numen Sync are listed after it', async () => {
+    let listVaults = (): void => undefined
+    const vaultList = new Promise<void>((resolve) => {
+      listVaults = resolve
+    })
+    const { page } = await openSync({ vaultList })
+    await flushPromises()
+    await page.steps.startCreate()
+    const finishing = page.steps.finishCreate()
+    await flushPromises()
+    for (const position of page.recoveryWords.check.positions.value) {
+      page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
+    }
+    await page.steps.confirmWords()
+
+    listVaults()
+    await finishing
+
+    expect(page.phoneIdentity.value?.isBackedUp).toBe(true)
+    expect(page.recoveryWords.step.value).toBe('hidden')
+    expect(page.recoveryWords.shown.value).toStrictEqual([])
   })
 
   it('shows the identity as backed up once the three words are right, though it cannot read the identity again', async () => {
