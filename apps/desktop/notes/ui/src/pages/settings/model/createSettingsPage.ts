@@ -6,6 +6,7 @@ import type { CommandsHost } from '@numen/plugin-host'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
   createPluginRetry,
+  type PluginInfo,
   type SettingEdit,
   type SettingsApi,
   type SettingsStore,
@@ -270,13 +271,26 @@ function createInstallationIdentity(
   }
 }
 
-const ACCOUNT_PLUGIN_ID = 'md.numen.account'
+/** The permission of the plugin that runs the restore, the link and the revoke at the account server. */
+const LINK_PERMISSION = 'identity:link'
 
-/** Numen Account as the identity steps see it: on unless the person turned it off. */
+const hasLinkPermission = (plugin: PluginInfo): boolean =>
+  plugin.contributions?.some(
+    (section) =>
+      section.kind === 'permissions' && section.items.some((item) => item.text === LINK_PERMISSION),
+  ) ?? false
+
 function createAccountPlugin(rest: SettingsStore): AccountPlugin {
+  const findPlugin = () => rest.state.plugins.value.find(hasLinkPermission)
   return {
-    isEnabled: computed(() => rest.read.getCommittedSetting([ACCOUNT_PLUGIN_ID, 'enabled']) !== false),
-    enable: () => rest.write.writeSetting([ACCOUNT_PLUGIN_ID, 'enabled'], true),
+    isEnabled: computed(() => {
+      const plugin = findPlugin()
+      return plugin === undefined || rest.read.getCommittedSetting([plugin.id, 'enabled']) !== false
+    }),
+    enable: async () => {
+      const plugin = findPlugin()
+      if (plugin !== undefined) await rest.write.writeSetting([plugin.id, 'enabled'], true)
+    },
   }
 }
 

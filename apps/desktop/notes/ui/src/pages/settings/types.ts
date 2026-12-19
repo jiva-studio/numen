@@ -80,7 +80,6 @@ export interface InstallationIdentity extends IdentityCalls {
   readonly keyFile: KeyFileStore
   readonly devices: DeviceCalls
   readonly account: AccountPlugin
-  /** Whether a restore the person started waits for the account server. */
   readonly isRestoreWaiting: Readonly<Ref<boolean>>
 }
 
