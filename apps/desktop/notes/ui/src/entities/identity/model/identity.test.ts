@@ -567,9 +567,25 @@ describe('the identity store and the recovery kit', () => {
 
 describe('the devices and the link of the identity store', () => {
   const DEVICES = [
-    { name: 'Laptop', fingerprint: 'A', addedAt: 'x', isThis: true, isRevoked: false },
-    { name: 'Phone', fingerprint: 'B', addedAt: 'y', isThis: false, isRevoked: true },
-  ]
+    {
+      name: 'Laptop',
+      fingerprint: 'A',
+      addedAt: 'x',
+      isThis: true,
+      isRevoked: false,
+      removal: 'none',
+      removalDetail: '',
+    },
+    {
+      name: 'Phone',
+      fingerprint: 'B',
+      addedAt: 'y',
+      isThis: false,
+      isRevoked: true,
+      removal: 'none',
+      removalDetail: '',
+    },
+  ] as const
 
   it('loads the devices of the identity', async () => {
     const { store } = createStore(
