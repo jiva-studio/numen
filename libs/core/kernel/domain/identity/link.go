@@ -92,7 +92,7 @@ type Device struct {
 type DeviceRemoval int
 
 const (
-	// RemovalNone is a device nobody asked to remove.
+	// RemovalNone is a device with no removal asked for.
 	RemovalNone DeviceRemoval = iota
 	// RemovalPending is a revoke that waits for the plugins that carry it to the server.
 	RemovalPending

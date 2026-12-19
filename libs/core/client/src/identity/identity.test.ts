@@ -436,7 +436,7 @@ describe('createIdentityClient link', () => {
     })
   })
 
-  it('reads where the removal of each device stands', async () => {
+  it('reads the removal state of each device', async () => {
     const removals: Array<[DeviceRemoval, string]> = [
       [DeviceRemoval.UNSPECIFIED, 'none'],
       [DeviceRemoval.PENDING, 'pending'],

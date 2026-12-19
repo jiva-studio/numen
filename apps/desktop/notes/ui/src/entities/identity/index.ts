@@ -8,6 +8,7 @@ export {
 } from './api/identity'
 export type {
   DeviceInfo,
+  DeviceRemoval,
   IdentityInfo,
   KitProof,
   LinkInfo,

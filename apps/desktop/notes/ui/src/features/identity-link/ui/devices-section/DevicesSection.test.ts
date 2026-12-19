@@ -116,7 +116,7 @@ describe('the devices section', () => {
     expect(section.findAll('li')[1]?.text()).toContain('Signed out, removal pending')
   })
 
-  it('keeps a device whose removal is held and says how to remove it', async () => {
+  it('lists a device whose removal waits for Numen Sync with how to remove it', async () => {
     const section = await mountSection([THIS, { ...OTHER, removal: 'held' }])
     expect(section.findAll('li')[1]?.text()).toContain(
       'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',

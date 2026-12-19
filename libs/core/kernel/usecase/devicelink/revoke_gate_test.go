@@ -21,7 +21,6 @@ func (d *linkDevice) stale() *devicelink.PutChainStale {
 	return devicelink.NewPutChainStale(d.getLinkDeps())
 }
 
-// startRevoke removes the phone from the laptop of a linked pair whose revokes wait for the answerers, and returns the key of the phone.
 func startRevoke(t *testing.T, answerers ...string) (linked, []byte) {
 	t.Helper()
 	l := newLinkPair(t)
@@ -56,7 +55,7 @@ func readRemoval(t *testing.T, d *linkDevice, fingerprint string) identitydomain
 	return identitydomain.Device{}
 }
 
-func TestGetChainPublish_HoldsARevokeUntilEveryPluginThatKeepsLogsAnswered(t *testing.T) {
+func TestGetChainPublish_WaitsForEveryPluginThatKeepsLogsBeforeARevokeIsReady(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID)
 
@@ -90,7 +89,7 @@ func TestGetChainPublish_ReadiesARevokeNoPluginKeepsLogsForWithoutBoundaries(t *
 	}
 }
 
-func TestPutRevokeBoundaries_ADeclineReadiesTheRevokeWithoutBoundaries(t *testing.T) {
+func TestRevokeBoundaries_ADeclineReadiesTheRevokeWithoutBoundaries(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID)
 
@@ -104,7 +103,7 @@ func TestPutRevokeBoundaries_ADeclineReadiesTheRevokeWithoutBoundaries(t *testin
 	}
 }
 
-func TestPutRevokeBoundaries_SignsTheBoundariesOfEveryAnswerIntoTheOneRevoke(t *testing.T) {
+func TestRevokeBoundaries_SignsTheBoundariesOfEveryAnswerIntoTheOneRevoke(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID, shareKeeperID)
 	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, phone, []identitylib.LogPosition{getCatalogBoundary()}, false); err != nil {
@@ -132,7 +131,7 @@ func TestPutRevokeBoundaries_SignsTheBoundariesOfEveryAnswerIntoTheOneRevoke(t *
 	}
 }
 
-func TestPutRevokeBoundaries_KeepsTheLaterEntryWhereTwoPluginsNameTheSameLog(t *testing.T) {
+func TestRevokeBoundaries_MergesTwoAnswersOfOneLogToTheLaterEntry(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID, shareKeeperID)
 	earlier := getCatalogBoundary()
@@ -156,7 +155,7 @@ func TestPutRevokeBoundaries_KeepsTheLaterEntryWhereTwoPluginsNameTheSameLog(t *
 	}
 }
 
-func TestPutRevokeProgress_AStaleBoundaryAsksThePluginsToAnswerAgain(t *testing.T) {
+func TestRevokeProgress_AStaleBoundaryAsksThePluginsToAnswerAgain(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID)
 	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, phone, []identitylib.LogPosition{getCatalogBoundary()}, false); err != nil {
@@ -175,7 +174,7 @@ func TestPutRevokeProgress_AStaleBoundaryAsksThePluginsToAnswerAgain(t *testing.
 	}
 }
 
-func TestPutRevokeProgress_ListsWhereTheRemovalStands(t *testing.T) {
+func TestRevokeProgress_ListsTheRemovalStateOfTheDevice(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t)
 	fingerprint := l.fingerprintOf(t, l.joiner)
@@ -197,7 +196,7 @@ func TestPutRevokeProgress_ListsWhereTheRemovalStands(t *testing.T) {
 	}
 }
 
-func TestPutRevokeBoundaries_AnAnswerWithBoundariesEndsAHold(t *testing.T) {
+func TestRevokeBoundaries_AnAnswerWithBoundariesEndsAHeldRevoke(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID)
 	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, phone, nil, true); err != nil {
@@ -217,7 +216,7 @@ func TestPutRevokeBoundaries_AnAnswerWithBoundariesEndsAHold(t *testing.T) {
 	}
 }
 
-func TestPutRevokeProgress_AFailureEndsTheRevokeAndKeepsTheDeviceWithTheReason(t *testing.T) {
+func TestRevokeProgress_AFailureEndsTheRevokeAndListsTheDeviceWithTheReason(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t)
 	fingerprint := l.fingerprintOf(t, l.joiner)
@@ -241,7 +240,7 @@ func TestPutRevokeProgress_AFailureEndsTheRevokeAndKeepsTheDeviceWithTheReason(t
 	}
 }
 
-func TestPutRevokeProgress_RefusesWhenNoRevokeOfTheDeviceIsPending(t *testing.T) {
+func TestRevokeProgress_FailsWhenNoRevokeOfTheDeviceIsPending(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 
@@ -252,7 +251,7 @@ func TestPutRevokeProgress_RefusesWhenNoRevokeOfTheDeviceIsPending(t *testing.T)
 	}
 }
 
-func TestPutChainStale_KeepsALongerLengthAsWorkUntilAChainIsAdopted(t *testing.T) {
+func TestChainStale_ReportsALongerLengthAsWorkUntilAChainIsAdopted(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 	length := checkedint.ClampUint32(l.host.readChain(t).Len() + 2)
@@ -275,7 +274,7 @@ func TestPutChainStale_KeepsALongerLengthAsWorkUntilAChainIsAdopted(t *testing.T
 	}
 }
 
-func TestPutChainStale_IgnoresALengthNotAboveTheChainOfThisDevice(t *testing.T) {
+func TestChainStale_IgnoresALengthNotAboveTheChainOfThisDevice(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
 
