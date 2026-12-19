@@ -7,8 +7,8 @@ import type { Player } from './mediaPlayer'
 import type { RecordingSource } from '../types'
 
 /**
- * One recording's playback through the shared player. A seek issued before the recording's address
- * is known is applied once the address is available.
+ * One recording's playback through the shared player. A seek or a play issued before the recording's
+ * address is known is applied once the address is available.
  */
 export function usePlayback(audioPlayer: Player, plays: MediaTypeProbe, isOpen: () => boolean) {
   const url = ref('')
@@ -17,6 +17,7 @@ export function usePlayback(audioPlayer: Player, plays: MediaTypeProbe, isOpen: 
   /** The length read of this recording's own source, for while another recording holds the player. */
   const ownDuration = ref(0)
   let pendingSeek = -1
+  let isPlayPending = false
 
   const isLoaded = computed(() => url.value !== '' && audioPlayer.state.url.value === url.value)
   const runs = computed(() =>
@@ -65,6 +66,8 @@ export function usePlayback(audioPlayer: Player, plays: MediaTypeProbe, isOpen: 
     isSourceRead.value = true
     url.value = source.mediaUrl
     type.value = source.mediaType
+    const isPlayWanted = isPlayPending
+    isPlayPending = false
     if (!url.value) return
     readOwnDuration(url.value)
     if (pendingSeek >= 0) {
@@ -73,14 +76,20 @@ export function usePlayback(audioPlayer: Player, plays: MediaTypeProbe, isOpen: 
     } else if (audioPlayer.state.url.value === '') {
       audioPlayer.load(url.value)
     }
+    if (isPlayWanted && isPlayable.value && isOpen()) audioPlayer.play(url.value)
   }
 
   const play = () => {
-    if (!isOpen() || !url.value) return
+    if (!isOpen()) return
+    if (!url.value) {
+      isPlayPending = true
+      return
+    }
     audioPlayer.play(url.value)
   }
 
   const pause = () => {
+    isPlayPending = false
     if (isPlaying.value) audioPlayer.pause()
   }
 
