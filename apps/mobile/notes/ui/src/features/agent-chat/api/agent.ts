@@ -12,7 +12,7 @@ import {
 import { acp } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError, formatErrorCode } from '@/shared/api/errors'
-import type { MobileClients } from '@/shared/api/clients'
+import type { AgentClients } from '@/shared/api/clients'
 import type { Agent, AgentModel, LiveTurn, Reply } from '../lib/chat'
 import { WORDS } from '../words'
 import { createTaskMeasurements } from './taskMeasurements'
@@ -140,10 +140,7 @@ async function runTask(
 }
 
 /** The agent over the connection calls of the core, and the undo of its runs over the history of the core. */
-export function createAgentApi(
-  clients: Pick<MobileClients, 'connectionCalls' | 'history'>,
-  readLimitLine: ReadLimitLine,
-): Agent {
+export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLine): Agent {
   const client = createConnectionCallClient(clients.connectionCalls)
   return {
     undo: async (vaultId, run) => {

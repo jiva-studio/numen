@@ -33,7 +33,6 @@ export function createMobileClients(transport: Transport) {
     vaults: createVaultsRpc(transport),
     remoteVaults: createRemoteVaultRpc(transport),
     search: createSearchRpc(transport),
-    history: createHistoryRpc(transport),
   }
 }
 
@@ -45,6 +44,16 @@ export function createFileTextClients(transport: Transport) {
 }
 
 export type FileTextClients = ReturnType<typeof createFileTextClients>
+
+/** The clients of the agent: the connection calls that ask it, and the history its runs are undone through. */
+export function createAgentClients(transport: Transport) {
+  return {
+    connectionCalls: createConnectionCallRpc(transport),
+    history: createHistoryRpc(transport),
+  }
+}
+
+export type AgentClients = ReturnType<typeof createAgentClients>
 
 /** The generated RPC clients of the settings and of the vector recipes, bound to the core transport. */
 export function createSettingsClients(transport: Transport) {
