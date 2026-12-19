@@ -146,8 +146,11 @@ export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
   type DepthOneGraph = Awaited<ReturnType<VaultNotes['listRelatedNotes']>>[number]
   const relatedAtDepthOne = new Map<string, DepthOneGraph>()
   const inFlightAtDepthOne = new Map<string, Promise<DepthOneGraph | undefined>>()
+  // An answer asked for before the vault changed may describe the vault before the change.
+  let clearings = 0
   return {
     clearRelatedNotes: () => {
+      clearings += 1
       relatedAtDepthOne.clear()
       inFlightAtDepthOne.clear()
     },
@@ -163,16 +166,18 @@ export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
       }
       if (missing.length > 0) {
         const batch = notes.listRelatedNotes(missing, 1)
+        const askedAt = clearings
         missing.forEach((path, index) => {
           const pending = batch.then(
             (loaded) => {
-              inFlightAtDepthOne.delete(path)
               const graph = loaded[index]
+              if (askedAt !== clearings) return graph
+              inFlightAtDepthOne.delete(path)
               if (graph) relatedAtDepthOne.set(path, graph)
               return graph
             },
             (error) => {
-              inFlightAtDepthOne.delete(path)
+              if (askedAt === clearings) inFlightAtDepthOne.delete(path)
               throw error
             },
           )
