@@ -23,12 +23,13 @@ type Warn struct {
 
 // NewWarn returns the use case over the dependencies.
 func NewWarn(deps WarnDeps) *Warn {
-	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions, Choose: nil}), health: deps.Health}
+	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions}), health: deps.Health}
 }
 
 // Execute reads the subscription from the server, since its end and its grace pass with time and no hint names them, and
 // raises the health item in every phase but active, which clears it: a warning while the writes go on until the end of
-// the grace, an error once they stop. An error of the server is returned and leaves the item as it is. A refused write
+// the grace, an error once they stop. The item offers to turn on Numen Account, where the subscription is bought. An
+// error of the server is returned and leaves the item as it is. A refused write
 // raises the same text.
 func (u *Warn) Execute(ctx context.Context) error {
 	state, err := u.read.Execute(ports.WithFreshReads(ctx))
@@ -43,5 +44,6 @@ func (u *Warn) Execute(ctx context.Context) error {
 	if state.Phase == domain.PhaseGrace {
 		severity = health.Warning
 	}
-	return u.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: severity, Text: text, Detail: "", Action: nil})
+	action := health.EnablePlugin(domain.AccountPluginID, domain.EnableAccountTitle)
+	return u.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: severity, Text: text, Detail: "", Action: action})
 }

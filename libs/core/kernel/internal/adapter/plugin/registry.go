@@ -155,6 +155,13 @@ func (r *Registry) GetPluginSettingDeclarations(pluginID string) ([]manifest.Set
 	return slices.Clone(p.Manifest.Settings), true
 }
 
+// HasCapability reports whether the manifest of the plugin declares the capability. It is false for a plugin the host
+// does not know.
+func (r *Registry) HasCapability(pluginID, capability string) bool {
+	p, ok := r.set.getKnownPlugin(pluginID)
+	return ok && p.Manifest.Capabilities.Has(capability)
+}
+
 // IsEnabled reports whether the host knows the plugin and has it enabled. In safe mode it has none.
 func (r *Registry) IsEnabled(pluginID string) bool {
 	_, ok := r.GetPlugin(pluginID)

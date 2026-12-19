@@ -11,18 +11,18 @@ import (
 
 // RevokeDevice removes a device from the account.
 type RevokeDevice struct {
-	links      linkHold
+	revokes    revokeHold
 	revocation revocation
 }
 
 // NewRevokeDevice returns the use case that revokes a device.
 func NewRevokeDevice(d Deps) *RevokeDevice {
-	return &RevokeDevice{links: d.links, revocation: d.getRevocation()}
+	return &RevokeDevice{revokes: d.revokes, revocation: d.getRevocation()}
 }
 
 // Execute makes the chain that revokes the device with the fingerprint and the keys of the next epoch, and keeps them in memory until the
-// server accepted the chain. It never revokes this device (ErrOwnDevice) and never leaves the account with no device
-// (ErrLastDevice); a device that is not active is ErrUnknownDevice.
+// server accepted the chain, in place of an earlier pending revoke; it forgets why an earlier revoke of the device failed. It never revokes
+// this device (ErrOwnDevice) and never leaves the account with no device (ErrLastDevice); a device that is not active is ErrUnknownDevice.
 func (u *RevokeDevice) Execute(ctx context.Context, fingerprint string) error {
 	state, err := u.revocation.record.ReadState(ctx)
 	if err != nil {
@@ -39,10 +39,11 @@ func (u *RevokeDevice) Execute(ctx context.Context, fingerprint string) error {
 	if err != nil {
 		return mapDeviceError(err)
 	}
-	store, release := u.links.hold()
+	store, release := u.revokes.hold()
 	defer release()
+	delete(store.failures, string(target))
 	store.revoke = &pendingRevoke{chain: chain, device: target}
-	store.bumpLocked()
+	store.notifyLocked()
 	return nil
 }
 

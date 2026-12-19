@@ -1,6 +1,6 @@
-// Command syncaccount works on the accounts of a real sync server for the acceptance scenarios: it makes an account the way
+// Command syncaccount works on the accounts of a real account server for the acceptance scenarios: it makes an account the way
 // three computers of one person do and writes the keys the application under test needs, lists the devices an account holds
-// and looks for a text in what the server stores. The server is the test stack of tests/server or the stand of the owner.
+// and looks for a text in what the bucket of the sync server stores. The servers are the test stack of tests/server or the stand of the owner.
 package main
 
 import (

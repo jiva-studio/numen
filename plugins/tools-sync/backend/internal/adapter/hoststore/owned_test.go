@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -41,14 +41,14 @@ func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Version != 4 || rows[0].ShareRootID != hex.EncodeToString(shareID) {
 		t.Fatalf("rows = %+v, error = %v, want the row of the share at version 4", rows, err)
 	}
-	key, err := keys.OpenSealedBox(syncprotocol.SignInPluginID, share.GetOwnerStateContext(shareID), rows[0].Key)
+	key, err := keys.OpenSealedBox(accountprotocol.SignInPluginID, share.GetOwnerStateContext(shareID), rows[0].Key)
 	if err != nil || len(key) != 32 {
 		t.Fatalf("key = %x, error = %v, want the 32-byte key of the state", key, err)
 	}
 	if !bytes.Equal(rows[0].Sealed, getSealedState()) {
 		t.Errorf("sealed = %x, want %x", rows[0].Sealed, getSealedState())
 	}
-	if _, err := keys.OpenSealedBox(syncprotocol.SignInPluginID, share.GetOwnerStateContext(bytes.Repeat([]byte{8}, 16)), rows[0].Key); err == nil {
+	if _, err := keys.OpenSealedBox(accountprotocol.SignInPluginID, share.GetOwnerStateContext(bytes.Repeat([]byte{8}, 16)), rows[0].Key); err == nil {
 		t.Error("the key of the state of a share opened under the context of another share")
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -130,7 +130,7 @@ func TestAcceptInvitation_RecordsTheReceivedKindAndThePinnedOwnerInTheLink(t *te
 	if link.Kind != vaultlink.KindReceived || link.Received == nil || len(link.Received.OwnerRoot) != 32 || len(link.Received.OwnerChain) == 0 {
 		t.Errorf("link = %+v, want kind received with the pinned root and chain of the owner", link)
 	}
-	if got := w.reader.Vaults.GetManagedBy(received.VaultID); got != syncprotocol.SignInPluginID {
+	if got := w.reader.Vaults.GetManagedBy(received.VaultID); got != accountprotocol.SignInPluginID {
 		t.Errorf("managed by %q, want the sync plugin", got)
 	}
 }

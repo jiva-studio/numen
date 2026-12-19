@@ -6,13 +6,14 @@
  * the person did.
  */
 import { Dialog } from '@numen/ui'
+import type { AccountPlugin } from '@/entities/identity'
 import type { HostState } from '../../model/types'
 import { WORDS as words } from '../../words'
 import LinkActions from './LinkActions.vue'
 import LinkProgress from './LinkProgress.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-defineProps<{ state: HostState }>()
+defineProps<{ state: HostState; account?: AccountPlugin }>()
 
 const emit = defineEmits<{
   (e: 'extra'): void
@@ -32,7 +33,8 @@ const emit = defineEmits<{
     @submit="emit('submit')"
     @cancel="emit('close')"
   >
-    <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem" />
+    <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem"
+      v-bind="account === undefined ? {} : { account }" />
     <template #actions>
       <LinkActions
         :view="state.view"

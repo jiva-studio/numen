@@ -65,9 +65,12 @@ type Account interface {
 	OpenSealedBox(ctx context.Context, pluginID string, boxContext, sealed []byte) ([]byte, error)
 }
 
-// AccountRestore is what a plugin with the identity permission may ask of the restore of an identity that waits
-// for the chain of the server. Its calls return identity.ErrNoPendingRestore when none is pending.
-type AccountRestore interface {
+// AccountSetup is what a plugin with the identity permission may ask to set up the identity of this device: its
+// creation where there is none, and the restore of an identity that waits for the chain of the server. The calls of
+// the restore return identity.ErrNoPendingRestore when none is pending.
+type AccountSetup interface {
+	// GetOrCreateIdentity returns what is public of the identity of this device, creating the identity where there is none.
+	GetOrCreateIdentity(ctx context.Context) (identitydomain.Public, error)
 	// GetPendingRestore returns the public keys of the restore that waits for a chain.
 	GetPendingRestore(ctx context.Context) (identitydomain.PendingRestore, error)
 	// SignAsRecovery signs with the recovery key of the pending restore.
@@ -76,8 +79,9 @@ type AccountRestore interface {
 	CompleteRestore(ctx context.Context, pluginID string, chain []byte) error
 }
 
-// AccountLink is what a plugin with the identity permission may ask of the link in progress: it carries the blobs of the
-// link between the core and the relay of the sync server. Its calls return identity.ErrNoLink when no link is in progress.
+// AccountLink is what a plugin may ask of the link in progress and tell of the pending revoke of a device. The link calls carry
+// the blobs of the link between the core and the relay of the account server and return identity.ErrNoLink when no link is in
+// progress; the revoke calls return identity.ErrNoPendingRevoke when no revoke of the device is pending.
 type AccountLink interface {
 	// GetLinkWork returns what the courier carries; it waits for a change when the version is the one given.
 	GetLinkWork(ctx context.Context, sinceVersion uint64, wait time.Duration) (identitydomain.LinkWork, error)
@@ -85,19 +89,23 @@ type AccountLink interface {
 	SetLinkChannel(ctx context.Context, id []byte) error
 	// PutLinkInbound hands the core a blob of the other side.
 	PutLinkInbound(ctx context.Context, blob []byte) error
+	// PutRevokeBoundaries keeps the answer of the plugin pluginID to the pending revoke and returns the chain to publish.
+	PutRevokeBoundaries(ctx context.Context, pluginID string, device []byte, boundaries []identitylib.LogPosition, isDeclined bool) ([]byte, error)
+	// PutRevokeProgress tells the core how the pending revoke goes at the server.
+	PutRevokeProgress(ctx context.Context, device []byte, progress identitydomain.RevokeProgress, detail string) error
 }
 
-// AccountChain is what a plugin with the identity permission may ask of the chain of this device: the chain the core
+// AccountChain is what a plugin with the identity:link permission may ask of the chain of this device: the chain the core
 // waits to have accepted by the server, and the chain the server holds.
 type AccountChain interface {
-	// GetChainPublish returns the chain the server must hold before the core goes on.
-	GetChainPublish(ctx context.Context) (identitydomain.ChainPublish, error)
+	// GetChainPublish returns the chain the server must hold before the core goes on, as the plugin pluginID sees it.
+	GetChainPublish(ctx context.Context, pluginID string) (identitydomain.ChainPublish, error)
 	// PutChainPublished tells the core the answer of the server.
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	// AdoptChain gives the core a chain the server holds.
 	AdoptChain(ctx context.Context, chain []byte) error
-	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish.
-	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []identitylib.LogPosition) ([]byte, error)
+	// PutChainStale tells the core the length of a longer chain the server holds.
+	PutChainStale(ctx context.Context, length uint32) error
 }
 
 // Activation is what the host knows of a plugin that runs: who made a call and what that plugin may do, and the
@@ -141,8 +149,9 @@ func (d DependencyUseCases) FetchDeclaredModel(ctx context.Context, pluginID, id
 
 // Callers is what the host endpoint queries the host for about a call: who made it, what that
 // plugin may do, and what the host lends the plugin to work with. Dependencies fetches the files the plugin asks for. Lent holds what exists only while a
-// window shows a vault; the tools are read at each call. Files tells which files a plugin takes; without it a plugin takes
-// every file. CallCancels holds the cancels of the calls of connections.
+// window shows a vault; the tools are read at each call. Manifests tells which files a plugin takes and whether it is a
+// vault provider; without it a plugin takes every file and is none. CallCancels holds the cancels of the calls of
+// connections.
 type Callers struct {
 	Dependencies DependencyCalls
 	Activation   Activation
@@ -150,7 +159,7 @@ type Callers struct {
 	GetTools     func() PluginTools
 	Health       HealthCalls
 	Processes    ProcessCalls
-	Files        FileTypes
+	Manifests    Manifests
 	CallCancels  *searchcancel.Searches
 }
 
@@ -158,13 +167,13 @@ type Callers struct {
 // where the host holds no identity.
 type AccountCalls struct {
 	Account Account
-	Restore AccountRestore
+	Setup   AccountSetup
 	Link    AccountLink
 	Chain   AccountChain
 }
 
 func (c AccountCalls) isServed() bool {
-	return c.Account != nil || c.Restore != nil || c.Link != nil || c.Chain != nil
+	return c.Account != nil || c.Setup != nil || c.Link != nil || c.Chain != nil
 }
 
 // LogWriter records a structured log entry reported by a plugin backend.
@@ -172,9 +181,11 @@ type LogWriter interface {
 	Execute(entry logs.Entry) error
 }
 
-// FileTypes tells which files a plugin takes, by the types its manifest declares.
-type FileTypes interface {
+// Manifests tells what the manifest of a plugin declares: the files it takes, by their types, and whether it is a
+// vault provider.
+type Manifests interface {
 	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
+	IsVaultProvider(pluginID string) bool
 }
 
 // ProcessRelease stops the process of a plugin that has finished its work: at once where it holds no

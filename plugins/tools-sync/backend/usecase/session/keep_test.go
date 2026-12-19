@@ -12,8 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
@@ -30,7 +30,6 @@ type setup struct {
 	isDown            bool
 	serverSkew        time.Duration
 	leftItem          string
-	isDeleted         bool
 	isKeyStoreFailing bool
 }
 
@@ -49,7 +48,7 @@ func newKit(t *testing.T, s setup) *kit {
 	t.Helper()
 	k := &kit{clock: newManualClock(synctest.GetNow().Add(-s.serverSkew)), done: make(chan error, 1)}
 	if s.signAs == "" {
-		s.signAs = syncprotocol.SignInPluginID
+		s.signAs = accountprotocol.SignInPluginID
 	}
 	k.server = synctest.NewServer(t, synctest.NewClock(synctest.GetNow()))
 	if s.protocol != 0 {
@@ -92,9 +91,6 @@ func newKit(t *testing.T, s setup) *kit {
 		Report:   func(context.Context, error) {},
 	}
 	keep, signIn := signIns.NewKeep()
-	if s.isDeleted {
-		signIn.SetDeleted()
-	}
 	k.keep, k.signIn = keep, signIn
 	ctx, cancel := context.WithCancel(t.Context())
 	k.cancel = cancel
@@ -208,7 +204,7 @@ func TestKeep_SignsInOnceTheIdentityIsCreated(t *testing.T) {
 }
 
 func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30SecondsWithBackoff(t *testing.T) {
-	k := newKit(t, setup{protocol: syncprotocol.Version + 1})
+	k := newKit(t, setup{protocol: accountprotocol.Version + 1})
 
 	first := k.clock.awaitWait(t)
 	k.clock.Advance(30 * time.Second)
@@ -221,7 +217,7 @@ func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30S
 	if first != 30*time.Second || second != time.Minute {
 		t.Errorf("waits = %v, %v, want 30s and 1m", first, second)
 	}
-	if opened := k.server.CountCalls(syncv1connect.SignInServiceSignInProcedure); opened != 0 || k.identity.SignCount() != 0 {
+	if opened := k.server.CountCalls(accountv1connect.SignInServiceSignInProcedure); opened != 0 || k.identity.SignCount() != 0 {
 		t.Errorf("sign-ins = %d, signatures = %d, want none: a mismatch is found before anything is signed", opened, k.identity.SignCount())
 	}
 }
@@ -259,7 +255,7 @@ func TestKeep_RaisesKeyStoreFailedWhenTheKeychainFailsAndSignsInOnceItWorks(t *t
 	if first != 30*time.Second || second != time.Minute {
 		t.Errorf("waits = %v, %v, want 30s and 1m", first, second)
 	}
-	if opened := k.server.CountCalls(syncv1connect.SignInServiceSignInProcedure); opened != 0 {
+	if opened := k.server.CountCalls(accountv1connect.SignInServiceSignInProcedure); opened != 0 {
 		t.Errorf("sign-ins = %d, want none while the identity cannot be read", opened)
 	}
 
@@ -367,52 +363,6 @@ func TestKeep_StopsWhenItsContextEnds(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Execute did not return after its context ended")
-	}
-}
-
-func TestKeep_ReportsDeletedDataWhenTheServerRefusesSignIn(t *testing.T) {
-	k := newKit(t, setup{signAs: "md.numen.tools.link", isDeleted: true})
-
-	item := k.waitItem(t, "account-deleted")
-
-	if item.Text != "Your cloud data was deleted" {
-		t.Errorf("health item = %q, want the deletion notice", item.Text)
-	}
-	if !k.signIn.IsDeleted() || k.signIn.GetToken() != "" {
-		t.Error("the refused sign-in must keep the deletion mark and hold no session")
-	}
-}
-
-func TestKeep_ClearsTheDeletionMarkOnTheNextSuccessfulSignIn(t *testing.T) {
-	p := newDeletingPair(t)
-
-	if !p.signIn.IsDeleted() || p.signIn.GetToken() != "" {
-		t.Error("deletion must mark the deleting device and clear its session")
-	}
-	if p.second.HasSession(t) {
-		t.Error("another device still holds a live session after deletion")
-	}
-	item := health.Item{Key: "account-deleted", Severity: health.Warning, Text: "Your cloud data was deleted"}
-	if err := p.first.NewHealth().Report(t.Context(), item); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan error, 1)
-	go func() { done <- p.keep.Execute(ctx) }()
-	t.Cleanup(func() {
-		cancel()
-		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("execute after cancellation = %v, want context.Canceled", err)
-		}
-	})
-	eventually(t, "the successful sign-in to clear the deletion notice", func() bool {
-		return p.signIn.GetToken() != "" && !p.first.HasItemKey(item.Key)
-	})
-	if p.signIn.IsDeleted() {
-		t.Error("the successful sign-in left the deletion mark set")
-	}
-	if _, isLive := p.server.ReadSession(t, p.signIn.GetToken()); !isLive {
-		t.Error("the successful sign-in did not keep a live session")
 	}
 }
 

@@ -64,3 +64,19 @@ func TestCompleteRestore_RefusesWhenItsRestoreWasReplacedAndKeepsTheNewOne(t *te
 		t.Errorf("public = %+v, pending = %v, want no identity and the second restore pending", fake.Public(), fake.pending)
 	}
 }
+
+func TestReadOrCreate_CreatesTheIdentityAfterARefusedRestore(t *testing.T) {
+	fake := NewFake(t, "md.numen.a")
+	fake.StartRestore(getWords(t))
+	s := &service{fake: fake}
+	refused, err := s.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{Chain: []byte("broken")}))
+	if err != nil || refused.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID_CHAIN {
+		t.Fatalf("CompleteRestore() = %v, %v, want ERROR_CODE_INVALID_CHAIN", refused, err)
+	}
+
+	_, code, err := fake.readOrCreate()
+
+	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Errorf("readOrCreate() = %v, %v, want an identity", code, err)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/absent"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/historylog"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/opentabs"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/operationresult"
@@ -104,6 +105,11 @@ func (s VaultStore) Repository() *vault.Repository {
 // TextVersions is the text versions of every vault. A rebuild of the index reads the vaults again and leaves them as
 // they are.
 func (s VaultStore) TextVersions() *version.Repository { return version.NewRepository(s.read, s.write) }
+
+// History is the writes through the core to the files of every vault. A rebuild of the index leaves it as it is.
+func (s VaultStore) History() *historylog.Repository {
+	return historylog.NewRepository(s.read, s.write)
+}
 
 // OpenTabs is the tabs the window has open on every vault. A rebuild of the index leaves them as they are.
 func (s VaultStore) OpenTabs() *opentabs.Repository { return opentabs.NewRepository(s.read, s.write) }

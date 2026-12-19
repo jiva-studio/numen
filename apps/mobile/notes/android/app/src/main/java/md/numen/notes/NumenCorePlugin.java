@@ -8,14 +8,15 @@ import android.os.Build;
 import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.OutOfQuotaPolicy;
+import androidx.work.WorkManager;
 
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import org.json.JSONException;
-
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -27,8 +28,8 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /**
- * NumenCorePlugin starts the Go core and says where the page may reach it. It keeps the recovery words of the identity
- * behind the screen lock and hands them to the share sheet and the clipboard.
+ * NumenCorePlugin starts the Go core and says where the page may reach it. It asks for the screen lock before the page
+ * shows the recovery words the core keeps, and hands text to the share sheet and the clipboard.
  */
 @CapacitorPlugin(name = "NumenCore", permissions = {
         @Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})
@@ -38,18 +39,18 @@ public class NumenCorePlugin extends Plugin {
     private static final String TAG = "NumenCore";
     private static final String MICROPHONE = "microphone";
     private static final String MICROPHONE_DENIED = "microphone-denied";
+    private static final String SUSPEND_WORK = "md.numen.notes.suspend";
 
     private static final CoreHolder<core.Core_> CORE_HOLDER = new CoreHolder<>(core.Core::newCore);
 
-    private static final ExecutorService LIFECYCLE_EXECUTOR = Executors.newSingleThreadExecutor();
+    static final ExecutorService LIFECYCLE_EXECUTOR = Executors.newSingleThreadExecutor();
 
-    // The vault of the recovery words is used one step at a time, off the thread that draws.
-    private static final ExecutorService WORDS_EXECUTOR = Executors.newSingleThreadExecutor();
+    // The answer of the screen lock is passed on off the thread that draws.
+    private static final ExecutorService SCREEN_LOCK_EXECUTOR = Executors.newSingleThreadExecutor();
 
     // The step that waits for the screen lock asked on a version before API 30.
     private Runnable afterScreenLock;
 
-    private RecoveryWordsVault wordsVault;
     private final AndroidMicrophone microphone = new AndroidMicrophone();
     private volatile boolean isOnScreen;
 
@@ -57,8 +58,6 @@ public class NumenCorePlugin extends Plugin {
     public void load() {
         getCore();
         isOnScreen = true;
-        Context appContext = getContext().getApplicationContext();
-        wordsVault = new RecoveryWordsVault(appContext != null ? appContext : getContext());
     }
 
     private core.Core_ getCore() {
@@ -218,6 +217,17 @@ public class NumenCorePlugin extends Plugin {
                 }
             }
         });
+        if (!isOnScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            enqueueSuspendWork();
+        }
+    }
+
+    // A running job keeps the process out of the cached state, where the freezer would stop the suspend mid-way.
+    private void enqueueSuspendWork() {
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(SuspendWorker.class)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build();
+        WorkManager.getInstance(getContext()).enqueueUniqueWork(SUSPEND_WORK, ExistingWorkPolicy.REPLACE, request);
     }
 
     private void cancelMicrophone() {
@@ -231,73 +241,10 @@ public class NumenCorePlugin extends Plugin {
         }
     }
 
-    /**
-     * Keeps the recovery words behind the screen lock; `isSaved` marks them saved outside the phone. Keeping them asks
-     * for no screen lock: only reading them does.
-     */
+    /** Resolves once the screen lock passed, at once on a phone with no screen lock, and rejects when it did not pass. */
     @PluginMethod
-    public void saveRecoveryWords(PluginCall call) {
-        String words;
-        try {
-            words = joinWords(call.getArray("words"));
-        } catch (JSONException why) {
-            call.reject("the recovery words are not a list of texts", why);
-            return;
-        }
-        boolean isSaved = Boolean.TRUE.equals(call.getBoolean("isSaved", false));
-        WORDS_EXECUTOR.execute(() -> {
-            try {
-                getWordsVault().save(words);
-                if (isSaved) {
-                    getWordsVault().markSaved();
-                }
-                call.resolve();
-            } catch (Exception why) {
-                call.reject(why.getMessage(), why);
-            }
-        });
-    }
-
-    @PluginMethod
-    public void markRecoveryWordsSaved(PluginCall call) {
-        WORDS_EXECUTOR.execute(() -> {
-            try {
-                getWordsVault().markSaved();
-                call.resolve();
-            } catch (Exception why) {
-                call.reject(why.getMessage(), why);
-            }
-        });
-    }
-
-    @PluginMethod
-    public void getRecoveryWordsState(PluginCall call) {
-        WORDS_EXECUTOR.execute(() -> {
-            JSObject state = new JSObject();
-            state.put("isKept", getWordsVault().has());
-            state.put("isSaved", getWordsVault().isSaved());
-            call.resolve(state);
-        });
-    }
-
-    /** Returns the kept recovery words once the screen lock passed; a phone with no screen lock asks for none. */
-    @PluginMethod
-    public void readRecoveryWords(PluginCall call) {
-        WORDS_EXECUTOR.execute(() -> {
-            try {
-                if (!getWordsVault().has()) {
-                    call.reject("the phone keeps no recovery words");
-                    return;
-                }
-                if (getWordsVault().isLocked()) {
-                    askScreenLock(call, () -> resolveWords(call));
-                    return;
-                }
-                resolveWords(call);
-            } catch (Exception why) {
-                call.reject(why.getMessage(), why);
-            }
-        });
+    public void checkScreenLock(PluginCall call) {
+        askScreenLock(call, call::resolve);
     }
 
     /** Opens the share sheet with the text. */
@@ -334,34 +281,16 @@ public class NumenCorePlugin extends Plugin {
             call.reject("the screen lock did not pass");
             return;
         }
-        WORDS_EXECUTOR.execute(passed);
-    }
-
-    private RecoveryWordsVault getWordsVault() {
-        return wordsVault;
-    }
-
-    private void resolveWords(PluginCall call) {
-        try {
-            JSArray words = new JSArray();
-            for (String word : getWordsVault().read().split(" ")) {
-                words.put(word);
-            }
-            JSObject answer = new JSObject();
-            answer.put("words", words);
-            call.resolve(answer);
-        } catch (Exception why) {
-            call.reject(why.getMessage(), why);
-        }
+        SCREEN_LOCK_EXECUTOR.execute(passed);
     }
 
     private void askScreenLock(PluginCall call, Runnable passed) {
         if (!ScreenLock.isSet(getContext())) {
-            WORDS_EXECUTOR.execute(passed);
+            SCREEN_LOCK_EXECUTOR.execute(passed);
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getActivity().runOnUiThread(() -> ScreenLock.ask(getActivity(), WORDS_EXECUTOR, new ScreenLock.Answer() {
+            getActivity().runOnUiThread(() -> ScreenLock.ask(getActivity(), SCREEN_LOCK_EXECUTOR, new ScreenLock.Answer() {
                 @Override
                 public void pass() {
                     passed.run();
@@ -376,25 +305,11 @@ public class NumenCorePlugin extends Plugin {
         }
         Intent confirm = ScreenLock.createConfirmIntent(getContext());
         if (confirm == null) {
-            WORDS_EXECUTOR.execute(passed);
+            SCREEN_LOCK_EXECUTOR.execute(passed);
             return;
         }
         afterScreenLock = passed;
         getActivity().runOnUiThread(() -> startActivityForResult(call, confirm, "onScreenLockResult"));
-    }
-
-    private static String joinWords(JSArray list) throws JSONException {
-        if (list == null) {
-            throw new JSONException("no words");
-        }
-        StringBuilder words = new StringBuilder();
-        for (int index = 0; index < list.length(); index++) {
-            if (index > 0) {
-                words.append(' ');
-            }
-            words.append(list.getString(index).trim());
-        }
-        return words.toString();
     }
 
     static String getDeviceName() {

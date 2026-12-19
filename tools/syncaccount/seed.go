@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
 const (
@@ -63,26 +63,26 @@ type seedFile struct {
 }
 
 type seedOptions struct {
-	label      string
-	server     string
-	out        string
-	paymentURL string
-	plan       string
+	label        string
+	signInServer string
+	out          string
+	paymentURL   string
+	plan         string
 }
 
 func runSeed(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("seed", flag.ContinueOnError)
 	var options seedOptions
 	flags.StringVar(&options.label, "label", "", "name of the account: the same label makes the same words and keys")
-	flags.StringVar(&options.server, "server", "", "address of the sync server, as the plugin has it in its settings")
+	flags.StringVar(&options.signInServer, "sign-in-server", "", "address of the account server, as Numen Sync has it in its setting signInServer")
 	flags.StringVar(&options.out, "out", "", "folder that receives "+identityFile)
 	flags.StringVar(&options.paymentURL, "payment", "", "control API of the payment stand-in; needed with -plan")
 	flags.StringVar(&options.plan, "plan", "", "product the account buys, such as prod_basic; none when empty")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if options.label == "" || options.server == "" || options.out == "" {
-		return errors.New("seed needs -label, -server and -out")
+	if options.label == "" || options.signInServer == "" || options.out == "" {
+		return errors.New("seed needs -label, -sign-in-server and -out")
 	}
 	if options.plan != "" && options.paymentURL == "" {
 		return errors.New("-plan needs -payment")
@@ -104,16 +104,16 @@ func seedAccount(ctx context.Context, options seedOptions) (seedFile, error) {
 		return seedFile{}, err
 	}
 	client := &http.Client{Timeout: requestTimeout}
-	token, err := signIn(ctx, client, options.server, made.devices[firstComputer], made.first)
+	token, err := signIn(ctx, client, options.signInServer, made.devices[firstComputer], made.first)
 	if err != nil {
 		return seedFile{}, fmt.Errorf("sign in the first computer: %w", err)
 	}
 	getToken := func() string { return token }
-	if _, err := syncclient.NewAccountClient(options.server, client, getToken).AppendChain(ctx, made.chain.Bytes()); err != nil {
+	if _, err := accountclient.NewAccountClient(options.signInServer, client, getToken).AppendChain(ctx, made.chain.Bytes()); err != nil {
 		return seedFile{}, fmt.Errorf("add the second and the third computer: %w", err)
 	}
 	if options.plan != "" {
-		subscription := syncclient.NewSubscriptionClient(options.server, client, getToken)
+		subscription := accountclient.NewSubscriptionClient(options.signInServer, client, getToken)
 		if err := subscribe(ctx, client, subscription, options.paymentURL, options.plan); err != nil {
 			return seedFile{}, err
 		}
@@ -122,13 +122,13 @@ func seedAccount(ctx context.Context, options seedOptions) (seedFile, error) {
 }
 
 func signIn(ctx context.Context, client *http.Client, server string, device identity.DeviceKey, chain identity.Chain) (string, error) {
-	rpc := syncclient.NewSignInClient(server, client, newClock().Now)
+	rpc := accountclient.NewSignInClient(server, client, newClock().Now)
 	challenge, err := rpc.GetChallenge(ctx, device.Public().Sign)
 	if err != nil {
 		return "", err
 	}
-	signature := device.SignForPlugin(syncprotocol.SignInPluginID, challenge.Message)
-	session, err := rpc.SignIn(ctx, syncclient.Proof{
+	signature := device.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
+	session, err := rpc.SignIn(ctx, accountclient.Proof{
 		ChallengeID: challenge.ID, DeviceSignKey: device.Public().Sign, Signature: signature[:], Chain: chain.Bytes(),
 	})
 	if err != nil {
@@ -169,7 +169,7 @@ func writeSeed(folder string, file seedFile) error {
 	return os.WriteFile(filepath.Join(folder, identityFile), append(raw, '\n'), 0o600)
 }
 
-func subscribe(ctx context.Context, client *http.Client, subscription *syncclient.SubscriptionClient, control, plan string) error {
+func subscribe(ctx context.Context, client *http.Client, subscription *accountclient.SubscriptionClient, control, plan string) error {
 	address, err := subscription.CreateCheckout(ctx, plan, rand.Text())
 	if err != nil {
 		return fmt.Errorf("create a checkout for %s: %w", plan, err)
@@ -186,7 +186,7 @@ func subscribe(ctx context.Context, client *http.Client, subscription *syncclien
 	deadline := newClock().Now().Add(subscribeTimeout)
 	for {
 		got, err := subscription.GetSubscription(ctx)
-		if err == nil && got.Phase == syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE && got.PlanID == plan {
+		if err == nil && got.Phase == accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE && got.PlanID == plan {
 			return nil
 		}
 		if newClock().Now().After(deadline) {

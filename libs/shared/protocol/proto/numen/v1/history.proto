@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package numen.v1;
+
+import "numen/v1/shared.proto";
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// HistoryService is the history of the writes made to the vaults through the
+// core, with their author and the agent run they were made for.
+service HistoryService {
+  // UndoRun gives the files an agent run wrote the state they had before it:
+  // a written file its content before, a created file goes to the trash, a
+  // moved or removed file goes back where it was. A file changed since the run
+  // is left as it is and named in kept. A vault not on the list answers
+  // NOT_FOUND.
+  rpc UndoRun(UndoRunRequest) returns (UndoRunResponse);
+}
+
+message UndoRunRequest {
+  string vault_id = 1;
+
+  // The id the window gave the question as app/run in the tool context.
+  string run = 2;
+}
+
+message UndoRunResponse {
+  // The files given back their state before the run, by the path they had
+  // before it.
+  repeated string undone = 1;
+
+  // The files left as they are because they changed since the run.
+  repeated string kept = 2;
+
+  ErrorCode error = 3;
+}

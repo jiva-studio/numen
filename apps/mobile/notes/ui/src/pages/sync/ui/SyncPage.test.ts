@@ -1,6 +1,6 @@
 /**
- * The Numen Sync screen of the phone: an identity made or restored there, its recovery words kept behind the screen
- * lock, and the vault of the phone connected to a synced vault. The core is the in-memory IdentityService, the Sync
+ * The Numen Sync screen of the phone: an identity made or restored there, the backup of its recovery words by the
+ * check of three of them, and the vault of the phone connected to a synced vault. The core is the in-memory IdentityService, the Sync
  * plugin answers through `fetch`, and the native half is the NumenCore plugin of Capacitor.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,12 @@ import { createIdentityApi } from '@/entities/identity'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { COMPUTER_WORDS, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import {
+  COMPUTER_IDENTITY,
+  COMPUTER_WORDS,
+  RECOVERY_WORDS,
+  createIdentityCore,
+} from '@/shared/testing/identityCore'
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
 import {
   PHONE_VAULT_ID,
@@ -22,10 +27,7 @@ import {
 import SyncPage from './SyncPage.vue'
 
 const numenCore = vi.hoisted(() => ({
-  saveRecoveryWords: vi.fn(async (_words: { words: string[]; isSaved: boolean }) => undefined),
-  markRecoveryWordsSaved: vi.fn(async () => undefined),
-  getRecoveryWordsState: vi.fn(async () => ({ isKept: false, isSaved: false })),
-  readRecoveryWords: vi.fn(async () => ({ words: [] as string[] })),
+  checkScreenLock: vi.fn(async () => undefined),
   shareText: vi.fn(async (_text: { text: string }) => undefined),
   copySensitiveText: vi.fn(async (_text: { text: string }) => undefined),
 }))
@@ -38,19 +40,26 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 type PluginAnswers = Parameters<typeof createPluginFetch>[0]
 
 interface PhoneOptions {
-  readonly hasIdentity?: boolean
+  readonly identity?: 'none' | 'notBackedUp' | 'backedUp'
+  readonly core?: ReturnType<typeof createIdentityCore>
   readonly plugin?: PluginAnswers
 }
 
 const mounted: VueWrapper[] = []
 
 async function openSync(options: PhoneOptions = {}) {
-  const core = createIdentityCore()
-  if (options.hasIdentity === true) await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
+  const core = options.core ?? createIdentityCore()
+  const identity = createIdentityApi(core.rpc)
+  if (options.identity === 'notBackedUp') await identity.createIdentity(RECOVERY_WORDS)
+  if (options.identity === 'backedUp') {
+    await identity.startRestore(COMPUTER_WORDS)
+    await identity.getIdentity()
+  }
+  const hasIdentity = options.identity !== undefined && options.identity !== 'none'
   const plugin = createPluginFetch({
     ListRemoteVaults: { vaults: [] },
     ConnectVault: {},
-    ...(options.hasIdentity === true
+    ...(hasIdentity
       ? {}
       : {
           WatchStatus: new PluginRefusal('requirement_unmet', 'Numen Sync needs an identity', 412),
@@ -100,10 +109,18 @@ const isInOrder = (text: string, words: readonly string[]): boolean => {
   return true
 }
 
+async function enterCheckedWords(page: VueWrapper, wrong?: string): Promise<void> {
+  const fields = findAll(page, 'check-word')
+  for (const [index, field] of fields.entries()) {
+    const position = Number(field.attributes('data-position'))
+    await field.setValue(index === 1 && wrong !== undefined ? wrong : (RECOVERY_WORDS[position - 1] ?? ''))
+  }
+  await flushPromises()
+}
+
 beforeEach(() => {
   for (const spy of Object.values(numenCore)) spy.mockClear()
-  numenCore.getRecoveryWordsState.mockResolvedValue({ isKept: false, isSaved: false })
-  numenCore.readRecoveryWords.mockResolvedValue({ words: [] })
+  numenCore.checkScreenLock.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -119,12 +136,12 @@ describe('SyncPage on a phone with no identity', () => {
     expect(find(page, 'create-identity').text()).toBe('Create identity')
     expect(find(page, 'restore-from-words').text()).toBe('Restore from words')
     expect(findAll(page, 'remote-vault')).toHaveLength(0)
-    expect(find(page, 'words-not-saved').exists()).toBe(false)
+    expect(find(page, 'backup-reminder').exists()).toBe(false)
   })
 })
 
 describe('SyncPage creating an identity', () => {
-  it('shows the 12 recovery words numbered in their order and keeps nothing yet', async () => {
+  it('shows the 12 recovery words numbered in their order and creates nothing yet', async () => {
     const { page, core } = await openSync()
 
     await tap(page, 'create-identity')
@@ -137,7 +154,6 @@ describe('SyncPage creating an identity', () => {
     })
     expect(core.calls.generateRecoveryWords).toBe(1)
     expect(core.calls.createIdentity).toBe(0)
-    expect(numenCore.saveRecoveryWords).not.toHaveBeenCalled()
   })
 
   it('opens the share sheet with the words on "Save"', async () => {
@@ -164,121 +180,154 @@ describe('SyncPage creating an identity', () => {
     ).toBe(true)
   })
 
-  it('keeps the identity and the saved words behind the screen lock when the person continues', async () => {
+  it('creates the identity once the person wrote the words down, and asks for three of them', async () => {
     const { page, core } = await openSync()
     await tap(page, 'create-identity')
 
-    await page.get('[data-testid="words-saved"]').setValue(true)
-    await flushPromises()
+    expect(find(page, 'continue').text()).toBe('I wrote the words down')
     await tap(page, 'continue')
 
     expect(core.sent.created).toStrictEqual([[...RECOVERY_WORDS]])
-    expect(core.getIdentity()).toBeDefined()
-    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({
-      words: [...RECOVERY_WORDS],
-      isSaved: true,
-    })
     expect(findAll(page, 'recovery-word')).toHaveLength(0)
-    expect(find(page, 'words-not-saved').exists()).toBe(false)
+    const fields = findAll(page, 'check-word')
+    expect(fields).toHaveLength(3)
+    const positions = fields.map((field) => field.attributes('data-position'))
+    expect(find(page, 'sync-screen').text()).toContain(
+      `Enter words #${positions[0]}, #${positions[1]} and #${positions[2]} from your record.`,
+    )
   })
 
-  it('reminds that the recovery words are not saved when the person continues without marking them', async () => {
+  it('makes the backup with the three right words and says the words were checked', async () => {
     const { page, core } = await openSync()
     await tap(page, 'create-identity')
-
     await tap(page, 'continue')
 
-    expect(core.getIdentity()).toBeDefined()
-    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({
-      words: [...RECOVERY_WORDS],
-      isSaved: false,
-    })
-    expect(find(page, 'words-not-saved').text()).toBe('Recovery words not saved')
+    await enterCheckedWords(page)
+    await tap(page, 'check-continue')
+
+    expect(core.getKeptWords()).toBeUndefined()
+    expect(findAll(page, 'check-word')).toHaveLength(0)
+    expect(find(page, 'backup-reminder').exists()).toBe(false)
+    expect(find(page, 'sync-screen').text()).toContain('Recovery words checked')
   })
 
-  it('keeps showing the words with "Save" and "Copy" and says why when the phone cannot keep them', async () => {
-    numenCore.saveRecoveryWords.mockRejectedValueOnce(new Error('the keystore is locked'))
+  it('marks a wrong word and keeps the words in the core', async () => {
+    const { page, core } = await openSync()
+    await tap(page, 'create-identity')
+    await tap(page, 'continue')
+
+    await enterCheckedWords(page, 'zoo')
+    await tap(page, 'check-continue')
+
+    expect(findAll(page, 'check-word')[1]?.attributes('aria-invalid')).toBe('true')
+    expect(findAll(page, 'check-word')[0]?.attributes('aria-invalid')).toBe('false')
+    expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
+    expect(core.calls.confirmRecoveryWords).toBe(0)
+  })
+
+  it('goes back from the check to the words', async () => {
     const { page } = await openSync()
     await tap(page, 'create-identity')
-
     await tap(page, 'continue')
 
-    const shown = findAll(page, 'recovery-word')
-    expect(shown).toHaveLength(12)
-    shown.forEach((word, index) => {
-      expect(word.text()).toContain(RECOVERY_WORDS[index])
-    })
-    expect(find(page, 'sync-screen').text()).toContain(
-      'The recovery words could not be kept on this phone: the keystore is locked',
-    )
-    expect(find(page, 'continue').exists()).toBe(true)
-    expect(find(page, 'show-words').exists()).toBe(false)
-    expect(find(page, 'words-not-saved').exists()).toBe(false)
+    await tap(page, 'check-back')
 
-    await tap(page, 'save-words')
-    await tap(page, 'copy-words')
-
-    expect(isInOrder(numenCore.shareText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS)).toBe(true)
-    expect(
-      isInOrder(numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? '', RECOVERY_WORDS),
-    ).toBe(true)
+    expect(findAll(page, 'recovery-word')).toHaveLength(12)
+    expect(findAll(page, 'check-word')).toHaveLength(0)
   })
 
-  it('tries keeping the words again on "Continue" and shows the identity once they are kept', async () => {
-    numenCore.saveRecoveryWords.mockRejectedValueOnce(new Error('the keystore is locked'))
-    const { page, core } = await openSync()
+  it('keeps showing the words and says why when the identity is not created', async () => {
+    const { page } = await openSync({ core: createIdentityCore({ failingCalls: { createIdentity: 1 } }) })
     await tap(page, 'create-identity')
-    await page.get('[data-testid="words-saved"]').setValue(true)
-    await flushPromises()
 
     await tap(page, 'continue')
+
+    expect(findAll(page, 'recovery-word')).toHaveLength(12)
+    expect(find(page, 'sync-screen').text()).toContain(
+      'The identity could not be saved. Check the screen lock of the phone.',
+    )
+  })
+
+  it('reminds to back up an identity whose words were not checked', async () => {
+    const core = createIdentityCore()
+    const { page } = await openSync({ core })
+    await tap(page, 'create-identity')
     await tap(page, 'continue')
 
-    expect(numenCore.saveRecoveryWords.mock.calls).toStrictEqual([
-      [{ words: [...RECOVERY_WORDS], isSaved: true }],
-      [{ words: [...RECOVERY_WORDS], isSaved: true }],
-    ])
-    expect(core.calls.createIdentity).toBe(1)
-    expect(core.getIdentity()).toBeDefined()
-    expect(findAll(page, 'recovery-word')).toHaveLength(0)
-    expect(find(page, 'continue').exists()).toBe(false)
-    expect(find(page, 'sync-screen').text()).not.toContain('could not be kept')
+    const { page: again } = await openSync({ core })
+
+    expect(find(again, 'backup-reminder').text()).toContain('Back up your identity')
   })
 })
 
-describe('SyncPage showing the kept recovery words', () => {
-  it('shows the 12 words after the screen lock passed', async () => {
-    numenCore.getRecoveryWordsState.mockResolvedValue({ isKept: true, isSaved: true })
-    numenCore.readRecoveryWords.mockResolvedValue({ words: [...RECOVERY_WORDS] })
-    const { page } = await openSync({ hasIdentity: true })
-    expect(findAll(page, 'recovery-word')).toHaveLength(0)
+describe('SyncPage with an identity without backup', () => {
+  it('reminds to back up the identity, with the check of the words and the words', async () => {
+    const { page } = await openSync({ identity: 'notBackedUp' })
 
+    const reminder = find(page, 'backup-reminder')
+    expect(reminder.text()).toContain('Back up your identity')
+    expect(reminder.text()).toContain(
+      'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
+    )
+    expect(find(page, 'check-words').text()).toBe('Check the words')
     expect(find(page, 'show-words').text()).toBe('Show recovery words')
+  })
+
+  it('shows the 12 kept words after the screen lock passed, and hides them on "Done"', async () => {
+    const { page } = await openSync({ identity: 'notBackedUp' })
+
     await tap(page, 'show-words')
 
-    expect(numenCore.readRecoveryWords).toHaveBeenCalledTimes(1)
+    expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
     const shown = findAll(page, 'recovery-word')
     expect(shown).toHaveLength(12)
     shown.forEach((word, index) => {
       expect(word.text()).toContain(RECOVERY_WORDS[index])
     })
+    expect(find(page, 'continue').text()).toBe('Done')
+
+    await tap(page, 'continue')
+
+    expect(findAll(page, 'recovery-word')).toHaveLength(0)
+    expect(find(page, 'backup-reminder').exists()).toBe(true)
   })
 
   it('shows no word when the screen lock does not pass', async () => {
-    numenCore.getRecoveryWordsState.mockResolvedValue({ isKept: true, isSaved: true })
-    numenCore.readRecoveryWords.mockRejectedValue(new Error('the screen lock was cancelled'))
-    const { page } = await openSync({ hasIdentity: true })
+    numenCore.checkScreenLock.mockRejectedValue(new Error('the screen lock was cancelled'))
+    const { page, core } = await openSync({ identity: 'notBackedUp' })
 
     await tap(page, 'show-words')
 
     expect(findAll(page, 'recovery-word')).toHaveLength(0)
+    expect(core.calls.getRecoveryWords).toBe(0)
+    expect(find(page, 'sync-screen').text()).toContain(
+      'The recovery words could not be shown: the screen lock was cancelled',
+    )
   })
 
-  it('reminds while the kept words are not marked saved', async () => {
-    numenCore.getRecoveryWordsState.mockResolvedValue({ isKept: true, isSaved: false })
-    const { page } = await openSync({ hasIdentity: true })
+  it('makes the backup from "Check the words": the words after the screen lock, then three of them', async () => {
+    const { page, core } = await openSync({ identity: 'notBackedUp' })
 
-    expect(find(page, 'words-not-saved').text()).toBe('Recovery words not saved')
+    await tap(page, 'check-words')
+    expect(findAll(page, 'recovery-word')).toHaveLength(12)
+    await tap(page, 'continue')
+    await enterCheckedWords(page)
+    await tap(page, 'check-continue')
+
+    expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
+    expect(core.getKeptWords()).toBeUndefined()
+    expect(find(page, 'backup-reminder').exists()).toBe(false)
+    expect(find(page, 'show-words').exists()).toBe(false)
+  })
+})
+
+describe('SyncPage with an identity with a backup', () => {
+  it('shows no reminder, no words and no restore', async () => {
+    const { page } = await openSync({ identity: 'backedUp' })
+
+    expect(find(page, 'backup-reminder').exists()).toBe(false)
+    expect(find(page, 'show-words').exists()).toBe(false)
+    expect(find(page, 'restore-from-words').exists()).toBe(false)
   })
 })
 
@@ -305,7 +354,6 @@ describe('SyncPage restoring from words', () => {
 
     expect(find(page, 'invalid-words').text()).toBe('Some words are not valid.')
     expect(core.getIdentity()).toBeUndefined()
-    expect(numenCore.saveRecoveryWords).not.toHaveBeenCalled()
   })
 
   it('counts the words and asks nothing of the core for 11 of them', async () => {
@@ -321,16 +369,20 @@ describe('SyncPage restoring from words', () => {
     expect(core.calls.startRestore).toBe(0)
   })
 
-  it('restores the identity of the computer, keeps its words and lists the synced vaults', async () => {
+  async function restoreComputerWords(page: VueWrapper, core: ReturnType<typeof createIdentityCore>) {
+    await page.get('[data-testid="recovery-words"]').setValue(COMPUTER_WORDS.join(' '))
+    await flushPromises()
+    await tap(page, 'restore')
+    await vi.waitFor(() => expect(core.getIdentity()).toBeDefined(), { timeout: 5000 })
+  }
+
+  it('restores the identity of the computer with its backup and lists the synced vaults', async () => {
     const { page, core } = await openSync({
       plugin: { ListRemoteVaults: { vaults: [createRemoteVault('Test')] } },
     })
     await tap(page, 'restore-from-words')
 
-    await page.get('[data-testid="recovery-words"]').setValue(COMPUTER_WORDS.join(' '))
-    await flushPromises()
-    await tap(page, 'restore')
-    await vi.waitFor(() => expect(core.getIdentity()).toBeDefined(), { timeout: 5000 })
+    await restoreComputerWords(page, core)
     await vi.waitFor(
       async () => {
         await flushPromises()
@@ -340,20 +392,50 @@ describe('SyncPage restoring from words', () => {
     )
 
     expect(core.sent.restored).toStrictEqual([
-      { words: [...COMPUTER_WORDS], confirmUnmarked: true },
+      { words: [...COMPUTER_WORDS], confirmUnmarked: true, replaceUnsavedIdentity: true },
     ])
-    expect(numenCore.saveRecoveryWords).toHaveBeenCalledWith({
-      words: [...COMPUTER_WORDS],
-      isSaved: true,
-    })
-    expect(find(page, 'words-not-saved').exists()).toBe(false)
+    expect(find(page, 'backup-reminder').exists()).toBe(false)
+  })
+
+  it('asks before it replaces an identity without backup, and keeps it on "Cancel"', async () => {
+    const { page, core } = await openSync({ identity: 'notBackedUp' })
+
+    await tap(page, 'restore-from-words')
+
+    expect(find(page, 'sync-screen').text()).toContain('Replace the identity of this device?')
+    expect(find(page, 'sync-screen').text()).toContain(
+      'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
+    )
+    expect(findAll(page, 'recovery-words')).toHaveLength(0)
+    await tap(page, 'keep-identity')
+
+    expect(find(page, 'backup-reminder').exists()).toBe(true)
+    expect(core.calls.startRestore).toBe(0)
+  })
+
+  it('replaces an identity without backup with the identity of the computer', async () => {
+    const { page, core } = await openSync({ identity: 'notBackedUp' })
+    await tap(page, 'restore-from-words')
+    await tap(page, 'replace-identity')
+
+    await restoreComputerWords(page, core)
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        expect(find(page, 'sync-screen').text()).toContain(COMPUTER_IDENTITY.accountFingerprint)
+      },
+      { timeout: 5000 },
+    )
+
+    expect(core.getKeptWords()).toBeUndefined()
+    expect(find(page, 'backup-reminder').exists()).toBe(false)
   })
 })
 
 describe('SyncPage connecting the vault of the phone', () => {
   it('lists the synced vaults of the account by name', async () => {
     const { page, plugin } = await openSync({
-      hasIdentity: true,
+      identity: 'notBackedUp',
       plugin: {
         ListRemoteVaults: { vaults: [createRemoteVault('Test'), createRemoteVault('Work')] },
       },
@@ -367,7 +449,7 @@ describe('SyncPage connecting the vault of the phone', () => {
 
   it('connects the vault of the phone to the synced vault when no note differs', async () => {
     const { page, plugin } = await openSync({
-      hasIdentity: true,
+      identity: 'notBackedUp',
       plugin: {
         ListRemoteVaults: { vaults: [createRemoteVault('Test')] },
         PreviewConnect: { differCount: 0 },
@@ -387,7 +469,7 @@ describe('SyncPage connecting the vault of the phone', () => {
 
   it('asks before it connects a vault with a note of another text', async () => {
     const { page, plugin } = await openSync({
-      hasIdentity: true,
+      identity: 'notBackedUp',
       plugin: {
         ListRemoteVaults: { vaults: [createRemoteVault('Test')] },
         PreviewConnect: { differCount: 1 },
@@ -413,7 +495,7 @@ describe('SyncPage connecting the vault of the phone', () => {
   })
 
   it('makes a new synced vault of the vault of the phone', async () => {
-    const { page, plugin } = await openSync({ hasIdentity: true })
+    const { page, plugin } = await openSync({ identity: 'notBackedUp' })
     await sendStatus(plugin)
 
     await tap(page, 'new-synced-vault')
@@ -425,7 +507,7 @@ describe('SyncPage connecting the vault of the phone', () => {
 
   it('says why the synced vaults could not be listed and lists them again on "Try again"', async () => {
     const { page, plugin } = await openSync({
-      hasIdentity: true,
+      identity: 'notBackedUp',
       plugin: { ListRemoteVaults: new PluginRefusal('unavailable', 'the server is away', 503) },
     })
     await sendStatus(plugin)
@@ -444,7 +526,7 @@ describe('SyncPage connecting the vault of the phone', () => {
 
 describe('SyncPage with a connected vault', () => {
   it('shows the vault as synced and offers no other connection', async () => {
-    const { page, plugin } = await openSync({ hasIdentity: true })
+    const { page, plugin } = await openSync({ identity: 'notBackedUp' })
 
     await sendStatus(plugin, { state: 'connected', remoteId: 'remote-Test' })
 
@@ -454,7 +536,7 @@ describe('SyncPage with a connected vault', () => {
   })
 
   it('shows the vault as syncing while it syncs', async () => {
-    const { page, plugin } = await openSync({ hasIdentity: true })
+    const { page, plugin } = await openSync({ identity: 'notBackedUp' })
 
     await sendStatus(plugin, { state: 'connected', remoteId: 'remote-Test', syncing: true })
 

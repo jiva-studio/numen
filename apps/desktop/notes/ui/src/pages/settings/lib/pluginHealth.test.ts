@@ -47,7 +47,12 @@ describe('getManagedHealth and getMarkedSettings', () => {
   ]
 
   it('filters health items by plugin and resolves action labels', () => {
-    expect(getManagedHealth(items, 'p1', (cmd) => cmd === 'cmd.allowed')).toStrictEqual([
+    expect(
+      getManagedHealth(items, 'p1', {
+        canRunCommand: (cmd) => cmd === 'cmd.allowed',
+        isPluginEnabled: () => false,
+      }),
+    ).toStrictEqual([
       {
         key: 'titled',
         severity: 'error',
@@ -77,6 +82,31 @@ describe('getManagedHealth and getMarkedSettings', () => {
         actionLabel: '',
       },
     ])
+  })
+
+  it('offers to enable a plugin only while that plugin is off', () => {
+    const needs: readonly PluginHealthItem[] = [
+      {
+        pluginId: 'md.numen.sync',
+        key: 'subscription-needed',
+        severity: 'error',
+        text: 'Sync needs a subscription',
+        detail: '',
+        action: {
+          command: 'app:plugin.enable',
+          values: { plugin: 'md.numen.account' },
+          title: 'Enable Numen Account',
+        },
+      },
+    ]
+    const readLabel = (isAccountOn: boolean) =>
+      getManagedHealth(needs, 'md.numen.sync', {
+        canRunCommand: (cmd) => cmd === 'app:plugin.enable',
+        isPluginEnabled: (id) => id === 'md.numen.account' && isAccountOn,
+      })[0]?.actionLabel
+
+    expect(readLabel(false)).toBe('Enable Numen Account')
+    expect(readLabel(true)).toBe('')
   })
 
   it('returns only non-empty setting keys for the requested plugin', () => {

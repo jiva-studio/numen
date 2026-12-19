@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -14,7 +14,7 @@ const (
 )
 
 func countSubscriptionReads(p *pair) int {
-	return p.server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure)
+	return p.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure)
 }
 
 func TestRunSync_WarnsThatChangesAreSentUntilTheEndOfTheGraceAndStillSendsTheNote(t *testing.T) {
@@ -63,12 +63,12 @@ func TestRunSync_ReadsNoSubscriptionWhenNoVaultIsConnected(t *testing.T) {
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
 	c := synctest.NewFirstComputer(t, server, clock, string(source), synctest.NewWords(t))
-	before := server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure)
+	before := server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure)
 
 	startRun(t, c, c.NewWakes())
 	c.Clock.AwaitWait(t)
 
-	if got := server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; got != 0 {
+	if got := server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; got != 0 {
 		t.Errorf("the server ran %d subscription reads, want none", got)
 	}
 }

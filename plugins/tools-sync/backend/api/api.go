@@ -13,16 +13,6 @@ const (
 	MethodGetStatus                = "GetStatus"
 	MethodWatchStatus              = "WatchStatus"
 	MethodGetSubscription          = "GetSubscription"
-	MethodCreateCheckout           = "CreateCheckout"
-	MethodListPlans                = "ListPlans"
-	MethodChangePlan               = "ChangePlan"
-	MethodLinkSubscription         = "LinkSubscription"
-	MethodUnlinkSubscription       = "UnlinkSubscription"
-	MethodResumeSubscription       = "ResumeSubscription"
-	MethodCreatePortalSession      = "CreatePortalSession"
-	MethodGetAccountState          = "GetAccountState"
-	MethodDeleteCloudData          = "DeleteCloudData"
-	MethodExportAccountData        = "ExportAccountData"
 	MethodGetShare                 = "GetShare"
 	MethodListShares               = "ListShares"
 	MethodRemoveReader             = "RemoveReader"
@@ -181,113 +171,16 @@ const (
 	PhaseDeleted Phase = "deleted"
 )
 
-// Role is what the account is to the subscription.
-type Role string
-
-const (
-	// RoleOwner is the account that purchased the subscription.
-	RoleOwner Role = "owner"
-	// RoleMember is an account the subscription was linked to.
-	RoleMember Role = "member"
-)
-
-// Action is an operation on the subscription that the server allows the account.
-type Action string
-
-const (
-	// ActionChangePlan moves the subscription to another plan.
-	ActionChangePlan Action = "changePlan"
-	// ActionOpenBillingPortal opens the page where the subscription is managed.
-	ActionOpenBillingPortal Action = "openBillingPortal"
-	// ActionUnlink releases the subscription the account was given.
-	ActionUnlink Action = "unlink"
-	// ActionResume takes back the cancellation of a subscription that does not renew.
-	ActionResume Action = "resume"
-)
-
 // GetSubscriptionRequest asks for the subscription of the account.
 type GetSubscriptionRequest struct{}
 
-// GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none, and
-// IsSyncChosen is false when the person did not choose Numen Sync on it; in both cases the server is not asked and Phase
-// is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
-// none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
-// and Actions has none when it sent none, and the view offers only the listed actions. IsCanceled is true while the subscription
-// does not renew; it stays in its phase until PeriodEndAt.
+// GetSubscriptionResponse is the phase of the subscription of the account, which gates the changes Sync sends. HasIdentity is
+// false when this device has none, and IsSyncChosen is false when the person did not choose Numen Sync on it; in both
+// cases the server is not asked and Phase is empty.
 type GetSubscriptionResponse struct {
-	HasIdentity  bool     `json:"hasIdentity"`
-	IsSyncChosen bool     `json:"isSyncChosen"`
-	Phase        Phase    `json:"phase"`
-	PeriodEndAt  string   `json:"periodEndAt"`
-	WritesEndAt  string   `json:"writesEndAt"`
-	DeleteAt     string   `json:"deleteAt"`
-	Plan         string   `json:"plan"`
-	QuotaBytes   uint64   `json:"quotaBytes"`
-	UsedBytes    uint64   `json:"usedBytes"`
-	IsCanceled   bool     `json:"isCanceled,omitempty"`
-	Role         Role     `json:"role,omitempty"`
-	Actions      []Action `json:"actions,omitempty"`
-}
-
-// CreateCheckoutRequest asks for a payment page for the plan with this id. RequestID names the action of the person and is sent
-// again unchanged when the person retries it, so the server opens one checkout for it.
-type CreateCheckoutRequest struct {
-	Plan      string `json:"plan"`
-	RequestID string `json:"requestId"`
-}
-
-// CreateCheckoutResponse is the address of the payment page.
-type CreateCheckoutResponse struct {
-	CheckoutURL string `json:"checkoutUrl"`
-}
-
-// ListPlansRequest asks for the plans the sync server sells.
-type ListPlansRequest struct{}
-
-// Period is how often a plan bills.
-type Period string
-
-const (
-	// PeriodMonth is a plan that bills every month.
-	PeriodMonth Period = "month"
-	// PeriodYear is a plan that bills every year.
-	PeriodYear Period = "year"
-)
-
-// Plan is a plan of the sync server: its id, its name, how many bytes it holds, its price for one period in cents
-// of the currency and that period. The price is information; the payment page holds the one that is charged.
-type Plan struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	QuotaBytes   uint64 `json:"quotaBytes"`
-	PriceCents   uint64 `json:"priceCents"`
-	Currency     string `json:"currency"`
-	Period       Period `json:"period"`
-	IsChargedNow *bool  `json:"isChargedNow,omitempty"`
-}
-
-// ListPlansResponse holds the plans ascending by quota and then by period.
-type ListPlansResponse struct {
-	Plans []Plan `json:"plans"`
-}
-
-// ChangePlanRequest asks to move the active subscription to the plan with this id. RequestID names the action of the person and
-// is sent again unchanged when the person retries it, so the server changes the plan once for it.
-type ChangePlanRequest struct {
-	Plan      string `json:"plan"`
-	RequestID string `json:"requestId"`
-}
-
-// ChangePlanResponse is the subscription after the change.
-type ChangePlanResponse struct {
-	Subscription GetSubscriptionResponse `json:"subscription"`
-}
-
-// CreatePortalSessionRequest asks for the address of the page where the person manages the subscription.
-type CreatePortalSessionRequest struct{}
-
-type CreatePortalSessionResponse struct {
-	PortalURL string `json:"portalUrl"`
+	HasIdentity  bool  `json:"hasIdentity"`
+	IsSyncChosen bool  `json:"isSyncChosen"`
+	Phase        Phase `json:"phase"`
 }
 
 // FetchFileRequest asks to download the absent file at Path of a vault.
@@ -407,73 +300,17 @@ type DeleteCloudVaultRequest struct {
 
 type DeleteCloudVaultResponse struct{}
 
-// GetAccountStateRequest asks whether this device deleted the cloud data of the account.
-type GetAccountStateRequest struct{}
+// MethodGetOrCreateIdentity has the host create the identity of this device where there is none and reports whether
+// its backup is made.
+const MethodGetOrCreateIdentity = "GetOrCreateIdentity"
 
-// GetAccountStateResponse is the state of the deletion of the account. HasIdentity is false on a device with no identity.
-// Account is the account fingerprint, the name of the account that the person types to confirm a deletion. IsDeleted is
-// true once this device deleted the cloud data, until a sign-in succeeds again.
-type GetAccountStateResponse struct {
-	HasIdentity bool   `json:"hasIdentity"`
-	Account     string `json:"account"`
-	IsDeleted   bool   `json:"isDeleted"`
+// GetOrCreateIdentityRequest asks for the identity of this device, created where there is none unless IsReadOnly is
+// set.
+type GetOrCreateIdentityRequest struct {
+	IsReadOnly bool `json:"isReadOnly"`
 }
 
-// DeleteCloudDataRequest asks the server to delete the account. Nothing restores it.
-type DeleteCloudDataRequest struct{}
-
-type DeleteCloudDataResponse struct{}
-
-// ExportAccountDataRequest asks for what the server holds of the account.
-type ExportAccountDataRequest struct{}
-
-// ExportAccountDataResponse is the JSON document of what the server holds of the account, as text.
-type ExportAccountDataResponse struct {
-	Document string `json:"document"`
-}
-
-// LinkRefusal says why the server did not link a license key. The empty value means the key is linked.
-type LinkRefusal string
-
-const (
-	LinkRefusalNoSuchKey          LinkRefusal = "noSuchKey"
-	LinkRefusalKeyUsed            LinkRefusal = "keyUsed"
-	LinkRefusalAlreadySubscribed  LinkRefusal = "alreadySubscribed"
-	LinkRefusalPaymentReversed    LinkRefusal = "paymentReversed"
-	LinkRefusalTooManyAttempts    LinkRefusal = "tooManyAttempts"
-	LinkRefusalBillingUnavailable LinkRefusal = "billingUnavailable"
-)
-
-// LinkSubscriptionRequest asks to link the license key, as the person typed it, to the account.
-type LinkSubscriptionRequest struct {
-	LicenseKey string `json:"licenseKey"`
-}
-
-// LinkSubscriptionResponse is the subscription after the link, or the refusal and, for too many attempts, the seconds to wait.
-type LinkSubscriptionResponse struct {
-	Subscription      GetSubscriptionResponse `json:"subscription"`
-	Refusal           LinkRefusal             `json:"refusal,omitempty"`
-	RetryAfterSeconds int                     `json:"retryAfterSeconds,omitempty"`
-}
-
-// UnlinkSubscriptionRequest asks to release the subscription the account was given. RequestID names the action of the person and
-// is sent again unchanged when the person retries it, so the server releases the subscription once for it.
-type UnlinkSubscriptionRequest struct {
-	RequestID string `json:"requestId"`
-}
-
-// UnlinkSubscriptionResponse is the subscription of the account after the release.
-type UnlinkSubscriptionResponse struct {
-	Subscription GetSubscriptionResponse `json:"subscription"`
-}
-
-// ResumeSubscriptionRequest asks to take back the cancellation of the subscription. RequestID names the action of the
-// person and is sent again unchanged when the person retries it.
-type ResumeSubscriptionRequest struct {
-	RequestID string `json:"requestId"`
-}
-
-// ResumeSubscriptionResponse is the subscription of the account after the resumption.
-type ResumeSubscriptionResponse struct {
-	Subscription GetSubscriptionResponse `json:"subscription"`
+// GetOrCreateIdentityResponse holds whether the backup of the identity is made.
+type GetOrCreateIdentityResponse struct {
+	IsBackedUp bool `json:"isBackedUp"`
 }

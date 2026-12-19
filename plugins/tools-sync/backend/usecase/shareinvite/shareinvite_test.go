@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -187,7 +187,7 @@ type retryCloseRelay struct {
 func (r *retryCloseRelay) CloseChannel(ctx context.Context, id []byte) error {
 	if r.calls.Add(1) == 1 {
 		r.cancel()
-		return syncprotocol.ErrUnreachable
+		return accountprotocol.ErrUnreachable
 	}
 	err := r.Relay.CloseChannel(ctx, id)
 	r.isClosed.Store(err == nil)

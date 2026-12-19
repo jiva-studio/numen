@@ -22,7 +22,9 @@ const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {
     'Download files from addresses it names into the shared folder of downloaded models.',
   [PERMISSION.identity]: 'Use the identity of this device to sign in to Numen services.',
   [PERMISSION.identityLink]:
-    'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
+    'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the account server.',
+  [PERMISSION.identityRevoke]:
+    'Delay the removal of a device until it records the last changes of the device to its own data.',
   [PERMISSION.audioRead]: 'Hear what you dictate while your dictation goes to it.',
 }
 

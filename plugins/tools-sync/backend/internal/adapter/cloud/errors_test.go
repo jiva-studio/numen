@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -26,24 +27,24 @@ func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
 		wire   error
 		domain error
 	}{
-		{syncprotocol.ErrUnreachable, session.ErrUnreachable},
-		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
-		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
-		{syncprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
-		{syncprotocol.ErrRateLimited, session.ErrRateLimited},
-		{syncprotocol.ErrRevokeBoundaryStale, session.ErrRevokeBoundaryStale},
+		{accountprotocol.ErrUnreachable, session.ErrUnreachable},
+		{accountprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
+		{accountprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
+		{accountprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
+		{accountprotocol.ErrRateLimited, session.ErrRateLimited},
+		{accountprotocol.ErrRevokeBoundaryStale, session.ErrRevokeBoundaryStale},
 		{syncprotocol.ErrNoVault, vaultlink.ErrNoVault},
-		{syncprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
+		{accountprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
 		{syncprotocol.ErrInvalidRevision, transfer.ErrInvalidRevision},
 		{syncclient.ErrTransferStalled, transfer.ErrTransferStalled},
-		{syncprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
-		{syncprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},
-		{syncprotocol.ErrKeyUsed, subscription.ErrKeyUsed},
-		{syncprotocol.ErrPaymentReversed, subscription.ErrPaymentReversed},
-		{syncprotocol.ErrBillingUnavailable, subscription.ErrBillingUnavailable},
-		{syncprotocol.ErrNoActiveSubscription, subscription.ErrNoActiveSubscription},
-		{syncprotocol.ErrSamePlan, subscription.ErrSamePlan},
-		{syncprotocol.ErrUnknownPlan, subscription.ErrUnknownPlan},
+		{accountprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
+		{accountprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},
+		{accountprotocol.ErrKeyUsed, subscription.ErrKeyUsed},
+		{accountprotocol.ErrPaymentReversed, subscription.ErrPaymentReversed},
+		{accountprotocol.ErrBillingUnavailable, subscription.ErrBillingUnavailable},
+		{accountprotocol.ErrNoActiveSubscription, subscription.ErrNoActiveSubscription},
+		{accountprotocol.ErrSamePlan, subscription.ErrSamePlan},
+		{accountprotocol.ErrUnknownPlan, subscription.ErrUnknownPlan},
 	}
 	for _, tc := range sentinelCases {
 		wrapped := fmt.Errorf("rpc: %w", tc.wire)
@@ -64,7 +65,7 @@ func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
 		t.Errorf("classifyError(QuotaExceeded) = (%+v, %v), want Used=100 Limit=200", q, ok)
 	}
 
-	restrictedWire := syncprotocol.AccountRestrictedError{ReasonCode: "abuse_review"}
+	restrictedWire := accountprotocol.AccountRestrictedError{ReasonCode: "abuse_review"}
 	if r, ok := errors.AsType[transfer.AccountRestrictedError](classifyError(restrictedWire)); !ok || r.ReasonCode != "abuse_review" {
 		t.Errorf("classifyError(AccountRestricted) = (%+v, %v), want ReasonCode=abuse_review", r, ok)
 	}
@@ -77,15 +78,15 @@ func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
 		t.Errorf("classifyError(BlobNotReady) = (%+v, %v), want Index=3", b, ok)
 	}
 
-	limitedWire := fmt.Errorf("rpc: %w", syncprotocol.RateLimitedError{RetryAfter: 30 * time.Second})
+	limitedWire := fmt.Errorf("rpc: %w", accountprotocol.RateLimitedError{RetryAfter: 30 * time.Second})
 	if l, ok := errors.AsType[session.RateLimitedError](classifyError(limitedWire)); !ok || l.RetryAfter != 30*time.Second || !errors.Is(l, session.ErrRateLimited) || !errors.Is(l, limitedWire) {
 		t.Errorf("classifyError(RateLimited) = (%+v, %v), want RetryAfter=30s that reads as ErrRateLimited", l, ok)
 	}
 
-	staleWire := syncprotocol.ChainStaleError{Head: []byte{1, 2, 3}}
+	staleWire := accountprotocol.ChainStaleError{Head: []byte{1, 2, 3}}
 	if s, ok := errors.AsType[session.ChainStaleError](classifyError(staleWire)); !ok || !bytes.Equal(s.Head, []byte{1, 2, 3}) {
 		t.Errorf("classifyError(ChainStale) = (%+v, %v), want Head=010203", s, ok)
-	} else if cause, ok := errors.AsType[syncprotocol.ChainStaleError](s.Cause); !ok || !bytes.Equal(cause.Head, staleWire.Head) {
+	} else if cause, ok := errors.AsType[accountprotocol.ChainStaleError](s.Cause); !ok || !bytes.Equal(cause.Head, staleWire.Head) {
 		t.Errorf("ChainStaleError.Cause = %v, want ChainStaleError with Head=010203", s.Cause)
 	}
 

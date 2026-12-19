@@ -193,7 +193,10 @@ func (s *stubSnapshot) ApplyShare(hint ports.ShareHint) {
 
 type stubChain struct{ wakes int }
 
-func (c *stubChain) WakeChain() { c.wakes++ }
+func (c *stubChain) PutChainStale(context.Context, uint32) error {
+	c.wakes++
+	return nil
+}
 
 func (w *stubWaker) WakeAll() {
 	w.mu.Lock()

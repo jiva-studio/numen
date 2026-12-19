@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
@@ -104,7 +104,7 @@ func TestCall_WaitsOutTheLongestWaitAndFailsALongerOneAtOnce(t *testing.T) {
 func TestCall_DoesNotWaitForAFailureThatNamesNoWait(t *testing.T) {
 	t.Parallel()
 	clock := &unitClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}
-	server := &countedCalls{errors: []error{syncprotocol.ErrUnreachable, nil}}
+	server := &countedCalls{errors: []error{accountprotocol.ErrUnreachable, nil}}
 
 	_, err := call(t.Context(), newCallCredentials(clock, nil), server.send)
 
@@ -147,7 +147,7 @@ func TestCall_ReturnsTheErrorAndTheContextErrorWhenTheContextEnds(t *testing.T) 
 func TestCallSigned_ReturnsTheFailedSignInWithoutSendingAgain(t *testing.T) {
 	t.Parallel()
 	signIn := errors.New("the device cannot sign in")
-	server := &countedCalls{errors: []error{syncprotocol.ErrUnauthenticated, nil}}
+	server := &countedCalls{errors: []error{accountprotocol.ErrUnauthenticated, nil}}
 	creds := newCallCredentials(nil, func(context.Context, string) error { return signIn })
 
 	answer, err := callSigned(t.Context(), creds, server.send)
@@ -163,7 +163,7 @@ func TestCallSigned_ReturnsTheFailedSignInWithoutSendingAgain(t *testing.T) {
 func TestCallSigned_SendsAgainOnceAfterItSignsInAgain(t *testing.T) {
 	t.Parallel()
 	refreshed := []string{}
-	server := &countedCalls{errors: []error{syncprotocol.ErrUnauthenticated, nil}}
+	server := &countedCalls{errors: []error{accountprotocol.ErrUnauthenticated, nil}}
 	creds := newCallCredentials(nil, func(_ context.Context, failed string) error {
 		refreshed = append(refreshed, failed)
 		return nil

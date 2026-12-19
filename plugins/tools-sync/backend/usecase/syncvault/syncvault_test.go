@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
@@ -233,7 +233,7 @@ func TestSyncVault_ANoteMadeWhileTheServerIsAwayArrivesLater(t *testing.T) {
 	err := p.a.Sync(t.Context(), source)
 	p.server.SetDown(false)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("pass with the server away = %v, want ErrUnreachable", err)
 	}
 	sync(t, p.a, source)
@@ -250,7 +250,7 @@ func TestSyncVault_ConvergesAfterTheResponseOfACommitIsLost(t *testing.T) {
 	sync(t, p.a, source)
 	sync(t, p.b, target)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("pass with the response lost = %v, want ErrUnreachable", err)
 	}
 	head := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))

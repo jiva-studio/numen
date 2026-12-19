@@ -3,15 +3,17 @@
  * note and file clients, and the chats with an agent that answers from a few rules.
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
+import { acp } from '@numen/plugin-sdk/contracts'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVaultFile } from '@/entities/file'
 import { createFileTextApi } from '@/features/file-text'
-import { createFileTextClients } from '@/shared/api/clients'
+import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import type { Agent } from '@/features/agent-chat'
+import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { CHATS, COMPUTE_LIMIT, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
@@ -542,5 +544,213 @@ describe('the home screen', () => {
     await flushPromises()
     expect(home.emitted('vault-opened')).toEqual([[{ id: 'work', name: 'Work' }]])
     expect(home.get('.home-screen').attributes('inert')).toBeUndefined()
+  })
+})
+
+describe('the reminder to back up the identity', () => {
+  const NOT_BACKED_UP = { accountFingerprint: 'account', deviceFingerprint: 'phone', isBackedUp: false }
+  const REMINDER = 'section[aria-label="Back up your identity"]'
+
+  async function mountWithoutBackup() {
+    const phone = createStoryPhone()
+    return mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) } },
+      phone,
+    )
+  }
+
+  it('shows the reminder while the identity of the phone has no backup', async () => {
+    const home = await mountWithoutBackup()
+
+    expect(home.get(REMINDER).text()).toContain(
+      'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
+    )
+  })
+
+  it('shows no reminder for an identity with a backup', async () => {
+    const home = await mountHome()
+
+    expect(home.find(REMINDER).exists()).toBe(false)
+  })
+
+  it('opens Numen Sync, where the backup is made, from the reminder', async () => {
+    const home = await mountWithoutBackup()
+
+    const backUp = home.get(REMINDER).findAll('button').find((one) => one.text() === 'Back up')
+    await backUp?.trigger('click')
+    await flushPromises()
+
+    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
+  })
+
+  it('shows the reminder once a dictation that made the identity is finished', async () => {
+    const phone = createStoryPhone()
+    const found: { value?: typeof NOT_BACKED_UP } = {}
+    const home = await mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
+      phone,
+    )
+    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: true } } })
+    found.value = NOT_BACKED_UP
+
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
+    await flushPromises()
+
+    expect(home.find(REMINDER).exists()).toBe(true)
+  })
+
+  it('shows the reminder once a dictation that made the identity failed before it was finished', async () => {
+    const phone = createStoryPhone()
+    const found: { value?: typeof NOT_BACKED_UP } = {}
+    const home = await mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
+      phone,
+    )
+    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
+    found.value = NOT_BACKED_UP
+
+    await home.setProps({
+      device: { ...device, dictation: { error: 'Could not start dictation.', isFinishing: false } },
+    })
+    await flushPromises()
+
+    expect(home.find(REMINDER).exists()).toBe(true)
+  })
+
+  it('puts the reminder away on Close and keeps the closing on the phone', async () => {
+    const home = await mountWithoutBackup()
+
+    await tap(home, `${REMINDER} button[aria-label="Close"]`)
+
+    expect(home.find(REMINDER).exists()).toBe(false)
+    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({ count: 1 })
+  })
+})
+
+function createAgentOfTheCore(
+  changes: readonly acp.ToolCall[],
+  undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },
+) {
+  const tasks: acp.TaskRequest[] = []
+  const undos: Array<{ vaultId: string; run: string }> = []
+  const frame = (update: MessageInitShape<typeof acp.TaskFrameSchema>['update']) => ({
+    frame: {
+      case: 'data' as const,
+      value: toBinary(acp.TaskFrameSchema, create(acp.TaskFrameSchema, { update })),
+    },
+  })
+  const transport = createCoreTransport({
+    connectionCalls: {
+      call: async function* (request) {
+        tasks.push(fromBinary(acp.TaskRequestSchema, request.payload))
+        for (const change of changes) {
+          yield frame({ case: 'toolCall', value: change })
+          yield frame({
+            case: 'toolCallUpdate',
+            value: { toolCallId: change.toolCallId, status: acp.ToolCallStatus.COMPLETED },
+          })
+        }
+        yield frame({ case: 'agentMessageChunk', value: { text: 'Added the seeds' } })
+        yield {
+          frame: {
+            case: 'done' as const,
+            value: toBinary(
+              acp.TaskDoneSchema,
+              create(acp.TaskDoneSchema, { stopReason: acp.StopReason.END_TURN }),
+            ),
+          },
+        }
+      },
+      listRows: () => ({
+        rows: [
+          {
+            connectionId: 'numen-agent',
+            connectionName: 'Numen agent',
+            options: {},
+            fields: [{ key: 'model', title: 'Model', optionsFrom: 'llm.models' }],
+          },
+        ],
+      }),
+      listRowOptions: () => ({ options: [{ value: 'example/heron', title: 'Heron' }] }),
+    },
+    history: {
+      undoRun: (request) => {
+        undos.push({ vaultId: request.vaultId, run: request.run })
+        return undoRun(request)
+      },
+    },
+  })
+  return {
+    tasks,
+    undos,
+    agent: createAgentApi(createAgentClients(transport), () => Promise.resolve(undefined)),
+  }
+}
+
+const writeOf = (toolCallId: string, path: string) =>
+  create(acp.ToolCallSchema, {
+    toolCallId,
+    title: 'note_write',
+    kind: acp.ToolKind.EDIT,
+    content: [path],
+    locations: [{ path }],
+  })
+
+async function sendFromTheViews(home: Home): Promise<void> {
+  await home.get('.message-field__agent').trigger('click')
+  await home.get('.message-field__agent').trigger('click')
+  await flushPromises()
+}
+
+const findUndo = (home: Home) =>
+  home.findAll('[role="status"] button').find((button) => button.text() === 'Undo')
+
+describe('the undo of an agent run on the home screen', () => {
+  it('offers Undo on the card of a run that wrote notes, undoes that run, and says which notes it undid and kept', async () => {
+    const core = createAgentOfTheCore(
+      [writeOf('one', 'Plans/Seeds 2027.md'), writeOf('two', 'Beds/Compost.md')],
+      () => ({ undone: ['Plans/Seeds 2027.md'], kept: ['Beds/Compost.md'] }),
+    )
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+
+    const undo = findUndo(home)
+    expect(undo).toBeDefined()
+    await undo?.trigger('click')
+    await flushPromises()
+
+    expect(core.undos).toEqual([{ vaultId: 'garden', run: core.tasks[0]?.toolContext['app/run'] }])
+    expect(core.undos[0]?.run).toBeTruthy()
+    expect(home.get('[role="status"]').text()).toContain(
+      'Undone: Seeds 2027. Changed since, kept: Compost',
+    )
+    expect(findUndo(home)).toBeUndefined()
+  })
+
+  it('says only what it undid when no note changed since the run', async () => {
+    const core = createAgentOfTheCore([writeOf('one', 'Plans/Seeds 2027.md')], () => ({
+      undone: ['Plans/Seeds 2027.md'],
+    }))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+
+    await findUndo(home)?.trigger('click')
+    await flushPromises()
+
+    const card = home.get('[role="status"]').text()
+    expect(card).toContain('Undone: Seeds 2027')
+    expect(card).not.toContain('Changed since, kept')
+  })
+
+  it('offers no Undo on the card of a run that wrote nothing', async () => {
+    const core = createAgentOfTheCore([], () => ({}))
+    const home = await mountHome({ message: 'When do peas go out?', agent: core.agent })
+    await sendFromTheViews(home)
+
+    expect(home.get('[role="status"]').text()).toContain('Added the seeds')
+    expect(findUndo(home)).toBeUndefined()
+    expect(core.undos).toEqual([])
   })
 })

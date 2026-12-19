@@ -36,10 +36,12 @@ type Addresses struct {
 	SignInServer string
 }
 
-// Identity is what the sign-in needs of the public identity of this device.
+// Identity is what the sign-in needs of the public identity of this device: the account it belongs to, the key of the
+// device and the chain.
 type Identity struct {
-	DeviceSignKey []byte
-	Chain         []byte
+	AccountFingerprint string
+	DeviceSignKey      []byte
+	Chain              []byte
 }
 
 // Challenge is what the sign-in server asks this device to sign: its id, the bytes to sign and its expiry on the

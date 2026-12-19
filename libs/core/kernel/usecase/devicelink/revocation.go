@@ -12,7 +12,8 @@ import (
 const maxRevokeAttempts = 3
 
 // revocation makes the chain that revokes a device and goes on with it when the server answers. A revoke rebuilt on a newer chain
-// carries no boundaries: the plugin sends fresh ones before the next publish.
+// carries no boundaries and no answers: the plugins that keep logs answer again before the next publish. A revoke that ends without
+// the server taking it keeps its reason for the list of devices.
 type revocation struct {
 	record IdentityRecord
 	clock  Clock
@@ -34,7 +35,7 @@ func (r revocation) revokeWith(
 	return chain, err
 }
 
-func (r revocation) answerLocked(ctx context.Context, store *linkStore, accepted bool, latest []byte) error {
+func (r revocation) answerLocked(ctx context.Context, store *revokeStore, accepted bool, latest []byte) error {
 	pending := store.revoke
 	state, err := r.record.ReadState(ctx)
 	if err != nil {
@@ -52,17 +53,17 @@ func (r revocation) answerLocked(ctx context.Context, store *linkStore, accepted
 	isRaced := head.IsSignedSince(state.Chain, pending.device)
 	next, err := r.record.AdoptChain(ctx, state, head)
 	if err != nil {
-		store.revoke = nil
+		store.failRevokeLocked(err.Error())
 		return err
 	}
 	if isRaced || pending.attempts >= maxRevokeAttempts {
-		store.revoke = nil
+		store.failRevokeLocked(identitydomain.ErrRevokeRaced.Error())
 		return identitydomain.ErrRevokeRaced
 	}
 	return r.rebuildLocked(store, next, pending)
 }
 
-func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pending *pendingRevoke) error {
+func (r revocation) rebuildLocked(store *revokeStore, state identitylib.State, pending *pendingRevoke) error {
 	keys, err := state.OpenAccountKeys()
 	if err != nil {
 		return err
@@ -72,9 +73,10 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 		store.revoke = nil
 		return nil
 	}
-	pending.chain = chain
+	pending.chain, pending.answers = chain, nil
+	pending.endHold()
 	pending.attempts++
-	store.bumpLocked()
+	store.notifyLocked()
 	return nil
 }
 

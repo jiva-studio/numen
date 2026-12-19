@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
 
@@ -69,7 +69,7 @@ func findSeal(t *testing.T, seals []*domainshare.MemberSeal, root []byte) []byte
 func (l *ownerLog) canOpen(t *testing.T, keys identity.AccountKeys, root []byte, epoch uint32, sealed []byte) bool {
 	t.Helper()
 	open := func(_ context.Context, boxContext, box []byte) ([]byte, error) {
-		return keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, box)
+		return keys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, box)
 	}
 	_, err := domainshare.OpenSeal(t.Context(), open, l.shareID, root, epoch, sealed)
 	return err == nil

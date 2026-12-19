@@ -1,6 +1,7 @@
 /**
  * The agent the core runs: a message goes to the operation acp.task of the shell through the connection calls of the
- * core, and the models it answers with are the options of the row of the agent.
+ * core, and the models it answers with are the options of the row of the agent. A run that changed notes is undone
+ * through the history of the core.
  */
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import {
@@ -10,8 +11,8 @@ import {
 } from '@numen/core-client'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
-import type { MobileClients } from '@/shared/api/clients'
+import { formatError, formatErrorCode } from '@/shared/api/errors'
+import type { AgentClients } from '@/shared/api/clients'
 import type { Agent, AgentModel, LiveTurn, Reply } from '../lib/chat'
 import { WORDS } from '../words'
 import { createTaskMeasurements } from './taskMeasurements'
@@ -22,6 +23,9 @@ const SHELL = 'app'
 /** The row field whose values are the models of the agent. */
 const MODELS = 'llm.models'
 const SCREEN_CONTEXT = 'app/screen'
+
+/** The key of the tool context that names the run of one question, which the core records the writes under. */
+const RUN_CONTEXT = 'app/run'
 
 /** The kinds of a tool call that change the vault: the thing the agent did. */
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
@@ -127,36 +131,44 @@ async function runTask(
       const { text, done } = state
       show({ step: '', text, isRunning: false })
       if (!next.value.ok) return asFailure(next.value.error)
-      return asValue(done ? { text, action: done.line, path: done.path } : { text })
+      const run = request.toolContext[RUN_CONTEXT] ?? ''
+      return asValue(done ? { text, action: done.line, path: done.path, run } : { text })
     }
   } finally {
     measurements.publish()
   }
 }
 
-/** The agent over the connection calls of the core. */
-export function createAgentApi(
-  rpc: MobileClients['connectionCalls'],
-  readLimitLine: ReadLimitLine,
-): Agent {
-  const client = createConnectionCallClient(rpc)
+/** The agent over the connection calls of the core, and the undo of its runs over the history of the core. */
+export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLine): Agent {
+  const client = createConnectionCallClient(clients.connectionCalls)
   return {
+    undo: async (vaultId, run) => {
+      try {
+        const response = await clients.history.undoRun({ vaultId, run })
+        if (response.error) return asFailure(formatErrorCode(response.error))
+        return asValue({ undone: response.undone, kept: response.kept })
+      } catch (error) {
+        return asFailure(formatError(error))
+      }
+    },
     ask: async (question, show) => {
       if (question.model === null) return asFailure(WORDS.noModels)
       const request = create(acp.TaskRequestSchema, {
         prompt: question.text,
         conversation: question.chatId,
         vaultId: question.vaultId,
-        ...(question.screen
-          ? {
-              toolContext: {
+        toolContext: {
+          [RUN_CONTEXT]: crypto.randomUUID(),
+          ...(question.screen
+            ? {
                 [SCREEN_CONTEXT]: JSON.stringify({
                   kind: question.screen.kind,
                   notePath: question.screen.notePath,
                 }),
-              },
-            }
-          : {}),
+              }
+            : {}),
+        },
       })
       try {
         const reply = await runTask(client, request, question.model, show)

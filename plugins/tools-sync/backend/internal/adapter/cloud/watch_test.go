@@ -91,11 +91,11 @@ func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
 	return synctest.NewCloudFor(cloud.Config{
-		Address: served.URL,
-		HTTP:    &http.Client{},
-		Stream:  &http.Client{},
-		Token:   func() string { return "tok" },
-		Now:     synctest.NewClock(synctest.GetStart()).Now,
+		Address: served.URL, SignInAddress: served.URL,
+		HTTP:   &http.Client{},
+		Stream: &http.Client{},
+		Token:  func() string { return "tok" },
+		Now:    synctest.NewClock(synctest.GetStart()).Now,
 	})
 }
 

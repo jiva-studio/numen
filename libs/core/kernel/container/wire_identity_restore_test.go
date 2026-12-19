@@ -33,11 +33,11 @@ func TestTheAccountOfThePluginsSeesTheRestoreTheWindowStarted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pending, err := account.GetPendingRestore(t.Context())
+	pending, err := identity.NewAccountSetup(account).GetPendingRestore(t.Context())
 	if err != nil || !pending.IsPending || len(pending.RootSignKey) != 32 || len(pending.DeviceSignKey) != 32 {
 		t.Fatalf("pending = %+v, error = %v, want the restore the window started", pending, err)
 	}
-	signature, err := account.SignAsRecovery(t.Context(), syncPluginID, []byte("chain read"))
+	signature, err := identity.NewAccountSetup(account).SignAsRecovery(t.Context(), syncPluginID, []byte("chain read"))
 	if err != nil || !identitylib.VerifyForRecovery(pending.RootSignKey, syncPluginID, []byte("chain read"), [64]byte(signature)) {
 		t.Errorf("signature = %x, error = %v, want a signature of the recovery key of the words", signature, err)
 	}
@@ -59,7 +59,7 @@ func TestACompleteRestoreOfThePluginsMakesTheIdentityOfTheWindowAndTheKeysOfTheP
 		t.Fatal(err)
 	}
 
-	if err := account.CompleteRestore(t.Context(), syncPluginID, nil); err != nil {
+	if err := identity.NewAccountSetup(account).CompleteRestore(t.Context(), syncPluginID, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -76,7 +76,7 @@ func TestACompleteRestoreOfThePluginsMakesTheIdentityOfTheWindowAndTheKeysOfTheP
 	if _, err := account.OpenData(t.Context(), "md.numen.tools.link", []byte("context"), sealed); !errors.Is(err, identitydomain.ErrCannotOpen) {
 		t.Errorf("another plugin: error = %v, want ErrCannotOpen", err)
 	}
-	if _, err := account.SignAsRecovery(t.Context(), syncPluginID, []byte("m")); !errors.Is(err, identitydomain.ErrNoPendingRestore) {
+	if _, err := identity.NewAccountSetup(account).SignAsRecovery(t.Context(), syncPluginID, []byte("m")); !errors.Is(err, identitydomain.ErrNoPendingRestore) {
 		t.Errorf("SignAsRecovery() after completion: error = %v, want ErrNoPendingRestore", err)
 	}
 }
@@ -89,7 +89,7 @@ func TestTheAccountOfThePluginsRefusesTheRestoreCallsWhereTheInstallationHasNoKe
 	if _, err := account.SealData(t.Context(), syncPluginID, nil, []byte("m")); err == nil {
 		t.Error("SealData() ran with no key store")
 	}
-	if err := account.CompleteRestore(t.Context(), syncPluginID, nil); err == nil {
+	if err := identity.NewAccountSetup(account).CompleteRestore(t.Context(), syncPluginID, nil); err == nil {
 		t.Error("CompleteRestore() ran with no key store")
 	}
 }

@@ -3,14 +3,18 @@
  * name.
  */
 import type { PluginHealth } from '@numen/plugin-manager'
-import type { PluginHealthItem } from '@/entities/plugin'
+import {
+  isHealthActionOffered,
+  type HealthActionGate,
+  type PluginHealthItem,
+} from '@/entities/plugin'
 import { WORDS as words } from '../words'
 
-/** The items of one plugin as the manager draws them; a fix the window cannot run has no button. */
+/** The items of one plugin as the manager draws them; a fix the window does not offer has no button. */
 export function getManagedHealth(
   items: readonly PluginHealthItem[],
   pluginId: string,
-  canRunCommand: (command: string) => boolean,
+  gate: HealthActionGate,
 ): readonly PluginHealth[] {
   return items
     .filter((item) => item.pluginId === pluginId)
@@ -19,20 +23,19 @@ export function getManagedHealth(
       severity: item.severity,
       text: item.text,
       detail: item.detail,
-      actionLabel:
-        item.action && canRunCommand(item.action.command)
-          ? item.action.title || words.healthAction
-          : '',
+      actionLabel: isHealthActionOffered(item.action, gate)
+        ? item.action.title || words.healthAction
+        : '',
     }))
 }
 
 /** The items of every plugin as the manager draws them, by the id of the plugin. */
 export function groupManagedHealth(
   items: readonly PluginHealthItem[],
-  canRunCommand: (command: string) => boolean,
+  gate: HealthActionGate,
 ): Readonly<Record<string, readonly PluginHealth[]>> {
   const ids = [...new Set(items.map((item) => item.pluginId))]
-  return Object.fromEntries(ids.map((id) => [id, getManagedHealth(items, id, canRunCommand)]))
+  return Object.fromEntries(ids.map((id) => [id, getManagedHealth(items, id, gate)]))
 }
 
 /** The keys of the settings the fixes of the items of the plugin name. */

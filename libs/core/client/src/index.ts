@@ -25,6 +25,7 @@ export {
   createIdentityRpc,
   createKeyFileRpc,
   createVectorRecipeRpc,
+  createHistoryRpc,
   NAME_SOURCE,
   type NameSourceCode,
   NOTE_MARKER,
@@ -132,6 +133,7 @@ export {
   type AccountClient,
   type LinkClient,
   type DevicesClient,
+  type BackupClient,
   type IdentityClient,
   createIdentityClient,
 } from './identity'

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * The dialog that sets up a new identity in two steps: the twelve recovery words, shown once, and
- * the check of three of them. Nothing is kept unless the check passes.
+ * The dialog that sets up a new identity in two steps: the twelve recovery words and
+ * the check of three of them. For a new identity nothing is kept unless the check passes; for the backup
+ * of the words this device keeps, the passed check makes the backup and the dialog links the manual.
  */
 import { computed } from 'vue'
+import { ExternalLink } from '@lucide/vue'
 import { WORDS as words } from '../words'
 import ConfirmWords from './ConfirmWords.vue'
 import IdentityDialog from './IdentityDialog.vue'
@@ -44,6 +46,10 @@ function onSubmit(): void {
     <template v-if="isWords">
       <RecoveryWords :recovery-words="recoveryWords" />
       <p class="caution caution--card">{{ words.identityNobodyRecovers }}</p>
+      <a v-if="isBackup" class="identity-setup__about" :href="words.backupDocsUrl">
+        {{ words.backupAbout }}
+        <ExternalLink :size="12" aria-hidden="true" />
+      </a>
     </template>
 
     <template v-else>
@@ -81,6 +87,14 @@ function onSubmit(): void {
   display: flex;
   flex-direction: column;
   gap: var(--numen-inset);
+}
+
+.identity-setup__about {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--numen-text-2);
+  color: var(--numen-hushed);
 }
 
 .identity-setup__problem {

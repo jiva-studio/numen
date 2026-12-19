@@ -14,12 +14,26 @@ import (
 
 // fakeChainStore is the chain file of one device kept in memory.
 type fakeChainStore struct {
-	mu     sync.Mutex
-	chain  []byte
-	writes int
+	mu         sync.Mutex
+	chain      []byte
+	writes     int
+	beforeRead func()
+}
+
+func (s *fakeChainStore) runBeforeNextRead(hook func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.beforeRead = hook
 }
 
 func (s *fakeChainStore) Read(context.Context) ([]byte, error) {
+	s.mu.Lock()
+	hook := s.beforeRead
+	s.beforeRead = nil
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.chain == nil {

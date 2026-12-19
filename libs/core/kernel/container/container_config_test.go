@@ -255,7 +255,7 @@ func TestTheVaultWaitsOnTheClockTheInstallationNamed(t *testing.T) {
 	named := testsupport.NewClock()
 	resources := NewResources()
 	resources.now = named
-	quiet := vaultwiring.OpenAccess(vaultwiring.Locations{}, GetClock(resources), resources.vault.locks, resources.vault.watches, nil).Clock.StartTimer(indexing.QuietPeriod)
+	quiet := vaultwiring.OpenAccess(vaultwiring.Locations{}, GetClock(resources), resources.vault.locks, resources.vault.watches, nil, nil).Clock.StartTimer(indexing.QuietPeriod)
 	named.Advance(indexing.QuietPeriod)
 	select {
 	case <-quiet:

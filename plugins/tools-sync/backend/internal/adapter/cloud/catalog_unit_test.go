@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -253,7 +254,7 @@ func TestCatalogFormat_Methods(t *testing.T) {
 		t.Errorf("GetEntryMessage mismatch")
 	}
 
-	sig := device.SignForPlugin(syncprotocol.SignInPluginID, msg)
+	sig := device.SignForPlugin(accountprotocol.SignInPluginID, msg)
 	entry.Signature = sig[:]
 	if !format.VerifySignature(device.Public().Sign, entry.Signature, msg) {
 		t.Error("VerifySignature(valid) = false, want true")

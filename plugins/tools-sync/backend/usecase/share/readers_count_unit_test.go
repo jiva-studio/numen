@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -116,7 +117,7 @@ func (l *ownerLog) remove(t *testing.T, label string) {
 func (l *ownerLog) openSeal(t *testing.T, reader logReader, epoch uint32, sealed []byte) [32]byte {
 	t.Helper()
 	open := func(_ context.Context, boxContext, box []byte) ([]byte, error) {
-		return reader.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, box)
+		return reader.keys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, box)
 	}
 	key, err := domainshare.OpenSeal(t.Context(), open, l.shareID, reader.root, epoch, sealed)
 	if err != nil {

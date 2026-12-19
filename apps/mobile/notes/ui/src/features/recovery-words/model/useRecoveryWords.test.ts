@@ -1,23 +1,19 @@
 /**
- * The recovery words the phone keeps behind its screen lock: what the phone says it keeps, and the line under the words
- * after they were kept, copied or not. The native half is the NumenCore plugin of Capacitor.
+ * The backup of the recovery words the core of the phone keeps: the words shown after the screen lock, the check of
+ * three of them, which makes the backup, and the line under the words after they were copied or not. The core is the
+ * in-memory IdentityService; the native half is the NumenCore plugin of Capacitor.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
+import { createIdentityApi } from '@/entities/identity'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { useRecoveryWords } from './useRecoveryWords'
 
-type KeptState = { isKept: boolean; isSaved: boolean }
-
 const numenCore = vi.hoisted(() => ({
-  saveRecoveryWords: vi.fn(async (_words: { words: string[]; isSaved: boolean }): Promise<void> => undefined),
-  getRecoveryWordsState: vi.fn(async (): Promise<KeptState> => ({ isKept: false, isSaved: false })),
+  checkScreenLock: vi.fn(async (): Promise<void> => undefined),
   copySensitiveText: vi.fn(async (_text: { text: string }): Promise<void> => undefined),
   shareText: vi.fn(async (_text: { text: string }): Promise<void> => undefined),
-  readRecoveryWords: vi.fn(async () => ({ words: [] as string[] })),
-  markRecoveryWordsSaved: vi.fn(async (): Promise<void> => undefined),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
@@ -25,69 +21,176 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   registerPlugin: () => numenCore,
 }))
 
+const drawPositions = (): ((limit: number) => number) => {
+  const draws = [6, 2, 8]
+  return (limit) => Math.min(draws.shift() ?? 0, limit - 1)
+}
+
+async function createWords() {
+  const core = createIdentityCore()
+  const identity = createIdentityApi(core.rpc)
+  await identity.createIdentity(RECOVERY_WORDS)
+  const words = useRecoveryWords({ identity, words: createRecoveryWordsApi() }, drawPositions())
+  return { core, words }
+}
+
+function enterWords(words: Awaited<ReturnType<typeof createWords>>['words'], typed: string[]): void {
+  words.check.positions.value.forEach((position, index) => words.check.setEntered(position, typed[index] ?? ''))
+}
+
 beforeEach(() => {
-  numenCore.saveRecoveryWords.mockReset().mockResolvedValue(undefined)
-  numenCore.getRecoveryWordsState.mockReset().mockResolvedValue({ isKept: false, isSaved: false })
+  numenCore.checkScreenLock.mockReset().mockResolvedValue(undefined)
   numenCore.copySensitiveText.mockReset().mockResolvedValue(undefined)
   numenCore.shareText.mockReset().mockResolvedValue(undefined)
-  numenCore.readRecoveryWords.mockReset().mockResolvedValue({ words: [...RECOVERY_WORDS] })
-  numenCore.markRecoveryWordsSaved.mockReset().mockResolvedValue(undefined)
 })
 
-describe('useRecoveryWords', () => {
-  it('holds that no words are kept until the phone answers', async () => {
-    numenCore.getRecoveryWordsState.mockResolvedValue({ isKept: true, isSaved: true })
+describe('useRecoveryWords showing the kept words', () => {
+  it('shows the words the core keeps once the screen lock passed', async () => {
+    const { core, words } = await createWords()
 
-    const words = useRecoveryWords(createRecoveryWordsApi())
+    await words.actions.open('show')
 
-    expect(words.state.value).toStrictEqual({ isKept: false, isSaved: false })
-    await flushPromises()
-    expect(words.state.value).toStrictEqual({ isKept: true, isSaved: true })
+    expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
+    expect(core.calls.getRecoveryWords).toBe(1)
+    expect(words.step.value).toBe('words')
+    expect(words.shown.value).toStrictEqual(RECOVERY_WORDS)
   })
 
-  it('holds that no words are kept when the phone cannot say', async () => {
-    numenCore.getRecoveryWordsState.mockRejectedValue(new Error('the keystore is locked'))
+  it('asks the core for no word when the screen lock did not pass, and says why', async () => {
+    numenCore.checkScreenLock.mockRejectedValue(new Error('the screen lock was cancelled'))
+    const { core, words } = await createWords()
 
-    const words = useRecoveryWords(createRecoveryWordsApi())
-    await flushPromises()
+    await words.actions.open('show')
 
-    expect(words.state.value).toStrictEqual({ isKept: false, isSaved: false })
-  })
-
-  it('keeps what it saved when the phone answers what it kept before', async () => {
-    let answer: (state: KeptState) => void = () => undefined
-    numenCore.getRecoveryWordsState.mockReturnValue(
-      new Promise<KeptState>((resolve) => {
-        answer = resolve
-      }),
-    )
-    const words = useRecoveryWords(createRecoveryWordsApi())
-
-    expect(await words.save(RECOVERY_WORDS, false)).toBe(true)
-    answer({ isKept: false, isSaved: false })
-    await flushPromises()
-
-    expect(words.state.value).toStrictEqual({ isKept: true, isSaved: false })
-  })
-
-  it('says as a problem why the phone did not keep the words', async () => {
-    numenCore.saveRecoveryWords.mockRejectedValue(new Error('the keystore is locked'))
-    const words = useRecoveryWords(createRecoveryWordsApi())
-
-    expect(await words.save(RECOVERY_WORDS, true)).toBe(false)
-
+    expect(core.calls.getRecoveryWords).toBe(0)
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual({
-      text: 'The recovery words could not be kept on this phone: the keystore is locked',
+      text: 'The recovery words could not be shown: the screen lock was cancelled',
       isProblem: true,
     })
   })
 
+  it('hides the words and keeps them in the core', async () => {
+    const { core, words } = await createWords()
+    await words.actions.open('show')
+
+    words.actions.hide()
+
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
+    expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
+  })
+})
+
+describe('useRecoveryWords hiding the words', () => {
+  it('shows no words that arrive after the words were hidden', async () => {
+    let unlock: () => void = () => undefined
+    numenCore.checkScreenLock.mockReturnValue(new Promise((resolve) => (unlock = () => resolve(undefined))))
+    const { words } = await createWords()
+
+    const opening = words.actions.open('show')
+    words.actions.hide()
+    unlock()
+    await opening
+
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
+  })
+})
+
+describe('useRecoveryWords checking three words', () => {
+  it('asks for the words #3, #7 and #11 after the person wrote the words down', async () => {
+    const { words } = await createWords()
+    await words.actions.open('check')
+
+    words.actions.startCheck()
+
+    expect(words.step.value).toBe('check')
+    expect(words.check.positions.value).toStrictEqual([3, 7, 11])
+  })
+
+  it('makes the backup with three right words, hides the words and says they were checked', async () => {
+    const { core, words } = await createWords()
+    await words.actions.open('check')
+    words.actions.startCheck()
+    enterWords(words, ['thank', 'Worth ', 'orbit'])
+
+    expect(await words.actions.confirm()).toBe(true)
+
+    expect(core.sent.confirmed).toStrictEqual([
+      [
+        { position: 3, word: 'thank' },
+        { position: 7, word: 'worth' },
+        { position: 11, word: 'orbit' },
+      ],
+    ])
+    expect(core.getKeptWords()).toBeUndefined()
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
+    expect(words.notice.value).toStrictEqual({ text: 'Recovery words checked', isProblem: false })
+  })
+
+  it('marks a wrong word, keeps the check open and sends nothing to the core', async () => {
+    const { core, words } = await createWords()
+    await words.actions.open('check')
+    words.actions.startCheck()
+    enterWords(words, ['thank', 'wave', 'orbit'])
+
+    expect(await words.actions.confirm()).toBe(false)
+
+    expect(words.check.wrong.value).toStrictEqual([7])
+    expect(words.step.value).toBe('check')
+    expect(core.calls.confirmRecoveryWords).toBe(0)
+    expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
+    expect(words.notice.value).toStrictEqual({ text: 'Some words are not valid.', isProblem: true })
+  })
+
+  it('takes the mark off a word once the person types it again', async () => {
+    const { words } = await createWords()
+    await words.actions.open('check')
+    words.actions.startCheck()
+    enterWords(words, ['thank', 'wave', 'orbit'])
+    await words.actions.confirm()
+
+    words.check.setEntered(7, 'worth')
+
+    expect(words.check.wrong.value).toStrictEqual([])
+  })
+
+  it('goes back from the check to the words', async () => {
+    const { words } = await createWords()
+    await words.actions.open('check')
+    words.actions.startCheck()
+
+    words.actions.back()
+
+    expect(words.step.value).toBe('words')
+    expect(words.shown.value).toStrictEqual(RECOVERY_WORDS)
+  })
+
+  it('checks the words of a new identity it is given, without the screen lock', async () => {
+    const { core, words } = await createWords()
+
+    words.actions.startCheck(RECOVERY_WORDS)
+    enterWords(words, ['thank', 'worth', 'orbit'])
+
+    expect(await words.actions.confirm()).toBe(true)
+    expect(numenCore.checkScreenLock).not.toHaveBeenCalled()
+    expect(core.getKeptWords()).toBeUndefined()
+  })
+})
+
+describe('useRecoveryWords handing the words off the phone', () => {
   it('copies the words numbered one a line and says the clipboard is cleared in a minute', async () => {
-    const words = useRecoveryWords(createRecoveryWordsApi())
+    const { words } = await createWords()
 
-    await words.copy(RECOVERY_WORDS)
+    await words.handOff.copy(RECOVERY_WORDS)
 
-    expect(words.notice.value).toStrictEqual({ text: 'Copied. The clipboard is cleared in a minute.', isProblem: false })
+    expect(words.notice.value).toStrictEqual({
+      text: 'Copied. The clipboard is cleared in a minute.',
+      isProblem: false,
+    })
     const copied = numenCore.copySensitiveText.mock.calls[0]?.[0].text ?? ''
     expect(copied.startsWith('1. legal\n2. winner\n3. thank\n')).toBe(true)
     expect(copied.endsWith('\n12. yellow')).toBe(true)
@@ -95,9 +198,9 @@ describe('useRecoveryWords', () => {
 
   it('says as a problem why the words were not copied', async () => {
     numenCore.copySensitiveText.mockRejectedValue(new Error('the clipboard is busy'))
-    const words = useRecoveryWords(createRecoveryWordsApi())
+    const { words } = await createWords()
 
-    await words.copy(RECOVERY_WORDS)
+    await words.handOff.copy(RECOVERY_WORDS)
 
     expect(words.notice.value).toStrictEqual({
       text: 'The recovery words could not be saved: the clipboard is busy',
@@ -107,83 +210,13 @@ describe('useRecoveryWords', () => {
 
   it('says as a problem why the share sheet did not open', async () => {
     numenCore.shareText.mockRejectedValue(new Error('no app can share text'))
-    const words = useRecoveryWords(createRecoveryWordsApi())
+    const { words } = await createWords()
 
-    await words.share(RECOVERY_WORDS)
+    await words.handOff.share(RECOVERY_WORDS)
 
     expect(words.notice.value).toStrictEqual({
       text: 'The recovery words could not be saved: no app can share text',
       isProblem: true,
     })
-  })
-})
-
-describe('useRecoveryWords showing the kept words', () => {
-  async function showKept(state: KeptState) {
-    numenCore.getRecoveryWordsState.mockResolvedValue(state)
-    const words = useRecoveryWords(createRecoveryWordsApi())
-    await flushPromises()
-    await words.show()
-    return words
-  }
-
-  it('hides the words and marks them saved when the person ticked that they did', async () => {
-    const words = await showKept({ isKept: true, isSaved: false })
-    expect(words.shown.value).toStrictEqual(RECOVERY_WORDS)
-
-    await words.finish(true)
-
-    expect(words.shown.value).toStrictEqual([])
-    expect(numenCore.markRecoveryWordsSaved).toHaveBeenCalledTimes(1)
-    expect(words.state.value).toStrictEqual({ isKept: true, isSaved: true })
-    expect(words.notice.value).toStrictEqual({ text: '', isProblem: false })
-  })
-
-  it('hides the words and marks nothing when the person did not tick that they saved them', async () => {
-    const words = await showKept({ isKept: true, isSaved: false })
-
-    await words.finish(false)
-
-    expect(words.shown.value).toStrictEqual([])
-    expect(numenCore.markRecoveryWordsSaved).not.toHaveBeenCalled()
-    expect(words.state.value).toStrictEqual({ isKept: true, isSaved: false })
-  })
-
-  it('marks nothing again for words marked saved before', async () => {
-    const words = await showKept({ isKept: true, isSaved: true })
-
-    await words.finish(true)
-
-    expect(words.shown.value).toStrictEqual([])
-    expect(numenCore.markRecoveryWordsSaved).not.toHaveBeenCalled()
-  })
-
-  it('says why the words were not marked saved, and keeps them not saved', async () => {
-    numenCore.markRecoveryWordsSaved.mockRejectedValue(new Error('the keystore is locked'))
-    const words = await showKept({ isKept: true, isSaved: false })
-
-    await words.finish(true)
-
-    expect(words.state.value).toStrictEqual({ isKept: true, isSaved: false })
-    expect(words.notice.value).toStrictEqual({
-      text: 'The recovery words could not be kept on this phone: the keystore is locked',
-      isProblem: true,
-    })
-  })
-
-  it('keeps the words marked saved when the phone answers what it kept before', async () => {
-    let answer: (state: KeptState) => void = () => undefined
-    numenCore.getRecoveryWordsState.mockReturnValue(
-      new Promise<KeptState>((resolve) => {
-        answer = resolve
-      }),
-    )
-    const words = useRecoveryWords(createRecoveryWordsApi())
-    await words.finish(true)
-
-    answer({ isKept: true, isSaved: false })
-    await flushPromises()
-
-    expect(words.state.value.isSaved).toBe(true)
   })
 })

@@ -75,6 +75,7 @@ function createBackgroundTasks(
       commands: host.hostPort.commands,
       getCommandTitle: createCommandTitleReader(deps.appCommands),
       getPluginName: host.catalog.getName,
+      isPluginEnabled: deps.foundation.status.state.isEnabled,
     },
   })
 }

@@ -17,23 +17,23 @@ type pendingRestore struct {
 	refusal  error
 }
 
-// restoreHold changes the restore that waits for the account chain of a sync plugin: replace and discard take the
-// lock of the store themselves, and hold waits for the lock and returns the store with the function that gives it back.
+// restoreHold changes the restore that waits for the account chain of an identity:link plugin: discard takes the lock of the
+// store itself, and hold waits for the lock and returns the store with the function that gives it back. A call that
+// holds the store as well as the creation gate takes the store first.
 type restoreHold interface {
-	replace(next *pendingRestore)
 	discard(ctx context.Context) error
 	attach(keys pluginport.KeyStore)
 	hold(ctx context.Context) (*pendingStore, func())
 }
 
-// restoreReader reads the restore that waits for the account chain of a sync plugin; read and readRefusal take the lock of the
+// restoreReader reads the restore that waits for the account chain of an identity:link plugin; read and readRefusal take the lock of the
 // store themselves.
 type restoreReader interface {
 	read(ctx context.Context) *pendingRestore
 	readRefusal(ctx context.Context) error
 }
 
-// pendingStore keeps the one restore that waits for the account chain of a sync plugin. The key store holds it too, so that a restart of
+// pendingStore keeps the one restore that waits for the account chain of an identity:link plugin. The key store holds it too, so that a restart of
 // the app does not end it: the first read after the start of the app reads it back.
 type pendingStore struct {
 	mu      sync.Mutex
@@ -110,9 +110,7 @@ func (s *pendingStore) forgetLocked(ctx context.Context) error {
 
 func (s *pendingStore) clearLocked() { s.current = nil }
 
-func (s *pendingStore) replace(next *pendingRestore) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *pendingStore) replaceLocked(next *pendingRestore) {
 	s.loaded = true
 	s.current = next
 	s.signal.notify()
@@ -121,6 +119,10 @@ func (s *pendingStore) replace(next *pendingRestore) {
 func (s *pendingStore) discard(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.discardLocked(ctx)
+}
+
+func (s *pendingStore) discardLocked(ctx context.Context) error {
 	s.loaded = true
 	err := s.forgetLocked(ctx)
 	if s.current != nil {

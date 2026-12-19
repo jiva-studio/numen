@@ -12,6 +12,7 @@ export interface IdentityInfo {
   readonly deviceAddedAt: string
   readonly isRevoked: boolean
   readonly keyEpoch: number
+  readonly isBackedUp: boolean
 }
 
 /** Why a call of the identity was refused. */
@@ -33,12 +34,20 @@ export type IdentityErrorCode =
   | 'unknownDevice'
   | 'invalidChainMark'
   | 'chainOutdated'
+  | 'restorePending'
+  | 'noKeptWords'
+  | 'checkFailed'
   | 'failed'
 
 /** What proves the account when a kit is saved or the identity is restored: the 12 words or two sheets of an earlier kit. */
 export type KitProof =
   { readonly words: readonly string[] } | { readonly sheets: readonly (readonly string[])[] }
 
+/** The word the person typed for a position of the recovery words, from 1 to 12. */
+export interface WordAnswer {
+  readonly position: number
+  readonly word: string
+}
 /** A served refusal with the reason the core gives. */
 export interface IdentityFailure {
   readonly error: IdentityErrorCode
@@ -80,11 +89,17 @@ export interface LinkInfo {
   readonly deviceFingerprint: string
 }
 
-/** One device of the identity. */
+/** Where the removal of a device stands until the account server took its revoke. */
+export type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
+
+/** One device of the identity. `removalDetail` is the reason of a failed removal. */
 export interface DeviceInfo {
   readonly name: string
   readonly fingerprint: string
   readonly addedAt: string
   readonly isThis: boolean
   readonly isRevoked: boolean
+  readonly removal: DeviceRemoval
+  readonly removalDetail: string
 }
+

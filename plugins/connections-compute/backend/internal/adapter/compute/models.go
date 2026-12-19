@@ -22,8 +22,9 @@ type modelsAnswer struct {
 	} `json:"data"`
 }
 
-// ListModels returns the chat models the server offers, in its order, asked with the session of token. Its errors
-// are those of EmbedTexts.
+// ListModels returns the chat models the server offers, in its order: asked with the session of token, those the
+// account may use; asked with an empty token, the public list, sent with no Authorization. Its errors are those of
+// EmbedTexts.
 func (s *Server) ListModels(ctx context.Context, token string) ([]chatmodel.Model, error) {
 	destination, err := s.getEndpoint(modelsPath)
 	if err != nil {
@@ -34,7 +35,9 @@ func (s *Server) ListModels(ctx context.Context, token string) ([]chatmodel.Mode
 		return nil, err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("Authorization", "Bearer "+token)
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
 	response, err := s.http.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -46,6 +49,10 @@ func (s *Server) ListModels(ctx context.Context, token string) ([]chatmodel.Mode
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return nil, readStatus(response)
 	}
+	return readModels(response)
+}
+
+func readModels(response *http.Response) ([]chatmodel.Model, error) {
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, errors.Join(session.ErrUnreachable, err)

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/loops"
 )
@@ -35,7 +35,7 @@ func TestNewStreamHTTP_FailsAnOpenWhoseHeadersNeverComeAsUnreachable(t *testing.
 
 	_, err := client.WatchChanges(ctx)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable at the header timeout", err)
 	}
 }

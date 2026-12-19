@@ -130,7 +130,7 @@ func (w wakes) wake() {
 
 type chainWake struct{}
 
-func (chainWake) WakeChain() {}
+func (chainWake) PutChainStale(context.Context, uint32) error { return nil }
 
 type device struct {
 	host     *hostIdentity

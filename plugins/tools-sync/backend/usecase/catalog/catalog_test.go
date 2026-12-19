@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -138,7 +139,7 @@ func TestConnectVault_AppendsTheCreatingEntryOfANewVault(t *testing.T) {
 	if !bytes.Equal(entry.GetAuthorDeviceSignKey(), public.DeviceSignKey) {
 		t.Error("the author of the entry is not the device of this computer")
 	}
-	if !identity.VerifyForPlugin(entry.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID, syncprotocol.GetCatalogEntryMessage(entry), [64]byte(entry.GetSignature())) {
+	if !identity.VerifyForPlugin(entry.GetAuthorDeviceSignKey(), accountprotocol.SignInPluginID, syncprotocol.GetCatalogEntryMessage(entry), [64]byte(entry.GetSignature())) {
 		t.Error("the signature of the entry does not verify under the plugin id")
 	}
 }
@@ -562,7 +563,7 @@ func TestDeleteCloudVault_SendsTheChallengeIDAndTheDeviceSignatureOverTheChallen
 	if len(spy.sent) != 3 || !bytes.Equal(spy.sent[0], spy.asked[1]) || !bytes.Equal(spy.sent[1], bytes.Repeat([]byte{7}, 16)) || len(spy.sent[2]) != 64 {
 		t.Fatalf("sent %x, want the vault, the challenge id and a 64 byte signature", spy.sent)
 	}
-	if !identity.VerifyForPlugin(public.DeviceSignKey, syncprotocol.SignInPluginID, []byte("the bytes of the challenge"), [64]byte(spy.sent[2])) {
+	if !identity.VerifyForPlugin(public.DeviceSignKey, accountprotocol.SignInPluginID, []byte("the bytes of the challenge"), [64]byte(spy.sent[2])) {
 		t.Error("the signature is not the one of the device over the message of the challenge")
 	}
 }

@@ -1,62 +1,35 @@
 /**
  * The account identity of this device: its two fingerprints and the name of the device, the link of
  * a device to the account by a QR code and the devices of the account. No secret key reaches the
- * window; the recovery words and the sheets of a kit cross only in the calls that take them, and the
+ * window; the recovery words and the sheets of a kit cross only in the calls that take them and in the
+ * words this device keeps until the backup, which the check of the system guards, and the
  * sheets of a new kit never do: the core saves them as a PDF.
  */
 import type { Client } from '@connectrpc/connect'
 import {
-  ErrorCode as ProtoErrorCode,
+  DeviceRemoval as ProtoDeviceRemoval,
   LinkMode as ProtoLinkMode,
   LinkPhase as ProtoLinkPhase,
   LinkReason as ProtoLinkReason,
   LinkRole as ProtoLinkRole,
   type DeviceInfo as ProtoDeviceInfo,
-  type IdentityInfo as ProtoIdentityInfo,
   type IdentityService,
   type LinkInfo as ProtoLinkInfo,
 } from '@numen/protocol'
+import { asFailure, asValue, type Result } from '@numen/result'
 import {
-  asFailure,
-  asValue,
-  formatErrorCodeMessage,
-  type Failure,
-  type Result,
-} from '@numen/result'
+  type IdentityFailure,
+  type IdentityInfo,
+  type Refusal,
+  readAnswer,
+  readFailure,
+  readInfo,
+  readStartAnswer,
+} from './answers'
+import { type BackupClient, type BackupRpc, createBackupClient } from './backup'
 
-/** What a person can see of the identity of this device. */
-export interface IdentityInfo {
-  readonly accountFingerprint: string
-  readonly deviceFingerprint: string
-  readonly deviceName: string
-  readonly deviceAddedAt: string
-  readonly isRevoked: boolean
-  readonly keyEpoch: number
-}
-
-/** Why a call of the identity was refused. */
-type IdentityErrorCode =
-  | 'invalidWords'
-  | 'identityExists'
-  | 'keyStoreFailed'
-  | 'invalidSheets'
-  | 'notEnoughSheets'
-  | 'otherAccount'
-  | 'linkActive'
-  | 'noLink'
-  | 'linkTextInvalid'
-  | 'lastDevice'
-  | 'revokeRaced'
-  | 'notAllowedThisDevice'
-  | 'noIdentity'
-  | 'deviceRevoked'
-  | 'unknownDevice'
-  | 'invalidChainMark'
-  | 'chainOutdated'
-  | 'failed'
-
-/** A served refusal with the reason the core gives. */
-export type IdentityFailure = Failure<IdentityErrorCode>
+export type { IdentityFailure, IdentityInfo } from './answers'
+export type { BackupClient } from './backup'
 
 /** The device that has the account is the host, a device with none is the joiner. */
 type LinkRole = 'host' | 'joiner'
@@ -93,13 +66,19 @@ export interface LinkInfo {
   readonly deviceFingerprint: string
 }
 
-/** One device of the account. */
+/** Where the removal of a device stands until the account server took its revoke: none was asked for, it waits for the plugins
+ * that carry it, the server ended the sessions of the device, it is held for the logs the device wrote, or it failed. */
+type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
+
+/** One device of the account. `removalDetail` is the reason of a failed removal. */
 interface DeviceInfo {
   readonly name: string
   readonly fingerprint: string
   readonly addedAt: string
   readonly isThis: boolean
   readonly isRevoked: boolean
+  readonly removal: DeviceRemoval
+  readonly removalDetail: string
 }
 
 type Rpc<Name extends keyof Client<typeof IdentityService>> = Pick<
@@ -129,7 +108,7 @@ type LinkRpc = Rpc<'startLink' | 'getLink' | 'decideLink' | 'confirmJoin' | 'can
 type DevicesRpc = Rpc<'listDevices' | 'revokeDevice'>
 
 /** The calls of IdentityService the identity is managed through. */
-type IdentityRpc = AccountRpc & LinkRpc & DevicesRpc
+type IdentityRpc = AccountRpc & LinkRpc & DevicesRpc & BackupRpc
 
 /** The identity of this device. */
 export interface AccountClient {
@@ -139,22 +118,26 @@ export interface AccountClient {
   create(words: readonly string[]): Promise<Result<IdentityInfo, IdentityFailure>>
   /**
    * Starts to restore the account of the words; the identity exists once the core has completed it. `isUnmarkedConfirmed` is the person's
-   * confirmation to restore with no chain mark of a recovery kit to check the sync server against.
+   * confirmation to restore with no chain mark of a recovery kit to check the sync server against. `isUnsavedReplaced` lets the restore
+   * take the place of an identity of this device whose backup is not made.
    */
   startRestore(
     words: readonly string[],
     isUnmarkedConfirmed: boolean,
+    isUnsavedReplaced?: boolean,
   ): Promise<Result<undefined, IdentityFailure>>
   delete(): Promise<void>
   /**
    * Makes a new kit of three sheets once the proof fits the account of this device and saves it as a
-   * PDF where the person chooses. True when it was saved, false when the person chose no file.
+   * PDF where the person chooses. True when it was saved, false when the person chose no file. Without
+   * a proof the words this device keeps until the backup prove the account, after the check of the system.
    */
-  saveKit(proof: KitProof): Promise<Result<boolean, IdentityFailure>>
+  saveKit(proof?: KitProof): Promise<Result<boolean, IdentityFailure>>
   /** Starts to restore the account of two sheets of a kit, like startRestore does for the words. */
   startRestoreFromKit(
     sheets: readonly (readonly string[])[],
     isUnmarkedConfirmed: boolean,
+    isUnsavedReplaced?: boolean,
   ): Promise<Result<undefined, IdentityFailure>>
 }
 
@@ -182,45 +165,12 @@ export interface DevicesClient {
   revokeDevice(fingerprint: string): Promise<Result<undefined, IdentityFailure>>
 }
 
-/** The identity of this device, its link and the devices of its account. */
+/** The identity of this device, its link, the devices of its account and its backup. */
 export interface IdentityClient {
   readonly account: AccountClient
   readonly link: LinkClient
   readonly devices: DevicesClient
-}
-
-const readInfo = (info: ProtoIdentityInfo): IdentityInfo => ({
-  accountFingerprint: info.accountFingerprint,
-  deviceFingerprint: info.deviceFingerprint,
-  deviceName: info.deviceName,
-  deviceAddedAt: info.deviceAddedAt,
-  isRevoked: info.isRevoked,
-  keyEpoch: info.keyEpoch,
-})
-
-const ERROR_CODES: Partial<Record<ProtoErrorCode, IdentityErrorCode>> = {
-  [ProtoErrorCode.INVALID_WORDS]: 'invalidWords',
-  [ProtoErrorCode.ALREADY_EXISTS]: 'identityExists',
-  [ProtoErrorCode.KEY_STORE_FAILED]: 'keyStoreFailed',
-  [ProtoErrorCode.INVALID_SHEETS]: 'invalidSheets',
-  [ProtoErrorCode.NOT_ENOUGH_SHEETS]: 'notEnoughSheets',
-  [ProtoErrorCode.OTHER_ACCOUNT]: 'otherAccount',
-  [ProtoErrorCode.LINK_ACTIVE]: 'linkActive',
-  [ProtoErrorCode.NO_LINK]: 'noLink',
-  [ProtoErrorCode.LINK_TEXT_INVALID]: 'linkTextInvalid',
-  [ProtoErrorCode.LAST_DEVICE]: 'lastDevice',
-  [ProtoErrorCode.REVOKE_RACED]: 'revokeRaced',
-  [ProtoErrorCode.NOT_ALLOWED_THIS_DEVICE]: 'notAllowedThisDevice',
-  [ProtoErrorCode.NO_IDENTITY]: 'noIdentity',
-  [ProtoErrorCode.DEVICE_REVOKED]: 'deviceRevoked',
-  [ProtoErrorCode.NOT_FOUND]: 'unknownDevice',
-  [ProtoErrorCode.INVALID]: 'invalidChainMark',
-  [ProtoErrorCode.CHAIN_OUTDATED]: 'chainOutdated',
-}
-
-const readErrorCode = (code: ProtoErrorCode): IdentityErrorCode | undefined => {
-  if (code === ProtoErrorCode.UNSPECIFIED) return undefined
-  return ERROR_CODES[code] ?? 'failed'
+  readonly backup: BackupClient
 }
 
 const PHASES: Partial<Record<ProtoLinkPhase, LinkPhase>> = {
@@ -267,52 +217,32 @@ const readLink = (link: ProtoLinkInfo): LinkInfo => ({
   deviceFingerprint: link.deviceFingerprint,
 })
 
+const REMOVALS: Partial<Record<ProtoDeviceRemoval, DeviceRemoval>> = {
+  [ProtoDeviceRemoval.PENDING]: 'pending',
+  [ProtoDeviceRemoval.SIGNED_OUT]: 'signedOut',
+  [ProtoDeviceRemoval.HELD]: 'held',
+  [ProtoDeviceRemoval.FAILED]: 'failed',
+}
+
 const readDevice = (device: ProtoDeviceInfo): DeviceInfo => ({
   name: device.name,
   fingerprint: device.fingerprint,
   addedAt: device.addedAt,
   isThis: device.isThis,
   isRevoked: device.isRevoked,
+  removal: REMOVALS[device.removal] ?? 'none',
+  removalDetail: device.removalDetail,
 })
-
-interface Refusal {
-  error: ProtoErrorCode
-  detail: string
-}
-
-const readFailure = (answer: Refusal): IdentityFailure | undefined => {
-  const error = readErrorCode(answer.error)
-  return error === undefined
-    ? undefined
-    : { error, message: answer.detail || formatErrorCodeMessage(answer.error) }
-}
-
-const readAnswer = <T, U>(
-  answer: Refusal,
-  { value, read, missing }: { value: U | undefined; read: (value: U) => T; missing: string },
-): Result<T, IdentityFailure> => {
-  const failure = readFailure(answer)
-  if (failure !== undefined) {
-    return asFailure<IdentityFailure>(failure)
-  }
-  if (value === undefined) {
-    return asFailure<IdentityFailure>({ error: 'keyStoreFailed', message: missing })
-  }
-  return asValue(read(value))
-}
-
-const readStartAnswer = (answer: Refusal): Result<undefined, IdentityFailure> => {
-  const failure = readFailure(answer)
-  return failure === undefined ? asValue(undefined) : asFailure(failure)
-}
 
 const writeSheets = (sheets: readonly (readonly string[])[]) =>
   sheets.map((words) => ({ words: [...words] }))
 
-const writeProof = (proof: KitProof) =>
-  'words' in proof
+const writeProof = (proof: KitProof | undefined) => {
+  if (proof === undefined) return { case: undefined }
+  return 'words' in proof
     ? { case: 'words' as const, value: { words: [...proof.words] } }
     : { case: 'sheets' as const, value: { sheets: writeSheets(proof.sheets) } }
+}
 
 const readLinkAnswer = (
   answer: Refusal & { link?: ProtoLinkInfo | undefined },
@@ -345,9 +275,13 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
       missing: 'The core returned no identity.',
     })
   },
-  startRestore: async (words, isUnmarkedConfirmed) =>
+  startRestore: async (words, isUnmarkedConfirmed, isUnsavedReplaced = false) =>
     readStartAnswer(
-      await rpc.startRestore({ words: [...words], confirmUnmarked: isUnmarkedConfirmed }),
+      await rpc.startRestore({
+        words: [...words],
+        confirmUnmarked: isUnmarkedConfirmed,
+        replaceUnsavedIdentity: isUnsavedReplaced,
+      }),
     ),
   delete: async () => {
     await rpc.deleteIdentity({})
@@ -357,11 +291,12 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
     const failure = readFailure(answer)
     return failure === undefined ? asValue(answer.isSaved) : asFailure(failure)
   },
-  startRestoreFromKit: async (sheets, isUnmarkedConfirmed) =>
+  startRestoreFromKit: async (sheets, isUnmarkedConfirmed, isUnsavedReplaced = false) =>
     readStartAnswer(
       await rpc.startRestoreFromKit({
         sheets: writeSheets(sheets),
         confirmUnmarked: isUnmarkedConfirmed,
+        replaceUnsavedIdentity: isUnsavedReplaced,
       }),
     ),
 })
@@ -395,4 +330,5 @@ export const createIdentityClient = (rpc: IdentityRpc): IdentityClient => ({
   account: createAccountClient(rpc),
   link: createLinkClient(rpc),
   devices: createDevicesClient(rpc),
+  backup: createBackupClient(rpc),
 })

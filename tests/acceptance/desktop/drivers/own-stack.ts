@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { BucketTransfer, type ComposeCommand, type ComposeOptions } from './bucketTransfer.js'
+import { ENV_ACCOUNT_URL } from './sync-stack.js'
 import { isRemoteId, type FileTarget } from './syncRemoval.js'
 
 const run = promisify(execFile)
@@ -31,23 +32,27 @@ const getAccount = (fingerprint: string): string => {
   return account
 }
 
-const getPorts = (): { readonly server: number; readonly payment: number; readonly control: number; readonly bucket: number; readonly stand: number } => {
-  const port = Number(process.env.NUMEN_SYNC_PORT_BASE ?? 8787)
-  return { server: port, payment: port + 1, control: port + 2, bucket: port + 3, stand: port + 4 }
+const getPortBase = (env: NodeJS.ProcessEnv): number => Number(env.NUMEN_SYNC_PORT_BASE ?? 8787)
+
+const readStandUrl = (): string => process.env[ENV_STAND_URL] ?? 'http://127.0.0.1:' + (getPortBase(process.env) + 4)
+
+/** Returns the environment of Compose: the six ports stack.sh derives, and the profile of the account server when the stand runs one, so an up after a down starts it again. */
+export const getComposeEnvironment = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
+  const port = getPortBase(env)
+  return {
+    ...env,
+    NUMEN_SYNC_PORT_SERVER: String(port),
+    NUMEN_SYNC_PORT_PAYMENT: String(port + 1),
+    NUMEN_SYNC_PORT_CONTROL: String(port + 2),
+    NUMEN_SYNC_PORT_BUCKET: String(port + 3),
+    NUMEN_SYNC_PORT_STAND: String(port + 4),
+    NUMEN_SYNC_PORT_ACCOUNT: String(port + 5),
+    ...(env[ENV_ACCOUNT_URL] ? { COMPOSE_PROFILES: 'account', NUMEN_SYNC_WEBHOOK_PORT: '8792' } : {}),
+  }
 }
 
-const readStandUrl = (): string => process.env[ENV_STAND_URL] ?? 'http://127.0.0.1:' + getPorts().stand
-
 const createCompose = (project: string): ComposeCommand => {
-  const ports = getPorts()
-  const env = {
-    ...process.env,
-    NUMEN_SYNC_PORT_SERVER: String(ports.server),
-    NUMEN_SYNC_PORT_PAYMENT: String(ports.payment),
-    NUMEN_SYNC_PORT_CONTROL: String(ports.control),
-    NUMEN_SYNC_PORT_BUCKET: String(ports.bucket),
-    NUMEN_SYNC_PORT_STAND: String(ports.stand),
-  }
+  const env = getComposeEnvironment(process.env)
   return async (args: readonly string[], stdin?: string, options: ComposeOptions = {}): Promise<string> => {
     const child = run('docker', ['compose', '-f', COMPOSE_FILE, '-p', project, ...args], {
       env,

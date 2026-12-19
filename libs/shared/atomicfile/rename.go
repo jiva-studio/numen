@@ -16,19 +16,33 @@ func getWaits() []time.Duration {
 // Both names are inside the root, so neither end of the move can be redirected
 // outside it by a link.
 func Rename(ctx context.Context, root *os.Root, from, to string) error {
-	return retryRename(ctx, func() error { return root.Rename(from, to) }, isFileInUse, getWaits())
+	return retryRename(getContextWait(ctx), func() error { return root.Rename(from, to) }, isFileInUse, getWaits())
 }
 
-func retryRename(ctx context.Context, rename func() error, isBusy func(error) bool, waits []time.Duration) error {
-	err := rename()
-	for _, wait := range waits {
-		if !isBusy(err) {
-			return err
-		}
+func getContextWait(ctx context.Context) func(time.Duration) error {
+	return func(d time.Duration) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(wait):
+		case <-time.After(d):
+			return nil
+		}
+	}
+}
+
+func sleep(d time.Duration) error {
+	time.Sleep(d)
+	return nil
+}
+
+func retryRename(wait func(time.Duration) error, rename func() error, isBusy func(error) bool, waits []time.Duration) error {
+	err := rename()
+	for _, d := range waits {
+		if !isBusy(err) {
+			return err
+		}
+		if err := wait(d); err != nil {
+			return err
 		}
 		err = rename()
 	}

@@ -30,6 +30,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	account "github.com/jiva-studio/numen/plugins/account"
+	accountservice "github.com/jiva-studio/numen/plugins/account/backend/service"
 	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
 	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
@@ -281,6 +283,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(
+				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin),
 				registrar.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin),
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
@@ -304,6 +307,10 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		followAccount:     followAccount,
 		searchPluginID:    searchPluginID,
 	}, nil
+}
+
+func serveAccountPlugin(vars map[string]string) (http.Handler, error) {
+	return server.NewLinkedHandler(vars, accountservice.NewApp().Mount)
 }
 
 func serveSyncPlugin(vars map[string]string) (http.Handler, error) {
@@ -471,10 +478,14 @@ func (c *Core) Port() int {
 	return c.running.port
 }
 
+// phoneHistorySize is the bytes the contents of the history of the vaults take at most on a phone.
+const phoneHistorySize = 100 << 20
+
 func makeConfig(dir string) container.Config {
 	return container.Config{
-		Paths:  container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
-		Absent: true,
+		Paths:       container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
+		Absent:      true,
+		HistorySize: phoneHistorySize,
 	}
 }
 

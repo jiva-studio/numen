@@ -7,7 +7,8 @@ import "numen/v1/shared.proto";
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // HostAccountService serves the identity of this device to the plugins. The host identifies the plugin
-// by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link. No call returns or accepts a secret key.
+// by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link, and
+// PutRevokeBoundaries, which needs identity:revoke. No call returns or accepts a secret key.
 //
 // A device with no identity sets ERROR_CODE_NO_IDENTITY on the response.
 service HostAccountService {
@@ -17,6 +18,12 @@ service HostAccountService {
 
   // GetPublicIdentity returns what is public of the identity of this device.
   rpc GetPublicIdentity(GetPublicIdentityRequest) returns (GetPublicIdentityResponse);
+
+  // GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+  // the identity without showing its words where the device holds none. A plugin calls it before a request a person
+  // made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+  // ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+  rpc GetOrCreateIdentity(HostAccountServiceGetOrCreateIdentityRequest) returns (HostAccountServiceGetOrCreateIdentityResponse);
 
   // SealData encrypts the data under a key only the plugin of the token can derive from the account keys
   // of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
@@ -55,20 +62,34 @@ service HostAccountService {
   // PutLinkInbound hands the core a blob the other side posted. No link sets ERROR_CODE_NO_LINK on the response.
   rpc PutLinkInbound(PutLinkInboundRequest) returns (PutLinkInboundResponse);
 
-  // GetChainPublish returns the chain the core waits to have accepted by the server.
+  // GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
+  // plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
+  // it owes its answer, and stays true after a decline so the plugin can send boundaries later.
   rpc GetChainPublish(GetChainPublishRequest) returns (GetChainPublishResponse);
 
   // PutChainPublished tells the core the answer of the server to the chain it published.
   rpc PutChainPublished(PutChainPublishedRequest) returns (PutChainPublishedResponse);
 
   // AdoptChain gives the core a chain the server holds. A chain that does not parse or does not extend the chain
-  // of this device sets ERROR_CODE_INVALID_CHAIN on the response.
+  // of this device sets ERROR_CODE_INVALID_CHAIN on the response. Either way it ends the wait PutChainStale started.
   rpc AdoptChain(AdoptChainRequest) returns (AdoptChainResponse);
 
-  // PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish, which
-  // the core then waits to have accepted. No pending revoke of the device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a
-  // position of a log answers INVALID_ARGUMENT.
+  // PutRevokeBoundaries is the answer of the plugin of the token to the pending revoke of the device: the head of each log it keeps
+  // that holds an entry of the device, or a decline where the plugin keeps no such logs on this device. The core keeps the answer of
+  // each plugin, signs the boundaries of all of them into the one revoke and returns the chain to publish. No pending revoke of the
+  // device sets ERROR_CODE_NO_PENDING_REVOKE on the response; a boundary that is not a position of a log, or a decline with
+  // boundaries, answers INVALID_ARGUMENT.
   rpc PutRevokeBoundaries(PutRevokeBoundariesRequest) returns (PutRevokeBoundariesResponse);
+
+  // PutRevokeProgress tells the core how the revoke of the device goes at the server: the sessions of the device ended; the revoke
+  // is held because the device wrote log entries no plugin on this device answered for; the server found a boundary stale, and the
+  // answers are asked for again; or the revoke failed, which ends it and keeps the device. No pending revoke of the device sets
+  // ERROR_CODE_NO_PENDING_REVOKE on the response.
+  rpc PutRevokeProgress(PutRevokeProgressRequest) returns (PutRevokeProgressResponse);
+
+  // PutChainStale tells the core that the server holds a chain of the account longer than the chain of this device. Until a plugin
+  // calls AdoptChain, GetChainPublish returns the length and the core keeps the plugins that adopt chains running.
+  rpc PutChainStale(PutChainStaleRequest) returns (PutChainStaleResponse);
 }
 
 message SignAsDeviceRequest {
@@ -99,6 +120,23 @@ message GetPublicIdentityResponse {
   // is_revoked is true when the account revoked this device.
   bool is_revoked = 7;
   ErrorCode error = 8;
+  // is_backed_up is true once the backup of the identity is made: the check of three of its recovery words.
+  bool is_backed_up = 9;
+}
+
+message HostAccountServiceGetOrCreateIdentityRequest {}
+
+// HostAccountServiceGetOrCreateIdentityResponse holds the fields of GetPublicIdentityResponse.
+message HostAccountServiceGetOrCreateIdentityResponse {
+  string account_fingerprint = 1;
+  string device_fingerprint = 2;
+  bytes device_sign_key = 3;
+  bytes chain = 4;
+  uint32 key_epoch = 5;
+  uint32 chain_length = 6;
+  bool is_revoked = 7;
+  ErrorCode error = 8;
+  bool is_backed_up = 9;
 }
 
 message SealDataRequest {
@@ -211,6 +249,54 @@ message GetChainPublishResponse {
   bool is_pending = 1;
   bytes chain = 2;
   ErrorCode error = 3;
+  // is_ready is true when the chain may go to the server: always for a link, and for a revoke once every enabled plugin with the
+  // permission identity:revoke answered it.
+  bool is_ready = 4;
+  // is_bounded is true for a ready revoke that a plugin answered with the boundaries of the logs it keeps. A ready revoke no plugin
+  // bounded goes out only where the server holds no log entry of the device.
+  bool is_bounded = 5;
+  // revoked_device_sign_key is the Ed25519 public key of the device the pending revoke removes, 32 bytes; empty for a link.
+  bytes revoked_device_sign_key = 6;
+  // is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke,
+  // or declined it.
+  bool is_answer_due = 7;
+  // revoke_progress is how far the pending revoke went at the server, as PutRevokeProgress last told it.
+  RevokeProgress revoke_progress = 8;
+  // stale_chain_length is the length of the chain the server holds, set from PutChainStale until a plugin adopts a chain; 0 for none.
+  uint32 stale_chain_length = 9;
+}
+
+// RevokeProgress is how the revoke of a device goes at the server.
+enum RevokeProgress {
+  REVOKE_PROGRESS_UNSPECIFIED = 0;
+  // REVOKE_PROGRESS_SIGNED_OUT is a device whose sessions the server ended, so it cannot sign in while its revoke waits.
+  REVOKE_PROGRESS_SIGNED_OUT = 1;
+  // REVOKE_PROGRESS_HELD is a revoke held because the server holds log entries of the device and no plugin on this device bounded them.
+  REVOKE_PROGRESS_HELD = 2;
+  // REVOKE_PROGRESS_BOUNDARY_STALE is a revoke the server refused because a log moved past a boundary; the core asks for the answers again.
+  REVOKE_PROGRESS_BOUNDARY_STALE = 3;
+  // REVOKE_PROGRESS_FAILED is a revoke that cannot go out; the core ends it and keeps the reason for the list of devices.
+  REVOKE_PROGRESS_FAILED = 4;
+}
+
+message PutRevokeProgressRequest {
+  bytes device_sign_key = 1;
+  RevokeProgress progress = 2;
+  // detail is the reason of REVOKE_PROGRESS_FAILED, shown to the person, at most 500 characters.
+  string detail = 3;
+}
+
+message PutRevokeProgressResponse {
+  ErrorCode error = 1;
+}
+
+message PutChainStaleRequest {
+  // chain_length is the number of entries of the chain the server holds.
+  uint32 chain_length = 1;
+}
+
+message PutChainStaleResponse {
+  ErrorCode error = 1;
 }
 
 message PutChainPublishedRequest {
@@ -243,6 +329,8 @@ message PutRevokeBoundariesRequest {
   bytes device_sign_key = 1;
   // boundaries is the head of each log that holds an entry of the device; their order does not matter.
   repeated LogPosition boundaries = 2;
+  // is_declined is true where the plugin keeps no logs of the account on this device; such an answer bounds nothing.
+  bool is_declined = 3;
 }
 
 message PutRevokeBoundariesResponse {

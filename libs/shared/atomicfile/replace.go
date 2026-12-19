@@ -40,14 +40,17 @@ type Stat struct {
 // file and no temporary file. The folder of the path must exist.
 //
 // The new file has the mode, whatever the old one had. A from that returns an error before its
-// end, as one does that checks what it read, stops the write. A rename that fails because another
-// process holds the target is not tried again; Replace waits that out.
+// end, as one does that checks what it read, stops the write. The rename waits out a handle another
+// process holds on the target as Rename does, without a context to end the wait early.
 func WriteFile(path string, from io.Reader, mode fs.FileMode) error {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
-	_, err = replace(root, filepath.Base(path), from, mode, root.Rename, (*os.File).Sync)
+	rename := func(from, to string) error {
+		return retryRename(sleep, func() error { return root.Rename(from, to) }, isFileInUse, getWaits())
+	}
+	_, err = replace(root, filepath.Base(path), from, mode, rename, (*os.File).Sync)
 	return errors.Join(err, root.Close())
 }
 

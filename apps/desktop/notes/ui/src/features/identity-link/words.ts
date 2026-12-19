@@ -11,6 +11,13 @@ export const WORDS = {
   deviceRevokeWarning: (name: string, fingerprint: string) =>
     `${name} (${fingerprint}) will lose access. The files on the device stay.`,
   deviceRevokeCancel: 'Cancel',
+  deviceRemoving: 'Removing…',
+  deviceSignedOut: 'Signed out, removal pending',
+  deviceRemovalNeedsAccount: 'Removing a device needs Numen Account',
+  deviceRemovalHeld:
+    'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',
+  deviceRemovalFailed: (reason: string) =>
+    reason === '' ? 'The device was not removed.' : `The device was not removed: ${reason}`,
   linkQr: 'QR code',
   linkPaste: 'Link from the other device',
   linkUse: 'Use link',
@@ -33,8 +40,9 @@ export const WORDS = {
   ],
   linkRejectedCode: 'This code is not a link of Numen.',
   linkPreparingTitle: 'Preparing the link',
-  linkPreparingDetail: 'Waiting for the sync server. This takes a few seconds.',
+  linkPreparingDetail: 'Waiting for the account server. This takes a few seconds.',
   linkStalledTitle: 'The link did not start',
+  linkNeedsAccount: 'Linking needs Numen Account',
   linkStalled: "Can't connect right now. Check your internet connection and try again.",
   linkRefusedTitle: 'The link did not start',
   linkWaitingTitle: 'Waiting for the other device',

@@ -110,6 +110,11 @@ func TestEachWriteReplacesTheCredentialsFileThroughARename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// On Windows os.Stat leaves the file ID to the first SameFile, which reads it by the path, so it is
+	// read now, while the first file is still at the path.
+	if !os.SameFile(before, before) {
+		t.Fatal("the stat of the credentials file is not the same file as itself")
+	}
 	if err := store.SetKey(t.Context(), otherEntry, valueTwo); err != nil {
 		t.Fatal(err)
 	}

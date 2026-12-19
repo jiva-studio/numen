@@ -1,0 +1,166 @@
+package client_test
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
+)
+
+const requestID = "9c1e44b07a2d5f13"
+
+func startRefusingServer(t *testing.T, write func(w http.ResponseWriter, r *http.Request)) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(write))
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+func writeRefusal(code connect.Code, detail proto.Message) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		failure := connect.NewError(code, errors.New("refused"))
+		if detail != nil {
+			if value, err := connect.NewErrorDetail(detail); err == nil {
+				failure.AddDetail(value)
+			}
+		}
+		failure.Meta().Set("X-Request-ID", requestID)
+		if err := connect.NewErrorWriter().Write(w, r, failure); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	}
+}
+
+func callAccount(t *testing.T, address string) error {
+	t.Helper()
+	_, err := accountclient.NewAccountClient(address, &http.Client{}, func() string { return "token" }).GetAccountChain(t.Context())
+	return err
+}
+
+func callSignIn(t *testing.T, address string) error {
+	t.Helper()
+	_, err := accountclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
+	return err
+}
+
+func TestReadErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		code   connect.Code
+		detail proto.Message
+		is     error
+	}{
+		{"unauthenticated", connect.CodeUnauthenticated, nil, accountprotocol.ErrUnauthenticated},
+		{"unavailable", connect.CodeUnavailable, nil, accountprotocol.ErrUnreachable},
+		{"deadline", connect.CodeDeadlineExceeded, nil, accountprotocol.ErrUnreachable},
+		{"update required", connect.CodeFailedPrecondition, &accountv1.UpdateRequired{}, accountprotocol.ErrUpdateRequired},
+		{"revoked", connect.CodePermissionDenied, &accountv1.DeviceRevoked{Chain: []byte("chain")}, nil},
+		{"chain stale", connect.CodeFailedPrecondition, &accountv1.ChainStale{Chain: []byte("chain")}, nil},
+		{"internal", connect.CodeInternal, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			address := startRefusingServer(t, writeRefusal(tc.code, tc.detail))
+
+			for call, err := range map[string]error{"GetAccountChain": callAccount(t, address), "GetChallenge": callSignIn(t, address)} {
+				if tc.is != nil && !errors.Is(err, tc.is) {
+					t.Errorf("%s = %v, want %v", call, err, tc.is)
+				}
+				if got := getRequestID(err); got != requestID {
+					t.Errorf("%s: request id = %q, want %q", call, got, requestID)
+				}
+			}
+		})
+	}
+}
+
+func writeTooManyRefusedCredentials(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Retry-After", "30")
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	if _, err := w.Write([]byte(`{"code":"resource_exhausted","message":"too many refused credentials, try again later"}`)); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func writeWithRetryAfter(code connect.Code, detail proto.Message) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "30")
+		writeRefusal(code, detail)(w, r)
+	}
+}
+
+func TestALimitOfTheServerReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T) {
+	for name, write := range map[string]func(http.ResponseWriter, *http.Request){
+		"detail":      writeWithRetryAfter(connect.CodeResourceExhausted, &accountv1.RateLimited{RetryAfterSeconds: 30}),
+		"header only": writeTooManyRefusedCredentials,
+	} {
+		t.Run(name, func(t *testing.T) {
+			address := startRefusingServer(t, write)
+
+			for call, err := range map[string]error{"GetAccountChain": callAccount(t, address), "GetChallenge": callSignIn(t, address)} {
+				if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
+					t.Errorf("%s = %v, want RateLimitedError after 30 seconds", call, err)
+				}
+				if connect.CodeOf(err) != connect.CodeResourceExhausted {
+					t.Errorf("%s: code = %v, want the Connect error kept", call, connect.CodeOf(err))
+				}
+			}
+		})
+	}
+}
+
+func TestAnUnavailableServerWithRetryAfterReadsAsUnreachableAndKeepsTheWait(t *testing.T) {
+	address := startRefusingServer(t, writeWithRetryAfter(connect.CodeUnavailable, nil))
+
+	for call, err := range map[string]error{"GetAccountChain": callAccount(t, address), "GetChallenge": callSignIn(t, address)} {
+		if !errors.Is(err, accountprotocol.ErrUnreachable) {
+			t.Errorf("%s = %v, want ErrUnreachable", call, err)
+		}
+		if failure, ok := errors.AsType[*connect.Error](err); !ok || failure.Meta().Get("Retry-After") != "30" {
+			t.Errorf("%s = %v, want the Retry-After of the server kept", call, err)
+		}
+		if errors.As(err, new(accountprotocol.RateLimitedError)) {
+			t.Errorf("%s = %v, want no RateLimitedError for a server that is away", call, err)
+		}
+	}
+}
+
+func TestAResourceExhaustedWithoutAWaitStaysTheConnectError(t *testing.T) {
+	address := startRefusingServer(t, writeRefusal(connect.CodeResourceExhausted, nil))
+
+	for call, err := range map[string]error{"GetAccountChain": callAccount(t, address), "GetChallenge": callSignIn(t, address)} {
+		if errors.As(err, new(accountprotocol.RateLimitedError)) || connect.CodeOf(err) != connect.CodeResourceExhausted {
+			t.Errorf("%s = %v, want the Connect error ResourceExhausted", call, err)
+		}
+	}
+}
+
+func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }
+
+func TestALimitOfTheRelayReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T) {
+	address := startRefusingServer(t, writeWithRetryAfter(connect.CodeResourceExhausted, &accountv1.RateLimited{RetryAfterSeconds: 30}))
+
+	_, err := accountclient.NewLinkClient(address, &http.Client{}).WaitMessages(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, 0, time.Second)
+
+	if !errors.Is(err, accountprotocol.ErrRateLimited) {
+		t.Errorf("WaitMessages = %v, want ErrRateLimited", err)
+	}
+	if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
+		t.Errorf("WaitMessages = %v, want RateLimitedError after 30 seconds", err)
+	}
+}
+
+func getRequestID(err error) string {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		return failure.Meta().Get(accountprotocol.HeaderRequestID)
+	}
+	return ""
+}
