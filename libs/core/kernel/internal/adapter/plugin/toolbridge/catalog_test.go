@@ -400,7 +400,7 @@ func TestAListingOfAnotherCatalogRevisionIsAskedAgain(t *testing.T) {
 func TestTheListingsAreAskedAgainWhenTheRevisionOfTheRunningCatalogChanges(t *testing.T) {
 	host := newTwoPlugins(t)
 	revision := "r1"
-	catalog := toolbridge.NewCatalog(host, host, host, filesIn(t, t.TempDir()), func() string { return revision }, testsupport.NewClock(), io.Discard)
+	catalog := toolbridge.NewCatalog(host, host, toolbridge.Listings{Configs: host, Files: filesIn(t, t.TempDir()), Revision: func() string { return revision }}, testsupport.NewClock(), io.Discard)
 	catalog.ListTools(t.Context(), callerPlugin)
 	host.takeStarts()
 

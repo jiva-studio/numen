@@ -21,7 +21,7 @@ func newCatalog(host *pluginHost, files *storage.Storage) *toolbridge.Catalog {
 }
 
 func newCatalogOf(host *pluginHost, files *storage.Storage, revision string) *toolbridge.Catalog {
-	return toolbridge.NewCatalog(host, host, host, files, func() string { return revision }, testsupport.NewClock(), io.Discard)
+	return toolbridge.NewCatalog(host, host, toolbridge.Listings{Configs: host, Files: files, Revision: func() string { return revision }}, testsupport.NewClock(), io.Discard)
 }
 
 // steppingClock moves a second forward on every reading.
@@ -33,7 +33,7 @@ func callLogged(t *testing.T, call *v1.CallToolRequest) map[string]any {
 	t.Helper()
 	var out bytes.Buffer
 	host := newTwoPlugins(t)
-	catalog := toolbridge.NewCatalog(host, host, host, filesIn(t, ""), func() string { return "r1" }, steppingClock{testsupport.NewClock()}, &out)
+	catalog := toolbridge.NewCatalog(host, host, toolbridge.Listings{Configs: host, Files: filesIn(t, ""), Revision: func() string { return "r1" }}, steppingClock{testsupport.NewClock()}, &out)
 
 	if _, err := catalog.CallTool(t.Context(), callerPlugin, call); err != nil {
 		t.Fatal(err)
