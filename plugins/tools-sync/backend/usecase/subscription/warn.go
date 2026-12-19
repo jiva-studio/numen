@@ -23,7 +23,7 @@ type Warn struct {
 
 // NewWarn returns the use case over the dependencies.
 func NewWarn(deps WarnDeps) *Warn {
-	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions, Choose: nil}), health: deps.Health}
+	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions}), health: deps.Health}
 }
 
 // Execute reads the subscription from the server, since its end and its grace pass with time and no hint names them, and

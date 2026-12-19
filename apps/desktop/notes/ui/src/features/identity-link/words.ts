@@ -39,7 +39,7 @@ export const WORDS = {
   ],
   linkRejectedCode: 'This code is not a link of Numen.',
   linkPreparingTitle: 'Preparing the link',
-  linkPreparingDetail: 'Waiting for the sync server. This takes a few seconds.',
+  linkPreparingDetail: 'Waiting for the account server. This takes a few seconds.',
   linkStalledTitle: 'The link did not start',
   linkStalled: "Can't connect right now. Check your internet connection and try again.",
   linkRefusedTitle: 'The link did not start',

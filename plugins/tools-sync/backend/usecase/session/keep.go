@@ -24,16 +24,14 @@ type SignIns interface {
 	Execute(ctx context.Context) (domain.Session, error)
 	// Refresh signs in again after a call that sent the failed token was refused.
 	Refresh(ctx context.Context, failed string) error
-	IsDeleted() bool
 	GetToken() string
 }
 
 // Failures reports the sign-ins that failed in a row and picks the wait before the next one.
 type Failures interface {
-	// Record reports the failed sign-in of the cause and returns the wait before the next one. isDeleted is whether
-	// this device deleted the cloud data since its last sign-in; isAdopted is whether the core took the chain of a
-	// revoke the cause names.
-	Record(ctx context.Context, cause error, isDeleted, isAdopted bool) time.Duration
+	// Record reports the failed sign-in of the cause and returns the wait before the next one. isAdopted is whether
+	// the core took the chain of a revoke the cause names.
+	Record(ctx context.Context, cause error, isAdopted bool) time.Duration
 	// Clear ends the failures in a row after a sign-in that succeeded.
 	Clear(ctx context.Context)
 	IsFailing() bool
@@ -146,7 +144,7 @@ func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
 		return 0
 	}
 	isAdopted := u.adopt(ctx, cause) == nil
-	return u.deps.Failures.Record(ctx, cause, u.deps.SignIn.IsDeleted(), isAdopted)
+	return u.deps.Failures.Record(ctx, cause, isAdopted)
 }
 
 func (u *Keep) adopt(ctx context.Context, cause error) error {

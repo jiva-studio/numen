@@ -18,10 +18,6 @@ type subscriptionClient interface {
 	UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)
 }
 
-type renewalClient interface {
-	ResumeSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)
-}
-
 // SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
 type SubscriptionAccess struct{ client subscriptionClient }
 
@@ -144,21 +140,6 @@ func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey st
 
 func (b *SubscriptionAccess) UnlinkSubscription(ctx context.Context, requestID string) (domain.State, error) {
 	read, err := b.client.UnlinkSubscription(ctx, requestID)
-	if err != nil {
-		return domain.State{}, err
-	}
-	return getState(read)
-}
-
-// Renewals takes back the cancellation of the account's subscription.
-type Renewals struct{ client renewalClient }
-
-// NewRenewals returns the typed client of the renewals.
-func NewRenewals(client renewalClient) *Renewals { return &Renewals{client: client} }
-
-// ResumeSubscription takes back the cancellation and returns the subscription of the account.
-func (r *Renewals) ResumeSubscription(ctx context.Context, requestID string) (domain.State, error) {
-	read, err := r.client.ResumeSubscription(ctx, requestID)
 	if err != nil {
 		return domain.State{}, err
 	}

@@ -212,6 +212,11 @@ mobile:
   - apps/mobile/notes/core/**
   - apps/mobile/notes/cmd/**
   - apps/mobile/notes/internal/**
+  - plugins/account/*.go
+  - plugins/account/manifest.json
+  - plugins/account/go.mod
+  - plugins/account/backend/**
+  - *accountprotocol_lib
   - plugins/tools-sync/*.go
   - plugins/tools-sync/manifest.json
   - plugins/tools-sync/go.mod

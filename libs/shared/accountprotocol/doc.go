@@ -1,6 +1,7 @@
-// Package accountprotocol is the protocol between a device and the account server: the schema of its services, the
-// bytes a device signs to sign in and to read the chain of its account, the address the server normalizes, and the
-// version header with the interceptor that checks it on the server.
+// Package accountprotocol is the protocol between a device and the account server: the bytes a device signs to sign in,
+// to read the chain of its account and to delete it, the checks a client makes, the errors of the server and the version
+// header with its two interceptors. It holds values only, so a use case may import it; the clients of the sign-in,
+// account, link and subscription services are in the package client.
 //
 // The plugins that sign in and the servers share it.
 package accountprotocol

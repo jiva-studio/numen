@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -19,9 +20,9 @@ const (
 	minHeartbeat     = time.Second
 )
 
-// ChainWaker asks the loop of the chain to read the chain of the server now.
-type ChainWaker interface {
-	WakeChain()
+// ChainStale tells the core that the server holds a longer chain than the core, which wakes Numen Account to adopt it.
+type ChainStale interface {
+	PutChainStale(ctx context.Context, length uint32) error
 }
 
 // Deps are the ports WatchChanges needs.
@@ -32,7 +33,7 @@ type Deps struct {
 	Links    ports.Links
 	Waker    ports.Waker
 	Snapshot ports.Snapshot
-	Chain    ChainWaker
+	Chain    ChainStale
 	Clock    ports.Clock
 	Jitter   ports.Jitter
 }
@@ -223,7 +224,7 @@ func (u *WatchChanges) startSilence(ctx context.Context, group *sync.WaitGroup, 
 func (u *WatchChanges) wakeFor(ctx context.Context, event ports.HintEvent) {
 	switch {
 	case event.Account != nil:
-		u.applyAccount(*event.Account)
+		u.applyAccount(ctx, *event.Account)
 		return
 	case event.Share != nil:
 		u.deps.Snapshot.ApplyShare(*event.Share)
@@ -249,7 +250,7 @@ func (u *WatchChanges) wakeFor(ctx context.Context, event ports.HintEvent) {
 	}
 }
 
-func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
+func (u *WatchChanges) applyAccount(ctx context.Context, hint ports.AccountHint) {
 	isReopened := u.heads == laterHeadsUnread
 	if u.heads != headsRead {
 		u.heads = headsRead
@@ -257,9 +258,10 @@ func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
 	}
 	u.deps.Snapshot.ApplyAccount(hint)
 	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.latest.CatalogVersion, hint.ChainLength > u.latest.ChainLength
-	u.latest.CatalogVersion, u.latest.ChainLength = max(u.latest.CatalogVersion, hint.CatalogVersion), max(u.latest.ChainLength, hint.ChainLength)
-	if isChainGrown {
-		u.deps.Chain.WakeChain()
+	u.latest.CatalogVersion = max(u.latest.CatalogVersion, hint.CatalogVersion)
+	// A report the core did not take is sent again with the next hint of the account.
+	if isChainGrown && u.deps.Chain.PutChainStale(ctx, checkedint.ClampUint64ToUint32(hint.ChainLength)) == nil {
+		u.latest.ChainLength = hint.ChainLength
 	}
 	switch {
 	case isReopened:

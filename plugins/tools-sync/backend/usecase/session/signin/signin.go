@@ -130,21 +130,6 @@ func (s *SignIn) run(ctx context.Context) (domain.Session, error) {
 	return current, err
 }
 
-// IsDeleted reports whether this device deleted the cloud data of the account since the last sign-in that succeeded.
-func (s *SignIn) IsDeleted() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.state.IsDeleted()
-}
-
-// SetDeleted records that this device deleted the cloud data of the account, and drops the token of the session the
-// server ended.
-func (s *SignIn) SetDeleted() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.state.SetDeleted()
-}
-
 // DropAccount drops the token of the session, for an identity that is gone or belongs to another account.
 func (s *SignIn) DropAccount() {
 	s.mu.Lock()

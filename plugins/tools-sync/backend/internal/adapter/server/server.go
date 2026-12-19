@@ -22,16 +22,12 @@ type Config struct {
 
 // Server is the sync server at an address.
 type Server struct {
-	client  *syncclient.SignInClient
-	account *syncclient.AccountClient
+	client *syncclient.SignInClient
 }
 
 // New returns the server at the address of the config.
 func New(cfg Config) *Server {
-	return &Server{
-		client:  syncclient.NewSignInClient(cfg.Address, cfg.HTTP, cfg.Now),
-		account: syncclient.NewAccountClient(cfg.Address, cfg.HTTP, func() string { return "" }),
-	}
+	return &Server{client: syncclient.NewSignInClient(cfg.Address, cfg.HTTP, cfg.Now)}
 }
 
 // GetChallenge asks for a challenge. It returns one only if it names the address dialed, expires near
@@ -87,33 +83,6 @@ type refusal struct {
 
 func (r refusal) Is(target error) bool { return target == r.kind }
 func (r refusal) Unwrap() error        { return r.error }
-
-// GetChainReadChallenge asks for a challenge of the root key, with the checks of GetChallenge. Its message is the
-// one the recovery key signs to read the chain of its account.
-func (s *Server) GetChainReadChallenge(ctx context.Context, rootSignKey []byte) (session.Challenge, error) {
-	challenge, err := s.client.GetChainReadChallenge(ctx, rootSignKey)
-	if err != nil {
-		return session.Challenge{}, readError(err)
-	}
-	return session.Challenge{ID: challenge.ID, Message: challenge.Message, ExpiresAt: challenge.ExpiresAt}, nil
-}
-
-// GetAccountChainByRoot returns the chain the server stores for the account of the root key, and false when it
-// has no such account.
-func (s *Server) GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) ([]byte, bool, error) {
-	chain, found, err := s.account.GetAccountChainByRoot(ctx, challengeID, rootSignKey, signature)
-	return chain, found, readError(err)
-}
-
-// GetAccountDeleteChallenge runs the checks of GetChallenge. A signature over its message deletes the account and
-// never signs in.
-func (s *Server) GetAccountDeleteChallenge(ctx context.Context, deviceSignKey []byte) (session.Challenge, error) {
-	challenge, err := s.client.GetAccountDeleteChallenge(ctx, deviceSignKey)
-	if err != nil {
-		return session.Challenge{}, readError(err)
-	}
-	return session.Challenge{ID: challenge.ID, Message: challenge.Message, ExpiresAt: challenge.ExpiresAt}, nil
-}
 
 // GetVaultDeleteChallenge runs the checks of GetChallenge. A signature over its message deletes the vault and nothing
 // else.

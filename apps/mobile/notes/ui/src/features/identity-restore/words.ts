@@ -10,5 +10,5 @@ export const WORDS = {
   wordsOverCount: (count: number): string =>
     `${count} words: the recovery words are 12. Remove the extra words.`,
   restoreWaiting:
-    'The sync server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.',
+    'The account server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.',
 } as const

@@ -75,9 +75,11 @@ replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../../libs/shared
 require (
 	connectrpc.com/connect v1.21.1
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
+	github.com/jiva-studio/numen/libs/shared/accountprotocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
+	github.com/jiva-studio/numen/plugins/account v0.0.0
 	github.com/jiva-studio/numen/plugins/connections-compute v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
 	github.com/jiva-studio/numen/plugins/tools-sync v0.0.0
@@ -95,6 +97,8 @@ replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/ag
 
 replace github.com/jiva-studio/numen/plugins/agents-tools-vault => ../../../plugins/agents-tools-vault
 
+replace github.com/jiva-studio/numen/plugins/account => ../../../plugins/account
+
 replace github.com/jiva-studio/numen/plugins/connections-compute => ../../../plugins/connections-compute
 
 replace github.com/jiva-studio/numen/plugins/engines-embeddings => ../../../plugins/engines-embeddings
@@ -110,5 +114,7 @@ replace github.com/jiva-studio/numen/libs/shared/identity => ../../../libs/share
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../../libs/shared/rerank
 
 replace github.com/jiva-studio/numen/libs/shared/licensing => ../../../libs/shared/licensing
+
+replace github.com/jiva-studio/numen/libs/shared/accountprotocol => ../../../libs/shared/accountprotocol
 
 replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../../libs/shared/syncprotocol
