@@ -107,13 +107,18 @@ func (u *Keep) Execute(ctx context.Context) error {
 
 func (u *Keep) signIn(ctx context.Context) time.Duration {
 	current, err := u.deps.SignIn.Execute(ctx)
+	if errors.Is(err, domain.ErrAccountDeleted) && u.deps.Deleted != nil && ctx.Err() == nil {
+		if forgetErr := u.deps.Deleted.Execute(ctx); forgetErr != nil {
+			err = errors.Join(err, forgetErr)
+		} else {
+			u.record(err)
+			err = domain.ErrSyncNotChosen
+		}
+	}
 	if errors.Is(err, domain.ErrSyncNotChosen) {
 		u.setFailure(nil)
 		u.deps.Failures.Clear(ctx)
 		return choiceReadInterval
-	}
-	if errors.Is(err, domain.ErrAccountDeleted) && u.deps.Deleted != nil && ctx.Err() == nil {
-		return u.forgetAccount(ctx, err)
 	}
 	if err != nil {
 		if ctx.Err() == nil {
@@ -129,18 +134,6 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 		u.deps.Deleted.ClearItem(ctx)
 	}
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
-}
-
-func (u *Keep) forgetAccount(ctx context.Context, cause error) time.Duration {
-	u.record(cause)
-	if err := u.deps.Deleted.Execute(ctx); err != nil {
-		failure := errors.Join(cause, err)
-		u.setFailure(failure)
-		return u.raise(ctx, failure)
-	}
-	u.setFailure(nil)
-	u.deps.Failures.Clear(ctx)
-	return choiceReadInterval
 }
 
 func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
