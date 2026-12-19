@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { IdentityApi } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
-import { isReminderDue, readClosing, writeClosing } from '../lib/reminderSchedule'
+import { isReminderDue, readReminderClosing, writeReminderClosing } from '../lib/reminderSchedule'
 
 const CLOSING_KEY = 'numen.backup-reminder'
 
@@ -22,13 +22,13 @@ export function useBackupReminder(
       isShown.value = false
       return
     }
-    isShown.value = isReminderDue(readClosing(await storage.getItem(CLOSING_KEY)), now())
+    isShown.value = isReminderDue(readReminderClosing(await storage.getItem(CLOSING_KEY)), now())
   }
 
   async function close(): Promise<void> {
     isShown.value = false
-    const closing = readClosing(await storage.getItem(CLOSING_KEY))
-    await storage.setItem(CLOSING_KEY, writeClosing({ count: (closing?.count ?? 0) + 1, closedAt: now() }))
+    const closing = readReminderClosing(await storage.getItem(CLOSING_KEY))
+    await storage.setItem(CLOSING_KEY, writeReminderClosing({ count: (closing?.count ?? 0) + 1, closedAt: now() }))
   }
 
   return { isShown, load, close }

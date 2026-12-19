@@ -21,7 +21,6 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   registerPlugin: () => numenCore,
 }))
 
-/** Draws that ask for the words #3, #7 and #11. */
 const drawPositions = (): ((limit: number) => number) => {
   const draws = [6, 2, 8]
   return (limit) => Math.min(draws.shift() ?? 0, limit - 1)

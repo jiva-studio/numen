@@ -1,6 +1,6 @@
-/** When the closed reminder to back up the identity comes back: after 1, 3, 7 and 14 days, then every 30 days. */
+/** When the closed reminder to back up the identity is shown again: after 1, 3, 7 and 14 days, then every 30 days. */
 import { describe, expect, it } from 'vitest'
-import { isReminderDue, readClosing, writeClosing } from './reminderSchedule'
+import { isReminderDue, readReminderClosing, writeReminderClosing } from './reminderSchedule'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const CLOSED_AT = Date.UTC(2026, 11, 19, 9, 0)
@@ -25,17 +25,17 @@ describe('isReminderDue', () => {
   })
 })
 
-describe('readClosing', () => {
+describe('readReminderClosing', () => {
   it('reads back the closing it wrote', () => {
     const closing = { count: 3, closedAt: CLOSED_AT }
 
-    expect(readClosing(writeClosing(closing))).toStrictEqual(closing)
+    expect(readReminderClosing(writeReminderClosing(closing))).toStrictEqual(closing)
   })
 
   it.each([null, '', 'closed', '{"count":"3","closedAt":0}', '{"count":0,"closedAt":0}'])(
     'reads no closing from %j',
     (text) => {
-      expect(readClosing(text)).toBeUndefined()
+      expect(readReminderClosing(text)).toBeUndefined()
     },
   )
 })

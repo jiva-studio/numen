@@ -94,6 +94,7 @@ describe('createIdentityApi', () => {
         'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
     })
   })
+})
 
 describe('createIdentityApi backup', () => {
   it('reads a new identity as not backed up while the core keeps its words', async () => {

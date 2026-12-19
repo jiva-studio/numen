@@ -44,7 +44,7 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-/** A reminder. */
+/** The reminder of an identity without backup. */
 export const AReminderCard: Story = {}
 
 /** A text far too long wraps under the title. */
@@ -63,7 +63,8 @@ export const Dark: Story = {
   globals: DARK,
   play: async ({ canvasElement }) => {
     await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('region')).toBeVisible()
+    const card = within(canvasElement).getByRole('region')
+    await waitFor(() => expect(card).toBeVisible())
   },
 }
 

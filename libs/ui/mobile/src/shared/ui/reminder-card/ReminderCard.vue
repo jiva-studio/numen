@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A reminder the person can close: a card with a title, a text and one action. The card is a region named by its
- * title; whoever draws it decides when it comes back after a close.
+ * title; whoever draws it decides when it is shown again after a close.
  */
 import { X } from '@lucide/vue'
 import { Button } from '@numen/ui'

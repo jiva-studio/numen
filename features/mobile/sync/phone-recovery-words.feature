@@ -10,7 +10,7 @@ Feature: The backup of the identity on a phone
   Background:
     Given a sync server runs
 
-  Rule: The phone reminds the person to back up the identity until the backup is made
+  Rule: The phone reminds the person to back up the identity
 
     Scenario: A new identity reminds the person to back it up
       When the person creates an identity on the phone
@@ -21,11 +21,16 @@ Feature: The backup of the identity on a phone
       Then the phone has an identity
       And the sync settings of the phone show "Back up your identity"
 
-    Scenario: A closed reminder comes back the next day
+    Scenario: A closed reminder is shown again the next day
       Given the phone has an identity without backup
       And the person closes the reminder "Back up your identity" on the phone
       When 1 day passes
       Then the home screen of the phone shows "Back up your identity"
+
+    Scenario: A restored identity needs no backup on the phone
+      Given the person creates an identity
+      When the person restores the identity from its recovery words on the phone
+      Then the sync settings of the phone do not show "Back up your identity"
 
   Rule: The check of 3 recovery words makes the backup
 

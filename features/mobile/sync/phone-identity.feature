@@ -22,11 +22,6 @@ Feature: An identity and Numen Sync on a phone
       Then the phone warns about "Some words are not valid."
       And the phone has no identity
 
-    Scenario: A restored identity needs no backup on the phone
-      Given the person creates an identity
-      When the person restores the identity from its recovery words on the phone
-      Then the sync settings of the phone do not show "Back up your identity"
-
   Rule: The recovery words replace an identity of the phone without backup
 
     Background:

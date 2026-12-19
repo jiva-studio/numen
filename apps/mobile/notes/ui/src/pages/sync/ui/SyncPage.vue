@@ -61,7 +61,7 @@ const noticeClass = computed(() =>
       @copy="recoveryWords.copy(create.words.value)"
       @finish="steps.finishCreate"
     />
-    <section v-if="stage === 'replace'" class="sync__block sync__choice" role="alertdialog">
+    <section v-if="stage === 'replace'" class="sync__block sync__choice">
       <h2 class="sync__question">{{ WORDS.replaceTitle }}</h2>
       <p class="sync__lead">{{ WORDS.replaceText }}</p>
       <Button class="sync__action" data-testid="replace-identity" @click="steps.confirmReplace">

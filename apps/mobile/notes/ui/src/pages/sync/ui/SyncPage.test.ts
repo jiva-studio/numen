@@ -109,7 +109,6 @@ const isInOrder = (text: string, words: readonly string[]): boolean => {
   return true
 }
 
-/** Types the words of the recovery words at the positions the check asks for; `wrong` takes the place of the second. */
 async function enterCheckedWords(page: VueWrapper, wrong?: string): Promise<void> {
   const fields = findAll(page, 'check-word')
   for (const [index, field] of fields.entries()) {

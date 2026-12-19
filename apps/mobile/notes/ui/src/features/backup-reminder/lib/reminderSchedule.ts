@@ -1,6 +1,6 @@
 /**
- * When the closed reminder to back up the identity comes back: 1, 3, 7 and 14 days after its first four closes, then
- * 30 days after each later one.
+ * When the closed reminder to back up the identity is shown again: 1, 3, 7 and 14 days after its first four closes,
+ * then 30 days after each later one.
  */
 const DAY_MS = 24 * 60 * 60 * 1000
 const FIRST_WAITS_DAYS = [1, 3, 7, 14] as const
@@ -20,7 +20,7 @@ export function isReminderDue(closing: ReminderClosing | undefined, now: number)
 }
 
 /** The closing kept in `text`, or undefined when the text holds none. */
-export function readClosing(text: string | null): ReminderClosing | undefined {
+export function readReminderClosing(text: string | null): ReminderClosing | undefined {
   if (text === null || text === '') return undefined
   let parsed: unknown
   try {
@@ -34,4 +34,4 @@ export function readClosing(text: string | null): ReminderClosing | undefined {
   return { count, closedAt }
 }
 
-export const writeClosing = (closing: ReminderClosing): string => JSON.stringify(closing)
+export const writeReminderClosing = (closing: ReminderClosing): string => JSON.stringify(closing)

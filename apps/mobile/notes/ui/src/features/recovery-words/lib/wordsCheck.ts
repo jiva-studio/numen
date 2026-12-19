@@ -31,7 +31,7 @@ export function pickPositions(draw: (limit: number) => number = drawBelow): read
 /** The word as the core compares it: without the spaces around it and in lower case. */
 export const normalizeWord = (word: string): string => word.trim().toLowerCase()
 
-/** The positions whose answer is not the word of `words` at that position. */
+/** Compares each answer with the word at its position, case and spaces aside, as the core does. */
 export const findWrongPositions = (
   words: readonly string[],
   answers: readonly WordAnswer[],
