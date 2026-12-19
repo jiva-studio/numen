@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -568,5 +569,33 @@ func TestStartRestoreOverUnsaved_KeepsTheIdentityWhenTheKeyStoreRefusesTheRestor
 	}
 	if found, err := k.get.Execute(t.Context()); err != nil || found.AccountFingerprint != created.AccountFingerprint {
 		t.Errorf("the identity is gone after a refused write of the restore: %v", err)
+	}
+}
+
+func TestStartRestoreAndGetOrCreateIdentity_FinishBothWhenTheyRunAtTheSameTime(t *testing.T) {
+	t.Parallel()
+	for range 50 {
+		k := newBackupKit()
+		var calls sync.WaitGroup
+		begin := make(chan struct{})
+		calls.Go(func() {
+			<-begin
+			_ = k.start.Execute(t.Context(), getLegalWords(), "", true)
+		})
+		calls.Go(func() {
+			<-begin
+			_, _ = k.getOrCreate.Execute(t.Context())
+		})
+		finished := make(chan struct{})
+		go func() {
+			calls.Wait()
+			close(finished)
+		}()
+		close(begin)
+		select {
+		case <-finished:
+		case <-time.After(10 * time.Second):
+			t.Fatal("a restore and the creation of the identity wait for each other")
+		}
 	}
 }
