@@ -4,7 +4,6 @@ import (
 	"errors"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -21,8 +20,6 @@ func newBillingWorld(t *testing.T) *world {
 	words := synctest.NewWords(t)
 	return &world{server: server, clock: clock, words: words, c: synctest.NewUnsubscribedComputer(t, server, clock, "Test", words)}
 }
-
-func rfc3339(at time.Time) string { return at.UTC().Format(time.RFC3339) }
 
 func TestGetSubscription_ReportsNoPhaseAndAsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
 	w := newBillingWorld(t)
@@ -56,7 +53,7 @@ func TestGetSubscription_ReportsNoSubscriptionForANewAccount(t *testing.T) {
 	}
 }
 
-func TestGetSubscription_ReportsTheActivePhaseWithTheTimesAsRFC3339(t *testing.T) {
+func TestGetSubscription_ReportsTheActivePhase(t *testing.T) {
 	w := newWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
@@ -65,14 +62,7 @@ func TestGetSubscription_ReportsTheActivePhaseWithTheTimesAsRFC3339(t *testing.T
 		t.Fatal(err)
 	}
 
-	periodEnd := w.clock.Now().Add(30 * 24 * time.Hour)
-	want := api.GetSubscriptionResponse{
-		HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseActive, PeriodEndAt: rfc3339(periodEnd),
-		WritesEndAt: rfc3339(periodEnd.Add(7 * 24 * time.Hour)), DeleteAt: rfc3339(periodEnd.Add(60 * 24 * time.Hour)),
-		Plan: "prod_basic", QuotaBytes: 10 << 30,
-		Role: api.RoleOwner, Actions: []api.Action{api.ActionOpenBillingPortal, api.ActionChangePlan},
-	}
-	if !reflect.DeepEqual(got, want) {
+	if want := (api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseActive}); got != want {
 		t.Errorf("response = %+v, want %+v", got, want)
 	}
 }
@@ -98,9 +88,6 @@ func TestGetSubscription_ReportsEachPhaseTheServerSets(t *testing.T) {
 
 		if got.Phase != one.want || !got.HasIdentity {
 			t.Errorf("%s: response = %+v, want phase %s", name, got, one.want)
-		}
-		if one.want != api.PhaseNone && (got.PeriodEndAt == "" || got.WritesEndAt == "" || got.DeleteAt == "") {
-			t.Errorf("%s: response = %+v, want the three times", name, got)
 		}
 	}
 }
@@ -136,14 +123,12 @@ func TestGetStatus_ReportsNoSubscriptionItem(t *testing.T) {
 	}
 }
 
-const gib = 1 << 30
-
 func payFor(t *testing.T, w *world, plan string) {
 	t.Helper()
 	w.c.Subscribe(t, w.server.Stack, plan)
 }
 
-func TestGetSubscription_ReportsThePlanAfterThePersonPaidForIt(t *testing.T) {
+func TestGetSubscription_ReportsTheActivePhaseAfterThePersonPaid(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
@@ -153,28 +138,8 @@ func TestGetSubscription_ReportsThePlanAfterThePersonPaidForIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Plan != "prod_plus" || got.QuotaBytes != 100*gib || got.UsedBytes != 0 {
-		t.Errorf("response = %+v, want the plan plus with 100 GiB and nothing used", got)
-	}
-}
-
-func TestGetSubscription_ReportsTheUsedBytes(t *testing.T) {
-	w := newBillingWorld(t)
-	backend := service.NewBackend(w.c.SyncDeps())
-	payFor(t, w, "prod_plus")
-	w.c.Connect(t, "Test")
-	w.c.WriteFileOfSize("Test", "Notes/Big.md", 1<<20)
-	if err := w.c.Sync(t.Context(), "Test"); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got.UsedBytes == 0 || got.QuotaBytes != 100*gib {
-		t.Errorf("response = %+v, want some bytes used of 100 GiB", got)
+	if got.Phase != api.PhaseActive {
+		t.Errorf("response = %+v, want the active phase", got)
 	}
 }
 
@@ -189,7 +154,7 @@ func TestGetSubscription_ShowsTheSecondDeviceOfTheAccountTheSubscriptionTheFirst
 		t.Fatal(err)
 	}
 
-	if got.Phase != api.PhaseActive || got.Plan != "prod_plus" {
-		t.Errorf("the second device sees phase %q and plan %q, want active and prod_plus", got.Phase, got.Plan)
+	if got.Phase != api.PhaseActive {
+		t.Errorf("the second device sees phase %q, want active", got.Phase)
 	}
 }

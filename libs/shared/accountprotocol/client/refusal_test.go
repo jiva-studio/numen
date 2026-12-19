@@ -73,7 +73,7 @@ func TestReadErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
 				if tc.is != nil && !errors.Is(err, tc.is) {
 					t.Errorf("%s = %v, want %v", call, err, tc.is)
 				}
-				if got := accountprotocol.GetRequestID(err); got != requestID {
+				if got := getRequestID(err); got != requestID {
 					t.Errorf("%s: request id = %q, want %q", call, got, requestID)
 				}
 			}
@@ -156,4 +156,11 @@ func TestALimitOfTheRelayReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T) 
 	if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
 		t.Errorf("WaitMessages = %v, want RateLimitedError after 30 seconds", err)
 	}
+}
+
+func getRequestID(err error) string {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		return failure.Meta().Get(accountprotocol.HeaderRequestID)
+	}
+	return ""
 }

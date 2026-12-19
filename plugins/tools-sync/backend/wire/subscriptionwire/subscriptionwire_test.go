@@ -3,7 +3,6 @@ package subscriptionwire_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -56,57 +55,24 @@ func TestGetSubscription_ReturnsOtherFailuresAsErrors(t *testing.T) {
 	}
 }
 
-func TestGetSubscription_AnswersTheRoleAndTheActionsOfTheServer(t *testing.T) {
-	source := &subscriptions{state: subscription.State{
-		Phase: subscription.PhaseActive, Role: subscription.RoleOwner,
-		Actions: []subscription.Action{subscription.ActionChangePlan, subscription.ActionOpenBillingPortal, subscription.ActionUnlink},
-	}}
+func TestGetSubscription_AnswersThePhaseOfTheServer(t *testing.T) {
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseGrace}}
 
 	got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	if got.Role != api.RoleOwner || !slices.Equal(got.Actions, []api.Action{api.ActionChangePlan, api.ActionOpenBillingPortal, api.ActionUnlink}) {
-		t.Errorf("role %q and actions %v, want owner with changePlan, openBillingPortal and unlink", got.Role, got.Actions)
+	want := api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseGrace}
+	if err != nil || got != want {
+		t.Errorf("GetSubscription = %+v, %v; want %+v", got, err, want)
 	}
 }
 
-func TestGetSubscription_AnswersAMemberRoleAndNoRoleWhenTheServerSentNone(t *testing.T) {
-	member := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, Role: subscription.RoleMember, Actions: []subscription.Action{subscription.ActionUnlink}}}
-	legacy := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}
+func TestGetSubscription_AnswersNoPhaseWhenSyncIsNotChosen(t *testing.T) {
+	source := &subscriptions{err: sessiondomain.ErrSyncNotChosen}
 
-	gotMember, err := newMethods(identity{}, member).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotLegacy, err := newMethods(identity{}, legacy).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 
-	if gotMember.Role != api.RoleMember || !slices.Equal(gotMember.Actions, []api.Action{api.ActionUnlink}) {
-		t.Errorf("member: role %q and actions %v, want member with unlink", gotMember.Role, gotMember.Actions)
-	}
-	if gotLegacy.Role != "" || len(gotLegacy.Actions) != 0 {
-		t.Errorf("legacy: role %q and actions %v, want none", gotLegacy.Role, gotLegacy.Actions)
-	}
-}
-
-func TestGetSubscription_ReturnsTheCancellation(t *testing.T) {
-	canceled := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, IsCanceled: true}}
-	renewing := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}
-
-	gotCanceled, err := newMethods(identity{}, canceled).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotRenewing, err := newMethods(identity{}, renewing).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !gotCanceled.IsCanceled || gotRenewing.IsCanceled {
-		t.Errorf("canceled %v and renewing %v, want true and false", gotCanceled.IsCanceled, gotRenewing.IsCanceled)
+	want := api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: false, Phase: ""}
+	if err != nil || got != want {
+		t.Errorf("GetSubscription = %+v, %v; want %+v", got, err, want)
 	}
 }

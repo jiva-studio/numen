@@ -94,8 +94,8 @@ func newUpdateRequiredFailure(t *testing.T) *connect.Error {
 func TestReadChangePlanErrorKeepsTheConnectErrorOfAnUpdateRequired(t *testing.T) {
 	err := ReadChangePlanError(newUpdateRequiredFailure(t))
 
-	if !errors.Is(err, ErrUpdateRequired) || connect.CodeOf(err) != connect.CodeFailedPrecondition || GetRequestID(err) != "request-7" {
-		t.Errorf("ReadChangePlanError = %v (code %v, request id %q), want ErrUpdateRequired with the Connect error kept", err, connect.CodeOf(err), GetRequestID(err))
+	if !errors.Is(err, ErrUpdateRequired) || connect.CodeOf(err) != connect.CodeFailedPrecondition || getRequestID(err) != "request-7" {
+		t.Errorf("ReadChangePlanError = %v (code %v, request id %q), want ErrUpdateRequired with the Connect error kept", err, connect.CodeOf(err), getRequestID(err))
 	}
 	if errors.Is(err, ErrNoActiveSubscription) {
 		t.Errorf("ReadChangePlanError = %v, want no ErrNoActiveSubscription", err)
@@ -105,10 +105,17 @@ func TestReadChangePlanErrorKeepsTheConnectErrorOfAnUpdateRequired(t *testing.T)
 func TestReadResumeErrorKeepsAnUpdateRequiredApartFromNoActiveSubscription(t *testing.T) {
 	err := ReadResumeError(newUpdateRequiredFailure(t))
 
-	if !errors.Is(err, ErrUpdateRequired) || GetRequestID(err) != "request-7" {
+	if !errors.Is(err, ErrUpdateRequired) || getRequestID(err) != "request-7" {
 		t.Errorf("ReadResumeError = %v, want ErrUpdateRequired with the Connect error kept", err)
 	}
 	if errors.Is(err, ErrNoActiveSubscription) {
 		t.Errorf("ReadResumeError = %v, want no ErrNoActiveSubscription", err)
 	}
+}
+
+func getRequestID(err error) string {
+	if failure, ok := errors.AsType[*connect.Error](err); ok {
+		return failure.Meta().Get(HeaderRequestID)
+	}
+	return ""
 }
