@@ -300,8 +300,12 @@ func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *
 			_, err := client.AdoptChain(t.Context(), connect.NewRequest(&v1.AdoptChainRequest{Chain: []byte("chain")}))
 			return err
 		},
-		"PutRevokeBoundaries": func() error {
-			_, err := client.PutRevokeBoundaries(t.Context(), connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: []byte("device")}))
+		"PutRevokeProgress": func() error {
+			_, err := client.PutRevokeProgress(t.Context(), connect.NewRequest(&v1.PutRevokeProgressRequest{DeviceSignKey: []byte("device"), Progress: v1.RevokeProgress_REVOKE_PROGRESS_SIGNED_OUT}))
+			return err
+		},
+		"PutChainStale": func() error {
+			_, err := client.PutChainStale(t.Context(), connect.NewRequest(&v1.PutChainStaleRequest{ChainLength: 3}))
 			return err
 		},
 		"GetPendingRestore": func() error {
@@ -330,6 +334,25 @@ func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *
 		if got := connect.CodeOf(call()); got == connect.CodePermissionDenied {
 			t.Errorf("%s with identity:link: permission denied, want the call to pass the permission check", name)
 		}
+	}
+}
+
+func TestPutRevokeBoundariesNeedsThePermissionIdentityRevokeAndNotIdentityLink(t *testing.T) {
+	h := newAccountHost(t)
+	client := h.client("token-a")
+	call := func() error {
+		_, err := client.PutRevokeBoundaries(t.Context(), connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: []byte("device")}))
+		return err
+	}
+
+	h.callers.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink}
+	if got := connect.CodeOf(call()); got != connect.CodePermissionDenied {
+		t.Errorf("with identity and identity:link: code = %v, want permission denied", got)
+	}
+
+	h.callers.granted = []string{manifest.PermissionIdentityRevoke}
+	if got := connect.CodeOf(call()); got == connect.CodePermissionDenied {
+		t.Error("with identity:revoke: permission denied, want the call to pass the permission check")
 	}
 }
 

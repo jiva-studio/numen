@@ -41,7 +41,7 @@ func TestRevokeDevice_TheNewKeysReplaceTheRecordOnlyAfterTheServerAcceptedTheCha
 	if err := l.host.revoke().Execute(t.Context(), l.fingerprintOf(t, l.joiner)); err != nil {
 		t.Fatalf("RevokeDevice() = %v", err)
 	}
-	pending, err := l.host.publish().Execute(t.Context())
+	pending, err := l.host.publish().Execute(t.Context(), publisherID)
 	if err != nil || !pending.IsPending {
 		t.Fatalf("GetChainPublish() = %+v, %v, want a pending chain", pending, err)
 	}
@@ -94,7 +94,7 @@ func TestRevokeDevice_RefusesThisDeviceAndAnUnknownDevice(t *testing.T) {
 	if err := l.host.revoke().Execute(t.Context(), "0000 0000 0000 0000 0000 0000 0000 0000"); !errors.Is(err, identitydomain.ErrUnknownDevice) {
 		t.Errorf("an unknown device: error = %v, want ErrUnknownDevice", err)
 	}
-	if pending, err := l.host.publish().Execute(t.Context()); err != nil || pending.IsPending {
+	if pending, err := l.host.publish().Execute(t.Context(), publisherID); err != nil || pending.IsPending {
 		t.Errorf("a refused revoke left %+v pending: %v", pending, err)
 	}
 }
@@ -139,7 +139,7 @@ func TestChainPublished_RevokeAbortsWhenRevokedDeviceAddedDeviceMeanwhile(t *tes
 			t.Errorf("%+v is revoked: the revoke was aborted", device)
 		}
 	}
-	if pending, err := l.host.publish().Execute(t.Context()); err != nil || pending.IsPending {
+	if pending, err := l.host.publish().Execute(t.Context(), publisherID); err != nil || pending.IsPending {
 		t.Errorf("an aborted revoke is still pending: %+v, %v", pending, err)
 	}
 }
@@ -221,14 +221,15 @@ func TestAdoptChain_RefusesBytesThatAreNotAChain(t *testing.T) {
 	}
 }
 
-func TestRevokeDevice_RemovesDeviceFromListBeforeServerAnswers(t *testing.T) {
+func TestRevokeDevice_KeepsTheDeviceListedAsPendingUntilTheServerTookTheRevoke(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
-	if err := l.host.revoke().Execute(t.Context(), l.fingerprintOf(t, l.joiner)); err != nil {
+	phone := l.fingerprintOf(t, l.joiner)
+	if err := l.host.revoke().Execute(t.Context(), phone); err != nil {
 		t.Fatal(err)
 	}
 	devices, err := l.host.devices().Execute(t.Context())
-	if err != nil || len(devices) != 1 || !devices[0].IsThis {
-		t.Errorf("devices = %+v, %v, want this device alone while the revoke waits for the server", devices, err)
+	if err != nil || len(devices) != 2 || devices[1].Fingerprint != phone || devices[1].Removal != identitydomain.RemovalPending {
+		t.Errorf("devices = %+v, %v, want the phone listed as pending removal while the revoke waits for the server", devices, err)
 	}
 }

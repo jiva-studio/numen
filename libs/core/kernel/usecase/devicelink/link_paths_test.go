@@ -120,7 +120,7 @@ func newAccount(t *testing.T) *account {
 	return &account{
 		record: record, state: state, keys: keys, joiner: joiner, joined: joined, clock: clock,
 		hostEnd: hostEnd, joinerEnd: joinerEnd, store: store,
-		deps: Deps{record: record, names: staticDeviceName{name: "Laptop"}, clock: clock, random: rand.Reader, links: store},
+		deps: Deps{record: record, names: staticDeviceName{name: "Laptop"}, clock: clock, random: rand.Reader, links: store, answerers: noAnswerers{}},
 	}
 }
 
@@ -745,7 +745,7 @@ func TestAnExpiredLinkPublishesNoChain(t *testing.T) {
 	a := newAccount(t)
 	a.startHost(identitydomain.LinkPhasePublishing).progress.StartedAt = getStart().Add(-11 * time.Minute)
 
-	pending, err := NewGetChainPublish(a.deps).Execute(t.Context())
+	pending, err := NewGetChainPublish(a.deps).Execute(t.Context(), "md.numen.account")
 
 	if err != nil || pending.IsPending {
 		t.Errorf("the publish is %+v (%v), want none", pending, err)
@@ -931,7 +931,7 @@ func TestBoundariesNeedTheStateAndTheKeys(t *testing.T) {
 	for name, record := range map[string]faultyRecord{"the state": {read: errFaulty}, "the keys": {state: &noKeys}} {
 		record.IdentityRecord = a.record
 
-		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), a.joiner.Public().Sign, nil)
+		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false)
 
 		if err == nil || chain != nil || (name == "the state" && !errors.Is(err, errFaulty)) {
 			t.Errorf("%s: the chain is %x and the error %v, want none and a failure", name, chain, err)
@@ -1110,7 +1110,7 @@ func TestTheBoundariesOfARevokeAreAChangeOfTheLinks(t *testing.T) {
 	}
 	before := a.store.ticker.getVersion()
 
-	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), a.joiner.Public().Sign, nil); err != nil {
+	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false); err != nil {
 		t.Fatal(err)
 	}
 
