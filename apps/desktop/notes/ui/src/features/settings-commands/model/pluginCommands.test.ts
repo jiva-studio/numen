@@ -38,7 +38,9 @@ describe('the command that enables a plugin', () => {
     const { commands } = setup()
     const row = commands.commands.find((one) => one.id === 'app:plugin.enable')
 
-    expect(row?.isAvailable(front, { canRun: () => true, reportCannotRun: () => undefined })).toBe(false)
+    expect(row?.isAvailable(front, { canRun: () => true, reportCannotRun: () => undefined })).toBe(
+      false,
+    )
   })
 
   it('turns on the plugin its value names', async () => {

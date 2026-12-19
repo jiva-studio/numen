@@ -23,7 +23,6 @@ export function isHealthActionOffered<Action extends PluginHealthAction>(
 ): action is Action {
   if (!action || !gate.canRunCommand(action.command)) return false
   return (
-    action.command !== COMMAND.enablePlugin ||
-    !gate.isPluginEnabled(action.values['plugin'] ?? '')
+    action.command !== COMMAND.enablePlugin || !gate.isPluginEnabled(action.values['plugin'] ?? '')
   )
 }

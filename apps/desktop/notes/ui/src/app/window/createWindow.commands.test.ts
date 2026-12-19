@@ -386,6 +386,7 @@ describe('the parts of the window wired together', () => {
         commands: plugins.hostPort.commands,
         getCommandTitle: (id) => id,
         getPluginName: (id) => id,
+        isPluginEnabled: () => true,
       },
     })
     expect(getWriterSpy).toHaveBeenCalledWith('command')

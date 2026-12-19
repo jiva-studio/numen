@@ -254,10 +254,7 @@ function createInstallationLicenses(licenses: LicenseStore) {
 }
 
 function createInstallationIdentity(
-  identity: Pick<
-    IdentityStore,
-    'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete'
-  >,
+  identity: Pick<IdentityStore, 'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete'>,
 ): IdentityCalls {
   return {
     identity: identity.identity,

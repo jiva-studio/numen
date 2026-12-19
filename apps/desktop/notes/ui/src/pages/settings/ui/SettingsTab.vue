@@ -20,10 +20,7 @@ const props = defineProps<{ state: SettingsTabState }>()
 /* --------------------------------- State ---------------------------------- */
 const { installation, initialSearchQuery } = props.state
 const health = computed(() =>
-  groupManagedHealth(
-    installation.plugin.health.items.value,
-    installation.plugin.health,
-  ),
+  groupManagedHealth(installation.plugin.health.items.value, installation.plugin.health),
 )
 useLicensesPage(() => installation.licenses)
 const { paidProducts } = useIdentityPage(

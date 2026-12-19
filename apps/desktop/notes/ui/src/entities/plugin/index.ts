@@ -20,8 +20,5 @@ export { createAuditReader, type AuditAnswer, type AuditReader } from './api/aud
 export { createReportReader, type ReportAnswer, type ReportReader } from './api/report'
 export { PLUGIN_FAILURE_WORDS } from './words'
 export { getPaletteId } from './lib/paletteId'
-export {
-  isHealthActionOffered,
-  type HealthActionGate,
-} from './lib/healthAction'
+export { isHealthActionOffered, type HealthActionGate } from './lib/healthAction'
 export { getNamedTarget, toRunTarget } from './lib/runTarget'
