@@ -233,7 +233,7 @@ function onBack(): void {
   <BackupReminder
     :identity="identity"
     :storage="device.storage"
-    :is-allowed="!pages.page.value && !notice.text.value"
+    :is-allowed="!pages.page.value && !notice.text.value && !device.dictation?.isFinishing"
     @back-up="pages.open({ kind: 'sync' })"
   />
 </template>
