@@ -26,19 +26,19 @@ func (c restoreCompletion) isUnsavedPresent(ctx context.Context, backup BackupSo
 	return true, nil
 }
 
-func (c restoreCompletion) startOverUnsaved(ctx context.Context, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
+func (c restoreCompletion) startOverUnsaved(ctx context.Context, store *pendingStore, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
 	isPresent, err := c.isUnsavedPresent(ctx, replaced)
 	if err != nil {
 		return err
 	}
-	if err := c.start(ctx, secret, mark.text, mark.isUnmarkedConfirmed); err != nil {
+	if err := c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed); err != nil {
 		return err
 	}
 	if !isPresent {
 		return nil
 	}
 	if err := c.records.keys.DeleteKey(ctx, keyName); err != nil && !isNoKey(err) {
-		return errors.Join(err, c.restores.discard(ctx))
+		return errors.Join(err, store.discardLocked(ctx))
 	}
 	return c.records.chains.Delete(ctx)
 }
