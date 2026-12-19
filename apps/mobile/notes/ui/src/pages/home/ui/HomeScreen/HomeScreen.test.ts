@@ -581,6 +581,23 @@ describe('the reminder to back up the identity', () => {
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
   })
 
+  it('shows the reminder once a dictation that made the identity is finished', async () => {
+    const phone = createStoryPhone()
+    let found: typeof NOT_BACKED_UP | undefined
+    const home = await mountHome(
+      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found)) } },
+      phone,
+    )
+    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: true } } })
+    found = NOT_BACKED_UP
+
+    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
+    await flushPromises()
+
+    expect(home.find(REMINDER).exists()).toBe(true)
+  })
+
   it('puts the reminder away on Close and keeps the closing on the phone', async () => {
     const home = await mountWithoutBackup()
 
