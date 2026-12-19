@@ -9,19 +9,11 @@ import { computed } from 'vue'
 import { Button } from '@numen/ui'
 import { RecoveryWordsSheet } from '@/entities/identity'
 import { WORDS } from '../words'
+import type { RecoveryWordsPanelProps } from './RecoveryWordsPanel.types'
 import WordsCheck from './WordsCheck.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  isBackedUp: boolean
-  step: 'hidden' | 'words' | 'check'
-  purpose: 'show' | 'check'
-  shown: readonly string[]
-  positions: readonly number[]
-  entered: Readonly<Record<number, string>>
-  wrong: readonly number[]
-  isBusy: boolean
-}>()
+const props = defineProps<RecoveryWordsPanelProps>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{

@@ -1,2 +1,1 @@
-export { useBackupReminder } from './model/useBackupReminder'
-export { WORDS as BACKUP_REMINDER_WORDS } from './words'
+export { default as BackupReminder } from './ui/BackupReminder.vue'

@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import { getSyncLabel, useSyncStatus, type SyncApi } from '@/entities/synced-vault'
 import { useIdentityCreate } from '@/features/identity-create'
@@ -13,6 +13,37 @@ import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
  * replaces an identity without backup, or the phone with it.
  */
 type SyncStage = 'loading' | 'noIdentity' | 'create' | 'restore' | 'replace' | 'identity'
+
+/** What the steps of a restore change and call on the screen. */
+interface RestoreContext {
+  readonly stage: Ref<SyncStage>
+  readonly phoneIdentity: ShallowRef<PhoneIdentity | undefined>
+  readonly restore: ReturnType<typeof useIdentityRestore>
+  readonly hideWords: () => void
+  readonly open: () => Promise<void>
+  readonly showIdentity: (found: PhoneIdentity) => Promise<void>
+}
+
+/** The steps of a restore from words: over an identity of the phone, the person is asked first whether to replace it. */
+function createRestoreSteps(context: RestoreContext) {
+  return {
+    startRestore(): void {
+      context.hideWords()
+      context.stage.value = context.phoneIdentity.value === undefined ? 'restore' : 'replace'
+    },
+    confirmReplace(): void {
+      context.stage.value = 'restore'
+    },
+    async cancelRestore(): Promise<void> {
+      context.restore.cancel()
+      await context.open()
+    },
+    async finishRestore(): Promise<void> {
+      const restored = await context.restore.restore()
+      if (restored !== undefined) await context.showIdentity(restored)
+    },
+  }
+}
 
 /**
  * The Numen Sync screen: the identity of the phone is read first; with none, the person creates or restores one, and a
@@ -52,45 +83,18 @@ export function useSyncPage(apis: {
     if (await create.start()) stage.value = 'create'
   }
 
-  /** Offers the words of a restore; over an identity of the phone, asks first whether to replace it. */
-  function startRestore(): void {
-    recoveryWords.hide()
-    stage.value = phoneIdentity.value === undefined ? 'restore' : 'replace'
-  }
-
-  function confirmReplace(): void {
-    stage.value = 'restore'
-  }
-
-  async function cancelRestore(): Promise<void> {
-    restore.cancel()
-    await open()
-  }
-
   async function finishCreate(): Promise<void> {
     const created = await create.finish()
     if (created === undefined) return
     const words = create.words.value
     create.clear()
     await showIdentity(created)
-    recoveryWords.startCheck(words)
-  }
-
-  async function finishRestore(): Promise<void> {
-    const restored = await restore.restore()
-    if (restored === undefined) return
-    await showIdentity(restored)
-  }
-
-  /** Ends the shown words: the check of three of them follows when they were shown for it. */
-  function finishWords(): void {
-    if (recoveryWords.purpose.value === 'check') recoveryWords.startCheck()
-    else recoveryWords.hide()
+    recoveryWords.actions.startCheck(words)
   }
 
   /** Makes the backup when the three words are right, and reads the identity with its backup again. */
   async function confirmWords(): Promise<void> {
-    if (!(await recoveryWords.confirm())) return
+    if (!(await recoveryWords.actions.confirm())) return
     const found = await apis.identity.getIdentity()
     if (found.ok && found.value !== undefined) phoneIdentity.value = found.value
   }
@@ -118,13 +122,16 @@ export function useSyncPage(apis: {
     connection: { connect, isConnectable, label },
     steps: {
       startCreate,
-      startRestore,
-      confirmReplace,
-      cancelRestore,
       finishCreate,
-      finishRestore,
-      finishWords,
       confirmWords,
+      ...createRestoreSteps({
+        stage,
+        phoneIdentity,
+        restore,
+        hideWords: recoveryWords.actions.hide,
+        open,
+        showIdentity,
+      }),
     },
   }
 }

@@ -114,8 +114,8 @@ describe('useSyncPage creating an identity', () => {
     await flushPromises()
     await page.steps.startCreate()
     await page.steps.finishCreate()
-    for (const position of page.recoveryWords.positions.value) {
-      page.recoveryWords.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
+    for (const position of page.recoveryWords.check.positions.value) {
+      page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
     }
 
     await page.steps.confirmWords()

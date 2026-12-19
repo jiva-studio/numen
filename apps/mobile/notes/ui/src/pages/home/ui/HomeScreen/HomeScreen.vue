@@ -2,15 +2,13 @@
 /**
  * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
  * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
- * While the identity of the phone has no backup, a reminder that can be closed opens Sync, where the backup is made.
  */
-import { computed, onMounted, ref, watch } from 'vue'
-import { ReminderCard, ScreenSwitch } from '@numen/mobile-ui'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { computed, ref, watch } from 'vue'
+import { ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
-import { BACKUP_REMINDER_WORDS, useBackupReminder } from '@/features/backup-reminder'
+import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
 import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
@@ -85,11 +83,6 @@ const { talk, ...agentTalk } = useAgentTalk({
   onError: notice.show,
 })
 
-const reminder = useBackupReminder(props.identity, props.device.storage)
-const isReminderShown = computed(
-  () => reminder.isShown.value && pages.page.value === null && notice.text.value === '',
-)
-
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
 const footPage = computed<FootPage>(() => ({
@@ -98,13 +91,6 @@ const footPage = computed<FootPage>(() => ({
 }))
 
 /* --------------------------------- Hooks ---------------------------------- */
-onMounted(() => runInBackground(reminder.load(), reportFailure))
-watch(
-  () => pages.page.value,
-  (page) => {
-    if (page === null) runInBackground(reminder.load(), reportFailure)
-  },
-)
 watch(
   () => props.requested,
   (asked) => {
@@ -125,14 +111,6 @@ function onFindItem(path: string): void {
 
 function onOpenAnswer(): void {
   agentTalk.openChat(talk.card.value?.chatId ?? '')
-}
-
-function onBackUp(): void {
-  pages.open({ kind: 'sync' })
-}
-
-function onCloseReminder(): void {
-  runInBackground(reminder.close(), reportFailure)
 }
 
 function onBack(): void {
@@ -249,29 +227,18 @@ function onBack(): void {
     @choose="agentTalk.models.choose"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
-  <div v-if="isReminderShown" class="home-screen__reminder">
-    <ReminderCard
-      :title="BACKUP_REMINDER_WORDS.title"
-      :text="BACKUP_REMINDER_WORDS.text"
-      :action-label="BACKUP_REMINDER_WORDS.backUp"
-      :close-label="BACKUP_REMINDER_WORDS.close"
-      @act="onBackUp"
-      @close="onCloseReminder"
-    />
-  </div>
+  <BackupReminder
+    :identity="identity"
+    :storage="device.storage"
+    :is-allowed="!pages.page.value && !notice.text.value"
+    @back-up="pages.open({ kind: 'sync' })"
+  />
 </template>
 
 <style scoped>
 .home-screen {
   position: absolute;
   inset: 0;
-}
-
-.home-screen__reminder {
-  position: absolute;
-  z-index: var(--numen-lift-sheet);
-  inset-inline: 0.75rem;
-  inset-block-start: max(0.75rem, env(safe-area-inset-top));
 }
 
 .home-screen__panel {

@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { getNow } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { isReminderDue, readReminderClosing, writeReminderClosing } from '../lib/reminderSchedule'
@@ -12,7 +13,7 @@ const CLOSING_KEY = 'numen.backup-reminder'
 export function useBackupReminder(
   identity: Pick<IdentityApi, 'getIdentity'>,
   storage: DevicePreferences,
-  now: () => number = Date.now,
+  now: () => number = getNow,
 ) {
   const isShown = ref(false)
 

@@ -35,7 +35,7 @@ async function createWords() {
 }
 
 function enterWords(words: Awaited<ReturnType<typeof createWords>>['words'], typed: string[]): void {
-  words.positions.value.forEach((position, index) => words.setEntered(position, typed[index] ?? ''))
+  words.check.positions.value.forEach((position, index) => words.check.setEntered(position, typed[index] ?? ''))
 }
 
 beforeEach(() => {
@@ -48,7 +48,7 @@ describe('useRecoveryWords showing the kept words', () => {
   it('shows the words the core keeps once the screen lock passed', async () => {
     const { core, words } = await createWords()
 
-    await words.open('show')
+    await words.actions.open('show')
 
     expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
     expect(core.calls.getRecoveryWords).toBe(1)
@@ -60,7 +60,7 @@ describe('useRecoveryWords showing the kept words', () => {
     numenCore.checkScreenLock.mockRejectedValue(new Error('the screen lock was cancelled'))
     const { core, words } = await createWords()
 
-    await words.open('show')
+    await words.actions.open('show')
 
     expect(core.calls.getRecoveryWords).toBe(0)
     expect(words.step.value).toBe('hidden')
@@ -73,9 +73,9 @@ describe('useRecoveryWords showing the kept words', () => {
 
   it('hides the words and keeps them in the core', async () => {
     const { core, words } = await createWords()
-    await words.open('show')
+    await words.actions.open('show')
 
-    words.hide()
+    words.actions.hide()
 
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
@@ -86,21 +86,21 @@ describe('useRecoveryWords showing the kept words', () => {
 describe('useRecoveryWords checking three words', () => {
   it('asks for the words #3, #7 and #11 after the person wrote the words down', async () => {
     const { words } = await createWords()
-    await words.open('check')
+    await words.actions.open('check')
 
-    words.startCheck()
+    words.actions.startCheck()
 
     expect(words.step.value).toBe('check')
-    expect(words.positions.value).toStrictEqual([3, 7, 11])
+    expect(words.check.positions.value).toStrictEqual([3, 7, 11])
   })
 
   it('makes the backup with three right words, hides the words and says they were checked', async () => {
     const { core, words } = await createWords()
-    await words.open('check')
-    words.startCheck()
+    await words.actions.open('check')
+    words.actions.startCheck()
     enterWords(words, ['thank', 'Worth ', 'orbit'])
 
-    expect(await words.confirm()).toBe(true)
+    expect(await words.actions.confirm()).toBe(true)
 
     expect(core.sent.confirmed).toStrictEqual([
       [
@@ -117,13 +117,13 @@ describe('useRecoveryWords checking three words', () => {
 
   it('marks a wrong word, keeps the check open and sends nothing to the core', async () => {
     const { core, words } = await createWords()
-    await words.open('check')
-    words.startCheck()
+    await words.actions.open('check')
+    words.actions.startCheck()
     enterWords(words, ['thank', 'wave', 'orbit'])
 
-    expect(await words.confirm()).toBe(false)
+    expect(await words.actions.confirm()).toBe(false)
 
-    expect(words.wrong.value).toStrictEqual([7])
+    expect(words.check.wrong.value).toStrictEqual([7])
     expect(words.step.value).toBe('check')
     expect(core.calls.confirmRecoveryWords).toBe(0)
     expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
@@ -132,22 +132,22 @@ describe('useRecoveryWords checking three words', () => {
 
   it('takes the mark off a word once the person types it again', async () => {
     const { words } = await createWords()
-    await words.open('check')
-    words.startCheck()
+    await words.actions.open('check')
+    words.actions.startCheck()
     enterWords(words, ['thank', 'wave', 'orbit'])
-    await words.confirm()
+    await words.actions.confirm()
 
-    words.setEntered(7, 'worth')
+    words.check.setEntered(7, 'worth')
 
-    expect(words.wrong.value).toStrictEqual([])
+    expect(words.check.wrong.value).toStrictEqual([])
   })
 
   it('goes back from the check to the words', async () => {
     const { words } = await createWords()
-    await words.open('check')
-    words.startCheck()
+    await words.actions.open('check')
+    words.actions.startCheck()
 
-    words.back()
+    words.actions.back()
 
     expect(words.step.value).toBe('words')
     expect(words.shown.value).toStrictEqual(RECOVERY_WORDS)
@@ -156,10 +156,10 @@ describe('useRecoveryWords checking three words', () => {
   it('checks the words of a new identity it is given, without the screen lock', async () => {
     const { core, words } = await createWords()
 
-    words.startCheck(RECOVERY_WORDS)
+    words.actions.startCheck(RECOVERY_WORDS)
     enterWords(words, ['thank', 'worth', 'orbit'])
 
-    expect(await words.confirm()).toBe(true)
+    expect(await words.actions.confirm()).toBe(true)
     expect(numenCore.checkScreenLock).not.toHaveBeenCalled()
     expect(core.getKeptWords()).toBeUndefined()
   })
@@ -169,7 +169,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
   it('copies the words numbered one a line and says the clipboard is cleared in a minute', async () => {
     const { words } = await createWords()
 
-    await words.copy(RECOVERY_WORDS)
+    await words.handOff.copy(RECOVERY_WORDS)
 
     expect(words.notice.value).toStrictEqual({
       text: 'Copied. The clipboard is cleared in a minute.',
@@ -184,7 +184,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
     numenCore.copySensitiveText.mockRejectedValue(new Error('the clipboard is busy'))
     const { words } = await createWords()
 
-    await words.copy(RECOVERY_WORDS)
+    await words.handOff.copy(RECOVERY_WORDS)
 
     expect(words.notice.value).toStrictEqual({
       text: 'The recovery words could not be saved: the clipboard is busy',
@@ -196,7 +196,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
     numenCore.shareText.mockRejectedValue(new Error('no app can share text'))
     const { words } = await createWords()
 
-    await words.share(RECOVERY_WORDS)
+    await words.handOff.share(RECOVERY_WORDS)
 
     expect(words.notice.value).toStrictEqual({
       text: 'The recovery words could not be saved: no app can share text',
