@@ -24,7 +24,7 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 
-	_, loops := r.start(t.Context(), "http://sync.example.test")
+	_, loops := r.start(t.Context(), loops.Addresses{Sync: "http://sync.example.test", SignIn: "http://account.example.test"})
 
 	got := slices.Sorted(maps.Keys(loops))
 	want := []string{"downloads", "lifecycle"}
@@ -39,7 +39,7 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 func TestRuntimeStart_DownloadsLoop_EndsTheDownloadsOfTheSessionBeforeItReturns(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
-	backend, loops := r.start(t.Context(), "http://sync.example.test")
+	backend, loops := r.start(t.Context(), loops.Addresses{Sync: "http://sync.example.test", SignIn: "http://account.example.test"})
 	ctx, stop := context.WithCancel(t.Context())
 	finished := make(chan struct{})
 	go func() {
@@ -63,7 +63,7 @@ func TestRuntimeConfigure_RunsNoSessionOverPlainHTTPToAnotherHost(t *testing.T) 
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	t.Cleanup(r.stop)
 
-	r.configure(map[string]string{settingswire.SettingServer: "http://sync.example.test"})
+	r.configure(map[string]string{settingswire.SettingServer: "http://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
 
 	if _, err := r.getBackend(); !errors.Is(err, errNotConfigured) {
 		t.Errorf("getBackend = %v, want errNotConfigured", err)
@@ -79,9 +79,46 @@ func TestReadServerAddress_AcceptsHTTPSAndLoopbackHTTPAndRefusesOtherHTTP(t *tes
 		"http://sync.example.test":  "",
 		"":                          "",
 	} {
-		if got := r.settings.ReadServerAddress(address); got != want {
-			t.Errorf("ReadServerAddress(%q) = %q, want %q", address, got, want)
+		for _, setting := range []string{settingswire.SettingServer, settingswire.SettingSignInServer} {
+			if got := r.settings.ReadServerAddress(setting, address); got != want {
+				t.Errorf("ReadServerAddress(%s, %q) = %q, want %q", setting, address, got, want)
+			}
 		}
+	}
+}
+
+func TestRuntimeConfigure_RunsNoSessionOverAPlainHTTPSignInServerOnAnotherHost(t *testing.T) {
+	t.Parallel()
+	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	t.Cleanup(r.stop)
+
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "http://account.example.test"})
+
+	if _, err := r.getBackend(); !errors.Is(err, errNotConfigured) {
+		t.Errorf("getBackend = %v, want errNotConfigured", err)
+	}
+}
+
+func TestRuntimeConfigure_StartsTheSessionAgainWhenOnlyTheSignInServerChanges(t *testing.T) {
+	t.Parallel()
+	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	var started []loops.Addresses
+	r.session = loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
+		started = append(started, addresses)
+		return &Backend{}, nil
+	})
+	t.Cleanup(r.stop)
+
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "https://sign-in.example.test"})
+
+	want := []loops.Addresses{
+		{Sync: "https://sync.example.test", SignIn: "https://account.example.test"},
+		{Sync: "https://sync.example.test", SignIn: "https://sign-in.example.test"},
+	}
+	if !slices.Equal(started, want) {
+		t.Errorf("the session started over %v, want %v", started, want)
 	}
 }
 
@@ -138,7 +175,7 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	stub := &Backend{}
-	r.session = loops.NewSupervisor(func(context.Context, string) (*Backend, map[string]func(context.Context) error) {
+	r.session = loops.NewSupervisor(func(context.Context, loops.Addresses) (*Backend, map[string]func(context.Context) error) {
 		return stub, nil
 	})
 	t.Cleanup(r.stop)
@@ -149,6 +186,7 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 		settingswire.SettingReceivedFolder: "Inbox",
 		settingswire.SettingEpochRoot:      "root-a",
 		settingswire.SettingServer:         "https://sync.example.test",
+		settingswire.SettingSignInServer:   "https://account.example.test",
 	})
 
 	if got := r.options.GetInterval(); got != 75*time.Second {
@@ -168,7 +206,7 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 		t.Fatalf("getBackend = (%v, %v), want (%v, nil)", gotBackend, err, stub)
 	}
 
-	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test"})
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
 	r.stop()
 	if _, err := r.getBackend(); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("getBackend after stop = %v, want errNotConfigured", err)

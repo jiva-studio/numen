@@ -1,15 +1,16 @@
 // Package chaintest does for a test computer what Numen Account does for the core: it publishes and adopts the
 // chain, answers a pending revoke as Sync answers it, and deletes the account, so the tests of Sync run without the
-// Account plugin.
+// Account plugin. It writes at the account server under a session of Numen Account, as a session of Sync may only read.
 package chaintest
 
 import (
 	"context"
 	"errors"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/accountsession"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokeanswer"
@@ -38,8 +39,12 @@ func PublishChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 	if err != nil || !pending.IsPending || !pending.IsReady {
 		return false, err
 	}
-	_, err = c.Cloud.AppendChain(ctx, pending.Chain)
-	if stale, isStale := errors.AsType[session.ChainStaleError](err); isStale {
+	token, err := accountsession.SignIn(ctx, c.Account, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
+	if err != nil {
+		return false, err
+	}
+	_, err = newAccountClient(c, token).AppendChain(ctx, pending.Chain)
+	if stale, isStale := errors.AsType[accountprotocol.ChainStaleError](err); isStale {
 		return true, c.Client.PutChainPublished(ctx, false, stale.Head)
 	}
 	if err != nil {
@@ -73,23 +78,28 @@ func AdoptChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 	return true, c.Client.AdoptChain(ctx, stored)
 }
 
-// DeleteAccount deletes the account of the computer on the server: the computer signs the delete challenge with its
-// device key, and the server ends every session of the account.
+// DeleteAccount deletes the account of the computer on the account server: the computer signs the delete challenge with
+// its device key as Numen Account, and the server ends every session of the account.
 func DeleteAccount(ctx context.Context, c *synctest.Computer) error {
-	if err := c.SignIn(ctx); err != nil {
+	token, err := accountsession.SignIn(ctx, c.Account, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
+	if err != nil {
 		return err
 	}
 	public, err := c.Account.GetPublicIdentity(ctx)
 	if err != nil {
 		return err
 	}
-	challenge, err := syncclient.NewSignInClient(c.Server.URL, c.Server.NewHTTP(), c.Clock.Now).GetAccountDeleteChallenge(ctx, public.DeviceSignKey)
+	challenge, err := accountclient.NewSignInClient(c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now).GetAccountDeleteChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
 		return err
 	}
-	signature, err := c.Account.SignAsDevice(ctx, challenge.Message)
+	signature, err := c.Fake.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
 	if err != nil {
 		return err
 	}
-	return syncclient.NewAccountClient(c.Server.URL, c.Server.NewHTTP(), c.GetToken).DeleteAccount(ctx, challenge.ID, signature)
+	return newAccountClient(c, token).DeleteAccount(ctx, challenge.ID, signature)
+}
+
+func newAccountClient(c *synctest.Computer, token string) *accountclient.AccountClient {
+	return accountclient.NewAccountClient(c.Server.AccountURL, c.Server.NewHTTP(), func() string { return token })
 }

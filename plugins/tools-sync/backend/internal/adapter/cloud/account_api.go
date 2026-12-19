@@ -3,20 +3,20 @@ package cloud
 import (
 	"context"
 
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 )
 
-// AccountAPI is the chain of the account on the sync server.
+// AccountAPI is the chain of the account on the sign-in server.
 type AccountAPI struct {
 	session  credentials
-	account  *syncclient.AccountClient
+	account  *accountclient.AccountClient
 	snapshot chainReads
 }
 
-// NewAccountAPI returns the account of the server of the config.
+// NewAccountAPI returns the account at the sign-in address of the config.
 func NewAccountAPI(cfg Config) *AccountAPI {
 	return &AccountAPI{
-		session: newCredentials(cfg), account: syncclient.NewAccountClient(cfg.Address, cfg.getRPC(), cfg.Token), snapshot: nil,
+		session: newCredentials(cfg), account: accountclient.NewAccountClient(cfg.SignInAddress, cfg.getRPC(), cfg.Token), snapshot: nil,
 	}
 }
 

@@ -144,6 +144,7 @@ func writeMissingSettings(stderr io.Writer, path string, err error) {
 		"v": 1,
 		manifest.ID: map[string]any{
 			"server":              "http://127.0.0.1:18700",
+			"signInServer":        "http://127.0.0.1:18705",
 			"epochRootKey":        "<NUMEN_SYNC_TEST_ROOT_KEY>",
 			"syncIntervalSeconds": 1,
 			"removalDelaySeconds": 1,

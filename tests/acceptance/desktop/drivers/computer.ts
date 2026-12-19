@@ -206,7 +206,7 @@ export class ComputerDriver {
     await this.owner.sync.expectSessionOfDevice(this.secondFingerprint)
   }
 
-  /** The computer opens "Choose a plan" on its page "Identity and licenses", which chooses Numen Sync on it. */
+  /** The computer opens "Choose a plan" on its page "Identity and licenses", which signs Numen Account in at the account server. */
   async openPlans(computer: ComputerName): Promise<void> {
     if (computer === 'first') await this.owner.subscription.openPlanChoice()
     else await this.requireSecond().subscription.openPlanChoice()

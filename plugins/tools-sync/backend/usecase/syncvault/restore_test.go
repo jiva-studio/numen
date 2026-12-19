@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
@@ -312,7 +313,7 @@ func TestSyncVault_FinishesARecoveryAfterAnInterruptedOne(t *testing.T) {
 
 	err := p.a.Sync(t.Context(), source)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Fatalf("pass with the response lost = %v, want ErrUnreachable", err)
 	}
 	if got := p.a.Link(t, source).RestoreEpochID; bytes.Equal(got, id) {

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
@@ -67,7 +68,7 @@ func (a *account) newEntry(prev *vaultlink.CatalogEntry, author identity.DeviceK
 		id := (cloud.CatalogFormat{}).GetEntryID(prev)
 		entry.Version, entry.PrevHash = prev.Version+1, id[:]
 	}
-	signature := author.SignForPlugin(syncprotocol.SignInPluginID, (cloud.CatalogFormat{}).GetEntryMessage(entry))
+	signature := author.SignForPlugin(accountprotocol.SignInPluginID, (cloud.CatalogFormat{}).GetEntryMessage(entry))
 	entry.Signature = signature[:]
 	return entry
 }

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 )
 
@@ -39,28 +39,28 @@ func (s *endedSessionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var id string
 	var encode func() ([]byte, error)
 	switch r.URL.Path {
-	case syncv1connect.SubscriptionServiceCreateCheckoutProcedure:
-		var req syncv1.CreateCheckoutRequest
+	case accountv1connect.SubscriptionServiceCreateCheckoutProcedure:
+		var req accountv1.CreateCheckoutRequest
 		err = wiretest.DecodeMessage(raw, &req)
 		id = req.GetRequestId()
 		encode = func() ([]byte, error) {
-			return wiretest.EncodeMessage(&syncv1.CreateCheckoutResponse{CheckoutUrl: "https://numen.md/pay?_ptxn=txn_1"})
+			return wiretest.EncodeMessage(&accountv1.CreateCheckoutResponse{CheckoutUrl: "https://numen.md/pay?_ptxn=txn_1"})
 		}
-	case syncv1connect.SubscriptionServiceChangePlanProcedure:
-		var req syncv1.ChangePlanRequest
+	case accountv1connect.SubscriptionServiceChangePlanProcedure:
+		var req accountv1.ChangePlanRequest
 		err = wiretest.DecodeMessage(raw, &req)
 		id = req.GetRequestId()
-		active := &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: req.GetPlan()}
+		active := &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: req.GetPlan()}
 		encode = func() ([]byte, error) {
-			return wiretest.EncodeMessage(&syncv1.ChangePlanResponse{Subscription: active})
+			return wiretest.EncodeMessage(&accountv1.ChangePlanResponse{Subscription: active})
 		}
-	case syncv1connect.SubscriptionServiceUnlinkSubscriptionProcedure:
-		var req syncv1.UnlinkSubscriptionRequest
+	case accountv1connect.SubscriptionServiceUnlinkSubscriptionProcedure:
+		var req accountv1.UnlinkSubscriptionRequest
 		err = wiretest.DecodeMessage(raw, &req)
 		id = req.GetRequestId()
-		none := &syncv1.GetSubscriptionResponse{Phase: syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}
+		none := &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}
 		encode = func() ([]byte, error) {
-			return wiretest.EncodeMessage(&syncv1.UnlinkSubscriptionResponse{Subscription: none})
+			return wiretest.EncodeMessage(&accountv1.UnlinkSubscriptionResponse{Subscription: none})
 		}
 	default:
 		s.t.Errorf("unexpected path %q", r.URL.Path)
@@ -84,7 +84,7 @@ func TestSubscriptionAPI_SendsTheSameRequestIDAgainAfterItSignsInAgain(t *testin
 	t.Cleanup(served.Close)
 	token := "first"
 	api := NewSubscriptionAPI(Config{
-		Address: served.URL, HTTP: served.Client(), Token: func() string { return token },
+		Address: served.URL, SignInAddress: served.URL, HTTP: served.Client(), Token: func() string { return token },
 		Refresh: func(context.Context, string) error { token = "second"; return nil },
 	})
 

@@ -8,25 +8,28 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 )
 
-// Complete reads the chain of the account of the recovery key from the server at address and completes the pending
-// restore of the core with it, or with none for a new account. It returns whether a restore was pending.
-func Complete(ctx context.Context, core *account.Client, address string, client *http.Client, now func() time.Time) (bool, error) {
+// Complete reads the chain of the account of the recovery key from the account server at address, signed as Numen Account signs it
+// with the recovery key the fake holds, and completes the pending restore of the core with it, or with none for a new account. It returns
+// whether a restore was pending.
+func Complete(ctx context.Context, core *account.Client, fake *accounttest.Fake, address string, client *http.Client, now func() time.Time) (bool, error) {
 	pending, err := core.GetPendingRestore(ctx)
 	if err != nil || !pending.IsPending {
 		return false, err
 	}
-	challenge, err := syncclient.NewSignInClient(address, client, now).GetChainReadChallenge(ctx, pending.RootSignKey)
+	challenge, err := accountclient.NewSignInClient(address, client, now).GetChainReadChallenge(ctx, pending.RootSignKey)
 	if err != nil {
 		return false, err
 	}
-	signature, err := core.SignAsRecovery(ctx, challenge.Message)
+	signature, err := fake.SignRecoveryForPlugin(accountprotocol.AccountPluginID, challenge.Message)
 	if err != nil {
 		return false, err
 	}
-	reader := syncclient.NewAccountClient(address, client, func() string { return "" })
+	reader := accountclient.NewAccountClient(address, client, func() string { return "" })
 	chain, isFound, err := reader.GetAccountChainByRoot(ctx, challenge.ID, pending.RootSignKey, signature)
 	if err != nil {
 		return false, err

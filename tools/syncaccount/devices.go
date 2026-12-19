@@ -10,20 +10,20 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 )
 
 func runListDevices(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("list-devices", flag.ContinueOnError)
-	server := flags.String("server", "", "address of the sync server, as the plugin has it in its settings")
+	server := flags.String("sign-in-server", "", "address of the account server, as Numen Sync has it in its setting signInServer")
 	words := flags.String("words", "", "the recovery words of the account, separated by spaces")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *server == "" || *words == "" {
-		return errors.New("list-devices needs -server and -words")
+		return errors.New("list-devices needs -sign-in-server and -words")
 	}
 	parsed, err := identity.ParseRecoveryWords(strings.Fields(*words))
 	if err != nil {
@@ -43,12 +43,12 @@ func runListDevices(ctx context.Context, args []string, out io.Writer) error {
 func readDevices(ctx context.Context, server string, root identity.RecoveryKey) ([]string, error) {
 	client := &http.Client{Timeout: requestTimeout}
 	rootSignKey := root.Public().Sign
-	challenge, err := syncclient.NewSignInClient(server, client, newClock().Now).GetChainReadChallenge(ctx, rootSignKey)
+	challenge, err := accountclient.NewSignInClient(server, client, newClock().Now).GetChainReadChallenge(ctx, rootSignKey)
 	if err != nil {
 		return nil, err
 	}
-	signature := root.SignForRecovery(syncprotocol.SignInPluginID, challenge.Message)
-	raw, found, err := syncclient.NewAccountClient(server, client, func() string { return "" }).GetAccountChainByRoot(ctx, challenge.ID, rootSignKey, signature[:])
+	signature := root.SignForRecovery(accountprotocol.AccountPluginID, challenge.Message)
+	raw, found, err := accountclient.NewAccountClient(server, client, func() string { return "" }).GetAccountChainByRoot(ctx, challenge.ID, rootSignKey, signature[:])
 	if err != nil {
 		return nil, err
 	}

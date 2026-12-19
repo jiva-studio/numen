@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -372,13 +372,13 @@ func (w *world) expectOpenings(t *testing.T, run *running, want int) {
 
 func TestWatchChanges_OpensNoMoreWhileTheServerNeedsAnotherVersionAndOpensAgainAfterTheNextSignIn(t *testing.T) {
 	w := newWorld(t)
-	w.server.SetProtocol(syncprotocol.Version + 1)
+	w.server.SetProtocol(accountprotocol.Version + 1)
 	run := start(t, w.b, w.b.Cloud, w.wakes)
 	synctest.WaitUntil(t, "the refused open", func() bool { return w.countOpenings() == 1 })
 
 	w.expectNoReopen(t, run)
 
-	w.server.SetProtocol(syncprotocol.Version)
+	w.server.SetProtocol(accountprotocol.Version)
 	if err := w.b.SignIn(t.Context()); err != nil {
 		t.Fatal(err)
 	}

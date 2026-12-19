@@ -10,7 +10,7 @@ The Go services of the account server import this module only. The Go services o
 
 ## Which sign-in may make which call
 
-A sign-in names the plugin it is signed under (`identity.SignForPlugin`). A session of a sign-in under `AccountPluginID` (Numen Account) may make every call. A session of any other sign-in, such as Numen Sync or Numen Compute, may call `GetSubscription`, `GetEntitlements` and `GetAccountChain` only; the account server answers its other calls with `PERMISSION_DENIED`, read as `ErrWriteNotAllowed`. `GetAccountChainByRoot` and the link relay need no session.
+A sign-in names the plugin it is signed under (`identity.SignForPlugin`). A session of a sign-in under `AccountPluginID` (Numen Account) may make every call. A session of any other sign-in, such as Numen Sync or Numen Compute, may call `GetSubscription`, `GetEntitlements` and `GetAccountChain` only; the account server answers its other calls with `PERMISSION_DENIED`, read as `ErrWriteNotAllowed`. A client takes that refusal as an error of the call: the session lives on and it does not sign in again. `GetAccountChainByRoot` and the link relay need no session. The delete challenge of the account and the chain read by the recovery key are signed under `AccountPluginID`.
 
 ## A leaf
 
@@ -24,9 +24,13 @@ The module requires `connectrpc.com/connect`, `google.golang.org/protobuf`, `gol
 
 `Version` is the one protocol version of the account server and of the sync server. Every request carries it in `Numen-Sync-Protocol`, set by `NewVersionInterceptor` on the client and checked by `NewVersionHandlerInterceptor` on the server. A mismatch is `FAILED_PRECONDITION` with an `UpdateRequired` detail and `ErrUpdateRequired` on the client.
 
+## An account being deleted
+
+From the deletion request of an account until the server erased it, the account server refuses a sign-in to it with `UNAUTHENTICATED` and the detail `AccountDeleted`, read as `ErrAccountDeleted`. A sign-in after the erasure opens a new account.
+
 ## Error details live in one package
 
-A Connect error detail is decoded by its full message name, so each detail both servers send is declared here only: `UpdateRequired`, `RateLimited`, `ChainStale`, `RevokeBoundaryStale`, `DeviceRevoked` and `AccountRestricted`. `ReadError` maps them, and a limit that names a wait in `Retry-After`, to the errors of the package; each mapped refusal keeps the Connect error with the `X-Request-Id` the server logged the call under. `ReadAccountError` adds `AccountRestrictedError` and `ErrWriteNotAllowed` for the account service, and `ReadSubscriptionError`, `ReadChangePlanError`, `ReadResumeError` and `ReadLinkError` the refusals of the subscription service. `client.BusyTransport` reads a 429 or 503 with a `Retry-After` as `RateLimitedError`.
+A Connect error detail is decoded by its full message name, so each detail both servers send is declared here only: `UpdateRequired`, `RateLimited`, `ChainStale`, `RevokeBoundaryStale`, `DeviceRevoked`, `AccountDeleted` and `AccountRestricted`. `ReadError` maps them, and a limit that names a wait in `Retry-After`, to the errors of the package; each mapped refusal keeps the Connect error with the `X-Request-Id` the server logged the call under. `ReadAccountError` adds `AccountRestrictedError` and `ErrWriteNotAllowed` for the account service, and `ReadSubscriptionError`, `ReadChangePlanError`, `ReadResumeError` and `ReadLinkError` the refusals of the subscription service. `client.BusyTransport` reads a 429 or 503 with a `Retry-After` as `RateLimitedError`.
 
 ## What is signed
 
@@ -34,7 +38,7 @@ A Connect error detail is decoded by its full message name, so each detail both 
 
 ## Clients
 
-The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `NewLinkClient` and `NewSubscriptionClient`. The account and subscription clients apply the version interceptor and `NewBearerInterceptor`, which reads the session token again for each request and sends none over plain http to a host that is not loopback. `signintest` is a sign-in service for the tests of a client that signs in.
+The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `NewLinkClient` and `NewSubscriptionClient`. The account and subscription clients apply the version interceptor and `NewBearerInterceptor`, which reads the session token again for each request and sends none over plain http to a host that is not loopback. `SignInClient.GetChallengeWithMessage` runs the checks of `GetChallenge` and builds the message with a layout of another protocol, such as the vault deletion of `syncprotocol`, whose call goes to another server. `signintest` is a sign-in service for the tests of a client that signs in.
 
 `AccountService.ExportAccount` is a server stream of `ExportAccountResponse{data}`, each chunk at most `MaxExportChunk` (256 KiB) and free to end inside a JSON token; the chunks in stream order concatenate to one JSON document. `AccountClient.ExportAccount` joins them and returns the bytes. An error after the first chunk fails the read; no partial document is returned.
 

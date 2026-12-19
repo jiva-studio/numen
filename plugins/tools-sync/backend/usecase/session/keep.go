@@ -72,10 +72,13 @@ type Deps struct {
 // when Wake is called, and raises nothing. While the sign-ins fail, a call keeps the session this device holds; one that
 // was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff. A sign-in
 // refused because the account was deleted forgets the account through Deleted, after which the device signs in no more
-// until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff.
+// until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff, before any other
+// sign-in, so the device never signs in to the new account the server opens once it erased the deleted one.
 type Keep struct {
 	deps  Deps
 	woken chan struct{}
+
+	forget *pendingForget
 
 	mu      sync.Mutex
 	failure error
@@ -83,7 +86,11 @@ type Keep struct {
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, woken: make(chan struct{}, 1), mu: sync.Mutex{}, failure: nil}
+	var forget *pendingForget
+	if deps.Deleted != nil {
+		forget = &pendingForget{deleted: deps.Deleted, mu: sync.Mutex{}, isPending: false}
+	}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1), forget: forget, mu: sync.Mutex{}, failure: nil}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -106,9 +113,15 @@ func (u *Keep) Execute(ctx context.Context) error {
 }
 
 func (u *Keep) signIn(ctx context.Context) time.Duration {
-	current, err := u.deps.SignIn.Execute(ctx)
-	if errors.Is(err, domain.ErrAccountDeleted) && u.deps.Deleted != nil && ctx.Err() == nil {
-		if forgetErr := u.deps.Deleted.Execute(ctx); forgetErr != nil {
+	var current domain.Session
+	var err error
+	if u.forget != nil && u.forget.isUnfinished() {
+		err = domain.ErrAccountDeleted
+	} else {
+		current, err = u.deps.SignIn.Execute(ctx)
+	}
+	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil && ctx.Err() == nil {
+		if forgetErr := u.forget.execute(ctx); forgetErr != nil {
 			err = errors.Join(err, forgetErr)
 		} else {
 			u.record(err)
@@ -189,7 +202,12 @@ func (u *Keep) Wake() {
 // when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure, unless it holds a session other than the failed one: the loop tries again after its backoff.
+// A sign-in refused because the account was deleted leaves the forget of the account to the loop, and until it is done
+// Refresh signs in to nothing and returns domain.ErrAccountDeleted.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
+	if u.forget != nil && u.forget.isUnfinished() {
+		return domain.ErrAccountDeleted
+	}
 	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() {
 		if u.isReplaced(failed) {
 			return nil
@@ -197,6 +215,10 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 		return cause
 	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
+	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil {
+		u.forget.markUnfinished()
+		u.Wake()
+	}
 	if ctx.Err() == nil {
 		u.record(err)
 	}
@@ -228,4 +250,33 @@ func (u *Keep) wakeOnRefusal(failed string) {
 		return
 	}
 	u.Wake()
+}
+
+// pendingForget forgets a deleted account through DeletedAccount and keeps whether that is unfinished: the last forget
+// failed, or a refresh found the account deleted and the loop has not forgotten it yet.
+type pendingForget struct {
+	deleted DeletedAccount
+
+	mu        sync.Mutex
+	isPending bool
+}
+
+func (f *pendingForget) execute(ctx context.Context) error {
+	err := f.deleted.Execute(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isPending = err != nil
+	return err
+}
+
+func (f *pendingForget) isUnfinished() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.isPending
+}
+
+func (f *pendingForget) markUnfinished() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isPending = true
 }

@@ -1,5 +1,5 @@
-// Package syncsignin is the sign-in server, reached through the client of the sync protocol.
-package syncsignin
+// Package signinserver is the sign-in server, reached through the client of the account protocol.
+package signinserver
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
 )
 
@@ -45,7 +45,7 @@ func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Sessi
 	if err != nil {
 		return session.Session{}, err
 	}
-	opened, err := client.SignIn(ctx, syncclient.Proof{
+	opened, err := client.SignIn(ctx, accountclient.Proof{
 		ChallengeID: proof.ChallengeID, DeviceSignKey: proof.DeviceSignKey, Signature: proof.Signature, Chain: proof.Chain,
 	})
 	if err != nil {
@@ -54,19 +54,19 @@ func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Sessi
 	return session.Session{Token: opened.Token, ExpiresAt: opened.ExpiresAt}, nil
 }
 
-func (s *Server) getClient() (*syncclient.SignInClient, error) {
+func (s *Server) getClient() (*accountclient.SignInClient, error) {
 	address := s.address()
-	if err := syncprotocol.CheckServerAddress(address); err != nil {
+	if err := accountprotocol.CheckServerAddress(address); err != nil {
 		return nil, errors.Join(session.ErrInsecureAddress, err)
 	}
-	return syncclient.NewSignInClient(address, s.http, s.now), nil
+	return accountclient.NewSignInClient(address, s.http, s.now), nil
 }
 
 func readError(err error) error {
 	for _, item := range []struct{ wire, domain error }{
-		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
-		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
-		{syncprotocol.ErrUnreachable, session.ErrUnreachable},
+		{accountprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
+		{accountprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
+		{accountprotocol.ErrUnreachable, session.ErrUnreachable},
 	} {
 		if errors.Is(err, item.wire) {
 			return errors.Join(item.domain, err)

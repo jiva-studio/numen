@@ -66,7 +66,7 @@ func newSyncedVaultOfANewEpoch(t *testing.T) (*synctest.Server, *synctest.Comput
 func TestRuntime_GetAVaultFromTheCloudListsTheVaultsAfterAnotherComputerMovedTheKeysToANewEpoch(t *testing.T) {
 	server, first := newSyncedVaultOfANewEpoch(t)
 	_, backend := newComputerOf(t, first.Fake, newHostOfOneVault(t)).startWith(t, map[string]string{
-		settingswire.SettingServer: server.URL, settingswire.SettingEpochRoot: os.Getenv(synctest.EnvRootKey),
+		settingswire.SettingServer: server.URL, settingswire.SettingSignInServer: server.AccountURL, settingswire.SettingEpochRoot: os.Getenv(synctest.EnvRootKey),
 	})
 	var listed api.ListRemoteVaultsResponse
 	var err error

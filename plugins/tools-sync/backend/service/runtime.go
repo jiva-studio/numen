@@ -65,8 +65,8 @@ type parts struct {
 	process  ports.ProcessKeeper
 }
 
-// runtime keeps the sign-in, the restore of an identity and the sync loop running against the server of the
-// setting server, and runs them again when that address changes.
+// runtime keeps the sign-in and the sync loop running against the servers of the settings server and signInServer,
+// and runs them again when either address changes.
 type runtime struct {
 	parts    parts
 	wakes    *loops.Wakes
@@ -101,10 +101,14 @@ func (r *runtime) getBackend() (*Backend, error) {
 
 func (r *runtime) configure(values map[string]string) {
 	r.options.Set(values)
-	r.session.Configure(r.settings.ReadServerAddress(values[settingswire.SettingServer]), settingswire.GetSessionOptions(values))
+	addresses := loops.Addresses{
+		Sync:   r.settings.ReadServerAddress(settingswire.SettingServer, values[settingswire.SettingServer]),
+		SignIn: r.settings.ReadServerAddress(settingswire.SettingSignInServer, values[settingswire.SettingSignInServer]),
+	}
+	r.session.Configure(addresses, settingswire.GetSessionOptions(values))
 }
 
-// clouds are the APIs of the sync server at one address.
+// clouds are the APIs of the sync server and, for the chain and the subscription, of the sign-in server.
 type clouds struct {
 	catalog      *cloud.CatalogAPI
 	revisions    *cloud.RevisionAPI
@@ -176,17 +180,19 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 	}
 }
 
-func (r *runtime) start(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
+func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
+	address := addresses.Sync
 	p := r.parts.withServer(address)
 	s := stores{links: hoststore.NewLinks(p.state), progress: hoststore.NewProgress(p.state), removals: hoststore.NewRemovals(p.state), account: hoststore.NewAccount(p.state),
 		contact: contact.New(), checked: nil}
-	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
+	serverSide := serveradapter.New(serveradapter.Config{Address: addresses.SignIn, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIns := groups.Session{Identity: p.identity, Server: serverSide, Health: p.reports, Clock: p.clock, Chains: p.client, Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure,
 		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links, Keeper: p.process, Warn: logging.Warn, Forgetter: s.links, Errors: p.reports}
 	keep, signIn, choose := signIns.NewChoosingKeep(s.contact)
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
-	c, snapshot := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
+	c, snapshot := newClouds(cloud.Config{Address: address, SignInAddress: addresses.SignIn, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh,
+		Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)}), cloud.NewSnapshot(p.clock.Now)
 	snapshot.Serve(c.account, c.catalog, c.subscription, c.shares, c.revisions)
 	c.hints = cloud.NewSubscriptionHints(snapshot)
@@ -216,7 +222,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"sync":    loop, "watch": push,
 	}
 	if assembly.IsSharingBuilt {
-		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,
+		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(addresses.SignIn, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,
 			Device: device.Host{}, Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
 			Links: syncformat.New(), Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Choose: choose}
 		backend.Invites = invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),

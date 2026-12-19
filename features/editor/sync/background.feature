@@ -12,7 +12,8 @@ Feature: Numen Sync keeps working
     And a sync server runs
     And the person has an identity
     And the application "editor" starts
-    And the person opens the plans
+    And the person buys the plan "Basic"
+    And the person syncs the vault "Test"
 
   Rule: Numen Sync works while it is on
 

@@ -161,6 +161,24 @@ func (f *Fake) SignCount() int {
 	return f.signed
 }
 
+// SignForPlugin signs the message with the key of the device under another plugin id, as the host signs for that plugin,
+// so a test signs in as a plugin it does not run, such as Numen Account. It fails with account.ErrNoIdentity where the
+// host has no identity.
+func (f *Fake) SignForPlugin(pluginID string, message []byte) ([]byte, error) {
+	record, code, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	if code == v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
+		return nil, account.ErrKeyStore
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return nil, account.ErrNoIdentity
+	}
+	signature := record.Device.SignForPlugin(pluginID, message)
+	return signature[:], nil
+}
+
 // Public is what is public of the identity of the host now. It is the zero value where the host has none.
 func (f *Fake) Public() account.PublicIdentity {
 	f.mu.Lock()

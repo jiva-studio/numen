@@ -7,7 +7,7 @@ import (
 	sdk "github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 )
@@ -22,7 +22,7 @@ func newAccount(t *testing.T, fake *accounttest.Fake) *account.Account {
 }
 
 func TestAKeyStoreFailureReturnsErrKeyStore(t *testing.T) {
-	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
+	fake := accounttest.NewFake(t, accountprotocol.SignInPluginID)
 	fake.FailKeyStore(true)
 	identity := newAccount(t, fake)
 
@@ -37,7 +37,7 @@ func TestAKeyStoreFailureReturnsErrKeyStore(t *testing.T) {
 }
 
 func TestAMissingIdentityReturnsErrNoIdentity(t *testing.T) {
-	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
+	fake := accounttest.NewFake(t, accountprotocol.SignInPluginID)
 	fake.RemoveIdentity()
 
 	_, err := newAccount(t, fake).GetPublicIdentity(t.Context())

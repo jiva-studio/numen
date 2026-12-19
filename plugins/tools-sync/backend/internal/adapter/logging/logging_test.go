@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -145,7 +146,7 @@ func getCatalogError(t *testing.T, address string) error {
 
 func getChallengeError(t *testing.T, address string) error {
 	t.Helper()
-	_, err := syncclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
+	_, err := accountclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
 	return err
 }
 
