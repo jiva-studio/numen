@@ -288,7 +288,7 @@ expect_computer_note() {
 }
 
 read_phone_file() {
-  adb exec-out run-as "${PACKAGE}" cat "'files/vault/$1'"
+  adb shell "run-as ${PACKAGE} cat 'files/vault/$1'"
 }
 
 has_phone_text() {
@@ -395,12 +395,13 @@ check_download_again() {
   page remove-download Books/Guide.pdf
 }
 
+# Runs before the file is first downloaded: the phone keeps the bytes of a removed download and fills the file from
+# them without the server.
 check_server_away_on_open() {
   stop_sync_server
   local status=0
   {
-    page tap Books/Guide.pdf &&
-      page expect-error "Could not reach the sync server" &&
+    page expect-open-error Books/Guide.pdf "Can't connect right now" &&
       expect_phone_lacks Books/Guide.pdf
   } || status=$?
   start_sync_server
@@ -465,10 +466,10 @@ main() {
   run_step check_note_while_closed
   run_step check_note_while_open
   run_step check_large_file_listed
+  run_step check_server_away_on_open
   run_step check_open_on_tap
   run_step check_remove_download
   run_step check_download_again
-  run_step check_server_away_on_open
   run_step check_moved_file
   run_step check_deleted_file
   run_step check_no_changes_after_leave
