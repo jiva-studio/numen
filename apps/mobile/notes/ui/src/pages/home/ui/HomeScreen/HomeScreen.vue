@@ -197,6 +197,7 @@ function onBack(): void {
     @choose-role="newNote.choose"
     @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
+    @undo-answer="talk.undo"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
     @record="emit('record', $event)"

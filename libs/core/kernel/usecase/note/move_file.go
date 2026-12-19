@@ -39,6 +39,16 @@ func NewMoveFile(notes Move, queries SourcesUnder, admission vaultport.WriteAdmi
 // A link repair that fails afterwards leaves that link broken and visible as a
 // problem.
 func (u MoveFile) Execute(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, bool, error) {
+	return u.execute(ctx, v, from, to, "")
+}
+
+// ExecuteIfUnchanged moves the file from from to to as Execute does, when its hash under the write lock is hash, and
+// returns edit.ErrStale otherwise. An empty hash moves whatever is there, a folder included.
+func (u MoveFile) ExecuteIfUnchanged(ctx context.Context, v domain.Vault, from, to, hash string) (domain.MoveResult, bool, error) {
+	return u.execute(ctx, v, from, to, hash)
+}
+
+func (u MoveFile) execute(ctx context.Context, v domain.Vault, from, to, hash string) (domain.MoveResult, bool, error) {
 	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return domain.MoveResult{From: from, To: to}, false, err
 	}
@@ -47,7 +57,7 @@ func (u MoveFile) Execute(ctx context.Context, v domain.Vault, from, to string) 
 		return domain.MoveResult{}, false, err
 	}
 	defer release()
-	moved, err := u.move(ctx, v, from, to)
+	moved, err := u.move(ctx, v, domain.MoveResult{From: from, To: to}, hash)
 	if isIndexOutdated(err) {
 		return moved, true, nil
 	}
@@ -93,8 +103,8 @@ func (u MoveFile) moveAliasFile(ctx context.Context, v domain.Vault, from, to, h
 	return true, u.notes.sources.MoveSources(ctx, v.ID, from, target)
 }
 
-func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error) {
-	res := domain.MoveResult{From: from, To: to}
+func (u MoveFile) move(ctx context.Context, v domain.Vault, res domain.MoveResult, hash string) (domain.MoveResult, error) {
+	from, to := res.From, res.To
 	if from == to {
 		return res, nil
 	}
@@ -113,7 +123,7 @@ func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (do
 		return res, err
 	}
 
-	if err := u.moveFilesAndSources(ctx, v, &res); err != nil {
+	if err := u.moveFilesAndSources(ctx, v, &res, hash); err != nil {
 		return res, err
 	}
 
@@ -133,13 +143,13 @@ func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (do
 	return res, called
 }
 
-func (u MoveFile) moveFilesAndSources(ctx context.Context, v domain.Vault, res *domain.MoveResult) error {
+func (u MoveFile) moveFilesAndSources(ctx context.Context, v domain.Vault, res *domain.MoveResult, hash string) error {
 	release, err := u.notes.writers.LockMove(ctx, v)
 	if err != nil {
 		return err
 	}
 	defer release()
-	if err := u.moveFiles(ctx, v, res.From, res.To); err != nil {
+	if err := u.moveFiles(ctx, v, res.From, res.To, hash); err != nil {
 		return err
 	}
 	res.IsMoved = true
@@ -148,13 +158,16 @@ func (u MoveFile) moveFilesAndSources(ctx context.Context, v domain.Vault, res *
 	return u.notes.sources.MoveSources(ctx, v.ID, res.From, res.To)
 }
 
-func (u MoveFile) moveFiles(ctx context.Context, v domain.Vault, from, to string) error {
+func (u MoveFile) moveFiles(ctx context.Context, v domain.Vault, from, to, hash string) error {
 	mover, err := u.notes.writers.OpenFileMover(v)
 	if err != nil {
 		return err
 	}
 	// Only the core reports a path as holding nothing: the writer returns the same
 	// error for a vault it cannot reach at all.
+	if hash != "" {
+		return mover.MoveFileWithHash(ctx, from, to, hash, false)
+	}
 	moveErr := mover.Move(ctx, from, to)
 	if moveErr != nil && !errors.Is(moveErr, edit.ErrNotExist) {
 		return moveErr

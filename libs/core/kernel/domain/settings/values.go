@@ -43,10 +43,12 @@ func IsPluginSetting(path []string) bool {
 	return len(path) == 2 && path[0] != AppOwner
 }
 
-// Snapshot is the checked settings as JSON and the version of the state read.
+// Snapshot is the checked settings as JSON and the version of the state read, with the stored values of each
+// plugin in that state, by plugin id and setting key.
 type Snapshot struct {
 	Content string
 	Version uint64
+	Plugins map[string]map[string]any
 }
 
 // IsAppOwner reports whether owner is the shell and not a plugin.

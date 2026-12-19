@@ -52,7 +52,7 @@ Three things are still to be checked on a device: that the style attributes the 
 
 ## Sync on the phone
 
-The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. There is no foreground service, no periodic job and no push channel.
+The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. On Android 12 and later one expedited job per leave keeps the application awake until that last pass ends. There is no foreground service, no periodic job and no push channel.
 
 A file of a synced vault that is not a note and not an image of 5 MiB or less is listed with the text "Not downloaded" and is downloaded when the person opens it. Removing a download frees the space and keeps the file in the vault.
 

@@ -28,6 +28,8 @@ func (anyCaller) Authenticate(string) (string, error) { return "md.numen.a", nil
 
 func (anyCaller) IsTakingFile(string, string, []domain.NoteType) bool { return true }
 
+func (anyCaller) IsVaultProvider(string) bool { return false }
+
 type shownAccess struct{ access *Access }
 
 func (s shownAccess) GetPluginVault() *Access { return s.access }

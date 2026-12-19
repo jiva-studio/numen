@@ -132,7 +132,7 @@ func (s *Store) ReadCheckedAt(path string) (File, error) {
 // GetPath returns the path of the settings file the store reads and writes, and an error where the machine names none.
 func (s *Store) GetPath() (string, error) { return s.getPath() }
 
-// ReadJSON returns the checked settings as JSON and the version of the state read.
+// ReadJSON returns the checked settings as JSON, the values of the plugins they hold and the version of the state read.
 // The version is taken before the file is read, so it is never newer than the content.
 func (s *Store) ReadJSON() (settingsdomain.Snapshot, error) {
 	snapshot := settingsdomain.Snapshot{Version: s.files.GetVersion()}
@@ -144,6 +144,7 @@ func (s *Store) ReadJSON() (settingsdomain.Snapshot, error) {
 	if err != nil {
 		return snapshot, err
 	}
+	snapshot.Plugins = target.Plugins
 	snapshot.Content, err = target.WriteJSON()
 	return snapshot, err
 }

@@ -147,7 +147,12 @@ func (e *Endpoint) isStoppingCaller(header string) bool {
 
 // IsTakingFile reports whether the plugin takes the file at the path, as the manifests of the plugins declare.
 func (e *Endpoint) IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool {
-	return e.callers.Files == nil || e.callers.Files.IsTakingFile(pluginID, path, noteTypes)
+	return e.callers.Manifests == nil || e.callers.Manifests.IsTakingFile(pluginID, path, noteTypes)
+}
+
+// IsVaultProvider reports whether the manifest of the plugin declares the capability vault.provider.
+func (e *Endpoint) IsVaultProvider(pluginID string) bool {
+	return e.callers.Manifests != nil && e.callers.Manifests.IsVaultProvider(pluginID)
 }
 
 func checkLoopback(address string) error {

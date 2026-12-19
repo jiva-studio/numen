@@ -9,6 +9,7 @@ import (
 
 func TestGetDataDirFollowsEachOperatingSystem(t *testing.T) {
 	home := filepath.Join(string(filepath.Separator), "home", "ada")
+	dataHome := t.TempDir()
 	getHome := func() (string, error) { return home, nil }
 	cases := []struct {
 		name string
@@ -17,7 +18,7 @@ func TestGetDataDirFollowsEachOperatingSystem(t *testing.T) {
 		want string
 	}{
 		{"linux default", "linux", nil, filepath.Join(home, ".local", "share")},
-		{"linux XDG_DATA_HOME", "linux", map[string]string{"XDG_DATA_HOME": "/data/ada"}, "/data/ada"},
+		{"linux XDG_DATA_HOME", "linux", map[string]string{"XDG_DATA_HOME": dataHome}, dataHome},
 		{"linux relative XDG_DATA_HOME", "linux", map[string]string{"XDG_DATA_HOME": "data"}, filepath.Join(home, ".local", "share")},
 		{"macOS", "darwin", nil, filepath.Join(home, "Library", "Application Support")},
 		{"Windows", "windows", map[string]string{"AppData": `C:\Users\ada\AppData\Roaming`}, `C:\Users\ada\AppData\Roaming`},
@@ -59,10 +60,10 @@ func TestStorageRootsAreInsideTheCacheAndDataFolders(t *testing.T) {
 
 	cacheRoot, dataRoot := getStorageRoots("linux", env, cache, home)
 
-	if want := "/cache/numen/plugin-storage"; cacheRoot != want {
+	if want := filepath.Join("/cache", "numen", "plugin-storage"); cacheRoot != want {
 		t.Errorf("cache root %q, want %q", cacheRoot, want)
 	}
-	if want := "/home/user/.local/share/numen/plugin-storage"; dataRoot != want {
+	if want := filepath.Join("/home/user", ".local", "share", "numen", "plugin-storage"); dataRoot != want {
 		t.Errorf("data root %q, want %q", dataRoot, want)
 	}
 }
@@ -91,6 +92,7 @@ func TestAFolderTheMachineDoesNotProvideHasNoRoot(t *testing.T) {
 
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("HOME", "")
+	t.Setenv("AppData", "")
 	if _, err := GetIndexPath(); err == nil {
 		t.Error("expected GetIndexPath error when home is unset")
 	}
