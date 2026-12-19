@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The question before Numen Sync starts, a plan is bought or a license key is linked while the identity of this
+ * The question before Numen Sync syncs a vault while the identity of this
  * device has no backup, with the two ways of the backup; or the failure to read the identity, with its page.
  */
 import { useId } from 'vue'

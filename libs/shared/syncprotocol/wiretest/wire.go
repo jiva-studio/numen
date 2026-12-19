@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
@@ -33,7 +34,7 @@ func IsResourceExhausted(err error) bool { return connect.CodeOf(err) == connect
 // WriteRestricted answers the request as the sync server answers a write of an account the operator restricted to reading: PERMISSION_DENIED with the
 // AccountRestricted detail of the reason code.
 func WriteRestricted(w http.ResponseWriter, r *http.Request, reasonCode string) error {
-	detail, err := connect.NewErrorDetail(&syncv1.AccountRestricted{Kind: syncv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY, ReasonCode: reasonCode})
+	detail, err := connect.NewErrorDetail(&accountv1.AccountRestricted{Kind: accountv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY, ReasonCode: reasonCode})
 	if err != nil {
 		return err
 	}

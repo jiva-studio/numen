@@ -18,7 +18,7 @@ The plugin signs in to the sign-in server with the identity of this device, as N
 
 The plugin calls the OpenAI-compatible embeddings endpoint of the server, `/v1/embeddings`, with the session as the bearer; the server passes the request to the embedding provider as it is and counts its tokens. The profile of the connection is the model of the server, `intfloat/multilingual-e5-large` (1024 values, 512 tokens), with the prefixes `query: ` and `passage: ` the e5 models expect; Vector Embeddings adds them to the texts. Vectors of another model are refused: the plugin needs an update when the server changes its model.
 
-A chat goes to the OpenAI-compatible chat completions endpoint, `/v1/chat/completions`, streamed, with the model of the row; a row that names none asks `google/gemini-3.8-flash`. The models a row can choose are those the server lists at `/v1/models` for the identity of this device, the default first.
+A chat goes to the OpenAI-compatible chat completions endpoint, `/v1/chat/completions`, streamed, with the model of the row; a row that names none asks `google/gemini-3.8-flash`. The models a row can choose are those the server lists at `/v1/models`, the default first. The list never signs in and creates no identity: while a session lives it is asked with the session and names the models the account may use; without one, or when the server ended it, it is asked with no bearer and names the public list.
 
 The type also serves `speech.dictate`, a dictation: the plugin reads the sound of the audio session of the core the call names, which needs the permission `audio:read` and which the core gives only to the plugin it routed the call to, and streams it to the streaming recognition of the server, `/v1/listen` over WebSocket, in the protocol of Deepgram as it is. The call sends the text while the person dictates, each part first as an interim text and then as a final one, and the call ends once the session is closed and the server has sent the rest. A session the server refuses when the stream opens signs in again once.
 
@@ -31,7 +31,7 @@ With **Transcribe automatically** on, the plugin declares `onFilesChanged:audio/
 ## Settings
 
 - **Compute server**: The address of the Numen Compute server, `https://compute.numen.md` by default.
-- **Sign-in server**: The address of the server this device signs in to for Compute, `https://sync.numen.md` by default.
+- **Sign-in server**: The address of the account server this device signs in to for Compute, `https://account.numen.md` by default.
 - **Transcribe automatically**: Transcribe every recording in the vault that has no transcript of Numen Compute. Off by default.
 - **Offer transcription to the agent**: Offer the agent the tool `transcript_create`, which transcribes a recording with Numen Compute in place of Audio Transcription on this device. Off by default.
 

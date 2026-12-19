@@ -42,6 +42,9 @@ type Fake struct {
 	pending           *pendingRestore
 	clock             interface{ Now() time.Time }
 	linkStarted       chan struct{}
+	revokeAnswerers   []string
+	revokeFailures    map[string]string
+	staleLength       uint32
 
 	completeHook func()
 }
@@ -157,6 +160,24 @@ func (f *Fake) SignCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.signed
+}
+
+// SignForPlugin signs the message with the key of the device under another plugin id, as the host signs for that plugin,
+// so a test signs in as a plugin it does not run, such as Numen Account. It fails with account.ErrNoIdentity where the
+// host has no identity.
+func (f *Fake) SignForPlugin(pluginID string, message []byte) ([]byte, error) {
+	record, code, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	if code == v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
+		return nil, account.ErrKeyStore
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return nil, account.ErrNoIdentity
+	}
+	signature := record.Device.SignForPlugin(pluginID, message)
+	return signature[:], nil
 }
 
 // CreateCount is the number of identities GetOrCreateIdentity made.

@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -258,4 +259,19 @@ func parseRestoreChain(recovery identity.RecoveryKey, chainBytes []byte) (identi
 func openKeyHistory(chain identity.Chain, keys identity.AccountKeys) (identity.AccountKeys, bool) {
 	history, err := chain.GetKeyHistory().Open(keys)
 	return history, err == nil
+}
+
+// SignRecoveryForPlugin signs the message with the recovery key of the pending restore under another plugin id, so a test reads the
+// chain of the account as a plugin it does not run, such as Numen Account. It fails with account.ErrNoPendingRestore where no restore is
+// pending.
+func (f *Fake) SignRecoveryForPlugin(pluginID string, message []byte) ([]byte, error) {
+	restore, code, err := f.readPendingRestore()
+	if err != nil {
+		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return nil, account.ErrNoPendingRestore
+	}
+	signature := restore.recovery.SignForRecovery(pluginID, message)
+	return signature[:], nil
 }

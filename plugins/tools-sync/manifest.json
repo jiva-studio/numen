@@ -48,6 +48,7 @@
   "permissions": [
     "identity",
     "identity:link",
+    "identity:revoke",
     "link:open",
     "vault:manage",
     "vault:read",
@@ -65,8 +66,15 @@
       "key": "server",
       "type": "string",
       "title": "Sync server",
-      "description": "Address of the server this device signs in to",
+      "description": "Address of the server this device syncs with",
       "default": "https://sync.numen.md"
+    },
+    {
+      "key": "signInServer",
+      "type": "string",
+      "title": "Sign-in server",
+      "description": "Address of the server this device signs in to",
+      "default": "https://account.numen.md"
     },
     {
       "key": "syncIntervalSeconds",

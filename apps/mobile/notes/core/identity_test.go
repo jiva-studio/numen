@@ -17,7 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// The sync plugin of the core signs in to https://sync.numen.md once the phone holds an identity or a restore. A proxy
+// The sync plugin of the core signs in to https://account.numen.md once the phone holds an identity or a restore. A proxy
 // that refuses every connection keeps these tests off the network; a loopback address is never proxied.
 func TestMain(m *testing.M) {
 	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {

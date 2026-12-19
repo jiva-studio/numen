@@ -43,7 +43,7 @@ import LegalPage from '../../components/page/LegalPage.astro'
     </div>
     <p>
       This page shows the key once: save it now. Earlier keys of this subscription no longer work. Enter the key in
-      the Numen desktop app: open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
+      the Numen desktop app: open Settings, go to Identity and licenses and select I have a key on the Subscription card of Numen Account.
     </p>
   </div>
 
@@ -52,9 +52,9 @@ import LegalPage from '../../components/page/LegalPage.astro'
   </p>
 
   <script>
-    import { PUBLIC_SYNC_SERVER_URL } from 'astro:env/client'
+    import { PUBLIC_ACCOUNT_SERVER_URL } from 'astro:env/client'
     import { initKeyRecovery } from '../../scripts/keyRecovery'
 
-    initKeyRecovery(PUBLIC_SYNC_SERVER_URL)
+    initKeyRecovery(PUBLIC_ACCOUNT_SERVER_URL)
   </script>
 </LegalPage>

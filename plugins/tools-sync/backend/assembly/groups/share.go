@@ -140,22 +140,18 @@ func (g ReceivedShares) NewReceiverUses() (*receive.ReadInvitation, *receive.Acc
 	return receive.NewReadInvitation(receiving), receive.NewAcceptInvitation(receiving)
 }
 
-// Subscription is what the use cases of the subscription of the account and its payments work with. Choose is optional:
-// it records the choice of Numen Sync when the person opens the plans, buys a plan or links a key.
+// Subscription is what the use cases of the subscription of the account work with: Sync reads it to gate the changes it sends.
 type Subscription struct {
 	Subscriptions ports.Subscriptions
-	Renewals      ports.Renewals
-	Shop          ports.Shop
 	Identity      ports.Identity
 	Health        ports.Health
-	Choose        subscription.Chooser
 	Creator       identitysetup.Creator
 }
 
 // NewReadSubscription returns the use case that reads the subscription of the account, which the warnings of a pass
 // read once per pass.
 func (g Subscription) NewReadSubscription() *subscription.ReadSubscription {
-	return subscription.NewReadSubscription(subscription.Deps{Subscriptions: g.Subscriptions, Choose: nil})
+	return subscription.NewReadSubscription(subscription.Deps{Subscriptions: g.Subscriptions})
 }
 
 // NewWarn returns the use case that tells, once per round of sync, what the subscription means for the changes.
@@ -163,40 +159,7 @@ func (g Subscription) NewWarn() *subscription.Warn {
 	return subscription.NewWarn(subscription.WarnDeps{Subscriptions: g.Subscriptions, Health: g.Health})
 }
 
-// SubscriptionUses is the identity of the account and the use cases of its subscription.
-type SubscriptionUses struct {
-	Identity ports.Identity
-	Read     *subscription.ReadSubscription
-	List     *subscription.ListPlans
-	Change   *subscription.ChangePlan
-	Link     *subscription.LinkSubscription
-	Unlink   *subscription.UnlinkSubscription
-}
-
 // NewGetOrCreate returns the use case that creates the identity where there is none and reads whether its backup is made.
 func (g Subscription) NewGetOrCreate() *identitysetup.GetOrCreate {
 	return identitysetup.NewGetOrCreate(g.Creator)
-}
-
-// NewSubscriptionUses returns the identity and the use cases of the subscription.
-func (g Subscription) NewSubscriptionUses() SubscriptionUses {
-	billing, choosing := subscription.Deps{Subscriptions: g.Subscriptions, Choose: nil}, subscription.Deps{Subscriptions: g.Subscriptions, Choose: g.Choose}
-	return SubscriptionUses{
-		Identity: g.Identity, Read: subscription.NewReadSubscription(billing), List: subscription.NewListPlans(choosing),
-		Change: subscription.NewChangePlan(billing), Link: subscription.NewLinkSubscription(choosing), Unlink: subscription.NewUnlinkSubscription(billing),
-	}
-}
-
-// PaymentUses is the identity of the account and the use cases that open a page of the server or resume a subscription.
-type PaymentUses struct {
-	Identity ports.Identity
-	Checkout *subscription.CreateCheckout
-	Portal   *subscription.CreatePortalSession
-	Resume   *subscription.ResumeSubscription
-}
-
-// NewPaymentUses returns the identity and the payment use cases.
-func (g Subscription) NewPaymentUses() PaymentUses {
-	return PaymentUses{Identity: g.Identity, Checkout: subscription.NewCreateCheckout(subscription.ShopDeps{Shop: g.Shop, Choose: g.Choose}),
-		Portal: subscription.NewCreatePortalSession(subscription.ShopDeps{Shop: g.Shop, Choose: nil}), Resume: subscription.NewResumeSubscription(g.Renewals)}
 }

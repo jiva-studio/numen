@@ -4,6 +4,7 @@ package signin
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
@@ -51,12 +52,39 @@ func New(deps Deps) *SignIn {
 // session never goes to a server it was not opened for and never counts on another account. Where the device holds no
 // identity, the host creates one first.
 func (s *SignIn) GetToken(ctx context.Context) (string, error) {
-	return s.getToken(ctx, s.deps.Identity.GetOrCreateIdentity)
+	if err := s.lock(ctx); err != nil {
+		return "", err
+	}
+	defer s.unlock()
+	public, err := s.readIdentity(ctx, s.deps.Identity.GetOrCreateIdentity)
+	if err != nil {
+		return "", err
+	}
+	if s.isUsable(public.AccountFingerprint) {
+		return s.current.Token, nil
+	}
+	return s.signIn(ctx, public)
 }
 
-// ReadToken is GetToken for a read: where the device holds no identity it returns session.ErrNoIdentity and creates none.
-func (s *SignIn) ReadToken(ctx context.Context) (string, error) {
-	return s.getToken(ctx, s.deps.Identity.GetPublicIdentity)
+// GetLiveToken returns the token of the session while it lasts a minute more and was opened for the server addresses
+// the settings hold now and for the identity of this device, and an empty token otherwise. It never signs in and creates
+// no identity.
+func (s *SignIn) GetLiveToken(ctx context.Context) (string, error) {
+	if err := s.lock(ctx); err != nil {
+		return "", err
+	}
+	defer s.unlock()
+	public, err := s.readIdentity(ctx, s.deps.Identity.GetPublicIdentity)
+	if errors.Is(err, session.ErrNoIdentity) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if s.isUsable(public.AccountFingerprint) {
+		return s.current.Token, nil
+	}
+	return "", nil
 }
 
 // Refresh signs in again after a server refused the failed token. It returns at once when the session changed
@@ -75,21 +103,6 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	}
 	_, err = s.signIn(ctx, public)
 	return err
-}
-
-func (s *SignIn) getToken(ctx context.Context, read func(context.Context) (session.Identity, error)) (string, error) {
-	if err := s.lock(ctx); err != nil {
-		return "", err
-	}
-	defer s.unlock()
-	public, err := s.readIdentity(ctx, read)
-	if err != nil {
-		return "", err
-	}
-	if s.isUsable(public.AccountFingerprint) {
-		return s.current.Token, nil
-	}
-	return s.signIn(ctx, public)
 }
 
 func (s *SignIn) readIdentity(ctx context.Context, read func(context.Context) (session.Identity, error)) (session.Identity, error) {

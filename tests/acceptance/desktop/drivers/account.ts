@@ -7,7 +7,7 @@ import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
 
 const PAGE = 'Identity and licenses'
-const SUBSCRIPTION_TITLE = 'Numen Sync'
+const SUBSCRIPTION_TITLE = 'Subscription'
 const MORE_ACTIONS = 'More actions'
 const DELETE_CLOUD_DATA = 'Delete cloud data'
 const CANCEL = 'Cancel'

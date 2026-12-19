@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,76 @@ func TestEveryDeviceDetectsOneConnectionOfNumenCompute(t *testing.T) {
 	}
 }
 
+func listModelIDs(t *testing.T, w world) []string {
+	t.Helper()
+	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 0, len(listed.Options))
+	for _, one := range listed.Options {
+		ids = append(ids, one.Value)
+	}
+	return ids
+}
+
+func TestTheModelsAreListedFromThePublicListWithoutASignIn(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(
+		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
+		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
+	)
+	w.stand.SetAccountModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
+
+	ids := listModelIDs(t, w)
+
+	if !slices.Equal(ids, []string{chatmodel.DefaultID, "example/heron-large"}) {
+		t.Errorf("models = %v, want the public list", ids)
+	}
+	if got := w.signIn.CountSignIns(); got != 0 {
+		t.Errorf("the list signed in %d times, want none", got)
+	}
+}
+
+func TestTheModelsAreListedForTheAccountWhileASessionLives(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(
+		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
+		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
+	)
+	w.stand.SetAccountModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
+	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
+		t.Fatal(err)
+	}
+
+	ids := listModelIDs(t, w)
+
+	if !slices.Equal(ids, []string{chatmodel.DefaultID}) {
+		t.Errorf("models = %v, want the models of the account", ids)
+	}
+}
+
+func TestTheModelsAreListedFromThePublicListWhenTheServerEndedTheSession(t *testing.T) {
+	w := newWorld(t, "session-1", "session-2")
+	w.stand.SetChatModels(
+		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
+		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
+	)
+	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
+		t.Fatal(err)
+	}
+	w.stand.SetToken("session-2")
+
+	ids := listModelIDs(t, w)
+
+	if !slices.Equal(ids, []string{chatmodel.DefaultID, "example/heron-large"}) {
+		t.Errorf("models = %v, want the public list", ids)
+	}
+	if got := w.signIn.CountSignIns(); got != 1 {
+		t.Errorf("signed in %d times, want only the sign-in of the chat", got)
+	}
+}
+
 func TestTheFirstChatOfADeviceWithoutIdentityCreatesTheIdentityAndAnswers(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.identity.RemoveIdentity()
@@ -167,9 +238,12 @@ func TestTheFirstChatOfADeviceWithoutIdentityCreatesTheIdentityAndAnswers(t *tes
 func TestListingTheModelsOfADeviceWithoutIdentityCreatesNone(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.identity.RemoveIdentity()
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
 
-	if _, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}}); err == nil {
-		t.Error("the models of a device without identity were listed")
+	ids := listModelIDs(t, w)
+
+	if !slices.Equal(ids, []string{chatmodel.DefaultID}) || w.signIn.CountSignIns() != 0 {
+		t.Errorf("models = %v after %d sign-ins, want the public list without a sign-in", ids, w.signIn.CountSignIns())
 	}
 	if w.identity.CreateCount() != 0 || w.identity.Public().AccountFingerprint != "" {
 		t.Errorf("identities made = %d, want none", w.identity.CreateCount())

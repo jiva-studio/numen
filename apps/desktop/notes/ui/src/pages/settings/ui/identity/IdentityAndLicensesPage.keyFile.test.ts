@@ -71,6 +71,8 @@ const openPage = async (core: ReturnType<typeof createCore>) => {
         confirmWords: vi.fn(() => Promise.resolve(asFailure('Not checked.'))),
       },
       devices: createInertDevices(),
+      account: { isEnabled: ref(true), enable: vi.fn(() => Promise.resolve()) },
+      isRestoreWaiting: ref(false),
     },
   })
   const tab = mount(SettingsTab, {

@@ -8,13 +8,11 @@ import {
   formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { ConfirmDialog, getCurrentDate, reportFailure } from '@numen/ui'
-import { accountClient } from './account'
-import { BackupGateDialog, createBackupGate } from './identity'
+import { BackupGateDialog, createBackupGate, identityClient } from './identity'
 import { GLOBAL_TIMER } from './api/polling'
 import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
 import { canSendChanges, subscriptionClient } from './subscription'
 import { createSharesPage } from './ui/sharesPage'
-import { createSubscriptionView } from './ui/subscriptionView'
 import { registerUnsync } from './ui/unsyncCommand'
 import { createVaultsView } from './ui/vaultsView'
 import {
@@ -40,7 +38,6 @@ declare const __NUMEN_SHARING__: boolean
 
 export const SYNC_VIEW = 'sync'
 export const VAULTS_VIEW = 'vaults'
-export const SUBSCRIPTION_VIEW = 'subscription'
 const SHARES_VIEW = 'shares'
 const SHARE_COMMAND = 'share.open'
 export const SYNC_COMMAND = 'vault.sync'
@@ -198,8 +195,8 @@ const createRequireBackup = (
   openIdentity: (() => void) | undefined,
 ): RequireBackup =>
   createBackupGate({
-    getOrCreate: () => accountClient.getOrCreateIdentity(),
-    isBackedUp: () => accountClient.isBackedUp(),
+    getOrCreate: () => identityClient.getOrCreateIdentity(),
+    isBackedUp: () => identityClient.isBackedUp(),
     openBackup: (way) =>
       createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE, setting: `backup.${way}` })?.(),
     openIdentity: () => openIdentity?.(),
@@ -210,6 +207,7 @@ const createRequireBackup = (
     describe: getFailureText,
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   })
+
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
@@ -289,15 +287,6 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     component: createVaultsView(host, status),
   })
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
-  plugin.register.addSettingsView({
-    id: SUBSCRIPTION_VIEW,
-    component: createSubscriptionView(plugin, host, {
-      accountClient,
-      syncStatus: status,
-      requireBackup,
-      openSettings: createSettingsOpener(host, { plugin: plugin.identity.id }),
-    }),
-  })
   const flags = host.ui.vaultFlags
   if (flags === undefined) throw new Error('the window gives no vault flags')
   const flagSync = createSyncedFlags({

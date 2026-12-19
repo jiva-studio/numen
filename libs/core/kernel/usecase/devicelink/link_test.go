@@ -168,7 +168,7 @@ func TestDecideLink_TheHostStoresTheLongerChainOnlyAfterTheServerAcceptedIt(t *t
 		t.Fatalf("DecideLink() = %v", err)
 	}
 
-	pending, err := host.publish().Execute(t.Context())
+	pending, err := host.publish().Execute(t.Context(), publisherID)
 	if err != nil || !pending.IsPending {
 		t.Fatalf("GetChainPublish() = %+v, %v, want a pending chain", pending, err)
 	}

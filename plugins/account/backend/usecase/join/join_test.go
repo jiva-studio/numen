@@ -1,0 +1,111 @@
+package join_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/join"
+)
+
+func getRoot() []byte { return []byte("root-sign-key") }
+
+type restore struct {
+	isPending   bool
+	completed   [][]byte
+	isCompleted bool
+	completeErr error
+}
+
+func (r *restore) GetPendingRestore(context.Context) (session.PendingRestore, error) {
+	return session.PendingRestore{IsPending: r.isPending, RootSignKey: getRoot()}, nil
+}
+
+func (r *restore) SignAsRecovery(_ context.Context, message []byte) ([]byte, error) {
+	return append([]byte("signed:"), message...), nil
+}
+
+func (r *restore) CompleteRestore(_ context.Context, chain []byte) error {
+	r.completed, r.isCompleted = append(r.completed, chain), true
+	return r.completeErr
+}
+
+type server struct {
+	chain      []byte
+	isFound    bool
+	err        error
+	challenges int
+	signatures [][]byte
+}
+
+func (s *server) GetChainReadChallenge(context.Context, []byte) (session.Challenge, error) {
+	s.challenges++
+	return session.Challenge{ID: []byte("challenge"), Message: []byte("read-chain")}, s.err
+}
+
+func (s *server) GetAccountChainByRoot(_ context.Context, _, _, signature []byte) ([]byte, bool, error) {
+	s.signatures = append(s.signatures, signature)
+	return s.chain, s.isFound, nil
+}
+
+func TestJoin_CompletesTheRestoreWithTheChainOfTheAccount(t *testing.T) {
+	t.Parallel()
+	pending, remote, woken := &restore{isPending: true}, &server{chain: []byte("chain"), isFound: true}, 0
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: remote, Wake: func() { woken++ }}).Execute(t.Context())
+
+	if err != nil || !isJoined || len(pending.completed) != 1 || !bytes.Equal(pending.completed[0], []byte("chain")) {
+		t.Fatalf("Execute = %v, %v, completed %q; want the restore completed with the chain of the server", isJoined, err, pending.completed)
+	}
+	if len(remote.signatures) != 1 || !bytes.Equal(remote.signatures[0], []byte("signed:read-chain")) || woken != 1 {
+		t.Errorf("signatures = %q, woken %d times; want the challenge signed with the recovery key and the sign-in woken", remote.signatures, woken)
+	}
+}
+
+func TestJoin_CompletesTheRestoreWithNoChainWhenTheServerHasNoAccount(t *testing.T) {
+	t.Parallel()
+	pending := &restore{isPending: true}
+
+	if _, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{chain: []byte("ignored")}}).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(pending.completed) != 1 || pending.completed[0] != nil {
+		t.Errorf("completed = %q, want one restore with no chain: a new account", pending.completed)
+	}
+}
+
+func TestJoin_AsksTheServerNothingWithoutAPendingRestore(t *testing.T) {
+	t.Parallel()
+	remote := &server{}
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: &restore{}, Server: remote}).Execute(t.Context())
+
+	if err != nil || isJoined || remote.challenges != 0 {
+		t.Errorf("Execute = %v, %v with %d challenges; want nothing done", isJoined, err, remote.challenges)
+	}
+}
+
+func TestJoin_KeepsTheRestorePendingWhileTheServerIsAway(t *testing.T) {
+	t.Parallel()
+	pending := &restore{isPending: true}
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{err: session.ErrUnreachable}}).Execute(t.Context())
+
+	if !errors.Is(err, session.ErrUnreachable) || isJoined || pending.isCompleted {
+		t.Errorf("Execute = %v, %v, completed %v; want ErrUnreachable and the restore kept", isJoined, err, pending.isCompleted)
+	}
+}
+
+func TestJoin_EndsWithoutAnErrorWhenTheRestoreWasCanceled(t *testing.T) {
+	t.Parallel()
+	pending := &restore{isPending: true, completeErr: session.ErrNoPendingRestore}
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{isFound: true}}).Execute(t.Context())
+
+	if err != nil || isJoined {
+		t.Errorf("Execute = %v, %v; want no join and no error", isJoined, err)
+	}
+}

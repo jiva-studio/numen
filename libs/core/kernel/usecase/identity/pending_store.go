@@ -17,7 +17,7 @@ type pendingRestore struct {
 	refusal  error
 }
 
-// restoreHold changes the restore that waits for the account chain of a sync plugin: discard takes the lock of the
+// restoreHold changes the restore that waits for the account chain of an identity:link plugin: discard takes the lock of the
 // store itself, and hold waits for the lock and returns the store with the function that gives it back. A call that
 // holds the store as well as the creation gate takes the store first.
 type restoreHold interface {
@@ -26,14 +26,14 @@ type restoreHold interface {
 	hold(ctx context.Context) (*pendingStore, func())
 }
 
-// restoreReader reads the restore that waits for the account chain of a sync plugin; read and readRefusal take the lock of the
+// restoreReader reads the restore that waits for the account chain of an identity:link plugin; read and readRefusal take the lock of the
 // store themselves.
 type restoreReader interface {
 	read(ctx context.Context) *pendingRestore
 	readRefusal(ctx context.Context) error
 }
 
-// pendingStore keeps the one restore that waits for the account chain of a sync plugin. The key store holds it too, so that a restart of
+// pendingStore keeps the one restore that waits for the account chain of an identity:link plugin. The key store holds it too, so that a restart of
 // the app does not end it: the first read after the start of the app reads it back.
 type pendingStore struct {
 	mu      sync.Mutex

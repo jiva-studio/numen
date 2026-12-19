@@ -41,14 +41,14 @@ func TestNewRandom_ReadsBytes(t *testing.T) {
 func TestSupervisor_ConfigureEmptyAddressStopsWithoutStarting(t *testing.T) {
 	t.Parallel()
 	var starts atomic.Int64
-	supervisor := NewSupervisor(func(_ context.Context, address string) (string, map[string]func(context.Context) error) {
+	supervisor := NewSupervisor(func(_ context.Context, addresses Addresses) (string, map[string]func(context.Context) error) {
 		starts.Add(1)
-		return address, nil
+		return addresses.Sync, nil
 	})
 	t.Cleanup(supervisor.Stop)
 
-	supervisor.Configure("first", "a")
-	supervisor.Configure("", "")
+	supervisor.Configure(Addresses{Sync: "first", SignIn: "account"}, "a")
+	supervisor.Configure(Addresses{}, "")
 
 	if got := starts.Load(); got != 1 {
 		t.Errorf("starts = %d, want 1", got)

@@ -3,7 +3,6 @@ package hostendpoint
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	"connectrpc.com/connect"
 
@@ -23,34 +22,10 @@ var (
 
 var errLinkSize = errors.New("a link call carries 1 to 262144 bytes, a channel 16")
 
-func (e *accountEndpoint) getAccountOf(header http.Header) (string, Account, error) {
-	pluginID, err := e.auth.Authenticate(header.Get("Authorization"))
-	if err != nil {
-		return "", nil, err
-	}
-	account := e.calls.Account
-	if account == nil {
-		return "", nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
-	}
-	return pluginID, account, nil
-}
-
-func (e *accountEndpoint) getRestoreOf(header http.Header) (string, AccountSetup, error) {
-	pluginID, err := e.auth.Authenticate(header.Get("Authorization"))
-	if err != nil {
-		return "", nil, err
-	}
-	restore := e.calls.Setup
-	if restore == nil {
-		return "", nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
-	}
-	return pluginID, restore, nil
-}
-
 func (e *accountEndpoint) SealData(
 	ctx context.Context, req *connect.Request[v1.SealDataRequest],
 ) (*connect.Response[v1.SealDataResponse], error) {
-	pluginID, account, err := e.getAccountOf(req.Header())
+	pluginID, account, err := getPart(e.auth, req.Header(), e.calls.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +45,7 @@ func (e *accountEndpoint) SealData(
 func (e *accountEndpoint) OpenData(
 	ctx context.Context, req *connect.Request[v1.OpenDataRequest],
 ) (*connect.Response[v1.OpenDataResponse], error) {
-	pluginID, account, err := e.getAccountOf(req.Header())
+	pluginID, account, err := getPart(e.auth, req.Header(), e.calls.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +65,7 @@ func (e *accountEndpoint) OpenData(
 func (e *accountEndpoint) GetPendingRestore(
 	ctx context.Context, req *connect.Request[v1.GetPendingRestoreRequest],
 ) (*connect.Response[v1.GetPendingRestoreResponse], error) {
-	_, restore, err := e.getRestoreOf(req.Header())
+	_, restore, err := getPart(e.auth, req.Header(), e.calls.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +86,7 @@ func (e *accountEndpoint) GetPendingRestore(
 func (e *accountEndpoint) SignAsRecovery(
 	ctx context.Context, req *connect.Request[v1.SignAsRecoveryRequest],
 ) (*connect.Response[v1.SignAsRecoveryResponse], error) {
-	pluginID, restore, err := e.getRestoreOf(req.Header())
+	pluginID, restore, err := getPart(e.auth, req.Header(), e.calls.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +107,7 @@ func (e *accountEndpoint) SignAsRecovery(
 func (e *accountEndpoint) CompleteRestore(
 	ctx context.Context, req *connect.Request[v1.CompleteRestoreRequest],
 ) (*connect.Response[v1.CompleteRestoreResponse], error) {
-	pluginID, restore, err := e.getRestoreOf(req.Header())
+	pluginID, restore, err := getPart(e.auth, req.Header(), e.calls.Setup)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +123,7 @@ func (e *accountEndpoint) CompleteRestore(
 func (e *accountEndpoint) OpenSealedBox(
 	ctx context.Context, req *connect.Request[v1.OpenSealedBoxRequest],
 ) (*connect.Response[v1.OpenSealedBoxResponse], error) {
-	pluginID, account, err := e.getAccountOf(req.Header())
+	pluginID, account, err := getPart(e.auth, req.Header(), e.calls.Account)
 	if err != nil {
 		return nil, err
 	}

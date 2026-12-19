@@ -127,6 +127,7 @@ func TestDescribe_ExplainsFirstSyncFailures(t *testing.T) {
 		"no identity":         {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},
 		"key store":           {err: sessiondomain.ErrKeyStore, want: "Could not read this device's identity. Check the system keychain."},
 		"no server":           {err: sessiondomain.ErrNoServer, want: "No sync server is set. Enter the server address in the settings."},
+		"account deleted":     {err: fmt.Errorf("sign in: %w", sessiondomain.ErrAccountDeleted), want: "The account was deleted. The notes stay on this computer."},
 		"file with no record": {err: fmt.Errorf("download a.pdf: %w", fetchfile.ErrNoRecord), want: "This file is not on the sync server for this vault."},
 		"file already here":   {err: fmt.Errorf("download a.pdf: %w", fetchfile.ErrNotAbsent), want: "This file is on this computer already."},
 	} {

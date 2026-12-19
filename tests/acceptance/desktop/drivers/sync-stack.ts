@@ -1,6 +1,6 @@
 /**
- * The real sync server the scenarios run against, the stack of tests/server or the stand of the owner: where it is, how a scenario makes an
- * account on it, pays for a plan at its payment stand-in and reads what it stores. The harness starts nothing; the address, the root key of
+ * The real sync server and account server the scenarios run against, the stack of tests/server or the stand of the owner: where they are,
+ * how a scenario makes an account on them, pays for a plan at its payment stand-in and reads what it stores. The harness starts nothing; the address, the root key of
  * the epochs and the stand-in come from the environment the Go tests of Numen Sync read as well.
  */
 import { execFile } from 'node:child_process'
@@ -10,11 +10,12 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'playwright/test'
 
 export const ENV_URL = 'NUMEN_SYNC_TEST_URL'
+export const ENV_ACCOUNT_URL = 'NUMEN_ACCOUNT_TEST_URL'
 export const ENV_ROOT_KEY = 'NUMEN_SYNC_TEST_ROOT_KEY'
 export const ENV_PAYMENT_URL = 'NUMEN_SYNC_TEST_PAYMENT_URL'
 export const ENV_BUCKET_URL = 'NUMEN_SYNC_TEST_BUCKET_URL'
 export const ENV_REQUIRED = 'NUMEN_SYNC_TEST_REQUIRED'
-export const NO_STACK_MESSAGE = `no real sync server: run make sync_stack_up, then eval "$(make -s sync_stack_env)" to set ${ENV_URL} and ${ENV_ROOT_KEY}`
+export const NO_STACK_MESSAGE = `no real sync server: run make sync_stack_up, then eval "$(make -s sync_stack_env)" to set ${ENV_URL}, ${ENV_ACCOUNT_URL} and ${ENV_ROOT_KEY}`
 
 const ROOT_KEY_PATTERN = /^[0-9a-f]{64}$/
 
@@ -24,6 +25,7 @@ const run = promisify(execFile)
 
 export interface SyncStack {
   readonly url: string
+  readonly accountUrl: string
   readonly rootKey: string
   readonly paymentUrl: string | undefined
   readonly bucketUrl: string | undefined
@@ -33,11 +35,12 @@ type Environment = Readonly<Record<string, string | undefined>>
 
 /** The stack the environment names, or undefined when it names none; a root key that is not 64 hex digits is an error. */
 export const readStack = (env: Environment = process.env): SyncStack | undefined => {
-  const url = env[ENV_URL]
+  const url = trimAddress(env[ENV_URL])
+  const accountUrl = trimAddress(env[ENV_ACCOUNT_URL])
   const rootKey = env[ENV_ROOT_KEY]
-  if (url === undefined || url === '' || rootKey === undefined || rootKey === '') return undefined
+  if (url === undefined || accountUrl === undefined || rootKey === undefined || rootKey === '') return undefined
   if (!ROOT_KEY_PATTERN.test(rootKey)) throw new Error(`${ENV_ROOT_KEY} is not 64 hex digits of a public key`)
-  return { url: url.replace(/\/+$/, ''), rootKey, paymentUrl: trimAddress(env[ENV_PAYMENT_URL]), bucketUrl: trimAddress(env[ENV_BUCKET_URL]) }
+  return { url, accountUrl, rootKey, paymentUrl: trimAddress(env[ENV_PAYMENT_URL]), bucketUrl: trimAddress(env[ENV_BUCKET_URL]) }
 }
 
 const trimAddress = (text: string | undefined): string | undefined => (text === undefined || text === '' ? undefined : text.replace(/\/+$/, ''))
@@ -70,15 +73,15 @@ const runTool = async (args: readonly string[]): Promise<string> => {
   }
 }
 
-/** Makes the account of the label on the server, with three computers, and writes identity.json into the folder; with a plan, the account buys it at the stand-in. */
+/** Makes the account of the label on the account server, with three computers, and writes identity.json into the folder; with a plan, the account buys it at the stand-in. */
 export const seedAccount = async (stack: SyncStack, label: string, folder: string, plan: string | undefined): Promise<void> => {
   const payment = plan === undefined ? [] : ['-plan', plan, '-payment', requirePayment(stack)]
-  await runTool(['seed', '-label', label, '-server', stack.url, '-out', folder, ...payment])
+  await runTool(['seed', '-label', label, '-sign-in-server', stack.accountUrl, '-out', folder, ...payment])
 }
 
 /** The fingerprints of the devices the chain of the account of the words holds as active; none for an account the server does not know. */
 export const readDevices = async (stack: SyncStack, words: readonly string[]): Promise<string[]> =>
-  JSON.parse(await runTool(['list-devices', '-server', stack.url, '-words', words.join(' ')])) as string[]
+  JSON.parse(await runTool(['list-devices', '-sign-in-server', stack.accountUrl, '-words', words.join(' ')])) as string[]
 
 /** Fails when the text is in an object the bucket received since the time, and when it received none. */
 export const expectTextNotStored = async (stack: SyncStack, text: string, since: Date): Promise<void> => {

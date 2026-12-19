@@ -59,7 +59,7 @@ func TestWatch_SignInOfTheSessionLoopDuringTheSecondOpen_OpensWithItsToken(t *te
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
 	c := synctest.NewCloudFor(cloud.Config{
-		Address: served.URL, HTTP: &http.Client{}, Stream: &http.Client{}, Token: tokens.get,
+		Address: served.URL, SignInAddress: served.URL, HTTP: &http.Client{}, Stream: &http.Client{}, Token: tokens.get,
 		Refresh: func(context.Context, string) error {
 			tokens.set("of the open")
 			return nil

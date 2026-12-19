@@ -42,17 +42,26 @@ type Clock interface {
 
 // Deps groups the collaborators the link use cases are made from; each use case keeps the ones it calls.
 type Deps struct {
-	record IdentityRecord
-	names  DeviceName
-	clock  Clock
-	random io.Reader
-	links  linkHold
+	record  IdentityRecord
+	names   DeviceName
+	clock   Clock
+	random  io.Reader
+	links   linkHold
+	revokes revokeHold
+
+	answerers RevokeAnswerers
 }
 
 // NewDeps returns the dependencies of the link use cases over the identity record and the links in progress. Keys
 // are drawn from random.
 func NewDeps(record IdentityRecord, names DeviceName, clock Clock, random machineport.Entropy, links *Links) Deps {
-	return Deps{record: record, names: names, clock: clock, random: random, links: links.store}
+	return Deps{record: record, names: names, clock: clock, random: random, links: links.store, revokes: links.revokes, answerers: noAnswerers{}}
+}
+
+// WithRevokeAnswerers returns the dependencies with the plugins a pending revoke waits for.
+func (d Deps) WithRevokeAnswerers(answerers RevokeAnswerers) Deps {
+	d.answerers = answerers
+	return d
 }
 
 func (d Deps) getHost() linkHost {
@@ -66,14 +75,15 @@ func (d Deps) getRevocation() revocation {
 // Links keeps in memory the link and the revoke in progress. The use cases of the windows and of the plugins of one
 // installation share one.
 type Links struct {
-	store  linkHold
-	signal changeSource
+	store   linkHold
+	revokes revokeHold
+	signal  changeSource
 }
 
 // NewLinks returns links with no link and no revoke in progress.
 func NewLinks() *Links {
 	signal := &changeSignal{}
-	return &Links{store: newLinkStore(signal), signal: signal}
+	return &Links{store: newLinkStore(signal), revokes: newRevokeStore(signal), signal: signal}
 }
 
 // IsPresent reports whether a link is in progress, which puts a device that joins an account on the way to an identity.
@@ -83,13 +93,20 @@ func (l *Links) IsPresent(_ context.Context) bool {
 	return store.current != nil && !store.current.isEnded()
 }
 
-// HasPendingWork reports whether a link or a revocation waits for a plugin to carry it to the server.
+// HasPendingWork reports whether a link or a revocation waits for a plugin to carry it to the server, or a longer chain of the
+// server waits to be adopted.
 func (l *Links) HasPendingWork(_ context.Context) bool {
 	store, release := l.store.hold()
 	defer release()
-	return (store.current != nil && !store.current.isEnded()) || store.revoke != nil
+	return (store.current != nil && !store.current.isEnded()) || l.hasRevokeWork()
 }
 
 // OnChange sets a function that is called when the link or the revoke in progress changes. It is called while the
 // lock of the links is held, so it returns at once and calls no link use case.
 func (l *Links) OnChange(listener func()) { l.signal.subscribe(listener) }
+
+func (l *Links) hasRevokeWork() bool {
+	revokes, release := l.revokes.hold()
+	defer release()
+	return revokes.revoke != nil || revokes.staleLength > 0
+}

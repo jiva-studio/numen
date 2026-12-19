@@ -4,19 +4,17 @@ package share_test
 // of numen#3074); a server of the format before refuses their entries.
 
 import (
-	"context"
 	"errors"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
@@ -198,13 +196,7 @@ func TestRemoveReader_RemovesAReaderWhoseAccountIsDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signIns := groups.Session{
-		Identity: w.reader.Account, Server: w.reader.Sessions, Health: w.reader.NewHealth(), Clock: w.reader.Clock,
-		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
-	}
-	_, signIn := signIns.NewKeep()
-	deletion := accountdata.Deps{Identity: w.reader.Account, Challenges: w.reader.Sessions, Account: w.reader.Cloud, Deletion: signIn}
-	if err := accountdata.NewDeleteCloudData(deletion).Execute(t.Context()); err != nil {
+	if err := chaintest.DeleteAccount(t.Context(), w.reader); err != nil {
 		t.Fatal(err)
 	}
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -110,7 +111,7 @@ func classifyShareError(err error) error {
 	if ended, isEnded := errors.AsType[syncprotocol.ShareEndedError](err); isEnded {
 		return share.EndedError{Version: ended.Version, Cause: err}
 	}
-	if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](err); isLimited {
+	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](err); isLimited {
 		return share.RateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
 	}
 	switch {

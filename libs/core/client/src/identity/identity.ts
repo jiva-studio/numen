@@ -7,6 +7,7 @@
  */
 import type { Client } from '@connectrpc/connect'
 import {
+  DeviceRemoval as ProtoDeviceRemoval,
   LinkMode as ProtoLinkMode,
   LinkPhase as ProtoLinkPhase,
   LinkReason as ProtoLinkReason,
@@ -65,13 +66,19 @@ export interface LinkInfo {
   readonly deviceFingerprint: string
 }
 
-/** One device of the account. */
+/** Where the removal of a device stands until the account server took its revoke: none was asked for, it waits for the plugins
+ * that carry it, the server ended the sessions of the device, it is held for the logs the device wrote, or it failed. */
+type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
+
+/** One device of the account. `removalDetail` is the reason of a failed removal. */
 interface DeviceInfo {
   readonly name: string
   readonly fingerprint: string
   readonly addedAt: string
   readonly isThis: boolean
   readonly isRevoked: boolean
+  readonly removal: DeviceRemoval
+  readonly removalDetail: string
 }
 
 type Rpc<Name extends keyof Client<typeof IdentityService>> = Pick<
@@ -210,12 +217,21 @@ const readLink = (link: ProtoLinkInfo): LinkInfo => ({
   deviceFingerprint: link.deviceFingerprint,
 })
 
+const REMOVALS: Partial<Record<ProtoDeviceRemoval, DeviceRemoval>> = {
+  [ProtoDeviceRemoval.PENDING]: 'pending',
+  [ProtoDeviceRemoval.SIGNED_OUT]: 'signedOut',
+  [ProtoDeviceRemoval.HELD]: 'held',
+  [ProtoDeviceRemoval.FAILED]: 'failed',
+}
+
 const readDevice = (device: ProtoDeviceInfo): DeviceInfo => ({
   name: device.name,
   fingerprint: device.fingerprint,
   addedAt: device.addedAt,
   isThis: device.isThis,
   isRevoked: device.isRevoked,
+  removal: REMOVALS[device.removal] ?? 'none',
+  removalDetail: device.removalDetail,
 })
 
 const writeSheets = (sheets: readonly (readonly string[])[]) =>

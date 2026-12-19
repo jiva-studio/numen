@@ -94,7 +94,7 @@
       "type": "string",
       "title": "Sign-in server",
       "description": "Address of the server this device signs in to for Compute",
-      "default": "https://sync.numen.md"
+      "default": "https://account.numen.md"
     },
     {
       "key": "transcribeAutomatically",

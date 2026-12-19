@@ -1,4 +1,4 @@
-/** The question of the backup before Numen Sync, a plan or a license key, and the failure to read the identity. */
+/** The question of the backup before Numen Sync syncs a vault, and the failure to read the identity. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import BackupGateDialog from './BackupGateDialog.vue'

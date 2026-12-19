@@ -13,6 +13,7 @@ case "$1" in
   compose)
     printf '%s %s\n' "$6" "$3" >> "$STACK_TEST_CALLS"
     printf '%s %s %s %s | %s\n' "$6" "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${NUMEN_MIGRATE_IMAGE:-}" "${*:7}" >> "$STACK_TEST_IMAGES"
+    printf '%s image=%s profiles=%s webhooks=%s\n' "$6" "${NUMEN_ACCOUNT_IMAGE:-}" "${COMPOSE_PROFILES:-}" "${NUMEN_SYNC_WEBHOOK_PORT:-}" >> "$STACK_TEST_ACCOUNT"
     ;;
   volume) ;;
   buildx)
@@ -32,14 +33,17 @@ case "$1" in
 esac
 DOCKER
 chmod +x "$temp/docker"
-# The stand answers the root key with the address it was asked at.
+# The stand answers the root key with the address it was asked at, and the account server answers when STACK_TEST_ACCOUNT_UP is set.
 cat > "$temp/curl" <<'CURL'
 #!/usr/bin/env bash
-printf '{"root_key":"key-of-%s"}\n' "${*: -1}"
+case "${*: -1}" in
+  http://127.0.0.1:18792/) [ -n "${STACK_TEST_ACCOUNT_UP:-}" ] || exit 7 ;;
+  *) printf '{"root_key":"key-of-%s"}\n' "${*: -1}" ;;
+esac
 CURL
 chmod +x "$temp/curl"
 mkdir "$temp/registry"
-export PATH="$temp:$PATH" STACK_TEST_CALLS="$temp/calls" STACK_TEST_IMAGES="$temp/images" \
+export PATH="$temp:$PATH" STACK_TEST_CALLS="$temp/calls" STACK_TEST_IMAGES="$temp/images" STACK_TEST_ACCOUNT="$temp/account" \
   STACK_TEST_INSPECTED="$temp/inspected" STACK_TEST_REGISTRY="$temp/registry"
 export NUMEN_SYNC_IMAGE=test NUMEN_SYNC_DEVTOOLS_IMAGE=test NUMEN_MIGRATE_IMAGE=test NUMEN_SYNC_PORT_BASE=18787
 
@@ -48,6 +52,7 @@ server_a=sha256:$(printf 'a%.0s' {1..64})
 server_c=sha256:$(printf 'c%.0s' {1..64})
 devtools_b=sha256:$(printf 'b%.0s' {1..64})
 migrate_d=sha256:$(printf 'd%.0s' {1..64})
+account_e=sha256:$(printf 'e%.0s' {1..64})
 commit_1=$(printf '1%.0s' {1..40})
 commit_2=$(printf '2%.0s' {1..40})
 
@@ -75,6 +80,11 @@ check_project() {
   [[ $NUMEN_SYNC_TEST_PAYMENT_URL == http://127.0.0.1:18789 ]]
   [[ $NUMEN_SYNC_TEST_BUCKET_URL == http://127.0.0.1:18790 ]]
   [[ $NUMEN_SYNC_TEST_STAND_URL == http://127.0.0.1:18791 ]]
+  [[ -z ${NUMEN_ACCOUNT_TEST_URL:-} ]]
+  settings=$(STACK_TEST_ACCOUNT_UP=1 bash tests/server/stack.sh env "$requested")
+  eval "$settings"
+  [[ $NUMEN_ACCOUNT_TEST_URL == http://127.0.0.1:18792 ]]
+  unset NUMEN_ACCOUNT_TEST_URL
 }
 
 check_project numen-sync-other numen-sync-other
@@ -131,3 +141,40 @@ if errors=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE -u NUMEN_MIGRAT
 fi
 [[ $errors == *"numen-migrate:sha-$commit_2 is still missing after 2 tries"* ]]
 [ "$(grep -c "numen-migrate:sha-$commit_2" "$STACK_TEST_INSPECTED")" -eq 2 ]
+
+# Without an image of the account server the stack runs the sync server alone, and the payment webhooks go to the sync server.
+: > "$STACK_TEST_ACCOUNT"
+errors=$(bash tests/server/stack.sh up numen-sync-alone 2>&1 > /dev/null)
+[[ $errors == *"no account server: $registry/numen-account:main cannot be read"* ]]
+diff -u <(printf '%s\n' "up image= profiles= webhooks=") "$STACK_TEST_ACCOUNT"
+
+# Once the registry has numen-account:main, up pulls it and runs the account server, which takes the payment webhooks.
+publish numen-account main "$account_e" "$commit_2"
+: > "$STACK_TEST_ACCOUNT"
+: > "$STACK_TEST_IMAGES"
+NUMEN_SYNC_IMAGE='' NUMEN_SYNC_DEVTOOLS_IMAGE='' NUMEN_MIGRATE_IMAGE='' bash tests/server/stack.sh up numen-sync-account 2> /dev/null
+diff -u <(printf '%s\n' "pull    | --quiet" "up    | --detach --wait --quiet-pull") "$STACK_TEST_IMAGES"
+diff -u <(printf '%s\n' "pull image= profiles=account webhooks=8792" "up image= profiles=account webhooks=8792") "$STACK_TEST_ACCOUNT"
+
+# down removes the account server with the rest.
+: > "$STACK_TEST_ACCOUNT"
+bash tests/server/stack.sh down numen-sync-account
+diff -u <(printf '%s\n' "down image= profiles=account webhooks=") "$STACK_TEST_ACCOUNT"
+
+# resolve pins the account server of the server commit once the registry has numen-account:main.
+publish numen-migrate "sha-$commit_2" "$migrate_d" "$commit_2"
+publish numen-account "sha-$commit_2" "$account_e" "$commit_2"
+pins=$(env -u NUMEN_SYNC_IMAGE -u NUMEN_SYNC_DEVTOOLS_IMAGE -u NUMEN_MIGRATE_IMAGE bash tests/server/stack.sh resolve)
+diff -u <(printf '%s\n' \
+  "export NUMEN_SYNC_IMAGE=$registry/numen-sync@$server_a" \
+  "export NUMEN_SYNC_DEVTOOLS_IMAGE=$registry/numen-sync-devtools@$devtools_b" \
+  "export NUMEN_MIGRATE_IMAGE=$registry/numen-migrate@$migrate_d" \
+  "export NUMEN_ACCOUNT_IMAGE=$registry/numen-account@$account_e" \
+  "export NUMEN_SYNC_SOURCE_SHA=$commit_2") <(printf '%s\n' "$pins")
+(
+  eval "$pins"
+  : > "$STACK_TEST_ACCOUNT"
+  bash tests/server/stack.sh up numen-sync-pinned-account 2> /dev/null
+  diff -u <(printf '%s\n' "pull image=$registry/numen-account@$account_e profiles=account webhooks=8792" \
+    "up image=$registry/numen-account@$account_e profiles=account webhooks=8792") "$STACK_TEST_ACCOUNT"
+)

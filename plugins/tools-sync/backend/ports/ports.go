@@ -182,21 +182,6 @@ type Jitter interface {
 // Subscriptions is the subscription of the account on the server.
 type Subscriptions interface {
 	GetSubscription(ctx context.Context) (subscription.State, error)
-	ListPlans(ctx context.Context) ([]subscription.Plan, error)
-	ChangePlan(ctx context.Context, plan, requestID string) (subscription.State, error)
-	LinkSubscription(ctx context.Context, licenseKey string) (subscription.State, error)
-	UnlinkSubscription(ctx context.Context, requestID string) (subscription.State, error)
-}
-
-// Renewals takes back the cancellation of the subscription of the account, so it renews again.
-type Renewals interface {
-	ResumeSubscription(ctx context.Context, requestID string) (subscription.State, error)
-}
-
-// Shop opens the checkout and billing portal for the account.
-type Shop interface {
-	CreateCheckout(ctx context.Context, plan, requestID string) (string, error)
-	CreatePortalSession(ctx context.Context) (string, error)
 }
 
 // Head is the head of a live note of a synced vault: its path and the hash of its text.
@@ -369,26 +354,11 @@ type Snapshot interface {
 	ApplyShare(hint ShareHint)
 }
 
-// LinkWork is what the core of this device wants carried for its pending link.
-type LinkWork = account.LinkWork
-
-// LinkCore is the pending link of the core of this device, as a courier carries it.
-type LinkCore interface {
-	GetLinkWork(ctx context.Context, sinceVersion uint64, wait time.Duration) (account.LinkWork, error)
-	SetLinkChannel(ctx context.Context, id []byte) error
-	PutLinkInbound(ctx context.Context, blob []byte) error
-}
-
 // LogPosition is the head of a log that a revoke records.
 type LogPosition = account.LogPosition
 
-// ChainCore is the chain of this device that the core keeps and the courier publishes.
-type ChainCore interface {
-	GetChainPublish(ctx context.Context) (account.ChainPublish, error)
-	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
-	AdoptChain(ctx context.Context, chain []byte) error
-	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []LogPosition) ([]byte, error)
-}
+// ChainPublish is the chain the core wants the server to hold, and the revoke that waits for the boundaries of the logs.
+type ChainPublish = account.ChainPublish
 
 // Relay is the link relay of the sync server.
 type Relay interface {
@@ -432,22 +402,9 @@ type ShareStates interface {
 	WriteShareStates(ctx context.Context, id domain.VaultID, states []share.Progress) error
 }
 
-// DeleteChallenges is where this device gets the challenge it signs to delete its account or one of its vaults.
+// DeleteChallenges is where this device gets the challenge it signs to delete one of its vaults.
 type DeleteChallenges interface {
-	GetAccountDeleteChallenge(ctx context.Context, deviceSignKey []byte) (session.Challenge, error)
 	GetVaultDeleteChallenge(ctx context.Context, deviceSignKey, vaultID []byte) (session.Challenge, error)
-}
-
-// AccountData is what the server holds of the account, and the deletion of it.
-type AccountData interface {
-	DeleteAccount(ctx context.Context, challengeID, signature []byte) error
-	ExportAccount(ctx context.Context) ([]byte, error)
-}
-
-// Deletion is whether this device deleted the cloud data of the account since its last sign-in.
-type Deletion interface {
-	IsDeleted() bool
-	SetDeleted()
 }
 
 // CommitInput is the files to commit to a vault. VaultID names the vault on this device; a note under the folder of

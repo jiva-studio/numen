@@ -7,6 +7,7 @@ import {
   CreateIdentityResponseSchema,
   DecideLinkResponseSchema,
   DeleteIdentityResponseSchema,
+  DeviceRemoval,
   GenerateRecoveryWordsResponseSchema,
   GetIdentityResponseSchema,
   GetLinkResponseSchema,
@@ -415,10 +416,51 @@ describe('createIdentityClient link', () => {
     expect(await client.devices.listDevices()).toStrictEqual({
       ok: true,
       value: [
-        { name: 'Laptop', fingerprint: 'A', addedAt: 'x', isThis: true, isRevoked: false },
-        { name: 'Phone', fingerprint: 'B', addedAt: 'y', isThis: false, isRevoked: true },
+        {
+          name: 'Laptop',
+          fingerprint: 'A',
+          addedAt: 'x',
+          isThis: true,
+          isRevoked: false,
+          removal: 'none',
+          removalDetail: '',
+        },
+        {
+          name: 'Phone',
+          fingerprint: 'B',
+          addedAt: 'y',
+          isThis: false,
+          isRevoked: true,
+          removal: 'none',
+          removalDetail: '',
+        },
       ],
     })
+  })
+
+  it('reads the removal state of each device', async () => {
+    const removals: Array<[DeviceRemoval, string]> = [
+      [DeviceRemoval.UNSPECIFIED, 'none'],
+      [DeviceRemoval.PENDING, 'pending'],
+      [DeviceRemoval.SIGNED_OUT, 'signedOut'],
+      [DeviceRemoval.HELD, 'held'],
+      [DeviceRemoval.FAILED, 'failed'],
+    ]
+    const client = createClient({
+      listDevices: () =>
+        create(ListDevicesResponseSchema, {
+          devices: removals.map(([removal]) => ({
+            name: 'Phone',
+            removal,
+            removalDetail: 'refused',
+          })),
+        }),
+    })
+    const answer = await client.devices.listDevices()
+    expect(answer.ok && answer.value.map((device) => device.removal)).toStrictEqual(
+      removals.map(([, removal]) => removal),
+    )
+    expect(answer.ok && answer.value[4]?.removalDetail).toBe('refused')
   })
 
   it('sends the fingerprint to revoke and reads each refusal', async () => {

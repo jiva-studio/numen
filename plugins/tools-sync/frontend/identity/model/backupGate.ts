@@ -1,5 +1,5 @@
 /**
- * The backup Numen Sync asks for before it starts, a plan is bought or a license key is linked: the host creates the
+ * The backup Numen Sync asks for before it syncs a vault: the host creates the
  * identity where there is none, and while its backup is not made a dialog offers the two ways of it on the page
  * "Identity and licenses". The action goes on by itself once the backup is made, and "Cancel" leaves everything as it was.
  * While it waits it only reads the identity: an identity deleted meanwhile is not created again.

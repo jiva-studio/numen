@@ -30,6 +30,7 @@ import {
   type ReadmeReader,
   type PluginHealthItem,
 } from '@/entities/plugin'
+import { createAccountPlugin } from './accountPlugin'
 import { createInstallationSlotPlaces, createInstallationSlots } from './installationSlots'
 import type { SlotGroupsReader, SlotPointReader } from './installationSlots'
 import { runInBackground } from '@numen/ui'
@@ -42,10 +43,11 @@ import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
 
-/** The health items of the plugins, and the commands of the window their fixes run. */
+/** The health items of the plugins, the commands their fixes run, and which plugins are on. */
 interface HealthDeps {
   items: Readonly<Ref<readonly PluginHealthItem[]>>
   commands: Pick<CommandsHost, 'getIds' | 'run'>
+  isPluginEnabled: (pluginId: string) => boolean
 }
 
 /** The calls of the core the settings tab makes. */
@@ -161,11 +163,12 @@ function createInstallationPluginFiles(
 }
 
 function createInstallationHealth(
-  { items, commands }: HealthDeps,
+  { items, commands, isPluginEnabled }: HealthDeps,
   reportError: (error: unknown) => void,
 ) {
   return {
     items,
+    isPluginEnabled,
     canRunCommand: (command: string) => commands.getIds().includes(command),
     runCommand: (command: string, values: Readonly<Record<string, string>>) =>
       runInBackground(commands.run(command, undefined, undefined, values), reportError),
@@ -253,7 +256,7 @@ function createInstallationLicenses(licenses: LicenseStore) {
 function createInstallationIdentity(
   identity: Pick<
     IdentityStore,
-    'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'backup'
+    'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete' | 'backup'
   >,
 ): IdentityCalls {
   return {
@@ -263,8 +266,8 @@ function createInstallationIdentity(
     create: (words: readonly string[]) => identity.create(words),
     delete: () => identity.delete(),
     recovery: {
-      generateWords: () => identity.generateWords(),
-      restore: (proof: KitProof, signal?: AbortSignal) => identity.restore(proof, signal),
+      generateWords: () => identity.recovery.generateWords(),
+      restore: (proof: KitProof, signal?: AbortSignal) => identity.recovery.restore(proof, signal),
       saveKit: (proof?: KitProof) => identity.backup.saveKit(proof),
       getWords: () => identity.backup.getWords(),
       confirmWords: (answers: readonly WordAnswer[]) => identity.backup.confirmWords(answers),
@@ -293,6 +296,8 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
       ...createInstallationIdentity(deps.identity),
       keyFile: deps.keyFile,
       devices: deps.identity.devices,
+      account: createAccountPlugin(deps.settings.rest),
+      isRestoreWaiting: deps.identity.recovery.isRestoreWaiting,
     },
   }
 }

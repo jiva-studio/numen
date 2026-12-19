@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 )
@@ -92,7 +92,7 @@ func TestBlobAPI_WaitsAsLongAsABusyServerAsksAndCallsAgain(t *testing.T) {
 	var busy atomic.Int32
 	stub.onGetBlobUrls = func(w http.ResponseWriter, req *syncv1.GetBlobUrlsRequest) {
 		if busy.Add(1) <= 2 {
-			w.Header().Set(syncprotocol.HeaderRetryAfter, "5")
+			w.Header().Set(accountprotocol.HeaderRetryAfter, "5")
 			http.Error(w, "too many requests at once", http.StatusServiceUnavailable)
 			return
 		}

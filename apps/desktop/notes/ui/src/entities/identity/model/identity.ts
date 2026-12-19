@@ -99,6 +99,8 @@ export function createIdentityStore(
   retryAfterAsking: RetryAfterAsking = retryNever,
 ) {
   const identity = shallowRef<IdentityInfo | undefined>(undefined)
+  /** Whether a restore the person started waits for the account server, which stays so until the identity arrives. */
+  const isRestoreWaiting = shallowRef(false)
   const remote = createRemoteCalls<IdentityFailure>(IDENTITY_WORDS, notify)
 
   const settle = <T>(
@@ -113,6 +115,7 @@ export function createIdentityStore(
       () => api.account.getIdentity(),
       (found) => {
         identity.value = found
+        if (found !== undefined) isRestoreWaiting.value = false
       },
     )
   }
@@ -145,10 +148,12 @@ export function createIdentityStore(
       ),
     )
     if (!started.ok) return started
+    isRestoreWaiting.value = true
     remote.dropReads()
     identity.value = undefined
     return attempt(async () => {
       const found = await waitForIdentity(api, signal)
+      isRestoreWaiting.value = false
       remote.dropReads()
       identity.value = found
       return found
@@ -169,10 +174,9 @@ export function createIdentityStore(
     identity,
     devices,
     load,
-    generateWords,
     create,
-    restore,
     delete: remove,
+    recovery: { generateWords, restore, isRestoreWaiting },
     backup,
   }
 }

@@ -7,8 +7,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/lifecyclewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
@@ -19,7 +19,6 @@ import (
 func mountMethods(service *server.API, r *runtime) {
 	mountVaultMethods(service, r)
 	mountSubscriptionMethods(service, r)
-	mountAccountMethods(service, r)
 	if assembly.IsSharingBuilt {
 		mountShareMethods(service, r)
 		mountInviteMethods(service, r)
@@ -69,22 +68,8 @@ func mountVaultMethods(service *server.API, r *runtime) {
 func mountSubscriptionMethods(service *server.API, r *runtime) {
 	subscription := func(b *Backend) *subscriptionwire.Subscription { return b.Subscription }
 	mountCall(service, r, api.MethodGetSubscription, subscription, (*subscriptionwire.Subscription).GetSubscription)
-	mountCall(service, r, api.MethodListPlans, subscription, (*subscriptionwire.Subscription).ListPlans)
-	mountCall(service, r, api.MethodChangePlan, subscription, (*subscriptionwire.Subscription).ChangePlan)
-	mountCall(service, r, api.MethodLinkSubscription, subscription, (*subscriptionwire.Subscription).LinkSubscription)
-	mountCall(service, r, api.MethodUnlinkSubscription, subscription, (*subscriptionwire.Subscription).UnlinkSubscription)
-	payments := func(b *Backend) *subscriptionwire.Payments { return b.Payments }
-	mountCall(service, r, api.MethodCreateCheckout, payments, (*subscriptionwire.Payments).CreateCheckout)
-	mountCall(service, r, api.MethodCreatePortalSession, payments, (*subscriptionwire.Payments).CreatePortalSession)
-	mountCall(service, r, api.MethodResumeSubscription, payments, (*subscriptionwire.Payments).ResumeSubscription)
-}
-
-func mountAccountMethods(service *server.API, r *runtime) {
-	account := func(b *Backend) *accountwire.Account { return b.Account }
-	mountCall(service, r, api.MethodGetAccountState, account, (*accountwire.Account).GetAccountState)
-	mountCall(service, r, api.MethodGetOrCreateIdentity, account, (*accountwire.Account).GetOrCreateIdentity)
-	mountCall(service, r, api.MethodDeleteCloudData, account, (*accountwire.Account).DeleteCloudData)
-	mountCall(service, r, api.MethodExportAccountData, account, (*accountwire.Account).ExportAccountData)
+	identity := func(b *Backend) *identitywire.Identity { return b.Identity }
+	mountCall(service, r, api.MethodGetOrCreateIdentity, identity, (*identitywire.Identity).GetOrCreateIdentity)
 }
 
 func mountShareMethods(service *server.API, r *runtime) {

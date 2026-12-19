@@ -25,16 +25,13 @@ import (
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokeanswer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
@@ -68,8 +65,8 @@ type parts struct {
 	process  ports.ProcessKeeper
 }
 
-// runtime keeps the sign-in, the restore of an identity and the sync loop running against the server of the
-// setting server, and runs them again when that address changes.
+// runtime keeps the sign-in and the sync loop running against the servers of the settings server and signInServer,
+// and runs them again when either address changes.
 type runtime struct {
 	parts    parts
 	wakes    *loops.Wakes
@@ -104,10 +101,14 @@ func (r *runtime) getBackend() (*Backend, error) {
 
 func (r *runtime) configure(values map[string]string) {
 	r.options.Set(values)
-	r.session.Configure(r.settings.ReadServerAddress(values[settingswire.SettingServer]), settingswire.GetSessionOptions(values))
+	addresses := loops.Addresses{
+		Sync:   r.settings.ReadServerAddress(settingswire.SettingServer, values[settingswire.SettingServer]),
+		SignIn: r.settings.ReadServerAddress(settingswire.SettingSignInServer, values[settingswire.SettingSignInServer]),
+	}
+	r.session.Configure(addresses, settingswire.GetSessionOptions(values))
 }
 
-// clouds are the APIs of the sync server at one address.
+// clouds are the APIs of the sync server and, for the chain and the subscription, of the sign-in server.
 type clouds struct {
 	catalog      *cloud.CatalogAPI
 	revisions    *cloud.RevisionAPI
@@ -156,8 +157,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: s.checked, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
-		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Renewals: cloud.NewRenewals(c.subscription),
-			Shop: c.subscription, Identity: s.checked, Health: health, Choose: choose, Creator: p.identity},
+		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Identity: s.checked, Health: health, Creator: p.identity},
 		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
 			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: s.checked, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,
 			Host: p.vaults, State: s.links, Clock: p.clock},
@@ -180,22 +180,24 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 	}
 }
 
-func (r *runtime) start(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
-	p, chainWake := r.parts.withServer(address), loops.NewChainWake()
+func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
+	address := addresses.Sync
+	p := r.parts.withServer(address)
 	s := stores{links: hoststore.NewLinks(p.state), progress: hoststore.NewProgress(p.state), removals: hoststore.NewRemovals(p.state), account: hoststore.NewAccount(p.state),
 		contact: contact.New(), checked: nil}
-	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
+	serverSide := serveradapter.New(serveradapter.Config{Address: addresses.SignIn, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIns := groups.Session{Identity: p.identity, Server: serverSide, Health: p.reports, Clock: p.clock, Chains: p.client, Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure,
-		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links, Keeper: p.process, Warn: logging.Warn}
+		Choices: r.choices.GetChoices(address), Host: p.vaults, Links: s.links, Keeper: p.process, Warn: logging.Warn, Forgetter: s.links, Errors: p.reports}
 	keep, signIn, choose := signIns.NewChoosingKeep(s.contact)
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
-	c, snapshot := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
+	c, snapshot := newClouds(cloud.Config{Address: address, SignInAddress: addresses.SignIn, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh,
+		Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)}), cloud.NewSnapshot(p.clock.Now)
 	snapshot.Serve(c.account, c.catalog, c.subscription, c.shares, c.revisions)
 	c.hints = cloud.NewSubscriptionHints(snapshot)
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: c.hints,
-		Chain: chainWake, Clock: p.clock, Jitter: jitter.NewSystem()})
+		Chain: p.client, Clock: p.clock, Jitter: jitter.NewSystem()})
 	s.checked = signIns.NewIdentityCheck(signIn, push, snapshot)
 	deps, wired := r.newSyncDeps(p, serverSide, c, s, signIns, choose), r.newPassDeps(p, c, s)
 	wired.Pull.Downloads = wired.Downloads.NewDownloads()
@@ -204,28 +206,23 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Report: logging.ReportPassFailure, Contact: s.contact})
 	loop := syncvault.NewRunSync(syncvault.RunDeps{Round: rounds, Clock: p.clock, Jitter: jitter.NewSystem(), Interval: r.options.GetInterval, Wakes: r.wakes,
 		Work: wired.Changes.NewReadChanges(), Links: s.links, Stream: snapshot, SignIns: signIn.GetSignIns()})
-	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide, Choose: choose, Wake: keep.Wake}), p.clock)
 	downloadUses := assembly.NewDownloadUses(groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Openers: wired.Pull.Openers, Blobs: wired.Pull.Blobs,
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
-	accountDeps := accountdata.Deps{Identity: s.checked, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices,
-		Vaults: p.vaults, Links: s.links, Marks: r.choices.GetChoices(address)}
-	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithAccountData(accountDeps)
+	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links)
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
-	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.reports, Clock: p.clock, Sightings: s.account,
-		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose},
-		jitter.NewSystem(), signIn.GetSignIns(), chainWake.WatchChain())
-	backend.Vaults.SetChooser(chooseAndAdopt)
+	answers := revokeanswer.NewLoop(revokeanswer.NewAnswer(revokeanswer.Deps{Core: p.client, Choice: signIns.NewGetChoice(),
+		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}), p.clock)
+	backend.Vaults.SetChooser(choose)
 	backend.Vaults.SetWaker(r.wakes)
-	flows := map[string]func(context.Context) error{"link": p.newLinkCourier(address, choose).Execute}
+	flows := map[string]func(context.Context) error{}
 	syncLoops := map[string]lifecycle.Loop{
-		"sign-in": keep, "restore": watch, "chain": chain,
+		"sign-in": keep, "revoke-answer": answers,
 		"orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn),
 		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports, Jitter: jitter.NewSystem(), SignIns: signIn.GetSignIns()}, p.clock),
 		"sync":    loop, "watch": push,
-		"account-deletion": accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(accountDeps), p.clock),
 	}
 	if assembly.IsSharingBuilt {
-		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,
+		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(addresses.SignIn, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,
 			Device: device.Host{}, Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
 			Links: syncformat.New(), Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Choose: choose}
 		backend.Invites = invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
@@ -237,11 +234,6 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	flows["downloads"] = func(ctx context.Context) error { <-ctx.Done(); backend.Downloads.Close(); return ctx.Err() }
 	flows["lifecycle"] = life.Execute
 	return backend, flows
-}
-
-func (p parts) newLinkCourier(address string, choose linkcourier.Chooser) *linkcourier.Courier {
-	return linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.reports, Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,
-		IsSameAddress: cloud.IsSameAddress, Choose: choose})
 }
 
 func (p parts) withServer(address string) parts {

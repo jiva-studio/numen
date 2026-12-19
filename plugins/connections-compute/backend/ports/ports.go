@@ -48,6 +48,12 @@ type Servers interface {
 	GetAddresses() session.Addresses
 }
 
+// LiveSession gives the token of the session of this device while it lives, without signing in.
+type LiveSession interface {
+	// GetLiveToken returns the token of a session that lasts at least a minute more, or an empty token.
+	GetLiveToken(ctx context.Context) (string, error)
+}
+
 // Sessions gives the token of a live session of this device.
 type Sessions interface {
 	// GetToken returns the token of a session that lasts at least a minute more, signing in for one if needed and creating
@@ -55,8 +61,6 @@ type Sessions interface {
 	GetToken(ctx context.Context) (string, error)
 	// Refresh signs in again after the server refused the failed token, unless the session changed since.
 	Refresh(ctx context.Context, failed string) error
-	// ReadToken is GetToken for a read: it creates no identity and returns session.ErrNoIdentity where there is none.
-	ReadToken(ctx context.Context) (string, error)
 }
 
 // Embedder is the embedding service of the Compute server. Its errors are session.ErrUnauthenticated,
@@ -69,7 +73,8 @@ type Embedder interface {
 type Chatter interface {
 	// Chat sends the frames of the next turn of the model as they arrive and returns why the turn ended.
 	Chat(ctx context.Context, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error)
-	// ListModels returns the chat models the server offers, in its order.
+	// ListModels returns the chat models the server offers, in its order: those the account of the session may use, or
+	// the public list for an empty token.
 	ListModels(ctx context.Context, token string) ([]chatmodel.Model, error)
 }
 

@@ -7,8 +7,11 @@ export {
   createDeviceLinkApi,
   type IdentityApi,
 } from './api/identity'
+export { default as AccountNeeded } from './ui/AccountNeeded.vue'
+export type { AccountPlugin } from './model/account'
 export type {
   DeviceInfo,
+  DeviceRemoval,
   IdentityInfo,
   KitProof,
   LinkInfo,

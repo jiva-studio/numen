@@ -10,8 +10,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
@@ -23,7 +23,7 @@ func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Ser
 	t.Helper()
 	clock := newManualClock(synctest.GetNow())
 	server := synctest.NewServer(t, synctest.NewClock(synctest.GetNow()))
-	identity := accounttest.NewFake(t, syncprotocol.SignInPluginID)
+	identity := accounttest.NewFake(t, accountprotocol.SignInPluginID)
 	if !hasIdentity {
 		identity.RemoveIdentity()
 	}
@@ -38,7 +38,7 @@ func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Ser
 	}
 	signIns := groups.Session{
 		Identity: accountadapter.New(account.NewClient(identityEndpoint)),
-		Server:   serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: server.NewHTTP(), Now: clock.Now}),
+		Server:   serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: server.NewHTTP(), Now: clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    clock,
 		Jitter:   synctest.NewJitter(1),
@@ -75,7 +75,7 @@ func TestKeep_GetsNoTokenBeforeItSignedIn(t *testing.T) {
 	if got := signIn.GetToken(); got != "" {
 		t.Errorf("GetToken = %q, want none without an identity", got)
 	}
-	if opened := server.CountCalls(syncv1connect.SignInServiceSignInProcedure); opened != 0 {
+	if opened := server.CountCalls(accountv1connect.SignInServiceSignInProcedure); opened != 0 {
 		t.Errorf("sign-ins = %d, want none", opened)
 	}
 }

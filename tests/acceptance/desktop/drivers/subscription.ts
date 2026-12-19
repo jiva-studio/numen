@@ -9,7 +9,7 @@ import type { SettingsDriver } from './settings.js'
 import { getCheckoutId, readPlans, sendPayment, sendSubscriptionStatus, requireStack } from './sync-stack.js'
 
 const PAGE = 'Identity and licenses'
-const SUBSCRIPTION_TITLE = 'Numen Sync'
+const SUBSCRIPTION_TITLE = 'Subscription'
 const CHOOSE = /^Choose /
 const OPEN_PLANS = /^Choose (a|another) plan$/
 const CHOOSE_A_PLAN = 'Choose a plan'

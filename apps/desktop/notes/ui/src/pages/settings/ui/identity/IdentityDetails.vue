@@ -17,7 +17,7 @@ import {
   type CardActionItem,
 } from '@numen/ui'
 import { NavigationRow } from '@numen/plugin-manager'
-import type { DeviceInfo, IdentityInfo } from '@/entities/identity'
+import type { AccountPlugin, DeviceInfo, IdentityInfo } from '@/entities/identity'
 import { DevicesSection, type DeviceCalls } from '@/features/identity-link'
 import { WORDS as words } from '../../words'
 import { formatLongDate } from '@/shared/lib/dates'
@@ -28,6 +28,7 @@ import { getRestoreActions } from './restoreActions'
 const props = defineProps<{
   info: IdentityInfo
   devices: DeviceCalls
+  account?: AccountPlugin
   problem: string
   isBusy: boolean
   isAskingDelete: boolean
@@ -60,6 +61,8 @@ const thisDevice = computed<DeviceInfo>(() => ({
   addedAt: props.info.deviceAddedAt,
   isThis: true,
   isRevoked: false,
+  removal: 'none',
+  removalDetail: '',
 }))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -115,6 +118,7 @@ function onConfirmReplace(): void {
       v-model:is-linking="isLinking"
       :calls="devices"
       :current="thisDevice"
+      v-bind="account === undefined ? {} : { account }"
     />
     <NavigationRow
       v-else

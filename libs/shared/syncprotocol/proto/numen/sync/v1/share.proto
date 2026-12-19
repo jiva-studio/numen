@@ -209,8 +209,3 @@ message ShareFull {
 message LogFull {
   string bound = 1;
 }
-
-// RateLimited is the detail of RESOURCE_EXHAUSTED.
-message RateLimited {
-  uint32 retry_after_seconds = 1;
-}

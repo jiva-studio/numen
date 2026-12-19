@@ -60,7 +60,7 @@ export function getCheckoutSource(search: string): CheckoutSource {
 }
 
 /**
- * Opens the inline checkout of a website purchase, which returns to the page of the sync server that shows the key.
+ * Opens the inline checkout of a website purchase, which returns to the page of the account server that shows the key.
  * A payment link is already open: Paddle.Initialize opened it.
  */
 export function openCheckout(paddle: Paddle, source: CheckoutSource, serverUrl: string, theme: Theme): void {

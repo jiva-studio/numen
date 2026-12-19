@@ -2,7 +2,7 @@
 /** What a link in progress draws in each view: a status, the QR code, the new device, the account, the end. */
 import { computed } from 'vue'
 import { ErrorState } from '@numen/ui'
-import type { LinkInfo, LinkRole } from '@/entities/identity'
+import { AccountNeeded, type AccountPlugin, type LinkInfo, type LinkRole } from '@/entities/identity'
 import type { Fact } from '../../lib/types'
 import { isOwnFactsView, isQrView, isStepsView, type LinkView } from '../../lib/phases'
 import { WORDS as words } from '../../words'
@@ -18,7 +18,10 @@ const props = defineProps<{
   link: LinkInfo | undefined
   role: LinkRole
   problem: string
+  account?: AccountPlugin
 }>()
+
+const ACCOUNT_VIEWS: ReadonlySet<LinkView> = new Set(['preparing', 'stalled', 'waiting', 'linking'])
 
 /* --------------------------------- State ---------------------------------- */
 const ownFacts = computed<Fact[]>(() =>
@@ -32,6 +35,10 @@ const ownFacts = computed<Fact[]>(() =>
 const isQrShown = computed(() => props.role === 'host' && isQrView(props.view))
 const isStepsShown = computed(() => props.role === 'host' && isStepsView(props.view))
 const isOwnShown = computed(() => isOwnFactsView(props.view))
+/* A step that waits on the account server waits on Numen Account, which may be off. */
+const isAccountNeeded = computed(
+  () => props.account?.isEnabled.value === false && ACCOUNT_VIEWS.has(props.view),
+)
 </script>
 
 <template>
@@ -39,7 +46,8 @@ const isOwnShown = computed(() => isOwnFactsView(props.view))
     <LinkFacts v-if="isOwnShown && ownFacts.length > 0" :facts="ownFacts" />
     <LinkQrView v-if="isQrShown" :qr-text="link?.qrText ?? ''" />
     <LinkSteps v-if="isStepsShown" :view="view" />
-    <template v-if="isStepsShown && view !== 'peer'" />
+    <AccountNeeded v-if="isAccountNeeded && account" :text="words.linkNeedsAccount" :account="account" />
+    <template v-else-if="isStepsShown && view !== 'peer'" />
     <LinkStatus
       v-else-if="view === 'preparing'"
       :title="words.linkPreparingTitle"

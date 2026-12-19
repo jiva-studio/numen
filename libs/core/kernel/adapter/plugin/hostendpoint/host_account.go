@@ -3,6 +3,7 @@ package hostendpoint
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"connectrpc.com/connect"
 
@@ -62,7 +63,7 @@ func (e *accountEndpoint) SignAsDevice(
 func (e *accountEndpoint) GetPublicIdentity(
 	ctx context.Context, req *connect.Request[v1.GetPublicIdentityRequest],
 ) (*connect.Response[v1.GetPublicIdentityResponse], error) {
-	_, account, err := e.getAccountOf(req.Header())
+	_, account, err := getPart(e.auth, req.Header(), e.calls.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -80,12 +81,9 @@ func (e *accountEndpoint) GetPublicIdentity(
 func (e *accountEndpoint) GetOrCreateIdentity(
 	ctx context.Context, req *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest],
 ) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
-	if _, err := e.auth.Authenticate(req.Header().Get("Authorization")); err != nil {
+	_, setup, err := getPart(e.auth, req.Header(), e.calls.Setup)
+	if err != nil {
 		return nil, err
-	}
-	setup := e.calls.Setup
-	if setup == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
 	}
 	public, code, err := readPublic(ctx, setup.GetOrCreateIdentity)
 	if err != nil {
@@ -138,4 +136,16 @@ func getAccountErrorCode(err error) (v1.ErrorCode, bool) {
 		}
 	}
 	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, false
+}
+
+func getPart[T comparable](auth authority, header http.Header, part T) (string, T, error) {
+	var none T
+	pluginID, err := auth.Authenticate(header.Get("Authorization"))
+	if err != nil {
+		return "", none, err
+	}
+	if part == none {
+		return "", none, connect.NewError(connect.CodeUnavailable, errNoAccount)
+	}
+	return pluginID, part, nil
 }

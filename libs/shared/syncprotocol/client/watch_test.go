@@ -12,7 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
@@ -46,7 +46,7 @@ func (s *watchStub) WatchChanges(_ context.Context, req *connect.Request[syncv1.
 func serveWatchStub(tb testing.TB, serverVersion uint32, stub *watchStub) string {
 	tb.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewWatchServiceHandler(stub, connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(serverVersion))))
+	mux.Handle(syncv1connect.NewWatchServiceHandler(stub, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(serverVersion))))
 	server := httptest.NewServer(mux)
 	tb.Cleanup(server.Close)
 	return server.URL
@@ -66,7 +66,7 @@ func newWatchClient(address string, token func() string) *syncclient.WatchClient
 
 func TestWatchChanges_ReadsStartedAndReturnsTheAnnouncedHeartbeat(t *testing.T) {
 	t.Parallel()
-	address := serveWatchStub(t, syncprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(7)}})
+	address := serveWatchStub(t, accountprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(7)}})
 
 	stream, err := newWatchClient(address, func() string { return "token-of-the-session" }).WatchChanges(t.Context())
 	if err != nil {
@@ -86,7 +86,7 @@ func TestWatchChanges_ReadsStartedAndReturnsTheAnnouncedHeartbeat(t *testing.T) 
 func TestWatchChanges_ReturnsTheMessagesAfterStartedInOrderAndEOFAtACleanEnd(t *testing.T) {
 	t.Parallel()
 	vault := []byte("vault-of-16-byte")
-	address := serveWatchStub(t, syncprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(1), hintMessage(vault, 3), hintMessage(vault, 4)}})
+	address := serveWatchStub(t, accountprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(1), hintMessage(vault, 3), hintMessage(vault, 4)}})
 	stream, err := newWatchClient(address, func() string { return "t" }).WatchChanges(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestWatchChanges_ReturnsTheMessagesAfterStartedInOrderAndEOFAtACleanEnd(t *
 func TestWatchChanges_SendsTheVersionAndTheBearerOnceWhenItOpens(t *testing.T) {
 	t.Parallel()
 	stub := &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(1)}}
-	address := serveWatchStub(t, syncprotocol.Version, stub)
+	address := serveWatchStub(t, accountprotocol.Version, stub)
 
 	stream, err := newWatchClient(address, func() string { return "token-of-the-session" }).WatchChanges(t.Context())
 	if err != nil {
@@ -138,7 +138,7 @@ func TestWatchChanges_SendsTheVersionAndTheBearerOnceWhenItOpens(t *testing.T) {
 
 func TestWatchChanges_FailsWhenTheFirstMessageIsNotStarted(t *testing.T) {
 	t.Parallel()
-	address := serveWatchStub(t, syncprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{hintMessage([]byte("vault-of-16-byte"), 1)}})
+	address := serveWatchStub(t, accountprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{hintMessage([]byte("vault-of-16-byte"), 1)}})
 
 	_, err := newWatchClient(address, func() string { return "t" }).WatchChanges(t.Context())
 
@@ -153,13 +153,13 @@ func TestWatchChanges_MapsAnErrorOfTheOpenToTheErrorsOfThePackage(t *testing.T) 
 		fail error
 		want error
 	}{
-		"no live session": {fail: connect.NewError(connect.CodeUnauthenticated, errors.New("no session")), want: syncprotocol.ErrUnauthenticated},
-		"server is away":  {fail: connect.NewError(connect.CodeUnavailable, errors.New("away")), want: syncprotocol.ErrUnreachable},
+		"no live session": {fail: connect.NewError(connect.CodeUnauthenticated, errors.New("no session")), want: accountprotocol.ErrUnauthenticated},
+		"server is away":  {fail: connect.NewError(connect.CodeUnavailable, errors.New("away")), want: accountprotocol.ErrUnreachable},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			address := serveWatchStub(t, syncprotocol.Version, &watchStub{fail: test.fail})
+			address := serveWatchStub(t, accountprotocol.Version, &watchStub{fail: test.fail})
 
 			_, err := newWatchClient(address, func() string { return "t" }).WatchChanges(t.Context())
 
@@ -172,7 +172,7 @@ func TestWatchChanges_MapsAnErrorOfTheOpenToTheErrorsOfThePackage(t *testing.T) 
 
 func TestWatchChanges_KeepsResourceExhaustedAsAConnectError(t *testing.T) {
 	t.Parallel()
-	address := serveWatchStub(t, syncprotocol.Version, &watchStub{fail: connect.NewError(connect.CodeResourceExhausted, errors.New("too many streams"))})
+	address := serveWatchStub(t, accountprotocol.Version, &watchStub{fail: connect.NewError(connect.CodeResourceExhausted, errors.New("too many streams"))})
 
 	_, err := newWatchClient(address, func() string { return "t" }).WatchChanges(t.Context())
 
@@ -183,11 +183,11 @@ func TestWatchChanges_KeepsResourceExhaustedAsAConnectError(t *testing.T) {
 
 func TestWatchChanges_ReportsAServerOfAnotherVersionAsUpdateRequired(t *testing.T) {
 	t.Parallel()
-	address := serveWatchStub(t, syncprotocol.Version+1, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(1)}})
+	address := serveWatchStub(t, accountprotocol.Version+1, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(1)}})
 
 	_, err := newWatchClient(address, func() string { return "t" }).WatchChanges(t.Context())
 
-	if !errors.Is(err, syncprotocol.ErrUpdateRequired) {
+	if !errors.Is(err, accountprotocol.ErrUpdateRequired) {
 		t.Errorf("error = %v, want ErrUpdateRequired", err)
 	}
 }
@@ -201,7 +201,7 @@ func TestWatchChanges_ReturnsUnreachableForAServerThatIsNotThere(t *testing.T) {
 
 	_, err := newWatchClient(closed.URL, func() string { return "t" }).WatchChanges(ctx)
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 }

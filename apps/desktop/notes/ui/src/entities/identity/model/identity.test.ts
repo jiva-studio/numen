@@ -104,7 +104,7 @@ describe('the identity store', () => {
 
   it('gives the twelve words and keeps no identity', async () => {
     const { store } = createStore(createClient())
-    const answer = await store.generateWords()
+    const answer = await store.recovery.generateWords()
     expect(answer).toStrictEqual({ ok: true, value: WORDS })
     expect(store.identity.value).toBeUndefined()
   })
@@ -113,7 +113,7 @@ describe('the identity store', () => {
     const { store } = createStore(
       createClient({ generateWords: () => Promise.reject(new Error('no random')) }),
     )
-    const answer = await store.generateWords()
+    const answer = await store.recovery.generateWords()
     expect(answer.ok).toBe(false)
     expect(!answer.ok && answer.error).toContain('Numen is not responding')
   })
@@ -257,7 +257,7 @@ describe('the identity store restoring from words', () => {
       }),
     )
 
-    const answer = await settle(store.restore({ words: WORDS }))
+    const answer = await settle(store.recovery.restore({ words: WORDS }))
 
     expect(answer).toStrictEqual({ ok: true, value: createSampleIdentity() })
     expect(startRestore).toHaveBeenCalledExactlyOnceWith(WORDS, true, true)
@@ -271,7 +271,7 @@ describe('the identity store restoring from words', () => {
     let isDone = false
     const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
 
-    store.restore({ words: WORDS }).then(
+    store.recovery.restore({ words: WORDS }).then(
       () => {
         isDone = true
       },
@@ -292,7 +292,7 @@ describe('the identity store restoring from words', () => {
     )
     const { store } = createStore(createClient({ get }))
 
-    const answer = await settle(store.restore({ words: WORDS }))
+    const answer = await settle(store.recovery.restore({ words: WORDS }))
 
     expect(answer).toStrictEqual({ ok: false, error: IDENTITY_WORDS.chainOutdated })
     expect(get).toHaveBeenCalledOnce()
@@ -309,7 +309,7 @@ describe('the identity store restoring from words', () => {
     await store.load()
     const controller = new AbortController()
 
-    const pending = store.restore({ words: WORDS }, controller.signal)
+    const pending = store.recovery.restore({ words: WORDS }, controller.signal)
     await vi.advanceTimersByTimeAsync(0)
     controller.abort()
 
@@ -323,7 +323,7 @@ describe('the identity store restoring from words', () => {
     const { store } = createStore(createClient({ get }))
     const controller = new AbortController()
 
-    const pending = store.restore({ words: WORDS }, controller.signal)
+    const pending = store.recovery.restore({ words: WORDS }, controller.signal)
     await vi.advanceTimersByTimeAsync(2500)
     const reads = get.mock.calls.length
     controller.abort()
@@ -335,11 +335,11 @@ describe('the identity store restoring from words', () => {
     expect(store.identity.value).toBeUndefined()
   })
 
-  it('stops waiting after one minute and says the sync server has not answered', async () => {
+  it('stops waiting after one minute and says the account server has not answered', async () => {
     vi.useFakeTimers()
     const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
 
-    const pending = store.restore({ words: WORDS })
+    const pending = store.recovery.restore({ words: WORDS })
     await vi.advanceTimersByTimeAsync(61_000)
 
     expect(await pending).toStrictEqual({ ok: false, error: IDENTITY_WORDS.restoreWaiting })
@@ -356,7 +356,7 @@ describe('the identity store restoring from words', () => {
       }),
     )
 
-    const answer = await store.restore({ words: WORDS })
+    const answer = await store.recovery.restore({ words: WORDS })
 
     expect(answer).toStrictEqual({ ok: false, error: 'Some words are not valid.' })
     expect(get).not.toHaveBeenCalled()
@@ -372,7 +372,7 @@ describe('the identity store restoring from words', () => {
     )
     await store.load()
 
-    const answer = await store.restore({ words: WORDS })
+    const answer = await store.recovery.restore({ words: WORDS })
 
     expect(answer).toStrictEqual({ ok: false, error: 'This device already has an identity.' })
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
@@ -383,7 +383,7 @@ describe('the identity store restoring from words', () => {
       createClient({ startRestore: () => Promise.reject(new Error('offline')) }),
     )
 
-    const answer = await store.restore({ words: WORDS })
+    const answer = await store.recovery.restore({ words: WORDS })
 
     expect(answer.ok).toBe(false)
     expect(store.identity.value).toBeUndefined()
@@ -394,7 +394,7 @@ describe('the identity store restoring from words', () => {
     const get = vi.fn(() => Promise.reject(new Error('core is gone')))
     const { store } = createStore(createClient({ get }))
 
-    const answer = await settle(store.restore({ words: WORDS }))
+    const answer = await settle(store.recovery.restore({ words: WORDS }))
 
     expect(answer.ok).toBe(false)
     expect(get).toHaveBeenCalledTimes(5)
@@ -414,7 +414,7 @@ describe('the identity store restoring from words', () => {
       }),
     )
 
-    const answer = await settle(store.restore({ words: WORDS }))
+    const answer = await settle(store.recovery.restore({ words: WORDS }))
 
     expect(answer).toStrictEqual({ ok: true, value: createSampleIdentity() })
   })
@@ -439,7 +439,7 @@ describe('the identity store restoring from words', () => {
     )
     const loading = store.load()
 
-    await settle(store.restore({ words: WORDS }))
+    await settle(store.recovery.restore({ words: WORDS }))
     answerLoad(asValue(undefined))
     await loading
 
@@ -519,7 +519,7 @@ describe('the identity store and the recovery kit', () => {
             Promise.resolve(asFailure({ error, message: 'sheet 2 is not valid' })),
         }),
       )
-      expect(await store.restore({ sheets: SHEETS })).toStrictEqual({ ok: false, error: text })
+      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({ ok: false, error: text })
     }
   })
 
@@ -539,7 +539,7 @@ describe('the identity store and the recovery kit', () => {
       }),
     )
     expect((await store.backup.saveKit({ words: WORDS })).ok).toBe(false)
-    expect((await store.restore({ sheets: SHEETS })).ok).toBe(false)
+    expect((await store.recovery.restore({ sheets: SHEETS })).ok).toBe(false)
     expect(store.identity.value).toBeUndefined()
   })
 
@@ -556,7 +556,7 @@ describe('the identity store and the recovery kit', () => {
         },
       }),
     )
-    const pending = store.restore({ sheets: SHEETS })
+    const pending = store.recovery.restore({ sheets: SHEETS })
     await vi.advanceTimersByTimeAsync(2000)
     expect(await pending).toStrictEqual({ ok: true, value: createSampleIdentity() })
     expect(startRestoreFromKit).toHaveBeenCalledExactlyOnceWith(SHEETS, true, true)
@@ -573,7 +573,7 @@ describe('the identity store and the recovery kit', () => {
           Promise.resolve(asFailure({ error: 'notEnoughSheets', message: '' })),
       }),
     )
-    expect(await store.restore({ sheets: SHEETS.slice(0, 1) })).toStrictEqual({
+    expect(await store.recovery.restore({ sheets: SHEETS.slice(0, 1) })).toStrictEqual({
       ok: false,
       error: 'One more sheet is needed.',
     })
@@ -584,9 +584,25 @@ describe('the identity store and the recovery kit', () => {
 
 describe('the devices and the link of the identity store', () => {
   const DEVICES = [
-    { name: 'Laptop', fingerprint: 'A', addedAt: 'x', isThis: true, isRevoked: false },
-    { name: 'Phone', fingerprint: 'B', addedAt: 'y', isThis: false, isRevoked: true },
-  ]
+    {
+      name: 'Laptop',
+      fingerprint: 'A',
+      addedAt: 'x',
+      isThis: true,
+      isRevoked: false,
+      removal: 'none',
+      removalDetail: '',
+    },
+    {
+      name: 'Phone',
+      fingerprint: 'B',
+      addedAt: 'y',
+      isThis: false,
+      isRevoked: true,
+      removal: 'none',
+      removalDetail: '',
+    },
+  ] as const
 
   it('loads the devices of the identity', async () => {
     const { store } = createStore(

@@ -24,25 +24,17 @@ type pendingLink struct {
 	record   identitylib.Record
 }
 
-type pendingRevoke struct {
-	chain    identitylib.Chain
-	device   []byte
-	attempts int
-}
-
-// linkHold is the link in progress and the revoke that waits for the server, which the use cases take under the lock
-// of the store: hold waits for the lock and returns the store with the function that gives it back.
+// linkHold is the link in progress, which the use cases take under the lock of the store: hold waits for the lock and returns the store with the function that gives it back.
 type linkHold interface {
 	hold() (*linkStore, func())
 }
 
-// linkStore keeps the one link in progress and the revoke that waits for the server. Its keys stay in memory. Each
+// linkStore keeps the one link in progress. Its keys stay in memory. Each
 // change takes the next version, which the courier waits on.
 type linkStore struct {
 	mu      sync.Mutex
 	ticker  versionClock
 	current *pendingLink
-	revoke  *pendingRevoke
 	signal  changeNotifier
 }
 

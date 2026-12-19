@@ -355,6 +355,7 @@ export function createRealWindow(parts: RealWindowParts) {
         listItems: () => Promise.resolve([]),
         writeMessage: options.writeMessage,
       },
+      plugins: { enablePlugin: () => Promise.resolve(), writeMessage: options.writeMessage },
     },
     WORDS,
   )

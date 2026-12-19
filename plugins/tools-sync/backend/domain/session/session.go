@@ -28,6 +28,9 @@ var (
 	ErrRateLimited = errors.New("the sync server limits the link calls")
 	// ErrRevokeBoundaryStale means the server refused a revoke because a log of the account moved past the head the revoke recorded.
 	ErrRevokeBoundaryStale = errors.New("the logs of the account moved since the revoke read them")
+	// ErrAccountDeleted means the server refused the sign-in because the person deleted the account, from this device or
+	// another, and the server has not erased it yet.
+	ErrAccountDeleted = errors.New("the account was deleted")
 	// ErrNoServer means no sync server address is set.
 	ErrNoServer = errors.New("no sync server is set")
 )

@@ -153,6 +153,7 @@ func getEntries() []entry {
 		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions."},
 		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan},
 		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan},
+		{sessiondomain.ErrAccountDeleted, server.CodeFailedPrecondition, "The account was deleted. The notes stay on this computer."},
 		{sessiondomain.ErrUnauthenticated, server.CodeFailedPrecondition, textSignIn},
 		{sessiondomain.ErrUpdateRequired, server.CodeFailedPrecondition, textUpdate},
 		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute."},

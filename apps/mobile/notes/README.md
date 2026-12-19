@@ -24,13 +24,13 @@ make run                       # binds, builds, installs, opens
 
 ## Developing in a desktop browser
 
-`npm run dev` in `ui/` starts the phone core on this computer (`go run -tags numen_debug ./cmd/dev` in this folder) and the page under Vite at `http://localhost:5173`, the one origin the core answers; open it in a desktop browser and debug with its developer tools. The core keeps the vault, the index and the keys in `numen/mobile-dev` of the user cache folder (`~/.cache` on Linux, `~/Library/Caches` on macOS; `NUMEN_DEV_DIR` sets another folder) and refuses to start without the settings file `numen.json` there (`NUMEN_DEV_SETTINGS` names another), so it never signs in to the production Sync server. Ctrl+C stops both; after a change to the Go code, start the command again. The screen lock always passes there, and shared or copied text goes to the clipboard. From the root of the repository:
+`npm run dev` in `ui/` starts the phone core on this computer (`go run -tags numen_debug ./cmd/dev` in this folder) and the page under Vite at `http://localhost:5173`, the one origin the core answers; open it in a desktop browser and debug with its developer tools. The core keeps the vault, the index and the keys in `numen/mobile-dev` of the user cache folder (`~/.cache` on Linux, `~/Library/Caches` on macOS; `NUMEN_DEV_DIR` sets another folder) and refuses to start without the settings file `numen.json` there (`NUMEN_DEV_SETTINGS` names another), so it never signs in at the production account server. Ctrl+C stops both; after a change to the Go code, start the command again. The screen lock always passes there, and shared or copied text goes to the clipboard. From the root of the repository:
 
 ```sh
-eval "$(tests/server/stack.sh fresh numen-dev)"     # the local Sync server
+eval "$(tests/server/stack.sh fresh numen-dev)"     # the local sync server and account server
 export NUMEN_DEV_DIR=~/.cache/numen/mobile-dev && mkdir -p "$NUMEN_DEV_DIR"
-jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
-  '{v:1,"md.numen.tools.sync":{server:$url,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
+jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg signIn "$NUMEN_ACCOUNT_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
+  '{v:1,"md.numen.tools.sync":{server:$url,signInServer:$signIn,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
   > "$NUMEN_DEV_DIR/numen.json"
 (cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build)
 cd apps/mobile/notes/ui && npm run dev

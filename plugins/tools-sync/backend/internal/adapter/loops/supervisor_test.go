@@ -14,18 +14,18 @@ func TestSupervisor_GetAnswersWhileConfigureWaitsForTheOldLoopsToStop(t *testing
 	stopping := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
-	supervisor := loops.NewSupervisor(func(_ context.Context, address string) (string, map[string]func(context.Context) error) {
-		return address, map[string]func(context.Context) error{"slow": func(ctx context.Context) error {
+	supervisor := loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (string, map[string]func(context.Context) error) {
+		return addresses.Sync, map[string]func(context.Context) error{"slow": func(ctx context.Context) error {
 			<-ctx.Done()
 			once.Do(func() { close(stopping) })
 			<-release
 			return nil
 		}}
 	})
-	supervisor.Configure("first", "")
+	supervisor.Configure(getAddresses("first"), "")
 	configured := make(chan struct{})
 	go func() {
-		supervisor.Configure("second", "")
+		supervisor.Configure(getAddresses("second"), "")
 		close(configured)
 	}()
 	<-stopping
@@ -49,14 +49,14 @@ func TestSupervisor_GetAnswersWhileConfigureWaitsForTheOldLoopsToStop(t *testing
 func TestSupervisor_GetAnswersWhileTheSessionIsBeingBuilt(t *testing.T) {
 	building := make(chan struct{})
 	release := make(chan struct{})
-	supervisor := loops.NewSupervisor(func(_ context.Context, address string) (string, map[string]func(context.Context) error) {
+	supervisor := loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (string, map[string]func(context.Context) error) {
 		close(building)
 		<-release
-		return address, nil
+		return addresses.Sync, nil
 	})
 	configured := make(chan struct{})
 	go func() {
-		supervisor.Configure("first", "")
+		supervisor.Configure(getAddresses("first"), "")
 		close(configured)
 	}()
 	<-building
@@ -84,15 +84,15 @@ func TestSupervisor_GetReportsNoSessionWhileTheLoopsStop(t *testing.T) {
 	stopping := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
-	supervisor := loops.NewSupervisor(func(_ context.Context, address string) (string, map[string]func(context.Context) error) {
-		return address, map[string]func(context.Context) error{"slow": func(ctx context.Context) error {
+	supervisor := loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (string, map[string]func(context.Context) error) {
+		return addresses.Sync, map[string]func(context.Context) error{"slow": func(ctx context.Context) error {
 			<-ctx.Done()
 			once.Do(func() { close(stopping) })
 			<-release
 			return nil
 		}}
 	})
-	supervisor.Configure("first", "")
+	supervisor.Configure(getAddresses("first"), "")
 	stopped := make(chan struct{})
 	go func() {
 		supervisor.Stop()
@@ -111,17 +111,58 @@ func TestSupervisor_GetReportsNoSessionWhileTheLoopsStop(t *testing.T) {
 
 func TestSupervisor_ConfigureStartsTheSessionAgainWhenOnlyTheOptionsChange(t *testing.T) {
 	var starts atomic.Int64
-	supervisor := loops.NewSupervisor(func(_ context.Context, address string) (string, map[string]func(context.Context) error) {
+	supervisor := loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (string, map[string]func(context.Context) error) {
 		starts.Add(1)
-		return address, nil
+		return addresses.Sync, nil
 	})
 	t.Cleanup(supervisor.Stop)
 
-	supervisor.Configure("first", "a")
-	supervisor.Configure("first", "a")
-	supervisor.Configure("first", "b")
+	supervisor.Configure(getAddresses("first"), "a")
+	supervisor.Configure(getAddresses("first"), "a")
+	supervisor.Configure(getAddresses("first"), "b")
 
 	if got := starts.Load(); got != 2 {
 		t.Errorf("the session was built %d times, want 2: once for each options value", got)
+	}
+}
+
+func getAddresses(sync string) loops.Addresses {
+	return loops.Addresses{Sync: sync, SignIn: "https://account.example.test"}
+}
+
+func TestSupervisor_ConfigureStartsTheSessionAgainWhenOnlyTheSignInAddressChanges(t *testing.T) {
+	var signIns []string
+	var mu sync.Mutex
+	supervisor := loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (string, map[string]func(context.Context) error) {
+		mu.Lock()
+		defer mu.Unlock()
+		signIns = append(signIns, addresses.SignIn)
+		return addresses.Sync, nil
+	})
+	t.Cleanup(supervisor.Stop)
+
+	supervisor.Configure(loops.Addresses{Sync: "https://sync.example.test", SignIn: "https://account.example.test"}, "")
+	supervisor.Configure(loops.Addresses{Sync: "https://sync.example.test", SignIn: "https://account.example.test"}, "")
+	supervisor.Configure(loops.Addresses{Sync: "https://sync.example.test", SignIn: "https://sign-in.example.test"}, "")
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(signIns) != 2 || signIns[1] != "https://sign-in.example.test" {
+		t.Errorf("the session was built for the sign-in addresses %v, want once more for the new one", signIns)
+	}
+}
+
+func TestSupervisor_ConfigureRunsNoSessionWithoutTheSignInAddress(t *testing.T) {
+	var starts atomic.Int64
+	supervisor := loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (string, map[string]func(context.Context) error) {
+		starts.Add(1)
+		return addresses.Sync, nil
+	})
+	t.Cleanup(supervisor.Stop)
+
+	supervisor.Configure(loops.Addresses{Sync: "https://sync.example.test", SignIn: ""}, "")
+
+	if _, isStarted := supervisor.Get(); isStarted || starts.Load() != 0 {
+		t.Errorf("a session ran without a sign-in address (%d builds)", starts.Load())
 	}
 }
