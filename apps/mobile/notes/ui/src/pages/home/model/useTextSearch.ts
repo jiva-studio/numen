@@ -13,7 +13,6 @@ interface TextSearchDeps {
   readonly onError: (text: string) => void
 }
 
-/** A nonempty excerpt of the words search replaces one of the meaning search, which marks no matched words. */
 function appendMatches(
   current: TextSearchHits,
   incoming: TextSearchHits,
