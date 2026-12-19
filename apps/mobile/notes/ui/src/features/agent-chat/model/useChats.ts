@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { reportFailure, runInBackground, type Clock } from '@numen/ui'
 import {
   getChatTitle,
+  getUndoneText,
   type AgentModel,
   type AgentScreenContext,
   type Ask,
@@ -9,12 +10,18 @@ import {
   type ChatTurn,
   type LiveTurn,
   type Reply,
+  type Undo,
 } from '../lib/chat'
+import { WORDS } from '../words'
 
-/** The card above the bar: the chat it belongs to, the step the agent runs, its text, and whether it still works. */
+/**
+ * The card above the bar: the chat it belongs to, the step the agent runs, its text, whether it still works, and the
+ * run of the agent it can undo, if any.
+ */
 interface Card extends LiveTurn {
   readonly chatId: string
   readonly run: number
+  readonly agentRun?: string
 }
 
 /** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
@@ -25,6 +32,7 @@ interface ChatsOptions {
   readonly vaultId: string
   readonly getModel: () => Promise<AgentModel | null>
   readonly clock: Pick<Clock, 'now'>
+  readonly undo?: Undo
 }
 
 /** The reply the agent is giving now, the chat it goes to, and the run it is of. */
@@ -44,7 +52,8 @@ interface SendSnapshot {
  * in, or starts one, and its reply is shown in a card above the bar as it grows, until the card is opened or
  * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
  * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
- * chat has, so the agent never resumes another conversation under it.
+ * chat has, so the agent never resumes another conversation under it. A card of a reply that changed notes offers to
+ * undo its run, once; the card then says which notes it undid and which it kept.
  */
 export function useChats(options: ChatsOptions) {
   const { ask, now, getModel, clock } = options
@@ -79,6 +88,7 @@ export function useChats(options: ChatsOptions) {
         step: '',
         text: reply.text || (reply.action ?? ''),
         isRunning: false,
+        ...(reply.run && options.undo ? { agentRun: reply.run } : {}),
       }
   }
 
@@ -113,6 +123,18 @@ export function useChats(options: ChatsOptions) {
     settle(chatId, run, reply)
   }
 
+  const undoShown = async (): Promise<void> => {
+    const card = shown.value
+    if (!card?.agentRun || !options.undo) return
+    const { agentRun, ...rest } = card
+    shown.value = rest
+    const undone = await options.undo(options.vaultId, agentRun)
+    if (!isShownOn(card.run)) return
+    shown.value = undone.ok
+      ? { ...rest, text: getUndoneText(undone.value, WORDS) }
+      : { ...card, text: undone.error }
+  }
+
   return {
     chats,
     card: computed(() => shown.value),
@@ -122,6 +144,7 @@ export function useChats(options: ChatsOptions) {
     dismiss: (): void => {
       shown.value = null
     },
+    undo: (): void => runInBackground(undoShown(), reportFailure),
     remember: (chatId: string): void => {
       current = chatId
     },

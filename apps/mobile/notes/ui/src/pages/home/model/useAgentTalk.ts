@@ -36,6 +36,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
   const talk = useChats({
     initial: options.chats,
     ask: options.agent.ask,
+    undo: options.agent.undo,
     now: CHAT_WORDS.now,
     vaultId: options.vaultId,
     getModel: models.getModel,

@@ -7,6 +7,7 @@ import {
   createCommandRpc,
   createConnectionCallRpc,
   createFileRpc,
+  createHistoryRpc,
   createIdentityRpc,
   createNoteRpc,
   createRemoteVaultRpc,
@@ -32,6 +33,7 @@ export function createMobileClients(transport: Transport) {
     vaults: createVaultsRpc(transport),
     remoteVaults: createRemoteVaultRpc(transport),
     search: createSearchRpc(transport),
+    history: createHistoryRpc(transport),
   }
 }
 

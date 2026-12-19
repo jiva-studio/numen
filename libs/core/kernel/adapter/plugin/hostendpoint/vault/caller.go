@@ -16,6 +16,9 @@ func getCallerOption(auth Authority) connect.HandlerOption {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if pluginID, err := auth.Authenticate(req.Header().Get("Authorization")); err == nil {
 				ctx = vaultdomain.WithCaller(ctx, pluginID)
+				if auth.IsVaultProvider(pluginID) {
+					ctx = vaultdomain.WithVaultProvider(ctx)
+				}
 				if run := req.Header().Get(runHeader); run != "" {
 					ctx = vaultdomain.WithRun(ctx, run)
 				}

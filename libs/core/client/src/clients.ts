@@ -12,6 +12,7 @@ import {
   FileService,
   FileDialogService,
   FlushResult,
+  HistoryService,
   IdentityService,
   KeyFileService,
   LicenseService,
@@ -78,6 +79,7 @@ export const createLogRpc = (transport: Transport) => createClient(LogService, t
 export const createLicenseRpc = (transport: Transport) => createClient(LicenseService, transport)
 export const createIdentityRpc = (transport: Transport) => createClient(IdentityService, transport)
 export const createKeyFileRpc = (transport: Transport) => createClient(KeyFileService, transport)
+export const createHistoryRpc = (transport: Transport) => createClient(HistoryService, transport)
 export const createVectorRecipeRpc = (transport: Transport) =>
   createClient(VectorRecipeService, transport)
 

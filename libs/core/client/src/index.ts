@@ -25,6 +25,7 @@ export {
   createIdentityRpc,
   createKeyFileRpc,
   createVectorRecipeRpc,
+  createHistoryRpc,
   NAME_SOURCE,
   type NameSourceCode,
   NOTE_MARKER,

@@ -1,6 +1,7 @@
 /**
  * The agent the core runs: a message goes to the operation acp.task of the shell through the connection calls of the
- * core, and the models it answers with are the options of the row of the agent.
+ * core, and the models it answers with are the options of the row of the agent. A run that changed notes is undone
+ * through the history of the core.
  */
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import {
@@ -10,7 +11,7 @@ import {
 } from '@numen/core-client'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
+import { formatError, formatErrorCode } from '@/shared/api/errors'
 import type { MobileClients } from '@/shared/api/clients'
 import type { Agent, AgentModel, LiveTurn, Reply } from '../lib/chat'
 import { WORDS } from '../words'
@@ -130,20 +131,30 @@ async function runTask(
       const { text, done } = state
       show({ step: '', text, isRunning: false })
       if (!next.value.ok) return asFailure(next.value.error)
-      return asValue(done ? { text, action: done.line, path: done.path } : { text })
+      const run = request.toolContext[RUN_CONTEXT] ?? ''
+      return asValue(done ? { text, action: done.line, path: done.path, run } : { text })
     }
   } finally {
     measurements.publish()
   }
 }
 
-/** The agent over the connection calls of the core. */
+/** The agent over the connection calls of the core, and the undo of its runs over the history of the core. */
 export function createAgentApi(
-  rpc: MobileClients['connectionCalls'],
+  clients: Pick<MobileClients, 'connectionCalls' | 'history'>,
   readLimitLine: ReadLimitLine,
 ): Agent {
-  const client = createConnectionCallClient(rpc)
+  const client = createConnectionCallClient(clients.connectionCalls)
   return {
+    undo: async (vaultId, run) => {
+      try {
+        const response = await clients.history.undoRun({ vaultId, run })
+        if (response.error) return asFailure(formatErrorCode(response.error))
+        return asValue({ undone: response.undone, kept: response.kept })
+      } catch (error) {
+        return asFailure(formatError(error))
+      }
+    },
     ask: async (question, show) => {
       if (question.model === null) return asFailure(WORDS.noModels)
       const request = create(acp.TaskRequestSchema, {

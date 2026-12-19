@@ -1,4 +1,4 @@
-/** The answer of the agent above the floating bar: while it works, done, a long one, Close and a swipe down. */
+/** The answer of the agent above the floating bar: while it works, done, a long one, its action, Close and a swipe down. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -10,14 +10,21 @@ interface Knobs {
   text: string
   step: string
   isRunning: boolean
+  actionLabel: string
   onOpen?: () => void
   onDismiss?: () => void
+  onAct?: () => void
 }
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Answer card',
   component: AnswerCard,
-  args: { text: 'Peas, kale and spinach can go out in March.', step: '', isRunning: false },
+  args: {
+    text: 'Peas, kale and spinach can go out in March.',
+    step: '',
+    isRunning: false,
+    actionLabel: '',
+  },
   render: (args) => ({
     components: { AnswerCard },
     setup: () => {
@@ -32,7 +39,8 @@ const meta: Meta<Knobs> = {
       <div style="position: relative; block-size: 100vh; background: var(--numen-surface)">
         <div style="position: absolute; inset-inline: 0.75rem; inset-block-end: var(--numen-float-above)">
           <AnswerCard v-if="isShown" :text="args.text" :step="args.step" :is-running="args.isRunning"
-            open-label="Open the chat" close-label="Close" @open="args.onOpen?.()" @dismiss="onDismiss" />
+            :action-label="args.actionLabel || undefined" open-label="Open the chat" close-label="Close"
+            @open="args.onOpen?.()" @dismiss="onDismiss" @act="args.onAct?.()" />
         </div>
       </div>
     `,
@@ -87,6 +95,16 @@ export const Opens: Story = {
       within(canvasElement).getByRole('button', { name: 'Open the chat: Added a row to Seeds' }),
     )
     await expect(args.onOpen).toHaveBeenCalledTimes(1)
+  },
+}
+
+/** A card with an action acts on a tap of the action, without opening the chat. */
+export const ActsWithoutOpening: Story = {
+  args: { text: 'Added a row to Seeds', actionLabel: 'Undo', onOpen: fn(), onAct: fn() },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Undo' }))
+    await expect(args.onAct).toHaveBeenCalledTimes(1)
+    await expect(args.onOpen).not.toHaveBeenCalled()
   },
 }
 

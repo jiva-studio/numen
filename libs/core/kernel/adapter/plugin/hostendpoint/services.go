@@ -142,7 +142,8 @@ func (d DependencyUseCases) FetchDeclaredModel(ctx context.Context, pluginID, id
 // Callers is what the host endpoint queries the host for about a call: who made it, what that
 // plugin may do, and what the host lends the plugin to work with. Dependencies fetches the files the plugin asks for. Lent holds what exists only while a
 // window shows a vault; the tools are read at each call. Files tells which files a plugin takes; without it a plugin takes
-// every file. CallCancels holds the cancels of the calls of connections.
+// every file. Capabilities tells which capabilities a plugin declares; without it a plugin declares none. CallCancels
+// holds the cancels of the calls of connections.
 type Callers struct {
 	Dependencies DependencyCalls
 	Activation   Activation
@@ -151,7 +152,13 @@ type Callers struct {
 	Health       HealthCalls
 	Processes    ProcessCalls
 	Files        FileTypes
+	Capabilities Capabilities
 	CallCancels  *searchcancel.Searches
+}
+
+// Capabilities tells which capabilities the manifest of a plugin declares.
+type Capabilities interface {
+	HasCapability(pluginID, capability string) bool
 }
 
 // AccountCalls is what a plugin with the identity permission may ask of the identity of this device. Each part is nil

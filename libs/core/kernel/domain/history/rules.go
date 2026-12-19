@@ -8,9 +8,6 @@ import (
 )
 
 const (
-	// syncCaller is the plugin that brings the writes of other devices. It is not an author: the history across
-	// devices is the revision chain it keeps itself.
-	syncCaller = "md.numen.tools.sync"
 	// serviceFolder is the application's own folder of a vault.
 	serviceFolder = ".numen/"
 	// mergeWindow is how close two saves of the person are to be one version. The editor saves at least every
@@ -20,9 +17,10 @@ const (
 	MaxContentSize = 1 << 20
 )
 
-// IsRecorded reports whether a write of the caller to the path is an entry of the history.
-func IsRecorded(caller, path string) bool {
-	return caller != syncCaller && !strings.HasPrefix(path, serviceFolder)
+// IsRecorded reports whether a write to the path is an entry of the history. A write of a vault provider is not: it
+// brings the writes of other devices, and the history across devices is the revision chain the provider keeps itself.
+func IsRecorded(isVaultProvider bool, path string) bool {
+	return !isVaultProvider && !strings.HasPrefix(path, serviceFolder)
 }
 
 // CanMerge reports whether next replaces the after of last instead of being an entry of its own: both are saves of

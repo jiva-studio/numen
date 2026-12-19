@@ -131,7 +131,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity,
-    agent: createAgentApi(clients.connectionCalls, async () => {
+    agent: createAgentApi(clients, async () => {
       const lines = await health.readHealthLines()
       return lines.find((line) => line.id === COMPUTE_CHAT_LIMIT)?.text
     }),

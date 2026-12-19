@@ -3,8 +3,9 @@ package vault
 import "context"
 
 type (
-	callerKey struct{}
-	runKey    struct{}
+	callerKey        struct{}
+	runKey           struct{}
+	vaultProviderKey struct{}
 )
 
 // WithCaller returns a context that names the plugin on whose behalf a write is made. A context without a caller is
@@ -34,4 +35,16 @@ func GetRun(ctx context.Context) string {
 		return ""
 	}
 	return run
+}
+
+// WithVaultProvider returns a context that marks the caller as a plugin whose manifest declares the capability
+// vault.provider.
+func WithVaultProvider(ctx context.Context) context.Context {
+	return context.WithValue(ctx, vaultProviderKey{}, true)
+}
+
+// IsVaultProvider reports whether WithVaultProvider marked the caller.
+func IsVaultProvider(ctx context.Context) bool {
+	isProvider, _ := ctx.Value(vaultProviderKey{}).(bool)
+	return isProvider
 }

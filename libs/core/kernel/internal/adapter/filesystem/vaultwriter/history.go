@@ -32,9 +32,9 @@ func (r recording) isRecorded(ctx context.Context, paths ...string) bool {
 	if r.history == nil {
 		return false
 	}
-	caller := vault.GetCaller(ctx)
+	isVaultProvider := vault.IsVaultProvider(ctx)
 	for _, path := range paths {
-		if history.IsRecorded(caller, filepath.ToSlash(path)) {
+		if history.IsRecorded(isVaultProvider, filepath.ToSlash(path)) {
 			return true
 		}
 	}
