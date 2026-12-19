@@ -104,3 +104,30 @@ func TestKeep_ClearsTheItemOfTheDeletionAtASignInThatSucceeds(t *testing.T) {
 		t.Errorf("clearings = %d, want 1", deleted.clearings)
 	}
 }
+
+func TestKeep_FinishesForgettingADeletedAccountBeforeAnotherSignInOnceTheServerErasedIt(t *testing.T) {
+	choice := &fakeChoice{isChosen: true}
+	deleted := &fakeDeleted{choice: choice, err: errors.New("disk full")}
+	h := newKeepHarnessWithDeletion(choice, deleted)
+	refuseAsDeleted(h)
+	h.keep.signIn(t.Context())
+	h.server.signInFn = nil
+
+	h.keep.signIn(t.Context())
+
+	if len(h.server.challengeKeys) != 1 {
+		t.Errorf("the server was asked for %d challenges, want 1: no sign-in while the deleted account is not forgotten", len(h.server.challengeKeys))
+	}
+	if deleted.forgets != 2 || !h.keep.deps.Failures.IsFailing() {
+		t.Errorf("forgets = %d, failing = %v: want the forget tried again and still failing", deleted.forgets, h.keep.deps.Failures.IsFailing())
+	}
+	deleted.err = nil
+	h.keep.signIn(t.Context())
+	h.keep.signIn(t.Context())
+	if deleted.forgets != 3 || choice.isChosen {
+		t.Errorf("forgets = %d, chosen = %v: want the account forgotten", deleted.forgets, choice.isChosen)
+	}
+	if len(h.server.challengeKeys) != 1 || h.keep.deps.SignIn.GetToken() != "" {
+		t.Errorf("challenges = %d, token = %q: want no session of the new account", len(h.server.challengeKeys), h.keep.deps.SignIn.GetToken())
+	}
+}
