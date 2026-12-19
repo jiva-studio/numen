@@ -323,6 +323,23 @@ jobs:
             exit 1
           }
 
+      # The messages of the account server, which the plugins that sign in and the account server both import.
+      - name: Lint the account protocol schema and verify the generated code
+        if: ${{ !cancelled() && inputs.protocol }}
+        working-directory: libs/shared/accountprotocol
+        env:
+          GOCACHE: ${{ env.GO_BUILD_CACHE }}/protocol
+        run: |
+          set -euo pipefail
+          go install tool
+          buf lint
+          buf generate
+          git add -AN -- gen
+          git diff --exit-code -- gen || {
+            echo "::error::the schema changed and the generated code was not regenerated — run: make generate"
+            exit 1
+          }
+
       # Each part keeps its build cache in a directory of its own, so a run trims the parts that ran.
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/save-go-cache

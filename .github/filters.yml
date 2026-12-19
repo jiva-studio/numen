@@ -63,6 +63,8 @@ identity_lib: &identity_lib
   - libs/shared/identity/**
 netaddr_lib: &netaddr_lib
   - libs/shared/netaddr/**
+accountprotocol_lib: &accountprotocol_lib
+  - libs/shared/accountprotocol/**
 syncprotocol_lib: &syncprotocol_lib
   - libs/shared/syncprotocol/**
 result_lib: &result_lib
@@ -168,6 +170,7 @@ protocol:
   - *node_lock
   - *protocol_lib
   - *rerank_lib
+  - *accountprotocol_lib
   - *syncprotocol_lib
   - *netaddr_lib
   - .github/workflows/go.yml
