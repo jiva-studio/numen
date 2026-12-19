@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
@@ -590,4 +591,15 @@ func TestSubscriptionClient_RefusesAMalformedRequestIDWithoutACall(t *testing.T)
 	if len(stub.headers) != 0 {
 		t.Errorf("the server saw %d requests, want none", len(stub.headers))
 	}
+}
+
+func newDetailedError(tb testing.TB, code connect.Code, detail proto.Message) error {
+	tb.Helper()
+	failure := connect.NewError(code, errors.New("refused"))
+	added, err := connect.NewErrorDetail(detail)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	failure.AddDetail(added)
+	return failure
 }
