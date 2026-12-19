@@ -30,7 +30,7 @@ export interface UseSubscriptionOptions {
  * The subscription card: the account as the server tells it, the plans it offers, the purchase, the renewal and what the card says.
  * With account data it also holds the deletion of the cloud data; once this device deleted it the server stops
  * answering the subscription, so the card stops asking. hasIdentity is whether this device has an identity, undefined
- * before it is known: the identity is deleted and made outside the card, so the
+ * before it is known, and the account data tells it when hasIdentity is not given: the identity is deleted and made outside the card, so the
  * card follows it, drops the account of a deleted identity at once and reads the account again.
  */
 export function useSubscription(options: UseSubscriptionOptions) {
@@ -63,8 +63,11 @@ export function useSubscription(options: UseSubscriptionOptions) {
     await session.actions.load()
   }
 
-  if (options.hasIdentity !== undefined)
-    watch(options.hasIdentity, (hasIdentity) => {
+  const readIdentity =
+    options.hasIdentity ??
+    (accountData === undefined ? undefined : () => accountData.state.hasIdentity.value)
+  if (readIdentity !== undefined)
+    watch(readIdentity, (hasIdentity) => {
       if (hasIdentity === undefined || !session.actions.applyIdentity(hasIdentity)) return
       session.problem.value = ''
       if (!hasIdentity) payment.cancel()

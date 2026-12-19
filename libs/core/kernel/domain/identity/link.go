@@ -132,7 +132,7 @@ type LinkWork struct {
 
 // ChainPublish is a chain the server must hold before the core goes on. A revoke is ready once every enabled plugin that keeps
 // logs of the account answered it, and bounded when one of them gave the boundaries of its logs. IsAnswerDue tells the plugin that
-// asks that it owes an answer. StaleChainLength is the length of a longer chain the server holds, 0 for none.
+// asks that it has not answered or that it declined. StaleChainLength is the length of a longer chain the server holds, 0 for none.
 type ChainPublish struct {
 	IsPending        bool
 	Chain            []byte

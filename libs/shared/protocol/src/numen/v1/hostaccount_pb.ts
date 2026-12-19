@@ -617,7 +617,8 @@ export type GetChainPublishResponse = Message<"numen.v1.GetChainPublishResponse"
   revokedDeviceSignKey: Uint8Array;
 
   /**
-   * is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke.
+   * is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke,
+   * or declined it.
    *
    * @generated from field: bool is_answer_due = 7;
    */
@@ -1065,7 +1066,7 @@ export const HostAccountService: GenService<{
   /**
    * GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
    * plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
-   * it owes its answer.
+   * it owes its answer, and stays true after a decline so the plugin can send boundaries later.
    *
    * @generated from rpc numen.v1.HostAccountService.GetChainPublish
    */

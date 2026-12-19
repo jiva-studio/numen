@@ -58,7 +58,7 @@ service HostAccountService {
 
   // GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
   // plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
-  // it owes its answer.
+  // it owes its answer, and stays true after a decline so the plugin can send boundaries later.
   rpc GetChainPublish(GetChainPublishRequest) returns (GetChainPublishResponse);
 
   // PutChainPublished tells the core the answer of the server to the chain it published.
@@ -234,7 +234,8 @@ message GetChainPublishResponse {
   bool is_bounded = 5;
   // revoked_device_sign_key is the Ed25519 public key of the device the pending revoke removes, 32 bytes; empty for a link.
   bytes revoked_device_sign_key = 6;
-  // is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke.
+  // is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke,
+  // or declined it.
   bool is_answer_due = 7;
   // revoke_progress is how far the pending revoke went at the server, as PutRevokeProgress last told it.
   RevokeProgress revoke_progress = 8;

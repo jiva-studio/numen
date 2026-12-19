@@ -15,11 +15,12 @@ export interface AccountDataOptions {
 }
 
 /**
- * Whether this device deleted the cloud data of the identity, kept up to date; the deletion of the cloud data and the
+ * Whether this device has an identity and deleted its cloud data, kept up to date; the deletion of the cloud data and the
  * export of what the server holds. Each action answers false when it failed, and the reason is in `problem`.
  */
 export function useAccountData(options: AccountDataOptions) {
   const { client, saveFile, refreshMs = REFRESH_MS, timer = GLOBAL_TIMER } = options
+  const hasIdentity = ref<boolean | undefined>(undefined)
   const isDeleted = ref(false)
   const isBusy = ref(false)
   const problem = ref('')
@@ -34,6 +35,7 @@ export function useAccountData(options: AccountDataOptions) {
 
   async function read(): Promise<void> {
     const state = await client.getAccountState()
+    hasIdentity.value = state.hasIdentity
     isDeleted.value = state.hasIdentity && state.isDeleted
   }
 
@@ -83,6 +85,7 @@ export function useAccountData(options: AccountDataOptions) {
 
   return {
     state: {
+      hasIdentity,
       isDeleted,
       isBusy,
       problem,

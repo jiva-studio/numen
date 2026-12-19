@@ -123,7 +123,7 @@ type HostAccountServiceClient interface {
 	PutLinkInbound(context.Context, *connect.Request[v1.PutLinkInboundRequest]) (*connect.Response[v1.PutLinkInboundResponse], error)
 	// GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
 	// plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
-	// it owes its answer.
+	// it owes its answer, and stays true after a decline so the plugin can send boundaries later.
 	GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error)
 	// PutChainPublished tells the core the answer of the server to the chain it published.
 	PutChainPublished(context.Context, *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error)
@@ -405,7 +405,7 @@ type HostAccountServiceHandler interface {
 	PutLinkInbound(context.Context, *connect.Request[v1.PutLinkInboundRequest]) (*connect.Response[v1.PutLinkInboundResponse], error)
 	// GetChainPublish returns the chain the core waits to have accepted by the server. A revoke is ready to publish once every enabled
 	// plugin with the permission identity:revoke answered it with PutRevokeBoundaries; until then is_answer_due tells such a plugin that
-	// it owes its answer.
+	// it owes its answer, and stays true after a decline so the plugin can send boundaries later.
 	GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error)
 	// PutChainPublished tells the core the answer of the server to the chain it published.
 	PutChainPublished(context.Context, *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error)

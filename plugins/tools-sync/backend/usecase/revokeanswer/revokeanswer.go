@@ -5,6 +5,7 @@
 package revokeanswer
 
 import (
+	"bytes"
 	"context"
 	"time"
 
@@ -47,8 +48,12 @@ type Deps struct {
 	Boundaries Boundaries
 }
 
-// Answer answers the pending revoke the core asks Sync about.
-type Answer struct{ deps Deps }
+// Answer answers the pending revoke the core asks Sync about. The core keeps asking after a decline, so Answer keeps the device it
+// declined and declines it once; once Sync is chosen it sends the boundaries in place of the decline.
+type Answer struct {
+	deps     Deps
+	declined []byte
+}
 
 // NewAnswer returns the use case over the dependencies.
 func NewAnswer(deps Deps) *Answer { return &Answer{deps: deps} }
@@ -66,8 +71,14 @@ func (u *Answer) Execute(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if !isChosen {
-		_, err := u.deps.Core.DeclineRevoke(ctx, device)
-		return err == nil, err
+		if bytes.Equal(u.declined, device) {
+			return false, nil
+		}
+		if _, err := u.deps.Core.DeclineRevoke(ctx, device); err != nil {
+			return false, err
+		}
+		u.declined = device
+		return true, nil
 	}
 	if err := u.deps.Endorse.Execute(ctx, [][]byte{device}); err != nil {
 		return false, err

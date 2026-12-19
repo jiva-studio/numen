@@ -1321,7 +1321,8 @@ type GetChainPublishResponse struct {
 	IsBounded bool `protobuf:"varint,5,opt,name=is_bounded,json=isBounded,proto3" json:"is_bounded,omitempty"`
 	// revoked_device_sign_key is the Ed25519 public key of the device the pending revoke removes, 32 bytes; empty for a link.
 	RevokedDeviceSignKey []byte `protobuf:"bytes,6,opt,name=revoked_device_sign_key,json=revokedDeviceSignKey,proto3" json:"revoked_device_sign_key,omitempty"`
-	// is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke.
+	// is_answer_due is true when the plugin of the token has the permission identity:revoke and has not answered the pending revoke,
+	// or declined it.
 	IsAnswerDue bool `protobuf:"varint,7,opt,name=is_answer_due,json=isAnswerDue,proto3" json:"is_answer_due,omitempty"`
 	// revoke_progress is how far the pending revoke went at the server, as PutRevokeProgress last told it.
 	RevokeProgress RevokeProgress `protobuf:"varint,8,opt,name=revoke_progress,json=revokeProgress,proto3,enum=numen.v1.RevokeProgress" json:"revoke_progress,omitempty"`

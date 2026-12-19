@@ -47,7 +47,7 @@ type ChainPublish struct {
 	IsBounded bool
 	// RevokedDevice is the signing key of the device the pending revoke removes, empty for a link.
 	RevokedDevice []byte
-	// IsAnswerDue is true when this plugin has the permission identity:revoke and owes the pending revoke its answer.
+	// IsAnswerDue is true when this plugin has the permission identity:revoke and has not answered the pending revoke, or declined it.
 	IsAnswerDue bool
 	// Progress is how far the pending revoke went at the server, as PutRevokeProgress last told the core; 0 for none.
 	Progress RevokeProgress
