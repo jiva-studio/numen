@@ -2,6 +2,7 @@
  * The backup Numen Sync asks for before it starts, a plan is bought or a license key is linked: the host creates the
  * identity where there is none, and while its backup is not made a dialog offers the two ways of it on the page
  * "Identity and licenses". The action goes on by itself once the backup is made, and "Cancel" leaves everything as it was.
+ * While it waits it only reads the identity: an identity deleted meanwhile is not created again.
  */
 
 /** How long the gate waits for the backup the person started on the page of the identity. */
@@ -23,6 +24,7 @@ interface BackupGateView {
 }
 
 export interface BackupGateDeps {
+  readonly getOrCreate: () => Promise<boolean>
   readonly isBackedUp: () => Promise<boolean>
   readonly openBackup: (way: BackupWay) => void
   readonly openIdentity: () => void
@@ -40,7 +42,7 @@ export const createBackupGate =
   async (action: () => Promise<unknown>): Promise<void> => {
     let problem = ''
     try {
-      if (await deps.isBackedUp()) {
+      if (await deps.getOrCreate()) {
         await action()
         return
       }

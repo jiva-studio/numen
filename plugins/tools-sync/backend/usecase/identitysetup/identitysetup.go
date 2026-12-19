@@ -4,12 +4,14 @@ package identitysetup
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
-// Creator has the host create the identity of this device where there is none.
+// Creator reads the identity of this device, and has the host create it where there is none.
 type Creator interface {
+	GetPublicIdentity(ctx context.Context) (session.Identity, error)
 	GetOrCreateIdentity(ctx context.Context) (session.Identity, error)
 }
 
@@ -25,6 +27,18 @@ func NewGetOrCreate(creator Creator) *GetOrCreate {
 // restore with the error of the host; nothing is created then.
 func (u *GetOrCreate) Execute(ctx context.Context) (bool, error) {
 	identity, err := u.creator.GetOrCreateIdentity(ctx)
+	if err != nil {
+		return false, err
+	}
+	return identity.IsBackedUp, nil
+}
+
+// IsBackedUp returns whether the backup is made without creating an identity: a device with none has no backup.
+func (u *GetOrCreate) IsBackedUp(ctx context.Context) (bool, error) {
+	identity, err := u.creator.GetPublicIdentity(ctx)
+	if errors.Is(err, session.ErrNoIdentity) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

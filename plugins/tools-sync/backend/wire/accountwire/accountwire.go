@@ -31,15 +31,20 @@ func (a *Account) Use(read *accountdata.ReadState, remove *accountdata.DeleteClo
 	a.uses = &accountUses{ReadState: read, DeleteCloudData: remove, ExportAccount: export}
 }
 
-// GetOrCreateIdentity has the host create the identity of this device where there is none and reports whether its backup
-// is made.
-func (a *Account) GetOrCreateIdentity(ctx context.Context, _ api.GetOrCreateIdentityRequest) (api.GetOrCreateIdentityResponse, error) {
+// GetOrCreateIdentity has the host create the identity of this device where there is none, unless the request is read
+// only, and reports whether its backup is made.
+func (a *Account) GetOrCreateIdentity(ctx context.Context, req api.GetOrCreateIdentityRequest) (api.GetOrCreateIdentityResponse, error) {
 	if a.setup == nil {
 		return api.GetOrCreateIdentityResponse{}, errNoAccountData
 	}
-	isBackedUp, err := a.setup.Execute(ctx)
+	read := a.setup.Execute
+	if req.IsReadOnly {
+		read = a.setup.IsBackedUp
+	}
+	isBackedUp, err := read(ctx)
 	return api.GetOrCreateIdentityResponse{IsBackedUp: isBackedUp}, err
 }
+
 func (a *Account) getUses() (accountUses, error) {
 	if a.uses == nil {
 		return accountUses{}, errNoAccountData

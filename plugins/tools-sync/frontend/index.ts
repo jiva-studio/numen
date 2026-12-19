@@ -198,7 +198,8 @@ const createRequireBackup = (
   openIdentity: (() => void) | undefined,
 ): RequireBackup =>
   createBackupGate({
-    isBackedUp: () => accountClient.getOrCreateIdentity(),
+    getOrCreate: () => accountClient.getOrCreateIdentity(),
+    isBackedUp: () => accountClient.isBackedUp(),
     openBackup: (way) =>
       createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE, setting: `backup.${way}` })?.(),
     openIdentity: () => openIdentity?.(),
@@ -242,8 +243,7 @@ const registerSync = (
       await connectCloudCopy(dialogs, { vaultId, name, remoteId }, () => connect(remoteId))
     } else if (answer === SEND_AS_NEW) connect('')
   }
-  const sync = async (): Promise<void> => {
-    const vaultId = getCurrentVault(host)
+  const sync = async (vaultId: string): Promise<void> => {
     try {
       host.work.logs
         ?.write({
@@ -264,7 +264,10 @@ const registerSync = (
       show(failure)
     }
   }
-  const syncAfterBackup = (): Promise<void> => requireBackup(sync).catch(show)
+  const syncAfterBackup = (): Promise<void> => {
+    const vaultId = getCurrentVault(host)
+    return requireBackup(() => sync(vaultId)).catch(show)
+  }
   plugin.register.addCommand({ id: SYNC_COMMAND, handler: syncAfterBackup })
   return syncAfterBackup
 }

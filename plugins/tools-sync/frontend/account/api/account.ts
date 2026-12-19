@@ -34,6 +34,8 @@ export interface AccountClient {
    * device whose backend does not run, as one without an identity, has no backup.
    */
   getOrCreateIdentity(): Promise<boolean>
+  /** Whether the backup of the identity is made, read without creating an identity or starting the backend. */
+  isBackedUp(): Promise<boolean>
 }
 
 const NO_IDENTITY: AccountStateResponse = {
@@ -70,19 +72,22 @@ export function createAccountClient(api: Api): AccountClient {
     exportAccountData: async () =>
       (await call<Record<string, never>, ExportAccountDataResponse>('ExportAccountData', {}))
         .document,
-    getOrCreateIdentity: async () => {
-      const answer = await read<Record<string, never>, GetOrCreateIdentityResponse>(
-        api,
-        'GetOrCreateIdentity',
-        {},
-        {
-          ifNoIdentity: NOT_BACKED_UP,
-          ifNotStarted: NOT_BACKED_UP,
-          toError: createFailure,
-          startsPlugin: true,
-        },
-      )
-      return answer.isBackedUp
-    },
+    getOrCreateIdentity: () => readBackup(api, false),
+    isBackedUp: () => readBackup(api, true),
   }
+}
+
+const readBackup = async (api: Api, isReadOnly: boolean): Promise<boolean> => {
+  const answer = await read<{ isReadOnly: boolean }, GetOrCreateIdentityResponse>(
+    api,
+    'GetOrCreateIdentity',
+    { isReadOnly },
+    {
+      ifNoIdentity: NOT_BACKED_UP,
+      ifNotStarted: NOT_BACKED_UP,
+      toError: createFailure,
+      startsPlugin: !isReadOnly,
+    },
+  )
+  return answer.isBackedUp
 }

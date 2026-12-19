@@ -482,8 +482,11 @@ type ResumeSubscriptionResponse struct {
 // its backup is made.
 const MethodGetOrCreateIdentity = "GetOrCreateIdentity"
 
-// GetOrCreateIdentityRequest asks for the identity of this device, created where there is none.
-type GetOrCreateIdentityRequest struct{}
+// GetOrCreateIdentityRequest asks for the identity of this device, created where there is none unless IsReadOnly is
+// set.
+type GetOrCreateIdentityRequest struct {
+	IsReadOnly bool `json:"isReadOnly"`
+}
 
 // GetOrCreateIdentityResponse holds whether the backup of the identity is made.
 type GetOrCreateIdentityResponse struct {
