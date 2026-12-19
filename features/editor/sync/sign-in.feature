@@ -28,13 +28,6 @@ Feature: Numen Sync signs in
       And this device is not signed in to the sync server
 
     @stand
-    Scenario: Numen Sync signs in when the person opens the plans
-      Given the person creates an identity
-      And the application "editor" starts
-      When the person opens the plans
-      Then this device is signed in to the sync server
-
-    @stand
     Scenario: Numen Sync does not sign in without an identity
       When the application "editor" starts
       Then this device has no identity

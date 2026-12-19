@@ -97,6 +97,14 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `credentialsFile` | text | without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files.. One of `unset`, `passphrase`, `plaintext`. |
 
+### `md.numen.account`
+
+The settings of the plugin Numen Account.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the account server this device signs in to. |
+
 ### `md.numen.agents.acp`
 
 The settings of the plugin ACP Agents.

@@ -1,7 +1,7 @@
 @stand
 Feature: Delete cloud data
 
-  The person can delete everything Numen Sync holds of the identity. The notes on the computers stay.
+  The person can delete everything the account server and the sync server hold of the identity. The notes on the computers stay.
   The server deletes the data at once, and nothing restores it.
 
   As a person who uses Numen Sync
