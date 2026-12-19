@@ -17,11 +17,16 @@ type Current struct {
 	AppGroups []manifest.SettingGroup
 }
 
-// Get reads every setting, the plugins and the settings the app declares.
+// PluginInfosAt lists the plugins with the values in force of their settings resolved from stored, the values of each
+// plugin by id and setting key, and not from the values the host applied so far.
+type PluginInfosAt func(stored map[string]map[string]any) []plugin.Info
+
+// Get reads every setting, the plugins and the settings the app declares. The plugins carry the values of the state
+// the settings were read in, so that the answer stands for its version as a whole.
 type Get struct {
 	read            func() (settingsdomain.Snapshot, error)
 	getPath         func() (string, error)
-	listPlugins     func() []plugin.Info
+	listPlugins     PluginInfosAt
 	listAppSettings func() []plugin.Setting
 	listGroups      func() []manifest.SettingGroup
 }
@@ -29,12 +34,12 @@ type Get struct {
 func NewGet(
 	read func() (settingsdomain.Snapshot, error),
 	getPath func() (string, error),
-	listPlugins func() []plugin.Info,
+	listPlugins PluginInfosAt,
 	listAppSettings func() []plugin.Setting,
 	listGroups func() []manifest.SettingGroup,
 ) *Get {
 	if listPlugins == nil {
-		listPlugins = func() []plugin.Info { return nil }
+		listPlugins = func(map[string]map[string]any) []plugin.Info { return nil }
 	}
 	if listAppSettings == nil {
 		listAppSettings = func() []plugin.Setting { return nil }
@@ -60,7 +65,7 @@ func (u *Get) Execute() (Current, error) {
 	if err != nil {
 		return Current{}, err
 	}
-	pluginInfos := u.listPlugins()
+	pluginInfos := u.listPlugins(snapshot.Plugins)
 	app := u.listAppSettings()
 	return Current{
 		Written:   snapshot.Content,

@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
@@ -24,6 +25,13 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
+// PluginHost provides the plugins and their manifests, and the plugins with the values of their settings taken from the
+// stored values of a state of the settings file.
+type PluginHost interface {
+	themefiles.PluginHost
+	GetPluginInfosAt(stored map[string]map[string]any) []plugin.Info
+}
+
 // Parts wires the settings, setting change events and themes of an installation.
 type Parts struct {
 	SettingsPath  string
@@ -34,7 +42,7 @@ type Parts struct {
 	SettingEvents *settingevents.Events
 
 	PluginChanges   *settingsusecase.PluginChanges
-	Infos           themefiles.PluginHost
+	Infos           PluginHost
 	Declarations    SettingDeclarer
 	ConnectionTypes connectionport.Types
 	PluginInfos     settingsusecase.PluginInfos
@@ -221,5 +229,5 @@ func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) plug
 }
 
 func OpenGetSettings(s Parts) *settingsusecase.Get {
-	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, s.Infos.GetPluginInfos, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
+	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, s.Infos.GetPluginInfosAt, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
 }

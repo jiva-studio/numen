@@ -5,6 +5,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
@@ -46,6 +47,7 @@ type installedPlugins interface {
 	pluginmanifest.PluginLister
 	pluginport.PluginManifests
 	ListPlugins() []manifest.DiscoveredPlugin
+	GetPluginInfosAt(stored map[string]map[string]any) []plugindomain.Info
 }
 
 // pluginResolver supplies the plugin lookups used during host assembly and the answer whether a call to a plugin starts
