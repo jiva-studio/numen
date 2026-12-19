@@ -1,6 +1,7 @@
-package history_test
+package historylog_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -204,5 +205,23 @@ func TestASaveOfThePersonIsNotMergedIntoAnAgentWrite(t *testing.T) {
 	}
 	if run := f.runEntries(t, heatRun); len(run) != 1 || run[0].HashAfter != domain.HashContent([]byte(heatAfter)) {
 		t.Errorf("the entry of the run became %+v", run)
+	}
+}
+
+func TestAWriteOfANotePastOneMegabyteIsRecordedWithoutItsContent(t *testing.T) {
+	large := "# Heat\n" + strings.Repeat("Heat flows from the warmer body. ", 1<<15)
+	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+
+	f.write(t.Context(), t, "Heat.md", large)
+
+	entries := f.fileEntries(t, "Heat.md")
+	if len(entries) != 1 || entries[0].HashAfter != domain.HashContent([]byte(large)) {
+		t.Fatalf("the write of a large note was recorded as %+v", entries)
+	}
+	if f.isContentKept(t, entries[0].HashAfter) {
+		t.Error("the content of a note past 1 MB is kept")
+	}
+	if got := f.readContent(t, entries[0].HashBefore); got != heatBefore {
+		t.Errorf("the content before reads %q", got)
 	}
 }

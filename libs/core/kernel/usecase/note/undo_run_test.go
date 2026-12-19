@@ -1,19 +1,17 @@
-package history_test
+package note_test
 
 import (
-	"context"
 	"slices"
 	"testing"
 	"time"
 
-	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const (
+	heatBefore = "# Heat\nHeat flows from the warmer body.\n"
+	heatAfter  = "# Heat\nHeat flows from the warmer body to the colder one.\n"
+	heatLater  = "# Heat\nHeat flows from the warmer body to the colder one, never back.\n"
 	coldBefore = "# Cold\nCold is the absence of heat.\n"
 	coldAfter  = "# Cold\nCold is less heat, not a substance.\n"
 	coldMine   = "# Cold\nMy own words about cold.\n"
@@ -21,45 +19,8 @@ const (
 	warm       = "# Warm\nBetween heat and cold.\n"
 )
 
-// moveThroughNotes moves a file back through the move use case, so the links to it are repaired.
-type moveThroughNotes struct{ move note.MoveFile }
-
-func (m moveThroughNotes) MoveFile(ctx context.Context, v domain.Vault, from, to string) error {
-	_, _, err := m.move.Execute(ctx, v, from, to)
-	return err
-}
-
-// trashThroughNotes sends a file to the vault's trash through the remove use case.
-type trashThroughNotes struct{ remove note.RemoveFile }
-
-func (r trashThroughNotes) TrashFile(ctx context.Context, v domain.Vault, path string) error {
-	_, _, err := r.remove.Execute(ctx, v, path)
-	return err
-}
-
-func (f historyFixture) undoRun() *history.UndoRun {
-	remove := f.remove()
-	return history.NewUndoRun(history.UndoRunDeps{
-		Entries:  f.db.Vaults().History(),
-		Contents: f.objects,
-		Readers:  vaultreader.Readers{},
-		Writers:  f.writers,
-		Mover:    moveThroughNotes{move: f.moveFile()},
-		Trash:    trashThroughNotes{remove: note.NewRemoveFile(&remove)},
-	})
-}
-
-func (f historyFixture) undo(t *testing.T, run string) historydomain.UndoResult {
-	t.Helper()
-	res, err := f.undoRun().Execute(t.Context(), f.vault, run)
-	if err != nil {
-		t.Fatalf("undo of %s: %v", run, err)
-	}
-	return res
-}
-
 func TestUndoOfARunRestoresTheNotesItWrote(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
 	f.write(ctx, t, "Cold.md", coldAfter)
@@ -79,7 +40,7 @@ func TestUndoOfARunRestoresTheNotesItWrote(t *testing.T) {
 }
 
 func TestUndoOfARunRestoresTheContentBeforeTheFirstOfSeveralWrites(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
 	f.clock.Advance(time.Second)
@@ -93,7 +54,7 @@ func TestUndoOfARunRestoresTheContentBeforeTheFirstOfSeveralWrites(t *testing.T)
 }
 
 func TestUndoOfARunKeepsANoteThePersonChangedSinceAndNamesIt(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
 	f.write(ctx, t, "Cold.md", coldAfter)
@@ -114,7 +75,7 @@ func TestUndoOfARunKeepsANoteThePersonChangedSinceAndNamesIt(t *testing.T) {
 }
 
 func TestUndoOfARunKeepsANoteAnotherProgramChangedSince(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Cold.md": coldBefore})
+	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Cold.md", coldAfter)
 	f.writeOutside(t, "Cold.md", coldMine)
 
@@ -129,7 +90,7 @@ func TestUndoOfARunKeepsANoteAnotherProgramChangedSince(t *testing.T) {
 }
 
 func TestUndoOfARunSendsANoteItCreatedToTheTrash(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.create(asAgent(t.Context(), heatRun), t, "Warm.md", warm)
 
 	res := f.undo(t, heatRun)
@@ -146,7 +107,7 @@ func TestUndoOfARunSendsANoteItCreatedToTheTrash(t *testing.T) {
 }
 
 func TestUndoOfARunKeepsANoteItCreatedThatChangedSince(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.create(asAgent(t.Context(), heatRun), t, "Warm.md", warm)
 	f.clock.Advance(time.Minute)
 	f.write(t.Context(), t, "Warm.md", warm+"My own line.\n")
@@ -162,7 +123,7 @@ func TestUndoOfARunKeepsANoteItCreatedThatChangedSince(t *testing.T) {
 }
 
 func TestUndoOfARunMovesANoteItRemovedBack(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore, "Steam.md": steam})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Steam.md": steam})
 	if _, err := f.remove().Execute(asAgent(t.Context(), heatRun), f.vault, "Steam.md"); err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +142,7 @@ func TestUndoOfARunMovesANoteItRemovedBack(t *testing.T) {
 }
 
 func TestUndoOfARunMovesANoteItMovedBack(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": "# Cold\nSee [[Heat]].\n"})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": "# Cold\nSee [[Heat]].\n"})
 	if _, _, err := f.moveFile().Execute(asAgent(t.Context(), heatRun), f.vault, "Heat.md", "Physics/Heat.md"); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +158,7 @@ func TestUndoOfARunMovesANoteItMovedBack(t *testing.T) {
 }
 
 func TestTheWritesOfAnUndoAreRecordedAsThePersons(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.clock.Advance(time.Minute)
 
@@ -217,7 +178,7 @@ func TestTheWritesOfAnUndoAreRecordedAsThePersons(t *testing.T) {
 }
 
 func TestUndoOfARunLeavesTheWritesOfAnotherRun(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.write(asAgent(t.Context(), otherRun), t, "Cold.md", coldAfter)
 
