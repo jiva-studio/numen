@@ -49,17 +49,20 @@ export function useRecoveryWords(
   const notice = shallowRef<WordsNotice>(NO_NOTICE)
   const isBusy = ref(false)
   const check = useWordsCheck(draw)
+  let hides = 0
 
   const report = (text: string): void => {
     notice.value = { text, isProblem: true }
   }
 
-  /** Shows the kept words once the screen lock passed; `next` says what follows them. */
+  /** Shows the kept words once the screen lock passed, unless they were hidden meanwhile; `next` says what follows them. */
   async function open(next: WordsPurpose): Promise<void> {
     notice.value = NO_NOTICE
+    const started = hides
     const unlocked = await apis.words.checkScreenLock()
     if (!unlocked.ok) return report(WORDS.notShown(unlocked.error))
     const kept = await apis.identity.getWords()
+    if (started !== hides) return
     if (!kept.ok) return report(WORDS.notShown(kept.error))
     purpose.value = next
     shown.value = kept.value
@@ -76,6 +79,7 @@ export function useRecoveryWords(
   }
 
   function hide(): void {
+    hides += 1
     step.value = 'hidden'
     shown.value = []
     check.clear()

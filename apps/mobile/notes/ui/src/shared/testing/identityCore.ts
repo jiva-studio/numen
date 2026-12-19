@@ -160,6 +160,10 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         if (kept === undefined) {
           return { error: WIRE_ERROR_CODE.NOT_FOUND, detail: 'no recovery words are kept' }
         }
+        const positions = new Set(answers.map(({ position }) => position))
+        if (answers.length !== 3 || positions.size !== 3 || [...positions].some((one) => one < 1 || one > 12)) {
+          return { error: WIRE_ERROR_CODE.INVALID_WORDS, detail: 'three words at different positions' }
+        }
         const wrong = answers.find(
           ({ position, word }) => kept[position - 1] !== word.trim().toLowerCase(),
         )
