@@ -1,6 +1,7 @@
-// Package cloud is the catalog, the revisions, the blobs, the chain, the restore epoch and the subscription of the account on the sync server,
-// reached through the protocol library. A call without a session signs in before it is sent, so a device that cannot sign in sends
-// nothing, and a call the server refuses for want of a session signs in again once.
+// Package cloud is the catalog, the revisions, the blobs, the restore epoch and the shares of the account on the sync
+// server, and the chain and the subscription of the account on the sign-in server, reached through the protocol libraries.
+// A call without a session signs in before it is sent, so a device that cannot sign in sends nothing, and a call the
+// server refuses for want of a session signs in again once.
 package cloud
 
 import (
@@ -9,16 +10,19 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/epochtrust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Config is where the server is, what reaches it, the session token of each call and how to sign in again.
+// Config is where the sync server and the sign-in server are, what reaches them, the session token of each call and how
+// to sign in again. The chain and the subscription are read at SignInAddress, everything else at Address; both take the
+// token of the one session.
 type Config struct {
 	Address        string
+	SignInAddress  string
 	HTTP           *http.Client
 	Token          func() string
 	Refresh        func(ctx context.Context, failed string) error
@@ -56,7 +60,7 @@ func (cfg Config) getRPC() *http.Client {
 		return nil
 	}
 	rpc := *cfg.HTTP
-	rpc.Transport = syncclient.BusyTransport{Next: cfg.HTTP.Transport}
+	rpc.Transport = accountclient.BusyTransport{Next: cfg.HTTP.Transport}
 	return &rpc
 }
 
@@ -88,7 +92,7 @@ func callSigned[T any](ctx context.Context, s credentials, do func() (T, error))
 		used = s.token()
 	}
 	result, err := do()
-	if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
+	if !errors.Is(err, accountprotocol.ErrUnauthenticated) {
 		return result, classifyError(err)
 	}
 	if refreshErr := s.refresh(ctx, used); refreshErr != nil {

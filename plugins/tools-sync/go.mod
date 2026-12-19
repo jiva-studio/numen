@@ -3,7 +3,9 @@ module github.com/jiva-studio/numen/plugins/tools-sync
 go 1.26.12
 
 require (
+	connectrpc.com/connect v1.21.1
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
+	github.com/jiva-studio/numen/libs/shared/accountprotocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
 	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
@@ -13,7 +15,6 @@ require (
 )
 
 require (
-	connectrpc.com/connect v1.21.1 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240826202546-f6391c0de4c7 // indirect

@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -128,5 +128,5 @@ func (RevisionFormat) VerifySignature(key, signature, message []byte) bool {
 }
 
 func verifySignature(key, signature, message []byte) bool {
-	return len(signature) == 64 && identity.VerifyForPlugin(key, syncprotocol.SignInPluginID, message, [64]byte(signature))
+	return len(signature) == 64 && identity.VerifyForPlugin(key, accountprotocol.SignInPluginID, message, [64]byte(signature))
 }

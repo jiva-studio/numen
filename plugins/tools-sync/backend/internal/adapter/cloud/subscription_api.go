@@ -3,20 +3,20 @@ package cloud
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 )
 
-// SubscriptionAPI is the subscription of the account on the sync server.
+// SubscriptionAPI is the subscription of the account on the sign-in server.
 type SubscriptionAPI struct {
 	session      credentials
-	subscription *syncclient.SubscriptionClient
+	subscription *accountclient.SubscriptionClient
 	snapshot     subscriptionReads
 }
 
-// NewSubscriptionAPI returns the subscription of the server of the config.
+// NewSubscriptionAPI returns the subscription at the sign-in address of the config.
 func NewSubscriptionAPI(cfg Config) *SubscriptionAPI {
-	return &SubscriptionAPI{session: newCredentials(cfg), subscription: syncclient.NewSubscriptionClient(cfg.Address, cfg.getRPC(), cfg.Token), snapshot: nil}
+	return &SubscriptionAPI{session: newCredentials(cfg), subscription: accountclient.NewSubscriptionClient(cfg.SignInAddress, cfg.getRPC(), cfg.Token), snapshot: nil}
 }
 
 // UseSnapshot keeps the subscription in the snapshot between its reads; a call that changes it drops it.
@@ -28,9 +28,9 @@ func (c *SubscriptionAPI) dropSubscription() {
 	}
 }
 
-func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
-	fetch := func() (syncprotocol.Subscription, error) {
-		return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.GetSubscription(ctx) })
+func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (accountprotocol.Subscription, error) {
+	fetch := func() (accountprotocol.Subscription, error) {
+		return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.GetSubscription(ctx) })
 	}
 	if c.snapshot == nil {
 		return fetch()
@@ -44,14 +44,14 @@ func (c *SubscriptionAPI) CreateCheckout(ctx context.Context, plan, requestID st
 }
 
 // ListPlans returns the plans the server sells, ascending by quota.
-func (c *SubscriptionAPI) ListPlans(ctx context.Context) ([]syncprotocol.Plan, error) {
-	return call(ctx, c.session, func() ([]syncprotocol.Plan, error) { return c.subscription.ListPlans(ctx) })
+func (c *SubscriptionAPI) ListPlans(ctx context.Context) ([]accountprotocol.Plan, error) {
+	return call(ctx, c.session, func() ([]accountprotocol.Plan, error) { return c.subscription.ListPlans(ctx) })
 }
 
 // ChangePlan moves the active subscription to the plan and returns the subscription after the change.
-func (c *SubscriptionAPI) ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error) {
+func (c *SubscriptionAPI) ChangePlan(ctx context.Context, plan, requestID string) (accountprotocol.Subscription, error) {
 	defer c.dropSubscription()
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ChangePlan(ctx, plan, requestID) })
+	return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.ChangePlan(ctx, plan, requestID) })
 }
 
 // CreatePortalSession returns the address of the page where the person manages the subscription.
@@ -60,19 +60,19 @@ func (c *SubscriptionAPI) CreatePortalSession(ctx context.Context) (string, erro
 }
 
 // UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
-func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error) {
+func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error) {
 	defer c.dropSubscription()
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx, requestID) })
+	return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx, requestID) })
 }
 
 // ResumeSubscription takes back the cancellation of the subscription and returns the subscription of the account.
-func (c *SubscriptionAPI) ResumeSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error) {
+func (c *SubscriptionAPI) ResumeSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error) {
 	defer c.dropSubscription()
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ResumeSubscription(ctx, requestID) })
+	return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.ResumeSubscription(ctx, requestID) })
 }
 
 // LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
-func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error) {
+func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (accountprotocol.Subscription, error) {
 	defer c.dropSubscription()
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.LinkSubscription(ctx, licenseKey) })
+	return call(ctx, c.session, func() (accountprotocol.Subscription, error) { return c.subscription.LinkSubscription(ctx, licenseKey) })
 }

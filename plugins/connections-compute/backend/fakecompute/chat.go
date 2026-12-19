@@ -18,10 +18,11 @@ const (
 	ChatModel = "fakecompute-chat"
 )
 
-// ChatModelInfo is a chat model the fake offers: its id and its name.
+// ChatModelInfo is a chat model the fake offers: its id, its name and whether an account without a plan may use it.
 type ChatModelInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Free bool   `json:"free"`
 }
 
 // ToolCall is a call of a tool a reply of the fake makes.
@@ -51,11 +52,19 @@ type ChatRequest struct {
 	Body     []byte        `json:"-"`
 }
 
-// SetChatModels sets the chat models the fake offers, in order.
+// SetChatModels sets the chat models the fake offers, in order: the public list it answers a request without a bearer.
 func (s *Server) SetChatModels(models ...ChatModelInfo) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.chatModels = slices.Clone(models)
+}
+
+// SetAccountModels sets the chat models the account of the session may use, in order, which the fake answers a request
+// with the accepted bearer. Until it is called that is the public list.
+func (s *Server) SetAccountModels(models ...ChatModelInfo) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.accountModels = slices.Clone(models)
 }
 
 // SetReplies sets the turns the fake answers the next chat requests with, one for each request in order. Once they
@@ -76,11 +85,17 @@ func (s *Server) ListChatRequests() []ChatRequest {
 func (s *Server) serveModels(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	bearer := r.Header.Get("Authorization")
+	switch {
+	case bearer == "":
+		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.chatModels})
+	case bearer != "Bearer "+s.token:
 		writeError(w, http.StatusUnauthorized, "no live session")
-		return
+	case s.accountModels != nil:
+		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.accountModels})
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.chatModels})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.chatModels})
 }
 
 func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {

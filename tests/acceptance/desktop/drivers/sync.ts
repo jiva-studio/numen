@@ -14,6 +14,7 @@ import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 export const SYNC_PLUGIN = 'md.numen.tools.sync'
 /** The address the plugin signs in to is the one the server names as its own, and the key it trusts for the epochs of that server. */
 const SETTING_SERVER = 'server'
+const SETTING_SIGN_IN_SERVER = 'signInServer'
 const SETTING_ROOT_KEY = 'epochRootKey'
 const SETTING_ON_DEMAND = 'downloadOnDemand'
 /** How often the plugin asks the server for changes, so a scenario waits seconds and not half a minute. */
@@ -153,7 +154,7 @@ export class SyncDriver {
     this.isEagerDownload = true
   }
 
-  /** Tells the plugin of a scenario where the sync server is, which key vouches for its epochs and how often to ask it. */
+  /** Tells the plugin of a scenario where the sync server and the account server are, which key vouches for its epochs and how often to ask it. */
   setPlugin(scenario: Scenario): void {
     scenario.usePlaintextKeyFile()
     this.configurePlugin(scenario)
@@ -163,6 +164,7 @@ export class SyncDriver {
   private configurePlugin(scenario: Scenario): void {
     const stack = this.requireStack()
     scenario.setPluginSetting(SYNC_PLUGIN, SETTING_SERVER, stack.url)
+    scenario.setPluginSetting(SYNC_PLUGIN, SETTING_SIGN_IN_SERVER, stack.accountUrl)
     scenario.setPluginSetting(SYNC_PLUGIN, SETTING_ROOT_KEY, stack.rootKey)
     scenario.setPluginSetting(SYNC_PLUGIN, 'syncIntervalSeconds', SYNC_INTERVAL_SECONDS)
     scenario.setPluginSetting(SYNC_PLUGIN, 'removalDelaySeconds', REMOVAL_DELAY_SECONDS)

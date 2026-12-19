@@ -1,7 +1,7 @@
 Feature: Numen Sync signs in
 
-  Numen Sync signs in to the sync server with the identity of this device.
-  A new identity does not reach the sync server until the person chooses Numen Sync.
+  Numen Sync signs in to the account server with the identity of this device and syncs with the sync server.
+  A new identity does not reach the account server until the person chooses Numen Sync.
 
   As a person who uses Numen on more than one device
   I want Numen Sync to sign in with my identity only after I choose Numen Sync
@@ -17,7 +17,7 @@ Feature: Numen Sync signs in
     Scenario: A new identity does not sign in
       Given the application "editor" starts
       When the person creates an identity
-      Then this device is not signed in to the sync server
+      Then this device is not signed in to the account server
 
     @stand
     Scenario: The page "Identity and licenses" does not sign in
@@ -25,16 +25,16 @@ Feature: Numen Sync signs in
       And the application "editor" starts
       When the person opens the page "Identity and licenses"
       Then the page offers to buy the subscription
-      And this device is not signed in to the sync server
+      And this device is not signed in to the account server
 
     @stand
     Scenario: Numen Sync does not sign in without an identity
       When the application "editor" starts
       Then this device has no identity
-      And this device is not signed in to the sync server
+      And this device is not signed in to the account server
       And Numen Sync does not work
 
-  Rule: A restored identity signs in when the sync server knows it
+  Rule: A restored identity signs in when the account server knows it
 
     @stand
     Scenario: An identity the server knows signs in after the restore
@@ -42,7 +42,7 @@ Feature: Numen Sync signs in
       And the application "editor" starts
       And the person deletes the identity from this device
       When the person restores the identity from its recovery words
-      Then this device is signed in to the sync server
+      Then this device is signed in to the account server
 
     @stand
     Scenario: An identity the server does not know does not sign in after the restore
@@ -50,7 +50,7 @@ Feature: Numen Sync signs in
       And the person creates an identity
       And the person deletes the identity from this device
       When the person restores the identity from its recovery words
-      Then this device is not signed in to the sync server
+      Then this device is not signed in to the account server
 
   Rule: Numen Sync signs in again when the server signs it out
 
@@ -59,5 +59,5 @@ Feature: Numen Sync signs in
       Given the person creates an identity
       And the application "editor" starts
       And the person opens the plans
-      When the sync server signs this device out
-      Then this device is signed in to the sync server
+      When the account server signs this device out
+      Then this device is signed in to the account server

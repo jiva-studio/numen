@@ -5,17 +5,17 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 )
 
 type subscriptionClient interface {
-	GetSubscription(ctx context.Context) (syncprotocol.Subscription, error)
-	ListPlans(ctx context.Context) ([]syncprotocol.Plan, error)
-	ChangePlan(ctx context.Context, plan, requestID string) (syncprotocol.Subscription, error)
-	LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error)
-	UnlinkSubscription(ctx context.Context, requestID string) (syncprotocol.Subscription, error)
+	GetSubscription(ctx context.Context) (accountprotocol.Subscription, error)
+	ListPlans(ctx context.Context) ([]accountprotocol.Plan, error)
+	ChangePlan(ctx context.Context, plan, requestID string) (accountprotocol.Subscription, error)
+	LinkSubscription(ctx context.Context, licenseKey string) (accountprotocol.Subscription, error)
+	UnlinkSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error)
 }
 
 // SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
@@ -52,11 +52,11 @@ func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, erro
 	return plans, nil
 }
 
-func getPeriod(wire syncprotocol.BillingPeriod) (domain.Period, error) {
+func getPeriod(wire accountprotocol.BillingPeriod) (domain.Period, error) {
 	switch wire {
-	case syncv1.BillingPeriod_BILLING_PERIOD_UNSPECIFIED, syncv1.BillingPeriod_BILLING_PERIOD_MONTH:
+	case accountv1.BillingPeriod_BILLING_PERIOD_UNSPECIFIED, accountv1.BillingPeriod_BILLING_PERIOD_MONTH:
 		return domain.PeriodMonth, nil
-	case syncv1.BillingPeriod_BILLING_PERIOD_YEAR:
+	case accountv1.BillingPeriod_BILLING_PERIOD_YEAR:
 		return domain.PeriodYear, nil
 	}
 	return 0, fmt.Errorf("the sync server sent the billing period %v that this version does not know", wire)
@@ -70,7 +70,7 @@ func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan, requestID str
 	return getState(read)
 }
 
-func getState(read syncprotocol.Subscription) (domain.State, error) {
+func getState(read accountprotocol.Subscription) (domain.State, error) {
 	phase, err := getPhase(read.Phase)
 	if err != nil {
 		return domain.State{}, err
@@ -81,55 +81,55 @@ func getState(read syncprotocol.Subscription) (domain.State, error) {
 	}, nil
 }
 
-func getRole(wire syncv1.SubscriptionRole) domain.Role {
+func getRole(wire accountv1.SubscriptionRole) domain.Role {
 	switch wire {
-	case syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER:
+	case accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_OWNER:
 		return domain.RoleOwner
-	case syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER:
+	case accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_MEMBER:
 		return domain.RoleMember
-	case syncv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED:
+	case accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED:
 	}
 	return domain.RoleNone
 }
 
-func getActions(wire []syncv1.SubscriptionAction) []domain.Action {
+func getActions(wire []accountv1.SubscriptionAction) []domain.Action {
 	var actions []domain.Action
 	for _, one := range wire {
 		switch one {
-		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN:
+		case accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_CHANGE_PLAN:
 			actions = append(actions, domain.ActionChangePlan)
-		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL:
+		case accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL:
 			actions = append(actions, domain.ActionOpenBillingPortal)
-		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK:
+		case accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNLINK:
 			actions = append(actions, domain.ActionUnlink)
-		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_RESUME:
+		case accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_RESUME:
 			actions = append(actions, domain.ActionResume)
-		case syncv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED:
+		case accountv1.SubscriptionAction_SUBSCRIPTION_ACTION_UNSPECIFIED:
 		}
 	}
 	return actions
 }
 
-func getPhase(wire syncprotocol.SubscriptionPhase) (domain.Phase, error) {
+func getPhase(wire accountprotocol.SubscriptionPhase) (domain.Phase, error) {
 	switch wire {
-	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE:
+	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE:
 		return domain.PhaseNone, nil
-	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE:
+	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE:
 		return domain.PhaseActive, nil
-	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE:
+	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE:
 		return domain.PhaseGrace, nil
-	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY:
+	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY:
 		return domain.PhaseReadOnly, nil
-	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_DELETED:
+	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_DELETED:
 		return domain.PhaseDeleted, nil
-	case syncv1.SubscriptionPhase_SUBSCRIPTION_PHASE_UNSPECIFIED:
+	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_UNSPECIFIED:
 	}
 	return 0, fmt.Errorf("the sync server sent the subscription phase %v that this version does not know", wire)
 }
 
 func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey string) (domain.State, error) {
 	read, err := b.client.LinkSubscription(ctx, licenseKey)
-	if limited, isLimited := errors.AsType[syncprotocol.RateLimitedError](err); isLimited {
+	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](err); isLimited {
 		return domain.State{}, domain.KeyRateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
 	}
 	if err != nil {

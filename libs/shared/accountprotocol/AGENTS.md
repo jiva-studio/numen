@@ -10,7 +10,7 @@ The Go services of the account server import this module only. The Go services o
 
 ## Which sign-in may make which call
 
-A sign-in names the plugin it is signed under (`identity.SignForPlugin`). A session of a sign-in under `AccountPluginID` (Numen Account) may make every call. A session of any other sign-in, such as Numen Sync or Numen Compute, may call `GetSubscription`, `GetEntitlements` and `GetAccountChain` only; the account server answers its other calls with `PERMISSION_DENIED`, read as `ErrWriteNotAllowed`. `GetAccountChainByRoot` and the link relay need no session.
+A sign-in names the plugin it is signed under (`identity.SignForPlugin`). A session of a sign-in under `AccountPluginID` (Numen Account) may make every call. A session of any other sign-in, such as Numen Sync or Numen Compute, may call `GetSubscription`, `GetEntitlements` and `GetAccountChain` only; the account server answers its other calls with `PERMISSION_DENIED`, read as `ErrWriteNotAllowed`. A client takes that refusal as an error of the call: the session lives on and it does not sign in again. `GetAccountChainByRoot` and the link relay need no session. The delete challenge of the account and the chain read by the recovery key are signed under `AccountPluginID`.
 
 ## A leaf
 
@@ -34,7 +34,7 @@ A Connect error detail is decoded by its full message name, so each detail both 
 
 ## Clients
 
-The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `NewLinkClient` and `NewSubscriptionClient`. The account and subscription clients apply the version interceptor and `NewBearerInterceptor`, which reads the session token again for each request and sends none over plain http to a host that is not loopback. `signintest` is a sign-in service for the tests of a client that signs in.
+The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `NewLinkClient` and `NewSubscriptionClient`. The account and subscription clients apply the version interceptor and `NewBearerInterceptor`, which reads the session token again for each request and sends none over plain http to a host that is not loopback. `SignInClient.GetChallengeWithMessage` runs the checks of `GetChallenge` and builds the message with a layout of another protocol, such as the vault deletion of `syncprotocol`, whose call goes to another server. `signintest` is a sign-in service for the tests of a client that signs in.
 
 `AccountService.ExportAccount` is a server stream of `ExportAccountResponse{data}`, each chunk at most `MaxExportChunk` (256 KiB) and free to end inside a JSON token; the chunks in stream order concatenate to one JSON document. `AccountClient.ExportAccount` joins them and returns the bytes. An error after the first chunk fails the read; no partial document is returned.
 

@@ -2,19 +2,19 @@ package client
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 )
 
 func newClientOptions(address string, token func() string) connect.ClientOption {
-	return connect.WithInterceptors(syncprotocol.NewVersionInterceptor(), syncprotocol.NewBearerInterceptor(getTokenFor(address, token)))
+	return connect.WithInterceptors(accountprotocol.NewVersionInterceptor(), accountprotocol.NewBearerInterceptor(getTokenFor(address, token)))
 }
 
 // CatalogClient calls the catalog service of one server with the bearer of the session.
@@ -75,7 +75,7 @@ func (c *CatalogClient) GetVaultUsage(ctx context.Context) ([]*syncv1.VaultUsage
 }
 
 // DeleteVault removes the vault from the server. signature is the signature of the device of the session over the message of a challenge from
-// SignInClient.GetVaultDeleteChallenge of the same vault. Deleted is false for a vault the server does not store for the
+// GetVaultDeleteChallenge of the same vault. Deleted is false for a vault the server does not store for the
 // account, so a repeat succeeds. A reserve or a commit that races with it is ErrNoVault.
 func (c *CatalogClient) DeleteVault(ctx context.Context, vaultID, challengeID, signature []byte) (*syncv1.DeleteVaultResponse, error) {
 	response, err := c.rpc.DeleteVault(ctx, connect.NewRequest(&syncv1.DeleteVaultRequest{VaultId: vaultID, ChallengeId: challengeID, Signature: signature}))
@@ -148,38 +148,6 @@ func (c *BlobClient) GetBlobUrls(ctx context.Context, vaultID []byte, blobIDs []
 	return response.Msg.GetDownloads(), nil
 }
 
-// AccountClient calls the account service of one server.
-type AccountClient struct {
-	rpc syncv1connect.AccountServiceClient
-}
-
-// NewAccountClient returns the client of the server at address. token returns the session token and is
-// read again for each call; GetAccountChainByRoot needs none.
-func NewAccountClient(address string, httpClient *http.Client, token func() string) *AccountClient {
-	return &AccountClient{rpc: syncv1connect.NewAccountServiceClient(httpClient, address, newClientOptions(address, token))}
-}
-
-// GetAccountChain returns the stored chain of the account of the session.
-func (c *AccountClient) GetAccountChain(ctx context.Context) ([]byte, error) {
-	response, err := c.rpc.GetAccountChain(ctx, connect.NewRequest(&syncv1.GetAccountChainRequest{}))
-	if err != nil {
-		return nil, syncprotocol.ReadCallError(err)
-	}
-	return response.Msg.GetChain(), nil
-}
-
-// GetAccountChainByRoot returns the stored chain of the account with the root key, for a caller that signed
-// syncprotocol.GetChainReadMessage of the challenge with the recovery key. found is false when no account has this root.
-func (c *AccountClient) GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) (chain []byte, found bool, err error) {
-	response, err := c.rpc.GetAccountChainByRoot(ctx, connect.NewRequest(&syncv1.GetAccountChainByRootRequest{
-		ChallengeId: challengeID, RootSignKey: rootSignKey, Signature: signature,
-	}))
-	if err != nil {
-		return nil, false, syncprotocol.ReadCallError(err)
-	}
-	return response.Msg.GetChain(), response.Msg.GetFound(), nil
-}
-
 // ReserveMultipartBlob reserves quota for a body above syncprotocol.MaxBlobSize and starts a multipart upload.
 func (c *BlobClient) ReserveMultipartBlob(ctx context.Context, vaultID []byte, size, partSize uint64) (*syncv1.ReserveMultipartBlobResponse, error) {
 	response, err := c.rpc.ReserveMultipartBlob(ctx, connect.NewRequest(&syncv1.ReserveMultipartBlobRequest{VaultId: vaultID, Size: size, PartSize: partSize}))
@@ -225,34 +193,8 @@ func (c *BlobClient) AbortMultipartBlob(ctx context.Context, vaultID, blobID []b
 }
 
 func getTokenFor(address string, token func() string) func() string {
-	if syncprotocol.CheckServerAddress(address) != nil {
+	if accountprotocol.CheckServerAddress(address) != nil {
 		return func() string { return "" }
 	}
 	return token
-}
-
-// DeleteAccount deletes the account of the session; nothing restores it. signature is the signature of the device of the
-// session over the message of a challenge from SignInClient.GetAccountDeleteChallenge.
-func (c *AccountClient) DeleteAccount(ctx context.Context, challengeID, signature []byte) error {
-	if _, err := c.rpc.DeleteAccount(ctx, connect.NewRequest(&syncv1.DeleteAccountRequest{ChallengeId: challengeID, Signature: signature})); err != nil {
-		return syncprotocol.ReadCallError(err)
-	}
-	return nil
-}
-
-// ExportAccount reads the stream of the JSON document of what the server holds of the account of the session and
-// returns the chunks joined in order.
-func (c *AccountClient) ExportAccount(ctx context.Context) ([]byte, error) {
-	stream, err := c.rpc.ExportAccount(ctx, connect.NewRequest(&syncv1.ExportAccountRequest{}))
-	if err != nil {
-		return nil, syncprotocol.ReadCallError(err)
-	}
-	var document []byte
-	for stream.Receive() {
-		document = append(document, stream.Msg().GetData()...)
-	}
-	if err := stream.Err(); err != nil {
-		return nil, errors.Join(syncprotocol.ReadCallError(err), stream.Close())
-	}
-	return document, stream.Close()
 }

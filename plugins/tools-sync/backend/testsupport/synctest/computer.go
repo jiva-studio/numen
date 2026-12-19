@@ -17,7 +17,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -32,7 +33,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/restoretest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
@@ -166,7 +166,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
-	if _, err := restoretest.Complete(t.Context(), c.Client, server.URL, server.NewHTTP(), clock.Now); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.SignAsRecoveryForAccount, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -181,7 +181,7 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
-	if _, err := restoretest.Complete(t.Context(), c.Client, server.URL, server.NewHTTP(), clock.Now); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.SignAsRecoveryForAccount, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -193,9 +193,9 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 // NewComputer makes a computer over the vault the test made, in memory or on disk, that holds no identity.
 func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vault) *Computer {
 	t.Helper()
-	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
+	fake := accounttest.NewFake(t, accountprotocol.SignInPluginID)
 	fake.SetClock(clock)
-	fake.SetRevokeAnswerers(syncprotocol.SignInPluginID)
+	fake.SetRevokeAnswerers(accountprotocol.SignInPluginID)
 	healthHost := healthtest.NewHost(t)
 	accountEndpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
 	if err != nil {
@@ -207,7 +207,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	client := account.NewClient(accountEndpoint)
 	host := Host{Root: root, Names: vaultnames.New()}
-	network := &link{isOffline: atomic.Bool{}, origin: server.origin, dial: server.dial, server: server, writes: writegate.New()}
+	network := server.newLink()
 	web := &http.Client{Transport: network}
 	receivedRoot := t.TempDir()
 	c := &Computer{
@@ -216,7 +216,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signin.NewCount(),
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
 		Account:        accountadapter.New(client),
-		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
+		Sessions:       serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
 	}
 	c.State = NewState(hoststore.New(c.Host).WithServer(server.URL))
@@ -256,6 +256,34 @@ func (c *Computer) SignIn(ctx context.Context) error {
 	c.token.Store(opened.Token)
 	c.signIns.AddSignIn()
 	return nil
+}
+
+// SignInAsAccount signs the device in at the account server as Numen Account signs it in, and returns the token of that session,
+// which may write the chain and delete the account where a session of Sync may only read.
+func (c *Computer) SignInAsAccount(ctx context.Context) (string, error) {
+	public, err := c.Account.GetPublicIdentity(ctx)
+	if err != nil {
+		return "", err
+	}
+	signIn := accountclient.NewSignInClient(c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
+	challenge, err := signIn.GetChallenge(ctx, public.DeviceSignKey)
+	if err != nil {
+		return "", err
+	}
+	signature, err := c.Fake.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
+	if err != nil {
+		return "", err
+	}
+	opened, err := signIn.SignIn(ctx, accountclient.Proof{ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain})
+	if err != nil {
+		return "", err
+	}
+	return opened.Token, nil
+}
+
+// SignAsRecoveryForAccount signs the message with the recovery key of the pending restore as Numen Account signs it.
+func (c *Computer) SignAsRecoveryForAccount(message []byte) ([]byte, error) {
+	return c.Fake.SignRecoveryForPlugin(accountprotocol.AccountPluginID, message)
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {
@@ -439,7 +467,7 @@ func (c *Computer) RestoreDepsOver(recovery groups.Recovery) restore.VaultDeps {
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *Cloud {
 	return NewCloudFor(cloud.Config{
-		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.GetToken, Roots: c.Roots, Now: c.Clock.Now,
+		Address: address, SignInAddress: c.Server.AccountURL, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.GetToken, Roots: c.Roots, Now: c.Clock.Now,
 		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }

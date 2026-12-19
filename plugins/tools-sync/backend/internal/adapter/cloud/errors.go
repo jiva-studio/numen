@@ -3,6 +3,7 @@ package cloud
 import (
 	"errors"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -31,25 +32,25 @@ func classifyError(err error) error {
 
 func findErrorKind(err error) (error, bool) {
 	for _, item := range []struct{ wire, domain error }{
-		{syncprotocol.ErrUnreachable, session.ErrUnreachable},
-		{syncprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
-		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
-		{syncprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
-		{syncprotocol.ErrRateLimited, session.ErrRateLimited},
-		{syncprotocol.ErrRevokeBoundaryStale, session.ErrRevokeBoundaryStale},
+		{accountprotocol.ErrUnreachable, session.ErrUnreachable},
+		{accountprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
+		{accountprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
+		{accountprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
+		{accountprotocol.ErrRateLimited, session.ErrRateLimited},
+		{accountprotocol.ErrRevokeBoundaryStale, session.ErrRevokeBoundaryStale},
 		{syncprotocol.ErrNoVault, vaultlink.ErrNoVault},
 		{syncprotocol.ErrUploadReservationsFull, transfer.ErrUploadReservationsFull},
-		{syncprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
+		{accountprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
 		{syncprotocol.ErrInvalidRevision, transfer.ErrInvalidRevision},
 		{syncclient.ErrTransferStalled, transfer.ErrTransferStalled},
-		{syncprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
-		{syncprotocol.ErrBillingUnavailable, subscription.ErrBillingUnavailable},
-		{syncprotocol.ErrNoActiveSubscription, subscription.ErrNoActiveSubscription},
-		{syncprotocol.ErrSamePlan, subscription.ErrSamePlan},
-		{syncprotocol.ErrUnknownPlan, subscription.ErrUnknownPlan},
-		{syncprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},
-		{syncprotocol.ErrKeyUsed, subscription.ErrKeyUsed},
-		{syncprotocol.ErrPaymentReversed, subscription.ErrPaymentReversed},
+		{accountprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
+		{accountprotocol.ErrBillingUnavailable, subscription.ErrBillingUnavailable},
+		{accountprotocol.ErrNoActiveSubscription, subscription.ErrNoActiveSubscription},
+		{accountprotocol.ErrSamePlan, subscription.ErrSamePlan},
+		{accountprotocol.ErrUnknownPlan, subscription.ErrUnknownPlan},
+		{accountprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},
+		{accountprotocol.ErrKeyUsed, subscription.ErrKeyUsed},
+		{accountprotocol.ErrPaymentReversed, subscription.ErrPaymentReversed},
 	} {
 		if errors.Is(err, item.wire) {
 			return item.domain, true
@@ -65,16 +66,16 @@ func classifyDetail(err error) error {
 	if quota, ok := errors.AsType[syncprotocol.QuotaExceededError](err); ok {
 		return transfer.QuotaExceededError{Used: quota.Used, Limit: quota.Limit, Cause: err}
 	}
-	if restricted, ok := errors.AsType[syncprotocol.AccountRestrictedError](err); ok {
+	if restricted, ok := errors.AsType[accountprotocol.AccountRestrictedError](err); ok {
 		return transfer.AccountRestrictedError{ReasonCode: restricted.ReasonCode, Cause: err}
 	}
 	if blob, ok := errors.AsType[syncprotocol.BlobNotReadyError](err); ok {
 		return transfer.BlobNotReadyError{Index: blob.Index, Cause: err}
 	}
-	if stale, ok := errors.AsType[syncprotocol.ChainStaleError](err); ok {
+	if stale, ok := errors.AsType[accountprotocol.ChainStaleError](err); ok {
 		return session.ChainStaleError{Head: stale.Head, Cause: err}
 	}
-	if limited, ok := errors.AsType[syncprotocol.RateLimitedError](err); ok {
+	if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); ok {
 		return session.RateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
 	}
 	return err
@@ -82,5 +83,5 @@ func classifyDetail(err error) error {
 
 // CheckAddress validates the address used to send an authenticated request.
 func CheckAddress(address string) error {
-	return classifyError(syncprotocol.CheckServerAddress(address))
+	return classifyError(accountprotocol.CheckServerAddress(address))
 }

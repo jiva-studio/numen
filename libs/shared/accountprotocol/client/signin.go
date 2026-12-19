@@ -72,7 +72,17 @@ func (c *SignInClient) GetAccountDeleteChallenge(ctx context.Context, deviceSign
 	return c.getChallenge(ctx, deviceSignKey, accountprotocol.GetAccountDeleteMessage)
 }
 
-func (c *SignInClient) getChallenge(ctx context.Context, deviceSignKey []byte, getMessage func(*accountv1.GetChallengeResponse, []byte, uint32) []byte) (Challenge, error) {
+// MessageOf builds the bytes a key signs for a challenge of the account server, given the challenge, the key and the protocol
+// version.
+type MessageOf func(challenge *accountv1.GetChallengeResponse, key []byte, version uint32) []byte
+
+// GetChallengeWithMessage runs the checks of GetChallenge and returns the challenge with the message getMessage builds,
+// for a challenge another server consumes, such as the deletion of a vault on the sync server.
+func (c *SignInClient) GetChallengeWithMessage(ctx context.Context, key []byte, getMessage MessageOf) (Challenge, error) {
+	return c.getChallenge(ctx, key, getMessage)
+}
+
+func (c *SignInClient) getChallenge(ctx context.Context, deviceSignKey []byte, getMessage MessageOf) (Challenge, error) {
 	response, err := c.rpc.GetChallenge(ctx, connect.NewRequest(&accountv1.GetChallengeRequest{DeviceSignKey: deviceSignKey}))
 	if err != nil {
 		return Challenge{}, accountprotocol.ReadError(err)

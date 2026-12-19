@@ -54,29 +54,30 @@ type embedAnswer struct {
 
 // Server is a fake Compute server.
 type Server struct {
-	mux         *http.ServeMux
-	mu          sync.Mutex
-	token       string
-	model       string
-	dimensions  int
-	vectorize   func(string, int) []float32
-	used        int
-	limit       int
-	embedded    []EmbedRequest
-	chatModels  []ChatModelInfo
-	replies     []Reply
-	chats       []ChatRequest
-	utterances  []Utterance
-	listened    []ListenRequest
-	transcripts []Transcript
-	streams     []ListenStream
+	mux           *http.ServeMux
+	mu            sync.Mutex
+	token         string
+	model         string
+	dimensions    int
+	vectorize     func(string, int) []float32
+	used          int
+	limit         int
+	embedded      []EmbedRequest
+	chatModels    []ChatModelInfo
+	accountModels []ChatModelInfo
+	replies       []Reply
+	chats         []ChatRequest
+	utterances    []Utterance
+	listened      []ListenRequest
+	transcripts   []Transcript
+	streams       []ListenStream
 }
 
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
 // caller.
 func New(token string) *Server {
 	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, embedded: nil,
-		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat"}}, replies: nil, chats: nil,
+		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, replies: nil, chats: nil,
 		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil,
 	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)

@@ -2,12 +2,7 @@
   "note": "Functions of the public protocol library that only programs outside this repository use (servers that implement the protocol); the check skips them and fails when one is no longer declared here or when a root here reaches it. The repository of such a program checks that it calls every one.",
   "symbols": [
     {"package": "github.com/jiva-studio/numen/libs/shared/identity", "name": "VerifyForRecovery"},
-    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "NewVersionHandlerInterceptor"},
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "CheckReserveMultipart"},
-    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).WrapUnary"},
-    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).WrapStreamingClient"},
-    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).WrapStreamingHandler"},
-    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).check"},
     {"package": "github.com/jiva-studio/numen/libs/shared/accountprotocol", "name": "NewVersionHandlerInterceptor"},
     {"package": "github.com/jiva-studio/numen/libs/shared/accountprotocol", "name": "(versionHandlerInterceptor).WrapUnary"},
     {"package": "github.com/jiva-studio/numen/libs/shared/accountprotocol", "name": "(versionHandlerInterceptor).WrapStreamingHandler"},
