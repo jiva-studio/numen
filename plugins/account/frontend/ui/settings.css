@@ -1,0 +1,306 @@
+.sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--numen-inset) / 2);
+}
+
+.sync-field__label {
+  font-weight: var(--numen-weight-medium);
+}
+
+.sync-field__line {
+  display: flex;
+  align-items: center;
+  gap: var(--numen-inset);
+}
+
+.sync-field__input.sync-field__input--key {
+  flex: 1;
+  block-size: var(--numen-action-size);
+  padding: 0 0.625rem;
+  background-color: var(--numen-field-bg);
+  border-radius: var(--numen-radius);
+  font-size: var(--numen-text-2);
+  line-height: var(--numen-line-height);
+}
+
+.sync-field__button--key {
+  box-sizing: border-box;
+  block-size: var(--numen-action-size);
+}
+
+.sync-field__input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--settings-near) var(--numen-inset);
+  border: var(--numen-stroke) solid var(--numen-field-border);
+  border-radius: var(--numen-radius-tight);
+  background: var(--numen-surface);
+  color: var(--numen-ink);
+  font: inherit;
+}
+
+.sync-field__input--code {
+  font-family: var(--numen-font-mono);
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+
+.sync-field__input[aria-invalid='true'] {
+  border-color: var(--numen-alarm);
+}
+
+.sync-field__input:focus-visible {
+  outline: var(--numen-stroke) solid var(--numen-accent);
+}
+
+.sync-dialog__leading {
+  margin-inline-end: auto;
+}
+
+.sync-dialog__text {
+  display: flex;
+  align-items: center;
+  gap: var(--settings-near);
+  margin: 0;
+}
+
+.sync-dialog__text + .sync-dialog__text {
+  margin-block-start: var(--numen-inset);
+}
+
+.sync-dialog__text--hushed {
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-1);
+}
+
+.sync-dialog__text--alarm {
+  color: var(--numen-alarm);
+}
+
+.sync-dialog__spinner {
+  --spinner-size: calc(1.75 * var(--numen-inset));
+  --spinner-thickness: var(--numen-stroke);
+}
+
+.subscription {
+  --row-pad: var(--numen-inset-wide);
+  color: var(--numen-ink);
+  font-size: var(--numen-font-size);
+}
+
+.subscription__badge {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  box-sizing: border-box;
+  padding: calc(0.25 * var(--numen-inset)) var(--numen-inset);
+  border-radius: var(--numen-radius-tight);
+  background-color: color-mix(in oklab, var(--numen-accent), transparent 82%);
+  color: var(--numen-ink);
+  font-size: var(--numen-text-1);
+  font-weight: var(--numen-weight-medium);
+  white-space: nowrap;
+}
+
+.subscription__badge--warning {
+  background-color: var(--numen-alarm-bg);
+  color: var(--numen-alarm);
+}
+
+.subscription__text,
+.subscription__full,
+.subscription__problem {
+  margin: 0;
+}
+
+.subscription__text {
+  padding-block: calc(var(--numen-inset) / 2);
+  color: var(--numen-hushed);
+}
+
+.subscription__note {
+  margin-block: var(--row-pad) 0;
+  padding: var(--numen-inset) var(--numen-inset-wide);
+  border-radius: var(--numen-radius-panel);
+  background-color: var(--numen-alarm-bg);
+  color: var(--numen-alarm);
+}
+
+.subscription__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numen-inset-wide);
+  padding-block: var(--row-pad);
+}
+
+.subscription__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--numen-accent);
+  font: inherit;
+  font-weight: var(--numen-weight-medium);
+  cursor: pointer;
+}
+
+.subscription__link:hover,
+.subscription__link:focus-visible {
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.subscription__full {
+  margin-inline: calc(-1 * var(--settings-card-pad));
+  padding: var(--row-pad) var(--settings-card-pad);
+  background-color: var(--numen-alarm-bg);
+  color: var(--numen-alarm);
+}
+
+.subscription .island-card__body {
+  position: relative;
+  padding-block: 0;
+}
+
+.subscription__waiting {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--numen-inset);
+  padding: var(--row-pad) var(--settings-card-pad);
+  background-color: color-mix(in oklab, var(--numen-raised), transparent 15%);
+  backdrop-filter: blur(calc(0.25 * var(--numen-inset)));
+  text-align: center;
+}
+
+.subscription__waiting-text {
+  display: flex;
+  align-items: center;
+  gap: var(--numen-box-air);
+  margin: 0;
+  color: var(--numen-ink);
+}
+
+.subscription__spinner {
+  --spinner-size: var(--numen-inset-wide);
+  --spinner-thickness: var(--numen-stroke);
+}
+
+.subscription__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--numen-inset) calc(2 * var(--numen-inset));
+  box-sizing: border-box;
+  min-block-size: var(--settings-row-min);
+  padding-block: var(--row-pad);
+}
+
+.subscription__label {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.subscription__name {
+  font-weight: var(--numen-weight-semibold);
+}
+
+.subscription__detail {
+  color: var(--numen-hushed);
+}
+
+.subscription__value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--row-pad);
+  min-inline-size: 0;
+}
+
+.subscription__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--settings-near) calc(2 * var(--numen-inset));
+  margin: 0;
+}
+
+.subscription__facts dt {
+  color: var(--numen-hushed);
+}
+
+.subscription__facts dd {
+  margin: 0;
+}
+
+.subscription__meter {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  justify-content: center;
+  inline-size: min(calc(30 * var(--numen-inset)), 100%);
+}
+
+.subscription__meter-bar {
+  overflow: hidden;
+  block-size: var(--settings-near);
+  border-radius: var(--numen-radius-pill);
+  background-color: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 12%);
+}
+
+.subscription__meter-fill {
+  block-size: 100%;
+  border-radius: var(--numen-radius-pill);
+  background-color: var(--numen-accent);
+}
+
+.subscription__meter--full .subscription__meter-fill {
+  background-color: var(--numen-alarm);
+}
+
+.subscription__usage {
+  display: block;
+  margin-block-start: var(--settings-near);
+  color: var(--numen-hushed);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.subscription__problem {
+  padding-block-end: var(--row-pad);
+  color: var(--numen-alarm);
+}
+
+@container settings (max-width: 34rem) {
+  .subscription__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .subscription__value {
+    justify-content: space-between;
+  }
+
+  .subscription__usage {
+    text-align: start;
+  }
+}
+
+.subscription__delete {
+  display: grid;
+  gap: var(--numen-inset);
+}
+
+.subscription__delete p {
+  margin: 0;
+}
+
+.subscription__danger {
+  color: var(--numen-alarm);
+}

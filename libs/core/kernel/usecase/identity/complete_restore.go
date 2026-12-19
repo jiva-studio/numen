@@ -10,7 +10,7 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-// CompleteRestore finishes the pending restore with the chain a sync plugin read from its server.
+// CompleteRestore finishes the pending restore with the chain an identity:link plugin read from the account server.
 type CompleteRestore struct {
 	completion restoreCompletion
 	pending    restoreReader

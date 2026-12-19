@@ -24,6 +24,7 @@ use (
 	./libs/plugin/sdk-go/host
 	./libs/plugin/sdk-go/wasm
 	./libs/shared/protocol
+	./plugins/account
 	./plugins/agents-acp
 	./plugins/agents-antigravity
 	./plugins/agents-claude

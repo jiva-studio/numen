@@ -1,10 +1,10 @@
-// Package subscriptionwire answers the methods of the settings view about the subscription of the account.
+// Package subscriptionwire answers the method of the views of Numen Sync about the subscription of the account, which gates the
+// changes Sync sends. Numen Account sells and manages the subscription.
 package subscriptionwire
 
 import (
 	"context"
 	"errors"
-	"math"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -14,46 +14,15 @@ import (
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 )
 
-// Subscription answers the methods of the settings view about the subscription of the account.
+// Subscription answers the method of the views about the subscription of the account.
 type Subscription struct {
 	identity ports.Identity
 	read     *usecase.ReadSubscription
-	list     *usecase.ListPlans
-	change   *usecase.ChangePlan
-	link     *usecase.LinkSubscription
-	unlink   *usecase.UnlinkSubscription
 }
 
-// UseCases are the use cases the methods of the subscription run.
-type UseCases struct {
-	Read   *usecase.ReadSubscription
-	List   *usecase.ListPlans
-	Change *usecase.ChangePlan
-	Link   *usecase.LinkSubscription
-	Unlink *usecase.UnlinkSubscription
-}
-
-// New returns the methods over the identity of the device and the use cases they run.
-func New(identity ports.Identity, uses UseCases) *Subscription {
-	return &Subscription{
-		identity: identity, read: uses.Read, list: uses.List, change: uses.Change, link: uses.Link, unlink: uses.Unlink,
-	}
-}
-
-// Payments answers the methods of the settings view that open a page of the server where the person pays or manages
-// the subscription, and the resumption of a canceled subscription.
-type Payments struct {
-	identity ports.Identity
-	checkout *usecase.CreateCheckout
-	portal   *usecase.CreatePortalSession
-	resume   *usecase.ResumeSubscription
-}
-
-// NewPayments returns the methods over the identity and the use cases they run.
-func NewPayments(
-	identity ports.Identity, checkout *usecase.CreateCheckout, portal *usecase.CreatePortalSession, resume *usecase.ResumeSubscription,
-) *Payments {
-	return &Payments{identity: identity, checkout: checkout, portal: portal, resume: resume}
+// New returns the method over the identity of the device and the use case it runs.
+func New(identity ports.Identity, read *usecase.ReadSubscription) *Subscription {
+	return &Subscription{identity: identity, read: read}
 }
 
 // GetSubscription returns the subscription of the account. A device with no identity, or on which the person did not
@@ -122,57 +91,6 @@ func getActions(actions []subscription.Action) []api.Action {
 	return wire
 }
 
-// ListPlans returns the plans the server sells, ascending by quota and then by period. A device with no identity gets ErrNoIdentity
-// and the server is not asked.
-func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (api.ListPlansResponse, error) {
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return api.ListPlansResponse{Plans: nil}, err
-	}
-	plans, err := s.list.Execute(ctx)
-	if err != nil {
-		return api.ListPlansResponse{Plans: nil}, err
-	}
-	response := api.ListPlansResponse{Plans: make([]api.Plan, 0, len(plans))}
-	for _, plan := range plans {
-		response.Plans = append(response.Plans, api.Plan{
-			ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency,
-			Period: getPeriod(plan.Period), IsChargedNow: plan.IsChargedNow,
-		})
-	}
-	return response, nil
-}
-
-func getPeriod(period subscription.Period) api.Period {
-	if period == subscription.PeriodYear {
-		return api.PeriodYear
-	}
-	return api.PeriodMonth
-}
-
-// CreateCheckout returns the address of a payment page for the plan. A device with no identity gets ErrNoIdentity
-// and the server is not asked.
-func (s *Payments) CreateCheckout(ctx context.Context, request api.CreateCheckoutRequest) (api.CreateCheckoutResponse, error) {
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return api.CreateCheckoutResponse{CheckoutURL: ""}, err
-	}
-	address, err := s.checkout.Execute(ctx, request.Plan, request.RequestID)
-	return api.CreateCheckoutResponse{CheckoutURL: address}, err
-}
-
-// ChangePlan moves the active subscription to the plan and returns the subscription after the change. A device
-// with no identity gets ErrNoIdentity and the server is not asked.
-func (s *Subscription) ChangePlan(ctx context.Context, request api.ChangePlanRequest) (api.ChangePlanResponse, error) {
-	none := api.ChangePlanResponse{Subscription: getNoSubscriptionResponse()}
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return none, err
-	}
-	state, err := s.change.Execute(ctx, request.Plan, request.RequestID)
-	if err != nil {
-		return none, err
-	}
-	return api.ChangePlanResponse{Subscription: getSubscriptionResponse(state)}, nil
-}
-
 func getPhase(phase subscription.Phase) api.Phase {
 	switch phase {
 	case subscription.PhaseActive:
@@ -193,83 +111,4 @@ func formatTime(at time.Time) string {
 		return ""
 	}
 	return at.UTC().Format(time.RFC3339)
-}
-
-// CreatePortalSession returns the address of the page where the person manages the subscription. A device with no
-// identity gets ErrNoIdentity and the server is not asked.
-func (s *Payments) CreatePortalSession(ctx context.Context, _ api.CreatePortalSessionRequest) (api.CreatePortalSessionResponse, error) {
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return api.CreatePortalSessionResponse{PortalURL: ""}, err
-	}
-	address, err := s.portal.Execute(ctx)
-	return api.CreatePortalSessionResponse{PortalURL: address}, err
-}
-
-// LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
-// A refusal of the server for the key is an answer with its reason, not an error. A device with no identity gets
-// ErrNoIdentity and the server is not asked.
-func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSubscriptionRequest) (api.LinkSubscriptionResponse, error) {
-	none := createLinkResponse(getNoSubscriptionResponse(), "", 0)
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return none, err
-	}
-	state, err := s.link.Execute(ctx, request.LicenseKey)
-	if err != nil {
-		return getLinkRefusal(err)
-	}
-	return createLinkResponse(getSubscriptionResponse(state), "", 0), nil
-}
-
-// UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
-// A device with no identity gets ErrNoIdentity and the server is not asked.
-func (s *Subscription) UnlinkSubscription(ctx context.Context, request api.UnlinkSubscriptionRequest) (api.UnlinkSubscriptionResponse, error) {
-	none := api.UnlinkSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return none, err
-	}
-	state, err := s.unlink.Execute(ctx, request.RequestID)
-	if err != nil {
-		return none, err
-	}
-	return api.UnlinkSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
-}
-
-// ResumeSubscription takes back the cancellation of the subscription and returns the subscription of the account.
-// A device with no identity gets ErrNoIdentity and the server is not asked.
-func (s *Payments) ResumeSubscription(ctx context.Context, request api.ResumeSubscriptionRequest) (api.ResumeSubscriptionResponse, error) {
-	none := api.ResumeSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		return none, err
-	}
-	state, err := s.resume.Execute(ctx, request.RequestID)
-	if err != nil {
-		return none, err
-	}
-	return api.ResumeSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
-}
-
-func createLinkResponse(state api.GetSubscriptionResponse, refusal api.LinkRefusal, retryAfterSeconds int) api.LinkSubscriptionResponse {
-	return api.LinkSubscriptionResponse{Subscription: state, Refusal: refusal, RetryAfterSeconds: retryAfterSeconds}
-}
-
-func getLinkRefusal(err error) (api.LinkSubscriptionResponse, error) {
-	refused := func(reason api.LinkRefusal) (api.LinkSubscriptionResponse, error) {
-		return createLinkResponse(getNoSubscriptionResponse(), reason, 0), nil
-	}
-	if limited, isLimited := errors.AsType[subscription.KeyRateLimitedError](err); isLimited {
-		return createLinkResponse(getNoSubscriptionResponse(), api.LinkRefusalTooManyAttempts, int(math.Ceil(limited.RetryAfter.Seconds()))), nil
-	}
-	switch {
-	case errors.Is(err, subscription.ErrNoSuchKey):
-		return refused(api.LinkRefusalNoSuchKey)
-	case errors.Is(err, subscription.ErrKeyUsed):
-		return refused(api.LinkRefusalKeyUsed)
-	case errors.Is(err, subscription.ErrAlreadySubscribed):
-		return refused(api.LinkRefusalAlreadySubscribed)
-	case errors.Is(err, subscription.ErrPaymentReversed):
-		return refused(api.LinkRefusalPaymentReversed)
-	case errors.Is(err, subscription.ErrBillingUnavailable):
-		return refused(api.LinkRefusalBillingUnavailable)
-	}
-	return createLinkResponse(getNoSubscriptionResponse(), "", 0), err
 }
