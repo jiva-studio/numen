@@ -49,6 +49,7 @@ const createState = (patch: Partial<AccountStateResponse> = {}): AccountStateRes
 const createAccountClient = (state: AccountStateResponse) => {
   const current = { ...state }
   return {
+    current,
     getAccountState: vi.fn<AccountClient['getAccountState']>(() => Promise.resolve({ ...current })),
     deleteCloudData: vi.fn<AccountClient['deleteCloudData']>(() => {
       current.isDeleted = true
@@ -70,9 +71,10 @@ afterEach(() => {
 
 const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
   const accountClient = createAccountClient(state)
+  const answer = { current: subscription }
   const client = {
     getSubscription: vi.fn<SubscriptionClient['getSubscription']>(() =>
-      Promise.resolve(subscription),
+      Promise.resolve(answer.current),
     ),
     listPlans: vi.fn<SubscriptionClient['listPlans']>(() => Promise.resolve(PLANS)),
     changePlan: vi.fn<SubscriptionClient['changePlan']>(() => Promise.resolve(subscription)),
@@ -113,7 +115,7 @@ const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
   })
   mounted.push(wrapper)
   await flushPromises()
-  return { wrapper, client, accountClient, saveFile }
+  return { wrapper, client, accountClient, saveFile, accountData, answer }
 }
 
 const findButton = (text: string) =>
@@ -312,5 +314,25 @@ describe('SubscriptionCard account actions', () => {
     await pressMenu('Export identity data')
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Could not reach the server')
+  })
+
+  it('drops the plan of a deleted identity once the account data reads no identity', async () => {
+    const { wrapper, accountClient, accountData, answer } = await render(createState())
+    expect(wrapper.text()).toContain('1 GB of 100 GB')
+
+    accountClient.current.hasIdentity = false
+    answer.current = {
+      ...ACTIVE,
+      hasIdentity: false,
+      phase: '',
+      plan: '',
+      role: undefined,
+      actions: [],
+    }
+    await accountData.actions.load()
+    await flushPromises()
+
+    expect(wrapper.findAll('h3').map((one) => one.text())).toContain('No identity on this device')
+    expect(wrapper.text()).not.toContain('1 GB of 100 GB')
   })
 })

@@ -106,3 +106,28 @@ func TestAnswer_SendsNoBoundariesWhenTheEndorsementFails(t *testing.T) {
 		t.Errorf("Execute = %v with %d answers, want the failure and no answer", err, len(pending.put))
 	}
 }
+
+type changingChoice struct{ isChosen bool }
+
+func (c *changingChoice) Execute(context.Context) (bool, error) { return c.isChosen, nil }
+
+func TestAnswer_DeclinesOnceAndSendsTheBoundariesOnceSyncIsChosen(t *testing.T) {
+	t.Parallel()
+	pending, chosen := &core{pending: getDueRevoke()}, &changingChoice{isChosen: false}
+	answer := revokeanswer.NewAnswer(revokeanswer.Deps{Core: pending, Choice: chosen, Endorse: &endorser{}, Boundaries: &boundaries{}})
+
+	for range 3 {
+		if _, err := answer.Execute(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chosen.isChosen = true
+	isAnswered, err := answer.Execute(t.Context())
+
+	if len(pending.declined) != 1 {
+		t.Errorf("declined %d times, want once while the choice stays", len(pending.declined))
+	}
+	if err != nil || !isAnswered || len(pending.put) != 1 {
+		t.Errorf("Execute = %v, %v with %d boundary answers, want the boundaries once Sync is chosen", isAnswered, err, len(pending.put))
+	}
+}

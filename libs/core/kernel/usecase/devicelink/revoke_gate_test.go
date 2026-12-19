@@ -103,6 +103,24 @@ func TestRevokeBoundaries_ADeclineReadiesTheRevokeWithoutBoundaries(t *testing.T
 	}
 }
 
+func TestRevokeBoundaries_AsksAPluginThatDeclinedForBoundariesAgain(t *testing.T) {
+	t.Parallel()
+	l, phone := startRevoke(t, syncID)
+	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, phone, nil, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if !readPublish(t, l.host, syncID).IsAnswerDue {
+		t.Fatal("a plugin that declined is asked no more, want it asked until it sends boundaries")
+	}
+	if _, err := l.host.putBoundaries().Execute(t.Context(), syncID, phone, []identitylib.LogPosition{getCatalogBoundary()}, false); err != nil {
+		t.Fatal(err)
+	}
+	if pending := readPublish(t, l.host, syncID); pending.IsAnswerDue || !pending.IsBounded {
+		t.Errorf("after the boundaries GetChainPublish() = %+v, want a bounded revoke with no answer due", pending)
+	}
+}
+
 func TestRevokeBoundaries_SignsTheBoundariesOfEveryAnswerIntoTheOneRevoke(t *testing.T) {
 	t.Parallel()
 	l, phone := startRevoke(t, syncID, shareKeeperID)
