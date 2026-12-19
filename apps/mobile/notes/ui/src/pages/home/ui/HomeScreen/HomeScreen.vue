@@ -9,6 +9,7 @@ import { ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
+import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
 import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
@@ -111,10 +112,6 @@ function onFindItem(path: string): void {
   items.focus(path)
 }
 
-function onOpenAnswer(): void {
-  agentTalk.openChat(talk.card.value?.chatId ?? '')
-}
-
 function onBack(): void {
   items.note.stop()
   pages.back()
@@ -198,7 +195,7 @@ function onBack(): void {
     @open-item="onFindItem"
     @create-note="newNote.start"
     @choose-role="newNote.choose"
-    @open-answer="onOpenAnswer"
+    @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
@@ -229,6 +226,13 @@ function onBack(): void {
     @choose="agentTalk.models.choose"
   />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
+  <BackupReminder
+    :identity="identity"
+    :storage="device.storage"
+    :is-allowed="!pages.page.value && !notice.text.value && !device.dictation?.isFinishing"
+    :dictation-error="device.dictation?.error"
+    @back-up="pages.open({ kind: 'sync' })"
+  />
 </template>
 
 <style scoped>
