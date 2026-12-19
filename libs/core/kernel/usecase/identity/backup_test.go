@@ -492,3 +492,61 @@ func TestAccountGetOrCreateIdentity_ReturnsThePublicIdentityItCreates(t *testing
 		t.Errorf("created %s, read %s", created.AccountFingerprint, public.AccountFingerprint)
 	}
 }
+
+func TestStartRestoreOverUnsaved_ReplacesAnIdentityThatIsNotBackedUp(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	if _, err := k.getOrCreate.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); !errors.Is(err, identitydomain.ErrIdentityExists) {
+		t.Fatalf("a plain restore over the identity: error = %v, want ErrIdentityExists", err)
+	}
+
+	if err := identity.NewStartRestoreOverUnsaved(k.deps).Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
+		t.Errorf("error = %v, want ErrNoIdentity while the restore waits", err)
+	}
+	if _, ok := k.keys.getPendingRestore(); !ok {
+		t.Error("no restore is pending")
+	}
+}
+
+func TestStartRestoreOverUnsaved_KeepsTheIdentityForWordsThatAreNotValid(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	created, err := k.getOrCreate.Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := slices.Repeat([]string{"zoo"}, 12)
+
+	if err := identity.NewStartRestoreOverUnsaved(k.deps).Execute(t.Context(), wrong, "", true); !errors.Is(err, identitydomain.ErrInvalidWords) {
+		t.Errorf("error = %v, want ErrInvalidWords", err)
+	}
+	if found, err := k.get.Execute(t.Context()); err != nil || found.AccountFingerprint != created.AccountFingerprint {
+		t.Errorf("the identity is gone after words that are not valid: %v", err)
+	}
+}
+
+func TestStartRestoreOverUnsaved_KeepsABackedUpIdentity(t *testing.T) {
+	t.Parallel()
+	k := newBackupKit()
+	created, err := k.getOrCreate.Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := k.confirm.Execute(t.Context(), getAnswers(k.readKeptWords(t), 2, 4, 6)); err != nil {
+		t.Fatal(err)
+	}
+
+	err = identity.NewStartRestoreOverUnsaved(k.deps).Execute(t.Context(), getLegalWords(), "", true)
+	if !errors.Is(err, identitydomain.ErrIdentityExists) {
+		t.Errorf("error = %v, want ErrIdentityExists", err)
+	}
+	if found, err := k.get.Execute(t.Context()); err != nil || found.AccountFingerprint != created.AccountFingerprint {
+		t.Errorf("the backed up identity is gone: %v", err)
+	}
+}

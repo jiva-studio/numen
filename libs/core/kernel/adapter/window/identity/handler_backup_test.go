@@ -150,3 +150,24 @@ func TestSaveRecoveryKit_AnswersNoIdentityWithoutAProofOnADeviceWithout(t *testi
 		t.Errorf("answer = %v, want NO_IDENTITY", answer.Msg)
 	}
 }
+
+func TestStartRestore_ReplacesAnIdentityThatIsNotBackedUpWhenAsked(t *testing.T) {
+	t.Parallel()
+	h := newHandler(newKeys())
+	getOrCreate(t, h)
+
+	plain, err := h.StartRestore(t.Context(), connect.NewRequest(&v1.StartRestoreRequest{Words: getLegalWords(), ConfirmUnmarked: true}))
+	if err != nil || plain.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
+		t.Fatalf("a restore over the identity without the replace = %v, %v; want ALREADY_EXISTS", plain, err)
+	}
+	replacing, err := h.StartRestore(t.Context(), connect.NewRequest(&v1.StartRestoreRequest{
+		Words: getLegalWords(), ConfirmUnmarked: true, ReplaceUnsavedIdentity: true,
+	}))
+	if err != nil || replacing.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("the replacing restore = %v, %v", replacing, err)
+	}
+	read, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
+	if err != nil || read.Msg.GetIdentity() != nil {
+		t.Errorf("the identity read while the restore waits = %v, %v; want none", read, err)
+	}
+}

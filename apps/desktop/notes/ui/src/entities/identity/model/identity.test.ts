@@ -33,6 +33,7 @@ const createSampleIdentity = (overrides: Partial<IdentityInfo> = {}): IdentityIn
   deviceAddedAt: '2026-11-22T12:00:00Z',
   isRevoked: false,
   keyEpoch: 0,
+  isBackedUp: true,
   ...overrides,
 })
 

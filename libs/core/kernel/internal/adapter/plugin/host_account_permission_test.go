@@ -26,6 +26,10 @@ func (signingAccount) GetPublicIdentity(context.Context) (identitydomain.Public,
 	return identitydomain.Public{DeviceSignKey: make([]byte, 32)}, nil
 }
 
+func (signingAccount) GetOrCreateIdentity(context.Context) (identitydomain.Public, error) {
+	return identitydomain.Public{DeviceSignKey: make([]byte, 32)}, nil
+}
+
 func (signingAccount) SealData(_ context.Context, _ string, _, plain []byte) ([]byte, error) {
 	return plain, nil
 }

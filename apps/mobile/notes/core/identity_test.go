@@ -255,6 +255,9 @@ func TestTheIdentityCallsOfThePageAnswerOnlyWithTheToken(t *testing.T) {
 		numenv1connect.IdentityServiceGenerateRecoveryWordsProcedure,
 		numenv1connect.IdentityServiceCreateIdentityProcedure,
 		numenv1connect.IdentityServiceStartRestoreProcedure,
+		numenv1connect.IdentityServiceGetOrCreateIdentityProcedure,
+		numenv1connect.IdentityServiceGetRecoveryWordsProcedure,
+		numenv1connect.IdentityServiceConfirmRecoveryWordsProcedure,
 	}
 
 	for _, path := range phoneIdentityCalls {
