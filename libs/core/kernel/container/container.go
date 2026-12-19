@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/sourcehealth"
+	windowhistory "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/history"
 	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
 
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
@@ -68,7 +69,10 @@ type Config struct {
 	SafeMode           bool
 	Absent             bool
 	Scales             Scales
-	machine            Machine
+	// HistorySize is the bytes the contents of the history of the vaults take at most; zero is the size for a
+	// computer.
+	HistorySize int64
+	machine     Machine
 }
 
 // Resources holds the services shared by the parts of one installation.
@@ -208,7 +212,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	// texts are the text versions the open made over its index, or nil where it makes none.
 	exec = getPluginExecution(exec)
 	settings := createSettingsWiring(c, exec, prefs, res)
-	base := vaultwiring.OpenAccess(getVaultLocations(c.Paths), GetClock(res), res.vault.locks, res.vault.watches, texts)
+	base := vaultwiring.OpenAccess(getVaultLocations(c.Paths), GetClock(res), res.vault.locks, res.vault.watches, texts, settings.HandleError)
 	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles, exec.Runtime.Resolver.CanServe), res.absentFiles
 	plan := vaultwiring.IndexPlan{
 		ChunkPolicy:        vaultwiring.ChunkPolicy{Chunks: res.chunks, Profiles: exec.Runtime.Resolver},
@@ -219,6 +223,22 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
 	return settings, plan, base
+}
+
+// recordHistory makes the writers of plan and v record every write into the history kept in db.
+func recordHistory(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index) (vaultwiring.IndexPlan, vaultwiring.Parts) {
+	v = vaultwiring.RecordHistory(v, db)
+	plan.Writers = v.Writers
+	return plan, v
+}
+
+// newHistoryTrims returns the trims of the contents of the history kept in db while a window is open.
+func newHistoryTrims(c Config, res *Resources, v vaultwiring.Parts, db *vaultwiring.Index) *windowhistory.Trims {
+	limit := c.HistorySize
+	if limit == 0 {
+		limit = vaultwiring.DesktopHistorySize
+	}
+	return windowhistory.NewTrims(vaultwiring.NewKeepHistoryTrimmed(v, db, limit), getErrorHandler(c.IndexPath, res))
 }
 
 func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {

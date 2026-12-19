@@ -1,0 +1,119 @@
+// Package historylog stores the history of the vaults in the index: one row for each write through the core, and
+// the recorder the vault writer hands each write to.
+package historylog
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/history"
+)
+
+// Repository is the history over the two pools of the index database.
+type Repository struct {
+	read  *sql.DB
+	write *sql.DB
+}
+
+// NewRepository is the history over the index database's two pools.
+func NewRepository(read, write *sql.DB) *Repository {
+	return &Repository{read: read, write: write}
+}
+
+// ListFileEntries returns the entries of the file at path, oldest first.
+func (r *Repository) ListFileEntries(ctx context.Context, vaultID domain.VaultID, path string) ([]history.Entry, error) {
+	entries, err := r.list(ctx, listOfFileSQL, string(vaultID), path)
+	if err != nil {
+		return nil, fmt.Errorf("list the history of %s in %s: %w", path, vaultID, err)
+	}
+	return entries, nil
+}
+
+// ListRunEntries returns the entries of the agent run, oldest first.
+func (r *Repository) ListRunEntries(ctx context.Context, vaultID domain.VaultID, run string) ([]history.Entry, error) {
+	entries, err := r.list(ctx, listOfRunSQL, string(vaultID), run)
+	if err != nil {
+		return nil, fmt.Errorf("list the history of run %s in %s: %w", run, vaultID, err)
+	}
+	return entries, nil
+}
+
+// ListReferencedHashes returns every content hash an entry references, the one whose last reference is oldest first.
+func (r *Repository) ListReferencedHashes(ctx context.Context) (hashes []string, err error) {
+	rows, err := r.read.QueryContext(ctx, listHashesSQL)
+	if err != nil {
+		return nil, fmt.Errorf("list the contents the history references: %w", err)
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	for rows.Next() {
+		var hash string
+		if err := rows.Scan(&hash); err != nil {
+			return nil, fmt.Errorf("list the contents the history references: %w", err)
+		}
+		hashes = append(hashes, hash)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list the contents the history references: %w", err)
+	}
+	return hashes, nil
+}
+
+func (r *Repository) list(ctx context.Context, query string, args ...any) (entries []history.Entry, err error) {
+	rows, err := r.read.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	for rows.Next() {
+		_, entry, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	return entries, rows.Err()
+}
+
+// addEntry inserts the entry, or replaces the after of the last entry of its file where history.CanMerge admits it.
+func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry) error {
+	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
+		id, last, err := scan(tx.QueryRowContext(ctx, lastOfFileSQL, string(vaultID), entry.Path))
+		switch {
+		case err == nil && history.CanMerge(last, entry):
+			_, err = tx.ExecContext(ctx, mergeSQL, entry.HashAfter, entry.Time.UnixNano(), id)
+			return err
+		case err != nil && !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
+		_, err = tx.ExecContext(ctx, addSQL, string(vaultID), string(entry.Kind), entry.Path, entry.PathBefore,
+			entry.HashBefore, entry.HashAfter, entry.Caller, entry.Run, entry.Time.UnixNano())
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("record the %s of %s in %s: %w", entry.Kind, entry.Path, vaultID, err)
+	}
+	return nil
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scan(s scanner) (int64, history.Entry, error) {
+	var (
+		id    int64
+		e     history.Entry
+		kind  string
+		nanos int64
+	)
+	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos); err != nil {
+		return 0, history.Entry{}, err
+	}
+	e.Kind = history.Kind(kind)
+	e.Time = time.Unix(0, nanos).UTC()
+	return id, e, nil
+}

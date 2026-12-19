@@ -53,12 +53,16 @@ func (r replacement) write(ctx context.Context, path string, content []byte, sta
 		return vault.WriteResult{}, err
 	}
 
+	found, recorded := w.record.readBefore(ctx, root, name, path)
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return vault.WriteResult{}, err
 	}
 	written, err := replaceFile(ctx, root, name, content, mode)
 	if err != nil {
 		return vault.WriteResult{}, err
+	}
+	if recorded {
+		w.record.recordWrite(ctx, path, found, content, written.Hash)
 	}
 	version := w.lock.version.Add(1)
 	replaced := domain.FileStat{Path: path, Size: written.Size, ModTime: written.ModTime, Hash: written.Hash, Version: version}

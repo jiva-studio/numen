@@ -23,6 +23,9 @@ const SHELL = 'app'
 const MODELS = 'llm.models'
 const SCREEN_CONTEXT = 'app/screen'
 
+/** The key of the tool context that names the run of one question, which the core records the writes under. */
+const RUN_CONTEXT = 'app/run'
+
 /** The kinds of a tool call that change the vault: the thing the agent did. */
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
 
@@ -147,16 +150,17 @@ export function createAgentApi(
         prompt: question.text,
         conversation: question.chatId,
         vaultId: question.vaultId,
-        ...(question.screen
-          ? {
-              toolContext: {
+        toolContext: {
+          [RUN_CONTEXT]: crypto.randomUUID(),
+          ...(question.screen
+            ? {
                 [SCREEN_CONTEXT]: JSON.stringify({
                   kind: question.screen.kind,
                   notePath: question.screen.notePath,
                 }),
-              },
-            }
-          : {}),
+              }
+            : {}),
+        },
       })
       try {
         const reply = await runTask(client, request, question.model, show)

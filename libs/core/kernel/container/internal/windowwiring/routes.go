@@ -11,6 +11,7 @@ import (
 	filewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/file"
 	mediawindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/media"
 	notewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/note"
+	windowhistory "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/history"
 	windowremotevault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/remotevault"
 	windowsearch "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/search"
 	windowsettings "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/settings"
@@ -125,6 +126,14 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	handler := filewindow.NewHandler(folders, changes, downloads, texts)
 	path, served := filewindow.NewRoute(handler, w.Page.Gate.CountQuestions())
 	w.Installation.Mount(editor.NewRoute(path, served))
+}
+
+// mountHistory serves the undo of an agent run, which moves and removes as the file tree of the window does.
+func mountHistory(w *Routes, ports registry.Ports, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, placing *vaultwiring.NotePlacementUseCases) {
+	moveFile := note.NewMoveFile(placing.Move, db.Chunks().Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
+	removeFile := note.NewRemoveFile(&placing.Remove)
+	handler := windowhistory.NewHandler(vaultwiring.NewUndoVaultRun(vaultDeps, db, ports.Vaults, moveFile, removeFile))
+	w.Installation.Mount(editor.NewRoute(windowhistory.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
 func mountWorkspace(w *Routes, db *vaultwiring.Index) {
