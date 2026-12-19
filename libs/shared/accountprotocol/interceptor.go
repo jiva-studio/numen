@@ -2,12 +2,87 @@ package accountprotocol
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"strconv"
 
 	"connectrpc.com/connect"
 
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
+
+type versionClientInterceptor struct{}
+
+// NewVersionInterceptor returns the client interceptor that sends Version in every request and turns the
+// answer of a server of another version into an error that wraps ErrUpdateRequired. It keeps caller
+// cancellation when the response read also reports a broken socket.
+func NewVersionInterceptor() connect.Interceptor { return versionClientInterceptor{} }
+
+func (versionClientInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		req.Header().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
+		response, err := next(ctx, req)
+		return response, readResponseError(ctx.Err(), err)
+	}
+}
+
+func (versionClientInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
+		conn := next(ctx, spec)
+		conn.RequestHeader().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
+		return versionStreamConn{StreamingClientConn: conn, getContextError: ctx.Err}
+	}
+}
+
+// versionStreamConn reads the answer of a server of another version at the first Receive, where Connect reports
+// the refusal of a stream.
+type versionStreamConn struct {
+	connect.StreamingClientConn
+	getContextError func() error
+}
+
+func (c versionStreamConn) Receive(message any) error {
+	err := c.StreamingClientConn.Receive(message)
+	return readResponseError(c.getContextError(), err)
+}
+
+func (c versionStreamConn) CloseResponse() error {
+	err := c.StreamingClientConn.CloseResponse()
+	return readResponseError(c.getContextError(), err)
+}
+
+func (versionClientInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return next
+}
+
+func readResponseError(contextError, err error) error {
+	if errors.Is(contextError, context.Canceled) && isCanceledSocketError(err) {
+		return errors.Join(err, context.Canceled)
+	}
+	return readUpdateRequired(err)
+}
+
+func readUpdateRequired(err error) error {
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition {
+		return err
+	}
+	for _, detail := range failure.Details() {
+		value, valueErr := detail.Value()
+		if valueErr != nil {
+			continue
+		}
+		if _, isRequired := value.(*accountv1.UpdateRequired); isRequired {
+			required := connect.NewError(connect.CodeFailedPrecondition, ErrUpdateRequired)
+			for _, kept := range failure.Details() {
+				required.AddDetail(kept)
+			}
+			maps.Copy(required.Meta(), failure.Meta())
+			return required
+		}
+	}
+	return err
+}
 
 // versionHandlerInterceptor takes WrapStreamingClient, which passes next through, from the nil UnaryInterceptorFunc:
 // a server opens no client stream.

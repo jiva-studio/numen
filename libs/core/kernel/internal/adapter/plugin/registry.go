@@ -160,3 +160,21 @@ func (r *Registry) IsEnabled(pluginID string) bool {
 	_, ok := r.GetPlugin(pluginID)
 	return ok
 }
+
+// ListRevokeAnswerers returns the ids of the enabled plugins with the permission identity:revoke, in the order of their ids: a
+// pending revoke waits for their answers. In safe mode it returns none.
+func (r *Registry) ListRevokeAnswerers() []string {
+	return r.listEnabledWithPermission(manifest.PermissionIdentityRevoke)
+}
+
+func (r *Registry) listEnabledWithPermission(permission string) []string {
+	v, release := r.set.getView()
+	defer release()
+	var ids []string
+	for _, p := range v.enabled() {
+		if p.Manifest.Permissions.Has(permission) {
+			ids = append(ids, p.Manifest.ID)
+		}
+	}
+	return ids
+}

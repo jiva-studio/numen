@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -82,7 +83,7 @@ func TestCommitRevisions_CommitsANewNoteAsASignedRevision(t *testing.T) {
 	if !bytes.Equal(outcomes[0].RevID, id[:]) || !bytes.Equal(stored[0].GetRevId(), id[:]) {
 		t.Error("the id of the outcome is not the id of the revision")
 	}
-	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), syncprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
+	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), accountprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
 		t.Error("the signature of the revision does not verify under the plugin id")
 	}
 	if !bytes.Equal(revision.GetPathHash(), note.HashPath(s.vault.Key, "Shopping list.md")) {
@@ -274,7 +275,7 @@ func TestCommitRevisions_ReturnsUnreachableWhenTheServerIsDown(t *testing.T) {
 	_, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(),
 		ports.CommitInput{Vault: s.vault, Files: []transfer.File{{Path: "Shopping list.md", Content: []byte("milk")}}})
 
-	if !errors.Is(err, syncprotocol.ErrUnreachable) {
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("error = %v, want ErrUnreachable", err)
 	}
 }

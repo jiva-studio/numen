@@ -10,8 +10,6 @@ import { activate, SYNC_VIEW } from './index'
 import { WORDS } from './words'
 import { NO_TRANSFER } from './testing/vaultFixture'
 
-const CHECKOUT_URL = 'https://pay.example/checkout/abc'
-
 interface Server {
   hasIdentity: boolean
   isSyncChosen?: boolean
@@ -94,39 +92,8 @@ const stubServer = (server: Server) => {
             hasIdentity: server.hasIdentity,
             isSyncChosen: server.hasIdentity,
             phase: server.phase ?? 'none',
-            periodEndAt: '',
-            writesEndAt: '',
-            deleteAt: '',
-            plan: '',
-            quotaBytes: 0,
-            usedBytes: 0,
           }),
         )
-      case 'ListPlans':
-        return Promise.resolve(
-          Response.json({
-            plans: [
-              {
-                id: 'basic',
-                name: 'Basic',
-                quotaBytes: 10 * 2 ** 30,
-                priceCents: 500,
-                currency: 'USD',
-                period: 'month',
-              },
-              {
-                id: 'plus',
-                name: 'Plus',
-                quotaBytes: 100 * 2 ** 30,
-                priceCents: 1000,
-                currency: 'USD',
-                period: 'month',
-              },
-            ],
-          }),
-        )
-      case 'CreateCheckout':
-        return Promise.resolve(Response.json({ checkoutUrl: CHECKOUT_URL }))
       default:
         return Promise.resolve(
           Response.json({ code: 'internal', message: 'unknown' }, { status: 500 }),
@@ -199,69 +166,6 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(60_000)
 
     expect(wrapper.find('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
-  })
-
-  it('says the sync server is not available, opens the settings of the plugin, and recovers when the server answers', async () => {
-    const stub = stubServer({ hasIdentity: true })
-    let isUp = false
-    const answer = stub.getMockImplementation()
-    stub.mockImplementation((url) =>
-      isUp || !String(url).endsWith('GetSubscription')
-        ? (answer?.(url) as Promise<Response>)
-        : Promise.resolve(Response.json({ code: 'unavailable', message: 'down' }, { status: 503 })),
-    )
-    const context = createMockPluginContext({
-      pluginId: 'md.numen.tools.sync',
-      initialSettings: { server: 'https://sync.numen.md' },
-    })
-    const host = createMockHostServices()
-    activate(context, host)
-    const card = context.getRegisteredSettingsViews().find((one) => one.id === 'subscription')
-    const wrapper = mount(card?.component as never)
-    await vi.advanceTimersByTimeAsync(3000)
-    await flushPromises()
-    expect(wrapper.text()).toContain('The sync server is not available.')
-
-    await wrapper
-      .findAll('button')
-      .find((one) => one.text() === 'Open the settings')
-      ?.trigger('click')
-    expect(host.ui.commands.getRuns()).toStrictEqual([
-      {
-        command: SETTINGS_OPEN_COMMAND,
-        target: undefined,
-        itemId: undefined,
-        values: { plugin: 'md.numen.tools.sync' },
-      },
-    ])
-
-    isUp = true
-    await vi.advanceTimersByTimeAsync(30_000)
-    await flushPromises()
-
-    expect(wrapper.findAll('button').some((one) => one.text() === 'Choose a plan')).toBe(true)
-    wrapper.unmount()
-  })
-
-  it('opens the payment page of the chosen plan through the identity of the plugin when the person buys', async () => {
-    const { context } = setup()
-    const card = context.getRegisteredSettingsViews().find((one) => one.id === 'subscription')
-    const wrapper = mount(card?.component as never)
-    await vi.advanceTimersByTimeAsync(0)
-    await flushPromises()
-
-    await wrapper
-      .findAll('button')
-      .find((one) => one.text() === 'Choose a plan')
-      ?.trigger('click')
-    await flushPromises()
-    Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
-      .find((one) => one.textContent.trim() === 'Subscribe')
-      ?.click()
-    await flushPromises()
-
-    expect(context.getOpenedAddresses()).toStrictEqual([CHECKOUT_URL])
-    wrapper.unmount()
   })
 })
 
@@ -375,15 +279,6 @@ describe('the Sync tab of the plugin settings on a device with no identity', () 
         values: { page: 'identity' },
       },
     ])
-    wrapper.unmount()
-    context.dispose()
-  })
-
-  it('offers no button in the card on the page "Identity and licenses"', async () => {
-    const { context, wrapper } = await mountCard('subscription')
-
-    expect(wrapper.text()).toContain(WORDS.noIdentity)
-    expect(wrapper.findAll('button').map((one) => one.text())).not.toContain('Create identity')
     wrapper.unmount()
     context.dispose()
   })

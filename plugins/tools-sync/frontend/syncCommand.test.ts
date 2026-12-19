@@ -55,12 +55,6 @@ const stubServer = (server: Server) => {
             hasIdentity: true,
             isSyncChosen,
             phase: isSyncChosen ? (server.phase ?? 'active') : '',
-            periodEndAt: '',
-            writesEndAt: '',
-            deleteAt: '',
-            plan: '',
-            quotaBytes: 0,
-            usedBytes: 0,
           }),
         )
       default:

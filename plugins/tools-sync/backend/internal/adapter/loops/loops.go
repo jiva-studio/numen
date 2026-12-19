@@ -18,16 +18,25 @@ const streamConnectTimeout = 10 * time.Second
 // Random reads the entropy of the machine.
 func NewRandom() io.Reader { return rand.Reader }
 
-// Start builds the session over address: the value its callers use, and the loops that run until ctx ends.
-type Start[T any] func(ctx context.Context, address string) (T, map[string]func(context.Context) error)
+// Addresses are the two servers of a session: the sync server and the server this device signs in to.
+type Addresses struct {
+	Sync   string
+	SignIn string
+}
 
-// Supervisor runs the loops of one session at a time and runs them again when the address changes.
+// IsSet reports whether both addresses are set; a session needs both.
+func (a Addresses) IsSet() bool { return a.Sync != "" && a.SignIn != "" }
+
+// Start builds the session over the addresses: the value its callers use, and the loops that run until ctx ends.
+type Start[T any] func(ctx context.Context, addresses Addresses) (T, map[string]func(context.Context) error)
+
+// Supervisor runs the loops of one session at a time and runs them again when an address changes.
 type Supervisor[T any] struct {
 	start Start[T]
 
 	configure sync.Mutex
 	mu        sync.Mutex
-	address   string
+	addresses Addresses
 	options   string
 	cancel    context.CancelFunc
 	done      chan struct{}
@@ -35,11 +44,11 @@ type Supervisor[T any] struct {
 	isStarted bool
 }
 
-// NewSupervisor returns a supervisor that runs nothing until it is given an address.
+// NewSupervisor returns a supervisor that runs nothing until it is given both addresses.
 func NewSupervisor[T any](start Start[T]) *Supervisor[T] {
 	var none T
 	return &Supervisor[T]{
-		start: start, configure: sync.Mutex{}, mu: sync.Mutex{}, address: "", options: "", cancel: nil, done: nil, current: none, isStarted: false,
+		start: start, configure: sync.Mutex{}, mu: sync.Mutex{}, addresses: Addresses{Sync: "", SignIn: ""}, options: "", cancel: nil, done: nil, current: none, isStarted: false,
 	}
 }
 
@@ -50,22 +59,22 @@ func (s *Supervisor[T]) Get() (T, bool) {
 	return s.current, s.isStarted
 }
 
-// Configure runs the session over address; an empty address runs none, and the address that runs with the same options is left alone. The options are the settings the session is built from besides the address. It
+// Configure runs the session over the addresses; a missing address runs none, and the addresses that run with the same options are left alone. The options are the settings the session is built from besides the addresses. It
 // waits for the old loops and builds the new session without holding the lock Get takes, so Get never waits on it.
-func (s *Supervisor[T]) Configure(address, options string) {
+func (s *Supervisor[T]) Configure(addresses Addresses, options string) {
 	s.configure.Lock()
 	defer s.configure.Unlock()
 	s.mu.Lock()
-	isSame := address == s.address && options == s.options && s.cancel != nil
+	isSame := addresses == s.addresses && options == s.options && s.cancel != nil
 	s.mu.Unlock()
 	if isSame {
 		return
 	}
 	s.stopLoops()
-	if address == "" {
+	if !addresses.IsSet() {
 		return
 	}
-	s.startLoops(address, options)
+	s.startLoops(addresses, options)
 }
 
 // Stop ends the loops and waits for them.
@@ -75,12 +84,12 @@ func (s *Supervisor[T]) Stop() {
 	s.stopLoops()
 }
 
-func (s *Supervisor[T]) startLoops(address, options string) {
+func (s *Supervisor[T]) startLoops(addresses Addresses, options string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	current, loops := s.start(ctx, address)
+	current, loops := s.start(ctx, addresses)
 	s.mu.Lock()
-	s.address, s.options, s.cancel, s.done, s.current, s.isStarted = address, options, cancel, done, current, true
+	s.addresses, s.options, s.cancel, s.done, s.current, s.isStarted = addresses, options, cancel, done, current, true
 	s.mu.Unlock()
 	var group sync.WaitGroup
 	for name, run := range loops {
@@ -97,7 +106,7 @@ func (s *Supervisor[T]) stopLoops() {
 	s.mu.Lock()
 	cancel, done := s.cancel, s.done
 	var none T
-	s.address, s.options, s.cancel, s.done, s.current, s.isStarted = "", "", nil, nil, none, false
+	s.addresses, s.options, s.cancel, s.done, s.current, s.isStarted = Addresses{Sync: "", SignIn: ""}, "", nil, nil, none, false
 	s.mu.Unlock()
 	if cancel == nil {
 		return

@@ -1,0 +1,70 @@
+package service
+
+import (
+	"context"
+
+	"github.com/jiva-studio/numen/plugins/account/backend/internal/adapter/jitter"
+	serveradapter "github.com/jiva-studio/numen/plugins/account/backend/internal/adapter/server"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/backup"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/chaincourier"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/chainloop"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/join"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/linkcourier"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/signin"
+	"github.com/jiva-studio/numen/plugins/account/backend/usecase/subscription"
+	"github.com/jiva-studio/numen/plugins/account/backend/wire/accountwire"
+	"github.com/jiva-studio/numen/plugins/account/backend/wire/backupwire"
+	"github.com/jiva-studio/numen/plugins/account/backend/wire/subscriptionwire"
+)
+
+// Backend answers the methods of the views, each group of them through the handlers of its area.
+type Backend struct {
+	Subscription *subscriptionwire.Subscription
+	Payments     *subscriptionwire.Payments
+	Account      *accountwire.Account
+	Backup       *backupwire.Backup
+}
+
+func newWork(p parts, address string) (*Backend, map[string]func(context.Context) error) {
+	remote := serveradapter.New(serveradapter.Config{Address: func() string { return address }, HTTP: newHTTPClient(), Now: p.clock.Now})
+	signIn := signin.New(signin.Deps{Identity: p.identity, Server: remote, Clock: p.clock})
+	accountSide, subscriptions := serveradapter.NewAccount(remote, signIn), serveradapter.NewSubscriptionAPI(remote, signIn)
+	access := serveradapter.NewSubscriptionAccess(subscriptions)
+	uses := subscription.Deps{Subscriptions: access}
+	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: remote, Account: accountSide, Deletion: signIn, Marks: p.data.GetDeletions(address)}
+	backupDeps := backup.Deps{Identity: p.identity, Backups: accountSide}
+	backend := &Backend{
+		Subscription: subscriptionwire.New(p.identity, subscriptionwire.UseCases{
+			Read: subscription.NewReadSubscription(uses), List: subscription.NewListPlans(uses), Change: subscription.NewChangePlan(uses),
+			Link: subscription.NewLinkSubscription(uses), Unlink: subscription.NewUnlinkSubscription(uses),
+		}),
+		Payments: subscriptionwire.NewPayments(p.identity, subscription.NewCreateCheckout(subscriptions), subscription.NewCreatePortalSession(subscriptions),
+			subscription.NewResumeSubscription(serveradapter.NewRenewals(subscriptions))),
+		Account: accountwire.New(),
+		Backup:  backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
+	}
+	backend.Account.Use(accountdata.NewReadState(accountDeps), accountdata.NewDeleteCloudData(accountDeps), accountdata.NewExportAccount(accountDeps))
+	hinted := make(chan struct{}, 1)
+	wake := func() {
+		select {
+		case hinted <- struct{}{}:
+		default:
+		}
+	}
+	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.core, Chain: accountSide, Revokes: accountSide, Health: p.health, Clock: p.clock, Sightings: p.data}
+	publish := chaincourier.NewPublish(chainDeps)
+	chain := chainloop.NewLoop(chainloop.Deps{
+		Publish: publish, Stale: publish, Adopt: chaincourier.NewAdopt(chainDeps), Clock: p.clock, Jitter: jitter.NewSystem(), SignIns: signIn, Health: p.health,
+		Hinted: hinted,
+	})
+	link := linkcourier.NewCourier(linkcourier.Deps{
+		Core: p.core, Relay: serveradapter.NewRelay(remote), Health: p.health, Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,
+		IsSameAddress: serveradapter.IsSameAddress,
+	})
+	restore := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: remote, Wake: wake}), p.clock)
+	finish := accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(accountDeps), p.clock)
+	return backend, map[string]func(context.Context) error{
+		"chain": chain.Execute, "link": link.Execute, "restore": restore.Execute, "account-deletion": finish.Execute,
+	}
+}

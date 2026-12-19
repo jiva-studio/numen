@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/chaintest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 )
 
 func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox(t *testing.T) {
@@ -34,13 +34,13 @@ func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox
 
 func revokePhone(t *testing.T, laptop, phone *synctest.Computer) {
 	t.Helper()
-	if _, err := chaincourier.NewAdopt(laptop.ChainDeps()).Execute(t.Context()); err != nil {
+	if _, err := chaintest.AdoptChain(t.Context(), laptop); err != nil {
 		t.Fatal(err)
 	}
 	if err := laptop.Fake.RevokeDevice(phone.GetDeviceSignKey(t)); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(laptop.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := chaintest.PublishChain(t.Context(), laptop); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke of the phone published", published, err)
 	}
 }
@@ -93,7 +93,7 @@ func TestRemoveReader_SealsTheNextKeyToTheBoxOfAReaderThatRevokedADeviceAndNotTo
 	}
 	seal := page.GetReaderSeal()
 	openWithPhone := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
-		return phoneKeys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
+		return phoneKeys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
 	}
 	if _, err := domainshare.OpenSeal(t.Context(), openWithPhone, roots[0].ID, readRoot(t, laptop), seal.GetEpoch(), seal.GetSealed()); err == nil {
 		t.Error("the keys of the revoked phone open the seal of the next epoch, want it sealed to the box of the laptop only")

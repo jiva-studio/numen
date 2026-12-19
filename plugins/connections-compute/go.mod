@@ -6,9 +6,9 @@ require (
 	github.com/coder/websocket v1.8.14
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/plugin/sdk-go/host v0.0.0
+	github.com/jiva-studio/numen/libs/shared/accountprotocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
-	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
 )
 
 require (

@@ -48,10 +48,6 @@ func newRevokedConcern() concern {
 	return concern{"device-revoked", "This device was revoked", retryAfterFailure, health.Error}
 }
 
-func newAccountDeletedConcern() concern {
-	return concern{"account-deleted", "Your cloud data was deleted", retryAfterFailure, health.Error}
-}
-
 func newSignInFailedConcern() concern {
 	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure, health.Error}
 }
@@ -80,11 +76,10 @@ func NewFailures(deps Deps) *Failures {
 	return &Failures{deps: deps, mu: sync.Mutex{}, raised: "", isClean: false, count: 0}
 }
 
-// Record reports the failed sign-in of the cause and returns the wait before the next one. isDeleted is whether this
-// device deleted the cloud data since its last sign-in; isAdopted is whether the core took the chain of a revoke the
-// cause names. A device with no identity does not use Numen Sync, so its cause raises no item and clears the item of
+// Record reports the failed sign-in of the cause and returns the wait before the next one. isAdopted is whether the core
+// took the chain of a revoke the cause names. A device with no identity does not use Numen Sync, so its cause raises no item and clears the item of
 // an earlier failure.
-func (f *Failures) Record(ctx context.Context, cause error, isDeleted, isAdopted bool) time.Duration {
+func (f *Failures) Record(ctx context.Context, cause error, isAdopted bool) time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if errors.Is(cause, domain.ErrNoIdentity) {
@@ -92,7 +87,7 @@ func (f *Failures) Record(ctx context.Context, cause error, isDeleted, isAdopted
 		f.clear(ctx)
 		return wait
 	}
-	what := getConcern(cause, isDeleted, isAdopted)
+	what := getConcern(cause, isAdopted)
 	wait := f.backOff(what.retry)
 	if limited, isLimited := errors.AsType[domain.RateLimitedError](cause); isLimited {
 		wait = max(wait, min(limited.RetryAfter, longestRetry))
@@ -136,7 +131,7 @@ func (f *Failures) backOff(wait time.Duration) time.Duration {
 	return wait/2 + f.deps.Jitter.Pick(wait-wait/2)
 }
 
-func getConcern(cause error, isDeleted, isAdopted bool) concern {
+func getConcern(cause error, isAdopted bool) concern {
 	isRevoked := errors.As(cause, new(domain.DeviceRevokedError))
 	switch {
 	case isRevoked:
@@ -144,8 +139,6 @@ func getConcern(cause error, isDeleted, isAdopted bool) concern {
 			return newSignInFailedConcern()
 		}
 		return newRevokedConcern()
-	case isDeleted && errors.Is(cause, domain.ErrUnauthenticated):
-		return newAccountDeletedConcern()
 	case errors.Is(cause, domain.ErrKeyStore):
 		return newKeyStoreFailedConcern()
 	case errors.Is(cause, domain.ErrRateLimited):
@@ -177,7 +170,7 @@ func (f *Failures) clearLeft(ctx context.Context) {
 	clearCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
 	for _, what := range []concern{newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(),
-		newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern(), newKeyStoreFailedConcern()} {
+		newSignInFailedConcern(), newRateLimitedConcern(), newKeyStoreFailedConcern()} {
 		if f.deps.Health.Clear(clearCtx, what.key) != nil {
 			return
 		}

@@ -17,7 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -31,16 +31,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/restoretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
@@ -48,7 +45,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -169,7 +165,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
-	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -184,7 +180,7 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
-	if _, err := join.NewJoin(c.JoinDeps()).Execute(t.Context()); err != nil {
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
@@ -196,8 +192,9 @@ func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault strin
 // NewComputer makes a computer over the vault the test made, in memory or on disk, that holds no identity.
 func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vault) *Computer {
 	t.Helper()
-	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
+	fake := accounttest.NewFake(t, accountprotocol.SignInPluginID)
 	fake.SetClock(clock)
+	fake.SetRevokeAnswerers(accountprotocol.SignInPluginID)
 	healthHost := healthtest.NewHost(t)
 	accountEndpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
 	if err != nil {
@@ -209,7 +206,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	client := account.NewClient(accountEndpoint)
 	host := Host{Root: root, Names: vaultnames.New()}
-	network := &link{isOffline: atomic.Bool{}, origin: server.origin, dial: server.dial, server: server, writes: writegate.New()}
+	network := server.newLink()
 	web := &http.Client{Transport: network}
 	receivedRoot := t.TempDir()
 	c := &Computer{
@@ -218,7 +215,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signin.NewCount(),
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
 		Account:        accountadapter.New(client),
-		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
+		Sessions:       serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
 	}
 	c.State = NewState(hoststore.New(c.Host).WithServer(server.URL))
@@ -227,7 +224,8 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	return c
 }
 
-func (c *Computer) getToken() string {
+// GetToken returns the session token of the last sign-in, or an empty string before one.
+func (c *Computer) GetToken() string {
 	token, ok := c.token.Load().(string)
 	if !ok {
 		return ""
@@ -331,10 +329,6 @@ func (c *Computer) PullDeps() groups.Pulls {
 	}
 }
 
-func (c *Computer) JoinDeps() join.Deps {
-	return join.Deps{Identity: c.Account, Server: c.Sessions, Choose: nil, Wake: nil}
-}
-
 func (c *Computer) SyncDeps() assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.Cloud, c.Cloud), cloud.NewShares(c.Cloud, c.Cloud), cloud.NewRevisions(c.Cloud)
 	return assembly.Deps{
@@ -357,7 +351,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Renewals: cloud.NewRenewals(c.Cloud), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
+		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth()},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,
@@ -444,29 +438,15 @@ func (c *Computer) RestoreDepsOver(recovery groups.Recovery) restore.VaultDeps {
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
 func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *Cloud {
 	return NewCloudFor(cloud.Config{
-		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.getToken, Roots: c.Roots, Now: c.Clock.Now,
+		Address: address, SignInAddress: c.Server.AccountURL, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.GetToken, Roots: c.Roots, Now: c.Clock.Now,
 		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})
 }
 
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
 
-func (c *Computer) ChainDeps() chaincourier.Deps {
-	return chaincourier.Deps{
-		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, Endorse: endorse.NewEndorse(c.EndorseDeps()),
-		Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()), Choose: nil,
-	}
-}
-
 func (c *Computer) EndorseDeps() endorse.Deps {
 	return c.SyncDeps().Keys.NewEndorseDeps(readshares.NewReadShares(c.ShareSources().Read))
-}
-
-func (c *Computer) LinkDeps() linkcourier.Deps {
-	return linkcourier.Deps{
-		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Server: c.Server.URL,
-		IsSameAddress: cloud.IsSameAddress, Choose: nil,
-	}
 }
 
 func (c *Computer) ShareDeps() share.Deps { return c.ShareSources().NewShareDeps() }

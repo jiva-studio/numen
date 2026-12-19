@@ -24,16 +24,14 @@ type SignIns interface {
 	Execute(ctx context.Context) (domain.Session, error)
 	// Refresh signs in again after a call that sent the failed token was refused.
 	Refresh(ctx context.Context, failed string) error
-	IsDeleted() bool
 	GetToken() string
 }
 
 // Failures reports the sign-ins that failed in a row and picks the wait before the next one.
 type Failures interface {
-	// Record reports the failed sign-in of the cause and returns the wait before the next one. isDeleted is whether
-	// this device deleted the cloud data since its last sign-in; isAdopted is whether the core took the chain of a
-	// revoke the cause names.
-	Record(ctx context.Context, cause error, isDeleted, isAdopted bool) time.Duration
+	// Record reports the failed sign-in of the cause and returns the wait before the next one. isAdopted is whether
+	// the core took the chain of a revoke the cause names.
+	Record(ctx context.Context, cause error, isAdopted bool) time.Duration
 	// Clear ends the failures in a row after a sign-in that succeeded.
 	Clear(ctx context.Context)
 	IsFailing() bool
@@ -50,23 +48,37 @@ type Contact interface {
 	Record(err error)
 }
 
-// Deps are what Keep signs in with. Chains and Contact are optional.
+// DeletedAccount forgets what this device keeps of an account the person deleted.
+type DeletedAccount interface {
+	// Execute forgets the links of the vaults and the choice of Numen Sync, and says that the account was deleted.
+	Execute(ctx context.Context) error
+	// ClearItem takes away what Execute said.
+	ClearItem(ctx context.Context)
+}
+
+// Deps are what Keep signs in with. Chains, Contact and Deleted are optional.
 type Deps struct {
 	SignIn   SignIns
 	Failures Failures
 	Clock    ports.Clock
 	Chains   Chains
 	Contact  Contact
+	Deleted  DeletedAccount
 }
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
 // cannot sign in again, and before the wait for an identity ends when Wake is called, as after a restore of the identity. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
 // when Wake is called, and raises nothing. While the sign-ins fail, a call keeps the session this device holds; one that
-// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff.
+// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff. A sign-in
+// refused because the account was deleted forgets the account through Deleted, after which the device signs in no more
+// until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff, before any other
+// sign-in, so the device never signs in to the new account the server opens once it erased the deleted one.
 type Keep struct {
 	deps  Deps
 	woken chan struct{}
+
+	forget *pendingForget
 
 	mu      sync.Mutex
 	failure error
@@ -74,7 +86,11 @@ type Keep struct {
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, woken: make(chan struct{}, 1), mu: sync.Mutex{}, failure: nil}
+	var forget *pendingForget
+	if deps.Deleted != nil {
+		forget = &pendingForget{deleted: deps.Deleted, mu: sync.Mutex{}, isPending: false}
+	}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1), forget: forget, mu: sync.Mutex{}, failure: nil}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -97,7 +113,21 @@ func (u *Keep) Execute(ctx context.Context) error {
 }
 
 func (u *Keep) signIn(ctx context.Context) time.Duration {
-	current, err := u.deps.SignIn.Execute(ctx)
+	var current domain.Session
+	var err error
+	if u.forget != nil && u.forget.isUnfinished() {
+		err = domain.ErrAccountDeleted
+	} else {
+		current, err = u.deps.SignIn.Execute(ctx)
+	}
+	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil && ctx.Err() == nil {
+		if forgetErr := u.forget.execute(ctx); forgetErr != nil {
+			err = errors.Join(err, forgetErr)
+		} else {
+			u.record(err)
+			err = domain.ErrSyncNotChosen
+		}
+	}
 	if errors.Is(err, domain.ErrSyncNotChosen) {
 		u.setFailure(nil)
 		u.deps.Failures.Clear(ctx)
@@ -113,6 +143,9 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 	u.record(nil)
 	u.setFailure(nil)
 	u.deps.Failures.Clear(ctx)
+	if u.deps.Deleted != nil {
+		u.deps.Deleted.ClearItem(ctx)
+	}
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
 }
 
@@ -146,7 +179,7 @@ func (u *Keep) raise(ctx context.Context, cause error) time.Duration {
 		return 0
 	}
 	isAdopted := u.adopt(ctx, cause) == nil
-	return u.deps.Failures.Record(ctx, cause, u.deps.SignIn.IsDeleted(), isAdopted)
+	return u.deps.Failures.Record(ctx, cause, isAdopted)
 }
 
 func (u *Keep) adopt(ctx context.Context, cause error) error {
@@ -169,7 +202,12 @@ func (u *Keep) Wake() {
 // when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure, unless it holds a session other than the failed one: the loop tries again after its backoff.
+// A sign-in refused because the account was deleted leaves the forget of the account to the loop, and until it is done
+// Refresh signs in to nothing and returns domain.ErrAccountDeleted.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
+	if u.forget != nil && u.forget.isUnfinished() {
+		return domain.ErrAccountDeleted
+	}
 	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() {
 		if u.isReplaced(failed) {
 			return nil
@@ -177,6 +215,10 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 		return cause
 	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
+	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil {
+		u.forget.markUnfinished()
+		u.Wake()
+	}
 	if ctx.Err() == nil {
 		u.record(err)
 	}
@@ -208,4 +250,33 @@ func (u *Keep) wakeOnRefusal(failed string) {
 		return
 	}
 	u.Wake()
+}
+
+// pendingForget forgets a deleted account through DeletedAccount and keeps whether that is unfinished: the last forget
+// failed, or a refresh found the account deleted and the loop has not forgotten it yet.
+type pendingForget struct {
+	deleted DeletedAccount
+
+	mu        sync.Mutex
+	isPending bool
+}
+
+func (f *pendingForget) execute(ctx context.Context) error {
+	err := f.deleted.Execute(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isPending = err != nil
+	return err
+}
+
+func (f *pendingForget) isUnfinished() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.isPending
+}
+
+func (f *pendingForget) markUnfinished() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.isPending = true
 }

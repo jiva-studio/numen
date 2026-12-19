@@ -215,9 +215,15 @@ function findVendorPackages(files, pure) {
 }
 
 const SYNC_PROTOCOL_MODULE = `${GO_MODULE_ROOT}libs/shared/syncprotocol`
-const isSyncProtocolClient = (value) =>
-  value === `${SYNC_PROTOCOL_MODULE}/client` ||
-  value === `${SYNC_PROTOCOL_MODULE}/gen/numen/sync/v1/syncv1connect`
+const ACCOUNT_PROTOCOL_MODULE = `${GO_MODULE_ROOT}libs/shared/accountprotocol`
+/** The client packages of the protocols, which reach a server: they belong in adapters. */
+const PROTOCOL_CLIENTS = [
+  `${SYNC_PROTOCOL_MODULE}/client`,
+  `${SYNC_PROTOCOL_MODULE}/gen/numen/sync/v1/syncv1connect`,
+  `${ACCOUNT_PROTOCOL_MODULE}/client`,
+  `${ACCOUNT_PROTOCOL_MODULE}/gen/numen/account/v1/accountv1connect`,
+]
+const isProtocolClient = (value) => PROTOCOL_CLIENTS.includes(value)
 
 /** The technology folder of an adapter path (`internal/adapter/engine/onnx` gives `internal/adapter/engine/`). */
 const getAdapterTechnology = (inner) =>
@@ -258,7 +264,7 @@ function isAllowedAdapterImport(value, plugin, adapterPath, vendors) {
  * - an adapter (`backend/internal/adapter/<technology>/...`) imports, of its own backend, the `ports`, the domain, the
  *   use case package that declares the interface it satisfies and the packages of its own technology folder; never
  *   `api`, `wire`, `service`, `engine` or another technology's adapter.
- * Sync protocol clients belong in adapters. A domain package imports neither client package.
+ * Protocol clients belong in adapters. A domain package imports no client package of the sync or the account protocol.
  * The other packages have a deny list: an inner package (below `service` and `wire`) imports no `service`, `engine` or
  * `wire`; a `wire` package imports no `service`, `engine` or adapter. `wire` is the layer between `service` and `api`,
  * the domain, the use cases and the ports: the service imports it, it imports them, nothing below imports it.
@@ -309,10 +315,10 @@ export function findPluginBackendLayerInversions(files, pure = new Set()) {
           line,
           `domain package ${dir} imports ${value} in plugins/${plugin}; a domain package imports third-party packages that import only computing standard packages`,
         )
-      else if (isDomain && isSyncProtocolClient(value))
+      else if (isDomain && isProtocolClient(value))
         refuse(
           line,
-          `domain package ${dir} imports ${value} in plugins/${plugin}. Sync protocol clients belong in adapters`,
+          `domain package ${dir} imports ${value} in plugins/${plugin}. Protocol clients belong in adapters`,
         )
       else if (forbidden(value))
         refuse(
@@ -334,7 +340,7 @@ export function verifyPluginBackendInternalLayers() {
   requireMatches('plugin use case source files', countFiles('backend/usecase/'))
   requireMatches('plugin adapter source files', countFiles(`backend/${ADAPTER_FOLDER}`))
   failOnFindings(
-    'Plugin backend package imports against the layers: a use case or an adapter imports a package off its allow list; a domain package imports a Sync protocol client; an inner package imports service, engine or wire; wire imports service, engine or an adapter',
+    'Plugin backend package imports against the layers: a use case or an adapter imports a package off its allow list; a domain package imports a protocol client; an inner package imports service, engine or wire; wire imports service, engine or an adapter',
     findPluginBackendLayerInversions(files, readPureThirdPartyPackages(files)),
   )
 }

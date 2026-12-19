@@ -69,6 +69,8 @@ const openPage = async (core: ReturnType<typeof createCore>) => {
         saveKit: vi.fn(() => Promise.resolve(asFailure('Not saved.'))),
       },
       devices: createInertDevices(),
+      account: { isEnabled: ref(true), enable: vi.fn(() => Promise.resolve()) },
+      isRestoreWaiting: ref(false),
     },
   })
   const tab = mount(SettingsTab, {

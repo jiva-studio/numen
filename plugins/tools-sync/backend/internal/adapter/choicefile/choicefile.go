@@ -14,7 +14,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 )
 
 const (
@@ -44,7 +44,7 @@ func New() *File {
 
 // GetChoices returns the choices made at the sync server at the address.
 func (f *File) GetChoices(address string) *Choices {
-	normalized, err := syncprotocol.NormalizeAddress(address)
+	normalized, err := accountprotocol.NormalizeAddress(address)
 	if err != nil {
 		normalized = address
 	}

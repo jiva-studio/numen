@@ -24,8 +24,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/signinserver"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/stderr"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/syncsignin"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
@@ -138,13 +138,13 @@ type services struct {
 func build(machine machine, settings *hostsettings.Store, httpClient, streamClient, fileClient *http.Client) services {
 	sessions := signin.New(signin.Deps{
 		Identity: machine.identity,
-		Server:   syncsignin.New(settings.GetSignInServer, httpClient, machine.clock.Now),
+		Server:   signinserver.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
 		Servers:  settings,
 	})
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
 	streams := compute.New(settings.GetServer, streamClient)
-	chats := chat.New(chat.Deps{Sessions: sessions, Server: streams})
+	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams})
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report)
 	return services{

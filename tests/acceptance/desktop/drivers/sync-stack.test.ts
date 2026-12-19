@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ENV_ROOT_KEY, ENV_URL, getCheckoutId, isStackRequired, readStack, sendPayment } from './sync-stack.js'
+import { ENV_ACCOUNT_URL, ENV_ROOT_KEY, ENV_URL, getCheckoutId, isStackRequired, readStack, sendPayment } from './sync-stack.js'
 
 const ROOT = 'e0'.repeat(32)
 
@@ -8,20 +8,21 @@ afterEach(() => {
 })
 
 describe('readStack', () => {
-  it('reads the address, the root key and the optional addresses of the stand-in and the bucket', () => {
-    const env = { [ENV_URL]: 'http://127.0.0.1:8787/', [ENV_ROOT_KEY]: ROOT, NUMEN_SYNC_TEST_PAYMENT_URL: 'http://127.0.0.1:8789/' }
+  it('reads the addresses of both servers, the root key and the optional addresses of the stand-in and the bucket', () => {
+    const env = { [ENV_URL]: 'http://127.0.0.1:8787/', [ENV_ACCOUNT_URL]: 'http://127.0.0.1:8792/', [ENV_ROOT_KEY]: ROOT, NUMEN_SYNC_TEST_PAYMENT_URL: 'http://127.0.0.1:8789/' }
 
-    expect(readStack(env)).toStrictEqual({ url: 'http://127.0.0.1:8787', rootKey: ROOT, paymentUrl: 'http://127.0.0.1:8789', bucketUrl: undefined })
+    expect(readStack(env)).toStrictEqual({ url: 'http://127.0.0.1:8787', accountUrl: 'http://127.0.0.1:8792', rootKey: ROOT, paymentUrl: 'http://127.0.0.1:8789', bucketUrl: undefined })
   })
 
-  it('names no stack when the address or the root key is not set', () => {
+  it('names no stack when an address or the root key is not set', () => {
     expect(readStack({})).toBeUndefined()
-    expect(readStack({ [ENV_URL]: 'http://127.0.0.1:8787' })).toBeUndefined()
-    expect(readStack({ [ENV_URL]: '', [ENV_ROOT_KEY]: ROOT })).toBeUndefined()
+    expect(readStack({ [ENV_URL]: 'http://127.0.0.1:8787', [ENV_ACCOUNT_URL]: 'http://127.0.0.1:8792' })).toBeUndefined()
+    expect(readStack({ [ENV_URL]: '', [ENV_ACCOUNT_URL]: 'http://127.0.0.1:8792', [ENV_ROOT_KEY]: ROOT })).toBeUndefined()
+    expect(readStack({ [ENV_URL]: 'http://127.0.0.1:8787', [ENV_ROOT_KEY]: ROOT })).toBeUndefined()
   })
 
   it('refuses a root key that is not 64 hex digits', () => {
-    expect(() => readStack({ [ENV_URL]: 'http://127.0.0.1:8787', [ENV_ROOT_KEY]: 'abc' })).toThrow('64 hex digits')
+    expect(() => readStack({ [ENV_URL]: 'http://127.0.0.1:8787', [ENV_ACCOUNT_URL]: 'http://127.0.0.1:8792', [ENV_ROOT_KEY]: 'abc' })).toThrow('64 hex digits')
   })
 })
 
@@ -47,7 +48,7 @@ describe('getCheckoutId', () => {
 })
 
 describe('sendPayment', () => {
-  const stack = { url: 'http://127.0.0.1:8787', rootKey: ROOT, paymentUrl: 'http://127.0.0.1:8789', bucketUrl: undefined }
+  const stack = { url: 'http://127.0.0.1:8787', accountUrl: 'http://127.0.0.1:8792', rootKey: ROOT, paymentUrl: 'http://127.0.0.1:8789', bucketUrl: undefined }
 
   it('returns the subscription ID of the paid checkout', async () => {
     const post = vi.fn().mockResolvedValue(Response.json({ subscription: 'sub_42', webhook_status: 200 }))

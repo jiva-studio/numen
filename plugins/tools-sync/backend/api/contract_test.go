@@ -27,21 +27,6 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodGetSubscription: {
 			CreateRequest: func() any { return &api.GetSubscriptionRequest{} }, CreateResponse: func() any { return &api.GetSubscriptionResponse{} },
 		},
-		api.MethodListPlans:        {CreateRequest: func() any { return &api.ListPlansRequest{} }, CreateResponse: func() any { return &api.ListPlansResponse{} }},
-		api.MethodLinkSubscription: {CreateRequest: func() any { return &api.LinkSubscriptionRequest{} }, CreateResponse: func() any { return &api.LinkSubscriptionResponse{} }},
-		api.MethodUnlinkSubscription: {
-			CreateRequest: func() any { return &api.UnlinkSubscriptionRequest{} }, CreateResponse: func() any { return &api.UnlinkSubscriptionResponse{} },
-		},
-		api.MethodResumeSubscription: {
-			CreateRequest: func() any { return &api.ResumeSubscriptionRequest{} }, CreateResponse: func() any { return &api.ResumeSubscriptionResponse{} },
-		},
-		api.MethodChangePlan: {CreateRequest: func() any { return &api.ChangePlanRequest{} }, CreateResponse: func() any { return &api.ChangePlanResponse{} }},
-		api.MethodCreatePortalSession: {
-			CreateRequest: func() any { return &api.CreatePortalSessionRequest{} }, CreateResponse: func() any { return &api.CreatePortalSessionResponse{} },
-		},
-		api.MethodCreateCheckout: {
-			CreateRequest: func() any { return &api.CreateCheckoutRequest{} }, CreateResponse: func() any { return &api.CreateCheckoutResponse{} },
-		},
 		api.MethodGetShare:   {CreateRequest: func() any { return &api.GetShareRequest{} }, CreateResponse: func() any { return &api.GetShareResponse{} }},
 		api.MethodListShares: {CreateRequest: func() any { return &api.ListSharesRequest{} }, CreateResponse: func() any { return &api.ListSharesResponse{} }},
 		api.MethodRemoveReader: {
@@ -74,15 +59,6 @@ func getContracts() map[string]plugintest.MessageContract {
 		},
 		api.MethodGetShareInvitationStatus: {
 			CreateRequest: func() any { return &api.GetShareInvitationStatusRequest{} }, CreateResponse: func() any { return &api.GetShareInvitationStatusResponse{} },
-		},
-		api.MethodGetAccountState: {
-			CreateRequest: func() any { return &api.GetAccountStateRequest{} }, CreateResponse: func() any { return &api.GetAccountStateResponse{} },
-		},
-		api.MethodDeleteCloudData: {
-			CreateRequest: func() any { return &api.DeleteCloudDataRequest{} }, CreateResponse: func() any { return &api.DeleteCloudDataResponse{} },
-		},
-		api.MethodExportAccountData: {
-			CreateRequest: func() any { return &api.ExportAccountDataRequest{} }, CreateResponse: func() any { return &api.ExportAccountDataResponse{} },
 		},
 		api.MethodListReceived: {
 			CreateRequest: func() any { return &api.ListReceivedRequest{} }, CreateResponse: func() any { return &api.ListReceivedResponse{} },
@@ -120,8 +96,8 @@ func TestTheValuesOfStateAndMode(t *testing.T) {
 }
 
 func TestTheNamesOfTheSubscriptionMethodsAndPhases(t *testing.T) {
-	if api.MethodGetSubscription != "GetSubscription" || api.MethodCreateCheckout != "CreateCheckout" || api.MethodListPlans != "ListPlans" || api.MethodChangePlan != "ChangePlan" {
-		t.Errorf("methods %q and %q", api.MethodGetSubscription, api.MethodCreateCheckout)
+	if api.MethodGetSubscription != "GetSubscription" {
+		t.Errorf("method %q", api.MethodGetSubscription)
 	}
 	if api.PhaseNone != "none" || api.PhaseActive != "active" || api.PhaseGrace != "grace" || api.PhaseReadOnly != "readOnly" || api.PhaseDeleted != "deleted" {
 		t.Errorf("phases %q, %q, %q, %q, %q", api.PhaseNone, api.PhaseActive, api.PhaseGrace, api.PhaseReadOnly, api.PhaseDeleted)

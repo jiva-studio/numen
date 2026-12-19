@@ -21,7 +21,7 @@ describe('the settings views of the sync plugin', () => {
     activate(context, createMockHostServices())
 
     const views = context.getRegisteredSettingsViews()
-    expect(views.map((one) => one.id)).toStrictEqual(['vaults', 'shares', 'subscription'])
+    expect(views.map((one) => one.id)).toStrictEqual(['vaults', 'shares'])
     expect(views.at(0)).toMatchObject({ component: { name: 'VaultsView' } })
     expect(views.at(1)).toMatchObject({ component: { name: 'SharesPage' } })
     context.dispose()

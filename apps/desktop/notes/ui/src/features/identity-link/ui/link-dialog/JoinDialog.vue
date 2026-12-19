@@ -6,6 +6,7 @@
  * is given and says what the person did.
  */
 import { Dialog, type ScannerCamera } from '@numen/ui'
+import type { AccountPlugin } from '@/entities/identity'
 import type { JoinState } from '../../model/types'
 import { WORDS as words } from '../../words'
 import LinkActions from './LinkActions.vue'
@@ -13,7 +14,7 @@ import LinkProgress from './LinkProgress.vue'
 import LinkScanForm from './LinkScanForm.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-defineProps<{ state: JoinState; camera?: ScannerCamera }>()
+defineProps<{ state: JoinState; camera?: ScannerCamera; account?: AccountPlugin }>()
 
 const emit = defineEmits<{
   (e: 'change', text: string): void
@@ -52,6 +53,7 @@ const emit = defineEmits<{
       :link="state.link"
       role="joiner"
       :problem="state.problem"
+      v-bind="account === undefined ? {} : { account }"
     />
     <template #actions>
       <LinkActions

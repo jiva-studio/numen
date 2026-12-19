@@ -9,7 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 )
@@ -36,13 +36,13 @@ type WatchStream struct {
 }
 
 // WatchChanges opens the stream and reads its first message, which must be Started. Connect reports the refusal
-// of an open at the first read, so the refusal is returned here, mapped by syncprotocol.ReadError.
+// of an open at the first read, so the refusal is returned here, mapped by accountprotocol.ReadError.
 func (c *WatchClient) WatchChanges(ctx context.Context) (*WatchStream, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	stream, err := c.rpc.WatchChanges(ctx, connect.NewRequest(&syncv1.WatchChangesRequest{}))
 	if err != nil {
 		cancel()
-		return nil, syncprotocol.ReadError(err)
+		return nil, accountprotocol.ReadError(err)
 	}
 	opened := &WatchStream{stream: stream, cancel: cancel}
 	first, err := opened.Receive()
@@ -65,7 +65,7 @@ func (s *WatchStream) Receive() (*syncv1.WatchChangesResponse, error) {
 		return s.stream.Msg(), nil
 	}
 	if err := s.stream.Err(); err != nil {
-		return nil, syncprotocol.ReadError(err)
+		return nil, accountprotocol.ReadError(err)
 	}
 	return nil, io.EOF
 }

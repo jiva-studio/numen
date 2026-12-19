@@ -93,12 +93,12 @@ func TestFileProvider_DropDownloadAnswersNotFoundForAFileTheVaultDoesNotSync(t *
 	t.Parallel()
 	vault := hosttest.CreateOnDisk(t, "notes", nil)
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(synctest.Host{Root: vault})})
-	r.session = loops.NewSupervisor(func(ctx context.Context, address string) (*Backend, map[string]func(context.Context) error) {
-		backend, _ := r.start(ctx, address)
+	r.session = loops.NewSupervisor(func(ctx context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
+		backend, _ := r.start(ctx, addresses)
 		return backend, nil
 	})
 	t.Cleanup(r.stop)
-	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test"})
+	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
 
 	err := fileProvider{runtime: r}.DropDownload(t.Context(), string(vault.Vault().ID), "Books/Guide.pdf")
 

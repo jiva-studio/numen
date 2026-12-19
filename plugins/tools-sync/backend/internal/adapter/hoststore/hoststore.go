@@ -12,7 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -73,7 +73,7 @@ func New(vaults ports.Host) *State {
 // WithServer returns the state for the sync server at the address. It shares the files and the locks of the vaults
 // with s.
 func (s *State) WithServer(address string) *State {
-	normalized, err := syncprotocol.NormalizeAddress(address)
+	normalized, err := accountprotocol.NormalizeAddress(address)
 	if err != nil {
 		normalized = address
 	}

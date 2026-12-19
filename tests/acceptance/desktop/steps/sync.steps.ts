@@ -5,7 +5,7 @@ Given('a sync server runs', async ({ person }) => {
   await person.sync.start()
 })
 
-Then('this device is {signed} to the sync server', async ({ person }, isSignedIn: boolean) => {
+Then('this device is {signed} to the account server', async ({ person }, isSignedIn: boolean) => {
   if (isSignedIn) await person.computers.expectSignedIn()
   else await person.sync.expectNotSignedIn()
 })
@@ -14,7 +14,7 @@ When('{computer} opens the plans', async ({ person }, computer: ComputerName) =>
   await person.computers.openPlans(computer)
 })
 
-When('the sync server signs this device out', async ({ person }) => {
+When('the account server signs this device out', async ({ person }) => {
   await person.sync.endSession()
 })
 

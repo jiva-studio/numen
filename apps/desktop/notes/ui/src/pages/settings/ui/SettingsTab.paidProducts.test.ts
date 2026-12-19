@@ -76,6 +76,7 @@ const openSettings = async (
     health: {
       items: ref([]),
       commands: { getIds: () => [], run: vi.fn(() => Promise.resolve('')) },
+      isPluginEnabled: () => true,
     },
   })
   await rest.refresh()

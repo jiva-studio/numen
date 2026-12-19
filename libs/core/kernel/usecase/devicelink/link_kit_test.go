@@ -45,17 +45,29 @@ func (s *fakeChainStore) Delete(context.Context) error {
 	return nil
 }
 
-// linkDevice is one device: its key store, its chain file and the links in progress. The use cases are made over its
-// deps at each call; the link use cases reach its identity through the identity use cases.
+// publisherID is the plugin that carries the chain to the server, and syncID a plugin that keeps logs of the account and answers a revoke.
+const (
+	publisherID = "md.numen.account"
+	syncID      = "md.numen.tools.sync"
+)
+
+// answererList is the enabled plugins with the permission identity:revoke.
+type answererList []string
+
+func (l answererList) ListRevokeAnswerers() []string { return l }
+
+// linkDevice is one device: its key store, its chain file, the links in progress and the plugins a revoke waits for. The use
+// cases are made over its deps at each call; the link use cases reach its identity through the identity use cases.
 type linkDevice struct {
-	keys   *fakeKeyStore
-	chains *fakeChainStore
-	names  fakeNames
-	clock  *testsupport.ManualClock
-	deps   identity.Deps
-	links  *devicelink.Links
-	words  []string
-	since  uint64
+	keys      *fakeKeyStore
+	chains    *fakeChainStore
+	names     fakeNames
+	clock     *testsupport.ManualClock
+	deps      identity.Deps
+	links     *devicelink.Links
+	words     []string
+	since     uint64
+	answerers answererList
 }
 
 func newLinkDevice(name string, clock *testsupport.ManualClock) *linkDevice {
@@ -65,7 +77,7 @@ func newLinkDevice(name string, clock *testsupport.ManualClock) *linkDevice {
 }
 
 func (d *linkDevice) getLinkDeps() devicelink.Deps {
-	return devicelink.NewDeps(identity.NewStoredIdentity(d.deps), d.names, d.clock, testsupport.GetMachineEntropy(), d.links)
+	return devicelink.NewDeps(identity.NewStoredIdentity(d.deps), d.names, d.clock, testsupport.GetMachineEntropy(), d.links).WithRevokeAnswerers(d.answerers)
 }
 
 func (d *linkDevice) get() *identity.GetIdentity   { return identity.NewGetIdentity(d.deps) }
@@ -230,7 +242,7 @@ func (r *relay) carry(tb testing.TB, from, to *linkDevice) bool {
 
 func (r *relay) publish(tb testing.TB, device *linkDevice) bool {
 	tb.Helper()
-	pending, err := device.publish().Execute(tb.Context())
+	pending, err := device.publish().Execute(tb.Context(), publisherID)
 	if err != nil {
 		tb.Fatalf("GetChainPublish() = %v", err)
 	}

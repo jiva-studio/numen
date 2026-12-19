@@ -37,6 +37,8 @@ interface SettingsPagePlugins {
 export function registerSettingsPage(deps: SettingsPageDeps): void {
   const { foundation, plugins, windowTabs } = deps
   const { api, frame } = foundation
+  const isPluginEnabled = (pluginId: string): boolean =>
+    foundation.rest.read.getCommittedSetting([pluginId, 'enabled']) !== false
   const settingsPage = createSettingsPage({
     api: {
       settings: api.configuration.settings,
@@ -62,7 +64,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
       getSettingsViews: plugins.host.registered.getSettingsViews,
       ...(plugins.getSlotGroups ? { getSlotGroups: plugins.getSlotGroups } : {}),
       getSlotPoint: plugins.getSlotPoint,
-      health: { items: plugins.health, commands: plugins.commands },
+      health: { items: plugins.health, commands: plugins.commands, isPluginEnabled },
     },
   })
   foundation.settingsRequests.subscribe(settingsPage.configured.openSettings)

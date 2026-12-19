@@ -1,5 +1,5 @@
-// Package settingswire reads the settings of Numen Sync, and reports the settings of the sync server address and of the
-// epoch root key through a health item when one of them is not valid.
+// Package settingswire reads the settings of Numen Sync, and reports the settings of the sync server address, of the
+// sign-in server address and of the epoch root key through a health item when one of them is not valid.
 package settingswire
 
 import (
@@ -11,14 +11,17 @@ import (
 const (
 	// SettingServer is the name of the setting of the sync server address.
 	SettingServer = "server"
+	// SettingSignInServer is the name of the setting of the address of the server this device signs in to.
+	SettingSignInServer = "signInServer"
 	// SettingEpochRoot is the name of the setting of the epoch root key.
 	SettingEpochRoot = "epochRootKey"
 
-	keyEpochRoot      = "epoch-root"
-	keyInsecureServer = "insecure-server"
+	keyEpochRoot            = "epoch-root"
+	keyInsecureServer       = "insecure-server"
+	keyInsecureSignInServer = "insecure-sign-in-server"
 )
 
-// Settings reports the two settings.
+// Settings reports the three settings.
 type Settings struct {
 	health       *health.Client
 	warn         func(message string, err error)
@@ -50,38 +53,52 @@ func (s *Settings) ReportEpochRoot(ctx context.Context, err error) {
 	}
 }
 
-// ReadServerAddress returns the address when it is https or http on this computer, and an empty address otherwise.
-func (s *Settings) ReadServerAddress(address string) string {
+// ReadServerAddress returns the address of the setting, SettingServer or SettingSignInServer, when it is https or http on
+// this computer, and an empty address otherwise, which it reports through the health item of that setting.
+func (s *Settings) ReadServerAddress(setting, address string) string {
 	if address == "" {
 		return ""
 	}
+	server := getServerNotice(setting)
 	if err := s.checkAddress(address); err != nil {
-		s.reportInsecureServer(address)
+		s.reportInsecureServer(server, address)
 		return ""
 	}
-	s.clearInsecureServer()
+	s.clearInsecureServer(server)
 	return address
 }
 
-func (s *Settings) reportInsecureServer(address string) {
+// serverNotice is the health item of one server address setting: its key, the server it names and the setting.
+type serverNotice struct {
+	key, server, setting string
+}
+
+func getServerNotice(setting string) serverNotice {
+	if setting == SettingSignInServer {
+		return serverNotice{key: keyInsecureSignInServer, server: "sign-in server", setting: SettingSignInServer}
+	}
+	return serverNotice{key: keyInsecureServer, server: "sync server", setting: SettingServer}
+}
+
+func (s *Settings) reportInsecureServer(server serverNotice, address string) {
 	if s.health == nil {
 		return
 	}
 	err := s.health.Report(context.Background(), health.Item{
-		Key: keyInsecureServer, Severity: health.Warning, Text: "Numen Sync is off: the sync server address is not https",
+		Key: server.key, Severity: health.Warning, Text: "Numen Sync is off: the " + server.server + " address is not https",
 		Detail: address + " would send your session in clear text. Use an https address, or http on this computer only.",
-		Action: health.OpenSettings(SettingServer),
+		Action: health.OpenSettings(server.setting),
 	})
 	if err != nil {
-		s.warn("the health report of the insecure server failed", err)
+		s.warn("the health report of the insecure "+server.server+" failed", err)
 	}
 }
 
-func (s *Settings) clearInsecureServer() {
+func (s *Settings) clearInsecureServer(server serverNotice) {
 	if s.health == nil {
 		return
 	}
-	if err := s.health.Clear(context.Background(), keyInsecureServer); err != nil {
-		s.warn("clearing the health report of the insecure server failed", err)
+	if err := s.health.Clear(context.Background(), server.key); err != nil {
+		s.warn("clearing the health report of the insecure "+server.server+" failed", err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 // Deps are what the chat needs.
 type Deps struct {
 	Sessions ports.Sessions
+	Live     ports.LiveSession
 	Server   ports.Chatter
 }
 
@@ -40,14 +41,17 @@ func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest,
 	return finish, err
 }
 
-// ListModels returns the chat models of the server, chatmodel.DefaultID first.
+// ListModels returns the chat models of the server, chatmodel.DefaultID first, and never signs in: those the account may
+// use while a session lives, the public list without one or when the server ended it.
 func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
-	var models []chatmodel.Model
-	err := u.callWithSession(ctx, func(token string) error {
-		var err error
-		models, err = u.deps.Server.ListModels(ctx, token)
-		return err
-	})
+	token, err := u.deps.Live.GetLiveToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	models, err := u.deps.Server.ListModels(ctx, token)
+	if token != "" && errors.Is(err, session.ErrUnauthenticated) {
+		models, err = u.deps.Server.ListModels(ctx, "")
+	}
 	if err != nil {
 		return nil, err
 	}

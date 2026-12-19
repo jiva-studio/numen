@@ -21,9 +21,9 @@ service IdentityService {
   rpc CreateIdentity(CreateIdentityRequest) returns (CreateIdentityResponse);
 
   // StartRestore starts to restore the account of 12 recovery words on this device. It keeps the words
-  // and a new device key in memory and writes nothing: the sync plugin joins the existing account of the
-  // words, or the core makes the identity of the words alone after 30 seconds. Poll GetIdentity until it
-  // returns an identity.
+  // and a new device key until a plugin with the permission identity:link completes the restore with the
+  // chain the account server holds, or with none where the server holds no such account. No timer completes
+  // or drops the restore. Poll GetIdentity until it returns an identity.
   rpc StartRestore(StartRestoreRequest) returns (StartRestoreResponse);
 
   // DeleteIdentity removes the identity from this device. Without the 12 words it cannot be restored.
@@ -277,6 +277,23 @@ message DeviceInfo {
   string added_at = 3;
   bool is_this = 4;
   bool is_revoked = 5;
+  // removal is where the removal of the device stands; DEVICE_REMOVAL_UNSPECIFIED where none was asked for.
+  DeviceRemoval removal = 6;
+  // removal_detail is the reason a removal failed, set with DEVICE_REMOVAL_FAILED.
+  string removal_detail = 7;
+}
+
+// DeviceRemoval is where the removal of a device stands until the account server took its revoke.
+enum DeviceRemoval {
+  DEVICE_REMOVAL_UNSPECIFIED = 0;
+  // DEVICE_REMOVAL_PENDING is a revoke that waits for the plugins that carry it to the server.
+  DEVICE_REMOVAL_PENDING = 1;
+  // DEVICE_REMOVAL_SIGNED_OUT is a device whose sessions the account server ended; its revoke still waits.
+  DEVICE_REMOVAL_SIGNED_OUT = 2;
+  // DEVICE_REMOVAL_HELD is a revoke held because the device wrote entries of logs no plugin on this device keeps.
+  DEVICE_REMOVAL_HELD = 3;
+  // DEVICE_REMOVAL_FAILED is a revoke that ended without the server taking it; the device stays and can be removed again.
+  DEVICE_REMOVAL_FAILED = 4;
 }
 
 message ListDevicesRequest {}

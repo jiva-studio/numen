@@ -13,7 +13,8 @@ service SignInService {
   rpc GetChallenge(GetChallengeRequest) returns (GetChallengeResponse);
 
   // SignIn completes it: the device proves it holds the device key, and gets a session. Any failure is
-  // UNAUTHENTICATED, which says nothing more than that the sign-in failed.
+  // UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for an account with a deletion
+  // request: its refusal carries the detail AccountDeleted until the server erased the account.
   rpc SignIn(SignInRequest) returns (SignInResponse);
 }
 

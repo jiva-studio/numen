@@ -14,7 +14,7 @@
     "libs/shared/onnx": [],
     "libs/shared/pathscope": [],
     "libs/shared/rerank": [],
-    "libs/shared/syncprotocol": ["libs/shared/netaddr"],
+    "libs/shared/syncprotocol": ["libs/shared/accountprotocol", "libs/shared/netaddr"],
     "libs/shared/tokenizer": []
   },
   "packages": {

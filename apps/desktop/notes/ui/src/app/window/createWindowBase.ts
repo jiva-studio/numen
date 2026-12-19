@@ -71,6 +71,7 @@ function collectBaseCommands(parts: BaseCommandsParts) {
         listItems: parts.itemLists.listItems,
         writeMessage,
       },
+      plugins: { enablePlugin: tabs.enablePlugin, writeMessage },
     },
     words,
   )

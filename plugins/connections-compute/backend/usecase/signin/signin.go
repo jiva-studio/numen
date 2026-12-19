@@ -58,6 +58,19 @@ func (s *SignIn) GetToken(ctx context.Context) (string, error) {
 	return s.signIn(ctx)
 }
 
+// GetLiveToken returns the token of the session while it lasts a minute more and was opened for the server addresses
+// the settings hold now, and an empty token otherwise. It never signs in.
+func (s *SignIn) GetLiveToken(ctx context.Context) (string, error) {
+	if err := s.lock(ctx); err != nil {
+		return "", err
+	}
+	defer s.unlock()
+	if s.isUsable() {
+		return s.current.Token, nil
+	}
+	return "", nil
+}
+
 // Refresh signs in again after a server refused the failed token. It returns at once when the session changed
 // since and lasts a minute more.
 func (s *SignIn) Refresh(ctx context.Context, failed string) error {

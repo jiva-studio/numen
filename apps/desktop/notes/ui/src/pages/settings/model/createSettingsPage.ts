@@ -1,11 +1,12 @@
 /**
  * The settings tab: the installation it edits and the kind of tab that shows it.
  */
-import type { Component, Ref } from 'vue'
+import { computed, type Component, type Ref } from 'vue'
 import type { CommandsHost } from '@numen/plugin-host'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
   createPluginRetry,
+  type PluginInfo,
   type SettingEdit,
   type SettingsApi,
   type SettingsStore,
@@ -13,6 +14,7 @@ import {
 import type { ConnectionApi, ConnectionStore } from '@/entities/connection'
 import {
   createIdentityStore,
+  type AccountPlugin,
   type IdentityApi,
   type IdentityStore,
   type KitProof,
@@ -41,10 +43,11 @@ import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
 
-/** The health items of the plugins, and the commands of the window their fixes run. */
+/** The health items of the plugins, the commands their fixes run, and which plugins are on. */
 interface HealthDeps {
   items: Readonly<Ref<readonly PluginHealthItem[]>>
   commands: Pick<CommandsHost, 'getIds' | 'run'>
+  isPluginEnabled: (pluginId: string) => boolean
 }
 
 /** The calls of the core the settings tab makes. */
@@ -160,11 +163,12 @@ function createInstallationPluginFiles(
 }
 
 function createInstallationHealth(
-  { items, commands }: HealthDeps,
+  { items, commands, isPluginEnabled }: HealthDeps,
   reportError: (error: unknown) => void,
 ) {
   return {
     items,
+    isPluginEnabled,
     canRunCommand: (command: string) => commands.getIds().includes(command),
     runCommand: (command: string, values: Readonly<Record<string, string>>) =>
       runInBackground(commands.run(command, undefined, undefined, values), reportError),
@@ -250,10 +254,7 @@ function createInstallationLicenses(licenses: LicenseStore) {
 }
 
 function createInstallationIdentity(
-  identity: Pick<
-    IdentityStore,
-    'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'saveKit'
-  >,
+  identity: Pick<IdentityStore, 'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete'>,
 ): IdentityCalls {
   return {
     identity: identity.identity,
@@ -262,9 +263,32 @@ function createInstallationIdentity(
     create: (words: readonly string[]) => identity.create(words),
     delete: () => identity.delete(),
     recovery: {
-      generateWords: () => identity.generateWords(),
-      restore: (proof: KitProof, signal?: AbortSignal) => identity.restore(proof, signal),
-      saveKit: (proof: KitProof) => identity.saveKit(proof),
+      generateWords: () => identity.recovery.generateWords(),
+      restore: (proof: KitProof, signal?: AbortSignal) => identity.recovery.restore(proof, signal),
+      saveKit: (proof: KitProof) => identity.recovery.saveKit(proof),
+    },
+  }
+}
+
+/** The permission of the plugin that runs the restore, the link and the revoke at the account server. */
+const LINK_PERMISSION = 'identity:link'
+
+const hasLinkPermission = (plugin: PluginInfo): boolean =>
+  plugin.contributions?.some(
+    (section) =>
+      section.kind === 'permissions' && section.items.some((item) => item.text === LINK_PERMISSION),
+  ) ?? false
+
+function createAccountPlugin(rest: SettingsStore): AccountPlugin {
+  const findPlugin = () => rest.state.plugins.value.find(hasLinkPermission)
+  return {
+    isEnabled: computed(() => {
+      const plugin = findPlugin()
+      return plugin === undefined || rest.read.getCommittedSetting([plugin.id, 'enabled']) !== false
+    }),
+    enable: async () => {
+      const plugin = findPlugin()
+      if (plugin !== undefined) await rest.write.writeSetting([plugin.id, 'enabled'], true)
     },
   }
 }
@@ -290,6 +314,8 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
       ...createInstallationIdentity(deps.identity),
       keyFile: deps.keyFile,
       devices: deps.identity.devices,
+      account: createAccountPlugin(deps.settings.rest),
+      isRestoreWaiting: deps.identity.recovery.isRestoreWaiting,
     },
   }
 }

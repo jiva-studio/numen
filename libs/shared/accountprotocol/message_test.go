@@ -3,6 +3,7 @@ package accountprotocol_test
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/hex"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
@@ -83,4 +84,78 @@ func TestVersion_IsTwo(t *testing.T) {
 	if accountprotocol.HeaderVersion != "Numen-Sync-Protocol" {
 		t.Errorf("HeaderVersion = %q", accountprotocol.HeaderVersion)
 	}
+}
+
+func TestGetAccountDeleteMessage_UsesItsOwnLabelSoASignInSignatureNeverDeletes(t *testing.T) {
+	t.Parallel()
+	challenge := newChallenge()
+	key := bytes.Repeat([]byte{3}, 32)
+
+	deleting := accountprotocol.GetAccountDeleteMessage(challenge, key, 1)
+	signingIn := accountprotocol.GetSignInMessage(challenge, key, 1)
+
+	if !bytes.HasPrefix(deleting, append([]byte("numen-sync/account-delete/v1"), 0)) {
+		t.Errorf("message = %q, want the label numen-sync/account-delete/v1 first", deleting)
+	}
+	if bytes.Equal(deleting, signingIn) {
+		t.Error("the delete message equals the sign-in message")
+	}
+	tail := len("numen-sync/account-delete/v1")
+	if !bytes.Equal(deleting[tail:], signingIn[len("numen-sync/sign-in/v1"):]) {
+		t.Error("the delete message differs from the sign-in message after the label")
+	}
+}
+
+func TestGetChainReadMessage_ProducesTheFrozenBytes(t *testing.T) {
+	t.Parallel()
+	challenge := &accountv1.GetChallengeResponse{
+		ChallengeId: bytes.Repeat([]byte{1}, 16), Nonce: bytes.Repeat([]byte{2}, 32),
+		ExpiresAt: 1_795_000_000, Audience: "https://sync.numen.md",
+	}
+	want := decodeHex(t,
+		"6e756d656e2d73796e632f636861696e2d726561642f7631001568747470733a2f2f73796e632e6e756d656e2e6d6402"+
+			"02020202020202020202020202020202020202020202020202020202020202000000006afd86c0030303030303030303"+
+			"030303030303030303030303030303030303030303030300000001")
+
+	got := accountprotocol.GetChainReadMessage(challenge, bytes.Repeat([]byte{3}, 32), 1)
+
+	if !bytes.Equal(got, want) {
+		t.Errorf("message = %x\nwant      %x", got, want)
+	}
+}
+
+func TestGetChainReadMessage_DiffersFromTheSignInMessageOfTheSameInputs(t *testing.T) {
+	t.Parallel()
+	key := bytes.Repeat([]byte{3}, 32)
+
+	if bytes.Equal(accountprotocol.GetChainReadMessage(newChallenge(), key, 1), accountprotocol.GetSignInMessage(newChallenge(), key, 1)) {
+		t.Error("a signature of a sign-in is also a signature of a chain read")
+	}
+}
+
+func TestGetChainReadMessage_ChangesWithEveryFieldItCovers(t *testing.T) {
+	t.Parallel()
+	key := bytes.Repeat([]byte{3}, 32)
+	base := accountprotocol.GetChainReadMessage(newChallenge(), key, 1)
+
+	for name, message := range map[string][]byte{
+		"audience": accountprotocol.GetChainReadMessage(withChallenge(func(c *accountv1.GetChallengeResponse) { c.Audience = "https://other.example" }), key, 1),
+		"nonce":    accountprotocol.GetChainReadMessage(withChallenge(func(c *accountv1.GetChallengeResponse) { c.Nonce[0] ^= 1 }), key, 1),
+		"expiry":   accountprotocol.GetChainReadMessage(withChallenge(func(c *accountv1.GetChallengeResponse) { c.ExpiresAt++ }), key, 1),
+		"key":      accountprotocol.GetChainReadMessage(newChallenge(), bytes.Repeat([]byte{4}, 32), 1),
+		"version":  accountprotocol.GetChainReadMessage(newChallenge(), key, 2),
+	} {
+		if bytes.Equal(message, base) {
+			t.Errorf("a change of the %s leaves the message as it was", name)
+		}
+	}
+}
+
+func decodeHex(tb testing.TB, text string) []byte {
+	tb.Helper()
+	decoded, err := hex.DecodeString(text)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return decoded
 }
