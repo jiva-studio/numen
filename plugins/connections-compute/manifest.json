@@ -32,7 +32,7 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Transcribe",
+        "title": "Transcribe with Numen Compute",
         "when": "target.contentType.startsWith('audio/')"
       }
     ],
