@@ -2,24 +2,21 @@
 /**
  * The identity of this device: its fingerprints, devices and recovery kit when it has one, and
  * otherwise the way to make one (a dialog of two steps: write down twelve words, check three of them)
- * or to restore one in a dialog from its words or from two sheets of a kit.
+ * or to restore one in a dialog from its words or from two sheets of a kit. While the backup of an
+ * identity is not made, a reminder offers the kit and the check of the words, and a restore or the
+ * identity of another device may replace it once the person confirms.
  */
 import { computed } from 'vue'
-import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
-import {
-  CardActions,
-  EmptyBlock,
-  IslandCard,
-  Toast,
-  runInBackground,
-  type CardActionItem,
-} from '@numen/ui'
+import { KeyRound } from '@lucide/vue'
+import { CardActions, EmptyBlock, IslandCard, Toast, runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { InstallationIdentity } from '../../types'
 import { useIdentityJoin } from '../../model/useIdentityJoin'
 import {
   useIdentitySection,
   useRecoveryKit,
+  useWordsBackup,
+  BackupReminder,
   RestoreSheetsDialog,
   RestoreTypedDialog,
   RestoreWordsDialog,
@@ -30,12 +27,21 @@ import {
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
 import IdentityDetails from './IdentityDetails.vue'
+import { deleteBeforeJoin, getNoneActions } from './restoreActions'
+import { watchBackupRequest, type BackupRequest } from './backupRequest'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ identity: InstallationIdentity }>()
+const props = defineProps<{
+  identity: InstallationIdentity
+  backupRequest?: BackupRequest | null
+}>()
 
 /* --------------------------------- State ---------------------------------- */
-const kit = useRecoveryKit(() => props.identity)
+const backup = useWordsBackup(() => props.identity)
+const kit = useRecoveryKit(
+  () => props.identity,
+  () => onCheckWords(),
+)
 const section = useIdentitySection(() => props.identity, kit.actions.hold)
 const { identity: current, step, setup, call, confirmation, restore, deletion, actions } = section
 const { words: restoring, typed: typing, scanning } = restore
@@ -49,53 +55,51 @@ const {
   canJoin: () => current.value === undefined && step.value === 'idle',
   onLinked: onLoadLinkedIdentity,
 })
-
-const noneActions = computed<readonly CardActionItem[]>(() => {
-  const isDisabled = call.isBusy.value
-  return [
-    {
-      id: 'restore',
-      label: words.identityRestore,
-      icon: RotateCcw,
-      isDisabled,
-      choices: [
-        {
-          id: 'restore-words',
-          label: words.identityRestoreFromWords,
-          detail: words.identityRestoreFromWordsDetail,
-          icon: KeyRound,
-        },
-        {
-          id: 'restore-sheets',
-          label: words.identityRestoreKit,
-          detail: words.identityRestoreScanDetail,
-          icon: ScanQrCode,
-        },
-        {
-          id: 'restore-typed',
-          label: words.identityRestoreKit,
-          detail: words.identityRestoreTypeDetail,
-          icon: Keyboard,
-        },
-      ],
-    },
-    { id: 'join', label: words.identityJoin, icon: QrCode, isDisabled },
-    {
-      id: 'create',
-      label: words.identityCreate,
-      icon: Plus,
-      isDisabled,
-      isPrimary: true,
-      isLabelKept: true,
-    },
-  ]
+const isBusy = computed(
+  () => call.isBusy.value || kit.call.isBusy.value || backup.call.isBusy.value,
+)
+const isReminded = computed(
+  () => current.value !== undefined && !current.value.isBackedUp && !current.value.isRevoked,
+)
+const toast = computed(() => {
+  if (backup.isChecked.value) return words.wordsChecked
+  return kit.isSaved.value ? words.kitSaved : ''
 })
 
+const noneActions = computed(() => getNoneActions(call.isBusy.value))
+
+/* --------------------------------- Hooks ---------------------------------- */
+watchBackupRequest(() => props.backupRequest, current, {
+  create: () => actions.startSetup(),
+  downloadKit: () => kit.actions.download(),
+  checkWords: () => backup.actions.open(),
+  report: (caught) => (call.problem.value = formatError(caught)),
+})
+
+/* -------------------------------- Handlers -------------------------------- */
 function onChooseNone(id: string): void {
   if (id === 'restore-words' || id === 'restore-sheets' || id === 'restore-typed')
     actions.startRestore(id)
   else if (id === 'join') openJoin()
   else runInBackground(actions.startSetup(), (caught) => (call.problem.value = formatError(caught)))
+}
+
+function onCheckWords(): void {
+  runInBackground(backup.actions.open(), (caught) => (call.problem.value = formatError(caught)))
+}
+
+function onReplace(id: string): void {
+  if (id !== 'join') {
+    onChooseNone(id)
+    return
+  }
+  const report = (problem: string): void => {
+    call.problem.value = problem
+  }
+  runInBackground(
+    deleteBeforeJoin(() => props.identity.delete(), openJoin, report),
+    (caught) => report(formatError(caught)),
+  )
 }
 
 function onLoadLinkedIdentity(): void {
@@ -110,20 +114,27 @@ function onLoadLinkedIdentity(): void {
     <IdentityDetails
       :info="current"
       :problem="call.problem.value"
-      :is-busy="call.isBusy.value || kit.call.isBusy.value"
+      :is-busy="isBusy"
       :is-asking-delete="deletion.isAskingDelete.value"
       :devices="identity.devices"
       @ask="deletion.askDelete"
+      @replace="onReplace"
       @confirm="deletion.confirmDelete"
       @cancel="deletion.cancelDelete"
     >
+      <BackupReminder
+        v-if="isReminded"
+        :problem="backup.isOpen.value ? '' : backup.call.problem.value"
+        :is-busy="isBusy"
+        @download="kit.actions.download"
+        @check="onCheckWords"
+      />
       <RecoveryKitRow
         :problem="kit.isAsking.value ? '' : kit.call.problem.value"
-        :is-busy="call.isBusy.value || kit.call.isBusy.value"
+        :is-busy="isBusy"
         @download="kit.actions.download"
       />
     </IdentityDetails>
-
     <RecoveryKitDialog
       v-if="kit.isAsking.value"
       :text="kit.proof.text.value"
@@ -134,8 +145,26 @@ function onLoadLinkedIdentity(): void {
       @download="kit.actions.submit"
       @cancel="kit.actions.close"
     />
-
-    <Toast :text="kit.isSaved.value ? words.kitSaved : ''" />
+    <IdentitySetup
+      v-if="backup.isOpen.value"
+      is-backup
+      :stage="backup.setup.stage.value"
+      :recovery-words="backup.setup.recoveryWords.value"
+      :positions="backup.confirmation.positions.value"
+      :entered="backup.confirmation.entered.value"
+      :wrong="backup.confirmation.wrong.value"
+      :is-complete="backup.confirmation.isComplete.value"
+      :problem="backup.call.problem.value"
+      :is-busy="backup.call.isBusy.value"
+      :is-copied="backup.setup.isCopied.value"
+      @change="backup.actions.setEntered"
+      @copy="backup.setup.copy"
+      @check="backup.setup.showCheck"
+      @back="backup.setup.showWords"
+      @keep="backup.actions.confirm"
+      @cancel="backup.actions.close"
+    />
+    <Toast :text="toast" />
   </template>
 
   <IslandCard v-else :title="words.identitySection">
@@ -146,17 +175,6 @@ function onLoadLinkedIdentity(): void {
       :icon="KeyRound"
       :title="words.identityNoneTitle"
       :text="words.identityNoneDetail"
-    />
-
-    <JoinDialog
-      v-if="join"
-      :state="join.state.value"
-      @change="join.setText"
-      @scanned="join.scan"
-      @extra="join.pressExtra"
-      @submit="join.submit"
-      @decline="join.decline"
-      @close="closeJoin"
     />
 
     <p
@@ -185,39 +203,50 @@ function onLoadLinkedIdentity(): void {
       @keep="actions.keep"
       @cancel="actions.cancel"
     />
-
-    <RestoreWordsDialog
-      v-if="step === 'restore-words'"
-      :text="restoring.text.value"
-      :reading="restoring.reading.value"
-      :problem="call.problem.value"
-      :is-busy="call.isBusy.value"
-      @change="restoring.setText"
-      @restore="actions.restore"
-      @cancel="actions.cancel"
-    />
-
-    <RestoreSheetsDialog
-      v-if="step === 'restore-sheets'"
-      :slots="scanning.slots.value"
-      :note="scanning.note.value"
-      :problem="call.problem.value"
-      :is-busy="call.isBusy.value"
-      @scanned="scanning.scan"
-      @cancel="actions.cancel"
-    />
-
-    <RestoreTypedDialog
-      v-if="step === 'restore-typed'"
-      :sheets="typing.sheets.value"
-      :reading="typing.reading.value"
-      :problem="call.problem.value"
-      :is-busy="call.isBusy.value"
-      @change="typing.setSheet"
-      @restore="actions.restoreTyped"
-      @cancel="actions.cancel"
-    />
   </IslandCard>
+
+  <JoinDialog
+    v-if="join"
+    :state="join.state.value"
+    @change="join.setText"
+    @scanned="join.scan"
+    @extra="join.pressExtra"
+    @submit="join.submit"
+    @decline="join.decline"
+    @close="closeJoin"
+  />
+
+  <RestoreWordsDialog
+    v-if="step === 'restore-words'"
+    :text="restoring.text.value"
+    :reading="restoring.reading.value"
+    :problem="call.problem.value"
+    :is-busy="call.isBusy.value"
+    @change="restoring.setText"
+    @restore="actions.restore"
+    @cancel="actions.cancel"
+  />
+
+  <RestoreSheetsDialog
+    v-if="step === 'restore-sheets'"
+    :slots="scanning.slots.value"
+    :note="scanning.note.value"
+    :problem="call.problem.value"
+    :is-busy="call.isBusy.value"
+    @scanned="scanning.scan"
+    @cancel="actions.cancel"
+  />
+
+  <RestoreTypedDialog
+    v-if="step === 'restore-typed'"
+    :sheets="typing.sheets.value"
+    :reading="typing.reading.value"
+    :problem="call.problem.value"
+    :is-busy="call.isBusy.value"
+    @change="typing.setSheet"
+    @restore="actions.restoreTyped"
+    @cancel="actions.cancel"
+  />
 </template>
 
 <style scoped>

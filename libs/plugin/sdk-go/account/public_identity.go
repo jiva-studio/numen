@@ -16,6 +16,7 @@ func readPublicIdentity(message *v1.GetPublicIdentityResponse) (PublicIdentity, 
 		KeyEpoch:           message.GetKeyEpoch(),
 		ChainLength:        message.GetChainLength(),
 		IsRevoked:          message.GetIsRevoked(),
+		IsBackedUp:         message.GetIsBackedUp(),
 	}, nil
 }
 
@@ -28,6 +29,7 @@ func toPublicResponse(message *v1.HostAccountServiceGetOrCreateIdentityResponse)
 		KeyEpoch:           message.GetKeyEpoch(),
 		ChainLength:        message.GetChainLength(),
 		IsRevoked:          message.GetIsRevoked(),
+		IsBackedUp:         message.GetIsBackedUp(),
 		Error:              message.GetError(),
 	}
 }

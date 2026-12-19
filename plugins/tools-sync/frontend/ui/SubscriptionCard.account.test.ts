@@ -58,6 +58,8 @@ const createAccountClient = (state: AccountStateResponse) => {
     exportAccountData: vi.fn<AccountClient['exportAccountData']>(() =>
       Promise.resolve(EXPORT_DOCUMENT),
     ),
+    getOrCreateIdentity: vi.fn<AccountClient['getOrCreateIdentity']>(() => Promise.resolve(true)),
+    isBackedUp: vi.fn<AccountClient['isBackedUp']>(() => Promise.resolve(true)),
   }
 }
 

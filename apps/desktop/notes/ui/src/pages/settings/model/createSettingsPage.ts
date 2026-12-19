@@ -16,6 +16,7 @@ import {
   type IdentityApi,
   type IdentityStore,
   type KitProof,
+  type WordAnswer,
 } from '@/entities/identity'
 import { createKeyFileStore, type KeyFileApi, type KeyFileStore } from '@/entities/key-file'
 import { createLicenseStore, type LicenseApi, type LicenseStore } from '@/entities/license'
@@ -252,7 +253,7 @@ function createInstallationLicenses(licenses: LicenseStore) {
 function createInstallationIdentity(
   identity: Pick<
     IdentityStore,
-    'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'saveKit'
+    'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'backup'
   >,
 ): IdentityCalls {
   return {
@@ -264,7 +265,9 @@ function createInstallationIdentity(
     recovery: {
       generateWords: () => identity.generateWords(),
       restore: (proof: KitProof, signal?: AbortSignal) => identity.restore(proof, signal),
-      saveKit: (proof: KitProof) => identity.saveKit(proof),
+      saveKit: (proof?: KitProof) => identity.backup.saveKit(proof),
+      getWords: () => identity.backup.getWords(),
+      confirmWords: (answers: readonly WordAnswer[]) => identity.backup.confirmWords(answers),
     },
   }
 }

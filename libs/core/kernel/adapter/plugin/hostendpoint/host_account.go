@@ -72,7 +72,7 @@ func (e *accountEndpoint) GetPublicIdentity(
 	}
 	return connect.NewResponse(&v1.GetPublicIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint, DeviceSignKey: public.DeviceSignKey,
-		Chain: public.Chain, KeyEpoch: public.KeyEpoch, ChainLength: checkedint.ClampUint32(public.ChainLength), IsRevoked: public.IsRevoked,
+		Chain: public.Chain, KeyEpoch: public.KeyEpoch, ChainLength: checkedint.ClampUint32(public.ChainLength), IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
 		Error: code,
 	}), nil
 }
@@ -93,7 +93,7 @@ func (e *accountEndpoint) GetOrCreateIdentity(
 	}
 	return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint, DeviceSignKey: public.DeviceSignKey,
-		Chain: public.Chain, KeyEpoch: public.KeyEpoch, ChainLength: checkedint.ClampUint32(public.ChainLength), IsRevoked: public.IsRevoked,
+		Chain: public.Chain, KeyEpoch: public.KeyEpoch, ChainLength: checkedint.ClampUint32(public.ChainLength), IsRevoked: public.IsRevoked, IsBackedUp: public.IsBackedUp,
 		Error: code,
 	}), nil
 }

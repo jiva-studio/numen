@@ -14,6 +14,7 @@ const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 
 interface Server {
   hasIdentity: boolean
+  isBackedUp?: boolean
   isSyncChosen?: boolean
   connected?: string[]
   phase?: 'none' | 'active'
@@ -124,6 +125,12 @@ const stubServer = (server: Server) => {
               },
             ],
           }),
+        )
+      case 'GetOrCreateIdentity':
+        return Promise.resolve(
+          server.hasIdentity
+            ? Response.json({ isBackedUp: server.isBackedUp ?? true })
+            : refuseNoIdentity(),
         )
       case 'CreateCheckout':
         return Promise.resolve(Response.json({ checkoutUrl: CHECKOUT_URL }))

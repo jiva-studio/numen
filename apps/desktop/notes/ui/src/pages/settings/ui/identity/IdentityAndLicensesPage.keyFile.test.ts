@@ -67,6 +67,8 @@ const openPage = async (core: ReturnType<typeof createCore>) => {
         generateWords: vi.fn(() => Promise.resolve(asFailure('No words.'))),
         restore: vi.fn(() => Promise.resolve(asFailure('Not restored.'))),
         saveKit: vi.fn(() => Promise.resolve(asFailure('Not saved.'))),
+        getWords: vi.fn(() => Promise.resolve(asFailure('No words.'))),
+        confirmWords: vi.fn(() => Promise.resolve(asFailure('Not checked.'))),
       },
       devices: createInertDevices(),
     },

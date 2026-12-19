@@ -21,6 +21,7 @@ export interface SubscriptionViewServices {
   readonly accountClient: AccountClient
   readonly syncStatus: StatusStore
   readonly openSettings?: (() => void) | undefined
+  readonly requireBackup?: ((action: () => Promise<unknown>) => Promise<void>) | undefined
 }
 
 export function createSubscriptionView(
@@ -31,7 +32,7 @@ export function createSubscriptionView(
   host: { readonly ui: PluginUi },
   services: SubscriptionViewServices,
 ) {
-  const { accountClient, syncStatus, openSettings } = services
+  const { accountClient, syncStatus, openSettings, requireBackup } = services
   const saveFile = createSaveFile(host.ui.dialogs)
   return defineComponent({
     name: 'SubscriptionView',
@@ -48,6 +49,7 @@ export function createSubscriptionView(
             settings: plugin.settings,
             accountData,
             hasIdentity: () => syncStatus.change.value?.status.hasIdentity,
+            requireBackup,
             openSettings,
             syncStatus,
           },

@@ -28,6 +28,7 @@ import {
 import { type BackupClient, type BackupRpc, createBackupClient } from './backup'
 
 export type { IdentityFailure, IdentityInfo } from './answers'
+export type { BackupClient } from './backup'
 
 /** The device that has the account is the host, a device with none is the joiner. */
 type LinkRole = 'host' | 'joiner'

@@ -2,6 +2,7 @@
 export { createIdentityStore, type IdentityStore } from './model/identity'
 export {
   createAccountApi,
+  createBackupApi,
   createDevicesApi,
   createDeviceLinkApi,
   type IdentityApi,
@@ -14,4 +15,5 @@ export type {
   LinkMode,
   LinkPhase,
   LinkRole,
+  WordAnswer,
 } from './lib/types'

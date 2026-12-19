@@ -43,6 +43,11 @@ export type IdentityErrorCode =
 export type KitProof =
   { readonly words: readonly string[] } | { readonly sheets: readonly (readonly string[])[] }
 
+/** The word the person typed for a position of the recovery words, from 1 to 12. */
+export interface WordAnswer {
+  readonly position: number
+  readonly word: string
+}
 /** A served refusal with the reason the core gives. */
 export interface IdentityFailure {
   readonly error: IdentityErrorCode
