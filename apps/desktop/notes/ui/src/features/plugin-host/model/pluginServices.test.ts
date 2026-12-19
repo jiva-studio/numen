@@ -318,6 +318,42 @@ describe('the notes of the vault a plugin is handed', () => {
     expect(listRelatedNotes).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps no related notes that were asked for before the vault changed', async () => {
+    const unlinked = { focus: { path: 'Harbour.md', title: 'Harbour' }, focusType: 'note' }
+    const linked = {
+      ...unlinked,
+      relatedNotes: [{ note: { path: 'Quay.md', title: 'Quay' }, relation: 2, relatedTo: '' }],
+    }
+    let answerBeforeChange: (graphs: { graphs: (typeof unlinked)[] }) => void = () => {}
+    const listRelatedNotes = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerBeforeChange = resolve
+          }),
+      )
+      .mockImplementation(() => ({ graphs: [linked] }))
+    const api = createAnsweredApi({ notes: { listRelatedNotes, listHeadings: vi.fn() } })
+    const notes = createVaultNotes({
+      notes: api.vault.note,
+      getFileKinds: api.vault.file.getFileKinds,
+      search: { searchNames: vi.fn() },
+      making: {} as NoteCreator,
+      pluginNotes: { readNote: vi.fn(), writeNote: vi.fn(), write: vi.fn() },
+    })
+
+    const beforeChange = notes.listRelatedNotes(['Harbour.md'], 1)
+    await vi.waitFor(() => expect(listRelatedNotes).toHaveBeenCalledTimes(1))
+    notes.clearRelatedNotes()
+    answerBeforeChange({ graphs: [unlinked] })
+    await beforeChange
+    const [afterChange] = await notes.listRelatedNotes(['Harbour.md'], 1)
+
+    expect(listRelatedNotes).toHaveBeenCalledTimes(2)
+    expect(afterChange?.related.map((item) => item.title)).toEqual(['Quay'])
+  })
+
   it('finds notes by name, twenty unless told how many', async () => {
     const { notes, search } = createNotes()
 
