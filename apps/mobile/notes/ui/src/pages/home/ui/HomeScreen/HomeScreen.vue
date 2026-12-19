@@ -141,6 +141,7 @@ function onBack(): void {
         :downloading="items.downloading.value"
         :new-title="newNote.title.value"
         :chats="talk.chats.value"
+        :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
