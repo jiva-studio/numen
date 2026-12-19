@@ -94,6 +94,11 @@ function getIndex(id: string): number {
 </template>
 
 <style scoped>
+:where(.screen-switch) {
+  --screen-scale: 0.88;
+  --screen-duration: var(--numen-motion-screen);
+}
+
 .screen-switch {
   position: relative;
   overflow: hidden;
@@ -109,9 +114,7 @@ function getIndex(id: string): number {
 
 .screen-switch__screen {
   --screen-radius: var(--numen-radius-screen);
-  --screen-scale: var(--numen-screen-transition-scale, 0.88);
   --screen-distance: 104%;
-  --screen-duration: var(--numen-screen-transition-duration, var(--numen-motion-screen));
   position: absolute;
   inset: 0;
   overflow: hidden;
