@@ -72,18 +72,20 @@ type Deps struct {
 // when Wake is called, and raises nothing. While the sign-ins fail, a call keeps the session this device holds; one that
 // was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff. A sign-in
 // refused because the account was deleted forgets the account through Deleted, after which the device signs in no more
-// until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff.
+// until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff, before any other
+// sign-in, so the device never signs in to the new account the server opens once it erased the deleted one.
 type Keep struct {
 	deps  Deps
 	woken chan struct{}
 
-	mu      sync.Mutex
-	failure error
+	mu               sync.Mutex
+	failure          error
+	hasPendingForget bool
 }
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, woken: make(chan struct{}, 1), mu: sync.Mutex{}, failure: nil}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1), mu: sync.Mutex{}, failure: nil, hasPendingForget: false}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -106,14 +108,15 @@ func (u *Keep) Execute(ctx context.Context) error {
 }
 
 func (u *Keep) signIn(ctx context.Context) time.Duration {
-	current, err := u.deps.SignIn.Execute(ctx)
+	var current domain.Session
+	var err error
+	if u.isForgetPending() {
+		err = domain.ErrAccountDeleted
+	} else {
+		current, err = u.deps.SignIn.Execute(ctx)
+	}
 	if errors.Is(err, domain.ErrAccountDeleted) && u.deps.Deleted != nil && ctx.Err() == nil {
-		if forgetErr := u.deps.Deleted.Execute(ctx); forgetErr != nil {
-			err = errors.Join(err, forgetErr)
-		} else {
-			u.record(err)
-			err = domain.ErrSyncNotChosen
-		}
+		err = u.forgetAccount(ctx, err)
 	}
 	if errors.Is(err, domain.ErrSyncNotChosen) {
 		u.setFailure(nil)
@@ -134,6 +137,16 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 		u.deps.Deleted.ClearItem(ctx)
 	}
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
+}
+
+func (u *Keep) forgetAccount(ctx context.Context, refusal error) error {
+	if err := u.deps.Deleted.Execute(ctx); err != nil {
+		u.setForgetPending(true)
+		return errors.Join(refusal, err)
+	}
+	u.setForgetPending(false)
+	u.record(refusal)
+	return domain.ErrSyncNotChosen
 }
 
 func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
@@ -216,6 +229,18 @@ func (u *Keep) getFailure() error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.failure
+}
+
+func (u *Keep) setForgetPending(isPending bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.hasPendingForget = isPending
+}
+
+func (u *Keep) isForgetPending() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.hasPendingForget
 }
 
 func (u *Keep) isReplaced(failed string) bool {
