@@ -2,6 +2,9 @@ package service
 
 import (
 	"errors"
+	"maps"
+	"net/url"
+	"reflect"
 	"testing"
 	"time"
 
@@ -63,6 +66,38 @@ func TestTheLanguageOfTheRequestGoesToTheServer(t *testing.T) {
 
 	if got := w.stand.ListListenStreams()[0].Query.Get("language"); got != "ru" {
 		t.Errorf("language = %q, want ru", got)
+	}
+}
+
+func TestTheServerEndsAnUtteranceAfter100MillisecondsOfSilenceOnlyForSwitchingLanguages(t *testing.T) {
+	sound := url.Values{
+		"model": {"nova-3"}, "interim_results": {"true"}, "smart_format": {"true"},
+		"encoding": {"linear16"}, "sample_rate": {"16000"}, "channels": {"1"},
+	}
+	for _, test := range []struct {
+		name     string
+		language string
+		want     url.Values
+	}{
+		{"no language", "", url.Values{"language": {"multi"}, "endpointing": {"100"}}},
+		{"multi", "multi", url.Values{"language": {"multi"}, "endpointing": {"100"}}},
+		{"ru", "ru", url.Values{"language": {"ru"}}},
+		{"en-US", "en-US", url.Values{"language": {"en-US"}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w := newWorld(t, "session-1")
+			w.say("kitchen", "\x10\x00")
+
+			if _, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen", Language: test.language}); err != nil {
+				t.Fatal(err)
+			}
+
+			want := maps.Clone(sound)
+			maps.Copy(want, test.want)
+			if got := w.stand.ListListenStreams()[0].Query; !reflect.DeepEqual(got, want) {
+				t.Errorf("query = %v, want %v", got, want)
+			}
+		})
 	}
 }
 

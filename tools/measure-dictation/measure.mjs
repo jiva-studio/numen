@@ -41,6 +41,7 @@ function createListenURL(origin, language) {
     interim_results: 'true',
     smart_format: 'true',
     mip_opt_out: 'true',
+    ...(language === 'multi' && { endpointing: '100' }),
   }).toString()
   return url
 }
