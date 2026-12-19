@@ -204,6 +204,7 @@ func toIdentity(state identitylib.State) (identitydomain.Identity, error) {
 				DeviceAddedAt:      time.Unix(device.AddedAt.Unix(), 0).UTC(),
 				IsRevoked:          state.Status == identitylib.StatusRevoked,
 				KeyEpoch:           state.KeyEpoch(),
+				IsBackedUp:         state.Record.Words == nil,
 			}, nil
 		}
 	}

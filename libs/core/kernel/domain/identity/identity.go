@@ -34,9 +34,20 @@ var (
 	// ErrChainOutdated means the chain the server holds is older than the chain mark of the recovery kit, or is another history, or the
 	// server holds none: the restore was refused and keeps nothing.
 	ErrChainOutdated = errors.New("the server holds an older chain than the recovery kit names")
+	// ErrNoKeptWords means this device keeps no recovery words: the backup of the identity is made, or the device
+	// joined the identity by a restore or a link.
+	ErrNoKeptWords = errors.New("this device keeps no recovery words")
+	// ErrWrongWord means a word of the check of the recovery words is not the word at its position.
+	ErrWrongWord = errors.New("a word of the check is not the word at its position")
+	// ErrRestorePending means a restore waits for the server, so no identity is created.
+	ErrRestorePending = errors.New("a restore of the identity is in progress")
+	// ErrUserCheckFailed means the person did not pass the check of the system (the password, Touch ID or Windows
+	// Hello) or closed it.
+	ErrUserCheckFailed = errors.New("the check of the system did not pass")
 )
 
-// Identity is what a person can see of the identity of this device.
+// Identity is what a person can see of the identity of this device. IsBackedUp is false while this device keeps the
+// recovery words of an identity whose backup is not made.
 type Identity struct {
 	AccountFingerprint string
 	DeviceFingerprint  string
@@ -44,7 +55,17 @@ type Identity struct {
 	DeviceAddedAt      time.Time
 	IsRevoked          bool
 	KeyEpoch           uint32
+	IsBackedUp         bool
 }
+
+// WordAnswer is one answer of the check of the recovery words: the word the person wrote at a 1-based position.
+type WordAnswer struct {
+	Position int
+	Word     string
+}
+
+// CheckedWordCount is the number of words the check of the recovery words asks for.
+const CheckedWordCount = 3
 
 // Public is what the identity of this device shows to a plugin and to a server: fingerprints, the
 // public signing key of the device and the signed device chain. It holds no secret.

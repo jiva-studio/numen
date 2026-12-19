@@ -10,10 +10,15 @@ import (
 )
 
 // StartRestore starts to restore the account of recovery words on this device.
-type StartRestore struct{ completion restoreCompletion }
+type StartRestore struct {
+	completion restoreCompletion
+	backup     BackupSource
+}
 
 // NewStartRestore returns the use case that starts a restore.
-func NewStartRestore(d Deps) *StartRestore { return &StartRestore{completion: d.getCompletion()} }
+func NewStartRestore(d Deps) *StartRestore {
+	return &StartRestore{completion: d.getCompletion(), backup: d.backup}
+}
 
 // Execute parses the words (ErrInvalidWords), refuses when an identity exists (ErrIdentityExists), derives the
 // recovery key, makes a device key and keeps the secret of the words, the device key and the mark in the key store until a plugin
@@ -23,14 +28,43 @@ func NewStartRestore(d Deps) *StartRestore { return &StartRestore{completion: d.
 // that is no mark). Without a mark the restore needs confirmUnmarked, the explicit confirmation of the person, and is refused with
 // ErrInvalidChainMark otherwise. A key store that refuses the write refuses the start (ErrKeyStore).
 func (u *StartRestore) Execute(ctx context.Context, words []string, mark string, confirmUnmarked bool) error {
+	return u.start(ctx, words, mark, confirmUnmarked, nil)
+}
+
+// ExecuteOverUnsaved starts the restore as Execute does, in place of an identity of this device whose backup is not
+// made: once the words and the mark are valid it removes that identity first. A backed up identity still refuses the
+// restore (ErrIdentityExists).
+func (u *StartRestore) ExecuteOverUnsaved(ctx context.Context, words []string, mark string, confirmUnmarked bool) error {
+	return u.start(ctx, words, mark, confirmUnmarked, u.backup)
+}
+
+func (u *StartRestore) start(ctx context.Context, words []string, mark string, confirmUnmarked bool, replaced BackupSource) error {
 	parsed, err := identitylib.ParseRecoveryWords(words)
 	if err != nil {
 		return fmt.Errorf("%w: %w", identitydomain.ErrInvalidWords, err)
 	}
-	if err := u.completion.records.checkAbsent(ctx); err != nil {
+	return u.completion.startOver(ctx, parsed.DeriveRecoverySecret(), restoreMark{text: mark, isUnmarkedConfirmed: confirmUnmarked}, replaced)
+}
+
+// restoreMark is the chain mark a restore names, and whether the person confirmed a restore without one.
+type restoreMark struct {
+	text                string
+	isUnmarkedConfirmed bool
+}
+
+func (c restoreCompletion) startOver(ctx context.Context, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
+	if _, err := checkRestoreMark(mark.text, mark.isUnmarkedConfirmed); err != nil {
 		return err
 	}
-	return u.completion.start(ctx, parsed.DeriveRecoverySecret(), mark, confirmUnmarked)
+	if replaced != nil {
+		if err := c.deleteUnsaved(ctx, replaced); err != nil {
+			return err
+		}
+	}
+	if err := c.records.checkAbsent(ctx); err != nil {
+		return err
+	}
+	return c.start(ctx, secret, mark.text, mark.isUnmarkedConfirmed)
 }
 
 func readMark(text string) (identitylib.Mark, error) {
@@ -44,13 +78,21 @@ func readMark(text string) (identitylib.Mark, error) {
 	return mark, nil
 }
 
-func (c restoreCompletion) start(ctx context.Context, secret identitylib.RecoverySecret, markText string, confirmUnmarked bool) error {
+func checkRestoreMark(markText string, confirmUnmarked bool) (identitylib.Mark, error) {
 	mark, err := readMark(markText)
 	if err != nil {
-		return err
+		return identitylib.Mark{}, err
 	}
 	if mark.IsZero() && !confirmUnmarked {
-		return fmt.Errorf("%w: the restore names no chain mark and the person did not confirm a restore without one", identitydomain.ErrInvalidChainMark)
+		return identitylib.Mark{}, fmt.Errorf("%w: the restore names no chain mark and the person did not confirm a restore without one", identitydomain.ErrInvalidChainMark)
+	}
+	return mark, nil
+}
+
+func (c restoreCompletion) start(ctx context.Context, secret identitylib.RecoverySecret, markText string, confirmUnmarked bool) error {
+	mark, err := checkRestoreMark(markText, confirmUnmarked)
+	if err != nil {
+		return err
 	}
 	recovery, err := secret.DeriveRecoveryKey()
 	if err != nil {

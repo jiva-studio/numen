@@ -25,6 +25,7 @@ type Deps struct {
 	progress *Progress
 
 	createLock CreateGate
+	backup     backupGuard
 }
 
 // Stores are the key store and the chain store that one installation keeps its identity in, the gate that lets one
@@ -49,7 +50,10 @@ type SharedKeys struct {
 func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock, random machineport.Entropy) Deps {
 	progress := NewProgress()
 	progress.restores.attach(keys)
-	return Deps{records: records{keys: keys, clock: clock}, names: names, random: random, progress: progress, createLock: progress.gate}
+	return Deps{
+		records: records{keys: keys, clock: clock}, names: names, random: random, progress: progress, createLock: progress.gate,
+		backup: backupPorts{UserCheck: noUserCheck{}, BackupSource: deviceBackup{}},
+	}
 }
 
 // WithCreateLock makes the use cases over one key store create the identity one at a time. Every
@@ -58,6 +62,24 @@ func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock, random mac
 func (d Deps) WithCreateLock(lock CreateGate) Deps {
 	if lock != nil {
 		d.createLock = lock
+	}
+	return d
+}
+
+// WithUserCheck returns the deps whose use cases ask check before they show or save the recovery words. A nil check
+// keeps the check the deps have.
+func (d Deps) WithUserCheck(check UserCheck) Deps {
+	if check != nil {
+		d.backup = backupPorts{UserCheck: check, BackupSource: d.backup}
+	}
+	return d
+}
+
+// WithBackupSource returns the deps whose use cases read the backup state of the identity from source. A nil source
+// keeps the source the deps have.
+func (d Deps) WithBackupSource(source BackupSource) Deps {
+	if source != nil {
+		d.backup = backupPorts{UserCheck: d.backup, BackupSource: source}
 	}
 	return d
 }

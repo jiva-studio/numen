@@ -32,7 +32,7 @@ func New(deps Deps) *Chat {
 // the turn ended.
 func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	var finish *llm.ChatFinish
-	err := u.callWithSession(ctx, func(token string) error {
+	err := u.callWithSession(ctx, u.deps.Sessions.GetToken, func(token string) error {
 		var err error
 		finish, err = u.deps.Server.Chat(ctx, token, chatmodel.GetID(model), request, send)
 		return err
@@ -40,10 +40,11 @@ func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest,
 	return finish, err
 }
 
-// ListModels returns the chat models of the server, chatmodel.DefaultID first.
+// ListModels returns the chat models of the server, chatmodel.DefaultID first. It creates no identity: without one it
+// returns session.ErrNoIdentity.
 func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	var models []chatmodel.Model
-	err := u.callWithSession(ctx, func(token string) error {
+	err := u.callWithSession(ctx, u.deps.Sessions.ReadToken, func(token string) error {
 		var err error
 		models, err = u.deps.Server.ListModels(ctx, token)
 		return err
@@ -54,8 +55,8 @@ func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	return chatmodel.PutDefaultFirst(models), nil
 }
 
-func (u *Chat) callWithSession(ctx context.Context, call func(token string) error) error {
-	token, err := u.deps.Sessions.GetToken(ctx)
+func (u *Chat) callWithSession(ctx context.Context, getToken func(context.Context) (string, error), call func(token string) error) error {
+	token, err := getToken(ctx)
 	if err != nil {
 		return err
 	}
@@ -66,7 +67,7 @@ func (u *Chat) callWithSession(ctx context.Context, call func(token string) erro
 	if err := u.deps.Sessions.Refresh(ctx, token); err != nil {
 		return err
 	}
-	if token, err = u.deps.Sessions.GetToken(ctx); err != nil {
+	if token, err = getToken(ctx); err != nil {
 		return err
 	}
 	return call(token)

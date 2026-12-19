@@ -35,12 +35,12 @@ func (e *accountEndpoint) getAccountOf(header http.Header) (string, Account, err
 	return pluginID, account, nil
 }
 
-func (e *accountEndpoint) getRestoreOf(header http.Header) (string, AccountRestore, error) {
+func (e *accountEndpoint) getRestoreOf(header http.Header) (string, AccountSetup, error) {
 	pluginID, err := e.auth.Authenticate(header.Get("Authorization"))
 	if err != nil {
 		return "", nil, err
 	}
-	restore := e.calls.Restore
+	restore := e.calls.Setup
 	if restore == nil {
 		return "", nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
 	}

@@ -35,6 +35,7 @@ type accountOperations struct {
 	opened       []byte
 	pending      identitydomain.PendingRestore
 	recovered    []byte
+	creates      int
 }
 
 func (a *accountOperations) SignAsDevice(_ context.Context, pluginID string, message []byte) ([]byte, error) {
@@ -48,6 +49,13 @@ func (a *accountOperations) SignAsDevice(_ context.Context, pluginID string, mes
 func (a *accountOperations) GetPublicIdentity(context.Context) (identitydomain.Public, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	return a.public, a.err
+}
+
+func (a *accountOperations) GetOrCreateIdentity(context.Context) (identitydomain.Public, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.creates++
 	return a.public, a.err
 }
 
@@ -118,7 +126,7 @@ func newAccountHost(t *testing.T) accountHost {
 	fake.confined = true
 	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink}
 	endpoint := &Endpoint{callers: fake.asCallers()}
-	calls := AccountCalls{Account: operations, Restore: operations}
+	calls := AccountCalls{Account: operations, Setup: operations}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: calls}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)
@@ -344,5 +352,35 @@ func TestADeviceWhoseIdentityHasNoChainFileAnswersErrorCodeNoIdentity(t *testing
 	}
 	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
 		t.Errorf("error = %v, want ERROR_CODE_NO_IDENTITY", response.Msg.GetError())
+	}
+}
+
+func TestGetOrCreateIdentityAnswersThePublicIdentityTheHostKeeps(t *testing.T) {
+	h := newAccountHost(t)
+
+	response, err := h.client("token-a").GetOrCreateIdentity(t.Context(), connect.NewRequest(&v1.HostAccountServiceGetOrCreateIdentityRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, want := response.Msg, h.operations.public
+	if got.GetAccountFingerprint() != want.AccountFingerprint || !bytes.Equal(got.GetDeviceSignKey(), want.DeviceSignKey) || !bytes.Equal(got.GetChain(), want.Chain) {
+		t.Errorf("response = %v, want %+v", got, want)
+	}
+	if h.operations.creates != 1 {
+		t.Errorf("GetOrCreateIdentity ran %d times, want 1", h.operations.creates)
+	}
+}
+
+func TestGetOrCreateIdentityAnswersConflictWhileARestoreIsPending(t *testing.T) {
+	h := newAccountHost(t)
+	h.operations.err = identitydomain.ErrRestorePending
+
+	response, err := h.client("token-a").GetOrCreateIdentity(t.Context(), connect.NewRequest(&v1.HostAccountServiceGetOrCreateIdentityRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || len(response.Msg.GetDeviceSignKey()) != 0 {
+		t.Errorf("response = %v, want CONFLICT and no identity", response.Msg)
 	}
 }

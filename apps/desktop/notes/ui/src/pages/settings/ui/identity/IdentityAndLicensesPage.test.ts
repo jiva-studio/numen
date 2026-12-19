@@ -45,6 +45,7 @@ const IDENTITY: IdentityInfo = {
   deviceAddedAt: '2026-11-22T12:00:00Z',
   isRevoked: false,
   keyEpoch: 0,
+  isBackedUp: true,
 }
 
 const SYNC: LicenseInfo = {

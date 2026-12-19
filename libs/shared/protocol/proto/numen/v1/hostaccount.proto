@@ -18,6 +18,12 @@ service HostAccountService {
   // GetPublicIdentity returns what is public of the identity of this device.
   rpc GetPublicIdentity(GetPublicIdentityRequest) returns (GetPublicIdentityResponse);
 
+  // GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+  // the identity without showing its words where the device holds none. A plugin calls it before a request a person
+  // made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+  // ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+  rpc GetOrCreateIdentity(HostAccountServiceGetOrCreateIdentityRequest) returns (HostAccountServiceGetOrCreateIdentityResponse);
+
   // SealData encrypts the data under a key only the plugin of the token can derive from the account keys
   // of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
   rpc SealData(SealDataRequest) returns (SealDataResponse);
@@ -97,6 +103,20 @@ message GetPublicIdentityResponse {
   // chain_length is the number of entries of chain.
   uint32 chain_length = 6;
   // is_revoked is true when the account revoked this device.
+  bool is_revoked = 7;
+  ErrorCode error = 8;
+}
+
+message HostAccountServiceGetOrCreateIdentityRequest {}
+
+// HostAccountServiceGetOrCreateIdentityResponse holds the fields of GetPublicIdentityResponse.
+message HostAccountServiceGetOrCreateIdentityResponse {
+  string account_fingerprint = 1;
+  string device_fingerprint = 2;
+  bytes device_sign_key = 3;
+  bytes chain = 4;
+  uint32 key_epoch = 5;
+  uint32 chain_length = 6;
   bool is_revoked = 7;
   ErrorCode error = 8;
 }

@@ -329,6 +329,7 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 	var initialDone sync.WaitGroup
 	initialDone.Add(2)
 	var initialCount atomic.Int32
+	hintPassed := make(chan struct{})
 	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
 		link, err := f.links.ReadLink(ctx, id)
 		if err != nil {
@@ -338,8 +339,11 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 		link.ServerSeq = serverSeq[id]
 		seqMu.Unlock()
 		err = f.links.WriteLink(ctx, id, link)
-		if initialCount.Add(1) <= 2 {
+		switch initialCount.Add(1) {
+		case 1, 2:
 			initialDone.Done()
+		case 3:
+			close(hintPassed)
 		}
 		return err
 	}
@@ -354,7 +358,10 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 			f.wakes.WakeForSeq("Notes", 5)
 			f.wakes.WakeForSeq("Journal", 9)
 		},
-		2 * time.Minute: func() { f.wakes.WakeForSeq("Notes", 5) },
+		2 * time.Minute: func() {
+			<-hintPassed
+			f.wakes.WakeForSeq("Notes", 5)
+		},
 	})
 
 	got := f.pass.GetCalls()

@@ -40,6 +40,8 @@ var (
 	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
 	// refused to read or keep the identity.
 	ErrKeyStore = errors.New("the key store failed")
+	// ErrRestorePending means a restore of the identity waits for the server, so no identity is created.
+	ErrRestorePending = errors.New("a restore of the identity is in progress")
 
 	errMessageSize = errors.New("the message to sign has 1 to 4096 bytes")
 	errDataSize    = errors.New("the data to seal has at most 32 KiB")
@@ -103,18 +105,19 @@ func (c *Client) GetPublicIdentity(ctx context.Context) (PublicIdentity, error) 
 	if err != nil {
 		return PublicIdentity{}, err
 	}
-	if err := readErrorCode(response.Msg.GetError()); err != nil {
+	return readPublicIdentity(response.Msg)
+}
+
+// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and makes the
+// host create the identity, without showing its words, where the device holds none. Call it before a request a person
+// made, never for a read. It returns ErrRestorePending while a restore waits for the server, and ErrKeyStore where
+// the key store refuses; no identity is created then.
+func (c *Client) GetOrCreateIdentity(ctx context.Context) (PublicIdentity, error) {
+	response, err := c.rpc.GetOrCreateIdentity(ctx, connect.NewRequest(&v1.HostAccountServiceGetOrCreateIdentityRequest{}))
+	if err != nil {
 		return PublicIdentity{}, err
 	}
-	return PublicIdentity{
-		AccountFingerprint: response.Msg.GetAccountFingerprint(),
-		DeviceFingerprint:  response.Msg.GetDeviceFingerprint(),
-		DeviceSignKey:      response.Msg.GetDeviceSignKey(),
-		Chain:              response.Msg.GetChain(),
-		KeyEpoch:           response.Msg.GetKeyEpoch(),
-		ChainLength:        response.Msg.GetChainLength(),
-		IsRevoked:          response.Msg.GetIsRevoked(),
-	}, nil
+	return readPublicIdentity(toPublicResponse(response.Msg))
 }
 
 // PendingRestore is a restore of recovery words that waits for the account chain of the server. It holds public
@@ -225,6 +228,8 @@ func readErrorCode(code v1.ErrorCode) error {
 		return ErrNoPendingRevoke
 	case v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED:
 		return ErrKeyStore
+	case v1.ErrorCode_ERROR_CODE_CONFLICT:
+		return ErrRestorePending
 	default:
 		return fmt.Errorf("host account error: %s", code)
 	}

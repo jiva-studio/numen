@@ -12,6 +12,7 @@ export interface IdentityInfo {
   readonly deviceAddedAt: string
   readonly isRevoked: boolean
   readonly keyEpoch: number
+  readonly isBackedUp: boolean
 }
 
 /** Why a call of the identity was refused. */
@@ -33,6 +34,9 @@ export type IdentityErrorCode =
   | 'unknownDevice'
   | 'invalidChainMark'
   | 'chainOutdated'
+  | 'restorePending'
+  | 'noKeptWords'
+  | 'checkFailed'
   | 'failed'
 
 /** What proves the account when a kit is saved or the identity is restored: the 12 words or two sheets of an earlier kit. */
