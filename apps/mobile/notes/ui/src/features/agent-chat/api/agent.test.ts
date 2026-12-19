@@ -110,7 +110,7 @@ function createAgentCore(
     },
     pluginHealth: {
       watchHealth: async function* (_request, context) {
-        yield { items: healthItems }
+        yield { items: [...healthItems] }
         await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
       },
     },
