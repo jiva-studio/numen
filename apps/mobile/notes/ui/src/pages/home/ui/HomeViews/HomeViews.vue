@@ -69,7 +69,7 @@ function onOpenChat(id: string): void {
 
 <style scoped>
 .home-views {
-  --numen-screen-transition-duration: 550ms;
-  --numen-screen-transition-scale: 0.91;
+  --screen-duration: 550ms;
+  --screen-scale: 0.91;
 }
 </style>
