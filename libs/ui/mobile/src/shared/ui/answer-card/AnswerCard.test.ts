@@ -81,6 +81,10 @@ describe('an answer card', () => {
   })
 
   it('offers no action without a label', () => {
-    expect(mountCard().findAll('button').map((button) => button.text())).not.toContain('Undo')
+    expect(
+      mountCard()
+        .findAll('button')
+        .map((button) => button.text()),
+    ).not.toContain('Undo')
   })
 })
