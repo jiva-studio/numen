@@ -56,7 +56,7 @@ type Answer struct {
 }
 
 // NewAnswer returns the use case over the dependencies.
-func NewAnswer(deps Deps) *Answer { return &Answer{deps: deps} }
+func NewAnswer(deps Deps) *Answer { return &Answer{deps: deps, declined: nil} }
 
 // Execute answers the pending revoke when the core waits for the answer of Sync, and returns whether it answered. Where Numen
 // Sync is chosen it endorses the heads the device wrote and puts the boundaries of the logs; where it is not, it declines.
