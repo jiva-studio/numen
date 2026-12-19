@@ -3,6 +3,7 @@
 package signin
 
 import (
+	"bytes"
 	"context"
 	"sync"
 	"time"
@@ -41,6 +42,8 @@ type SignIn struct {
 
 	current session.Session
 	address string
+	device  []byte
+	account string
 
 	mu        sync.Mutex
 	count     uint64
@@ -56,22 +59,27 @@ type watch struct {
 // New returns the sign-in over the dependencies.
 func New(deps Deps) *SignIn {
 	return &SignIn{
-		deps: deps, turn: make(chan struct{}, 1), current: session.Session{Token: "", ExpiresAt: time.Time{}}, address: "",
+		deps: deps, turn: make(chan struct{}, 1), current: session.Session{Token: "", ExpiresAt: time.Time{}},
+		address: "", device: nil, account: "",
 		mu: sync.Mutex{}, count: 0, watches: nil, isDeleted: false,
 	}
 }
 
-// GetToken returns the token of the session, signing in first when there is none, it ends within a minute or it was
-// opened at another server address than the setting holds now.
+// GetToken returns the token of the session, signing in first when there is none, it ends within a minute, it was
+// opened at another server address than the setting holds now or by another identity than the device holds now.
 func (s *SignIn) GetToken(ctx context.Context) (string, error) {
 	if err := s.lock(ctx); err != nil {
 		return "", err
 	}
 	defer s.unlock()
-	if s.isUsable() {
+	public, err := s.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return "", err
+	}
+	if s.isUsable(public) {
 		return s.current.Token, nil
 	}
-	return s.signIn(ctx)
+	return s.signIn(ctx, public)
 }
 
 // Refresh signs in again after a server refused the failed token. It returns at once when the session changed since and
@@ -81,10 +89,14 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 		return err
 	}
 	defer s.unlock()
-	if s.current.Token != failed && s.isUsable() {
+	public, err := s.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return err
+	}
+	if s.current.Token != failed && s.isUsable(public) {
 		return nil
 	}
-	_, err := s.signIn(ctx)
+	_, err = s.signIn(ctx, public)
 	return err
 }
 
@@ -122,8 +134,9 @@ func (s *SignIn) WatchSignIn(count uint64) <-chan struct{} {
 	return done
 }
 
-func (s *SignIn) isUsable() bool {
-	return s.current.IsLive(s.deps.Clock.Now(), renewBeforeExpiry) && s.address == s.deps.Server.GetAddress()
+func (s *SignIn) isUsable(public session.Identity) bool {
+	return s.current.IsLive(s.deps.Clock.Now(), renewBeforeExpiry) && s.address == s.deps.Server.GetAddress() &&
+		bytes.Equal(s.device, public.DeviceSignKey) && s.account == public.AccountFingerprint
 }
 
 func (s *SignIn) lock(ctx context.Context) error {
@@ -137,13 +150,9 @@ func (s *SignIn) lock(ctx context.Context) error {
 
 func (s *SignIn) unlock() { <-s.turn }
 
-func (s *SignIn) signIn(ctx context.Context) (string, error) {
+func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, error) {
 	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
 	address := s.deps.Server.GetAddress()
-	public, err := s.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return "", err
-	}
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
@@ -161,7 +170,7 @@ func (s *SignIn) signIn(ctx context.Context) (string, error) {
 	}
 	issuedBy := challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 	s.current = session.Session{Token: opened.Token, ExpiresAt: started.Add(opened.ExpiresAt.Sub(issuedBy))}
-	s.address = address
+	s.address, s.device, s.account = address, public.DeviceSignKey, public.AccountFingerprint
 	s.countSignIn()
 	return s.current.Token, nil
 }

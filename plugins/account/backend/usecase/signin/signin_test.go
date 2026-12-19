@@ -108,3 +108,38 @@ func TestSignIn_ClearsTheDeletionOfTheAccountAndWakesTheWatchers(t *testing.T) {
 		t.Error("the account is still deleted after a sign-in, want the deletion cleared")
 	}
 }
+
+// restoredDevice is a device whose identity a restore replaces.
+type restoredDevice struct {
+	device
+	account string
+}
+
+func (d *restoredDevice) GetPublicIdentity(context.Context) (session.Identity, error) {
+	return session.Identity{AccountFingerprint: d.account, DeviceSignKey: d.public}, nil
+}
+
+func TestGetToken_SignsInAgainOnceARestoreReplacedTheIdentity(t *testing.T) {
+	t.Parallel()
+	at := &clock{now: getNoon()}
+	public, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote := signintest.NewServer(t, func() time.Time { return at.now }, func(public, message, signature []byte) bool {
+		return ed25519.Verify(public, message, signature)
+	}, "session-of-a", "session-of-b")
+	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
+	identity := &restoredDevice{device: device{public: public, key: key}, account: "acct-a"}
+	signIn := signin.New(signin.Deps{Identity: identity, Server: address, Clock: at})
+	if _, err := signIn.GetToken(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	identity.account = "acct-b"
+	token, err := signIn.GetToken(t.Context())
+
+	if err != nil || token != "session-of-b" || remote.CountSignIns() != 2 {
+		t.Errorf("token = %s, %v after %d sign-ins; want a new session for the restored identity", token, err, remote.CountSignIns())
+	}
+}
