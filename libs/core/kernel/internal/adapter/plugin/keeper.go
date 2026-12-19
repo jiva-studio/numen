@@ -42,6 +42,8 @@ type Keeper struct {
 	refreshing   bool
 	refreshAgain bool
 	isKeepingAll bool
+	isClosed     bool
+	starts       sync.WaitGroup
 }
 
 // KeeperDeps are what a Keeper reads the plugins from and starts them with.
@@ -91,7 +93,7 @@ func (k *Keeper) Keep(ctx context.Context, pluginID string) {
 	k.mu.Lock()
 	k.kept[pluginID] = struct{}{}
 	k.mu.Unlock()
-	go k.start(context.WithoutCancel(ctx), pluginID)
+	k.goStart(context.WithoutCancel(ctx), pluginID)
 }
 
 // Drop stops keeping the plugin. The caller stops its process.
@@ -131,7 +133,7 @@ func (k *Keeper) restartAfterExit(pluginID string, exited <-chan struct{}) {
 	}
 	go func() {
 		<-exited
-		k.start(context.Background(), pluginID)
+		k.goStart(context.Background(), pluginID)
 	}()
 }
 
@@ -176,8 +178,25 @@ func (k *Keeper) endStart(ctx context.Context, pluginID string) {
 	delete(k.starting, pluginID)
 	k.mu.Unlock()
 	if isAskedAgain {
-		go k.start(ctx, pluginID)
+		k.goStart(ctx, pluginID)
 	}
+}
+
+// goStart starts the plugin on its own goroutine unless closeStarts was called.
+func (k *Keeper) goStart(ctx context.Context, pluginID string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.isClosed {
+		k.starts.Go(func() { k.start(ctx, pluginID) })
+	}
+}
+
+// closeStarts refuses the starts and refreshes that would begin from now on and returns once those under way have ended.
+func (k *Keeper) closeStarts() {
+	k.mu.Lock()
+	k.isClosed = true
+	k.mu.Unlock()
+	k.starts.Wait()
 }
 
 func (k *Keeper) isHolding(pluginID string) bool {
@@ -198,14 +217,16 @@ func (k *Keeper) isHolding(pluginID string) bool {
 // if its requirements hold then. It returns at once; calls that come while a refresh runs make it run once more.
 func (k *Keeper) Refresh(ctx context.Context) {
 	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.isClosed {
+		return
+	}
 	if k.refreshing {
 		k.refreshAgain = true
-		k.mu.Unlock()
 		return
 	}
 	k.refreshing = true
-	k.mu.Unlock()
-	go k.runRefresh(context.WithoutCancel(ctx))
+	k.starts.Go(func() { k.runRefresh(context.WithoutCancel(ctx)) })
 }
 
 func (k *Keeper) runRefresh(ctx context.Context) {

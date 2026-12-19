@@ -85,6 +85,9 @@ func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Clock: clock, Report: errs.Report, Requirements: requirements,
 		Log: &processes.Output,
 	})
+	keeper := plugin.NewKeeper(plugin.KeeperDeps{
+		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Requirements: requirements, Stopper: stopper, Report: errs.Report,
+	})
 	listeners := plugin.NewListeners(plugin.ListenersDeps{
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Failures: failures, Clock: clock, Report: errs.Report,
 	})
@@ -101,7 +104,8 @@ func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 		Activation: activation,
 		Retry:      plugin.NewRetry(plugin.RetryDeps{Set: set, Failures: failures, Activation: activation, Listeners: listeners}),
 		Teardown: plugin.NewTeardown(plugin.TeardownDeps{
-			Mode: mode, Stopper: stopper, Evictor: evictor, Events: events, Listeners: listeners, Health: sink, Report: errs.Report,
+			Mode: mode, Stopper: stopper, Evictor: evictor, Events: events, Listeners: listeners, Starts: keeper, Health: sink,
+			Report: errs.Report,
 		}),
 		Settings: plugin.NewSettings(plugin.SettingsDeps{
 			Values: values, Set: set, Listeners: listeners, Profile: config, Report: errs.Report,
@@ -113,9 +117,7 @@ func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 		Mode:         mode,
 		Requirements: requirements,
 		Revocations:  revocations,
-		Keeper: plugin.NewKeeper(plugin.KeeperDeps{
-			Set: set, Mode: mode, Supervisors: sups, Activation: activation, Requirements: requirements, Stopper: stopper, Report: errs.Report,
-		}),
+		Keeper:       keeper,
 	}, processHost
 }
 

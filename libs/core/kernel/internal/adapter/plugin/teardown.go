@@ -24,6 +24,11 @@ type listenerControl interface {
 	closeAll()
 }
 
+// startCloser refuses the starts of plugins that would begin from now on and waits for those under way.
+type startCloser interface {
+	closeStarts()
+}
+
 // evictionTimer ends the timer that stops the idle plugins.
 type evictionTimer interface {
 	Stop()
@@ -38,6 +43,7 @@ type Teardown struct {
 	evictor   evictionTimer
 	events    eventCloser
 	listeners listenerControl
+	starts    startCloser
 	health    pluginport.HealthSink
 	report    func(error)
 	releases  *sync.WaitGroup
@@ -50,13 +56,14 @@ type TeardownDeps struct {
 	Evictor   *supervision.Evictor
 	Events    eventCloser
 	Listeners listenerControl
+	Starts    startCloser
 	Health    pluginport.HealthSink
 	Report    func(error)
 }
 
 func NewTeardown(d TeardownDeps) *Teardown {
 	return &Teardown{
-		mode: d.Mode, stopper: d.Stopper, evictor: d.Evictor, events: d.Events, listeners: d.Listeners,
+		mode: d.Mode, stopper: d.Stopper, evictor: d.Evictor, events: d.Events, listeners: d.Listeners, starts: d.Starts,
 		health: d.Health, report: d.Report, releases: &sync.WaitGroup{},
 	}
 }
@@ -115,6 +122,7 @@ func (t *Teardown) TeardownAll(ctx context.Context, gracePeriod time.Duration) e
 	firstErr := t.events.closeBus(ctx)
 
 	t.mode.close()
+	t.starts.closeStarts()
 	t.releases.Wait()
 	targets := t.stopper.TakeRunning()
 	t.listeners.closeAll()
