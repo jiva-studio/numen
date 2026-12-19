@@ -52,15 +52,16 @@ func readKeptWords(ctx context.Context, records records) (identitylib.RecoveryWo
 type ConfirmRecoveryWords struct {
 	records records
 	gate    CreateGate
+	created wordsHold
 }
 
 // NewConfirmRecoveryWords returns the use case that checks three kept words and makes the backup.
 func NewConfirmRecoveryWords(d Deps) *ConfirmRecoveryWords {
-	return &ConfirmRecoveryWords{records: d.records, gate: d.createLock}
+	return &ConfirmRecoveryWords{records: d.records, gate: d.createLock, created: d.progress.created}
 }
 
-// Execute compares the answers with the kept words, case and spaces aside, and then deletes the words from the record
-// with one SetKey: the backup is made. The answers are three words at different positions from 1 to 12
+// Execute compares the answers with the kept words, case and spaces aside, and then deletes the words from memory and
+// from the record with one SetKey: the backup is made. The answers are three words at different positions from 1 to 12
 // (identity.ErrInvalidWords otherwise); a word that differs is identity.ErrWrongWord naming its position and no word.
 // Without kept words it returns identity.ErrNoKeptWords. A refused answer or a failed write keeps the words.
 func (u *ConfirmRecoveryWords) Execute(ctx context.Context, answers []identitydomain.WordAnswer) error {
@@ -88,7 +89,11 @@ func (u *ConfirmRecoveryWords) Execute(ctx context.Context, answers []identitydo
 	}
 	record := state.Record
 	record.Words = nil
-	return u.records.writeRecord(ctx, record)
+	if err := u.records.writeRecord(ctx, record); err != nil {
+		return err
+	}
+	u.created.drop()
+	return nil
 }
 
 func checkAnswerPositions(answers []identitydomain.WordAnswer) error {

@@ -242,7 +242,7 @@ func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
 	created := newRecord(f.t)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.pending != nil {
+	if f.pending != nil && !f.pending.refused {
 		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_CONFLICT, nil
 	}
 	if f.record == nil {
