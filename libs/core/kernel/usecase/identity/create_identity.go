@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -26,7 +27,9 @@ func NewCreateIdentity(d Deps) *CreateIdentity {
 // holds an entry of the identity (ErrIdentityExists, even when it does not parse), derives the
 // recovery key, makes new account keys and a device key, builds the chain (genesis and this device,
 // signed by the recovery key), wraps the account keys for the device, writes the chain file and then
-// the record with one SetKey. The generated words are dropped once the record is written, so a failed attempt can be repeated with the same words.
+// the record with one SetKey. The record keeps the words until ConfirmRecoveryWords makes the backup. An identity that
+// GetOrCreateIdentity made of the same words while they were shown is returned as it is. The generated words are dropped
+// once the record is written, so a failed attempt can be repeated with the same words.
 func (u *CreateIdentity) Execute(ctx context.Context, words []string) (identitydomain.Identity, error) {
 	recovery, err := identitylib.ParseRecoveryWords(words)
 	if err != nil {
@@ -37,13 +40,16 @@ func (u *CreateIdentity) Execute(ctx context.Context, words []string) (identityd
 		return identitydomain.Identity{}, fmt.Errorf("wait for the creation of the identity: %w", err)
 	}
 	defer release()
-	if err := u.records.checkAbsent(ctx); err != nil {
-		return identitydomain.Identity{}, err
-	}
 	if !u.created.hasSameWords(words) {
+		if err := u.records.checkAbsent(ctx); err != nil {
+			return identitydomain.Identity{}, err
+		}
 		return identitydomain.Identity{}, fmt.Errorf("%w: these are not the words the core made", identitydomain.ErrInvalidWords)
 	}
-	state, err := u.buildState(recovery)
+	if err := u.records.checkAbsent(ctx); err != nil {
+		return u.readSameIdentity(ctx, recovery, err)
+	}
+	state, err := buildKeptState(u.builder, recovery)
 	if err != nil {
 		return identitydomain.Identity{}, err
 	}
@@ -54,16 +60,37 @@ func (u *CreateIdentity) Execute(ctx context.Context, words []string) (identityd
 	return toIdentity(state)
 }
 
-func (u *CreateIdentity) buildState(recovery identitylib.RecoveryWords) (identitylib.State, error) {
+func (u *CreateIdentity) readSameIdentity(ctx context.Context, recovery identitylib.RecoveryWords, absentErr error) (identitydomain.Identity, error) {
+	if !errors.Is(absentErr, identitydomain.ErrIdentityExists) || !u.created.isClaimedBy(recovery.List()) {
+		return identitydomain.Identity{}, absentErr
+	}
+	state, err := u.records.readState(ctx)
+	if err != nil {
+		return identitydomain.Identity{}, err
+	}
+	if state.Record.Words == nil || *state.Record.Words != recovery {
+		return identitydomain.Identity{}, absentErr
+	}
+	u.created.drop()
+	return toIdentity(state)
+}
+
+// buildKeptState makes the state of a new identity of the words whose record keeps the words until the backup.
+func buildKeptState(builder stateBuilder, recovery identitylib.RecoveryWords) (identitylib.State, error) {
 	root, err := recovery.DeriveRecoveryKey()
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	device, err := identitylib.NewDeviceKey(u.builder.random)
+	device, err := identitylib.NewDeviceKey(builder.random)
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	return u.builder.buildNew(root, device)
+	state, err := builder.buildNew(root, device)
+	if err != nil {
+		return identitylib.State{}, err
+	}
+	state.Record.Words = &recovery
+	return state, nil
 }
 
 // stateBuilder makes the state of a device that starts an account, or that joins one with its recovery words.

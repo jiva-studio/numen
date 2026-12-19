@@ -74,6 +74,15 @@ const (
 	// IdentityServiceRevokeDeviceProcedure is the fully-qualified name of the IdentityService's
 	// RevokeDevice RPC.
 	IdentityServiceRevokeDeviceProcedure = "/numen.v1.IdentityService/RevokeDevice"
+	// IdentityServiceGetOrCreateIdentityProcedure is the fully-qualified name of the IdentityService's
+	// GetOrCreateIdentity RPC.
+	IdentityServiceGetOrCreateIdentityProcedure = "/numen.v1.IdentityService/GetOrCreateIdentity"
+	// IdentityServiceGetRecoveryWordsProcedure is the fully-qualified name of the IdentityService's
+	// GetRecoveryWords RPC.
+	IdentityServiceGetRecoveryWordsProcedure = "/numen.v1.IdentityService/GetRecoveryWords"
+	// IdentityServiceConfirmRecoveryWordsProcedure is the fully-qualified name of the IdentityService's
+	// ConfirmRecoveryWords RPC.
+	IdentityServiceConfirmRecoveryWordsProcedure = "/numen.v1.IdentityService/ConfirmRecoveryWords"
 )
 
 // IdentityServiceClient is a client for the numen.v1.IdentityService service.
@@ -94,7 +103,9 @@ type IdentityServiceClient interface {
 	DeleteIdentity(context.Context, *connect.Request[v1.DeleteIdentityRequest]) (*connect.Response[v1.DeleteIdentityResponse], error)
 	// SaveRecoveryKit makes a new kit of three sheets for the account of this device and saves it as a PDF
 	// in the file the person chooses in the save dialog of this machine. The caller proves the account
-	// with the 12 words or with two sheets of an earlier kit. Nothing is kept, and no sheet is answered.
+	// with the 12 words or with two sheets of an earlier kit; without a proof the words this device keeps until the
+	// backup prove it, after the check of the system. Nothing is kept, and no sheet is answered. Saving a kit does not
+	// make the backup: ConfirmRecoveryWords does.
 	SaveRecoveryKit(context.Context, *connect.Request[v1.SaveRecoveryKitRequest]) (*connect.Response[v1.SaveRecoveryKitResponse], error)
 	// StartRestoreFromKit starts to restore the account of two sheets of a kit on this device the way
 	// StartRestore does for the 12 words. Poll GetIdentity until it returns an identity.
@@ -114,6 +125,18 @@ type IdentityServiceClient interface {
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// RevokeDevice removes a device from the account; its keys stop working for new notes.
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
+	// GetOrCreateIdentity returns the identity of this device and creates one where there is none, without showing its
+	// words: the action that turns on Numen Sync, a plan row and the link of a license key call it. The words stay kept
+	// on this device until the backup is made. While a restore is pending it creates nothing and answers CONFLICT.
+	GetOrCreateIdentity(context.Context, *connect.Request[v1.GetOrCreateIdentityRequest]) (*connect.Response[v1.GetOrCreateIdentityResponse], error)
+	// GetRecoveryWords returns the 12 recovery words this device keeps until the backup of its identity is made, once the
+	// check of the system (password, Touch ID, Windows Hello) passed. NOT_FOUND means the backup is made and no word is
+	// kept; CANCELED means the check did not pass.
+	GetRecoveryWords(context.Context, *connect.Request[v1.GetRecoveryWordsRequest]) (*connect.Response[v1.GetRecoveryWordsResponse], error)
+	// ConfirmRecoveryWords compares three words the person wrote with the kept words and, when all three are right,
+	// deletes the words from this device: the backup is made. A wrong word answers INVALID_WORDS naming its position and
+	// keeps the words.
+	ConfirmRecoveryWords(context.Context, *connect.Request[v1.ConfirmRecoveryWordsRequest]) (*connect.Response[v1.ConfirmRecoveryWordsResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the numen.v1.IdentityService service. By
@@ -211,6 +234,24 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("RevokeDevice")),
 			connect.WithClientOptions(opts...),
 		),
+		getOrCreateIdentity: connect.NewClient[v1.GetOrCreateIdentityRequest, v1.GetOrCreateIdentityResponse](
+			httpClient,
+			baseURL+IdentityServiceGetOrCreateIdentityProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetOrCreateIdentity")),
+			connect.WithClientOptions(opts...),
+		),
+		getRecoveryWords: connect.NewClient[v1.GetRecoveryWordsRequest, v1.GetRecoveryWordsResponse](
+			httpClient,
+			baseURL+IdentityServiceGetRecoveryWordsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetRecoveryWords")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmRecoveryWords: connect.NewClient[v1.ConfirmRecoveryWordsRequest, v1.ConfirmRecoveryWordsResponse](
+			httpClient,
+			baseURL+IdentityServiceConfirmRecoveryWordsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ConfirmRecoveryWords")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -230,6 +271,9 @@ type identityServiceClient struct {
 	cancelLink            *connect.Client[v1.CancelLinkRequest, v1.CancelLinkResponse]
 	listDevices           *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	revokeDevice          *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
+	getOrCreateIdentity   *connect.Client[v1.GetOrCreateIdentityRequest, v1.GetOrCreateIdentityResponse]
+	getRecoveryWords      *connect.Client[v1.GetRecoveryWordsRequest, v1.GetRecoveryWordsResponse]
+	confirmRecoveryWords  *connect.Client[v1.ConfirmRecoveryWordsRequest, v1.ConfirmRecoveryWordsResponse]
 }
 
 // GetIdentity calls numen.v1.IdentityService.GetIdentity.
@@ -302,6 +346,21 @@ func (c *identityServiceClient) RevokeDevice(ctx context.Context, req *connect.R
 	return c.revokeDevice.CallUnary(ctx, req)
 }
 
+// GetOrCreateIdentity calls numen.v1.IdentityService.GetOrCreateIdentity.
+func (c *identityServiceClient) GetOrCreateIdentity(ctx context.Context, req *connect.Request[v1.GetOrCreateIdentityRequest]) (*connect.Response[v1.GetOrCreateIdentityResponse], error) {
+	return c.getOrCreateIdentity.CallUnary(ctx, req)
+}
+
+// GetRecoveryWords calls numen.v1.IdentityService.GetRecoveryWords.
+func (c *identityServiceClient) GetRecoveryWords(ctx context.Context, req *connect.Request[v1.GetRecoveryWordsRequest]) (*connect.Response[v1.GetRecoveryWordsResponse], error) {
+	return c.getRecoveryWords.CallUnary(ctx, req)
+}
+
+// ConfirmRecoveryWords calls numen.v1.IdentityService.ConfirmRecoveryWords.
+func (c *identityServiceClient) ConfirmRecoveryWords(ctx context.Context, req *connect.Request[v1.ConfirmRecoveryWordsRequest]) (*connect.Response[v1.ConfirmRecoveryWordsResponse], error) {
+	return c.confirmRecoveryWords.CallUnary(ctx, req)
+}
+
 // IdentityServiceHandler is an implementation of the numen.v1.IdentityService service.
 type IdentityServiceHandler interface {
 	// GetIdentity returns the identity of this device, or none when the device holds no identity.
@@ -320,7 +379,9 @@ type IdentityServiceHandler interface {
 	DeleteIdentity(context.Context, *connect.Request[v1.DeleteIdentityRequest]) (*connect.Response[v1.DeleteIdentityResponse], error)
 	// SaveRecoveryKit makes a new kit of three sheets for the account of this device and saves it as a PDF
 	// in the file the person chooses in the save dialog of this machine. The caller proves the account
-	// with the 12 words or with two sheets of an earlier kit. Nothing is kept, and no sheet is answered.
+	// with the 12 words or with two sheets of an earlier kit; without a proof the words this device keeps until the
+	// backup prove it, after the check of the system. Nothing is kept, and no sheet is answered. Saving a kit does not
+	// make the backup: ConfirmRecoveryWords does.
 	SaveRecoveryKit(context.Context, *connect.Request[v1.SaveRecoveryKitRequest]) (*connect.Response[v1.SaveRecoveryKitResponse], error)
 	// StartRestoreFromKit starts to restore the account of two sheets of a kit on this device the way
 	// StartRestore does for the 12 words. Poll GetIdentity until it returns an identity.
@@ -340,6 +401,18 @@ type IdentityServiceHandler interface {
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// RevokeDevice removes a device from the account; its keys stop working for new notes.
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
+	// GetOrCreateIdentity returns the identity of this device and creates one where there is none, without showing its
+	// words: the action that turns on Numen Sync, a plan row and the link of a license key call it. The words stay kept
+	// on this device until the backup is made. While a restore is pending it creates nothing and answers CONFLICT.
+	GetOrCreateIdentity(context.Context, *connect.Request[v1.GetOrCreateIdentityRequest]) (*connect.Response[v1.GetOrCreateIdentityResponse], error)
+	// GetRecoveryWords returns the 12 recovery words this device keeps until the backup of its identity is made, once the
+	// check of the system (password, Touch ID, Windows Hello) passed. NOT_FOUND means the backup is made and no word is
+	// kept; CANCELED means the check did not pass.
+	GetRecoveryWords(context.Context, *connect.Request[v1.GetRecoveryWordsRequest]) (*connect.Response[v1.GetRecoveryWordsResponse], error)
+	// ConfirmRecoveryWords compares three words the person wrote with the kept words and, when all three are right,
+	// deletes the words from this device: the backup is made. A wrong word answers INVALID_WORDS naming its position and
+	// keeps the words.
+	ConfirmRecoveryWords(context.Context, *connect.Request[v1.ConfirmRecoveryWordsRequest]) (*connect.Response[v1.ConfirmRecoveryWordsResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -433,6 +506,24 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("RevokeDevice")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceGetOrCreateIdentityHandler := connect.NewUnaryHandler(
+		IdentityServiceGetOrCreateIdentityProcedure,
+		svc.GetOrCreateIdentity,
+		connect.WithSchema(identityServiceMethods.ByName("GetOrCreateIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceGetRecoveryWordsHandler := connect.NewUnaryHandler(
+		IdentityServiceGetRecoveryWordsProcedure,
+		svc.GetRecoveryWords,
+		connect.WithSchema(identityServiceMethods.ByName("GetRecoveryWords")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceConfirmRecoveryWordsHandler := connect.NewUnaryHandler(
+		IdentityServiceConfirmRecoveryWordsProcedure,
+		svc.ConfirmRecoveryWords,
+		connect.WithSchema(identityServiceMethods.ByName("ConfirmRecoveryWords")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceGetIdentityProcedure:
@@ -463,6 +554,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceListDevicesHandler.ServeHTTP(w, r)
 		case IdentityServiceRevokeDeviceProcedure:
 			identityServiceRevokeDeviceHandler.ServeHTTP(w, r)
+		case IdentityServiceGetOrCreateIdentityProcedure:
+			identityServiceGetOrCreateIdentityHandler.ServeHTTP(w, r)
+		case IdentityServiceGetRecoveryWordsProcedure:
+			identityServiceGetRecoveryWordsHandler.ServeHTTP(w, r)
+		case IdentityServiceConfirmRecoveryWordsProcedure:
+			identityServiceConfirmRecoveryWordsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -526,4 +623,16 @@ func (UnimplementedIdentityServiceHandler) ListDevices(context.Context, *connect
 
 func (UnimplementedIdentityServiceHandler) RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.IdentityService.RevokeDevice is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetOrCreateIdentity(context.Context, *connect.Request[v1.GetOrCreateIdentityRequest]) (*connect.Response[v1.GetOrCreateIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.IdentityService.GetOrCreateIdentity is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetRecoveryWords(context.Context, *connect.Request[v1.GetRecoveryWordsRequest]) (*connect.Response[v1.GetRecoveryWordsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.IdentityService.GetRecoveryWords is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) ConfirmRecoveryWords(context.Context, *connect.Request[v1.ConfirmRecoveryWordsRequest]) (*connect.Response[v1.ConfirmRecoveryWordsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.IdentityService.ConfirmRecoveryWords is not implemented"))
 }

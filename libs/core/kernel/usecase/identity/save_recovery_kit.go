@@ -26,19 +26,21 @@ type SaveRecoveryKit struct {
 	random  io.Reader
 	clock   Clock
 	saver   KitSaver
+	check   UserCheck
 }
 
 // NewSaveRecoveryKit returns the use case that makes a recovery kit and saves it through saver.
 func NewSaveRecoveryKit(d Deps, saver KitSaver) *SaveRecoveryKit {
-	return &SaveRecoveryKit{records: d.records, random: d.random, clock: d.getClock(), saver: saver}
+	return &SaveRecoveryKit{records: d.records, random: d.random, clock: d.getClock(), saver: saver, check: d.userCheck}
 }
 
-// Execute proves the account first with exactly one of words and sheets, then makes the kit and
-// hands it to the saver. The proof must belong to the account of this device (ErrOtherAccount). The
-// key store is not written: no word, no secret and no sheet is kept. It returns false when the
-// person chose no file.
+// Execute proves the account first with at most one of words and sheets, then makes the kit and hands it to the
+// saver. The proof must belong to the account of this device (ErrOtherAccount). Without words and sheets the proof is
+// the words this device keeps until the backup (ErrNoKeptWords when it keeps none), and the check of the system is
+// asked first. The key store is not written: saving a kit does not make the backup, the check of the words does. It
+// returns false when the person chose no file.
 func (u *SaveRecoveryKit) Execute(ctx context.Context, words []string, sheets [][]string) (bool, error) {
-	secret, err := proveSecret(words, sheets)
+	secret, err := u.readSecret(ctx, words, sheets)
 	if err != nil {
 		return false, err
 	}
@@ -56,6 +58,22 @@ func (u *SaveRecoveryKit) Execute(ctx context.Context, words []string, sheets []
 	}
 	return u.saver.SaveKit(ctx, writeKit(made, account, state.Chain.GetMark().String(), u.clock.Now()))
 }
+
+func (u *SaveRecoveryKit) readSecret(ctx context.Context, words []string, sheets [][]string) (identitylib.RecoverySecret, error) {
+	if len(words) > 0 || len(sheets) > 0 {
+		return proveSecret(words, sheets)
+	}
+	kept, err := readKeptWords(ctx, u.records)
+	if err != nil {
+		return identitylib.RecoverySecret{}, err
+	}
+	if err := u.check.CheckUser(ctx, saveKitReason); err != nil {
+		return identitylib.RecoverySecret{}, err
+	}
+	return kept.DeriveRecoverySecret(), nil
+}
+
+const saveKitReason = "Save the recovery kit of your identity"
 
 func proveSecret(words []string, sheets [][]string) (identitylib.RecoverySecret, error) {
 	if (len(words) > 0) == (len(sheets) > 0) {

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/identity.proto.
  */
 export const file_numen_v1_identity: GenFile = /*@__PURE__*/
-  fileDesc("ChdudW1lbi92MS9pZGVudGl0eS5wcm90bxIIbnVtZW4udjEinAEKDElkZW50aXR5SW5mbxIbChNhY2NvdW50X2ZpbmdlcnByaW50GAEgASgJEhoKEmRldmljZV9maW5nZXJwcmludBgCIAEoCRITCgtkZXZpY2VfbmFtZRgDIAEoCRIXCg9kZXZpY2VfYWRkZWRfYXQYBCABKAkSEgoKaXNfcmV2b2tlZBgFIAEoCBIRCglrZXlfZXBvY2gYBiABKA0iFAoSR2V0SWRlbnRpdHlSZXF1ZXN0InMKE0dldElkZW50aXR5UmVzcG9uc2USKAoIaWRlbnRpdHkYASABKAsyFi5udW1lbi52MS5JZGVudGl0eUluZm8SIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJIh4KHEdlbmVyYXRlUmVjb3ZlcnlXb3Jkc1JlcXVlc3QiMwodR2VuZXJhdGVSZWNvdmVyeVdvcmRzUmVzcG9uc2USEgoFd29yZHMYASADKAlCA4ABASIrChVDcmVhdGVJZGVudGl0eVJlcXVlc3QSEgoFd29yZHMYASADKAlCA4ABASJ2ChZDcmVhdGVJZGVudGl0eVJlc3BvbnNlEigKCGlkZW50aXR5GAEgASgLMhYubnVtZW4udjEuSWRlbnRpdHlJbmZvEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgDIAEoCSJXChNTdGFydFJlc3RvcmVSZXF1ZXN0EhIKBXdvcmRzGAEgAygJQgOAAQESEgoKY2hhaW5fbWFyaxgCIAEoCRIYChBjb25maXJtX3VubWFya2VkGAMgASgIIkoKFFN0YXJ0UmVzdG9yZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgCIAEoCSIXChVEZWxldGVJZGVudGl0eVJlcXVlc3QiGAoWRGVsZXRlSWRlbnRpdHlSZXNwb25zZSIjCg1SZWNvdmVyeVNoZWV0EhIKBXdvcmRzGAEgAygJQgOAAQEiKAoSUmVjb3ZlcnlXb3Jkc1Byb29mEhIKBXdvcmRzGAEgAygJQgOAAQEiPgoTUmVjb3ZlcnlTaGVldHNQcm9vZhInCgZzaGVldHMYASADKAsyFy5udW1lbi52MS5SZWNvdmVyeVNoZWV0IoEBChZTYXZlUmVjb3ZlcnlLaXRSZXF1ZXN0Ei0KBXdvcmRzGAEgASgLMhwubnVtZW4udjEuUmVjb3ZlcnlXb3Jkc1Byb29mSAASLwoGc2hlZXRzGAIgASgLMh0ubnVtZW4udjEuUmVjb3ZlcnlTaGVldHNQcm9vZkgAQgcKBXByb29mIl8KF1NhdmVSZWNvdmVyeUtpdFJlc3BvbnNlEhAKCGlzX3NhdmVkGAEgASgIEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgDIAEoCSJzChpTdGFydFJlc3RvcmVGcm9tS2l0UmVxdWVzdBInCgZzaGVldHMYASADKAsyFy5udW1lbi52MS5SZWNvdmVyeVNoZWV0EhIKCmNoYWluX21hcmsYAiABKAkSGAoQY29uZmlybV91bm1hcmtlZBgDIAEoCCJRChtTdGFydFJlc3RvcmVGcm9tS2l0UmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJIqQCCghMaW5rSW5mbxIiCgVwaGFzZRgBIAEoDjITLm51bWVuLnYxLkxpbmtQaGFzZRIgCgRtb2RlGAIgASgOMhIubnVtZW4udjEuTGlua01vZGUSIAoEcm9sZRgDIAEoDjISLm51bWVuLnYxLkxpbmtSb2xlEg8KB3FyX3RleHQYBCABKAkSEQoJcGVlcl9uYW1lGAUgASgJEhgKEHBlZXJfZmluZ2VycHJpbnQYBiABKAkSGwoTYWNjb3VudF9maW5nZXJwcmludBgHIAEoCRIkCgZyZWFzb24YCCABKA4yFC5udW1lbi52MS5MaW5rUmVhc29uEhMKC2RldmljZV9uYW1lGAkgASgJEhoKEmRldmljZV9maW5nZXJwcmludBgKIAEoCSJsChBTdGFydExpbmtSZXF1ZXN0EiAKBHJvbGUYASABKA4yEi5udW1lbi52MS5MaW5rUm9sZRIgCgRtb2RlGAIgASgOMhIubnVtZW4udjEuTGlua01vZGUSFAoMc2Nhbm5lZF90ZXh0GAMgASgJImkKEVN0YXJ0TGlua1Jlc3BvbnNlEiAKBGxpbmsYASABKAsyEi5udW1lbi52MS5MaW5rSW5mbxIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkiEAoOR2V0TGlua1JlcXVlc3QiZwoPR2V0TGlua1Jlc3BvbnNlEiAKBGxpbmsYASABKAsyEi5udW1lbi52MS5MaW5rSW5mbxIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkiJAoRRGVjaWRlTGlua1JlcXVlc3QSDwoHYXBwcm92ZRgBIAEoCCJIChJEZWNpZGVMaW5rUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJIiUKEkNvbmZpcm1Kb2luUmVxdWVzdBIPCgdhcHByb3ZlGAEgASgIIkkKE0NvbmZpcm1Kb2luUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJIhMKEUNhbmNlbExpbmtSZXF1ZXN0IkgKEkNhbmNlbExpbmtSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkiZgoKRGV2aWNlSW5mbxIMCgRuYW1lGAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEhAKCGFkZGVkX2F0GAMgASgJEg8KB2lzX3RoaXMYBCABKAgSEgoKaXNfcmV2b2tlZBgFIAEoCCIUChJMaXN0RGV2aWNlc1JlcXVlc3QicAoTTGlzdERldmljZXNSZXNwb25zZRIlCgdkZXZpY2VzGAEgAygLMhQubnVtZW4udjEuRGV2aWNlSW5mbxIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkiKgoTUmV2b2tlRGV2aWNlUmVxdWVzdBITCgtmaW5nZXJwcmludBgBIAEoCSJKChRSZXZva2VEZXZpY2VSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkqTwoITGlua1JvbGUSGQoVTElOS19ST0xFX1VOU1BFQ0lGSUVEEAASEgoOTElOS19ST0xFX0hPU1QQARIUChBMSU5LX1JPTEVfSk9JTkVSEAIqTQoITGlua01vZGUSGQoVTElOS19NT0RFX1VOU1BFQ0lGSUVEEAASEgoOTElOS19NT0RFX1NIT1cQARISCg5MSU5LX01PREVfU0NBThACKpUCCglMaW5rUGhhc2USGgoWTElOS19QSEFTRV9VTlNQRUNJRklFRBAAEiIKHkxJTktfUEhBU0VfV0FJVElOR19GT1JfQ0hBTk5FTBABEh8KG0xJTktfUEhBU0VfV0FJVElOR19GT1JfUEVFUhACEhsKF0xJTktfUEhBU0VfQ09ORklSTV9QRUVSEAMSIQodTElOS19QSEFTRV9XQUlUSU5HX0ZPUl9BQ0NFUFQQBBIZChVMSU5LX1BIQVNFX1BVQkxJU0hJTkcQBRIeChpMSU5LX1BIQVNFX0NPTkZJUk1fQUNDT1VOVBAGEhUKEUxJTktfUEhBU0VfTElOS0VEEAcSFQoRTElOS19QSEFTRV9GQUlMRUQQCCrRAQoKTGlua1JlYXNvbhIbChdMSU5LX1JFQVNPTl9VTlNQRUNJRklFRBAAEhgKFExJTktfUkVBU09OX0RFQ0xJTkVEEAESIwofTElOS19SRUFTT05fREVWSUNFX0hBU19JREVOVElUWRACEhsKF0xJTktfUkVBU09OX1NUQUxFX0NIQUlOEAMSGAoUTElOS19SRUFTT05fQ0FOQ0VMRUQQBBIXChNMSU5LX1JFQVNPTl9FWFBJUkVEEAUSFwoTTElOS19SRUFTT05fSU5WQUxJRBAGMvsICg9JZGVudGl0eVNlcnZpY2USSgoLR2V0SWRlbnRpdHkSHC5udW1lbi52MS5HZXRJZGVudGl0eVJlcXVlc3QaHS5udW1lbi52MS5HZXRJZGVudGl0eVJlc3BvbnNlEmgKFUdlbmVyYXRlUmVjb3ZlcnlXb3JkcxImLm51bWVuLnYxLkdlbmVyYXRlUmVjb3ZlcnlXb3Jkc1JlcXVlc3QaJy5udW1lbi52MS5HZW5lcmF0ZVJlY292ZXJ5V29yZHNSZXNwb25zZRJTCg5DcmVhdGVJZGVudGl0eRIfLm51bWVuLnYxLkNyZWF0ZUlkZW50aXR5UmVxdWVzdBogLm51bWVuLnYxLkNyZWF0ZUlkZW50aXR5UmVzcG9uc2USTQoMU3RhcnRSZXN0b3JlEh0ubnVtZW4udjEuU3RhcnRSZXN0b3JlUmVxdWVzdBoeLm51bWVuLnYxLlN0YXJ0UmVzdG9yZVJlc3BvbnNlElMKDkRlbGV0ZUlkZW50aXR5Eh8ubnVtZW4udjEuRGVsZXRlSWRlbnRpdHlSZXF1ZXN0GiAubnVtZW4udjEuRGVsZXRlSWRlbnRpdHlSZXNwb25zZRJWCg9TYXZlUmVjb3ZlcnlLaXQSIC5udW1lbi52MS5TYXZlUmVjb3ZlcnlLaXRSZXF1ZXN0GiEubnVtZW4udjEuU2F2ZVJlY292ZXJ5S2l0UmVzcG9uc2USYgoTU3RhcnRSZXN0b3JlRnJvbUtpdBIkLm51bWVuLnYxLlN0YXJ0UmVzdG9yZUZyb21LaXRSZXF1ZXN0GiUubnVtZW4udjEuU3RhcnRSZXN0b3JlRnJvbUtpdFJlc3BvbnNlEkQKCVN0YXJ0TGluaxIaLm51bWVuLnYxLlN0YXJ0TGlua1JlcXVlc3QaGy5udW1lbi52MS5TdGFydExpbmtSZXNwb25zZRI+CgdHZXRMaW5rEhgubnVtZW4udjEuR2V0TGlua1JlcXVlc3QaGS5udW1lbi52MS5HZXRMaW5rUmVzcG9uc2USRwoKRGVjaWRlTGluaxIbLm51bWVuLnYxLkRlY2lkZUxpbmtSZXF1ZXN0GhwubnVtZW4udjEuRGVjaWRlTGlua1Jlc3BvbnNlEkoKC0NvbmZpcm1Kb2luEhwubnVtZW4udjEuQ29uZmlybUpvaW5SZXF1ZXN0Gh0ubnVtZW4udjEuQ29uZmlybUpvaW5SZXNwb25zZRJHCgpDYW5jZWxMaW5rEhsubnVtZW4udjEuQ2FuY2VsTGlua1JlcXVlc3QaHC5udW1lbi52MS5DYW5jZWxMaW5rUmVzcG9uc2USSgoLTGlzdERldmljZXMSHC5udW1lbi52MS5MaXN0RGV2aWNlc1JlcXVlc3QaHS5udW1lbi52MS5MaXN0RGV2aWNlc1Jlc3BvbnNlEk0KDFJldm9rZURldmljZRIdLm51bWVuLnYxLlJldm9rZURldmljZVJlcXVlc3QaHi5udW1lbi52MS5SZXZva2VEZXZpY2VSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
+  fileDesc("ChdudW1lbi92MS9pZGVudGl0eS5wcm90bxIIbnVtZW4udjEisgEKDElkZW50aXR5SW5mbxIbChNhY2NvdW50X2ZpbmdlcnByaW50GAEgASgJEhoKEmRldmljZV9maW5nZXJwcmludBgCIAEoCRITCgtkZXZpY2VfbmFtZRgDIAEoCRIXCg9kZXZpY2VfYWRkZWRfYXQYBCABKAkSEgoKaXNfcmV2b2tlZBgFIAEoCBIRCglrZXlfZXBvY2gYBiABKA0SFAoMaXNfYmFja2VkX3VwGAcgASgIIhQKEkdldElkZW50aXR5UmVxdWVzdCJzChNHZXRJZGVudGl0eVJlc3BvbnNlEigKCGlkZW50aXR5GAEgASgLMhYubnVtZW4udjEuSWRlbnRpdHlJbmZvEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgDIAEoCSIeChxHZW5lcmF0ZVJlY292ZXJ5V29yZHNSZXF1ZXN0IjMKHUdlbmVyYXRlUmVjb3ZlcnlXb3Jkc1Jlc3BvbnNlEhIKBXdvcmRzGAEgAygJQgOAAQEiKwoVQ3JlYXRlSWRlbnRpdHlSZXF1ZXN0EhIKBXdvcmRzGAEgAygJQgOAAQEidgoWQ3JlYXRlSWRlbnRpdHlSZXNwb25zZRIoCghpZGVudGl0eRgBIAEoCzIWLm51bWVuLnYxLklkZW50aXR5SW5mbxIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkieQoTU3RhcnRSZXN0b3JlUmVxdWVzdBISCgV3b3JkcxgBIAMoCUIDgAEBEhIKCmNoYWluX21hcmsYAiABKAkSGAoQY29uZmlybV91bm1hcmtlZBgDIAEoCBIgChhyZXBsYWNlX3Vuc2F2ZWRfaWRlbnRpdHkYBCABKAgiSgoUU3RhcnRSZXN0b3JlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJIhcKFURlbGV0ZUlkZW50aXR5UmVxdWVzdCIYChZEZWxldGVJZGVudGl0eVJlc3BvbnNlIiMKDVJlY292ZXJ5U2hlZXQSEgoFd29yZHMYASADKAlCA4ABASIoChJSZWNvdmVyeVdvcmRzUHJvb2YSEgoFd29yZHMYASADKAlCA4ABASI+ChNSZWNvdmVyeVNoZWV0c1Byb29mEicKBnNoZWV0cxgBIAMoCzIXLm51bWVuLnYxLlJlY292ZXJ5U2hlZXQigQEKFlNhdmVSZWNvdmVyeUtpdFJlcXVlc3QSLQoFd29yZHMYASABKAsyHC5udW1lbi52MS5SZWNvdmVyeVdvcmRzUHJvb2ZIABIvCgZzaGVldHMYAiABKAsyHS5udW1lbi52MS5SZWNvdmVyeVNoZWV0c1Byb29mSABCBwoFcHJvb2YiXwoXU2F2ZVJlY292ZXJ5S2l0UmVzcG9uc2USEAoIaXNfc2F2ZWQYASABKAgSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJIpUBChpTdGFydFJlc3RvcmVGcm9tS2l0UmVxdWVzdBInCgZzaGVldHMYASADKAsyFy5udW1lbi52MS5SZWNvdmVyeVNoZWV0EhIKCmNoYWluX21hcmsYAiABKAkSGAoQY29uZmlybV91bm1hcmtlZBgDIAEoCBIgChhyZXBsYWNlX3Vuc2F2ZWRfaWRlbnRpdHkYBCABKAgiUQobU3RhcnRSZXN0b3JlRnJvbUtpdFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgCIAEoCSKkAgoITGlua0luZm8SIgoFcGhhc2UYASABKA4yEy5udW1lbi52MS5MaW5rUGhhc2USIAoEbW9kZRgCIAEoDjISLm51bWVuLnYxLkxpbmtNb2RlEiAKBHJvbGUYAyABKA4yEi5udW1lbi52MS5MaW5rUm9sZRIPCgdxcl90ZXh0GAQgASgJEhEKCXBlZXJfbmFtZRgFIAEoCRIYChBwZWVyX2ZpbmdlcnByaW50GAYgASgJEhsKE2FjY291bnRfZmluZ2VycHJpbnQYByABKAkSJAoGcmVhc29uGAggASgOMhQubnVtZW4udjEuTGlua1JlYXNvbhITCgtkZXZpY2VfbmFtZRgJIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYCiABKAkibAoQU3RhcnRMaW5rUmVxdWVzdBIgCgRyb2xlGAEgASgOMhIubnVtZW4udjEuTGlua1JvbGUSIAoEbW9kZRgCIAEoDjISLm51bWVuLnYxLkxpbmtNb2RlEhQKDHNjYW5uZWRfdGV4dBgDIAEoCSJpChFTdGFydExpbmtSZXNwb25zZRIgCgRsaW5rGAEgASgLMhIubnVtZW4udjEuTGlua0luZm8SIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJIhAKDkdldExpbmtSZXF1ZXN0ImcKD0dldExpbmtSZXNwb25zZRIgCgRsaW5rGAEgASgLMhIubnVtZW4udjEuTGlua0luZm8SIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJIiQKEURlY2lkZUxpbmtSZXF1ZXN0Eg8KB2FwcHJvdmUYASABKAgiSAoSRGVjaWRlTGlua1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgCIAEoCSIlChJDb25maXJtSm9pblJlcXVlc3QSDwoHYXBwcm92ZRgBIAEoCCJJChNDb25maXJtSm9pblJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBmRldGFpbBgCIAEoCSITChFDYW5jZWxMaW5rUmVxdWVzdCJIChJDYW5jZWxMaW5rUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJImYKCkRldmljZUluZm8SDAoEbmFtZRgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCRIQCghhZGRlZF9hdBgDIAEoCRIPCgdpc190aGlzGAQgASgIEhIKCmlzX3Jldm9rZWQYBSABKAgiFAoSTGlzdERldmljZXNSZXF1ZXN0InAKE0xpc3REZXZpY2VzUmVzcG9uc2USJQoHZGV2aWNlcxgBIAMoCzIULm51bWVuLnYxLkRldmljZUluZm8SIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJIioKE1Jldm9rZURldmljZVJlcXVlc3QSEwoLZmluZ2VycHJpbnQYASABKAkiSgoUUmV2b2tlRGV2aWNlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJIhwKGkdldE9yQ3JlYXRlSWRlbnRpdHlSZXF1ZXN0InsKG0dldE9yQ3JlYXRlSWRlbnRpdHlSZXNwb25zZRIoCghpZGVudGl0eRgBIAEoCzIWLm51bWVuLnYxLklkZW50aXR5SW5mbxIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkiGQoXR2V0UmVjb3ZlcnlXb3Jkc1JlcXVlc3QiYgoYR2V0UmVjb3ZlcnlXb3Jkc1Jlc3BvbnNlEhIKBXdvcmRzGAEgAygJQgOAAQESIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJIjkKElJlY292ZXJ5V29yZEFuc3dlchIQCghwb3NpdGlvbhgBIAEoDRIRCgR3b3JkGAIgASgJQgOAAQEiTAobQ29uZmlybVJlY292ZXJ5V29yZHNSZXF1ZXN0Ei0KB2Fuc3dlcnMYASADKAsyHC5udW1lbi52MS5SZWNvdmVyeVdvcmRBbnN3ZXIiUgocQ29uZmlybVJlY292ZXJ5V29yZHNSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkqTwoITGlua1JvbGUSGQoVTElOS19ST0xFX1VOU1BFQ0lGSUVEEAASEgoOTElOS19ST0xFX0hPU1QQARIUChBMSU5LX1JPTEVfSk9JTkVSEAIqTQoITGlua01vZGUSGQoVTElOS19NT0RFX1VOU1BFQ0lGSUVEEAASEgoOTElOS19NT0RFX1NIT1cQARISCg5MSU5LX01PREVfU0NBThACKpUCCglMaW5rUGhhc2USGgoWTElOS19QSEFTRV9VTlNQRUNJRklFRBAAEiIKHkxJTktfUEhBU0VfV0FJVElOR19GT1JfQ0hBTk5FTBABEh8KG0xJTktfUEhBU0VfV0FJVElOR19GT1JfUEVFUhACEhsKF0xJTktfUEhBU0VfQ09ORklSTV9QRUVSEAMSIQodTElOS19QSEFTRV9XQUlUSU5HX0ZPUl9BQ0NFUFQQBBIZChVMSU5LX1BIQVNFX1BVQkxJU0hJTkcQBRIeChpMSU5LX1BIQVNFX0NPTkZJUk1fQUNDT1VOVBAGEhUKEUxJTktfUEhBU0VfTElOS0VEEAcSFQoRTElOS19QSEFTRV9GQUlMRUQQCCrRAQoKTGlua1JlYXNvbhIbChdMSU5LX1JFQVNPTl9VTlNQRUNJRklFRBAAEhgKFExJTktfUkVBU09OX0RFQ0xJTkVEEAESIwofTElOS19SRUFTT05fREVWSUNFX0hBU19JREVOVElUWRACEhsKF0xJTktfUkVBU09OX1NUQUxFX0NIQUlOEAMSGAoUTElOS19SRUFTT05fQ0FOQ0VMRUQQBBIXChNMSU5LX1JFQVNPTl9FWFBJUkVEEAUSFwoTTElOS19SRUFTT05fSU5WQUxJRBAGMqELCg9JZGVudGl0eVNlcnZpY2USSgoLR2V0SWRlbnRpdHkSHC5udW1lbi52MS5HZXRJZGVudGl0eVJlcXVlc3QaHS5udW1lbi52MS5HZXRJZGVudGl0eVJlc3BvbnNlEmgKFUdlbmVyYXRlUmVjb3ZlcnlXb3JkcxImLm51bWVuLnYxLkdlbmVyYXRlUmVjb3ZlcnlXb3Jkc1JlcXVlc3QaJy5udW1lbi52MS5HZW5lcmF0ZVJlY292ZXJ5V29yZHNSZXNwb25zZRJTCg5DcmVhdGVJZGVudGl0eRIfLm51bWVuLnYxLkNyZWF0ZUlkZW50aXR5UmVxdWVzdBogLm51bWVuLnYxLkNyZWF0ZUlkZW50aXR5UmVzcG9uc2USTQoMU3RhcnRSZXN0b3JlEh0ubnVtZW4udjEuU3RhcnRSZXN0b3JlUmVxdWVzdBoeLm51bWVuLnYxLlN0YXJ0UmVzdG9yZVJlc3BvbnNlElMKDkRlbGV0ZUlkZW50aXR5Eh8ubnVtZW4udjEuRGVsZXRlSWRlbnRpdHlSZXF1ZXN0GiAubnVtZW4udjEuRGVsZXRlSWRlbnRpdHlSZXNwb25zZRJWCg9TYXZlUmVjb3ZlcnlLaXQSIC5udW1lbi52MS5TYXZlUmVjb3ZlcnlLaXRSZXF1ZXN0GiEubnVtZW4udjEuU2F2ZVJlY292ZXJ5S2l0UmVzcG9uc2USYgoTU3RhcnRSZXN0b3JlRnJvbUtpdBIkLm51bWVuLnYxLlN0YXJ0UmVzdG9yZUZyb21LaXRSZXF1ZXN0GiUubnVtZW4udjEuU3RhcnRSZXN0b3JlRnJvbUtpdFJlc3BvbnNlEkQKCVN0YXJ0TGluaxIaLm51bWVuLnYxLlN0YXJ0TGlua1JlcXVlc3QaGy5udW1lbi52MS5TdGFydExpbmtSZXNwb25zZRI+CgdHZXRMaW5rEhgubnVtZW4udjEuR2V0TGlua1JlcXVlc3QaGS5udW1lbi52MS5HZXRMaW5rUmVzcG9uc2USRwoKRGVjaWRlTGluaxIbLm51bWVuLnYxLkRlY2lkZUxpbmtSZXF1ZXN0GhwubnVtZW4udjEuRGVjaWRlTGlua1Jlc3BvbnNlEkoKC0NvbmZpcm1Kb2luEhwubnVtZW4udjEuQ29uZmlybUpvaW5SZXF1ZXN0Gh0ubnVtZW4udjEuQ29uZmlybUpvaW5SZXNwb25zZRJHCgpDYW5jZWxMaW5rEhsubnVtZW4udjEuQ2FuY2VsTGlua1JlcXVlc3QaHC5udW1lbi52MS5DYW5jZWxMaW5rUmVzcG9uc2USSgoLTGlzdERldmljZXMSHC5udW1lbi52MS5MaXN0RGV2aWNlc1JlcXVlc3QaHS5udW1lbi52MS5MaXN0RGV2aWNlc1Jlc3BvbnNlEk0KDFJldm9rZURldmljZRIdLm51bWVuLnYxLlJldm9rZURldmljZVJlcXVlc3QaHi5udW1lbi52MS5SZXZva2VEZXZpY2VSZXNwb25zZRJiChNHZXRPckNyZWF0ZUlkZW50aXR5EiQubnVtZW4udjEuR2V0T3JDcmVhdGVJZGVudGl0eVJlcXVlc3QaJS5udW1lbi52MS5HZXRPckNyZWF0ZUlkZW50aXR5UmVzcG9uc2USWQoQR2V0UmVjb3ZlcnlXb3JkcxIhLm51bWVuLnYxLkdldFJlY292ZXJ5V29yZHNSZXF1ZXN0GiIubnVtZW4udjEuR2V0UmVjb3ZlcnlXb3Jkc1Jlc3BvbnNlEmUKFENvbmZpcm1SZWNvdmVyeVdvcmRzEiUubnVtZW4udjEuQ29uZmlybVJlY292ZXJ5V29yZHNSZXF1ZXN0GiYubnVtZW4udjEuQ29uZmlybVJlY292ZXJ5V29yZHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
 
 /**
  * IdentityInfo is what a person can see of the identity of this device.
@@ -59,6 +59,14 @@ export type IdentityInfo = Message<"numen.v1.IdentityInfo"> & {
    * @generated from field: uint32 key_epoch = 6;
    */
   keyEpoch: number;
+
+  /**
+   * is_backed_up is false while this device keeps the recovery words of an identity whose backup is not made; the
+   * check of three words makes it.
+   *
+   * @generated from field: bool is_backed_up = 7;
+   */
+  isBackedUp: boolean;
 };
 
 /**
@@ -212,6 +220,14 @@ export type StartRestoreRequest = Message<"numen.v1.StartRestoreRequest"> & {
    * @generated from field: bool confirm_unmarked = 3;
    */
   confirmUnmarked: boolean;
+
+  /**
+   * replace_unsaved_identity lets the restore take the place of an identity of this device whose backup is not made,
+   * once the proof is valid. A backed up identity still refuses the restore (ALREADY_EXISTS).
+   *
+   * @generated from field: bool replace_unsaved_identity = 4;
+   */
+  replaceUnsavedIdentity: boolean;
 };
 
 /**
@@ -329,7 +345,7 @@ export const RecoverySheetsProofSchema: GenMessage<RecoverySheetsProof> = /*@__P
  */
 export type SaveRecoveryKitRequest = Message<"numen.v1.SaveRecoveryKitRequest"> & {
   /**
-   * proof is the 12 words or two sheets of an earlier kit. A request without a proof is invalid.
+   * proof is the 12 words or two sheets of an earlier kit. Without a proof the words this device keeps prove the account.
    *
    * @generated from oneof numen.v1.SaveRecoveryKitRequest.proof
    */
@@ -408,6 +424,14 @@ export type StartRestoreFromKitRequest = Message<"numen.v1.StartRestoreFromKitRe
    * @generated from field: bool confirm_unmarked = 3;
    */
   confirmUnmarked: boolean;
+
+  /**
+   * replace_unsaved_identity lets the restore take the place of an identity of this device whose backup is not made,
+   * once the proof is valid. A backed up identity still refuses the restore (ALREADY_EXISTS).
+   *
+   * @generated from field: bool replace_unsaved_identity = 4;
+   */
+  replaceUnsavedIdentity: boolean;
 };
 
 /**
@@ -841,6 +865,157 @@ export const RevokeDeviceResponseSchema: GenMessage<RevokeDeviceResponse> = /*@_
   messageDesc(file_numen_v1_identity, 33);
 
 /**
+ * @generated from message numen.v1.GetOrCreateIdentityRequest
+ */
+export type GetOrCreateIdentityRequest = Message<"numen.v1.GetOrCreateIdentityRequest"> & {
+};
+
+/**
+ * Describes the message numen.v1.GetOrCreateIdentityRequest.
+ * Use `create(GetOrCreateIdentityRequestSchema)` to create a new message.
+ */
+export const GetOrCreateIdentityRequestSchema: GenMessage<GetOrCreateIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 34);
+
+/**
+ * @generated from message numen.v1.GetOrCreateIdentityResponse
+ */
+export type GetOrCreateIdentityResponse = Message<"numen.v1.GetOrCreateIdentityResponse"> & {
+  /**
+   * @generated from field: numen.v1.IdentityInfo identity = 1;
+   */
+  identity?: IdentityInfo | undefined;
+
+  /**
+   * error is KEY_STORE_FAILED when the key store refused, and CONFLICT while a restore is pending; nothing is created.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.GetOrCreateIdentityResponse.
+ * Use `create(GetOrCreateIdentityResponseSchema)` to create a new message.
+ */
+export const GetOrCreateIdentityResponseSchema: GenMessage<GetOrCreateIdentityResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 35);
+
+/**
+ * @generated from message numen.v1.GetRecoveryWordsRequest
+ */
+export type GetRecoveryWordsRequest = Message<"numen.v1.GetRecoveryWordsRequest"> & {
+};
+
+/**
+ * Describes the message numen.v1.GetRecoveryWordsRequest.
+ * Use `create(GetRecoveryWordsRequestSchema)` to create a new message.
+ */
+export const GetRecoveryWordsRequestSchema: GenMessage<GetRecoveryWordsRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 36);
+
+/**
+ * @generated from message numen.v1.GetRecoveryWordsResponse
+ */
+export type GetRecoveryWordsResponse = Message<"numen.v1.GetRecoveryWordsResponse"> & {
+  /**
+   * @generated from field: repeated string words = 1;
+   */
+  words: string[];
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.GetRecoveryWordsResponse.
+ * Use `create(GetRecoveryWordsResponseSchema)` to create a new message.
+ */
+export const GetRecoveryWordsResponseSchema: GenMessage<GetRecoveryWordsResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 37);
+
+/**
+ * RecoveryWordAnswer is the word the person wrote for one position of the recovery words.
+ *
+ * @generated from message numen.v1.RecoveryWordAnswer
+ */
+export type RecoveryWordAnswer = Message<"numen.v1.RecoveryWordAnswer"> & {
+  /**
+   * position is 1 to 12.
+   *
+   * @generated from field: uint32 position = 1;
+   */
+  position: number;
+
+  /**
+   * @generated from field: string word = 2;
+   */
+  word: string;
+};
+
+/**
+ * Describes the message numen.v1.RecoveryWordAnswer.
+ * Use `create(RecoveryWordAnswerSchema)` to create a new message.
+ */
+export const RecoveryWordAnswerSchema: GenMessage<RecoveryWordAnswer> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 38);
+
+/**
+ * @generated from message numen.v1.ConfirmRecoveryWordsRequest
+ */
+export type ConfirmRecoveryWordsRequest = Message<"numen.v1.ConfirmRecoveryWordsRequest"> & {
+  /**
+   * answers are three words at different positions.
+   *
+   * @generated from field: repeated numen.v1.RecoveryWordAnswer answers = 1;
+   */
+  answers: RecoveryWordAnswer[];
+};
+
+/**
+ * Describes the message numen.v1.ConfirmRecoveryWordsRequest.
+ * Use `create(ConfirmRecoveryWordsRequestSchema)` to create a new message.
+ */
+export const ConfirmRecoveryWordsRequestSchema: GenMessage<ConfirmRecoveryWordsRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 39);
+
+/**
+ * @generated from message numen.v1.ConfirmRecoveryWordsResponse
+ */
+export type ConfirmRecoveryWordsResponse = Message<"numen.v1.ConfirmRecoveryWordsResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * detail names the position of a wrong word and never holds a word.
+   *
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.ConfirmRecoveryWordsResponse.
+ * Use `create(ConfirmRecoveryWordsResponseSchema)` to create a new message.
+ */
+export const ConfirmRecoveryWordsResponseSchema: GenMessage<ConfirmRecoveryWordsResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_identity, 40);
+
+/**
  * @generated from enum numen.v1.LinkRole
  */
 export enum LinkRole {
@@ -1010,8 +1185,8 @@ export const LinkReasonSchema: GenEnum<LinkReason> = /*@__PURE__*/
 
 /**
  * IdentityService manages the account identity of this device. No secret key reaches the window; the
- * recovery words and sheets cross the wire only in the calls that take them, and the sheets of a new
- * kit never do.
+ * recovery words and sheets cross the wire only in the calls that take them, in GenerateRecoveryWords and in
+ * GetRecoveryWords after the check of the system, and the sheets of a new kit never do.
  *
  * @generated from service numen.v1.IdentityService
  */
@@ -1073,7 +1248,9 @@ export const IdentityService: GenService<{
   /**
    * SaveRecoveryKit makes a new kit of three sheets for the account of this device and saves it as a PDF
    * in the file the person chooses in the save dialog of this machine. The caller proves the account
-   * with the 12 words or with two sheets of an earlier kit. Nothing is kept, and no sheet is answered.
+   * with the 12 words or with two sheets of an earlier kit; without a proof the words this device keeps until the
+   * backup prove it, after the check of the system. Nothing is kept, and no sheet is answered. Saving a kit does not
+   * make the backup: ConfirmRecoveryWords does.
    *
    * @generated from rpc numen.v1.IdentityService.SaveRecoveryKit
    */
@@ -1163,6 +1340,42 @@ export const IdentityService: GenService<{
     methodKind: "unary";
     input: typeof RevokeDeviceRequestSchema;
     output: typeof RevokeDeviceResponseSchema;
+  },
+  /**
+   * GetOrCreateIdentity returns the identity of this device and creates one where there is none, without showing its
+   * words: the action that turns on Numen Sync, a plan row and the link of a license key call it. The words stay kept
+   * on this device until the backup is made. While a restore is pending it creates nothing and answers CONFLICT.
+   *
+   * @generated from rpc numen.v1.IdentityService.GetOrCreateIdentity
+   */
+  getOrCreateIdentity: {
+    methodKind: "unary";
+    input: typeof GetOrCreateIdentityRequestSchema;
+    output: typeof GetOrCreateIdentityResponseSchema;
+  },
+  /**
+   * GetRecoveryWords returns the 12 recovery words this device keeps until the backup of its identity is made, once the
+   * check of the system (password, Touch ID, Windows Hello) passed. NOT_FOUND means the backup is made and no word is
+   * kept; CANCELED means the check did not pass.
+   *
+   * @generated from rpc numen.v1.IdentityService.GetRecoveryWords
+   */
+  getRecoveryWords: {
+    methodKind: "unary";
+    input: typeof GetRecoveryWordsRequestSchema;
+    output: typeof GetRecoveryWordsResponseSchema;
+  },
+  /**
+   * ConfirmRecoveryWords compares three words the person wrote with the kept words and, when all three are right,
+   * deletes the words from this device: the backup is made. A wrong word answers INVALID_WORDS naming its position and
+   * keeps the words.
+   *
+   * @generated from rpc numen.v1.IdentityService.ConfirmRecoveryWords
+   */
+  confirmRecoveryWords: {
+    methodKind: "unary";
+    input: typeof ConfirmRecoveryWordsRequestSchema;
+    output: typeof ConfirmRecoveryWordsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_identity, 0);

@@ -48,6 +48,19 @@ func (a *Account) GetPublicIdentity(ctx context.Context) (identitydomain.Public,
 	return NewGetPublicIdentity(deps).Execute(ctx)
 }
 
+// GetOrCreateIdentity returns what is public of the identity of this device, creating the identity without showing its
+// words where there is none (GetOrCreateIdentity).
+func (a *Account) GetOrCreateIdentity(ctx context.Context) (identitydomain.Public, error) {
+	deps, err := a.open()
+	if err != nil {
+		return identitydomain.Public{}, err
+	}
+	if _, err := NewGetOrCreateIdentity(deps).Execute(ctx); err != nil {
+		return identitydomain.Public{}, err
+	}
+	return NewGetPublicIdentity(deps).Execute(ctx)
+}
+
 func (a *Account) open() (Deps, error) {
 	store := a.keys()
 	if store == nil || a.chains == nil {

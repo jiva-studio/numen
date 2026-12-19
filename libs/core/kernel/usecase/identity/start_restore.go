@@ -10,10 +10,20 @@ import (
 )
 
 // StartRestore starts to restore the account of recovery words on this device.
-type StartRestore struct{ completion restoreCompletion }
+type StartRestore struct {
+	completion restoreCompletion
+	replace    unsavedReplace
+}
 
 // NewStartRestore returns the use case that starts a restore.
 func NewStartRestore(d Deps) *StartRestore { return &StartRestore{completion: d.getCompletion()} }
+
+// NewStartRestoreOverUnsaved returns the use case that starts a restore in place of an identity of this device whose
+// backup is not made: once the words and the mark are valid it removes that identity first. A backed up identity
+// still refuses the restore (ErrIdentityExists).
+func NewStartRestoreOverUnsaved(d Deps) *StartRestore {
+	return &StartRestore{completion: d.getCompletion(), replace: d.getUnsavedReplace()}
+}
 
 // Execute parses the words (ErrInvalidWords), refuses when an identity exists (ErrIdentityExists), derives the
 // recovery key, makes a device key and keeps the secret of the words, the device key and the mark in the key store until a plugin
@@ -26,6 +36,12 @@ func (u *StartRestore) Execute(ctx context.Context, words []string, mark string,
 	parsed, err := identitylib.ParseRecoveryWords(words)
 	if err != nil {
 		return fmt.Errorf("%w: %w", identitydomain.ErrInvalidWords, err)
+	}
+	if _, err := checkRestoreMark(mark, confirmUnmarked); err != nil {
+		return err
+	}
+	if err := u.replace.deleteUnsaved(ctx); err != nil {
+		return err
 	}
 	if err := u.completion.records.checkAbsent(ctx); err != nil {
 		return err
@@ -44,13 +60,21 @@ func readMark(text string) (identitylib.Mark, error) {
 	return mark, nil
 }
 
-func (c restoreCompletion) start(ctx context.Context, secret identitylib.RecoverySecret, markText string, confirmUnmarked bool) error {
+func checkRestoreMark(markText string, confirmUnmarked bool) (identitylib.Mark, error) {
 	mark, err := readMark(markText)
 	if err != nil {
-		return err
+		return identitylib.Mark{}, err
 	}
 	if mark.IsZero() && !confirmUnmarked {
-		return fmt.Errorf("%w: the restore names no chain mark and the person did not confirm a restore without one", identitydomain.ErrInvalidChainMark)
+		return identitylib.Mark{}, fmt.Errorf("%w: the restore names no chain mark and the person did not confirm a restore without one", identitydomain.ErrInvalidChainMark)
+	}
+	return mark, nil
+}
+
+func (c restoreCompletion) start(ctx context.Context, secret identitylib.RecoverySecret, markText string, confirmUnmarked bool) error {
+	mark, err := checkRestoreMark(markText, confirmUnmarked)
+	if err != nil {
+		return err
 	}
 	recovery, err := secret.DeriveRecoveryKey()
 	if err != nil {

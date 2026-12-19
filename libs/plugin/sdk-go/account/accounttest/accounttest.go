@@ -38,6 +38,7 @@ type Fake struct {
 	failure           error
 	isKeyStoreFailing bool
 	signed            int
+	created           int
 	pending           *pendingRestore
 	clock             interface{ Now() time.Time }
 	linkStarted       chan struct{}
@@ -158,6 +159,13 @@ func (f *Fake) SignCount() int {
 	return f.signed
 }
 
+// CreateCount is the number of identities GetOrCreateIdentity made.
+func (f *Fake) CreateCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.created
+}
+
 // Public is what is public of the identity of the host now. It is the zero value where the host has none.
 func (f *Fake) Public() account.PublicIdentity {
 	f.mu.Lock()
@@ -205,6 +213,43 @@ func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.Get
 		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
 		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked,
 	}), nil
+}
+
+func (s *service) GetOrCreateIdentity(
+	_ context.Context, _ *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest],
+) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
+	record, code, err := s.fake.readOrCreate()
+	if err != nil {
+		return nil, err
+	}
+	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{Error: code}), nil
+	}
+	public := toPublicIdentity(record)
+	return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{
+		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
+		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
+		KeyEpoch: public.KeyEpoch, ChainLength: public.ChainLength, IsRevoked: public.IsRevoked,
+	}), nil
+}
+
+func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
+	f.t.Helper()
+	record, code, err := f.read()
+	if err != nil || code != v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
+		return record, code, err
+	}
+	created := newRecord(f.t)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.pending != nil {
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_CONFLICT, nil
+	}
+	if f.record == nil {
+		f.record = &created
+		f.created++
+	}
+	return *f.record, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
 func (f *Fake) read() (fakeIdentity, v1.ErrorCode, error) {

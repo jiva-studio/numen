@@ -27,6 +27,13 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 			Delete:        identity.NewDeleteIdentity(deps),
 			StartRestore:  identity.NewStartRestore(deps),
 		},
+		Backup: windowidentity.BackupUseCases{
+			GetOrCreate:  identity.NewGetOrCreateIdentity(deps),
+			GetWords:     identity.NewGetRecoveryWords(deps),
+			ConfirmWords: identity.NewConfirmRecoveryWords(deps),
+			Restore:      identity.NewStartRestoreOverUnsaved(deps),
+			RestoreKit:   identity.NewStartRestoreFromKitOverUnsaved(deps),
+		},
 		Kit: windowidentity.KitUseCases{
 			Save:    identity.NewSaveRecoveryKit(deps, kitpdf.NewSaver(dialog)),
 			Restore: identity.NewStartRestoreFromKit(deps),

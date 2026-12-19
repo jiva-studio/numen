@@ -57,6 +57,8 @@ type Account interface {
 	SignAsDevice(ctx context.Context, pluginID string, message []byte) ([]byte, error)
 	// GetPublicIdentity returns what is public of the identity of this device.
 	GetPublicIdentity(ctx context.Context) (identitydomain.Public, error)
+	// GetOrCreateIdentity returns what is public of the identity of this device, creating the identity where there is none.
+	GetOrCreateIdentity(ctx context.Context) (identitydomain.Public, error)
 	// SealData seals plain for the plugin under the context with the account keys of this device.
 	SealData(ctx context.Context, pluginID string, dataContext, plain []byte) ([]byte, error)
 	// OpenData opens what SealData sealed for the plugin and the context; failure is identity.ErrCannotOpen.

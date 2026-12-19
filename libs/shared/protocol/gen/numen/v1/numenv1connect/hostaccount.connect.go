@@ -39,6 +39,9 @@ const (
 	// HostAccountServiceGetPublicIdentityProcedure is the fully-qualified name of the
 	// HostAccountService's GetPublicIdentity RPC.
 	HostAccountServiceGetPublicIdentityProcedure = "/numen.v1.HostAccountService/GetPublicIdentity"
+	// HostAccountServiceGetOrCreateIdentityProcedure is the fully-qualified name of the
+	// HostAccountService's GetOrCreateIdentity RPC.
+	HostAccountServiceGetOrCreateIdentityProcedure = "/numen.v1.HostAccountService/GetOrCreateIdentity"
 	// HostAccountServiceSealDataProcedure is the fully-qualified name of the HostAccountService's
 	// SealData RPC.
 	HostAccountServiceSealDataProcedure = "/numen.v1.HostAccountService/SealData"
@@ -87,6 +90,11 @@ type HostAccountServiceClient interface {
 	SignAsDevice(context.Context, *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error)
 	// GetPublicIdentity returns what is public of the identity of this device.
 	GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error)
+	// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+	// the identity without showing its words where the device holds none. A plugin calls it before a request a person
+	// made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+	// ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+	GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error)
 	// SealData encrypts the data under a key only the plugin of the token can derive from the account keys
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
 	SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error)
@@ -149,6 +157,12 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+HostAccountServiceGetPublicIdentityProcedure,
 			connect.WithSchema(hostAccountServiceMethods.ByName("GetPublicIdentity")),
+			connect.WithClientOptions(opts...),
+		),
+		getOrCreateIdentity: connect.NewClient[v1.HostAccountServiceGetOrCreateIdentityRequest, v1.HostAccountServiceGetOrCreateIdentityResponse](
+			httpClient,
+			baseURL+HostAccountServiceGetOrCreateIdentityProcedure,
+			connect.WithSchema(hostAccountServiceMethods.ByName("GetOrCreateIdentity")),
 			connect.WithClientOptions(opts...),
 		),
 		sealData: connect.NewClient[v1.SealDataRequest, v1.SealDataResponse](
@@ -236,6 +250,7 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 type hostAccountServiceClient struct {
 	signAsDevice        *connect.Client[v1.SignAsDeviceRequest, v1.SignAsDeviceResponse]
 	getPublicIdentity   *connect.Client[v1.GetPublicIdentityRequest, v1.GetPublicIdentityResponse]
+	getOrCreateIdentity *connect.Client[v1.HostAccountServiceGetOrCreateIdentityRequest, v1.HostAccountServiceGetOrCreateIdentityResponse]
 	sealData            *connect.Client[v1.SealDataRequest, v1.SealDataResponse]
 	openData            *connect.Client[v1.OpenDataRequest, v1.OpenDataResponse]
 	openSealedBox       *connect.Client[v1.OpenSealedBoxRequest, v1.OpenSealedBoxResponse]
@@ -259,6 +274,11 @@ func (c *hostAccountServiceClient) SignAsDevice(ctx context.Context, req *connec
 // GetPublicIdentity calls numen.v1.HostAccountService.GetPublicIdentity.
 func (c *hostAccountServiceClient) GetPublicIdentity(ctx context.Context, req *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error) {
 	return c.getPublicIdentity.CallUnary(ctx, req)
+}
+
+// GetOrCreateIdentity calls numen.v1.HostAccountService.GetOrCreateIdentity.
+func (c *hostAccountServiceClient) GetOrCreateIdentity(ctx context.Context, req *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
+	return c.getOrCreateIdentity.CallUnary(ctx, req)
 }
 
 // SealData calls numen.v1.HostAccountService.SealData.
@@ -333,6 +353,11 @@ type HostAccountServiceHandler interface {
 	SignAsDevice(context.Context, *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error)
 	// GetPublicIdentity returns what is public of the identity of this device.
 	GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error)
+	// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
+	// the identity without showing its words where the device holds none. A plugin calls it before a request a person
+	// made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
+	// ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+	GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error)
 	// SealData encrypts the data under a key only the plugin of the token can derive from the account keys
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
 	SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error)
@@ -391,6 +416,12 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 		HostAccountServiceGetPublicIdentityProcedure,
 		svc.GetPublicIdentity,
 		connect.WithSchema(hostAccountServiceMethods.ByName("GetPublicIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostAccountServiceGetOrCreateIdentityHandler := connect.NewUnaryHandler(
+		HostAccountServiceGetOrCreateIdentityProcedure,
+		svc.GetOrCreateIdentity,
+		connect.WithSchema(hostAccountServiceMethods.ByName("GetOrCreateIdentity")),
 		connect.WithHandlerOptions(opts...),
 	)
 	hostAccountServiceSealDataHandler := connect.NewUnaryHandler(
@@ -477,6 +508,8 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 			hostAccountServiceSignAsDeviceHandler.ServeHTTP(w, r)
 		case HostAccountServiceGetPublicIdentityProcedure:
 			hostAccountServiceGetPublicIdentityHandler.ServeHTTP(w, r)
+		case HostAccountServiceGetOrCreateIdentityProcedure:
+			hostAccountServiceGetOrCreateIdentityHandler.ServeHTTP(w, r)
 		case HostAccountServiceSealDataProcedure:
 			hostAccountServiceSealDataHandler.ServeHTTP(w, r)
 		case HostAccountServiceOpenDataProcedure:
@@ -518,6 +551,10 @@ func (UnimplementedHostAccountServiceHandler) SignAsDevice(context.Context, *con
 
 func (UnimplementedHostAccountServiceHandler) GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.GetPublicIdentity is not implemented"))
+}
+
+func (UnimplementedHostAccountServiceHandler) GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.GetOrCreateIdentity is not implemented"))
 }
 
 func (UnimplementedHostAccountServiceHandler) SealData(context.Context, *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error) {

@@ -12,7 +12,10 @@ func isPhoneIdentityCall(path string) bool {
 	case numenv1connect.IdentityServiceGetIdentityProcedure,
 		numenv1connect.IdentityServiceGenerateRecoveryWordsProcedure,
 		numenv1connect.IdentityServiceCreateIdentityProcedure,
-		numenv1connect.IdentityServiceStartRestoreProcedure:
+		numenv1connect.IdentityServiceStartRestoreProcedure,
+		numenv1connect.IdentityServiceGetOrCreateIdentityProcedure,
+		numenv1connect.IdentityServiceGetRecoveryWordsProcedure,
+		numenv1connect.IdentityServiceConfirmRecoveryWordsProcedure:
 		return true
 	}
 	return false
