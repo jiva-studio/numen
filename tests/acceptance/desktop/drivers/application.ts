@@ -102,7 +102,7 @@ export class ApplicationDriver {
     assertPaletteField('pick', kind)
     const name = new RegExp(`^${escapeRegExp(value)}$`)
     if (kind === 'item') {
-      await this.palette.getOptionNamed(name).click()
+      await this.palette.getRowNamed(name).click()
     } else {
       await field.fill(value)
       await this.palette.getRowNamed(name).first().click()

@@ -11,7 +11,8 @@ import { hasMadeText, hasTextLayerVersion, hasVersions, listVersions } from './t
 import { hasTextLayer } from '../support/samples.js'
 
 const CREATE_TEXT = 'Create text'
-const RECOGNIZE_TEXT = 'Recognize text'
+/** Recognizes the text of a PDF; beside PDF Reader, the palette names it by its plugin. */
+const DOCUMENT_OCR = 'Document OCR'
 const PROOFREAD_TEXT = 'Proofread text'
 const TRANSCRIBE = 'Transcribe'
 const IMPORT_LINK = 'Import link'
@@ -37,7 +38,7 @@ export class TextDriver {
     await this.expectTextLayer(filePath)
     await this.tab.showFile(filePath)
     await this.application.runCommand(CREATE_TEXT)
-    await this.application.pickItem(RECOGNIZE_TEXT)
+    await this.application.pickItem(DOCUMENT_OCR)
     await this.expectMadeText(filePath)
   }
 
