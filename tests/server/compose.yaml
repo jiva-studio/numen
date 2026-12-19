@@ -94,6 +94,7 @@ services:
     environment:
       NUMEN_MIGRATE_DB_URL: postgres://numen_sync_owner:numen_sync_owner@postgres:5432/numen_sync?sslmode=disable
       NUMEN_MIGRATE_SYNC_ROLE: numen_sync
+      NUMEN_MIGRATE_COMPUTE_ROLE: numen_compute
     depends_on:
       postgres: {condition: service_healthy}
     restart: "no"
@@ -169,10 +170,11 @@ configs:
     content: |
       CREATE USER numen_sync_owner PASSWORD 'numen_sync_owner';
       CREATE USER numen_sync PASSWORD 'numen_sync';
+      CREATE USER numen_compute PASSWORD 'numen_compute';
       CREATE DATABASE numen_sync OWNER numen_sync_owner;
       \connect numen_sync
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-      GRANT USAGE ON SCHEMA public TO numen_sync;
+      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO numen_sync;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO numen_sync;
 
