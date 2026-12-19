@@ -24,7 +24,6 @@ interface RestoreContext {
   readonly showIdentity: (found: PhoneIdentity) => Promise<void>
 }
 
-/** The steps of a restore from words: over an identity of the phone, the person is asked first whether to replace it. */
 function createRestoreSteps(context: RestoreContext) {
   return {
     startRestore(): void {

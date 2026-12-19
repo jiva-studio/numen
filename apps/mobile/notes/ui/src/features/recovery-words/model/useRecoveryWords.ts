@@ -19,7 +19,6 @@ type WordsPurpose = 'show' | 'check'
 
 const NO_NOTICE: WordsNotice = { text: '', isProblem: false }
 
-/** The share sheet and the clipboard for the recovery words, with the line each leaves in `notice`. */
 function createHandOff(api: RecoveryWordsApi, notice: ShallowRef<WordsNotice>) {
   return {
     async share(words: readonly string[]): Promise<void> {
