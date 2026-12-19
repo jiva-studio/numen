@@ -90,8 +90,16 @@ func (f *fakeHealth) Clear(_ context.Context, key string) error {
 	return nil
 }
 
+type fakeVaultErrors struct{ cleared []domain.VaultID }
+
+func (f *fakeVaultErrors) ClearVault(_ context.Context, id domain.VaultID) error {
+	f.cleared = append(f.cleared, id)
+	return nil
+}
+
 type world struct {
 	links  *fakeLinks
+	errors *fakeVaultErrors
 	choice *fakeChoice
 	health *fakeHealth
 	forget *deletedaccount.Forget
@@ -105,6 +113,7 @@ func newWorld() *world {
 		},
 		choice: &fakeChoice{chosen: map[string]bool{account: true}},
 		health: &fakeHealth{items: map[string]health.Item{}},
+		errors: &fakeVaultErrors{},
 	}
 	w.forget = deletedaccount.NewForget(deletedaccount.Deps{
 		Identity: fakeIdentity{},
@@ -112,6 +121,7 @@ func newWorld() *world {
 		Links:    w.links,
 		Choice:   w.choice,
 		Health:   w.health,
+		Errors:   w.errors,
 	})
 	return w
 }
@@ -197,5 +207,31 @@ func TestForgetReturnsAMissingIdentityAndChangesNothing(t *testing.T) {
 	}
 	if len(w.links.forgotten) != 0 || !w.choice.chosen[account] {
 		t.Error("a device without an identity lost its links or its choice")
+	}
+}
+
+func TestForgetClearsTheErrorsOfEachVaultItUnlinks(t *testing.T) {
+	w := newWorld()
+
+	if err := w.forget.Execute(t.Context()); err != nil {
+		t.Fatalf("Execute = %v, want nil", err)
+	}
+
+	slices.Sort(w.errors.cleared)
+	if want := []domain.VaultID{"journal", "notes"}; !slices.Equal(w.errors.cleared, want) {
+		t.Errorf("errors cleared for %v, want %v: a vault that no longer syncs shows no sync error", w.errors.cleared, want)
+	}
+}
+
+func TestForgetKeepsTheErrorsOfAVaultItCannotUnlink(t *testing.T) {
+	w := newWorld()
+	w.links.forgetErr = errors.New("the state store is read-only")
+
+	if err := w.forget.Execute(t.Context()); err == nil {
+		t.Fatal("Execute = nil, want the error of the link")
+	}
+
+	if len(w.errors.cleared) != 0 {
+		t.Errorf("errors cleared for %v, want none: those vaults are still linked", w.errors.cleared)
 	}
 }
