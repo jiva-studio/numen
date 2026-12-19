@@ -62,11 +62,6 @@ service IdentityService {
   // RevokeDevice removes a device from the account; its keys stop working for new notes.
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
 
-  // GetOrCreateIdentity returns the identity of this device and creates one where there is none, without showing its
-  // words: the action that turns on Numen Sync, a plan row and the link of a license key call it. The words stay kept
-  // on this device until the backup is made. While a restore is pending it creates nothing and answers CONFLICT.
-  rpc GetOrCreateIdentity(GetOrCreateIdentityRequest) returns (GetOrCreateIdentityResponse);
-
   // GetRecoveryWords returns the 12 recovery words this device keeps until the backup of its identity is made, once the
   // check of the system (password, Touch ID, Windows Hello) passed. NOT_FOUND means the backup is made and no word is
   // kept; CANCELED means the check did not pass.
@@ -321,15 +316,6 @@ message RevokeDeviceRequest {
 message RevokeDeviceResponse {
   ErrorCode error = 1;
   string detail = 2;
-}
-
-message GetOrCreateIdentityRequest {}
-
-message GetOrCreateIdentityResponse {
-  IdentityInfo identity = 1;
-  // error is KEY_STORE_FAILED when the key store refused, and CONFLICT while a restore is pending; nothing is created.
-  ErrorCode error = 2;
-  string detail = 3;
 }
 
 message GetRecoveryWordsRequest {}

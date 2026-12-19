@@ -43,7 +43,6 @@ A pair of window and host methods merges when one handler answers both from the 
 - `FileService.MoveFile` and `RemoveFile` act on the vault the window shows and answer with the move, the trash path, the notes left dangling and `is_index_outdated`. `HostFileService.MoveFile` and `RemoveFile` act on the vault the plugin's identity works in, against a `baseline` of the file, and answer with a count.
 - `NoteService.ListBacklinks` answers a window with `Backlink`s: the note each link is written in and its role on both sides. `HostLinkService.ListBacklinks` answers a plugin with `HostLink`s, resolved as its other link calls answer, and an error code.
 - `ProviderConnectionService.ListRowOptions` serves the Connections page: any connection by id, for the operations the page names, with the provider's detail when the list fails. `ConnectionCallService.ListRowOptions` serves a plugin: a connection among the rows of one of its operations, and nothing about a connection outside them.
-- `IdentityService.GetOrCreateIdentity` answers a window with the `IdentityInfo` a person sees of the identity, its backup state included. `HostAccountService.GetOrCreateIdentity` answers a plugin with the public key and the chain it signs in with, as `GetPublicIdentity` does, and an error code.
 
 ## A service the core answers through a provider shares its method names
 

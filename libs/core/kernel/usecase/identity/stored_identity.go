@@ -20,7 +20,7 @@ func NewStoredIdentity(d Deps) *StoredIdentity {
 
 // NewAccountIdentity returns the identity kept in the stores the account reads at each call.
 func NewAccountIdentity(account *Account) *StoredIdentity {
-	return &StoredIdentity{open: account.open}
+	return &StoredIdentity{open: account.stores.open}
 }
 
 // ReadState returns the record and the chain of this device, or identity.ErrNoIdentity when it holds none that can be used.

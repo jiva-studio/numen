@@ -31,7 +31,7 @@ type SaveRecoveryKit struct {
 
 // NewSaveRecoveryKit returns the use case that makes a recovery kit and saves it through saver.
 func NewSaveRecoveryKit(d Deps, saver KitSaver) *SaveRecoveryKit {
-	return &SaveRecoveryKit{records: d.records, random: d.random, clock: d.getClock(), saver: saver, check: d.userCheck}
+	return &SaveRecoveryKit{records: d.records, random: d.random, clock: d.getClock(), saver: saver, check: d.backup}
 }
 
 // Execute proves the account first with at most one of words and sheets, then makes the kit and hands it to the

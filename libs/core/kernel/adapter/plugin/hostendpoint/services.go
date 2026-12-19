@@ -57,8 +57,6 @@ type Account interface {
 	SignAsDevice(ctx context.Context, pluginID string, message []byte) ([]byte, error)
 	// GetPublicIdentity returns what is public of the identity of this device.
 	GetPublicIdentity(ctx context.Context) (identitydomain.Public, error)
-	// GetOrCreateIdentity returns what is public of the identity of this device, creating the identity where there is none.
-	GetOrCreateIdentity(ctx context.Context) (identitydomain.Public, error)
 	// SealData seals plain for the plugin under the context with the account keys of this device.
 	SealData(ctx context.Context, pluginID string, dataContext, plain []byte) ([]byte, error)
 	// OpenData opens what SealData sealed for the plugin and the context; failure is identity.ErrCannotOpen.
@@ -67,9 +65,12 @@ type Account interface {
 	OpenSealedBox(ctx context.Context, pluginID string, boxContext, sealed []byte) ([]byte, error)
 }
 
-// AccountRestore is what a plugin with the identity permission may ask of the restore of an identity that waits
-// for the chain of the server. Its calls return identity.ErrNoPendingRestore when none is pending.
-type AccountRestore interface {
+// AccountSetup is what a plugin with the identity permission may ask to set up the identity of this device: its
+// creation where there is none, and the restore of an identity that waits for the chain of the server. The calls of
+// the restore return identity.ErrNoPendingRestore when none is pending.
+type AccountSetup interface {
+	// GetOrCreateIdentity returns what is public of the identity of this device, creating the identity where there is none.
+	GetOrCreateIdentity(ctx context.Context) (identitydomain.Public, error)
 	// GetPendingRestore returns the public keys of the restore that waits for a chain.
 	GetPendingRestore(ctx context.Context) (identitydomain.PendingRestore, error)
 	// SignAsRecovery signs with the recovery key of the pending restore.
@@ -160,13 +161,13 @@ type Callers struct {
 // where the host holds no identity.
 type AccountCalls struct {
 	Account Account
-	Restore AccountRestore
+	Setup   AccountSetup
 	Link    AccountLink
 	Chain   AccountChain
 }
 
 func (c AccountCalls) isServed() bool {
-	return c.Account != nil || c.Restore != nil || c.Link != nil || c.Chain != nil
+	return c.Account != nil || c.Setup != nil || c.Link != nil || c.Chain != nil
 }
 
 // LogWriter records a structured log entry reported by a plugin backend.

@@ -20,7 +20,7 @@ type GetRecoveryWords struct {
 
 // NewGetRecoveryWords returns the use case that shows the kept recovery words.
 func NewGetRecoveryWords(d Deps) *GetRecoveryWords {
-	return &GetRecoveryWords{records: d.records, check: d.userCheck}
+	return &GetRecoveryWords{records: d.records, check: d.backup}
 }
 
 // Execute asks the check of the system first and then returns the 12 kept words. It returns identity.ErrNoIdentity
@@ -103,4 +103,23 @@ func checkAnswerPositions(answers []identitydomain.WordAnswer) error {
 		seen[answer.Position] = true
 	}
 	return nil
+}
+
+// WordsBackup is the backup of the recovery words this device keeps: their reading and the check of three of them.
+type WordsBackup struct {
+	get     *GetRecoveryWords
+	confirm *ConfirmRecoveryWords
+}
+
+// NewWordsBackup returns the reading and the check of the kept recovery words over d.
+func NewWordsBackup(d Deps) *WordsBackup {
+	return &WordsBackup{get: NewGetRecoveryWords(d), confirm: NewConfirmRecoveryWords(d)}
+}
+
+// GetWords returns the kept recovery words after the check of the system, as GetRecoveryWords does.
+func (b *WordsBackup) GetWords(ctx context.Context) ([]string, error) { return b.get.Execute(ctx) }
+
+// ConfirmWords makes the backup when the words of answers are right, as ConfirmRecoveryWords does.
+func (b *WordsBackup) ConfirmWords(ctx context.Context, answers []identitydomain.WordAnswer) error {
+	return b.confirm.Execute(ctx, answers)
 }

@@ -31,7 +31,7 @@ type UseCases struct {
 	Kit      KitUseCases
 	Link     LinkUseCases
 	Account  AccountUseCases
-	Backup   BackupUseCases
+	Backup   *identity.WordsBackup
 }
 
 // IdentityUseCases are the use cases that read, create and delete the identity.
@@ -41,16 +41,6 @@ type IdentityUseCases struct {
 	Create        *identity.CreateIdentity
 	Delete        *identity.DeleteIdentity
 	StartRestore  *identity.StartRestore
-}
-
-// BackupUseCases are the use cases that create the identity without a person asking, make its backup and restore an
-// identity in place of one whose backup is not made.
-type BackupUseCases struct {
-	GetOrCreate  *identity.GetOrCreateIdentity
-	GetWords     *identity.GetRecoveryWords
-	ConfirmWords *identity.ConfirmRecoveryWords
-	Restore      *identity.StartRestore
-	RestoreKit   *identity.StartRestoreFromKit
 }
 
 // KitUseCases are the use cases that save a recovery kit and restore from one.
@@ -126,11 +116,11 @@ func (h *Handler) StartRestore(
 	ctx context.Context,
 	r *connect.Request[v1.StartRestoreRequest],
 ) (*connect.Response[v1.StartRestoreResponse], error) {
-	start := h.identity.Identity.StartRestore
+	start := h.identity.Identity.StartRestore.Execute
 	if r.Msg.GetReplaceUnsavedIdentity() {
-		start = h.identity.Backup.Restore
+		start = h.identity.Identity.StartRestore.ExecuteOverUnsaved
 	}
-	if err := start.Execute(ctx, r.Msg.GetWords(), r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
+	if err := start(ctx, r.Msg.GetWords(), r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
 		code, served := getErrorCode(err)
 		if !served {
 			return nil, newInternalError(err)
@@ -202,11 +192,11 @@ func (h *Handler) StartRestoreFromKit(
 	if len(sheets) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errNoSheets)
 	}
-	restore := h.identity.Kit.Restore
+	restore := h.identity.Kit.Restore.Execute
 	if r.Msg.GetReplaceUnsavedIdentity() {
-		restore = h.identity.Backup.RestoreKit
+		restore = h.identity.Kit.Restore.ExecuteOverUnsaved
 	}
-	if err := restore.Execute(ctx, sheets, r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
+	if err := restore(ctx, sheets, r.Msg.GetChainMark(), r.Msg.GetConfirmUnmarked()); err != nil {
 		code, served := getErrorCode(err)
 		if !served {
 			return nil, newInternalError(err)

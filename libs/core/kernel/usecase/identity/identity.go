@@ -25,8 +25,7 @@ type Deps struct {
 	progress *Progress
 
 	createLock CreateGate
-	userCheck  UserCheck
-	backup     BackupSource
+	backup     backupGuard
 }
 
 // Stores are the key store and the chain store that one installation keeps its identity in, the gate that lets one
@@ -53,7 +52,7 @@ func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock, random mac
 	progress.restores.attach(keys)
 	return Deps{
 		records: records{keys: keys, clock: clock}, names: names, random: random, progress: progress, createLock: progress.gate,
-		userCheck: noUserCheck{}, backup: deviceBackup{},
+		backup: backupPorts{UserCheck: noUserCheck{}, BackupSource: deviceBackup{}},
 	}
 }
 
@@ -71,7 +70,7 @@ func (d Deps) WithCreateLock(lock CreateGate) Deps {
 // keeps the check the deps have.
 func (d Deps) WithUserCheck(check UserCheck) Deps {
 	if check != nil {
-		d.userCheck = check
+		d.backup = backupPorts{UserCheck: check, BackupSource: d.backup}
 	}
 	return d
 }
@@ -80,7 +79,7 @@ func (d Deps) WithUserCheck(check UserCheck) Deps {
 // keeps the source the deps have.
 func (d Deps) WithBackupSource(source BackupSource) Deps {
 	if source != nil {
-		d.backup = source
+		d.backup = backupPorts{UserCheck: d.backup, BackupSource: source}
 	}
 	return d
 }

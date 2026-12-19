@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	audiousecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/audio"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
@@ -227,7 +228,7 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	}
 	var accounts hostendpoint.AccountCalls
 	if processes.account != nil {
-		accounts = hostendpoint.AccountCalls{Account: processes.account, Restore: processes.account, Link: processes.accountLink, Chain: processes.accountLink}
+		accounts = hostendpoint.AccountCalls{Account: processes.account, Setup: identity.NewAccountSetup(processes.account), Link: processes.accountLink, Chain: processes.accountLink}
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 }

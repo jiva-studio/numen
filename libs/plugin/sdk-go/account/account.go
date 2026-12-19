@@ -117,7 +117,7 @@ func (c *Client) GetOrCreateIdentity(ctx context.Context) (PublicIdentity, error
 	if err != nil {
 		return PublicIdentity{}, err
 	}
-	return readPublicIdentity(response.Msg)
+	return readPublicIdentity(toPublicResponse(response.Msg))
 }
 
 // PendingRestore is a restore of recovery words that waits for the account chain of the server. It holds public

@@ -62,7 +62,11 @@ func (e *accountEndpoint) SignAsDevice(
 func (e *accountEndpoint) GetPublicIdentity(
 	ctx context.Context, req *connect.Request[v1.GetPublicIdentityRequest],
 ) (*connect.Response[v1.GetPublicIdentityResponse], error) {
-	public, code, err := e.readPublic(ctx, req.Header().Get("Authorization"), Account.GetPublicIdentity)
+	_, account, err := e.getAccountOf(req.Header())
+	if err != nil {
+		return nil, err
+	}
+	public, code, err := readPublic(ctx, account.GetPublicIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +80,14 @@ func (e *accountEndpoint) GetPublicIdentity(
 func (e *accountEndpoint) GetOrCreateIdentity(
 	ctx context.Context, req *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest],
 ) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
-	public, code, err := e.readPublic(ctx, req.Header().Get("Authorization"), Account.GetOrCreateIdentity)
+	if _, err := e.auth.Authenticate(req.Header().Get("Authorization")); err != nil {
+		return nil, err
+	}
+	setup := e.calls.Setup
+	if setup == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errNoAccount)
+	}
+	public, code, err := readPublic(ctx, setup.GetOrCreateIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -87,17 +98,10 @@ func (e *accountEndpoint) GetOrCreateIdentity(
 	}), nil
 }
 
-func (e *accountEndpoint) readPublic(
-	ctx context.Context, header string, read func(Account, context.Context) (identitydomain.Public, error),
+func readPublic(
+	ctx context.Context, read func(context.Context) (identitydomain.Public, error),
 ) (identitydomain.Public, v1.ErrorCode, error) {
-	if _, err := e.auth.Authenticate(header); err != nil {
-		return identitydomain.Public{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
-	}
-	account := e.calls.Account
-	if account == nil {
-		return identitydomain.Public{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeUnavailable, errNoAccount)
-	}
-	public, err := read(account, ctx)
+	public, err := read(ctx)
 	if err == nil {
 		return public, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 	}

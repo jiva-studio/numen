@@ -43,3 +43,14 @@ func (deviceBackup) IsBackedUp(_ context.Context, state identitylib.State) (bool
 type noUserCheck struct{}
 
 func (noUserCheck) CheckUser(context.Context, string) error { return nil }
+
+// backupGuard is the check of the system before the recovery words are shown and the source of the backup state.
+type backupGuard interface {
+	UserCheck
+	BackupSource
+}
+
+type backupPorts struct {
+	UserCheck
+	BackupSource
+}

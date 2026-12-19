@@ -1,21 +1,11 @@
-/** The identity this device creates at its first use, and the backup of the recovery words it keeps until then. */
+/** The backup of the recovery words this device keeps until then: their reading and the check of three of them. */
 import type { Client } from '@connectrpc/connect'
 import { ErrorCode as ProtoErrorCode, type IdentityService } from '@numen/protocol'
 import { asFailure, asValue, formatErrorCodeMessage, type Result } from '@numen/result'
-import {
-  type IdentityFailure,
-  type IdentityInfo,
-  type Refusal,
-  readAnswer,
-  readFailure,
-  readInfo,
-  readStartAnswer,
-} from './answers'
-/** The calls of IdentityService that create the identity without a person asking and make its backup. */
-export type BackupRpc = Pick<
-  Client<typeof IdentityService>,
-  'getOrCreateIdentity' | 'getRecoveryWords' | 'confirmRecoveryWords'
->
+import { type IdentityFailure, type Refusal, readFailure, readStartAnswer } from './answers'
+
+/** The calls of IdentityService that make the backup of the kept recovery words. */
+export type BackupRpc = Pick<Client<typeof IdentityService>, 'getRecoveryWords' | 'confirmRecoveryWords'>
 
 /** The word the person wrote for a position of the recovery words, from 1 to 12. */
 interface WordAnswer {
@@ -23,10 +13,8 @@ interface WordAnswer {
   readonly word: string
 }
 
-/** The identity this device creates at its first use and the backup of its recovery words. */
+/** The backup of the recovery words this device keeps. */
 export interface BackupClient {
-  /** The identity of this device, created without showing its words where there is none. */
-  getOrCreate(): Promise<Result<IdentityInfo, IdentityFailure>>
   /** The words this device keeps until the backup, once the check of the system passed. */
   getWords(): Promise<Result<readonly string[], IdentityFailure>>
   /** Makes the backup when the three words are right; a wrong word is the failure invalidWords. */
@@ -39,14 +27,6 @@ const readWordsFailure = (answer: Refusal): IdentityFailure | undefined =>
     : readFailure(answer)
 
 export const createBackupClient = (rpc: BackupRpc): BackupClient => ({
-  getOrCreate: async () => {
-    const answer = await rpc.getOrCreateIdentity({})
-    return readAnswer(answer, {
-      value: answer.identity,
-      read: readInfo,
-      missing: 'The core returned no identity.',
-    })
-  },
   getWords: async () => {
     const answer = await rpc.getRecoveryWords({})
     const failure = readWordsFailure(answer)

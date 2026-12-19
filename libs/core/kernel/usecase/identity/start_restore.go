@@ -12,17 +12,12 @@ import (
 // StartRestore starts to restore the account of recovery words on this device.
 type StartRestore struct {
 	completion restoreCompletion
-	replace    unsavedReplace
+	backup     BackupSource
 }
 
 // NewStartRestore returns the use case that starts a restore.
-func NewStartRestore(d Deps) *StartRestore { return &StartRestore{completion: d.getCompletion()} }
-
-// NewStartRestoreOverUnsaved returns the use case that starts a restore in place of an identity of this device whose
-// backup is not made: once the words and the mark are valid it removes that identity first. A backed up identity
-// still refuses the restore (ErrIdentityExists).
-func NewStartRestoreOverUnsaved(d Deps) *StartRestore {
-	return &StartRestore{completion: d.getCompletion(), replace: d.getUnsavedReplace()}
+func NewStartRestore(d Deps) *StartRestore {
+	return &StartRestore{completion: d.getCompletion(), backup: d.backup}
 }
 
 // Execute parses the words (ErrInvalidWords), refuses when an identity exists (ErrIdentityExists), derives the
@@ -33,20 +28,43 @@ func NewStartRestoreOverUnsaved(d Deps) *StartRestore {
 // that is no mark). Without a mark the restore needs confirmUnmarked, the explicit confirmation of the person, and is refused with
 // ErrInvalidChainMark otherwise. A key store that refuses the write refuses the start (ErrKeyStore).
 func (u *StartRestore) Execute(ctx context.Context, words []string, mark string, confirmUnmarked bool) error {
+	return u.start(ctx, words, mark, confirmUnmarked, nil)
+}
+
+// ExecuteOverUnsaved starts the restore as Execute does, in place of an identity of this device whose backup is not
+// made: once the words and the mark are valid it removes that identity first. A backed up identity still refuses the
+// restore (ErrIdentityExists).
+func (u *StartRestore) ExecuteOverUnsaved(ctx context.Context, words []string, mark string, confirmUnmarked bool) error {
+	return u.start(ctx, words, mark, confirmUnmarked, u.backup)
+}
+
+func (u *StartRestore) start(ctx context.Context, words []string, mark string, confirmUnmarked bool, replaced BackupSource) error {
 	parsed, err := identitylib.ParseRecoveryWords(words)
 	if err != nil {
 		return fmt.Errorf("%w: %w", identitydomain.ErrInvalidWords, err)
 	}
-	if _, err := checkRestoreMark(mark, confirmUnmarked); err != nil {
+	return u.completion.startOver(ctx, parsed.DeriveRecoverySecret(), restoreMark{text: mark, isUnmarkedConfirmed: confirmUnmarked}, replaced)
+}
+
+// restoreMark is the chain mark a restore names, and whether the person confirmed a restore without one.
+type restoreMark struct {
+	text                string
+	isUnmarkedConfirmed bool
+}
+
+func (c restoreCompletion) startOver(ctx context.Context, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
+	if _, err := checkRestoreMark(mark.text, mark.isUnmarkedConfirmed); err != nil {
 		return err
 	}
-	if err := u.replace.deleteUnsaved(ctx); err != nil {
+	if replaced != nil {
+		if err := c.deleteUnsaved(ctx, replaced); err != nil {
+			return err
+		}
+	}
+	if err := c.records.checkAbsent(ctx); err != nil {
 		return err
 	}
-	if err := u.completion.records.checkAbsent(ctx); err != nil {
-		return err
-	}
-	return u.completion.start(ctx, parsed.DeriveRecoverySecret(), mark, confirmUnmarked)
+	return c.start(ctx, secret, mark.text, mark.isUnmarkedConfirmed)
 }
 
 func readMark(text string) (identitylib.Mark, error) {
