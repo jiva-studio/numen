@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"fmt"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
@@ -51,12 +52,18 @@ func (s *StoredIdentity) CheckAbsent(ctx context.Context) error {
 }
 
 // AdoptChain keeps chain in place of the chain of state when it extends it, and returns the state it makes
-// (identity.ErrInvalidChain otherwise). The same chain again writes nothing.
+// (identity.ErrInvalidChain otherwise). It writes under the creation gate and keeps the recovery words the record holds then, so a
+// backup made since state was read stays; a record of another device since then is identity.ErrInvalidChain. The same chain again writes nothing.
 func (s *StoredIdentity) AdoptChain(ctx context.Context, state identitylib.State, chain identitylib.Chain) (identitylib.State, error) {
 	d, err := s.open()
 	if err != nil {
 		return identitylib.State{}, err
 	}
+	release, err := d.createLock.acquire(ctx)
+	if err != nil {
+		return identitylib.State{}, fmt.Errorf("wait for the write of the identity: %w", err)
+	}
+	defer release()
 	return d.records.adoptState(ctx, state, chain)
 }
 

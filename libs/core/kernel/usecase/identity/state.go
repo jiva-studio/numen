@@ -180,6 +180,17 @@ func (r records) adoptState(ctx context.Context, state identitylib.State, chain 
 	if bytes.Equal(next.Chain.Bytes(), state.Chain.Bytes()) {
 		return next, nil
 	}
+	current, err := r.readRecord(ctx)
+	if isNoKey(err) {
+		return identitylib.State{}, identitydomain.ErrNoIdentity
+	}
+	if err != nil {
+		return identitylib.State{}, err
+	}
+	if !current.Device.Public().Sign.Equal(state.Record.Device.Public().Sign) {
+		return identitylib.State{}, fmt.Errorf("%w: the identity of this device changed since its state was read", identitydomain.ErrInvalidChain)
+	}
+	next.Record.Words = current.Words
 	if err := raiseHighWater(ctx, r.keys, next.Chain); err != nil {
 		return identitylib.State{}, err
 	}
