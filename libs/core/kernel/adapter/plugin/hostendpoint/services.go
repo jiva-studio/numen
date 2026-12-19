@@ -141,9 +141,9 @@ func (d DependencyUseCases) FetchDeclaredModel(ctx context.Context, pluginID, id
 
 // Callers is what the host endpoint queries the host for about a call: who made it, what that
 // plugin may do, and what the host lends the plugin to work with. Dependencies fetches the files the plugin asks for. Lent holds what exists only while a
-// window shows a vault; the tools are read at each call. Files tells which files a plugin takes; without it a plugin takes
-// every file. Capabilities tells which capabilities a plugin declares; without it a plugin declares none. CallCancels
-// holds the cancels of the calls of connections.
+// window shows a vault; the tools are read at each call. Manifests tells which files a plugin takes and whether it is a
+// vault provider; without it a plugin takes every file and is none. CallCancels holds the cancels of the calls of
+// connections.
 type Callers struct {
 	Dependencies DependencyCalls
 	Activation   Activation
@@ -151,14 +151,8 @@ type Callers struct {
 	GetTools     func() PluginTools
 	Health       HealthCalls
 	Processes    ProcessCalls
-	Files        FileTypes
-	Capabilities Capabilities
+	Manifests    Manifests
 	CallCancels  *searchcancel.Searches
-}
-
-// Capabilities tells which capabilities the manifest of a plugin declares.
-type Capabilities interface {
-	HasCapability(pluginID, capability string) bool
 }
 
 // AccountCalls is what a plugin with the identity permission may ask of the identity of this device. Each part is nil
@@ -179,9 +173,11 @@ type LogWriter interface {
 	Execute(entry logs.Entry) error
 }
 
-// FileTypes tells which files a plugin takes, by the types its manifest declares.
-type FileTypes interface {
+// Manifests tells what the manifest of a plugin declares: the files it takes, by their types, and whether it is a
+// vault provider.
+type Manifests interface {
 	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
+	IsVaultProvider(pluginID string) bool
 }
 
 // ProcessRelease stops the process of a plugin that has finished its work: at once where it holds no

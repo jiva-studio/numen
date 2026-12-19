@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, type ShallowRef } from 'vue'
 import { reportFailure, runInBackground, type Clock } from '@numen/ui'
 import {
   getChatTitle,
@@ -123,18 +123,6 @@ export function useChats(options: ChatsOptions) {
     settle(chatId, run, reply)
   }
 
-  const undoShown = async (): Promise<void> => {
-    const card = shown.value
-    if (!card?.agentRun || !options.undo) return
-    const { agentRun, ...rest } = card
-    shown.value = rest
-    const undone = await options.undo(options.vaultId, agentRun)
-    if (!isShownOn(card.run)) return
-    shown.value = undone.ok
-      ? { ...rest, text: getUndoneText(undone.value, WORDS) }
-      : { ...card, text: undone.error }
-  }
-
   return {
     chats,
     card: computed(() => shown.value),
@@ -144,11 +132,27 @@ export function useChats(options: ChatsOptions) {
     dismiss: (): void => {
       shown.value = null
     },
-    undo: (): void => runInBackground(undoShown(), reportFailure),
+    undo: (): void => runInBackground(undoCard(shown, options), reportFailure),
     remember: (chatId: string): void => {
       current = chatId
     },
   }
+}
+
+/**
+ * Undoes the run of the card shown, if it offers that: the card stops offering Undo at once, and then says what the
+ * undo did, or why it failed while still offering it. A card replaced in the meantime is left as it is.
+ */
+async function undoCard(shown: ShallowRef<Card | null>, options: Pick<ChatsOptions, 'undo' | 'vaultId'>) {
+  const card = shown.value
+  if (!card?.agentRun || !options.undo) return
+  const { agentRun, ...rest } = card
+  shown.value = rest
+  const undone = await options.undo(options.vaultId, agentRun)
+  if (shown.value?.run !== card.run) return
+  shown.value = undone.ok
+    ? { ...rest, text: getUndoneText(undone.value, WORDS) }
+    : { ...card, text: undone.error }
 }
 
 function addScreenContext(

@@ -45,6 +45,6 @@ func WithVaultProvider(ctx context.Context) context.Context {
 
 // IsVaultProvider reports whether WithVaultProvider marked the caller.
 func IsVaultProvider(ctx context.Context) bool {
-	isProvider, _ := ctx.Value(vaultProviderKey{}).(bool)
-	return isProvider
+	isProvider, ok := ctx.Value(vaultProviderKey{}).(bool)
+	return ok && isProvider
 }

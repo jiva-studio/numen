@@ -29,7 +29,7 @@ export type Undo = (vaultId: string, run: string) => Promise<Result<Undone, stri
 
 const getNoteName = (path: string): string => (path.split('/').at(-1) ?? path).replace(/\.md$/, '')
 
-/** The line an undo is told by: the notes it undid, then those it kept, each by its name. */
+/** Formats what an undo did: the names of the notes it undid, then the names of those it kept. */
 export function getUndoneText(result: Undone, words: { undone: string; kept: string }): string {
   const list = (paths: readonly string[]) => paths.map(getNoteName).join(', ')
   const lines = [
