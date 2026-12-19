@@ -36,6 +36,7 @@ const TITLES: Readonly<Record<string, string>> = {
   'app:tab.moveToWindow': 'Move to window',
   'app:tab.link': 'Link with tab',
   'app:version.delete': 'Delete text',
+  'app:plugin.enable': 'Enable plugin',
 }
 
 describe('the commands of the editor', () => {

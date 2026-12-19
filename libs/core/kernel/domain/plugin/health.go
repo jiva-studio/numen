@@ -43,6 +43,12 @@ const (
 	OpenSettingsSetting = "setting"
 )
 
+// AppCommandEnablePlugin turns on the plugin its argument EnablePluginPlugin names.
+const AppCommandEnablePlugin = "app:plugin.enable"
+
+// EnablePluginPlugin is the argument of AppCommandEnablePlugin that names the plugin.
+const EnablePluginPlugin = "plugin"
+
 // ErrInvalidHealth is a health item the core refuses.
 var ErrInvalidHealth = errors.New("invalid health item")
 

@@ -46,6 +46,7 @@ const setup = (
   unwatched = '',
   items: readonly PluginHealthItem[] = [],
   ids = ['app:settings.open'],
+  enabled = ref<readonly string[]>([]),
 ) => {
   const log = createMessageLog()
   const tasks = ref<readonly Task[]>([READING])
@@ -67,6 +68,7 @@ const setup = (
       },
       getCommandTitle: (command) => (command === 'app:settings.open' ? 'Open settings' : ''),
       getPluginName: (pluginId) => (pluginId === 'org.example.atlas' ? 'Atlas' : pluginId),
+      isPluginEnabled: (pluginId) => enabled.value.includes(pluginId),
     },
     writeMessage: () => undefined,
   })
@@ -75,7 +77,7 @@ const setup = (
     host.watch((one) => (list = one)).dispose()
     return list
   }
-  return { log, read, host, runs }
+  return { log, read, host, runs, enabled }
 }
 
 describe('the background tasks of the window', () => {
@@ -132,6 +134,35 @@ describe('the background tasks of the window', () => {
     expect(runs).toStrictEqual([])
   })
 
+  it('offer to enable the plugin an error needs while that plugin is off, and nothing once it is on', async () => {
+    const needsAccount: PluginHealthItem = {
+      pluginId: 'md.numen.sync',
+      key: 'subscription-needed',
+      severity: 'error',
+      text: 'Sync needs a subscription',
+      detail: '',
+      action: {
+        command: 'app:plugin.enable',
+        values: { plugin: 'md.numen.account' },
+        title: 'Enable Numen Account',
+      },
+    }
+    const { read, host, runs, enabled } = setup('', [needsAccount], ['app:plugin.enable'])
+
+    expect(read()[1]?.actionLabel).toBe('Enable Numen Account')
+    host.runAction('health:md.numen.sync:subscription-needed')
+    await nextTick()
+    expect(runs).toStrictEqual([
+      { command: 'app:plugin.enable', values: { plugin: 'md.numen.account' } },
+    ])
+
+    enabled.value = ['md.numen.account']
+    expect(read()[1]?.actionLabel).toBe('')
+    host.runAction('health:md.numen.sync:subscription-needed')
+    await nextTick()
+    expect(runs).toHaveLength(1)
+  })
+
   it('reports cancel and action errors through writeMessage', async () => {
     const writeMessage = vi.fn()
     const host = createWindowBackgroundTasks({
@@ -148,6 +179,7 @@ describe('the background tasks of the window', () => {
         },
         getCommandTitle: () => 'Open settings',
         getPluginName: () => 'Atlas',
+        isPluginEnabled: () => true,
       },
       writeMessage,
     })
@@ -189,6 +221,7 @@ describe('the background tasks of the window', () => {
       },
       getCommandTitle: () => 'Open settings',
       getPluginName: (id: string) => (id === 'org.example.atlas' ? 'Atlas' : 'Other'),
+      isPluginEnabled: () => true,
     }
     const healthTasks = getHealthTasks(items, deps)
     expect(healthTasks[0]).toStrictEqual({

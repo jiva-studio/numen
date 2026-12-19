@@ -55,10 +55,11 @@ export interface InstallationPlugin extends PluginFieldsHost {
   readonly files: InstallationPluginFiles
 }
 
-/** The health items of the plugins, and the commands their fixes run. */
+/** The health items of the plugins, the commands their fixes run, and which plugins are on. */
 interface InstallationHealth {
   readonly items: Readonly<Ref<readonly PluginHealthItem[]>>
   readonly canRunCommand: (command: string) => boolean
+  readonly isPluginEnabled: (pluginId: string) => boolean
   readonly runCommand: (command: string, values: Readonly<Record<string, string>>) => void
 }
 

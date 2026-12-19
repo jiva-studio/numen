@@ -71,7 +71,7 @@ describe('the commands of the features', () => {
       'app:file.open#document',
       'app:version.delete',
     ])
-    expect(byGroup('settings')).toStrictEqual(['app:settings.open'])
+    expect(byGroup('settings')).toStrictEqual(['app:settings.open', 'app:plugin.enable'])
     expect(byGroup('vault')).toStrictEqual([
       'app:file.open#note',
       'app:vault.open',
