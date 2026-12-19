@@ -11,6 +11,12 @@ export const WORDS = {
   deviceRevokeWarning: (name: string, fingerprint: string) =>
     `${name} (${fingerprint}) will lose access. The files on the device stay.`,
   deviceRevokeCancel: 'Cancel',
+  deviceRemoving: 'Removing…',
+  deviceSignedOut: 'Signed out, removal pending',
+  deviceRemovalHeld:
+    'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',
+  deviceRemovalFailed: (reason: string) =>
+    reason === '' ? 'The device was not removed.' : `The device was not removed: ${reason}`,
   linkQr: 'QR code',
   linkPaste: 'Link from the other device',
   linkUse: 'Use link',

@@ -48,6 +48,7 @@
   "permissions": [
     "identity",
     "identity:link",
+    "identity:revoke",
     "link:open",
     "vault:manage",
     "vault:read",

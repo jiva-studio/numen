@@ -31,6 +31,8 @@ const THIS_DEVICE: DeviceInfo = {
   addedAt: INFO.deviceAddedAt,
   isThis: true,
   isRevoked: false,
+  removal: 'none',
+  removalDetail: '',
 }
 
 const PHONE: DeviceInfo = {
@@ -39,6 +41,8 @@ const PHONE: DeviceInfo = {
   addedAt: '2026-11-23T09:30:00Z',
   isThis: false,
   isRevoked: false,
+  removal: 'none',
+  removalDetail: '',
 }
 
 const createCalls = (devices: readonly DeviceInfo[]): DeviceCalls => ({

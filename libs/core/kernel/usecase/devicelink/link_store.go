@@ -24,10 +24,21 @@ type pendingLink struct {
 	record   identitylib.Record
 }
 
+// pendingRevoke is the revoke that waits for the server: its chain, the device it removes, the answers of the plugins that keep
+// logs of the account by plugin id, and how far it went at the server.
 type pendingRevoke struct {
-	chain    identitylib.Chain
-	device   []byte
-	attempts int
+	chain       identitylib.Chain
+	device      []byte
+	attempts    int
+	answers     map[string]revokeAnswer
+	isSignedOut bool
+	isHeld      bool
+}
+
+// revokeAnswer is the answer of one plugin to a pending revoke.
+type revokeAnswer struct {
+	boundaries []identitylib.LogPosition
+	isDeclined bool
 }
 
 // linkHold is the link in progress and the revoke that waits for the server, which the use cases take under the lock
@@ -37,17 +48,20 @@ type linkHold interface {
 }
 
 // linkStore keeps the one link in progress and the revoke that waits for the server. Its keys stay in memory. Each
-// change takes the next version, which the courier waits on.
+// change takes the next version, which the courier waits on. failures keeps the reason of each revoke that ended without the
+// server taking it, by the key of its device, and staleLength the length of a longer chain the server holds.
 type linkStore struct {
-	mu      sync.Mutex
-	ticker  versionClock
-	current *pendingLink
-	revoke  *pendingRevoke
-	signal  changeNotifier
+	mu          sync.Mutex
+	ticker      versionClock
+	current     *pendingLink
+	revoke      *pendingRevoke
+	failures    map[string]string
+	staleLength uint32
+	signal      changeNotifier
 }
 
 func newLinkStore(signal *changeSignal) *linkStore {
-	return &linkStore{ticker: &versionTicker{changed: make(chan struct{})}, signal: signal}
+	return &linkStore{ticker: &versionTicker{changed: make(chan struct{})}, failures: map[string]string{}, signal: signal}
 }
 
 func (s *linkStore) hold() (*linkStore, func()) {

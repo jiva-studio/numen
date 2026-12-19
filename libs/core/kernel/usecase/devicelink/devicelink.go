@@ -47,12 +47,20 @@ type Deps struct {
 	clock  Clock
 	random io.Reader
 	links  linkHold
+
+	answerers RevokeAnswerers
 }
 
 // NewDeps returns the dependencies of the link use cases over the identity record and the links in progress. Keys
 // are drawn from random.
 func NewDeps(record IdentityRecord, names DeviceName, clock Clock, random machineport.Entropy, links *Links) Deps {
-	return Deps{record: record, names: names, clock: clock, random: random, links: links.store}
+	return Deps{record: record, names: names, clock: clock, random: random, links: links.store, answerers: noAnswerers{}}
+}
+
+// WithRevokeAnswerers returns the dependencies with the plugins a pending revoke waits for.
+func (d Deps) WithRevokeAnswerers(answerers RevokeAnswerers) Deps {
+	d.answerers = answerers
+	return d
 }
 
 func (d Deps) getHost() linkHost {
@@ -83,11 +91,12 @@ func (l *Links) IsPresent(_ context.Context) bool {
 	return store.current != nil && !store.current.isEnded()
 }
 
-// HasPendingWork reports whether a link or a revocation waits for a plugin to carry it to the server.
+// HasPendingWork reports whether a link or a revocation waits for a plugin to carry it to the server, or a longer chain of the
+// server waits to be adopted.
 func (l *Links) HasPendingWork(_ context.Context) bool {
 	store, release := l.store.hold()
 	defer release()
-	return (store.current != nil && !store.current.isEnded()) || store.revoke != nil
+	return (store.current != nil && !store.current.isEnded()) || store.revoke != nil || store.staleLength > 0
 }
 
 // OnChange sets a function that is called when the link or the revoke in progress changes. It is called while the

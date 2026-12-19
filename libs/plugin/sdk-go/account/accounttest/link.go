@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -41,11 +42,20 @@ type fakeLink struct {
 // fakeRevoke is the revoke the host waits to publish: the identity before it, so the plugin can have it signed again with boundaries, and
 // the identity after it, which the host takes once the server accepted the revoke or at once when the revoke is applied.
 type fakeRevoke struct {
-	before    fakeIdentity
-	after     fakeIdentity
-	isApplied bool
-	device    []byte
-	at        time.Time
+	before      fakeIdentity
+	after       fakeIdentity
+	isApplied   bool
+	device      []byte
+	at          time.Time
+	answers     map[string]fakeAnswer
+	isSignedOut bool
+	isHeld      bool
+}
+
+// fakeAnswer is the answer of one plugin to the pending revoke.
+type fakeAnswer struct {
+	boundaries []identity.LogPosition
+	isDeclined bool
 }
 
 func newFakeLink() *fakeLink {
@@ -213,7 +223,8 @@ func (f *Fake) RevokeDeviceAt(deviceSignKey []byte, at time.Time) error {
 }
 
 func (f *Fake) revokeLocked(deviceSignKey []byte, now time.Time, isApplied bool) error {
-	pending := &fakeRevoke{before: *f.record, after: fakeIdentity{}, device: append([]byte(nil), deviceSignKey...), at: now, isApplied: isApplied}
+	pending := &fakeRevoke{before: *f.record, after: fakeIdentity{}, device: append([]byte(nil), deviceSignKey...), at: now, isApplied: isApplied, answers: map[string]fakeAnswer{}}
+	delete(f.revokeFailures, string(deviceSignKey))
 	if err := pending.sign(nil); err != nil {
 		return err
 	}
@@ -330,9 +341,17 @@ func (s *service) GetChainPublish(context.Context, *connect.Request[v1.GetChainP
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.link == nil || f.link.pending == nil {
-		return connect.NewResponse(&v1.GetChainPublishResponse{}), nil
+		return connect.NewResponse(&v1.GetChainPublishResponse{StaleChainLength: f.staleLength}), nil
 	}
-	return connect.NewResponse(&v1.GetChainPublishResponse{IsPending: true, Chain: f.link.pending.Bytes()}), nil
+	response := &v1.GetChainPublishResponse{IsPending: true, IsReady: true, Chain: f.link.pending.Bytes(), StaleChainLength: f.staleLength}
+	if pending := f.link.revoke; pending != nil {
+		_, isAnswered := pending.answers[f.pluginID]
+		response.RevokedDeviceSignKey = pending.device
+		response.IsReady, response.IsBounded = pending.isAnsweredBy(f.revokeAnswerers), pending.isBounded()
+		response.IsAnswerDue = !isAnswered && slices.Contains(f.revokeAnswerers, f.pluginID)
+		response.RevokeProgress = pending.getProgressCode()
+	}
+	return connect.NewResponse(response), nil
 }
 
 func (s *service) PutChainPublished(_ context.Context, req *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error) {
@@ -358,6 +377,7 @@ func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptCha
 	if f.record == nil {
 		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_NO_IDENTITY}), nil
 	}
+	f.staleLength = 0
 	chain, err := identity.ParseChain(req.Msg.GetChain())
 	if err != nil || (!chain.IsExtensionOf(f.record.Chain) && !chain.IsPreferredOver(f.record.Chain)) {
 		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
@@ -408,9 +428,11 @@ func (s *service) PutRevokeBoundaries(
 		}
 		boundaries = append(boundaries, identity.LogPosition{Log: position.GetLog(), Version: position.GetVersion(), Hash: [32]byte(position.GetHash())})
 	}
-	if err := f.link.revoke.sign(boundaries); err != nil {
+	if req.Msg.GetIsDeclined() && len(boundaries) > 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a declined revoke carries no boundaries"))
+	}
+	if err := f.answerRevokeLocked(f.pluginID, fakeAnswer{boundaries: boundaries, isDeclined: req.Msg.GetIsDeclined()}); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	f.putRevokeLocked()
 	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: f.link.pending.Bytes()}), nil
 }

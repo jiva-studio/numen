@@ -226,7 +226,9 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	}
 	var accounts hostendpoint.AccountCalls
 	if processes.account != nil {
-		accounts = hostendpoint.AccountCalls{Account: processes.account, Restore: processes.account, Link: processes.accountLink, Chain: processes.accountLink}
+		accounts = hostendpoint.AccountCalls{
+			Account: processes.account, Restore: processes.account, Link: processes.accountLink, Chain: processes.accountLink, Revoke: processes.accountLink,
+		}
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 }

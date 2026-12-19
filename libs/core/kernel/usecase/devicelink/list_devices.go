@@ -18,30 +18,31 @@ func NewListDevices(d Deps) *ListDevices {
 	return &ListDevices{record: d.record, links: d.links}
 }
 
-// Execute returns the active devices of the chain of this device in the order they were added. A device whose revoke waits for the
-// server is left out at once, and so are the revoked ones: a removed device disappears from the list.
-// It returns ErrNoIdentity when this device holds none.
+// Execute returns the active devices of the chain of this device in the order they were added; the revoked ones are left out. A device
+// stays until the server took its revoke: one whose revoke waits shows where the removal stands, and one whose revoke failed shows the
+// reason. It returns ErrNoIdentity when this device holds none.
 func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, error) {
 	state, err := u.record.ReadState(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var removed []byte
+	active := state.Chain.GetRoster().ListActive()
+	listed := listDevices(active, state.Record.Device.SignerKey())
 	store, release := u.links.hold()
-	if store.revoke != nil {
-		removed = store.revoke.device
-	}
-	release()
-	active := make([]identitylib.Device, 0)
-	for _, device := range state.Chain.GetRoster().ListActive() {
-		if !bytes.Equal(device.Public.Sign, removed) {
-			active = append(active, device)
+	defer release()
+	for at, device := range active {
+		if pending := store.revoke; pending != nil && bytes.Equal(device.Public.Sign, pending.device) {
+			listed[at].Removal = pending.getRemoval()
+			continue
+		}
+		if reason, isFailed := store.failures[string(device.Public.Sign)]; isFailed {
+			listed[at].Removal, listed[at].RemovalDetail = identitydomain.RemovalFailed, reason
 		}
 	}
-	return listDevices(active, state.Record.Device.SignerKey(), false), nil
+	return listed, nil
 }
 
-func listDevices(devices []identitylib.Device, own []byte, isRevoked bool) []identitydomain.Device {
+func listDevices(devices []identitylib.Device, own []byte) []identitydomain.Device {
 	listed := make([]identitydomain.Device, 0, len(devices))
 	for _, device := range devices {
 		listed = append(listed, identitydomain.Device{
@@ -49,7 +50,6 @@ func listDevices(devices []identitylib.Device, own []byte, isRevoked bool) []ide
 			Fingerprint: device.Public.Fingerprint().String(),
 			AddedAt:     device.AddedAt,
 			IsThis:      bytes.Equal(device.Public.Sign, own),
-			IsRevoked:   isRevoked,
 		})
 	}
 	return listed
