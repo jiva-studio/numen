@@ -229,6 +229,65 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	}
 }
 
+// A task on a Numen Compute account over its chat limit stops as rate limited, and by the time the window gets the
+// stopped call the core already holds the health item of Compute that names the day the limit ends: the first answer
+// of a watch of the health items opened after the call holds it.
+func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetTokenLimit(0)
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0]
+	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "limited-1", VaultId: getOpenVaultID(t, p)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": model.GetValue()}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failure *v1.CallFailure
+	for stream.Receive() {
+		if stopped := stream.Msg().GetFailure(); stopped != nil {
+			failure = stopped
+		}
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+	failures := failure.GetFailures()
+	if len(failures) == 0 || failures[len(failures)-1].GetCode() != v1.FailureReason_FAILURE_REASON_RATE_LIMITED {
+		t.Fatalf("the task ended with %v, want a rate-limited stop", failure)
+	}
+
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	var items []*v1.HealthItem
+	select {
+	case items = <-watchHealth(watchCtx, t, p.core, p.port):
+	case <-ctx.Done():
+		t.Fatal("the health items gave no first answer")
+	}
+	const want = "Numen Compute chat limit reached until 1 January 2027"
+	for _, item := range items {
+		if item.GetPluginId() == computePlugin && item.GetKey() == "chat-limit" && item.GetText() == want {
+			return
+		}
+	}
+	t.Errorf("the first answer of the health items is %v, want the item %s/chat-limit reading %q", items, computePlugin, want)
+}
+
 func createIdentity(t *testing.T, p *phone) {
 	t.Helper()
 	created := p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
