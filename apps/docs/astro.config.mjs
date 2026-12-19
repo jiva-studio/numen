@@ -68,6 +68,7 @@ export default defineConfig({
           items: [
             { slug: 'settings' },
             { slug: 'connections' },
+            { slug: 'identity' },
             { slug: 'themes' },
             { slug: 'semantic-search' },
             { slug: 'reader' },
