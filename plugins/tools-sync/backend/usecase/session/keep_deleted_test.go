@@ -131,3 +131,23 @@ func TestKeep_FinishesForgettingADeletedAccountBeforeAnotherSignInOnceTheServerE
 		t.Errorf("challenges = %d, token = %q: want no session of the new account", len(h.server.challengeKeys), h.keep.deps.SignIn.GetToken())
 	}
 }
+
+func TestKeep_ForgetsADeletedAccountRefusedAtARefreshBeforeAnotherSignIn(t *testing.T) {
+	choice := &fakeChoice{isChosen: true}
+	deleted := &fakeDeleted{choice: choice}
+	h := newKeepHarnessWithDeletion(choice, deleted)
+	refuseAsDeleted(h)
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrAccountDeleted) {
+		t.Fatalf("Refresh = %v, want ErrAccountDeleted", err)
+	}
+	h.server.signInFn = nil
+
+	h.keep.signIn(t.Context())
+
+	if deleted.forgets != 1 || choice.isChosen {
+		t.Errorf("forgets = %d, chosen = %v: want the account forgotten", deleted.forgets, choice.isChosen)
+	}
+	if len(h.server.challengeKeys) != 1 || h.signIn.GetToken() != "" {
+		t.Errorf("challenges = %d, token = %q: want no sign-in to the new account", len(h.server.challengeKeys), h.signIn.GetToken())
+	}
+}
