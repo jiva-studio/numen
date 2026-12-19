@@ -7,7 +7,7 @@ import (
 )
 
 type (
-	fileTaking interface {
+	fileTypes interface {
 		IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
 	}
 	capabilityLookup interface {
@@ -18,7 +18,7 @@ type (
 // CallerManifests tells the host endpoint what the manifest of a calling plugin declares: the files it takes and
 // whether it is a vault provider.
 type CallerManifests struct {
-	files        fileTaking
+	files        fileTypes
 	capabilities capabilityLookup
 }
 
