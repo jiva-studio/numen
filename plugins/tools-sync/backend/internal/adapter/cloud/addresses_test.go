@@ -26,8 +26,17 @@ type standIn struct {
 	URL     string
 }
 
-// statusOf is the HTTP status Connect sends with each code the stand-ins answer.
-var statusOf = map[string]int{codeInternal: http.StatusInternalServerError, codeUnauthenticated: http.StatusUnauthorized, codePermissionDenied: http.StatusForbidden}
+// getStatus returns the HTTP status Connect sends with each code the stand-ins answer.
+func getStatus(code string) int {
+	switch code {
+	case codeUnauthenticated:
+		return http.StatusUnauthorized
+	case codePermissionDenied:
+		return http.StatusForbidden
+	default:
+		return http.StatusInternalServerError
+	}
+}
 
 const (
 	codeInternal         = "internal"
@@ -45,7 +54,7 @@ func newStandIn(t *testing.T, codes ...string) *standIn {
 		s.bearers = append(s.bearers, r.Header.Get("Authorization"))
 		s.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(statusOf[code])
+		w.WriteHeader(getStatus(code))
 		if _, err := w.Write([]byte(`{"code":"` + code + `","message":"refused by the stand-in"}`)); err != nil {
 			t.Error(err)
 		}
