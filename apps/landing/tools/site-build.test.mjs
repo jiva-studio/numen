@@ -150,3 +150,17 @@ test('the Numen and Numen Cards pages describe a free app for three systems in J
 test('the IndexNow key is served at the root of the site', () => {
   assert.match(readText('indexnow.txt'), /^[0-9a-f]{32}$/)
 })
+
+test('the status page shows the cards of Site, Sync, Account and Compute under their headings, in this order', () => {
+  const html = getPage('/status/').html
+  const groups = [...html.matchAll(/<section class="st-group"[^>]*>([\s\S]*?)<\/section>/g)].map((match) => [
+    match[1].match(/<h2[^>]*>([^<]*)<\/h2>/)?.[1],
+    [...match[1].matchAll(/data-card="([^"]*)"/g)].map((card) => card[1]),
+  ])
+  assert.deepEqual(groups, [
+    ['Site', ['Website', 'Docs', 'Forum']],
+    ['Sync', ['Sync', 'Numen Sync Flow']],
+    ['Account', ['Account']],
+    ['Compute', ['Compute', 'Numen Compute LLM Flow', 'Numen Compute Transcribe Flow']],
+  ])
+})
