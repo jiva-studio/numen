@@ -36,7 +36,6 @@ interface BaseCommandsParts {
   readonly picker: PickerSession
   readonly itemLists: CommandItemLists
   readonly writeMessage: MessageWriter
-  readonly enablePlugin: (pluginId: string) => Promise<void>
 }
 
 function collectBaseCommands(parts: BaseCommandsParts) {
@@ -72,7 +71,7 @@ function collectBaseCommands(parts: BaseCommandsParts) {
         listItems: parts.itemLists.listItems,
         writeMessage,
       },
-      plugins: { enablePlugin: parts.enablePlugin, writeMessage },
+      plugins: { enablePlugin: tabs.enablePlugin, writeMessage },
     },
     words,
   )
@@ -118,9 +117,6 @@ export function createWindowBase(deps: WindowBaseDeps) {
     picker: deps.picker,
     itemLists: deps.itemLists,
     writeMessage,
-    enablePlugin: async (pluginId) => {
-      await rest.write.writeSetting([pluginId, 'enabled'], true)
-    },
   })
   registry.registerAll(features.handlers)
   return {

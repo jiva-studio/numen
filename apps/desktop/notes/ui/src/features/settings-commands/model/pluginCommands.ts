@@ -27,16 +27,17 @@ const enablePluginCommand = async (
   }
 }
 
-export const createPluginCommands = (deps: PluginCommandsDeps): FeatureCommands => ({
-  commands: [
+export const createPluginCommands = (deps: PluginCommandsDeps): FeatureCommands => {
+  const handlers: FeatureCommands['handlers'] = {
+    [COMMAND.enablePlugin]: (invocation) => enablePluginCommand(invocation, deps),
+  }
+  const commands: FeatureCommands['commands'] = [
     {
       id: COMMAND.enablePlugin,
       text: words.enablePlugin,
       group: 'settings',
       isAvailable: () => false,
     },
-  ],
-  handlers: {
-    [COMMAND.enablePlugin]: (invocation) => enablePluginCommand(invocation, deps),
-  },
-})
+  ]
+  return { commands, handlers }
+}

@@ -43,10 +43,14 @@ import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
 
-/** The health items of the plugins, and the commands of the window their fixes run. */
+/**
+ * The health items of the plugins, the commands of the window their fixes run, and which plugins
+ * are on.
+ */
 interface HealthDeps {
   items: Readonly<Ref<readonly PluginHealthItem[]>>
   commands: Pick<CommandsHost, 'getIds' | 'run'>
+  isPluginEnabled: (pluginId: string) => boolean
 }
 
 /** The calls of the core the settings tab makes. */
@@ -162,16 +166,12 @@ function createInstallationPluginFiles(
 }
 
 function createInstallationHealth(
-  { items, commands }: HealthDeps,
-  rest: SettingsStore,
+  { commands, ...shown }: HealthDeps,
   reportError: (error: unknown) => void,
 ) {
   return {
-    items,
+    ...shown,
     canRunCommand: (command: string) => commands.getIds().includes(command),
-    isPluginEnabled: (pluginId: string) =>
-      !rest.state.plugins.value.some((one) => one.id === pluginId) ||
-      rest.read.getCommittedSetting([pluginId, 'enabled']) !== false,
     runCommand: (command: string, values: Readonly<Record<string, string>>) =>
       runInBackground(commands.run(command, undefined, undefined, values), reportError),
   }
@@ -201,7 +201,7 @@ function createInstallationPlugin(
   const { api, rest, retry, reportError } = deps
   const { settings, readReadme } = api
   return {
-    health: createInstallationHealth(deps.health, rest, reportError),
+    health: createInstallationHealth(deps.health, reportError),
     retryPlugin: (pluginId: string) => retry.retryPlugin(pluginId),
     choosePath: async (pluginId: string, key: string): Promise<string> => {
       try {

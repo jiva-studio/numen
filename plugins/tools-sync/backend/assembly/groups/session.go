@@ -69,8 +69,6 @@ func (g Session) newKeep(met *contact.Contact) (*session.Keep, *signin.SignIn) {
 	}), signIn
 }
 
-// newDeletedAccount returns the use case that forgets a deleted account, or nil where the session has no choice, vaults or
-// links to forget.
 func (g Session) newDeletedAccount() session.DeletedAccount {
 	if g.Choices == nil || g.Host == nil || g.Forgetter == nil {
 		return nil

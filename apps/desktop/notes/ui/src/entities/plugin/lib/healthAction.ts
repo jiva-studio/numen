@@ -1,8 +1,11 @@
 import { COMMAND } from '@/shared/model/command'
-import type { PluginHealthItem } from '../api/health'
 
-/** The fix a health item offers. */
-export type PluginHealthAction = NonNullable<PluginHealthItem['action']>
+/** The fix a health item offers: a command and the values of its arguments. */
+interface PluginHealthAction {
+  readonly command: string
+  readonly values: Readonly<Record<string, string>>
+  readonly title: string
+}
 
 /** What decides whether the window offers the fix of a health item. */
 export interface HealthActionGate {
@@ -14,10 +17,10 @@ export interface HealthActionGate {
  * Whether the window offers the fix: a command it runs and, for the command that turns a plugin on,
  * a plugin that is off.
  */
-export function isHealthActionOffered(
-  action: PluginHealthAction | undefined,
+export function isHealthActionOffered<Action extends PluginHealthAction>(
+  action: Action | undefined,
   gate: HealthActionGate,
-): action is PluginHealthAction {
+): action is Action {
   if (!action || !gate.canRunCommand(action.command)) return false
   return (
     action.command !== COMMAND.enablePlugin ||
