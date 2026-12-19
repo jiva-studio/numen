@@ -19,13 +19,13 @@ import (
 
 const pluginToken = "tok-tools"
 
-// runHost is a host that keeps the Numen-Run header of every write it is sent.
-type runHost struct {
+// runHeaderHost is a host that keeps the Numen-Run header of every write it is sent.
+type runHeaderHost struct {
 	unimplementedHost
 	runs []string
 }
 
-func (h *runHost) WriteFile(_ context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
+func (h *runHeaderHost) WriteFile(_ context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
 	h.runs = append(h.runs, req.Header().Get("Numen-Run"))
 	return connect.NewResponse(&v1.WriteFileResponse{Stat: &v1.FileStat{Path: req.Msg.GetPath(), Hash: "ab12"}}), nil
 }
@@ -76,7 +76,7 @@ func callNoteWrite(t *testing.T, client numenv1connect.PluginToolServiceClient, 
 }
 
 func TestAWriteMadeForAToolCallSendsTheRunOfTheCall(t *testing.T) {
-	h := &runHost{}
+	h := &runHeaderHost{}
 	core := httptest.NewServer(handler(h))
 	t.Cleanup(core.Close)
 	client := newToolClient(t, host.NewHost(hostcall.Endpoint{BaseURL: core.URL, Token: "tok"}))
@@ -89,7 +89,7 @@ func TestAWriteMadeForAToolCallSendsTheRunOfTheCall(t *testing.T) {
 }
 
 func TestAWriteMadeForAToolCallWithoutARunSendsNone(t *testing.T) {
-	h := &runHost{}
+	h := &runHeaderHost{}
 	core := httptest.NewServer(handler(h))
 	t.Cleanup(core.Close)
 	client := newToolClient(t, host.NewHost(hostcall.Endpoint{BaseURL: core.URL, Token: "tok"}))
@@ -102,7 +102,7 @@ func TestAWriteMadeForAToolCallWithoutARunSendsNone(t *testing.T) {
 }
 
 func TestAWriteOutsideAToolCallSendsNoRun(t *testing.T) {
-	h := &runHost{}
+	h := &runHeaderHost{}
 	core := httptest.NewServer(handler(h))
 	t.Cleanup(core.Close)
 
