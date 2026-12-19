@@ -13,10 +13,16 @@ interface TextSearchDeps {
   readonly onError: (text: string) => void
 }
 
-function appendMatches(current: TextSearchHits, incoming: TextSearchHits): TextSearchHits {
+/** A nonempty excerpt of the words search replaces one of the meaning search, which marks no matched words. */
+function appendMatches(
+  current: TextSearchHits,
+  incoming: TextSearchHits,
+  mode: TextSearchMode,
+): TextSearchHits {
   const matches = new Map(current)
   for (const [path, excerpt] of incoming) {
-    if (!matches.get(path)?.length) matches.set(path, excerpt)
+    const isWordMatch = mode === 'words' && excerpt.length > 0
+    if (isWordMatch || !matches.get(path)?.length) matches.set(path, excerpt)
   }
   return matches
 }
@@ -68,7 +74,7 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
     const answer = await search.findText(query, signal, mode)
     if (signal.aborted) return
     if (answer.ok)
-      found.value = { ...found.value, hits: appendMatches(found.value.hits, answer.value) }
+      found.value = { ...found.value, hits: appendMatches(found.value.hits, answer.value, mode) }
     else onError(answer.error)
   }
 

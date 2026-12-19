@@ -172,6 +172,55 @@ describe('useTextSearch', () => {
     scope.stop()
   })
 
+  it('shows the matched words of the word search when the meaning search answered first', async () => {
+    const query = ref('')
+    const held = createHeldTimer()
+    let resolveWords!: (value: Result<TextSearchHits>) => void
+    const words = new Promise<Result<TextSearchHits>>((resolve) => {
+      resolveWords = resolve
+    })
+    const matched: SearchExcerpt = [
+      { text: 'Water at the ', isMatch: false },
+      { text: 'root', isMatch: true },
+    ]
+    const scope = effectScope()
+    const { excerpts } = scope.run(() =>
+      useTextSearch({
+        query,
+        timer: held.timer,
+        onError: (error) => {
+          throw new Error(error)
+        },
+        search: {
+          findText: (_query, _signal, mode) =>
+            mode === 'words'
+              ? words
+              : Promise.resolve(
+                  asValue(
+                    new Map([
+                      ['Plans/Watering schedule.md', excerpt('Water in June')],
+                      ['Beds/Tomatoes.md', excerpt('San Marzano')],
+                    ]),
+                  ),
+                ),
+        },
+      }),
+    )!
+
+    query.value = 'root'
+    await nextTick()
+    held.runAll()
+    await settle()
+    resolveWords(asValue(new Map([['Plans/Watering schedule.md', matched]])))
+    await settle()
+
+    expect([...excerpts.value]).toEqual([
+      ['Plans/Watering schedule.md', matched],
+      ['Beds/Tomatoes.md', excerpt('San Marzano')],
+    ])
+    scope.stop()
+  })
+
   it('finds the notes whose text holds the query once the typing pauses', async () => {
     const { query, held, garden, text } = mountSearch()
 
