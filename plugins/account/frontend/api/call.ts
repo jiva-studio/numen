@@ -4,7 +4,7 @@ import type { Api, ApiError } from '@numen/plugin-sdk'
 export const SERVICE = 'md.numen.account'
 
 /** The code of a call the host refused: the device has no identity, so the backend does not run. */
-export const REQUIREMENT_UNMET = 'requirement_unmet'
+const REQUIREMENT_UNMET = 'requirement_unmet'
 
 /** What a read answers on a device with no identity, and how any other failure is thrown. */
 export interface ReadAnswers<Res> {

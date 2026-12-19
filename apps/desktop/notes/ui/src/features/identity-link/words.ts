@@ -13,6 +13,7 @@ export const WORDS = {
   deviceRevokeCancel: 'Cancel',
   deviceRemoving: 'Removing…',
   deviceSignedOut: 'Signed out, removal pending',
+  deviceRemovalNeedsAccount: 'Removing a device needs Numen Account',
   deviceRemovalHeld:
     'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',
   deviceRemovalFailed: (reason: string) =>
@@ -41,6 +42,7 @@ export const WORDS = {
   linkPreparingTitle: 'Preparing the link',
   linkPreparingDetail: 'Waiting for the account server. This takes a few seconds.',
   linkStalledTitle: 'The link did not start',
+  linkNeedsAccount: 'Linking needs Numen Account',
   linkStalled: "Can't connect right now. Check your internet connection and try again.",
   linkRefusedTitle: 'The link did not start',
   linkWaitingTitle: 'Waiting for the other device',

@@ -259,7 +259,7 @@ func (u *WatchChanges) applyAccount(ctx context.Context, hint ports.AccountHint)
 	u.deps.Snapshot.ApplyAccount(hint)
 	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.latest.CatalogVersion, hint.ChainLength > u.latest.ChainLength
 	u.latest.CatalogVersion = max(u.latest.CatalogVersion, hint.CatalogVersion)
-	// A report the core did not take is sent again with the next hint of the account.
+	// The core returns an error for a report it rejects; the next hint of the account repeats the report.
 	if isChainGrown && u.deps.Chain.PutChainStale(ctx, checkedint.ClampUint64ToUint32(hint.ChainLength)) == nil {
 		u.latest.ChainLength = hint.ChainLength
 	}

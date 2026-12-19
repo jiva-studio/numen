@@ -1,7 +1,7 @@
 /**
  * The settings tab: the installation it edits and the kind of tab that shows it.
  */
-import type { Component, Ref } from 'vue'
+import { computed, type Component, type Ref } from 'vue'
 import type { CommandsHost } from '@numen/plugin-host'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
@@ -13,6 +13,7 @@ import {
 import type { ConnectionApi, ConnectionStore } from '@/entities/connection'
 import {
   createIdentityStore,
+  type AccountPlugin,
   type IdentityApi,
   type IdentityStore,
   type KitProof,
@@ -252,7 +253,7 @@ function createInstallationLicenses(licenses: LicenseStore) {
 function createInstallationIdentity(
   identity: Pick<
     IdentityStore,
-    'identity' | 'devices' | 'load' | 'generateWords' | 'create' | 'restore' | 'delete' | 'saveKit'
+    'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete'
   >,
 ): IdentityCalls {
   return {
@@ -262,10 +263,20 @@ function createInstallationIdentity(
     create: (words: readonly string[]) => identity.create(words),
     delete: () => identity.delete(),
     recovery: {
-      generateWords: () => identity.generateWords(),
-      restore: (proof: KitProof, signal?: AbortSignal) => identity.restore(proof, signal),
-      saveKit: (proof: KitProof) => identity.saveKit(proof),
+      generateWords: () => identity.recovery.generateWords(),
+      restore: (proof: KitProof, signal?: AbortSignal) => identity.recovery.restore(proof, signal),
+      saveKit: (proof: KitProof) => identity.recovery.saveKit(proof),
     },
+  }
+}
+
+const ACCOUNT_PLUGIN_ID = 'md.numen.account'
+
+/** Numen Account as the identity steps see it: on unless the person turned it off. */
+function createAccountPlugin(rest: SettingsStore): AccountPlugin {
+  return {
+    isEnabled: computed(() => rest.read.getCommittedSetting([ACCOUNT_PLUGIN_ID, 'enabled']) !== false),
+    enable: () => rest.write.writeSetting([ACCOUNT_PLUGIN_ID, 'enabled'], true),
   }
 }
 
@@ -290,6 +301,8 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
       ...createInstallationIdentity(deps.identity),
       keyFile: deps.keyFile,
       devices: deps.identity.devices,
+      account: createAccountPlugin(deps.settings.rest),
+      isRestoreWaiting: deps.identity.recovery.isRestoreWaiting,
     },
   }
 }

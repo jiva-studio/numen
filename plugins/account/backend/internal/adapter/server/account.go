@@ -54,7 +54,7 @@ func callAccount[T any](ctx context.Context, a *Account, do func(client *account
 	})
 }
 
-// GetAccountChain returns the chain of the account the server stores.
+// GetAccountChain signs in again once when the server refuses the session.
 func (a *Account) GetAccountChain(ctx context.Context) ([]byte, error) {
 	return callAccount(ctx, a, func(client *accountclient.AccountClient) ([]byte, error) { return client.GetAccountChain(ctx) })
 }

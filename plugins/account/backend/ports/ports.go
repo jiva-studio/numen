@@ -100,9 +100,20 @@ type LogPosition = account.LogPosition
 // RevokeProgress is how the revoke of a device goes at the server.
 type RevokeProgress = account.RevokeProgress
 
+// The progress of a revoke at the server.
+const (
+	RevokeHeld          = account.RevokeHeld
+	RevokeSignedOut     = account.RevokeSignedOut
+	RevokeFailed        = account.RevokeFailed
+	RevokeBoundaryStale = account.RevokeBoundaryStale
+)
+
+// ChainPublish is the chain the core wants the server to hold, and the revoke that waits for its boundaries.
+type ChainPublish = account.ChainPublish
+
 // ChainCore is the chain of this device that the core keeps and the courier publishes.
 type ChainCore interface {
-	GetChainPublish(ctx context.Context) (account.ChainPublish, error)
+	GetChainPublish(ctx context.Context) (ChainPublish, error)
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	AdoptChain(ctx context.Context, chain []byte) error
 	PutRevokeProgress(ctx context.Context, device []byte, progress RevokeProgress, detail string) error

@@ -116,8 +116,6 @@ func getAccountErrorCode(err error) (v1.ErrorCode, bool) {
 	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, false
 }
 
-// getPart returns the plugin that made a call and the part of AccountCalls the call needs, or Unavailable where the host
-// holds no identity.
 func getPart[T comparable](auth authority, header http.Header, part T) (string, T, error) {
 	var none T
 	pluginID, err := auth.Authenticate(header.Get("Authorization"))

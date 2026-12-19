@@ -26,7 +26,6 @@ type Backend struct {
 	Backup       *backupwire.Backup
 }
 
-// newWork builds the backend and the loops of Numen Account over the account server at address.
 func newWork(p parts, address string) (*Backend, map[string]func(context.Context) error) {
 	remote := serveradapter.New(serveradapter.Config{Address: func() string { return address }, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIn := signin.New(signin.Deps{Identity: p.identity, Server: remote, Clock: p.clock})

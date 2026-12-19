@@ -1,5 +1,5 @@
 // Package chainloop runs the two couriers of the chain for as long as the plugin runs: a pending chain goes to the server at once,
-// and the chain of the server reaches the core at the start, at each sign-in, when another plugin heard of a longer one, and
+// and the chain of the server reaches the core at the start, at each sign-in, when another plugin reports a longer one, and
 // once an hour besides.
 package chainloop
 

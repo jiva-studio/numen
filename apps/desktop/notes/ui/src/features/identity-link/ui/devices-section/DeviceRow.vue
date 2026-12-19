@@ -9,13 +9,13 @@ import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { NavigationRow } from '@numen/plugin-manager'
 import { Fingerprint, Menu, useContextMenu, type MenuItem } from '@numen/ui'
-import type { DeviceInfo } from '@/entities/identity'
+import { AccountNeeded, type AccountPlugin, type DeviceInfo } from '@/entities/identity'
 import { formatLongDate } from '@/shared/lib/dates'
 import { WORDS as words } from '../../words'
 import { getRemovalText, isRemoving } from '../../lib/removal'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-const props = defineProps<{ device: DeviceInfo }>()
+const props = defineProps<{ device: DeviceInfo; account?: AccountPlugin }>()
 
 const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 
@@ -26,6 +26,10 @@ const hasMenu = computed(
   () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),
 )
 const status = computed(() => getRemovalText(props.device))
+/* A removal that waits on the account server waits on Numen Account, which may be off. */
+const isAccountNeeded = computed(
+  () => props.account?.isEnabled.value === false && isRemoving(props.device),
+)
 const row = useTemplateRef<HTMLElement>('row')
 const { anchor, open, close: onClose } = useContextMenu()
 
@@ -58,8 +62,13 @@ function onChoose(): void {
         <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" is-short />
       </template>
     </NavigationRow>
+    <AccountNeeded
+      v-if="isAccountNeeded && account"
+      :text="words.deviceRemovalNeedsAccount"
+      :account="account"
+    />
     <p
-      v-if="status !== ''"
+      v-else-if="status !== ''"
       class="device-row__status"
       :role="device.removal === 'failed' ? 'alert' : 'status'"
     >

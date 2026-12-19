@@ -22,7 +22,7 @@ const PLAN_FITS: Readonly<Record<string, readonly string[]>> = {
 }
 
 export const WORDS = {
-  subscriptionTitle: 'Numen Sync',
+  subscriptionTitle: 'Subscription',
   subscriptionLoading: 'Loading the subscription…',
   noSubscriptionText:
     'Sync your vaults between your devices. Pick the storage you need, change it any time.',

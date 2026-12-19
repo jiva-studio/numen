@@ -16,6 +16,7 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityErrorCode, string>>> = {
 }
 
 export const IDENTITY_WORDS = {
+  enableAccount: 'Enable Numen Account',
   loadFailed: 'The identity could not be read.',
   restoreWaiting:
     'The account server has not answered yet. The restore is kept on this device and finishes when the server answers. You can wait, or restore again.',

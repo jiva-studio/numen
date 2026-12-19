@@ -93,3 +93,4 @@ export interface DeviceInfo {
   readonly removal: DeviceRemoval
   readonly removalDetail: string
 }
+

@@ -67,8 +67,7 @@ const isLinkingKey = ref(false)
 const anotherPick = ref<PlanPick>(RECOMMENDED_PICK)
 const isDeleted = computed(() => accountData?.state.isDeleted.value === true)
 const canChangeAccount = computed(
-  () =>
-    accountData !== undefined && status.value === 'ready' && !isDeleted.value,
+  () => accountData !== undefined && status.value === 'ready' && !isDeleted.value,
 )
 
 /**
@@ -86,8 +85,7 @@ const isStart = computed(
   () =>
     status.value === 'ready' &&
     ((isChoosingPlan.value && session.account.phase.value !== 'active') ||
-      (session.account.phase.value === 'none' &&
-        (canChoosePlan.value || canLinkKey.value))),
+      (session.account.phase.value === 'none' && (canChoosePlan.value || canLinkKey.value))),
 )
 
 /** The plan picked in the dialog of the plans, kept here so it outlives the dialog drawn again while it is open. */

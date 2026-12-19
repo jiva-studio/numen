@@ -18,6 +18,7 @@ import type {
 } from '@/features/plugin-settings'
 import type { IdentityCalls } from '@/features/identity-settings'
 import type { KeyFileStore } from '@/entities/key-file'
+import type { AccountPlugin } from '@/entities/identity'
 import type { DeviceCalls } from '@/features/identity-link'
 import type { InstallationLicenses } from '@/features/license-settings'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
@@ -78,6 +79,9 @@ interface InstallationPluginFiles {
 export interface InstallationIdentity extends IdentityCalls {
   readonly keyFile: KeyFileStore
   readonly devices: DeviceCalls
+  readonly account: AccountPlugin
+  /** Whether a restore the person started waits for the account server. */
+  readonly isRestoreWaiting: Readonly<Ref<boolean>>
 }
 
 /** What the settings tab holds. */

@@ -357,6 +357,9 @@ type Snapshot interface {
 // LogPosition is the head of a log that a revoke records.
 type LogPosition = account.LogPosition
 
+// ChainPublish is the chain the core wants the server to hold, and the revoke that waits for the boundaries of the logs.
+type ChainPublish = account.ChainPublish
+
 // Relay is the link relay of the sync server.
 type Relay interface {
 	CreateChannel(ctx context.Context) (relay.Channel, error)

@@ -29,6 +29,7 @@ import {
 } from '@/features/identity-settings'
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
+import { AccountNeeded } from '@/entities/identity'
 import IdentityDetails from './IdentityDetails.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -113,6 +114,7 @@ function onLoadLinkedIdentity(): void {
       :is-busy="call.isBusy.value || kit.call.isBusy.value"
       :is-asking-delete="deletion.isAskingDelete.value"
       :devices="identity.devices"
+      :account="identity.account"
       @ask="deletion.askDelete"
       @confirm="deletion.confirmDelete"
       @cancel="deletion.cancelDelete"
@@ -148,9 +150,16 @@ function onLoadLinkedIdentity(): void {
       :text="words.identityNoneDetail"
     />
 
+    <AccountNeeded
+      v-if="identity.isRestoreWaiting.value && !identity.account.isEnabled.value"
+      :text="words.restoreNeedsAccount"
+      :account="identity.account"
+    />
+
     <JoinDialog
       v-if="join"
       :state="join.state.value"
+      :account="identity.account"
       @change="join.setText"
       @scanned="join.scan"
       @extra="join.pressExtra"

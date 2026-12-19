@@ -8,7 +8,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -20,7 +19,7 @@ const (
 
 // Core is the pending revoke the core keeps, and the answers it takes.
 type Core interface {
-	GetChainPublish(ctx context.Context) (account.ChainPublish, error)
+	GetChainPublish(ctx context.Context) (ports.ChainPublish, error)
 	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []ports.LogPosition) ([]byte, error)
 	DeclineRevoke(ctx context.Context, device []byte) ([]byte, error)
 }

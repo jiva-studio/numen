@@ -11,7 +11,7 @@ import (
 // Relay carries the sealed messages of a device link. It needs no session.
 type Relay struct{ server *Server }
 
-// NewRelay returns the relay of the server.
+// NewRelay reads the address of server at each call, so a changed setting reaches the next call.
 func NewRelay(server *Server) *Relay { return &Relay{server: server} }
 
 func (r *Relay) newClient() (*accountclient.LinkClient, error) {
@@ -42,7 +42,7 @@ func (r *Relay) SendMessage(ctx context.Context, channelID []byte, to relay.Side
 	return sequence, readError(err)
 }
 
-// WaitMessages returns the messages after afterSeq for the reader, waiting at most wait for one.
+// WaitMessages returns at the first message after afterSeq for reader, or empty once wait passes.
 func (r *Relay) WaitMessages(ctx context.Context, channelID []byte, reader relay.Side, afterSeq uint32, wait time.Duration) (relay.Messages, error) {
 	client, err := r.newClient()
 	if err != nil {

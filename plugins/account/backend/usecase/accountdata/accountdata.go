@@ -56,7 +56,7 @@ type DeleteCloudData struct{ deps Deps }
 func NewDeleteCloudData(deps Deps) *DeleteCloudData { return &DeleteCloudData{deps: deps} }
 
 // Execute signs the delete challenge of the server with the key of this device, sends it, records that the cloud data is
-// deleted. The other plugins find the account gone at their next sign-in and drop what they keep of it. A device with no identity gets
+// deleted. At their next sign-in the other plugins get a refusal for the account and drop their data of it. A device with no identity gets
 // session.ErrNoIdentity and the server is not asked. A deletion whose answer does not come is asked again at once: the
 // server answers a repeated deletion the same, and refuses the session of an account it deleted, so either ends it on this
 // device, as does a deletion the person repeats while an earlier one waits for its answer. A deletion still without an

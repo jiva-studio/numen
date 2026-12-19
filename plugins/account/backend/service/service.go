@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
@@ -45,12 +44,11 @@ type runtime struct {
 	supervisor *supervisor.Supervisor
 	failures   *errorwire.Failures
 
-	mu      sync.Mutex
-	backend *Backend
+	backend *supervisor.Current[*Backend]
 }
 
 func newRuntime(p parts) *runtime {
-	r := &runtime{parts: p, supervisor: nil, failures: errorwire.NewFailures(), mu: sync.Mutex{}, backend: nil}
+	r := &runtime{parts: p, supervisor: nil, failures: errorwire.NewFailures(), backend: supervisor.NewCurrent[*Backend]()}
 	r.supervisor = supervisor.New(r.start)
 	return r
 }
@@ -60,26 +58,19 @@ func (r *runtime) configure(values map[string]string) { r.supervisor.Configure(v
 func (r *runtime) stop() { r.supervisor.Stop() }
 
 func (r *runtime) getBackend() (*Backend, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.backend == nil {
+	backend := r.backend.Get()
+	if backend == nil {
 		return nil, errNoServer
 	}
-	return r.backend, nil
+	return backend, nil
 }
 
 func (r *runtime) start(ctx context.Context, address string) map[string]func(context.Context) error {
 	backend, flows := newWork(r.parts, address)
-	r.mu.Lock()
-	r.backend = backend
-	r.mu.Unlock()
+	r.backend.Set(backend)
 	go func() {
 		<-ctx.Done()
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if r.backend == backend {
-			r.backend = nil
-		}
+		r.backend.Clear(backend)
 	}()
 	return flows
 }

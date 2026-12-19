@@ -31,10 +31,7 @@ export function useSubscriptionSummary(
       server: server.value,
       failure: failure.value,
     })
-    const isBlocked =
-      isPurchaseBlocked &&
-      status.value === 'ready' &&
-      phase.value === 'none'
+    const isBlocked = isPurchaseBlocked && status.value === 'ready' && phase.value === 'none'
     if (isBlocked) return { ...shown, text: words.noSubscriptionHereText }
     const isCanceled =
       status.value === 'ready' &&

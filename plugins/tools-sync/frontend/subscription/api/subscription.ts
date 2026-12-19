@@ -11,7 +11,7 @@ import type { SubscriptionPhase } from '../lib/phase'
  * The phase is empty when the device has no identity, or when the person did not choose Numen Sync on it
  * (isSyncChosen is false): the server is not asked then.
  */
-export interface SubscriptionResponse {
+interface SubscriptionResponse {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly phase: SubscriptionPhase | ''

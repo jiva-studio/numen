@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/devicenotice"
@@ -68,14 +67,14 @@ func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	return u.publishRevoke(ctx, pending)
 }
 
-func (u *Publish) publishRevoke(ctx context.Context, pending account.ChainPublish) (bool, error) {
+func (u *Publish) publishRevoke(ctx context.Context, pending ports.ChainPublish) (bool, error) {
 	device := pending.RevokedDevice
 	if pending.Progress == 0 {
 		if err := u.signOut(ctx, device); err != nil {
 			return false, u.fail(ctx, device, err)
 		}
 	}
-	if !pending.IsReady || (!pending.IsBounded && pending.Progress == account.RevokeHeld) {
+	if !pending.IsReady || (!pending.IsBounded && pending.Progress == ports.RevokeHeld) {
 		return false, nil
 	}
 	if !pending.IsBounded {
@@ -84,12 +83,12 @@ func (u *Publish) publishRevoke(ctx context.Context, pending account.ChainPublis
 			return false, u.fail(ctx, device, err)
 		}
 		if len(boundaries) > 0 {
-			return false, u.deps.Core.PutRevokeProgress(ctx, device, account.RevokeHeld, "")
+			return false, u.deps.Core.PutRevokeProgress(ctx, device, ports.RevokeHeld, "")
 		}
 	}
 	_, err := u.deps.Chain.AppendChain(ctx, pending.Chain)
 	if errors.Is(err, session.ErrRevokeBoundaryStale) {
-		return false, u.deps.Core.PutRevokeProgress(ctx, device, account.RevokeBoundaryStale, "")
+		return false, u.deps.Core.PutRevokeProgress(ctx, device, ports.RevokeBoundaryStale, "")
 	}
 	if _, isStale := errors.AsType[session.ChainStaleError](err); err != nil && !isStale {
 		return false, u.fail(ctx, device, err)
@@ -101,14 +100,14 @@ func (u *Publish) signOut(ctx context.Context, device []byte) error {
 	if err := u.deps.Revokes.EndDeviceSessions(ctx, device); err != nil && !errors.Is(err, session.ErrNoDevice) {
 		return err
 	}
-	return u.deps.Core.PutRevokeProgress(ctx, device, account.RevokeSignedOut, "")
+	return u.deps.Core.PutRevokeProgress(ctx, device, ports.RevokeSignedOut, "")
 }
 
 func (u *Publish) fail(ctx context.Context, device []byte, err error) error {
 	if isPassing(err) {
 		return err
 	}
-	return errors.Join(err, u.deps.Core.PutRevokeProgress(ctx, device, account.RevokeFailed, truncate(err.Error(), maxDetail)))
+	return errors.Join(err, u.deps.Core.PutRevokeProgress(ctx, device, ports.RevokeFailed, truncate(err.Error(), maxDetail)))
 }
 
 func isPassing(err error) bool {

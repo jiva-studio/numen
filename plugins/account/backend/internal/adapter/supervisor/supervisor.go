@@ -33,7 +33,7 @@ func (s *Supervisor) Configure(address string) {
 	if address == s.address && s.cancel != nil {
 		return
 	}
-	s.stopLocked()
+	s.stopRun()
 	if address == "" {
 		return
 	}
@@ -58,10 +58,10 @@ func (s *Supervisor) Configure(address string) {
 func (s *Supervisor) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stopLocked()
+	s.stopRun()
 }
 
-func (s *Supervisor) stopLocked() {
+func (s *Supervisor) stopRun() {
 	if s.cancel == nil {
 		return
 	}

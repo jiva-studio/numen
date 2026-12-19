@@ -21,7 +21,7 @@ func callSubscription[T any](ctx context.Context, api *SubscriptionAPI, do func(
 	})
 }
 
-// GetSubscription returns the subscription of the account.
+// GetSubscription signs in again once when the server refuses the session.
 func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (accountprotocol.Subscription, error) {
 	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (accountprotocol.Subscription, error) {
 		return client.GetSubscription(ctx)
@@ -56,7 +56,7 @@ func (c *SubscriptionAPI) CreatePortalSession(ctx context.Context) (string, erro
 	})
 }
 
-// LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
+// LinkSubscription moves the subscription paid with licenseKey onto this account.
 func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (accountprotocol.Subscription, error) {
 	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (accountprotocol.Subscription, error) {
 		return client.LinkSubscription(ctx, licenseKey)

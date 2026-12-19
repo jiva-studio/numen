@@ -50,7 +50,7 @@ func (f *File) ReadEntrySightings(_ context.Context) (map[string]int64, error) {
 	return stored.Seen, err
 }
 
-// WriteEntrySightings replaces the sightings.
+// WriteEntrySightings writes seen over the stored map, so a vault missing from seen is forgotten.
 func (f *File) WriteEntrySightings(_ context.Context, seen map[string]int64) error {
 	return f.change(func(stored *document) bool {
 		stored.Seen = seen
@@ -92,7 +92,7 @@ func (d *Deletions) IsDeletionPending(_ context.Context, account string) (bool, 
 	return slices.Contains(stored.Deletions[d.server], account), err
 }
 
-// ClearDeletion forgets the deletion of the account.
+// ClearDeletion is a no-op for an account with no deletion on record at this server.
 func (d *Deletions) ClearDeletion(_ context.Context, account string) error {
 	return d.file.change(func(stored *document) bool {
 		accounts := stored.Deletions[d.server]
