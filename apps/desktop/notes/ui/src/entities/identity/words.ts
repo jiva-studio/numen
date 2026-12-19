@@ -13,6 +13,9 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityErrorCode, string>>> = {
   notAllowedThisDevice: 'This device cannot revoke itself.',
   linkTextInvalid: 'This text is not the link of a QR code.',
   linkActive: 'Another link is in progress.',
+  restorePending: 'A restore is in progress on this device.',
+  noKeptWords: 'This device keeps no recovery words.',
+  checkFailed: '',
 }
 
 export const IDENTITY_WORDS = {

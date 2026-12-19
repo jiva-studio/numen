@@ -132,6 +132,7 @@ export {
   type AccountClient,
   type LinkClient,
   type DevicesClient,
+  type BackupClient,
   type IdentityClient,
   createIdentityClient,
 } from './identity'
