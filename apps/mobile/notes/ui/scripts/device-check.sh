@@ -31,7 +31,9 @@ SETTLE_S=10
 LEAVE_S=25
 # Past the 10 s after which Android 14+ freezes a cached app.
 FREEZE_S=15
-WORK="$(mktemp -d)"
+# The computer reads its seeded keys only from a profile under the temporary folder Go names (TMPDIR, else /tmp), and finds
+# its vault only by the resolved path; mktemp on macOS falls back to /var/folders, a link to /private/var/folders.
+WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/device-check.XXXXXX")" && pwd -P)"
 COMPUTER_VAULT="${WORK}/computer/Test"
 SYNC_PLUGIN="md.numen.tools.sync"
 export CDP_PORT PACKAGE
