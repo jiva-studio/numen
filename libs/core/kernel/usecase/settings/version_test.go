@@ -2,7 +2,6 @@ package settings_test
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -190,7 +189,7 @@ func TestReadAfterTheFileChangedAnswersTheVersionOfTheWrite(t *testing.T) {
 }
 
 func isFileMode(path, mode string) bool {
-	raw, err := os.ReadFile(path)
+	raw, err := readFileSharingDelete(path)
 	if err != nil {
 		return false
 	}
