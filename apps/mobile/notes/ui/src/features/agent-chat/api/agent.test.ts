@@ -1,9 +1,11 @@
 /**
  * The agent asked through the real connection call client of a ConnectionCallService held in memory, which answers
- * the operation acp.task of the shell with the frames of a made-up agent.
+ * the operation acp.task of the shell with the frames of a made-up agent, and whose PluginHealthService holds the
+ * health items it is given.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
+import { createHealthClient, createPluginHealthRpc } from '@numen/core-client'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { createMobileClients } from '@/shared/api/clients'
@@ -12,10 +14,31 @@ import { createAgentApi } from './agent'
 
 type CallRequest = Parameters<NonNullable<NonNullable<CoreAnswers['connectionCalls']>['call']>>[0]
 
-// The values of ErrorCode and FailureReason of numen.v1, which a window reads through @numen/core-client only.
+// The values of ErrorCode, FailureReason and HealthSeverity of numen.v1, which a window reads through @numen/core-client
+// only.
 const NO_CONNECTION = 21
 const ALL_FAILED = 22
 const RATE_LIMITED = 3
+const SEVERITY_ERROR = 3
+
+const CHAT_LIMIT = {
+  pluginId: 'md.numen.connections.compute',
+  key: 'chat-limit',
+  severity: SEVERITY_ERROR,
+  text: 'Numen Compute chat limit reached until 1 January 2027',
+  detail: '',
+}
+
+const LIMITED = {
+  frame: {
+    case: 'failure' as const,
+    value: {
+      error: ALL_FAILED,
+      detail: '',
+      failures: [{ connectionName: 'Numen agent', reason: 'limit', code: RATE_LIMITED }],
+    },
+  },
+}
 
 const HERON = { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }
 
@@ -53,6 +76,7 @@ const READ = create(acp.ToolCallSchema, {
 function createAgentCore(
   frames: readonly object[],
   onFrame: (index: number) => void = () => undefined,
+  healthItems: readonly (typeof CHAT_LIMIT)[] = [],
 ) {
   const calls: CallRequest[] = []
   const transport = createCoreTransport({
@@ -84,10 +108,27 @@ function createAgentCore(
             : [],
       }),
     },
+    pluginHealth: {
+      watchHealth: async function* (_request, context) {
+        yield { items: healthItems }
+        await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
+      },
+    },
   })
+  const health = createHealthClient(createPluginHealthRpc(transport))
+  // The line the app gives the agent: the text of the chat limit item of Numen Compute in the first answer.
+  const readLimitLine = async (): Promise<string | undefined> => {
+    const stop = new AbortController()
+    for await (const items of health.watchHealth(stop.signal)) {
+      stop.abort()
+      return items.find((item) => item.pluginId === CHAT_LIMIT.pluginId && item.key === CHAT_LIMIT.key)
+        ?.text
+    }
+    return undefined
+  }
   return {
     calls,
-    agent: createAgentApi(createMobileClients(transport).connectionCalls),
+    agent: createAgentApi(createMobileClients(transport).connectionCalls, readLimitLine),
   }
 }
 
@@ -259,20 +300,20 @@ describe('the agent of the core', () => {
     expect(reply).toStrictEqual({ ok: false, error: 'No connection answers the agent' })
   })
 
-  it('says that the limit of Numen Compute is reached', async () => {
-    const limited = {
-      connectionName: 'Numen agent',
-      reason: 'limit',
-      code: RATE_LIMITED,
-    }
-    const core = createAgentCore([
-      {
-        frame: {
-          case: 'failure',
-          value: { error: ALL_FAILED, detail: '', failures: [limited] },
-        },
-      },
-    ])
+  it('says until when the chat limit of Numen Compute is reached', async () => {
+    const core = createAgentCore([LIMITED], undefined, [CHAT_LIMIT])
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
+    expect(reply).toStrictEqual({
+      ok: false,
+      error: 'Numen Compute chat limit reached until 1 January 2027',
+    })
+  })
+
+  it('says that the limit of Numen Compute is reached when Compute reports no chat limit', async () => {
+    const core = createAgentCore([LIMITED])
     const reply = await core.agent.ask(
       { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
