@@ -53,7 +53,8 @@ interface SendSnapshot {
  * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
  * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
  * chat has, so the agent never resumes another conversation under it. A card of a reply that changed notes offers to
- * undo its run, once; the card then says which notes it undid and which it kept.
+ * undo its run: Undo goes away at once, and the card then says which notes it undid and which it kept, or why it
+ * failed while offering Undo again. A card replaced in the meantime is left as it is.
  */
 export function useChats(options: ChatsOptions) {
   const { ask, now, getModel, clock } = options
@@ -139,17 +140,17 @@ export function useChats(options: ChatsOptions) {
   }
 }
 
-/**
- * Undoes the run of the card shown, if it offers that: the card stops offering Undo at once, and then says what the
- * undo did, or why it failed while still offering it. A card replaced in the meantime is left as it is.
- */
-async function undoCard(shown: ShallowRef<Card | null>, options: Pick<ChatsOptions, 'undo' | 'vaultId'>) {
+async function undoCard(
+  shown: ShallowRef<Card | null>,
+  options: Pick<ChatsOptions, 'undo' | 'vaultId'>,
+): Promise<void> {
   const card = shown.value
   if (!card?.agentRun || !options.undo) return
   const { agentRun, ...rest } = card
   shown.value = rest
+  const isReplaced = (): boolean => shown.value?.run !== card.run
   const undone = await options.undo(options.vaultId, agentRun)
-  if (shown.value?.run !== card.run) return
+  if (isReplaced()) return
   shown.value = undone.ok
     ? { ...rest, text: getUndoneText(undone.value, WORDS) }
     : { ...card, text: undone.error }

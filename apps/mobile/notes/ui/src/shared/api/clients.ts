@@ -22,32 +22,18 @@ import {
 import { NumenCore } from './numenCore'
 import { createPluginCaller, type PluginCaller } from './pluginService'
 
-/** The clients of the vaults: the one shown, the list of them, and the remote ones. */
-function createVaultClients(transport: Transport) {
-  return {
-    vault: createVaultRpc(transport),
-    vaults: createVaultsRpc(transport),
-    remoteVaults: createRemoteVaultRpc(transport),
-  }
-}
-
-/** The clients of the agent: the connection calls that ask it, and the history its runs are undone through. */
-function createAgentClients(transport: Transport) {
-  return {
-    connectionCalls: createConnectionCallRpc(transport),
-    history: createHistoryRpc(transport),
-  }
-}
-
 /** The generated RPC clients bound once to the core transport. */
 export function createMobileClients(transport: Transport) {
   return {
     notes: createNoteRpc(transport),
+    connectionCalls: createConnectionCallRpc(transport),
     files: createFileRpc(transport),
     identity: createIdentityRpc(transport),
+    vault: createVaultRpc(transport),
+    vaults: createVaultsRpc(transport),
+    remoteVaults: createRemoteVaultRpc(transport),
     search: createSearchRpc(transport),
-    ...createVaultClients(transport),
-    ...createAgentClients(transport),
+    history: createHistoryRpc(transport),
   }
 }
 
