@@ -626,6 +626,9 @@ describe('the reminder to back up the identity', () => {
 
     expect(home.find(REMINDER).exists()).toBe(false)
     expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({ count: 1 })
+  })
+})
+
 function createAgentOfTheCore(
   changes: readonly acp.ToolCall[],
   undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },
