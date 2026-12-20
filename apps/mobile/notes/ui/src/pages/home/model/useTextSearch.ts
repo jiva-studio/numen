@@ -26,7 +26,11 @@ function appendMatches(
   return matches
 }
 
-/** The matching file excerpts, asked of the core once the typing pauses. */
+/**
+ * The matching file excerpts, asked of the core once the typing pauses, and again after the same pause when `askAgain`
+ * says the vault changed. A query asked again keeps its shown hits until both of its answers are in, and then shows
+ * only those; one that fails keeps them.
+ */
 export function useTextSearch({ search, query, timer, onError }: TextSearchDeps) {
   const empty: TextSearchHits = new Map()
   const wordsTyped = computed(() => query.value.trim())
@@ -49,43 +53,51 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
     asking = null
   }
 
-  const ask = async (words: string): Promise<void> => {
+  const ask = async (words: string, isAgain: boolean): Promise<void> => {
     const controller = new AbortController()
     asking = controller
+    let hits = empty
+    let hasFailed = false
+    const publish = async (mode: TextSearchMode): Promise<void> => {
+      const answer = await search.findText(words, controller.signal, mode)
+      if (controller.signal.aborted) return
+      if (!answer.ok) {
+        hasFailed = true
+        onError(answer.error)
+        return
+      }
+      hits = appendMatches(hits, answer.value, mode)
+      if (!isAgain) found.value = { ...found.value, hits }
+    }
     try {
-      await Promise.all([
-        publish(words, controller.signal, 'words'),
-        publish(words, controller.signal, 'meaning'),
-      ])
+      await Promise.all([publish('words'), publish('meaning')])
     } finally {
       if (!controller.signal.aborted) {
         asking = null
-        found.value = { ...found.value, isPending: false }
+        const isReplaced = isAgain && !hasFailed
+        found.value = { ...found.value, hits: isReplaced ? hits : found.value.hits, isPending: false }
       }
     }
   }
 
-  const publish = async (
-    query: string,
-    signal: AbortSignal,
-    mode: TextSearchMode,
-  ): Promise<void> => {
-    const answer = await search.findText(query, signal, mode)
-    if (signal.aborted) return
-    if (answer.ok)
-      found.value = { ...found.value, hits: appendMatches(found.value.hits, answer.value, mode) }
-    else onError(answer.error)
+  const askAfterPause = (words: string, isAgain: boolean): void => {
+    waiting = timer.start(() => {
+      waiting = null
+      runInBackground(ask(words, isAgain), reportFailure)
+    }, PAUSE)
   }
 
   watch(wordsTyped, (words) => {
     stop()
     found.value = { query: words, hits: empty, isPending: words !== '' }
-    if (!words) return
-    waiting = timer.start(() => {
-      waiting = null
-      runInBackground(ask(words), reportFailure)
-    }, PAUSE)
+    if (words) askAfterPause(words, false)
   })
+  const askAgain = (): void => {
+    const words = wordsTyped.value
+    if (!words) return
+    stop()
+    askAfterPause(words, found.value.query === words && !found.value.isPending)
+  }
   onScopeDispose(stop)
 
   const excerpts = computed(() =>
@@ -95,5 +107,5 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
     () =>
       wordsTyped.value !== '' && (found.value.query !== wordsTyped.value || found.value.isPending),
   )
-  return { excerpts, isPending }
+  return { excerpts, isPending, askAgain }
 }

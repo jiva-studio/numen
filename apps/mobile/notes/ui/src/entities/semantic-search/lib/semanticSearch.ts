@@ -12,3 +12,9 @@ export interface VectorRecipe {
   readonly size: number
   readonly isCurrent: boolean
 }
+
+/** How many chunks of the shown vault can carry a vector, and how many of them do under the recipe in use. */
+export interface IndexProgress {
+  readonly vectorCount: number
+  readonly chunkCount: number
+}

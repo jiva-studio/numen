@@ -94,6 +94,8 @@ const footPage = computed<FootPage>(() => ({
 }))
 
 /* --------------------------------- Hooks ---------------------------------- */
+// The files are listed again on every change of the vault.
+watch(items.files, () => search.askAgain())
 watch(
   () => props.requested,
   (asked) => asked && onOpenItem(asked.path),

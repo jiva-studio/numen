@@ -5,7 +5,7 @@ import { useTextSearch } from './useTextSearch'
 
 /**
  * The search over the bar: whether it is open, its query, which is cleared when it closes, and the excerpts from the files
- * whose text holds the query.
+ * whose text holds the query, asked again by `askAgain` when the vault changes.
  */
 export function useSearch(
   api: Pick<FileApi, 'findText'>,
@@ -17,6 +17,6 @@ export function useSearch(
   watch(isSearching, (open) => {
     if (!open) query.value = ''
   })
-  const { excerpts, isPending } = useTextSearch({ search: api, query, timer, onError })
-  return { query, isSearching, textHits: excerpts, isPending }
+  const { excerpts, isPending, askAgain } = useTextSearch({ search: api, query, timer, onError })
+  return { query, isSearching, textHits: excerpts, isPending, askAgain }
 }

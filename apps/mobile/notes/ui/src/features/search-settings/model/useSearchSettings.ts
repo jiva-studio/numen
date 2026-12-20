@@ -1,13 +1,15 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { SearchSettingsApi, SemanticSearch } from '@/entities/semantic-search'
 import { formatError } from '@/shared/api/errors'
-import { useRecipeList } from './useRecipeList'
+import { getIndexLines, type IndexState } from '../lib/indexState'
+import { WORDS } from '../words'
+import { useIndexState } from './useIndexState'
 
 /**
- * The search settings screen: the plugin of semantic search and the recipes of the index are read when it opens;
+ * The search settings screen: the plugin of semantic search and the state of the index are read when it opens;
  * the switch turns semantic search on or off, and a recipe is deleted and the list read again. A refusal is kept to
- * show.
+ * show, and the status lines say what is unavailable and how far indexing is.
  */
 export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
   const search = shallowRef<SemanticSearch | undefined>()
@@ -20,23 +22,32 @@ export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
     problem.value = formatError(error)
   }
 
-  const { recipes, loadRecipes } = useRecipeList({
-    list: api.listRecipes,
+  const isSearchOn = (): boolean => search.value?.isOn === true
+  const readIndexState = async (): Promise<IndexState> => {
+    const [recipes, progress, isScanning] = await Promise.all([
+      api.listRecipes(),
+      isSearchOn() ? api.readIndexProgress() : undefined,
+      api.isScanning(),
+    ])
+    return { recipes, progress, isScanning }
+  }
+  const { index, loadIndexState } = useIndexState({
+    read: readIndexState,
     timer,
-    isSearchOn: () => search.value?.isOn === true,
+    isSearchOn,
     report,
   })
 
   async function open(): Promise<void> {
     search.value = await api.read()
-    await loadRecipes()
+    await loadIndexState()
   }
 
   async function switchOn(current: SemanticSearch, isOn: boolean): Promise<void> {
     if (!isOn) {
       await api.turnOff(current.pluginId)
       search.value = { ...current, isOn }
-      await loadRecipes()
+      await loadIndexState()
       return
     }
     const answer = await api.turnOn(current.pluginId)
@@ -45,7 +56,7 @@ export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
       return
     }
     search.value = { ...current, isOn }
-    await loadRecipes()
+    await loadIndexState()
   }
 
   async function setOn(isOn: boolean): Promise<void> {
@@ -69,7 +80,7 @@ export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
     try {
       const answer = await api.deleteRecipe(recipe)
       if (!answer.ok) problem.value = answer.error
-      await loadRecipes()
+      await loadIndexState()
     } catch (error) {
       report(error)
     } finally {
@@ -83,5 +94,15 @@ export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
       isLoading.value = false
     })
 
-  return { search, isLoading, isSwitching, recipes, deleting, problem, setOn, remove }
+  const isBusy = computed(() => isLoading.value || isSwitching.value)
+  const recipes = computed(() => index.value.recipes)
+  const statusLines = computed(() => {
+    const isUnavailable = !isLoading.value && !search.value && !problem.value
+    return [
+      ...(isUnavailable ? [WORDS.unavailable] : []),
+      ...getIndexLines(index.value, isSearchOn()),
+    ]
+  })
+
+  return { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove }
 }
