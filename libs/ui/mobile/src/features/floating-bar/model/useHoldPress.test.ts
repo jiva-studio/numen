@@ -191,4 +191,15 @@ describe('the pointer of a press', () => {
     Object.defineProperty(button, 'setPointerCapture', { value: undefined })
     expect(pressOn(button).isWaiting).toBe(true)
   })
+
+  it('lets a failure of capture other than an inactive pointer through', () => {
+    const { press } = createPress()
+    const button = document.createElement('button')
+    button.setPointerCapture = () => {
+      throw new TypeError('capture is broken')
+    }
+    const event = down()
+    Object.defineProperty(event, 'currentTarget', { value: button })
+    expect(() => press.onPointerDown(event)).toThrow('capture is broken')
+  })
 })

@@ -20,7 +20,9 @@ export function getScreenMotion(index: number, position: SwitchPosition): Screen
     if (!hasMoved) return 'shown'
     return index > previous ? 'in-right' : 'in-left'
   }
+  // Stryker disable next-line EqualityOperator: the screen in force has returned above, so index never equals current here
   if (hasMoved && index === previous) return index < current ? 'out-left' : 'out-right'
+  // Stryker disable next-line EqualityOperator: the screen in force has returned above, so index never equals current here
   return index < current ? 'hidden-left' : 'hidden-right'
 }
 

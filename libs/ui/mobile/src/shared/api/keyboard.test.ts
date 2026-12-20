@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { browserKeyboard } from './keyboard'
 
-/** The visual viewport of a page 800 high with a keyboard 300 high over its foot. */
-const createViewport = () =>
-  Object.assign(new EventTarget(), { height: 500, offsetTop: 0 })
+/** The visual viewport of a page 800 high, scrolled 20 down and 480 high above a keyboard 300 high. */
+const createViewport = () => Object.assign(new EventTarget(), { height: 480, offsetTop: 20 })
 
 afterEach(() => {
   vi.unstubAllGlobals()

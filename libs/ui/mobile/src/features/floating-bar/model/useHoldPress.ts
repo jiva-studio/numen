@@ -40,6 +40,7 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
   let isClickSpent = false
 
   const cancelPendingHold = (): void => {
+    // Stryker disable next-line ConditionalExpression: stopping a timer with no handle does nothing, so the early return changes nothing
     if (pending === null) return
     timer.stop(pending)
     pending = null
