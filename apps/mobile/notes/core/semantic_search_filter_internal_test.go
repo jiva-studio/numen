@@ -91,8 +91,8 @@ func TestThePhoneWritesASettingsRequestOfTheLargestSizeAndRefusesALargerOne(t *t
 		if isWritten != (size == largest) {
 			t.Errorf("a request of %d bytes answered %d after %d calls of the core", size, answer.Code, core.calls)
 		}
-		if size > largest && answer.Code != http.StatusRequestEntityTooLarge {
-			t.Errorf("a request of %d bytes answered %d, want %d", size, answer.Code, http.StatusRequestEntityTooLarge)
+		if size > largest && (answer.Code != http.StatusRequestEntityTooLarge || core.calls != 0) {
+			t.Errorf("a request of %d bytes answered %d after %d calls of the core, want %d and none", size, answer.Code, core.calls, http.StatusRequestEntityTooLarge)
 		}
 	}
 }
@@ -118,8 +118,8 @@ func TestThePhoneWritesOnlyTheThreeSettingsOfSemanticSearch(t *testing.T) {
 		if isWritten := answer.Code == http.StatusOK && core.calls == 1; isWritten != test.isWritten {
 			t.Errorf("writing %v answered %d after %d calls of the core, want written %t", test.path, answer.Code, core.calls, test.isWritten)
 		}
-		if !test.isWritten && answer.Code != http.StatusForbidden {
-			t.Errorf("writing %v answered %d, want %d", test.path, answer.Code, http.StatusForbidden)
+		if !test.isWritten && (answer.Code != http.StatusForbidden || core.calls != 0) {
+			t.Errorf("writing %v answered %d after %d calls of the core, want %d and none", test.path, answer.Code, core.calls, http.StatusForbidden)
 		}
 	}
 }
@@ -189,6 +189,10 @@ func TestSettingsTheCoreAnswersInAShapeThePhoneCannotNarrowAreNotPassedOn(t *tes
 			&coreBehindFilter{contentType: "application/json; charset", answer: []byte(`{"settingsJson":"{}"}`)}},
 		{"a page of text", numenv1connect.SettingsServiceGetSettingsProcedure,
 			&coreBehindFilter{contentType: "text/html", answer: []byte(`<p>sync.example.test</p>`)}},
+		{"a page of text that refuses", numenv1connect.SettingsServiceGetSettingsProcedure,
+			&coreBehindFilter{contentType: "text/html", status: http.StatusNotFound, answer: []byte(`<p>sync.example.test</p>`)}},
+		{"a binary refusal", numenv1connect.SettingsServiceGetSettingsProcedure,
+			&coreBehindFilter{contentType: "application/proto", status: http.StatusNotFound, answer: []byte(`sync.example.test`)}},
 		{"a failure that is no JSON", numenv1connect.SettingsServiceGetSettingsProcedure,
 			&coreBehindFilter{contentType: "application/json", status: http.StatusInternalServerError, answer: []byte(`sync.example.test`)}},
 	} {

@@ -219,12 +219,16 @@ func expectNoStart(t *testing.T, running *core.Core, dir, settings string) {
 	for _, named := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
 		t.Setenv(named, os.Getenv(named))
 	}
-	if _, err := running.Start(dir); err == nil {
+	port, err := running.Start(dir)
+	if err == nil {
 		http.DefaultClient.CloseIdleConnections()
 		if err := running.Stop(); err != nil {
 			t.Error(err)
 		}
 		t.Fatalf("the core started on the settings file %s it cannot read", settings)
+	}
+	if port != 0 {
+		t.Errorf("a start that failed answered the port %d", port)
 	}
 }
 

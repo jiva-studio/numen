@@ -498,7 +498,7 @@ func makeConfig(dir string) container.Config {
 func makeResources(out io.Writer) *container.Resources {
 	res := container.NewResources()
 	res.ErrorHandler = func(err error) {
-		// gomutants:disable-next-line BRANCH_IF reason="the branch returns where the function ends, so skipping it ends the function at the same point"
+		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
 			return
 		}

@@ -28,6 +28,7 @@ func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.
 	}
 	applied, err := cfg.OpenApplySettings(plugins.execution, plugins.preferences, res).Execute(ctx)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="openAndServe stops on the error and never reads the configuration returned with it"
 		return cfg, nil, err
 	}
 	return cfg.WithAppliedSettings(plugins.execution, plugins.preferences, res, applied), applied.Notices, nil

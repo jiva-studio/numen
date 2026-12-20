@@ -115,8 +115,8 @@ func TestThePhoneAddsAVaultWithARequestOfTheLargestSizeAndRefusesALargerOne(t *t
 		if isAdded != (size == largest) {
 			t.Errorf("a request of %d bytes answered %d after %d calls of the core", size, answer.Code, core.calls)
 		}
-		if size > largest && answer.Code != http.StatusRequestEntityTooLarge {
-			t.Errorf("a request of %d bytes answered %d, want %d", size, answer.Code, http.StatusRequestEntityTooLarge)
+		if size > largest && (answer.Code != http.StatusRequestEntityTooLarge || strings.Count(answer.Body.String(), "\n") != 1) {
+			t.Errorf("a request of %d bytes answered %d %q, want %d and one refusal", size, answer.Code, answer.Body, http.StatusRequestEntityTooLarge)
 		}
 	}
 }
@@ -145,8 +145,8 @@ func TestAVaultRequestThePhoneCannotReadMakesNoFolder(t *testing.T) {
 
 		answer := serveVaultCall(t, vaultsDir, core, test.read(t, vaultsDir))
 
-		if answer.Code != http.StatusBadRequest || core.calls != 0 || isFolder(filepath.Join(vaultsDir, "Garden")) {
-			t.Errorf("%s answered %d after %d calls of the core, want %d, none and no folder", test.name, answer.Code, core.calls, http.StatusBadRequest)
+		if answer.Code != http.StatusBadRequest || strings.Count(answer.Body.String(), "\n") != 1 || core.calls != 0 || isFolder(filepath.Join(vaultsDir, "Garden")) {
+			t.Errorf("%s answered %d %q after %d calls of the core, want %d with one refusal, none and no folder", test.name, answer.Code, answer.Body, core.calls, http.StatusBadRequest)
 		}
 	}
 }
@@ -181,5 +181,15 @@ func TestOnlyTheTokenOfThePhoneIsABearerToken(t *testing.T) {
 		if got := hasBearerToken(request, filterToken); got != test.isAccepted {
 			t.Errorf("the authorization %q is accepted: %t, want %t", test.authorization, got, test.isAccepted)
 		}
+	}
+}
+
+func TestTheVaultsFolderItselfIsNoVault(t *testing.T) {
+	core := &coreBehindFilter{t: t}
+
+	answer := serveVaultCall(t, "/", core, newFilterRequest(t, numenv1connect.VaultsServiceAddVaultProcedure, "application/json", strings.NewReader(`{"path":"/","name":"Garden"}`), true))
+
+	if answer.Code != http.StatusForbidden || core.calls != 0 {
+		t.Errorf("adding the vaults folder / as a vault answered %d after %d calls of the core, want %d and none", answer.Code, core.calls, http.StatusForbidden)
 	}
 }
