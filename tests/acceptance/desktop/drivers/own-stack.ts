@@ -16,7 +16,7 @@ const COMPOSE_FILE = fileURLToPath(new URL('../../../server/compose.yaml', impor
 const GIB = 1024 ** 3
 const START_LIMIT_MS = 90_000
 const STAND_CALL_LIMIT_MS = 180_000
-/** The line the server logs when a retention sweep ends. */
+/** The line the account server logs when a retention sweep ends. */
 const FIRST_SWEEP = 'retention sweep'
 
 interface RetentionState {
@@ -114,7 +114,7 @@ export class OwnStack {
   }
 
   /**
-   * Recreates the stand after a scenario has changed its services or data, and waits for the first retention sweep of the new server: it runs
+   * Recreates the stand after a scenario has changed its services or data, and waits for the first retention sweep of the new account server: it runs
    * 5 s after the start, and in the next scenario it would delete the vaults of an account that bought a subscription ended long ago.
    */
   async resetServer(): Promise<void> {
@@ -131,14 +131,14 @@ export class OwnStack {
 
   private async waitForFirstSweep(since: Date): Promise<void> {
     const deadline = Date.now() + START_LIMIT_MS
-    while (!(await this.readServerLog(since)).includes(FIRST_SWEEP)) {
-      if (Date.now() > deadline) throw new Error('the new sync server ran no retention sweep')
+    while (!(await this.readAccountLog(since)).includes(FIRST_SWEEP)) {
+      if (Date.now() > deadline) throw new Error('the new account server ran no retention sweep')
       await wait(250)
     }
   }
 
-  private async readServerLog(since: Date): Promise<string> {
-    return this.compose(['logs', '--no-color', '--since', since.toISOString(), 'sync'])
+  private async readAccountLog(since: Date): Promise<string> {
+    return this.compose(['logs', '--no-color', '--since', since.toISOString(), 'account'])
   }
 
   /** Reads the root key of the running stand, including after it was recreated. */
@@ -155,6 +155,16 @@ export class OwnStack {
   async restartServer(): Promise<void> {
     await this.stopServer()
     await this.startServer()
+  }
+
+  async stopAccountServer(): Promise<void> {
+    await this.compose(['stop', '--timeout', '2', 'account'])
+  }
+
+  /** Restarts the account server and waits until it is healthy: its retention sweep runs 5 s after the start. */
+  async restartAccountServer(): Promise<void> {
+    await this.compose(['restart', '--timeout', '2', 'account'])
+    await this.compose(['up', '--detach', '--wait', '--no-deps', '--pull', 'never', 'account'])
   }
 
   async readVaultSequence(vaultId: string): Promise<bigint> {
@@ -203,7 +213,7 @@ export class OwnStack {
   }
 
   async readRetentionLog(since: Date): Promise<string> {
-    const log = await this.readServerLog(since)
+    const log = await this.readAccountLog(since)
     return log.split('\n').filter((line) => line.includes('retention')).join('\n')
   }
 

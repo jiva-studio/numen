@@ -32,3 +32,13 @@ func TestASessionPrintsWithoutItsToken(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAccessPrintsWithoutItsToken(t *testing.T) {
+	one := session.Access{Token: "secret-token", Addresses: session.Addresses{Server: "https://compute.example.org", SignInServer: "https://account.example.org"}}
+
+	for _, printed := range []string{fmt.Sprint(one), fmt.Sprintf("%#v", one), fmt.Sprintf("%+v", one)} {
+		if printed != "[session]" {
+			t.Errorf("printed %q", printed)
+		}
+	}
+}

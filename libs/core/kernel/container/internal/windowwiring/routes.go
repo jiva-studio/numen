@@ -99,7 +99,7 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, l
 // MountVectorRecipes serves the recipes the index keeps vectors of.
 func MountVectorRecipes(w *Routes, db *vaultwiring.Index) {
 	index := db.Chunks().VectorIndex()
-	handler := windowvectorrecipe.NewHandler(vectorrecipe.NewListVectorRecipes(index), vectorrecipe.NewDeleteVectorRecipe(index, index))
+	handler := windowvectorrecipe.NewHandler(vectorrecipe.NewListVectorRecipes(index), vectorrecipe.NewDeleteVectorRecipe(index))
 	w.Installation.Mount(editor.NewRoute(windowvectorrecipe.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 

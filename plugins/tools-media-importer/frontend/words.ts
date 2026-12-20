@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** Words used across the media importer frontend. */
 export const WORDS = {
   video: 'Video',

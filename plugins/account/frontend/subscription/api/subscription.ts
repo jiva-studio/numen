@@ -13,7 +13,8 @@ import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink' | 'resume'
 
 /**
- * The phase is empty when the device has no identity: the server is not asked then. A time is RFC 3339, and empty when the server sent none.
+ * The phase is empty when the device has no identity, or when the person did not choose on it to use the account server
+ * (isChosen is false): the server is not asked then. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isCanceled is true while the subscription does not renew; it stays active until periodEndAt. The backend leaves it out otherwise.
  */
@@ -21,6 +22,7 @@ export interface SubscriptionResponse {
   readonly role?: SubscriptionRole | undefined
   readonly actions?: readonly SubscriptionAction[] | undefined
   readonly hasIdentity: boolean
+  readonly isChosen: boolean
   readonly phase: SubscriptionPhase | ''
   readonly periodEndAt: string
   readonly writesEndAt: string
@@ -99,6 +101,7 @@ interface SubscriptionFailure extends Error {
 
 const NO_IDENTITY: SubscriptionResponse = {
   hasIdentity: false,
+  isChosen: false,
   phase: '',
   periodEndAt: '',
   writesEndAt: '',

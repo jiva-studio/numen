@@ -59,6 +59,19 @@ func TestChatStreamsTheReplyOfTheModelTheRowNames(t *testing.T) {
 	}
 }
 
+func TestAChatGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
+	w, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
+
+	_, err := chatWith(t, w, map[string]string{}, newChatRequest("Where does the heron nest?"))
+
+	if sent := elsewhere.ListChatRequests(); len(sent) != 0 {
+		t.Errorf("the session opened for %s went to %s with %d chats, want none", w.standURL, elsewhereURL, len(sent))
+	}
+	if sent := w.stand.ListChatRequests(); err != nil || len(sent) != 1 {
+		t.Errorf("err = %v after %d chats with the server the session was opened for, want one answered", err, len(sent))
+	}
+}
+
 func TestChatAsksTheDefaultModelForARowThatNamesNone(t *testing.T) {
 	w := newWorld(t, "session-1")
 

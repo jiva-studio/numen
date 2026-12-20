@@ -12,4 +12,5 @@ export interface HomeViewsProps {
   readonly downloading: string
   readonly newTitle: string
   readonly chats: readonly Chat[]
+  readonly isSimpleTransition?: boolean | undefined
 }

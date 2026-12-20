@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ENV_STAND_URL, getComposeEnvironment, OwnStack } from './own-stack.js'
 
 const SWEEP_LINE = '{"level":"INFO","msg":"retention sweep","removed":0}\n'
-const LOGS_COMMAND = /^logs --no-color --since \S+ sync$/
+const LOGS_COMMAND = /^logs --no-color --since \S+ account$/
 const SLOW_DOWNLOAD = 'exec -T bucket-gate /toxiproxy-cli toxic add --type bandwidth --downstream --toxicName slow --attribute rate=10240 bucket'
 const FAST_DOWNLOAD = 'exec -T bucket-gate /toxiproxy-cli toxic remove --toxicName slow bucket'
 
@@ -309,7 +309,19 @@ describe('stand recovery', () => {
     expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never', expect.stringMatching(LOGS_COMMAND)])
   })
 
-  it('waits after recreating the stand until the new server has run its first retention sweep', async () => {
+  it('restarts the account server and waits until it is healthy', async () => {
+    const commands: string[] = []
+    const stack = new OwnStack('test', async (args) => {
+      commands.push(args.join(' '))
+      return ''
+    })
+
+    await stack.restartAccountServer()
+
+    expect(commands).toEqual(['restart --timeout 2 account', 'up --detach --wait --no-deps --pull never account'])
+  })
+
+  it('waits after recreating the stand until the new account server has run its first retention sweep', async () => {
     vi.useFakeTimers()
     let reads = 0
     const stack = new OwnStack('test', async (args) => {

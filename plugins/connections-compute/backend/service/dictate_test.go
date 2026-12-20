@@ -56,6 +56,21 @@ func TestTheServerGetsTheSoundOfTheSessionAndTheCallSendsInterimThenFinalText(t 
 	}
 }
 
+func TestADictationGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
+	w, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
+	w.stand.SetTranscripts(fakecompute.Transcript{Text: "tomatoes", IsFinal: true})
+	w.say("kitchen", "\x10\x00")
+
+	_, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen"})
+
+	if streams := elsewhere.ListListenStreams(); len(streams) != 0 {
+		t.Errorf("the session opened for %s went to %s with %d recognitions, want none", w.standURL, elsewhereURL, len(streams))
+	}
+	if streams := w.stand.ListListenStreams(); err != nil || len(streams) != 1 {
+		t.Errorf("err = %v after %d recognitions at the server the session was opened for, want one", err, len(streams))
+	}
+}
+
 func TestTheLanguageOfTheRequestGoesToTheServer(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.say("kitchen", "\x10\x00")

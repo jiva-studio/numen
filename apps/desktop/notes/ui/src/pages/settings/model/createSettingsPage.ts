@@ -256,13 +256,14 @@ function createInstallationLicenses(licenses: LicenseStore) {
 function createInstallationIdentity(
   identity: Pick<
     IdentityStore,
-    'identity' | 'devices' | 'load' | 'create' | 'recovery' | 'delete' | 'backup'
+    'identity' | 'devices' | 'load' | 'watch' | 'create' | 'recovery' | 'delete' | 'backup'
   >,
 ): IdentityCalls {
   return {
     identity: identity.identity,
     writeMessage: identity.devices.writeMessage,
     load: () => identity.load(),
+    watch: (signal: AbortSignal) => identity.watch(signal),
     create: (words: readonly string[]) => identity.create(words),
     delete: () => identity.delete(),
     recovery: {

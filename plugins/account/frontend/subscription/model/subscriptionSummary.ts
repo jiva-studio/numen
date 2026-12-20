@@ -9,7 +9,7 @@ import {
   type Validity,
 } from '../lib/subscriptionView'
 import { WORDS as words } from '../../words'
-import type { SubscriptionAccount } from './subscriptionAccount'
+import { isChosen, type SubscriptionAccount } from './subscriptionAccount'
 
 /**
  * What the card tells of the identity: the badge and the text, the plan, the space used and how long it is paid for.
@@ -31,7 +31,10 @@ export function useSubscriptionSummary(
       server: server.value,
       failure: failure.value,
     })
-    const isBlocked = isPurchaseBlocked && status.value === 'ready' && phase.value === 'none'
+    const isBlocked =
+      isPurchaseBlocked &&
+      status.value === 'ready' &&
+      (phase.value === 'none' || !isChosen(account))
     if (isBlocked) return { ...shown, text: words.noSubscriptionHereText }
     const isCanceled =
       status.value === 'ready' &&

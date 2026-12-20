@@ -48,6 +48,7 @@ type State int
 
 const (
 	// StateStarted is a transcription the start began.
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_DECREMENT,INTEGER_INCREMENT reason="the states are compared only with each other by name; the zero state comes only with an error, which is read first"
 	StateStarted State = iota + 1
 	// StateRunning is a transcription that was running already.
 	StateRunning
@@ -103,7 +104,7 @@ type Host struct {
 // failures of the background work go.
 type Deps struct {
 	Host     Host
-	Sessions ports.Sessions
+	Sessions ports.AccessSessions
 	Server   ports.SpeechServer
 	Report   func(what string, err error)
 }
@@ -175,6 +176,7 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 		return Outcome{}, errNoVault
 	}
 	if !recording.IsRecording(path) {
+		// gomutants:disable-next-line ERRORF_WRAP reason="errNoRecording is unexported and no code unwraps it, so the error reads the same either way"
 		return Outcome{}, fmt.Errorf("%s: %w", path, errNoRecording)
 	}
 	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
@@ -223,6 +225,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
 		t.runs.release(taskID)
 		t.runs.wg.Done()
+		// gomutants:disable-next-line RETURN_TRUE reason="every caller returns the error before it reads whether the run was started"
 		return false, err
 	}
 	go func() {
@@ -261,12 +264,19 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 		path: path, key: domain.HashContent(raw),
 		folder: t.deps.Host.GetFolder(vault), texts: t.deps.Host.GetTexts(vault),
 	}
-	isKept, err := j.hasTranscript(ctx)
-	if err != nil {
+	isKept, err := j.putKeptVersion(ctx)
+	if err != nil || isKept {
 		return err
 	}
-	if isKept {
-		return j.putVersionOnce(ctx)
+	// a run of another recording with the same bytes may be sending them; its transcript is kept once it ends
+	release, err := t.runs.claimContent(ctx, "compute-content:"+string(vault)+":"+j.key)
+	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the only error is the cancel of the run by Close, and a canceled run ends its task as one without error does"
+		return err
+	}
+	defer release()
+	if isKept, err = j.putKeptVersion(ctx); err != nil || isKept {
+		return err
 	}
 	contentType, isListed := recording.GetContentType(path)
 	if !isListed {
@@ -287,26 +297,27 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 }
 
 func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Recording) ([]transcript.Cue, error) {
-	token, err := t.deps.Sessions.GetToken(ctx)
+	access, err := t.deps.Sessions.GetAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cues, err := t.deps.Server.TranscribeRecording(ctx, token, rec)
+	cues, err := t.deps.Server.TranscribeRecording(ctx, access.Addresses.Server, access.Token, rec)
 	if !errors.Is(err, session.ErrUnauthenticated) {
 		return cues, err
 	}
-	if err := t.deps.Sessions.Refresh(ctx, token); err != nil {
+	if err := t.deps.Sessions.Refresh(ctx, access.Token); err != nil {
 		return nil, err
 	}
-	if token, err = t.deps.Sessions.GetToken(ctx); err != nil {
+	if access, err = t.deps.Sessions.GetAccess(ctx); err != nil {
 		return nil, err
 	}
-	return t.deps.Server.TranscribeRecording(ctx, token, rec)
+	return t.deps.Server.TranscribeRecording(ctx, access.Addresses.Server, access.Token, rec)
 }
 
 func (t *Transcriber) findDoneVersion(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersionID, bool, error) {
 	listing, err := t.deps.Host.GetTexts(vault).ListVersions(ctx, path)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="both callers return the error before they read whether the transcript is done"
 		return "", false, err
 	}
 	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
@@ -321,6 +332,7 @@ func (t *Transcriber) findDoneVersion(ctx context.Context, vault domain.VaultID,
 		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
 			return listing.Live, true, nil
 		}
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="the live version heads a chain the host checked for cycles, so the walk never meets an id twice"
 		delete(byID, id)
 		id = version.Source
 	}

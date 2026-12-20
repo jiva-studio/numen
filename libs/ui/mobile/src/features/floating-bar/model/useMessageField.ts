@@ -31,7 +31,9 @@ export interface MessageField {
  * open for the final text. A pinned field is never closed.
  */
 export function useMessageField(ports: MessageFieldPorts): MessageField {
+  // Stryker disable next-line StringLiteral: a hold always sets the text before it ends, so the first value is never read
   let textBefore = ''
+  // Stryker disable next-line BooleanLiteral: a hold always sets whether the field was open before it ends, so the first value is never read
   let wasOpen = false
 
   const closeIfEmpty = (): void => {
@@ -42,6 +44,7 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
     onTap: () => {
       const tap = getAgentTap({
         isOpen: ports.isOpen.value || ports.isPinned(),
+        // Stryker disable next-line BooleanLiteral: getAgentTap reads no recording, so the value passed changes nothing
         isRecording: false,
         hasText: hasWords(ports.text.value),
       })

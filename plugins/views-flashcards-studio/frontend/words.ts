@@ -1,5 +1,5 @@
 /** What a deck tab and a card model tab say: what they are called, and what is wrong. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { formatCount } from '@numen/ui'
 import { getFileName } from '@numen/plugin-sdk'
 

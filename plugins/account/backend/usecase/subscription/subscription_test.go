@@ -94,7 +94,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
 }
 
 func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(server{checkout: "https://pay.example/checkout/abc"}).Execute(t.Context(), "plus", "buy-plus")
+	got, err := subscription.NewCreateCheckout(server{checkout: "https://pay.example/checkout/abc"}, nil).Execute(t.Context(), "plus", "buy-plus")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
@@ -103,7 +103,7 @@ func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
 
 func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
 	for _, want := range []error{accountprotocol.ErrAlreadySubscribed, accountprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(server{err: want}).Execute(t.Context(), "plus", "buy-plus")
+		_, err := subscription.NewCreateCheckout(server{err: want}, nil).Execute(t.Context(), "plus", "buy-plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
@@ -314,3 +314,14 @@ func TestUnlinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
 }
 
 // askedServer is the server of a subscription that records whether each read asked for an answer from the server.
+
+func TestLinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
+	state := accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, PlanID: "plus"}
+	for _, want := range []error{accountprotocol.ErrKeyNotFound, accountprotocol.ErrKeyUsed, session.ErrUnreachable} {
+		got, err := subscription.NewLinkSubscription(subscription.Deps{Subscriptions: serveradapter.NewSubscriptionAccess(server{state: state, err: want})}).Execute(t.Context(), "key")
+
+		if !errors.Is(err, want) || got.PlanID != "" {
+			t.Errorf("Execute = %+v, %v; want %v and no subscription", got, err, want)
+		}
+	}
+}

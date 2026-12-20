@@ -42,10 +42,10 @@ type listenAnswer struct {
 	} `json:"results"`
 }
 
-// TranscribeRecording sends the recording as it is as the body of /v1/listen with the session of token and returns
-// the stretches of speech the server heard, in order. Its errors are those of EmbedTexts.
-func (s *Server) TranscribeRecording(ctx context.Context, token string, recording transcript.Recording) ([]transcript.Cue, error) {
-	destination, err := s.getEndpoint(listenPath)
+// TranscribeRecording sends the recording as it is as the body of /v1/listen of the server at address with the session
+// of token and returns the stretches of speech the server heard, in order. Its errors are those of EmbedTexts.
+func (s *Server) TranscribeRecording(ctx context.Context, address, token string, recording transcript.Recording) ([]transcript.Cue, error) {
+	destination, err := getEndpointAt(address, listenPath)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +67,7 @@ func (s *Server) TranscribeRecording(ctx context.Context, token string, recordin
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return nil, readStatus(response)
 	}
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, errors.Join(session.ErrUnreachable, err)

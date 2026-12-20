@@ -51,9 +51,6 @@ func (s *Server) getAddress() (string, error) {
 }
 
 func (s *Server) getRPC() *http.Client {
-	if s.cfg.HTTP == nil {
-		return nil
-	}
 	rpc := *s.cfg.HTTP
 	rpc.Transport = accountclient.BusyTransport{Next: s.cfg.HTTP.Transport}
 	return &rpc

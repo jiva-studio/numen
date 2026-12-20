@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Keeps one GitHub issue per target listing the mutants its suite does not
+ * Keeps one open GitHub issue per target listing the mutants its suite does not
  * notice, from the reports of the night's run.
  *
  *   node issue.mjs <target> [--dry-run]
@@ -8,7 +8,8 @@
  * The issue is found by the marker in its body. Its body is rewritten on every
  * run; a comment is added only when a mutant survives that did not survive
  * before. Once efficacy reaches `MIN_EFFICACY` (or no survivor is left) the
- * issue is closed, and dropping below the threshold reopens it. `--dry-run`
+ * issue is closed. A closed issue is never reopened: dropping below the
+ * threshold again opens a new issue that names the closed one. `--dry-run`
  * prints the body and touches no issue.
  *
  * Needs `gh` and `GH_TOKEN`; reads `GITHUB_REPOSITORY`, `GITHUB_SHA`,
@@ -48,6 +49,12 @@ export const readCount = (body) => {
   return found ? Number(found[1]) : null
 }
 
+/** The number of the closed issue an issue body follows, or null. */
+export const readFollows = (body) => {
+  const found = (body ?? '').match(/^Follows #(\d+)\.$/m)
+  return found ? Number(found[1]) : null
+}
+
 /**
  * Survivors by line, in file order: the first of each line, and how many more
  * survive on it. One mutant per line is what a reader acts on.
@@ -84,7 +91,15 @@ const listWithinLimit = (header, rows, total, describeRest) => {
   return body + (total > rows.length ? describeRest(total - rows.length) : '')
 }
 
-export const renderBody = ({ name, summary, survivors, link, runUrl, previous = null }) => {
+export const renderBody = ({
+  name,
+  summary,
+  survivors,
+  link,
+  runUrl,
+  previous = null,
+  follows = null,
+}) => {
   const { counts, total, efficacy } = summary
   const rows = Object.entries(counts)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -100,6 +115,7 @@ export const renderBody = ({ name, summary, survivors, link, runUrl, previous = 
       .map((one) => shorten(one.key))
       .join(',')} -->`,
     '',
+    ...(follows === null ? [] : [`Follows #${follows}.`, '']),
     `Mutants of \`${name}\` that its tests do not notice: each line is a change to the code that every test still passes.`,
     'Kill one with a new or stronger test that fails on it, in a `test` pull request that changes test files only.',
     "An equivalent mutant gets the tool's inline directive with the reason; dead code is removed in a separate `refactor` pull request. Production code does not change in a `test` pull request.",
@@ -122,16 +138,19 @@ export const renderBody = ({ name, summary, survivors, link, runUrl, previous = 
 }
 
 /**
- * What to do with the target's issue: `create`, `update`, `reopen`, `close` or
- * nothing, and the survivors that are new since the body was last written.
+ * What to do with the target's latest issue: `create`, `update`, `close` or
+ * nothing, and the survivors that are new since the body was last written. A
+ * new issue after a closed one `follows` the closed one's number.
  */
 export const planIssue = (existing, survivors, efficacy = null) => {
   const before = existing ? readKeys(existing.body) : new Set()
   const fresh = survivors.filter((one) => !before.has(shorten(one.key)))
+  const isOpen = existing?.state === 'OPEN'
   if (survivors.length === 0 || (efficacy !== null && efficacy >= MIN_EFFICACY))
-    return { action: existing && existing.state === 'OPEN' ? 'close' : 'none', fresh }
+    return { action: isOpen ? 'close' : 'none', fresh }
+  if (isOpen) return { action: 'update', fresh }
   if (!existing) return { action: 'create', fresh }
-  return { action: existing.state === 'OPEN' ? 'update' : 'reopen', fresh }
+  return { action: 'create', fresh, follows: existing.number }
 }
 
 export const renderComment = (fresh, link) =>
@@ -206,10 +225,21 @@ const main = () => {
   )
   const existing = issues
     .filter((one) => isTargetIssue(target.name, one.body))
-    .sort((a, b) => b.number - a.number)[0]
-  const { action, fresh } = planIssue(existing, survivors, summary.efficacy)
-  const previous = existing ? readCount(existing.body) : null
-  const body = renderBody({ name: target.name, summary, survivors, link, runUrl, previous })
+    .sort((a, b) => (b.state === 'OPEN') - (a.state === 'OPEN') || b.number - a.number)[0]
+  const plan = planIssue(existing, survivors, summary.efficacy)
+  const { action, fresh } = plan
+  const isRewrite = existing && action !== 'create'
+  const previous = isRewrite ? readCount(existing.body) : null
+  const follows = isRewrite ? readFollows(existing.body) : (plan.follows ?? null)
+  const body = renderBody({
+    name: target.name,
+    summary,
+    survivors,
+    link,
+    runUrl,
+    previous,
+    follows,
+  })
   console.log(`${target.name}: ${survivors.length} survivors, ${fresh.length} new, issue ${action}`)
 
   if (action === 'create') {
@@ -239,7 +269,6 @@ const main = () => {
     gh(['issue', 'close', number, '--comment', reason])
     return
   }
-  if (action === 'reopen') gh(['issue', 'reopen', number])
   gh(['issue', 'edit', number, '--body-file', '-'], body)
   if (fresh.length > 0)
     gh(['issue', 'comment', number, '--body-file', '-'], renderComment(fresh, link))

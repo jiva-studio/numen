@@ -39,6 +39,7 @@ const PLANS = [
 
 const createResponse = (patch: Partial<SubscriptionResponse>): SubscriptionResponse => ({
   hasIdentity: true,
+  isChosen: true,
   phase: 'none',
   periodEndAt: '',
   writesEndAt: '',

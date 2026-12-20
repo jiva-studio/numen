@@ -26,11 +26,13 @@ type Server interface {
 	GetAddress() string
 }
 
-// Deps are what the sign-in needs.
+// Deps are what the sign-in needs. Choices hold whether the person chose to use the server for the identity: it signs
+// in only after the choice.
 type Deps struct {
 	Identity ports.Identity
 	Server   Server
 	Clock    ports.Clock
+	Choices  ports.Choices
 }
 
 // SignIn keeps the session of this device. One sign-in runs at a time; a caller that waits for it uses the session it
@@ -42,8 +44,7 @@ type SignIn struct {
 
 	current session.Session
 	address string
-	device  []byte
-	account string
+	owner   session.Identity
 
 	mu        sync.Mutex
 	count     uint64
@@ -60,13 +61,14 @@ type watch struct {
 func New(deps Deps) *SignIn {
 	return &SignIn{
 		deps: deps, turn: make(chan struct{}, 1), current: session.Session{Token: "", ExpiresAt: time.Time{}},
-		address: "", device: nil, account: "",
+		address: "", owner: session.Identity{AccountFingerprint: "", DeviceSignKey: nil, Chain: nil, IsBackedUp: false},
 		mu: sync.Mutex{}, count: 0, watches: nil, isDeleted: false,
 	}
 }
 
 // GetToken returns the token of the session, signing in first when there is none, it ends within a minute, it was
-// opened at another server address than the setting holds now or by another identity than the device holds now.
+// opened at another server address than the setting holds now or by another identity than the device holds now. Before
+// the person chose to use the server for the identity it signs in to nothing and returns session.ErrNotChosen.
 func (s *SignIn) GetToken(ctx context.Context) (string, error) {
 	if err := s.lock(ctx); err != nil {
 		return "", err
@@ -136,7 +138,7 @@ func (s *SignIn) WatchSignIn(count uint64) <-chan struct{} {
 
 func (s *SignIn) isUsable(public session.Identity) bool {
 	return s.current.IsLive(s.deps.Clock.Now(), renewBeforeExpiry) && s.address == s.deps.Server.GetAddress() &&
-		bytes.Equal(s.device, public.DeviceSignKey) && s.account == public.AccountFingerprint
+		bytes.Equal(s.owner.DeviceSignKey, public.DeviceSignKey) && s.owner.AccountFingerprint == public.AccountFingerprint
 }
 
 func (s *SignIn) lock(ctx context.Context) error {
@@ -152,6 +154,13 @@ func (s *SignIn) unlock() { <-s.turn }
 
 func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, error) {
 	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
+	isChosen, err := s.deps.Choices.IsChosen(ctx, public.AccountFingerprint)
+	if err != nil {
+		return "", err
+	}
+	if !isChosen {
+		return "", session.ErrNotChosen
+	}
 	address := s.deps.Server.GetAddress()
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
@@ -170,7 +179,7 @@ func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, e
 	}
 	issuedBy := challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 	s.current = session.Session{Token: opened.Token, ExpiresAt: started.Add(opened.ExpiresAt.Sub(issuedBy))}
-	s.address, s.device, s.account = address, public.DeviceSignKey, public.AccountFingerprint
+	s.address, s.owner = address, public
 	s.countSignIn()
 	return s.current.Token, nil
 }

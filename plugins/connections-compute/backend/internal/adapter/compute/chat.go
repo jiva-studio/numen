@@ -56,15 +56,15 @@ type streamBody struct {
 	MaxTokens   int                  `json:"max_tokens,omitempty"`
 }
 
-// Chat asks the chat completions endpoint of the server for the next turn of the model, made with the session of
-// token, and sends its frames as they arrive: text deltas, then the complete tool calls. It returns why the turn
+// Chat asks the chat completions endpoint of the server at address for the next turn of the model, made with the
+// session of token, and sends its frames as they arrive: text deltas, then the complete tool calls. It returns why the turn
 // ended. The server may stay silent for silenceLimit, also before the first byte of its answer. A refused session
 // is session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does not answer
 // session.ErrUnreachable.
 func (s *Server) Chat(
-	ctx context.Context, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error,
+	ctx context.Context, address, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error,
 ) (*llm.ChatFinish, error) {
-	destination, err := s.getEndpoint(chatPath)
+	destination, err := getEndpointAt(address, chatPath)
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +100,7 @@ func (s *Server) openStream(
 	ctx, requestCtx context.Context, cancel context.CancelFunc, destination, token string, body []byte,
 ) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, destination, bytes.NewReader(body))
+	// gomutants:disable-next-line BRANCH_IF reason="the destination was parsed by getEndpointAt, the method is a constant and the context comes from context.WithCancel, so the request is always made"
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +112,7 @@ func (s *Server) openStream(
 	stopCanceling := context.AfterFunc(opening, cancel)
 	response, err := s.http.Do(request)
 	if err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="after a failed request the cancel it holds back only ends the request that already failed"
 		stopCanceling()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

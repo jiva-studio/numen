@@ -47,44 +47,48 @@ func New(deps Deps) *SignIn {
 	}
 }
 
-// GetToken returns the token of the session, signing in first when there is none, it ends within a minute, it was
-// opened for other server addresses than the settings hold now or for another identity than the one of this device: a
-// session never goes to a server it was not opened for and never counts on another account. Where the device holds no
-// identity, the host creates one first.
-func (s *SignIn) GetToken(ctx context.Context) (string, error) {
+// GetAccess returns the token of the session with the server addresses it was opened for, read in the same turn, so a
+// caller sends the token to those addresses even when the settings change after. It signs in first when there is no
+// session, it ends within a minute, it was opened for other server addresses than the settings hold now or for another
+// identity than the one of this device: a session never goes to a server it was not opened for and never counts on
+// another account. Where the device holds no identity, the host creates one first.
+func (s *SignIn) GetAccess(ctx context.Context) (session.Access, error) {
 	if err := s.lock(ctx); err != nil {
-		return "", err
+		return session.Access{}, err
 	}
 	defer s.unlock()
 	public, err := s.readIdentity(ctx, s.deps.Identity.GetOrCreateIdentity)
 	if err != nil {
-		return "", err
+		return session.Access{}, err
 	}
-	if s.isUsable(public.AccountFingerprint) {
-		return s.current.Token, nil
+	if !s.isUsable(public.AccountFingerprint) {
+		if err := s.signIn(ctx, public); err != nil {
+			return session.Access{}, err
+		}
 	}
-	return s.signIn(ctx, public)
+	return session.Access{Token: s.current.Token, Addresses: s.servers}, nil
 }
 
-// GetLiveToken returns the token of the session while it lasts a minute more and was opened for the server addresses
-// the settings hold now and for the identity of this device, and an empty token otherwise. It never signs in and creates
-// no identity.
-func (s *SignIn) GetLiveToken(ctx context.Context) (string, error) {
+// GetLiveAccess returns the token of the session with the server addresses it was opened for while it lasts a minute
+// more and was opened for the server addresses the settings hold now and for the identity of this device, and an empty
+// token with the server addresses the settings hold now otherwise. It never signs in and creates no identity.
+func (s *SignIn) GetLiveAccess(ctx context.Context) (session.Access, error) {
 	if err := s.lock(ctx); err != nil {
-		return "", err
+		return session.Access{}, err
 	}
 	defer s.unlock()
+	none := session.Access{Token: "", Addresses: s.deps.Servers.GetAddresses()}
 	public, err := s.readIdentity(ctx, s.deps.Identity.GetPublicIdentity)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return "", nil
+		return none, nil
 	}
 	if err != nil {
-		return "", err
+		return session.Access{}, err
 	}
 	if s.isUsable(public.AccountFingerprint) {
-		return s.current.Token, nil
+		return session.Access{Token: s.current.Token, Addresses: s.servers}, nil
 	}
-	return "", nil
+	return none, nil
 }
 
 // Refresh signs in again after a server refused the failed token. It returns at once when the session changed
@@ -101,8 +105,7 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	if s.current.Token != failed && s.isUsable(public.AccountFingerprint) {
 		return nil
 	}
-	_, err = s.signIn(ctx, public)
-	return err
+	return s.signIn(ctx, public)
 }
 
 func (s *SignIn) readIdentity(ctx context.Context, read func(context.Context) (session.Identity, error)) (session.Identity, error) {
@@ -129,27 +132,27 @@ func (s *SignIn) lock(ctx context.Context) error {
 
 func (s *SignIn) unlock() { <-s.turn }
 
-func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, error) {
+func (s *SignIn) signIn(ctx context.Context, public session.Identity) error {
 	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
 	addresses := s.deps.Servers.GetAddresses()
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
-		return "", err
+		return err
 	}
 	signature, err := s.deps.Identity.SignAsDevice(ctx, challenge.Message)
 	if err != nil {
-		return "", err
+		return err
 	}
 	opened, err := s.deps.Server.SignIn(ctx, session.Proof{
 		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
 	})
 	if err != nil {
-		return "", err
+		return err
 	}
 	issuedBy := challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 	s.current = session.Session{Token: opened.Token, ExpiresAt: started.Add(opened.ExpiresAt.Sub(issuedBy))}
 	s.servers = addresses
 	s.account = public.AccountFingerprint
-	return s.current.Token, nil
+	return nil
 }

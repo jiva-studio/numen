@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** What a plex tab is called, on its own and after the note it relies on. */
 export const WORDS = {
   /** Follows the counts of the relations that do not fit in the graph. */

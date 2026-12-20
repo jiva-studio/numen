@@ -220,3 +220,87 @@ describe('useRecoveryWords handing the words off the phone', () => {
     })
   })
 })
+
+describe('useRecoveryWords before anything is shown', () => {
+  it('shows nothing and hides the words on Done before any check', async () => {
+    const { words } = await createWords()
+
+    expect(words.step.value).toBe('hidden')
+    expect(words.purpose.value).toBe('show')
+    words.actions.finish()
+    expect(words.step.value).toBe('hidden')
+  })
+})
+
+describe('useRecoveryWords when the core keeps no words', () => {
+  it('says why the words could not be shown and shows none', async () => {
+    const core = createIdentityCore()
+    const words = useRecoveryWords({ identity: createIdentityApi(core.rpc), words: createRecoveryWordsApi() }, drawPositions())
+
+    await words.actions.open('show')
+
+    expect(core.calls.getRecoveryWords).toBe(1)
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
+    expect(words.notice.value.isProblem).toBe(true)
+    expect(words.notice.value.text.startsWith('The recovery words could not be shown: ')).toBe(true)
+  })
+
+  it('says why the words could not be checked and keeps the check open', async () => {
+    const core = createIdentityCore()
+    const words = useRecoveryWords({ identity: createIdentityApi(core.rpc), words: createRecoveryWordsApi() }, drawPositions())
+    words.actions.startCheck(RECOVERY_WORDS)
+    enterWords(words, ['thank', 'worth', 'orbit'])
+
+    expect(await words.actions.confirm()).toBe(false)
+
+    expect(core.calls.confirmRecoveryWords).toBe(1)
+    expect(words.step.value).toBe('check')
+    expect(words.isBusy.value).toBe(false)
+    expect(words.notice.value.isProblem).toBe(true)
+    expect(words.notice.value.text.startsWith('The recovery words could not be checked: ')).toBe(true)
+  })
+})
+
+describe('useRecoveryWords going back from the check', () => {
+  it('returns to the check on Done after the person went back to the words of a new identity', async () => {
+    const { words } = await createWords()
+    words.actions.startCheck(RECOVERY_WORDS)
+    words.actions.back()
+
+    words.actions.finish()
+
+    expect(words.purpose.value).toBe('check')
+    expect(words.step.value).toBe('check')
+  })
+
+  it('forgets the words typed and the marks of the check when the words are hidden', async () => {
+    const { words } = await createWords()
+    words.actions.startCheck(RECOVERY_WORDS)
+    enterWords(words, ['thank', 'wave', 'orbit'])
+    await words.actions.confirm()
+
+    words.actions.hide()
+
+    expect(words.check.positions.value).toStrictEqual([])
+    expect(words.check.entered.value).toStrictEqual({})
+    expect(words.check.wrong.value).toStrictEqual([])
+  })
+})
+
+describe('useRecoveryWords confirming twice', () => {
+  it('is busy while the backup is made and makes it once for two taps', async () => {
+    const { core, words } = await createWords()
+    words.actions.startCheck(RECOVERY_WORDS)
+    enterWords(words, ['thank', 'worth', 'orbit'])
+
+    const first = words.actions.confirm()
+    expect(words.isBusy.value).toBe(true)
+    const second = words.actions.confirm()
+
+    expect(await second).toBe(false)
+    expect(await first).toBe(true)
+    expect(core.calls.confirmRecoveryWords).toBe(1)
+    expect(words.isBusy.value).toBe(false)
+  })
+})

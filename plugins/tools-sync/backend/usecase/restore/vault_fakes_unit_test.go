@@ -105,8 +105,7 @@ func (c *fakeChain) GetAccountChain(context.Context) ([]byte, error) {
 	return c.raw, nil
 }
 
-func (*fakeChain) SendAccountChain(context.Context) error                      { return nil }
-func (*fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) { return chain, nil }
+func (*fakeChain) SendAccountChain(context.Context) error { return nil }
 
 type fakeEpochs struct {
 	id    []byte

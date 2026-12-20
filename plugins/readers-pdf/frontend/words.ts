@@ -1,7 +1,7 @@
 /**
  * Strings of the PDF document reader: page turning, zoom, and loading state.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   back: 'Previous page',
   next: 'Next page',

@@ -2,6 +2,7 @@
 import { Button } from '@numen/ui'
 import { DictationLanguageSetting } from '@/features/dictation'
 import { SearchSettings } from '@/features/search-settings'
+import { TabTransitionSetting } from '@/features/tab-transition'
 import { SyncPage } from '@/pages/sync'
 import type { AppSettingsProps } from './AppSettings.types'
 import { WORDS } from './words'
@@ -17,6 +18,13 @@ const emit = defineEmits<{ 'open-dictation': [] }>()
   <SyncPage v-show="!isDictationOpen" :identity="identity" :sync="sync" :words="words">
     <template #preferences>
       <SearchSettings v-if="!isDictationOpen" :api="search" :timer="timer" />
+      <TabTransitionSetting
+        :is-simple="tabTransition.isSimple.value"
+        :is-known="tabTransition.isKnown.value"
+        :is-busy="tabTransition.isBusy.value"
+        :error="tabTransition.error.value"
+        @select="tabTransition.save"
+      />
       <Button
         class="app-settings__action"
         variant="outline"

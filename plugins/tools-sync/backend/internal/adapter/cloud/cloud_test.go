@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"testing"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/slowwatchtest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -209,49 +207,6 @@ func TestCloud_ReadsNoChangesOfANewVaultAndRejectsAnInvalidRevision(t *testing.T
 
 	if len(page.GetChanges()) != 0 || page.GetHasMore() {
 		t.Errorf("changes of a new vault = %v, want none", page)
-	}
-}
-
-func TestCloud_ListsThePlansOfTheServer(t *testing.T) {
-	want := []accountprotocol.Plan{
-		{ID: "prod_basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD"},
-		{ID: "prod_plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD"},
-		{ID: "prod_pro", Name: "Pro", QuotaBytes: 250 << 30, PriceCents: 3000, Currency: "USD"},
-	}
-	c, _ := newWorld(t)
-
-	got, err := c.Cloud.ListPlans(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, plan := range want {
-		if !slices.ContainsFunc(got, func(one accountprotocol.Plan) bool { return isSamePlan(one, plan) }) {
-			t.Errorf("plans = %+v, want the plan %+v among them", got, plan)
-		}
-	}
-}
-
-func isSamePlan(a, b accountprotocol.Plan) bool {
-	a.Period, b.Period = 0, 0
-	a.IsChargedNow, b.IsChargedNow = nil, nil
-	return a == b
-}
-
-func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanChange(t *testing.T) {
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	c := synctest.NewUnsubscribedComputer(t, server, clock, "Test", synctest.NewWords(t))
-	before := server.CountCalls(accountv1connect.SignInServiceSignInProcedure)
-	server.EndSessions()
-
-	_, err := cloud.NewSubscriptionAccess(c.Cloud).ChangePlan(t.Context(), "prod_pro", "change-to-pro")
-
-	if !errors.Is(err, subscription.ErrNoActiveSubscription) || !errors.Is(err, accountprotocol.ErrNoActiveSubscription) {
-		t.Errorf("error = %v, want the domain refusal and its wire cause", err)
-	}
-	if got := server.CountCalls(accountv1connect.SignInServiceSignInProcedure) - before; got != 1 {
-		t.Errorf("sign-ins after the session ended = %d, want 1", got)
 	}
 }
 

@@ -83,7 +83,13 @@ const setup = (
   onError = vi.fn(),
 ) => {
   const sendSync = vi.fn((_sync: unknown) => Promise.resolve())
-  const sync = createTabSync({ windowTabs: createWindowTabs(tabs), tabLinks, sendSync, onError })
+  const sync = createTabSync({
+    windowTabs: createWindowTabs(tabs),
+    tabLinks,
+    sendSync,
+    onError,
+    getReaderExtensions: () => [],
+  })
   return { sync, sendSync, onError }
 }
 
@@ -440,6 +446,7 @@ describe('linked tabs in two windows', () => {
         return Promise.resolve()
       },
       onError: () => undefined,
+      getReaderExtensions: () => [],
     })
     return window.sync
   }

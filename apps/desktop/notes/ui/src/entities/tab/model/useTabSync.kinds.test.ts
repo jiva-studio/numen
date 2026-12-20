@@ -80,7 +80,13 @@ const createWindow = () => {
     tabs: [],
   }
   const sendSync = vi.fn((_sync: unknown) => Promise.resolve())
-  const tabSync = createTabSync({ windowTabs, tabLinks, sendSync, onError: vi.fn() })
+  const tabSync = createTabSync({
+    windowTabs,
+    tabLinks,
+    sendSync,
+    onError: vi.fn(),
+    getReaderExtensions: () => [],
+  })
   const link = (...tabs: string[]) => {
     groups.value = new Map([
       ['group-1', { id: 'group-1', colorIndex: 0, tabs, path: '', title: '' }],
@@ -185,5 +191,59 @@ describe('a linked tab that moves by itself', () => {
       path: 'Notes/Lighthouse.md',
       title: 'Lighthouse',
     })
+  })
+})
+
+describe('a reader in another window linked to the files tab', () => {
+  /** A window with a files tab, and an audio reader of another window whose plugin is not running here. */
+  const createWindowOfFiles = () => {
+    const windowTabs = createTestTabs()
+    windowTabs.kinds.registerKinds([files])
+    const tabLinks = {
+      groups: new Map<string, TabLinkGroup>(),
+      getGroupOf: (tab: string) =>
+        [...tabLinks.groups.values()].find((one) => one.tabs.includes(tab)) ?? null,
+      tabs: [
+        {
+          id: 'far-reader',
+          kind: 'reader:reader-audio',
+          title: 'Dawn Chorus.mp3',
+          windowId: 'other',
+        },
+      ],
+    }
+    const sendSync = vi.fn((_sync: unknown) => Promise.resolve())
+    const getReaderExtensions = (kind: string): readonly string[] =>
+      kind === 'reader:reader-audio' ? ['mp3', '.ogg'] : []
+    const tabSync = createTabSync({
+      windowTabs,
+      tabLinks,
+      sendSync,
+      onError: vi.fn(),
+      getReaderExtensions,
+    })
+    return { windowTabs, tabLinks, tabSync, sendSync }
+  }
+
+  it('follows a file its reader opens though its plugin has not started in this window', async () => {
+    const window = createWindowOfFiles()
+    const tree = await window.windowTabs.tabs.openTabOfKind('files')
+    window.tabLinks.groups.set('group-1', {
+      id: 'group-1',
+      colorIndex: 0,
+      tabs: [tree, 'far-reader'],
+      path: '',
+      title: '',
+    })
+
+    expect(window.tabSync.syncPathFromTab(tree, 'Birds/Dawn Chorus.OGG', 'Dawn Chorus')).toBe(true)
+    expect(window.sendSync).toHaveBeenCalledExactlyOnceWith({
+      sourceTabId: tree,
+      path: 'Birds/Dawn Chorus.OGG',
+      title: 'Dawn Chorus',
+    })
+
+    expect(window.tabSync.syncPathFromTab(tree, 'Notes/Harbor.md', 'Harbor')).toBe(false)
+    expect(window.sendSync).toHaveBeenCalledOnce()
   })
 })

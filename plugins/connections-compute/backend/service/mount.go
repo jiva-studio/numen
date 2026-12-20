@@ -83,11 +83,15 @@ func (a *App) Mount(s *server.Server) error {
 		auto.UpdateSettings(lifetime, values)
 	})
 	commands, err := newCommands(transcriber)
+	// gomutants:disable-next-line BRANCH_IF reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and the branch never runs"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and this return never runs"
 		return err
 	}
 	agentTools, err := newTools(transcriber, settings)
+	// gomutants:disable-next-line BRANCH_IF reason="the tool spec is constant and valid, so newTools never fails and the branch never runs"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the tool spec is constant and valid, so newTools never fails and this return never runs"
 		return err
 	}
 	connection.Mount(s, built.provider.roles())
@@ -138,7 +142,7 @@ type machine struct {
 // transcription service of the Compute server.
 type services struct {
 	provider *provider
-	sessions ports.Sessions
+	sessions ports.AccessSessions
 	speech   ports.SpeechServer
 }
 
@@ -149,15 +153,15 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 		Clock:    machine.clock,
 		Servers:  settings,
 	})
-	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(settings.GetServer, httpClient), Clock: machine.clock})
-	streams := compute.New(settings.GetServer, streamClient)
+	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
+	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams})
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
 		sessions: sessions,
-		speech:   limitedSpeech{server: compute.New(settings.GetServer, fileClient), limits: limits},
+		speech:   limitedSpeech{server: compute.New(fileClient), limits: limits},
 	}
 }
 
@@ -168,8 +172,8 @@ type limitedSpeech struct {
 }
 
 // TranscribeRecording sends the recording and reports or clears the transcription limit by the answer.
-func (s limitedSpeech) TranscribeRecording(ctx context.Context, token string, recording transcript.Recording) ([]transcript.Cue, error) {
-	cues, err := s.server.TranscribeRecording(ctx, token, recording)
+func (s limitedSpeech) TranscribeRecording(ctx context.Context, address, token string, recording transcript.Recording) ([]transcript.Cue, error) {
+	cues, err := s.server.TranscribeRecording(ctx, address, token, recording)
 	s.limits.Update(ctx, limitnotice.Transcription, err)
 	return cues, err
 }
@@ -198,7 +202,7 @@ func openHost(endpoint hostcall.Endpoint) hostClients {
 	}
 }
 
-func buildTranscription(sessions ports.Sessions, speech ports.SpeechServer, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
+func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
 			Files:     clients.files,

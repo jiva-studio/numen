@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 const SUPPORT_EMAIL = 'support@numen.md'
 
 function getWaitText(seconds: number): string {
@@ -75,8 +75,7 @@ export const WORDS = {
   linkingKey: 'Linking…',
   noSubscriptionHereText: 'This identity has no subscription.',
   keyIsEmpty: 'Enter the license key.',
-  noSuchKey:
-    'No subscription has this key. Check the key. A purchase can take a minute to arrive: try again shortly.',
+  noSuchKey: `No subscription has this key. Check the key. If it is right, write to ${SUPPORT_EMAIL}.`,
   keyUsed: 'This key is already used by another identity.',
   alreadySubscribed: 'This identity already has a subscription.',
   paymentReversed: 'The payment for this key was refunded. The key cannot be linked.',

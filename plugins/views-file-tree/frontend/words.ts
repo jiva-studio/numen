@@ -1,5 +1,5 @@
 /** The strings of a files tab: its name and the actions it offers on a row. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   files: 'Files',
   /** The tree, announced to screen readers. */

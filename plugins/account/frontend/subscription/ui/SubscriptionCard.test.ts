@@ -27,6 +27,7 @@ const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.
 
 const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
   hasIdentity: true,
+  isChosen: true,
   phase: 'none',
   periodEndAt: '',
   writesEndAt: '',
@@ -263,6 +264,17 @@ describe('SubscriptionCard', () => {
     expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
     expect(wrapper.find('input').exists()).toBe(false)
   })
+  it('offers to choose a plan without asking for the plans before the account server is chosen', async () => {
+    const { wrapper, client } = await render(createResponse({ isChosen: false, phase: '' }))
+
+    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect(client.listPlans).not.toHaveBeenCalled()
+
+    await openBuyDialog(wrapper)
+
+    expect(client.listPlans).toHaveBeenCalledOnce()
+  })
+
   it('has no badge and says until when the active subscription is paid', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 

@@ -1,0 +1,101 @@
+name: Prune releases
+
+# The download host keeps the versions somebody may still fetch: the nightlies
+# of the last 14 days and the 5 newest stable releases. A version a shelf
+# names is never deleted, however old.
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'print the versions the prune would delete, and delete none'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-prune
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  prune:
+    name: Prune
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate CDN environment secrets
+        env:
+          ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
+          KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          API_KEY: ${{ secrets.BUNNY_API_KEY }}
+        run: |
+          missing=
+          for name in ENDPOINT ZONE SERVED_FROM KEY API_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::nothing is set up to prune:$missing"
+            exit 1
+          fi
+
+      # What the two shelves name is read from storage itself, so an edge that
+      # still serves an older feed cannot unpin the current version.
+      - name: Delete old versions
+        env:
+          ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
+          KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf 'AccessKey: %s\n' "$KEY" > "$RUNNER_TEMP/storage.header"
+          printf 'AccessKey: %s\n' "$API_KEY" > "$RUNNER_TEMP/api.header"
+
+          pinned='[]'
+          for shelf in latest nightly; do
+            code=$(curl -sS -o "$RUNNER_TEMP/$shelf.json" -w '%{http_code}' \
+              "https://$ENDPOINT/$ZONE/releases/$shelf/latest.json" -H @"$RUNNER_TEMP/storage.header")
+            case "$code" in
+              200) pinned=$(jq -ec --argjson pinned "$pinned" '$pinned + ["v" + .version]' "$RUNNER_TEMP/$shelf.json") ;;
+              404) ;;
+              *) echo "::error::releases/$shelf/latest.json was answered with $code"; exit 1 ;;
+            esac
+          done
+          echo "pinned: $pinned"
+
+          curl -fsS "https://$ENDPOINT/$ZONE/releases/" -H @"$RUNNER_TEMP/storage.header" > "$RUNNER_TEMP/listing.json"
+          jq -r --argjson now "$(date -u +%s)" --argjson days 14 --argjson keep 5 --argjson pinned "$pinned" \
+            -f .github/scripts/select-old-releases.jq "$RUNNER_TEMP/listing.json" > "$RUNNER_TEMP/old.txt"
+
+          while read -r name; do
+            if [ "$DRY_RUN" = true ]; then
+              echo "would delete releases/$name/"
+              continue
+            fi
+            # A path that ends in a slash deletes the folder and all it holds.
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+              "https://$ENDPOINT/$ZONE/releases/$name/" -H @"$RUNNER_TEMP/storage.header")
+            echo "$code  delete releases/$name/"
+            case "$code" in 20*) ;; *) echo "::error::releases/$name/ was not deleted: $code"; exit 1 ;; esac
+
+            address=$(jq -rn --arg url "$SERVED_FROM/releases/$name/*" '$url | @uri')
+            code=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -X POST "https://api.bunny.net/purge?url=$address" \
+              -H @"$RUNNER_TEMP/api.header" -H 'Content-Length: 0')
+            echo "$code  purge releases/$name/"
+            case "$code" in 20*) ;; *) echo "::error::releases/$name/ was not purged: $code"; exit 1 ;; esac
+          done < "$RUNNER_TEMP/old.txt"

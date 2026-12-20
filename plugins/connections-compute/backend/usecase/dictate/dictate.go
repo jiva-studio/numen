@@ -15,13 +15,14 @@ import (
 
 // Deps are what the dictation needs.
 type Deps struct {
-	Sessions ports.Sessions
+	Sessions ports.AccessSessions
 	Audio    ports.AudioSource
 	Listener ports.Listener
 }
 
-// Dictate streams the sound of a session to the Compute server and its text back. A recognition the server refused
-// the token of is opened once more after a new sign-in.
+// Dictate streams the sound of a session to the Compute server and its text back. Each recognition goes to the server
+// address its session was opened for. A recognition the server refused the token of is opened once more after a new
+// sign-in.
 type Dictate struct {
 	deps Deps
 }
@@ -53,6 +54,7 @@ func (u *Dictate) Dictate(parent context.Context, request dictation.Request, sen
 		return err
 	}
 	defer closeQuietly(listening)
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the dictation reads the one outcome of the sending in every path and the buffer size changes only how long the sender waits"
 	sent := make(chan error, 1)
 	var isRead atomic.Bool
 	go func() {
@@ -83,21 +85,21 @@ func getOutcome(parent context.Context, received, soundErr error) error {
 }
 
 func (u *Dictate) openListen(ctx context.Context, stream dictation.Stream) (ports.ListenStream, error) {
-	token, err := u.deps.Sessions.GetToken(ctx)
+	access, err := u.deps.Sessions.GetAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
-	listening, err := u.deps.Listener.OpenListen(ctx, token, stream)
+	listening, err := u.deps.Listener.OpenListen(ctx, access.Addresses.Server, access.Token, stream)
 	if !errors.Is(err, session.ErrUnauthenticated) {
 		return listening, err
 	}
-	if err := u.deps.Sessions.Refresh(ctx, token); err != nil {
+	if err := u.deps.Sessions.Refresh(ctx, access.Token); err != nil {
 		return nil, err
 	}
-	if token, err = u.deps.Sessions.GetToken(ctx); err != nil {
+	if access, err = u.deps.Sessions.GetAccess(ctx); err != nil {
 		return nil, err
 	}
-	return u.deps.Listener.OpenListen(ctx, token, stream)
+	return u.deps.Listener.OpenListen(ctx, access.Addresses.Server, access.Token, stream)
 }
 
 func sendSound(ctx context.Context, listening ports.ListenStream, first dictation.Chunk, sound ports.AudioStream, isRead *atomic.Bool) error {
@@ -135,6 +137,7 @@ func receiveText(ctx context.Context, listening ports.ListenStream, send func(di
 }
 
 func closeQuietly(closer io.Closer) {
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="both branches end the function with nothing returned"
 	if err := closer.Close(); err != nil {
 		return
 	}

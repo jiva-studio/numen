@@ -19,7 +19,9 @@ type sessions struct {
 	refreshs []string
 }
 
-func (s *sessions) GetToken(context.Context) (string, error) { return s.tokens[s.at], nil }
+func (s *sessions) GetAccess(context.Context) (session.Access, error) {
+	return session.Access{Token: s.tokens[s.at], Addresses: session.Addresses{Server: "https://compute.example.org", SignInServer: "https://account.example.org"}}, nil
+}
 
 func (s *sessions) Refresh(_ context.Context, failed string) error {
 	s.refreshs = append(s.refreshs, failed)
@@ -35,7 +37,7 @@ type server struct {
 	tokens   []string
 }
 
-func (s *server) EmbedTexts(_ context.Context, token string, batch embedding.Batch) (embedding.Vectors, error) {
+func (s *server) EmbedTexts(_ context.Context, _, token string, batch embedding.Batch) (embedding.Vectors, error) {
 	s.batches = append(s.batches, batch)
 	s.tokens = append(s.tokens, token)
 	if token != s.accepted {

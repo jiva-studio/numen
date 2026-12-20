@@ -21,6 +21,7 @@ import { load } from 'js-yaml'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const RELEASES = 'https://github.com/jiva-studio/numen/releases'
+const DOWNLOADS = 'https://dl.numen.md'
 const BUNNY = /BUNNY_|SERVED_FROM|api\.bunny\.net/u
 
 const RELEASE_RUNS = {
@@ -50,6 +51,10 @@ function getStamp(channel) {
   return version + '-' + build + '-' + commit
 }
 
+function getLabel(channel) {
+  return channel === 'stable' ? RELEASE_RUNS[channel].version : getStamp(channel)
+}
+
 function createContext(channel) {
   const { version, build, commit, shelf } = RELEASE_RUNS[channel]
   return {
@@ -57,6 +62,7 @@ function createContext(channel) {
     'needs.naming.outputs.build': build,
     'needs.naming.outputs.commit': commit,
     'needs.naming.outputs.stamp': getStamp(channel),
+    'needs.naming.outputs.label': getLabel(channel),
     'needs.naming.outputs.channel': channel,
     'needs.naming.outputs.shelf': shelf,
     'github.server_url': 'https://github.com',
@@ -85,6 +91,7 @@ function runStep(step, { runnerTemp, context }) {
       PATH: process.env.PATH,
       HOME: runnerTemp,
       RUNNER_TEMP: runnerTemp,
+      ...readWorkflow('release').env,
       ...resolveEnv(step.env, context),
     },
   })
@@ -175,31 +182,37 @@ function readNixRelease(runnerTemp) {
   return JSON.parse(read.stdout)
 }
 
+function getLabelled(channel, name) {
+  return name.replace('numen-', 'numen-' + getLabel(channel) + '-')
+}
+
+function getSha256Line(content, name) {
+  return createHash('sha256').update(content).digest('hex') + '  ' + name
+}
+
 for (const channel of Object.keys(RELEASE_RUNS)) {
   const name =
     'the ' +
     channel +
-    ' feed sends each download link to the stamped file on the GitHub release of its version'
+    ' feed sends each download link to the labelled file in the folder of its version on dl.numen.md'
   test(name, (context) => {
     const runnerTemp = createRunnerTemp(context)
     const builds = stageRelease(channel, runnerTemp)
     const { version } = RELEASE_RUNS[channel]
-    const stamp = getStamp(channel)
-    const upload = join(runnerTemp, 'upload')
-    const text = readFileSync(join(upload, 'latest.json'), 'utf8')
+    const text = readFileSync(join(runnerTemp, 'upload', 'shelf', 'latest.json'), 'utf8')
     const feed = JSON.parse(text)
 
-    assert.doesNotMatch(text, /dl\.numen\.md|downloads\.example\.test|releases\/latest\//u)
+    assert.doesNotMatch(text, /github\.com\/jiva-studio\/numen\/releases\/download/u)
     const fields = ['version', 'build', 'commit', 'stamp', 'channel', 'notes', 'released', 'files']
     assert.deepEqual(Object.keys(feed), fields)
     assert.equal(feed.version, version)
-    assert.equal(feed.stamp, stamp)
+    assert.equal(feed.stamp, getStamp(channel))
     assert.equal(feed.notes, RELEASES + '/tag/v' + version)
     assert.deepEqual(
       feed.files.map((file) => [file.name, file.url]),
       Object.keys(builds).map((name) => [
         name,
-        RELEASES + '/download/v' + version + '/' + name.replace('numen-', 'numen-' + stamp + '-'),
+        DOWNLOADS + '/releases/v' + version + '/' + getLabelled(channel, name),
       ]),
     )
     for (const file of feed.files) {
@@ -209,51 +222,72 @@ for (const channel of Object.keys(RELEASE_RUNS)) {
   })
 }
 
-test('the staged release holds each build under its plain and its stamped name and no folders', (context) => {
-  const runnerTemp = createRunnerTemp(context)
-  const builds = stageRelease('nightly', runnerTemp)
-  const stamp = getStamp('nightly')
-  const upload = join(runnerTemp, 'upload')
-  const staged = readdirSync(upload).sort()
-
-  assert.deepEqual(staged, [
-    'PKGBUILD',
-    'checksums.txt',
-    'latest.json',
-    'numen-' + stamp + '-linux-amd64.AppImage',
-    'numen-' + stamp + '-linux-amd64.snap',
-    'numen-' + stamp + '-linux-amd64.tar.gz',
-    'numen-' + stamp + '-linux-arm64.AppImage',
-    'numen-' + stamp + '-linux-arm64.snap',
-    'numen-' + stamp + '-macos.dmg',
-    'numen-linux-amd64.AppImage',
-    'numen-linux-amd64.AppImage.zsync',
-    'numen-linux-amd64.snap',
-    'numen-linux-amd64.tar.gz',
-    'numen-linux-arm64.AppImage',
-    'numen-linux-arm64.AppImage.zsync',
-    'numen-linux-arm64.snap',
-    'numen-macos.dmg',
-    'numen-nix.tar.gz',
-  ])
-  for (const name of staged)
-    assert.ok(statSync(join(upload, name)).isFile(), name + ' is not a file')
-  for (const [name, content] of Object.entries(builds)) {
-    const stamped = name.replace('numen-', 'numen-' + stamp + '-')
-    assert.equal(readFileSync(join(upload, name), 'utf8'), content)
-    assert.equal(readSha256(join(upload, stamped)), readSha256(join(upload, name)))
-  }
+test('a stable file carries the version alone and a nightly file the whole stamp', () => {
+  assert.equal(getLabelled('stable', 'numen-macos.dmg'), 'numen-2026.12.0-macos.dmg')
+  assert.equal(
+    getLabelled('nightly', 'numen-macos.dmg'),
+    'numen-2026.12.1-nightly.2430-2430-b7d03a5-macos.dmg',
+  )
 })
 
-test('the zsync file of each AppImage stands beside it under its plain name and is not in the feed', (context) => {
+for (const channel of Object.keys(RELEASE_RUNS)) {
+  test(
+    'a ' + channel + ' build stands in the folder of its version and on the shelf',
+    (context) => {
+      const runnerTemp = createRunnerTemp(context)
+      const builds = stageRelease(channel, runnerTemp)
+      const version = join(runnerTemp, 'upload', 'version')
+      const shelf = join(runnerTemp, 'upload', 'shelf')
+      const plain = Object.keys(builds)
+
+      assert.deepEqual(
+        readdirSync(version).sort(),
+        [
+          'PKGBUILD',
+          'checksums.txt',
+          'numen-nix.tar.gz',
+          ...plain.map((name) => getLabelled(channel, name)),
+        ].sort(),
+      )
+      assert.deepEqual(
+        readdirSync(shelf).sort(),
+        [
+          'PKGBUILD',
+          'checksums.txt',
+          'latest.json',
+          'numen-linux-amd64.AppImage.zsync',
+          'numen-linux-arm64.AppImage.zsync',
+          'numen-nix.tar.gz',
+          ...plain,
+        ].sort(),
+      )
+      for (const [name, content] of Object.entries(builds)) {
+        assert.equal(readFileSync(join(shelf, name), 'utf8'), content)
+        assert.equal(readFileSync(join(version, getLabelled(channel, name)), 'utf8'), content)
+      }
+      const readSums = (folder) =>
+        readFileSync(join(folder, 'checksums.txt'), 'utf8').trim().split('\n').sort()
+      assert.deepEqual(
+        readSums(shelf),
+        plain.map((name) => getSha256Line(builds[name], name)).sort(),
+      )
+      assert.deepEqual(
+        readSums(version),
+        plain.map((name) => getSha256Line(builds[name], getLabelled(channel, name))).sort(),
+      )
+    },
+  )
+}
+
+test('the zsync file of each AppImage stands on the shelf beside it and is not in the feed', (context) => {
   const runnerTemp = createRunnerTemp(context)
   stageRelease('stable', runnerTemp)
   const { version } = RELEASE_RUNS.stable
-  const upload = join(runnerTemp, 'upload')
-  const feed = JSON.parse(readFileSync(join(upload, 'latest.json'), 'utf8'))
+  const shelf = join(runnerTemp, 'upload', 'shelf')
+  const feed = JSON.parse(readFileSync(join(shelf, 'latest.json'), 'utf8'))
 
   for (const arch of ['amd64', 'arm64']) {
-    const content = readFileSync(join(upload, 'numen-linux-' + arch + '.AppImage.zsync'), 'utf8')
+    const content = readFileSync(join(shelf, 'numen-linux-' + arch + '.AppImage.zsync'), 'utf8')
     assert.equal(content, 'an invented ' + arch + ' zsync of ' + version)
   }
   assert.deepEqual(
@@ -262,53 +296,53 @@ test('the zsync file of each AppImage stands beside it under its plain name and 
   )
 })
 
-for (const [channel, release] of [
+for (const [channel, shelf] of [
   ['stable', 'latest'],
-  ['nightly', 'latest-pre'],
+  ['nightly', 'nightly'],
 ]) {
-  test(
-    'a ' + channel + ' AppImage looks for its updates on the ' + release + ' GitHub release',
-    (context) => {
-      const runnerTemp = createRunnerTemp(context)
-      const step = getStep(readWorkflow('release'), 'appimage', 'Name the update channel')
-      const output = join(runnerTemp, 'output')
-      for (const arch of ['amd64', 'arm64']) {
-        writeFileSync(output, '')
-        const env = resolveEnv(step.env, { ...createContext(channel), 'matrix.arch': arch })
-        const run = spawnSync(
-          'bash',
-          ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run],
-          {
-            cwd: ROOT,
-            encoding: 'utf8',
-            env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env },
-          },
-        )
-        assert.equal(run.status, 0, run.stdout + run.stderr)
-        assert.equal(
-          readFileSync(output, 'utf8'),
-          'information=gh-releases-zsync|jiva-studio|numen|' +
-            release +
-            '|numen-linux-' +
-            arch +
-            '.AppImage.zsync\n',
-        )
-      }
-    },
-  )
+  test('a ' + channel + ' AppImage looks for its updates on the ' + shelf + ' shelf', (context) => {
+    const runnerTemp = createRunnerTemp(context)
+    const step = getStep(readWorkflow('release'), 'appimage', 'Name the update channel')
+    const output = join(runnerTemp, 'output')
+    for (const arch of ['amd64', 'arm64']) {
+      writeFileSync(output, '')
+      const env = resolveEnv(step.env, { ...createContext(channel), 'matrix.arch': arch })
+      const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', step.run], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_OUTPUT: output,
+          ...readWorkflow('release').env,
+          ...env,
+        },
+      })
+      assert.equal(run.status, 0, run.stdout + run.stderr)
+      assert.equal(
+        readFileSync(output, 'utf8'),
+        'information=zsync|' +
+          DOWNLOADS +
+          '/releases/' +
+          shelf +
+          '/numen-linux-' +
+          arch +
+          '.AppImage.zsync\n',
+      )
+    }
+  })
 }
 
 for (const channel of Object.keys(RELEASE_RUNS)) {
   const name =
     'the Arch and Nix recipes of a ' +
     channel +
-    ' release name the archive on the GitHub release of the version'
+    ' release name the archive in the folder of the version on dl.numen.md'
   test(name, (context) => {
     const runnerTemp = createRunnerTemp(context)
     buildRecipes(channel, runnerTemp)
     const { version } = RELEASE_RUNS[channel]
     const archive =
-      RELEASES + '/download/v' + version + '/numen-' + getStamp(channel) + '-linux-amd64.tar.gz'
+      DOWNLOADS + '/releases/v' + version + '/' + getLabelled(channel, 'numen-linux-amd64.tar.gz')
 
     const recipe = readFileSync(join(runnerTemp, 'arch', 'PKGBUILD'), 'utf8')
     assert.equal(/^source=\(".*?::(.+)"\)$/mu.exec(recipe)?.[1], archive)
@@ -318,24 +352,199 @@ for (const channel of Object.keys(RELEASE_RUNS)) {
   })
 }
 
-// Guards the rule that the build files live on GitHub only and the download host keeps the feeds.
-test('only the feed job talks to Bunny', () => {
+test('the release body links each file of the version on dl.numen.md', (context) => {
+  const runnerTemp = createRunnerTemp(context)
+  stageRelease('stable', runnerTemp)
+  const { version } = RELEASE_RUNS.stable
+  runStep(getStep(readWorkflow('release'), 'announce', 'Write the release body'), {
+    runnerTemp,
+    context: createContext('stable'),
+  })
+  const body = readFileSync(join(runnerTemp, 'body.md'), 'utf8')
+  const links = [...body.matchAll(/^- \[(.+?)\]\((.+?)\)$/gmu)].map(([, name, url]) => [name, url])
+
+  assert.ok(body.startsWith('## What is new\n\nInvented notes.\n'))
+  const listed = readdirSync(join(runnerTemp, 'upload', 'version'))
+    .filter((name) => name !== 'checksums.txt')
+    .sort()
+  assert.deepEqual(
+    links,
+    listed.map((name) => [name, DOWNLOADS + '/releases/v' + version + '/' + name]),
+  )
+})
+
+// Guards the rule that the GitHub release holds the notes and the checksums, and the builds live on
+// the download host.
+test('the GitHub release carries only the checksums of the version and their signatures', () => {
+  const step = getStep(readWorkflow('release'), 'announce', 'Create GitHub Release')
+  assert.deepEqual(step.run.match(/"\$at\/[^"]+"/gu), [
+    '"$at/checksums.txt"',
+    '"$at/checksums.txt.sigstore.json"',
+    '"$at/checksums.txt.intoto.jsonl"',
+  ])
+})
+
+function writeFakeCurl(runnerTemp) {
+  const tools = join(runnerTemp, 'tools')
+  const log = join(runnerTemp, 'curl.log')
+  mkdirSync(tools, { recursive: true })
+  const script =
+    '#!/usr/bin/env node\nrequire("node:fs").appendFileSync(' +
+    JSON.stringify(log) +
+    ', JSON.stringify(process.argv.slice(2)) + "\\n")\nprocess.stdout.write("201")\n'
+  writeFileSync(join(tools, 'curl'), script, { mode: 0o755 })
+  return { tools, log }
+}
+
+test('an upload puts every file of the folder under its path and the feed last', (context) => {
+  const runnerTemp = createRunnerTemp(context)
+  stageRelease('nightly', runnerTemp)
+  const { tools, log } = writeFakeCurl(runnerTemp)
+  const shelf = join(runnerTemp, 'upload', 'shelf')
+  const run = spawnSync(
+    'bash',
+    [join(ROOT, '.github/scripts/bunny-upload.sh'), shelf, 'releases/nightly'],
+    {
+      encoding: 'utf8',
+      env: {
+        PATH: tools + ':' + process.env.PATH,
+        ENDPOINT: 'storage.example.test',
+        ZONE: 'zone',
+        KEY: 'storage-key',
+      },
+    },
+  )
+  assert.equal(run.status, 0, run.stdout + run.stderr)
+
+  const calls = readFileSync(log, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  const uploaded = calls.map((args) => args[args.indexOf('-T') + 2])
+  assert.equal(uploaded.at(-1), 'https://storage.example.test/zone/releases/nightly/latest.json')
+  assert.deepEqual(
+    uploaded.sort(),
+    readdirSync(shelf)
+      .map((name) => 'https://storage.example.test/zone/releases/nightly/' + name)
+      .sort(),
+  )
+  for (const args of calls) {
+    const file = args[args.indexOf('-T') + 1]
+    assert.ok(args.includes('Checksum: ' + readSha256(file).toUpperCase()), file)
+    assert.doesNotMatch(JSON.stringify(args), /storage-key/u)
+  }
+})
+
+function selectOldReleases(listing, { now, pinned = [] }) {
+  const run = spawnSync(
+    'jq',
+    [
+      '-r',
+      '--argjson',
+      'now',
+      String(now),
+      '--argjson',
+      'days',
+      '14',
+      '--argjson',
+      'keep',
+      '5',
+      '--argjson',
+      'pinned',
+      JSON.stringify(pinned),
+      '-f',
+      join(ROOT, '.github/scripts/select-old-releases.jq'),
+    ],
+    { encoding: 'utf8', input: JSON.stringify(listing) },
+  )
+  assert.equal(run.status, 0, run.stderr)
+  return run.stdout.split('\n').filter(Boolean).sort()
+}
+
+function createFolder(name, created) {
+  return { IsDirectory: true, ObjectName: name, DateCreated: created }
+}
+
+const PRUNED_AT = Date.parse('2026-12-20T05:00:00Z') / 1000
+
+test('the prune deletes the nightlies older than 14 days and keeps the newer ones', () => {
+  const old = selectOldReleases(
+    [
+      createFolder('v2026.12.1-nightly.2400', '2026-12-05T02:10:00.512'),
+      createFolder('v2026.12.1-nightly.2410', '2026-12-06T04:59:00.000'),
+      createFolder('v2026.12.1-nightly.2420', '2026-12-06T05:01:00.000'),
+      createFolder('v2026.12.1-nightly.2430', '2026-12-19T02:10:00.000'),
+    ],
+    { now: PRUNED_AT },
+  )
+  assert.deepEqual(old, ['v2026.12.1-nightly.2400', 'v2026.12.1-nightly.2410'])
+})
+
+test('the prune keeps the five newest stable releases by version, whatever their age', () => {
+  const versions = [
+    'v2026.9.0',
+    'v2026.10.0',
+    'v2026.10.1',
+    'v2026.11.0',
+    'v2026.11.10',
+    'v2026.11.2',
+    'v2026.12.0',
+  ]
+  const old = selectOldReleases(
+    versions.map((name) => createFolder(name, '2026-12-19T00:00:00.000')),
+    { now: PRUNED_AT },
+  )
+  assert.deepEqual(old, ['v2026.10.0', 'v2026.9.0'])
+})
+
+test('the prune never deletes a version a shelf names, nor a folder that is not a version', () => {
+  const stable = ['v2026.7.0', 'v2026.8.0', 'v2026.9.0', 'v2026.10.0', 'v2026.11.0', 'v2026.12.0']
+  const old = selectOldReleases(
+    [
+      createFolder('latest', '2025-01-01T00:00:00.000'),
+      createFolder('nightly', '2025-01-01T00:00:00.000'),
+      createFolder('v2026.12.1-nightly.2300', '2026-11-01T00:00:00.000'),
+      createFolder('v2026.12.1-nightly.2200', '2026-10-01T00:00:00.000'),
+      ...stable.map((name) => createFolder(name, '2026-01-01T00:00:00.000')),
+      { IsDirectory: false, ObjectName: 'v2026.1.0', DateCreated: '2020-01-01T00:00:00.000' },
+    ],
+    { now: PRUNED_AT, pinned: ['v2026.7.0', 'v2026.12.1-nightly.2300'] },
+  )
+  assert.deepEqual(old, ['v2026.12.1-nightly.2200'])
+})
+
+// Guards the rule that only the jobs that write the version and the shelf hold the key of the
+// download host.
+test('only the upload and feed jobs talk to Bunny', () => {
   const { jobs } = readWorkflow('release')
-  assert.ok(jobs.feed, 'the workflow has no job feed')
-  assert.ok(jobs.stage, 'the workflow has no job stage')
+  for (const name of ['upload', 'feed']) {
+    assert.ok(jobs[name], 'the workflow has no job ' + name)
+    assert.equal(jobs[name].environment, 'production')
+  }
   assert.equal(jobs.stage.environment, undefined)
+  assert.equal(jobs.sign.environment, undefined)
   for (const [name, job] of Object.entries(jobs)) {
-    if (name !== 'feed')
+    if (name !== 'upload' && name !== 'feed')
       assert.doesNotMatch(JSON.stringify(job), BUNNY, 'job ' + name + ' talks to Bunny')
   }
 })
 
-// Guards the rule that a feed never names a file that is not yet on GitHub.
-test('the feed is written only after the GitHub release exists', () => {
+// Guards the rule that nothing names a version before its files are up, and the feed never names a
+// version whose release is not yet on GitHub.
+test('the version is uploaded before the release, and the feed after it', () => {
   const { jobs } = readWorkflow('release')
-  assert.ok(jobs.feed, 'the workflow has no job feed')
+  assert.ok(jobs.upload.needs.includes('sign'))
+  assert.ok(jobs.announce.needs.includes('upload'))
+  assert.match(jobs.announce.if, /needs\.upload\.result == 'success'/u)
   assert.ok(jobs.feed.needs.includes('announce'))
   assert.match(jobs.feed.if, /needs\.announce\.result == 'success'/u)
+})
+
+// Guards the rule that the prune of the download host is one job, in the production environment.
+test('the release prune runs in the production environment', () => {
+  const { jobs } = readWorkflow('release-prune')
+  assert.deepEqual(Object.keys(jobs), ['prune'])
+  assert.equal(jobs.prune.environment, 'production')
 })
 
 // Guards the rule that pruning touches GitHub only and the nightly holds no download host secret.

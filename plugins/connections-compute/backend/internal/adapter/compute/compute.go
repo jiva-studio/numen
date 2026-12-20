@@ -30,16 +30,15 @@ const (
 // errInvalidAnswer means the server answered something that is not one vector for each text.
 var errInvalidAnswer = errors.New("the Compute server answered no vector for each text")
 
-// Server is the Compute server at the address a setting holds.
+// Server is the Compute server, at the address each call names.
 type Server struct {
-	address func() string
-	http    *http.Client
+	http *http.Client
 }
 
-// New returns the server at the address address returns at each call, reached with httpClient. An address must
-// be https, or http on this computer: the session never goes to another host in clear text.
-func New(address func() string, httpClient *http.Client) *Server {
-	return &Server{address: address, http: httpClient}
+// New returns the server reached with httpClient. An address a call names must be https, or http on this computer:
+// the session never goes to another host in clear text.
+func New(httpClient *http.Client) *Server {
+	return &Server{http: httpClient}
 }
 
 type embedBody struct {
@@ -55,15 +54,16 @@ type embedAnswer struct {
 	Model string `json:"model"`
 }
 
-// EmbedTexts returns the vectors of the texts of the batch, made with the session of token. A refused session is
-// session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does not answer
-// session.ErrUnreachable.
-func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error) {
-	destination, err := s.getEndpoint(embeddingsPath)
+// EmbedTexts returns the vectors of the texts of the batch, made at the server at address with the session of token.
+// A refused session is session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does
+// not answer session.ErrUnreachable.
+func (s *Server) EmbedTexts(ctx context.Context, address, token string, batch embedding.Batch) (embedding.Vectors, error) {
+	destination, err := getEndpointAt(address, embeddingsPath)
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
 	body, err := json.Marshal(embedBody{Model: batch.Model, Input: batch.Texts})
+	// gomutants:disable-next-line BRANCH_IF reason="the body holds only a string and a list of strings, which json.Marshal never fails on"
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
@@ -85,6 +85,7 @@ func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.B
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return embedding.Vectors{}, readStatus(response)
 	}
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return embedding.Vectors{}, errors.Join(session.ErrUnreachable, err)
@@ -118,8 +119,8 @@ func readVectors(answer embedAnswer, count int) ([][]float32, error) {
 	return vectors, nil
 }
 
-func (s *Server) getEndpoint(path string) (string, error) {
-	parsed, err := url.Parse(s.address())
+func getEndpointAt(address, path string) (string, error) {
+	parsed, err := url.Parse(address)
 	if err != nil || (parsed.Scheme != "https" && (parsed.Scheme != "http" || !netaddr.IsLoopbackHost(parsed.Hostname()))) {
 		return "", session.ErrInsecureAddress
 	}
@@ -154,6 +155,7 @@ func readStatus(response *http.Response) error {
 }
 
 func closeBody(body io.Closer) {
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if err := body.Close(); err != nil {
 		return
 	}

@@ -240,9 +240,6 @@ type fakeChain struct {
 
 func (c *fakeChain) GetAccountChain(context.Context) ([]byte, error) { return c.chain, c.err }
 func (c *fakeChain) SendAccountChain(context.Context) error          { return c.err }
-func (c *fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) {
-	return chain, c.err
-}
 
 type fakeChosen struct{}
 

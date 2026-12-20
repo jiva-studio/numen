@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The search settings of the phone: the switch "Semantic search", and the recipes the index keeps vectors of with
- * the deletion of the ones search does not use.
+ * The search settings of the phone: the switch "Semantic search", how far indexing the notes and indexing them by
+ * meaning are, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
  */
 import { Switch } from '@numen/ui'
 import type { Timer } from '@numen/mobile-ui'
@@ -14,7 +14,7 @@ import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 const props = defineProps<{ api: SearchSettingsApi; timer: Timer }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { search, isLoading, isSwitching, recipes, deleting, problem, setOn, remove } =
+const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove } =
   useSearchSettings(props.api, props.timer)
 </script>
 
@@ -31,20 +31,13 @@ const { search, isLoading, isSwitching, recipes, deleting, problem, setOn, remov
         id="semantic-search-switch"
         :model-value="search?.isOn ?? false"
         :is-disabled="!search"
-        :is-busy="isLoading || isSwitching"
+        :is-busy="isBusy"
         data-testid="semantic-search"
         @update:model-value="setOn"
       />
     </div>
-    <p v-if="!isLoading && !search && !problem" class="search-settings__block" role="status">
-      {{ WORDS.unavailable }}
-    </p>
-    <p
-      v-if="search?.isOn && !recipes.some((recipe) => recipe.isCurrent && recipe.size > 0)"
-      class="search-settings__block"
-      role="status"
-    >
-      {{ WORDS.waitingForVectors }}
+    <p v-for="line in statusLines" :key="line" class="search-settings__block" role="status">
+      {{ line }}
     </p>
     <VectorRecipeList
       class="search-settings__block"

@@ -1,10 +1,6 @@
 package subscription
 
-import (
-	"errors"
-	"fmt"
-	"time"
-)
+import "errors"
 
 var (
 	// ErrAlreadySubscribed means the account has an active subscription.
@@ -27,15 +23,3 @@ var (
 	// ErrPaymentReversed means the payment of the subscription of the key was refunded or disputed.
 	ErrPaymentReversed = errors.New("the payment of the subscription was refunded")
 )
-
-// KeyRateLimitedError means the server refuses license keys of this account for now. RetryAfter is how long to wait.
-type KeyRateLimitedError struct {
-	RetryAfter time.Duration
-	Cause      error
-}
-
-func (e KeyRateLimitedError) Error() string {
-	return fmt.Sprintf("the sync server refuses license keys for %s", e.RetryAfter)
-}
-
-func (e KeyRateLimitedError) Unwrap() error { return e.Cause }

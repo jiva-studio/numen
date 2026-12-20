@@ -23,6 +23,7 @@ import {
   StartLinkResponseSchema,
   StartRestoreFromKitResponseSchema,
   StartRestoreResponseSchema,
+  WatchIdentityResponseSchema,
 } from '@numen/protocol'
 import { createIdentityRpc } from '../clients'
 import { createCoreTransport, type CoreAnswers } from '../testing'
@@ -61,6 +62,19 @@ describe('createIdentityClient', () => {
       getIdentity: () => create(GetIdentityResponseSchema, { identity: INFO }),
     })
     expect(await client.account.get()).toStrictEqual({ ok: true, value: EXPECTED })
+  })
+
+  it('yields each change of the identity and skips the keepalives', async () => {
+    const client = createClient({
+      watchIdentity: async function* () {
+        yield create(WatchIdentityResponseSchema, { isChanged: true })
+        yield create(WatchIdentityResponseSchema, {})
+        yield create(WatchIdentityResponseSchema, { isChanged: true })
+      },
+    })
+    let changes = 0
+    for await (const _ of client.account.watch(new AbortController().signal)) changes += 1
+    expect(changes).toBe(2)
   })
 
   it('returns a failure when the core ended the restore as outdated', async () => {

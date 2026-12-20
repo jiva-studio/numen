@@ -115,6 +115,7 @@ build_debug_apk() {
   [[ ${SKIP_BUILD} -eq 1 ]] && return
   (cd "${REPO}/libs/ui/components" && npm run build)
   (cd "${REPO}/libs/ui/workbench" && npm run build)
+  (cd "${REPO}/libs/ui/mobile" && npm run build)
   (cd "${REPO}/plugins/views-plex-graph" && npm run build)
   make -C "${MOBILE}" core TARGETS=android/arm64 ANDROID_NDK_HOME="${ANDROID_NDK_HOME}"
   (cd "${MOBILE}/ui" && npm run build && npx cap sync android)
@@ -331,6 +332,20 @@ expect_phone_size() {
   wait_until 60 "$1 on the phone to be $2 bytes" has_phone_size "$1" "$2"
 }
 
+has_view_start() {
+  adb logcat -d -s ActivityTaskManager:I | grep -F "act=android.intent.action.VIEW" |
+    grep -qF "dat=content://${PACKAGE}.fileprovider/"
+}
+
+# A tap on a file that is not a note starts another app on it through the file provider of Numen, as the log of the
+# phone shows; then Numen is brought back. The log is cleared first, so a start found is this one.
+expect_opened_outside() {
+  adb logcat -c
+  page open "$1"
+  wait_until 60 "another app to open $1" has_view_start
+  open_app
+}
+
 compose_server() {
   NUMEN_SYNC_PORT_SERVER="${SERVER_PORT}" NUMEN_SYNC_PORT_PAYMENT=$((SERVER_PORT + 1)) \
     NUMEN_SYNC_PORT_CONTROL=$((SERVER_PORT + 2)) NUMEN_SYNC_PORT_BUCKET="${BUCKET_PORT}" \
@@ -388,7 +403,7 @@ check_large_file_listed() {
 }
 
 check_open_on_tap() {
-  page open Books/Guide.pdf
+  expect_opened_outside Books/Guide.pdf
   page expect-marker Books/Guide.pdf none
   expect_phone_size Books/Guide.pdf 5242880
 }
@@ -401,7 +416,7 @@ check_remove_download() {
 }
 
 check_download_again() {
-  page open Books/Guide.pdf
+  expect_opened_outside Books/Guide.pdf
   expect_phone_size Books/Guide.pdf 5242880
   page remove-download Books/Guide.pdf
 }

@@ -24,6 +24,7 @@ const PORTAL_URL = 'http://127.0.0.1:8787/portal/'
 
 const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
   hasIdentity: true,
+  isChosen: true,
   phase: 'none',
   periodEndAt: '',
   writesEndAt: '',
@@ -262,8 +263,8 @@ describe('useSubscription license key text', () => {
     ).toBe(
       'The key cannot be linked now. Try again in 10 minutes. To ask us to clear the limit, write to support@numen.md with the Paddle transaction ID or the email address used at checkout.',
     )
-    expect(await submit({ subscription: none, refusal: 'noSuchKey' })).toContain(
-      'a minute to arrive',
+    expect(await submit({ subscription: none, refusal: 'noSuchKey' })).toBe(
+      'No subscription has this key. Check the key. If it is right, write to support@numen.md.',
     )
     client.linkSubscription.mockRejectedValueOnce(createFailure('unavailable', 'down'))
     subscription.session.key.typed.value = 'ABCDE'

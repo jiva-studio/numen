@@ -80,6 +80,7 @@ func (s *Server) answerListenStream(ctx context.Context, conn *websocket.Conn, i
 			return
 		}
 		if len(left) > 0 {
+			// gomutants:disable-next-line BRANCH_IF reason="a failed write means the connection is gone, so the writes and the close that follow it fail too and nothing more reaches the client"
 			if writeResults(ctx, conn, left[0]) != nil {
 				return
 			}
@@ -104,10 +105,12 @@ func (s *Server) record(index int, kind websocket.MessageType, data []byte) {
 
 func (s *Server) finishListen(ctx context.Context, conn *websocket.Conn, left []Transcript) {
 	for _, heard := range left {
+		// gomutants:disable-next-line BRANCH_IF reason="a failed write means the connection is gone, so the writes and the close that follow it fail too and nothing more reaches the client"
 		if writeResults(ctx, conn, heard) != nil {
 			return
 		}
 	}
+	// gomutants:disable-next-line BRANCH_IF reason="a failed write means the connection is gone, so the writes and the close that follow it fail too and nothing more reaches the client"
 	if wsjson.Write(ctx, conn, map[string]any{messageType: "Metadata", "request_id": "fakecompute", "duration": 1.5, "channels": 1}) != nil {
 		return
 	}
@@ -115,6 +118,7 @@ func (s *Server) finishListen(ctx context.Context, conn *websocket.Conn, left []
 }
 
 func closeNormally(conn *websocket.Conn) {
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if err := conn.Close(websocket.StatusNormalClosure, ""); err != nil {
 		return
 	}
@@ -131,6 +135,7 @@ func writeResults(ctx context.Context, conn *websocket.Conn, heard Transcript) e
 }
 
 func closeConn(conn *websocket.Conn) {
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if err := conn.CloseNow(); err != nil {
 		return
 	}

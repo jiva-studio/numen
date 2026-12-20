@@ -13,10 +13,10 @@ on:
         description: 'print the builds the prune would delete on GitHub, and delete none'
         type: boolean
         default: false
-      keep:
-        description: 'how many of the newest nightly builds to keep on GitHub'
+      days:
+        description: 'how many days a nightly release is kept on GitHub; release-prune.yml keeps its files as long'
         type: number
-        default: 30
+        default: 14
       environments:
         description: 'linux for GitHub runners, live for the guests of mridanga, or both separated by a space; a scheduled run uses both'
         type: string
@@ -153,17 +153,17 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Keep the newest nightly releases
+      - name: Delete the old nightly releases
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry-run-prune }}
-          KEEP: ${{ inputs.keep || 30 }}
+          DAYS: ${{ inputs.days || 14 }}
         run: |
           set -euo pipefail
+          # A nightly release links to its files on the download host, which keeps them for as many days.
           gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 \
-            --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | contains("-nightly.")))] | sort_by(.createdAt) | reverse | .[].tagName' |
-            tail -n +"$((KEEP + 1))" |
+            --json tagName,isPrerelease,createdAt |
+            jq -r --argjson days "$DAYS" '.[] | select(.isPrerelease and (.tagName | contains("-nightly.")) and ((.createdAt | fromdateiso8601) < (now - $days * 86400))) | .tagName' |
             while read -r tag; do
               if [ "$DRY_RUN" = true ]; then
                 echo "would delete $tag"

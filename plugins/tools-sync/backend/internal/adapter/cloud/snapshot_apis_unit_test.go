@@ -115,44 +115,25 @@ func TestSnapshot_ServesTheReadsOfEveryAPIFromOneServerRead(t *testing.T) {
 	}
 }
 
-func TestSnapshot_ReadsTheSubscriptionAgainAfterACommitOrAPlanChange(t *testing.T) {
+func TestSnapshot_ReadsTheSubscriptionAgainAfterACommit(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name  string
-		write func(t *testing.T, apis accountAPIs)
-	}{
-		{name: "a commit", write: func(t *testing.T, apis accountAPIs) {
-			t.Helper()
-			if _, err := apis.revisions.CommitRevisions(t.Context(), []byte("vault"), []*syncv1.Revision{{}}); err == nil {
-				t.Error("CommitRevisions the server rejects succeeded, want an error")
-			}
-		}},
-		{name: "a plan change", write: func(t *testing.T, apis accountAPIs) {
-			t.Helper()
-			if _, err := apis.subscription.ChangePlan(t.Context(), "prod_pro", "change-to-pro"); err == nil {
-				t.Error("ChangePlan the server rejects succeeded, want an error")
-			}
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			apis := newAccountAPIs(t)
-			snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
-			snapshot.Serve(apis.subscription, apis.revisions)
-			snapshot.OpenStream()
+	apis := newAccountAPIs(t)
+	snapshot := NewSnapshot((&snapshotClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}).Now)
+	snapshot.Serve(apis.subscription, apis.revisions)
+	snapshot.OpenStream()
 
-			if _, err := apis.subscription.GetSubscription(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			tc.write(t, apis)
-			if _, err := apis.subscription.GetSubscription(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+	if _, err := apis.subscription.GetSubscription(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apis.revisions.CommitRevisions(t.Context(), []byte("vault"), []*syncv1.Revision{{}}); err == nil {
+		t.Error("CommitRevisions the server rejects succeeded, want an error")
+	}
+	if _, err := apis.subscription.GetSubscription(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
-			if got := apis.server.countCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure); got != 2 {
-				t.Errorf("server reads of the subscription = %d, want 2: one before and one after %s", got, tc.name)
-			}
-		})
+	if got := apis.server.countCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure); got != 2 {
+		t.Errorf("server reads of the subscription = %d, want 2: one before and one after a commit", got)
 	}
 }
 

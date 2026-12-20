@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** Every text the plugin shows. */
 export const WORDS = {
   groupOverdue: 'Overdue',

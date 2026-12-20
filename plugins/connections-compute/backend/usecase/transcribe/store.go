@@ -32,6 +32,14 @@ func (j job) hasTranscript(ctx context.Context) (bool, error) {
 	return err == nil, err
 }
 
+func (j job) putKeptVersion(ctx context.Context) (bool, error) {
+	isKept, err := j.hasTranscript(ctx)
+	if err != nil || !isKept {
+		return false, err
+	}
+	return true, j.putVersionOnce(ctx)
+}
+
 func (j job) putVersionOnce(ctx context.Context) error {
 	listing, err := j.texts.ListVersions(ctx, j.path)
 	if err != nil {

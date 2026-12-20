@@ -72,6 +72,23 @@ export type RetryAfterAsking = <T>(
 
 const retryNever: RetryAfterAsking = (call) => call()
 
+const followChanges = async (
+  api: IdentityApi,
+  signal: AbortSignal,
+  load: () => Promise<void>,
+  notify: MessageWriter,
+): Promise<void> => {
+  try {
+    for await (const _ of api.changes.watchIdentity(signal)) {
+      if (signal.aborted) return
+      await load()
+    }
+  } catch (caughtError) {
+    if (signal.aborted) return
+    notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
+  }
+}
+
 type Settle = <T>(
   call: () => Promise<Result<T, IdentityFailure>>,
   proves: 'words' | 'sheets',
@@ -174,6 +191,7 @@ export function createIdentityStore(
     identity,
     devices,
     load,
+    watch: (signal: AbortSignal) => followChanges(api, signal, load, notify),
     create,
     delete: remove,
     recovery: { generateWords, restore, isRestoreWaiting },

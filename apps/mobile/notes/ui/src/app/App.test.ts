@@ -25,6 +25,7 @@ const plugin = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
   })),
+  openFile: vi.fn(async (_request: { path: string }) => undefined),
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
@@ -81,6 +82,8 @@ async function tap(app: Mounted, selector: string): Promise<void> {
 }
 
 beforeEach(() => {
+  plugin.openFile.mockReset()
+  plugin.openFile.mockResolvedValue(undefined)
   plugin.start.mockReset()
   plugin.start.mockResolvedValue({
     port: 45123,
@@ -175,20 +178,58 @@ describe('App startup and page wiring', () => {
     app.unmount()
   })
 
-  it('downloads a file that is not on the phone before Plex centers it', async () => {
+  it('downloads Books/Guide.pdf and opens it in the app of the phone, not as the previous note in Plex', async () => {
     const core = answerWith({
-      ListFiles: {
-        entries: [note('Cooking.md'), { path: 'Guide.pdf', name: 'Guide.pdf', isAbsent: true }],
-      },
+      GetVaultState: { id: 'vault-1', name: 'Garden', path: '/data/vaults/Garden' },
+      GetOpeningNote: { note: { path: 'Cooking.md' } },
+      ListFiles: (body) =>
+        body.path === 'Books'
+          ? { entries: [{ path: 'Books/Guide.pdf', name: 'Guide.pdf', isAbsent: true }] }
+          : { entries: [note('Cooking.md'), { path: 'Books', name: 'Books', isFolder: true }] },
     })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
+    await tap(app, 'button[aria-label="Notes"]')
 
-    await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Guide.pdf"]')
+    await tap(
+      app,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]',
+    )
 
-    expect(core.getBodies('FetchFile')).toStrictEqual([{ path: 'Guide.pdf' }])
-    expect(app.getComponent(PlexTab).props('path')).toBe('Guide.pdf')
+    expect(core.getBodies('FetchFile')).toStrictEqual([{ path: 'Books/Guide.pdf' }])
+    expect(plugin.openFile.mock.calls).toStrictEqual([
+      [{ path: '/data/vaults/Garden/Books/Guide.pdf' }],
+    ])
+    expect(app.get('section[aria-label="Notes"]').attributes('aria-hidden')).toBe('false')
+    expect(app.get('section[aria-label="Plex"]').attributes('aria-hidden')).toBe('true')
+    expect(app.getComponent(PlexTab).props('path')).toBe('Cooking.md')
     expect(app.find('[data-testid="note-page"]').exists()).toBe(false)
+    app.unmount()
+  })
+
+  it('says plainly that the phone has no app that opens Books/Guide.pdf', async () => {
+    plugin.openFile.mockRejectedValueOnce({
+      message: 'No Activity found to handle Intent',
+      code: 'no-app',
+    })
+    answerWith({
+      GetVaultState: { id: 'vault-1', name: 'Garden', path: '/data/vaults/Garden' },
+      ListFiles: (body) =>
+        body.path === 'Books'
+          ? { entries: [{ path: 'Books/Guide.pdf', name: 'Guide.pdf' }] }
+          : { entries: [note('Cooking.md'), { path: 'Books', name: 'Books', isFolder: true }] },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await tap(app, 'button[aria-label="Notes"]')
+
+    await tap(
+      app,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]',
+    )
+
+    expect(app.get('[data-testid="error"]').text()).toBe('No app on this phone opens Guide.pdf.')
+    expect(app.get('section[aria-label="Notes"]').attributes('aria-hidden')).toBe('false')
     app.unmount()
   })
 
@@ -323,6 +364,30 @@ describe('App and Numen Sync', () => {
     expect(app.get('[data-testid="file-row"][data-path="Heron.md"]').text()).toContain(
       'The heron stands by the reeds.',
     )
+    app.unmount()
+  })
+
+  it('uses the tab transition chosen in Settings for the next tab switch', async () => {
+    answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    expect(app.find('.home-screen .screen-switch--standard').exists()).toBe(true)
+
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
+    const setting = app.get<HTMLSelectElement>('[data-testid="sync-screen"] select')
+    expect(setting.element.value).toBe('standard')
+    await setting.setValue('simple')
+    await flushPromises()
+    await tap(app, '[data-testid="back"]')
+    await tap(app, 'button[aria-label="Notes"]')
+
+    expect(app.find('.screen-switch--simple').exists()).toBe(true)
+    expect(app.find('.home-screen.screen-switch--standard').exists()).toBe(true)
     app.unmount()
   })
 

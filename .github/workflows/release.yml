@@ -76,6 +76,11 @@ concurrency:
 # tag and creates the release.
 permissions: {}
 
+# The host the builds are downloaded from. Every address a run writes into a
+# file starts here.
+env:
+  DOWNLOADS: https://dl.numen.md
+
 jobs:
   # What this run is called and where it goes. A stable release is named for
   # the month it is made in and its feed is the one the page reads; a nightly
@@ -91,6 +96,7 @@ jobs:
       build: ${{ steps.resolve-version.outputs.build }}
       commit: ${{ steps.resolve-version.outputs.commit }}
       stamp: ${{ steps.resolve-version.outputs.stamp }}
+      label: ${{ steps.resolve-version.outputs.label }}
       numeric: ${{ steps.resolve-version.outputs.numeric }}
       channel: ${{ steps.resolve-version.outputs.channel }}
       shelf: ${{ steps.resolve-version.outputs.shelf }}
@@ -138,9 +144,13 @@ jobs:
             shelf=nightly
           fi
 
-          # What every file this run puts up carries in its name, and what the
-          # three of them together name is one build and no other.
+          # The three together name one build and no other.
           stamp="$version-$build-$commit"
+
+          # What the files of the version carry in their names: a stable
+          # release its version alone, a nightly the whole stamp.
+          label=$stamp
+          [ "$CHANNEL" != stable ] || label=$version
 
           # Windows takes four numbers and nothing else, and the last of them is
           # what tells two builds of one version apart.
@@ -152,6 +162,7 @@ jobs:
             echo "build=$build"
             echo "commit=$commit"
             echo "stamp=$stamp"
+            echo "label=$label"
             echo "numeric=$numeric"
             echo "channel=$CHANNEL"
             echo "shelf=$shelf"
@@ -394,15 +405,14 @@ jobs:
           done
           ls -la "$RUNNER_TEMP"/*.deb "$RUNNER_TEMP"/*.rpm
 
-      # What an Arch machine builds from. It names the archive on the GitHub
-      # release this run makes, and the sum of the file itself, so the recipe is
-      # finished before the file it names is up.
+      # What an Arch machine builds from. It names the archive in the folder of
+      # this version on the download host, and the sum of the file itself, so
+      # the recipe is finished before the file it names is up.
       - name: Build Arch package
         if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.naming.outputs.version }}
-          STAMP: ${{ needs.naming.outputs.stamp }}
-          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          LABEL: ${{ needs.naming.outputs.label }}
         run: |
           set -euo pipefail
           recipe="$RUNNER_TEMP/arch"
@@ -410,7 +420,7 @@ jobs:
 
           archive="$RUNNER_TEMP/numen_${VERSION}_linux_amd64.tar.gz"
           sum=$(sha256sum "$archive" | cut -d' ' -f1)
-          url="$REPO_URL/releases/download/v$VERSION/numen-$STAMP-linux-amd64.tar.gz"
+          url="$DOWNLOADS/releases/v$VERSION/numen-$LABEL-linux-amd64.tar.gz"
 
           # A pkgver holds no dash.
           pkgver=${VERSION//-/_}
@@ -446,15 +456,14 @@ jobs:
         if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.naming.outputs.version }}
-          STAMP: ${{ needs.naming.outputs.stamp }}
-          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          LABEL: ${{ needs.naming.outputs.label }}
         run: |
           set -euo pipefail
           flake="$RUNNER_TEMP/flake"
           mkdir -p "$flake/tools/build-nix" "$flake/apps/desktop/build"
 
           archive="$RUNNER_TEMP/numen_${VERSION}_linux_amd64.tar.gz"
-          url="$REPO_URL/releases/download/v$VERSION/numen-$STAMP-linux-amd64.tar.gz"
+          url="$DOWNLOADS/releases/v$VERSION/numen-$LABEL-linux-amd64.tar.gz"
 
           # Nix says a hash in base64, under the name of what made it.
           hash="sha256-$(sha256sum "$archive" | cut -d' ' -f1 | xxd -r -p | base64)"
@@ -494,7 +503,7 @@ jobs:
           if-no-files-found: error
 
       # The two recipes stand on their own: they are read rather than run, and
-      # they go on the release under names with no version in them.
+      # they go up under names with no version in them.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.arch == 'amd64'
         with:
@@ -720,21 +729,17 @@ jobs:
           wails=$(go -C apps/desktop list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
           go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails"
 
-      # Where AppImageUpdate and AppManager look for the next build, in the
-      # format of the AppImage specification. A stable build follows the
-      # latest release and a nightly the latest prerelease; only nightlies are
-      # prereleases, so neither channel updates to the other.
+      # Where AppImageUpdate looks for the next build, in the format of the
+      # AppImage specification: the zsync file on the shelf of the channel the
+      # build came from, so neither channel updates to the other.
       - name: Name the update channel
         id: update
         env:
-          CHANNEL: ${{ needs.naming.outputs.channel }}
-          REPOSITORY: ${{ github.repository }}
+          SHELF: ${{ needs.naming.outputs.shelf }}
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          release=latest
-          [ "$CHANNEL" = stable ] || release=latest-pre
-          echo "information=gh-releases-zsync|${REPOSITORY%%/*}|${REPOSITORY#*/}|$release|numen-linux-$ARCH.AppImage.zsync" >> "$GITHUB_OUTPUT"
+          echo "information=zsync|$DOWNLOADS/releases/$SHELF/numen-linux-$ARCH.AppImage.zsync" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
       # Wails packs one executable. The image it makes is opened, the second
@@ -841,7 +846,7 @@ jobs:
             { echo "::error::the desktop entry gives no X-AppImage-Version=$VERSION"; exit 1; }
 
       # The file AppImageUpdate fetches first: the checksums of the image's
-      # blocks and the address of the image beside it on the same release, so
+      # blocks and the address of the image beside it on the same shelf, so
       # only the blocks that changed are downloaded.
       - name: Make the zsync file
         env:
@@ -1336,9 +1341,9 @@ jobs:
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
-  # What goes on the release. Each build is staged twice in one folder: under
-  # the name the page links to, which carries no version, and under a name
-  # carrying its version, its build number and the commit it was made from.
+  # What goes up. Each build is staged twice: in the folder of its version,
+  # under a name that carries its label, and on the shelf of its channel,
+  # under the name the page links to, which carries no version.
   stage:
     name: Stage
     if: >-
@@ -1364,18 +1369,19 @@ jobs:
       # A platform that was not built leaves both of its names alone.
       - name: Stage release files
         env:
-          STAMP: ${{ needs.naming.outputs.stamp }}
+          LABEL: ${{ needs.naming.outputs.label }}
         run: |
           set -euo pipefail
           built="$RUNNER_TEMP/built"
-          upload="$RUNNER_TEMP/upload"
+          version="$RUNNER_TEMP/upload/version"
+          shelf="$RUNNER_TEMP/upload/shelf"
           made="$RUNNER_TEMP/made"
 
-          mkdir -p "$upload"
+          mkdir -p "$version" "$shelf"
           : > "$made"
 
-          # What was built, the name it goes up under, and what a machine has to
-          # know to pick its own out of the manifest.
+          # What was built, the name it stands under on the shelf, and what a
+          # machine has to know to pick its own out of the manifest.
           builds=(
             "Numen-*.dmg|numen-macos.dmg|macos|universal|dmg"
             "Numen-*.exe|numen-windows-setup.exe|windows|amd64|exe"
@@ -1391,45 +1397,46 @@ jobs:
           )
 
           for row in "${builds[@]}"; do
-            IFS='|' read -r glob stable platform arch kind <<< "$row"
+            IFS='|' read -r glob plain platform arch kind <<< "$row"
             found=$(find "$built" -name "$glob" -print -quit)
             if [ -z "$found" ]; then
-              echo "  —  $stable"
+              echo "  —  $plain"
               continue
             fi
 
-            stamped=${stable/numen-/numen-$STAMP-}
-            cp "$found" "$upload/$stable"
-            cp "$found" "$upload/$stamped"
+            labelled=${plain/numen-/numen-$LABEL-}
+            cp "$found" "$shelf/$plain"
+            cp "$found" "$version/$labelled"
 
-            echo "  $stamped <- $(basename "$found")"
-            printf '%s|%s|%s|%s|%s\n' "$stable" "$platform" "$arch" "$kind" "$stamped" >> "$made"
+            echo "  $labelled <- $(basename "$found")"
+            printf '%s|%s|%s|%s|%s\n' "$plain" "$platform" "$arch" "$kind" "$labelled" >> "$made"
           done
 
           # A recipe is read rather than fetched by a machine, so it stands under
-          # its own name only and is not in the manifest.
+          # its own name in both places and is not in the manifest.
           for name in PKGBUILD numen-nix.tar.gz; do
             found=$(find "$built" -name "$name" -print -quit)
             [ -n "$found" ] || continue
-            cp "$found" "$upload/$name"
+            cp "$found" "$shelf/$name"
+            cp "$found" "$version/$name"
             echo "  $name"
           done
 
-          # The zsync file of an AppImage is found by the name the image carries
-          # and sends AppImageUpdate to the plain name of the image beside it,
-          # so it stands under its plain name only and is not in the manifest.
+          # The zsync file of an AppImage is found at the address the image
+          # carries and sends AppImageUpdate to the plain name of the image
+          # beside it, so it stands on the shelf only and is not in the manifest.
           for arch in amd64 arm64; do
             found=$(find "$built" -name "numen_*_linux_$arch.AppImage.zsync" -print -quit)
             [ -n "$found" ] || continue
-            cp "$found" "$upload/numen-linux-$arch.AppImage.zsync"
+            cp "$found" "$shelf/numen-linux-$arch.AppImage.zsync"
             echo "  numen-linux-$arch.AppImage.zsync"
           done
 
-          find "$upload" -type f -printf '%P\n' | sort
+          (cd "$RUNNER_TEMP/upload" && find . -type f -printf '%P\n' | sort)
 
       # What the release holds, for anything that wants to know before it
-      # fetches. Each file is given the address of its stamped name on the
-      # release of this version, so what a machine is sent to fetch stays the
+      # fetches. Each file is given the address of its labelled name in the
+      # folder of this version, so what a machine is sent to fetch stays the
       # file it was told the size of.
       - name: Generate SHA256 checksums
         env:
@@ -1441,7 +1448,8 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           set -euo pipefail
-          upload="$RUNNER_TEMP/upload"
+          version="$RUNNER_TEMP/upload/version"
+          shelf="$RUNNER_TEMP/upload/shelf"
           {
             printf '{\n'
             printf '  "version": "%s",\n' "$VERSION"
@@ -1453,27 +1461,28 @@ jobs:
             printf '  "released": "%s",\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             printf '  "files": [\n'
             first=1
-            while IFS='|' read -r name platform arch kind stamped; do
+            while IFS='|' read -r name platform arch kind labelled; do
               [ $first -eq 1 ] || printf ',\n'
               first=0
-              file="$upload/$name"
+              file="$shelf/$name"
               printf '    { "name": "%s", "platform": "%s", "arch": "%s", "kind": "%s",\n' \
                 "$name" "$platform" "$arch" "$kind"
               printf '      "url": "%s", "size": %s, "sha256": "%s" }' \
-                "$REPO_URL/releases/download/v$VERSION/$stamped" "$(stat -c%s "$file")" \
+                "$DOWNLOADS/releases/v$VERSION/$labelled" "$(stat -c%s "$file")" \
                 "$(sha256sum "$file" | cut -d' ' -f1)"
             done < "$RUNNER_TEMP/made"
             printf '\n  ]\n}\n'
-          } > "$upload/latest.json"
-          cat "$upload/latest.json"
+          } > "$shelf/latest.json"
+          cat "$shelf/latest.json"
 
-          # Checksum file in standard format
-          {
-            while IFS='|' read -r name platform arch kind stamped; do
-              sha256=$(sha256sum "$upload/$name" | cut -d' ' -f1)
-              printf '%s  %s\n' "$sha256" "$name"
-            done < "$RUNNER_TEMP/made"
-          } > "$upload/checksums.txt"
+          # The checksums in the standard format, each folder under its own names.
+          : > "$shelf/checksums.txt"
+          : > "$version/checksums.txt"
+          while IFS='|' read -r name platform arch kind labelled; do
+            sha256=$(sha256sum "$shelf/$name" | cut -d' ' -f1)
+            printf '%s  %s\n' "$sha256" "$name" >> "$shelf/checksums.txt"
+            printf '%s  %s\n' "$sha256" "$labelled" >> "$version/checksums.txt"
+          done < "$RUNNER_TEMP/made"
 
       - name: Save staged release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1482,43 +1491,23 @@ jobs:
           path: ${{ runner.temp }}/upload
           retention-days: 1
 
-      - name: Save the release feed
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-feed
-          path: ${{ runner.temp }}/upload/latest.json
-          retention-days: 30
-
-  # What the release is called and what it holds. The tag is made when the
-  # builds are staged and not before, so nothing names a build that failed.
-  announce:
-    name: Publish
-    environment: production
-    if: ${{ !cancelled() && needs.naming.outputs.publish == 'true' && needs.stage.result == 'success' }}
-    needs: [naming, notes, stage]
+  # Every file is signed under each of its names: an attestation names the
+  # file it is about.
+  sign:
+    name: Sign
+    needs: [naming, stage]
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # The tag is pushed and the release is made from here, and nowhere else.
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
-      # The one clone that keeps the token: the tag is pushed through it.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.sha || github.sha }}
-          fetch-depth: 0
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-staged
           path: ${{ runner.temp }}/upload
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: notes
-          path: ${{ runner.temp }}
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -1526,7 +1515,7 @@ jobs:
       - name: Sign release assets with Cosign
         run: |
           set -euo pipefail
-          mapfile -t files < <(find "$RUNNER_TEMP/upload" -maxdepth 1 -type f ! -name '*.sigstore.json' ! -name '*.intoto.jsonl' | sort)
+          mapfile -t files < <(find "$RUNNER_TEMP/upload" -type f ! -name '*.sigstore.json' ! -name '*.intoto.jsonl' | sort)
 
           echo "{}" > "$RUNNER_TEMP/predicate.json"
           for file in "${files[@]}"; do
@@ -1540,9 +1529,116 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            ${{ runner.temp }}/upload/*
-            !${{ runner.temp }}/upload/*.sigstore.json
-            !${{ runner.temp }}/upload/*.intoto.jsonl
+            ${{ runner.temp }}/upload/version/*
+            !${{ runner.temp }}/upload/version/*.sigstore.json
+            !${{ runner.temp }}/upload/version/*.intoto.jsonl
+            ${{ runner.temp }}/upload/shelf/*
+            !${{ runner.temp }}/upload/shelf/*.sigstore.json
+            !${{ runner.temp }}/upload/shelf/*.intoto.jsonl
+
+      - name: Save signed release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-signed
+          path: ${{ runner.temp }}/upload
+          retention-days: 1
+
+  # The folder of the version on the download host, before anything names it.
+  # Bunny takes a file by PUT at the path it is stored under; the pull zone in
+  # front of storage is what serves it to the world.
+  upload:
+    name: Upload
+    environment: production
+    needs: [naming, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Validate CDN environment secrets
+        env:
+          ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+        run: |
+          missing=
+          for name in ENDPOINT ZONE KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::nothing is set up to publish to:$missing"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-signed
+          path: ${{ runner.temp }}/upload
+
+      - name: Upload the version
+        env:
+          ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          VERSION: ${{ needs.naming.outputs.version }}
+        run: .github/scripts/bunny-upload.sh "$RUNNER_TEMP/upload/version" "releases/v$VERSION"
+
+  # What the release is called and where its files are. The tag is made once
+  # the files are up and not before, so nothing names a build that failed.
+  announce:
+    name: Publish
+    environment: production
+    if: ${{ !cancelled() && needs.naming.outputs.publish == 'true' && needs.upload.result == 'success' }}
+    needs: [naming, notes, upload]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The tag is pushed and the release is made from here, and nowhere else.
+    permissions:
+      contents: write
+    steps:
+      # The one clone that keeps the token: the tag is pushed through it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-signed
+          path: ${{ runner.temp }}/upload
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}
+
+      # The notes, and under them a link to each file in the folder of the
+      # version on the download host.
+      - name: Write the release body
+        env:
+          VERSION: ${{ needs.naming.outputs.version }}
+        run: |
+          set -euo pipefail
+          {
+            cat "$RUNNER_TEMP/notes.md"
+            printf '\n## Downloads\n\n'
+            find "$RUNNER_TEMP/upload/version" -maxdepth 1 -type f \
+              ! -name '*.sigstore.json' ! -name '*.intoto.jsonl' ! -name checksums.txt -printf '%f\n' |
+              sort | while read -r name; do
+                printf -- '- [%s](%s)\n' "$name" "$DOWNLOADS/releases/v$VERSION/$name"
+              done
+            cat <<'EOF'
+
+          Each file has its Cosign signature (`.sigstore.json`) and attestation (`.intoto.jsonl`) beside it.
+          EOF
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md"
 
       - name: Create and push Git tag
         env:
@@ -1554,8 +1650,8 @@ jobs:
           git tag -a "v$VERSION" -m "v$VERSION"
           git push origin "v$VERSION"
 
-      # The release is where the builds are: the page and the feeds link to
-      # its files.
+      # The builds are on the download host. The release holds the notes and
+      # the checksums of the version with their signatures.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1563,17 +1659,15 @@ jobs:
           CHANNEL: ${{ needs.naming.outputs.channel }}
         run: |
           set -euo pipefail
-          mapfile -t assets < <(find "$RUNNER_TEMP/upload" -maxdepth 1 -type f | sort)
-          printf '%s\n' "${assets[@]}"
-
+          at="$RUNNER_TEMP/upload/version"
           prerelease=
           [ "$CHANNEL" = stable ] || prerelease=--prerelease
 
           gh release create "v$VERSION" \
             --title "$VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
+            --notes-file "$RUNNER_TEMP/body.md" \
             $prerelease \
-            "${assets[@]}"
+            "$at/checksums.txt" "$at/checksums.txt.sigstore.json" "$at/checksums.txt.intoto.jsonl"
 
   # The snaps go to the Snap Store as numen-md: a stable release to its stable
   # channel, a nightly to edge.
@@ -1613,9 +1707,9 @@ jobs:
           snap: ${{ steps.built.outputs.snap }}
           release: ${{ needs.naming.outputs.channel == 'stable' && 'stable' || 'edge' }}
 
-  # The feed of the channel on the download host, where installed copies and
-  # the page read it. It is written after the release, so it never names a
-  # file that is not on GitHub yet.
+  # The shelf of the channel on the download host, where installed copies and
+  # the page read the feed. It is written after the release, so it never names
+  # a version that has no notes on GitHub yet.
   feed:
     name: Feed
     environment: production
@@ -1624,8 +1718,13 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
       - name: Validate CDN environment secrets
         env:
           ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
@@ -1645,13 +1744,13 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-feed
-          path: ${{ runner.temp }}/feed
+          name: release-signed
+          path: ${{ runner.temp }}/upload
 
-      # Bunny takes a file by PUT at the path it is stored under. Storage is
-      # never readable without its password: the pull zone in front of it is
-      # what serves the feed to the world.
-      - name: Upload the feed
+      # The feed goes up last, so it never names a file the shelf does not
+      # hold yet. A file of an earlier release that this run did not make is
+      # taken off the shelf.
+      - name: Upload the shelf
         env:
           ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
@@ -1659,22 +1758,25 @@ jobs:
           SHELF: ${{ needs.naming.outputs.shelf }}
         run: |
           set -euo pipefail
-          # The key is passed in a file. A command line is read by anything
-          # on the machine and is what an error prints.
+          shelf="$RUNNER_TEMP/upload/shelf"
+          .github/scripts/bunny-upload.sh "$shelf" "releases/$SHELF"
+
           umask 077
           printf 'AccessKey: %s\n' "$KEY" > "$RUNNER_TEMP/storage.header"
-
-          code=$(curl -sS -o /dev/null -w '%{http_code}' \
-            -X PUT "https://$ENDPOINT/$ZONE/$SHELF/latest.json" \
-            -H @"$RUNNER_TEMP/storage.header" \
-            -H 'Content-Type: application/octet-stream' \
-            --data-binary "@$RUNNER_TEMP/feed/latest.json")
-          echo "$code  $SHELF/latest.json"
-          case "$code" in 20*) ;; *) echo "::error::the feed was refused with $code"; exit 1 ;; esac
+          curl -fsS "https://$ENDPOINT/$ZONE/releases/$SHELF/" -H @"$RUNNER_TEMP/storage.header" |
+            jq -r '.[] | select(.IsDirectory | not) | .ObjectName' |
+            while read -r name; do
+              [ ! -f "$shelf/$name" ] || continue
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+                "https://$ENDPOINT/$ZONE/releases/$SHELF/$name" -H @"$RUNNER_TEMP/storage.header")
+              echo "$code  delete releases/$SHELF/$name"
+              case "$code" in 20*) ;; *) echo "::error::releases/$SHELF/$name was not deleted: $code"; exit 1 ;; esac
+            done
 
       # The edge holds what it was given until it is told otherwise. Only the
-      # feed is purged: the zone also serves the plugin registry.
-      - name: Purge the feed
+      # shelf is purged: the zone also serves the versions and the plugin
+      # registry.
+      - name: Purge the shelf
         env:
           SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
           API_KEY: ${{ secrets.BUNNY_API_KEY }}
@@ -1684,12 +1786,12 @@ jobs:
           umask 077
           printf 'AccessKey: %s\n' "$API_KEY" > "$RUNNER_TEMP/api.header"
 
-          address=$(jq -rn --arg url "$SERVED_FROM/$SHELF/latest.json" '$url | @uri')
+          address=$(jq -rn --arg url "$SERVED_FROM/releases/$SHELF/*" '$url | @uri')
           code=$(curl -sS -o /dev/null -w '%{http_code}' \
             -X POST "https://api.bunny.net/purge?url=$address" \
             -H @"$RUNNER_TEMP/api.header" -H 'Content-Length: 0')
           echo "purge $code"
-          case "$code" in 20*) ;; *) echo "::error::the feed was not purged: $code"; exit 1 ;; esac
+          case "$code" in 20*) ;; *) echo "::error::the shelf was not purged: $code"; exit 1 ;; esac
 
       # That a stranger with no key fetches the feed just written, at the
       # address installed copies and the page read it from.
@@ -1699,7 +1801,8 @@ jobs:
           SHELF: ${{ needs.naming.outputs.shelf }}
         run: |
           set -euo pipefail
-          feed="$RUNNER_TEMP/feed/latest.json"
+          feed="$RUNNER_TEMP/upload/shelf/latest.json"
+          at="releases/$SHELF/latest.json"
           want=$(stat -c%s "$feed")
           sum=$(sha256sum "$feed" | cut -d' ' -f1)
 
@@ -1714,7 +1817,7 @@ jobs:
             [ "$try" = 1 ] || sleep 10
             # -w ends no line of its own, and read wants one.
             read -r code length < <(curl -sS -o "$RUNNER_TEMP/fetched" -L \
-              -w '%{http_code} %{size_download}\n' "$SERVED_FROM/$SHELF/latest.json" || true)
+              -w '%{http_code} %{size_download}\n' "$SERVED_FROM/$at" || true)
             if [ "${code:-0}" != 200 ] || [ "${length:-0}" != "$want" ]; then
               continue
             fi
@@ -1722,12 +1825,12 @@ jobs:
             [ "$got" = "$sum" ] && break
           done
 
-          echo "${code:-—}  $SHELF/latest.json  ${length:-0} of $want"
+          echo "${code:-—}  $at  ${length:-0} of $want"
           if [ "${code:-0}" != 200 ] || [ "${length:-0}" != "$want" ]; then
-            echo "::error::$SHELF/latest.json did not come back whole from $SERVED_FROM"
+            echo "::error::$at did not come back whole from $SERVED_FROM"
             exit 1
           fi
           if [ "$got" != "$sum" ]; then
-            echo "::error::$SHELF/latest.json came back as other bytes from $SERVED_FROM"
+            echo "::error::$at came back as other bytes from $SERVED_FROM"
             exit 1
           fi

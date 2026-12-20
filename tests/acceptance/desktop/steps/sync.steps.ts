@@ -30,6 +30,10 @@ When('the sync server stops', async ({ person }) => {
   await person.sync.pause()
 })
 
+When('the account server stops', async ({ person }) => {
+  await person.sync.pauseAccount()
+})
+
 When('the sync server runs again', async ({ person }) => {
   await person.sync.resume()
 })

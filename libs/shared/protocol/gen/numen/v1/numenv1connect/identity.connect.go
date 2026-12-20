@@ -36,6 +36,9 @@ const (
 	// IdentityServiceGetIdentityProcedure is the fully-qualified name of the IdentityService's
 	// GetIdentity RPC.
 	IdentityServiceGetIdentityProcedure = "/numen.v1.IdentityService/GetIdentity"
+	// IdentityServiceWatchIdentityProcedure is the fully-qualified name of the IdentityService's
+	// WatchIdentity RPC.
+	IdentityServiceWatchIdentityProcedure = "/numen.v1.IdentityService/WatchIdentity"
 	// IdentityServiceGenerateRecoveryWordsProcedure is the fully-qualified name of the
 	// IdentityService's GenerateRecoveryWords RPC.
 	IdentityServiceGenerateRecoveryWordsProcedure = "/numen.v1.IdentityService/GenerateRecoveryWords"
@@ -86,6 +89,10 @@ const (
 type IdentityServiceClient interface {
 	// GetIdentity returns the identity of this device, or none when the device holds no identity.
 	GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error)
+	// WatchIdentity reports to the window when the identity of this device may have changed, as when this device is removed
+	// from it or a restore completes: once when the stream opens and again after each change. The window reads it with
+	// GetIdentity.
+	WatchIdentity(context.Context, *connect.Request[v1.WatchIdentityRequest]) (*connect.ServerStreamForClient[v1.WatchIdentityResponse], error)
 	// GenerateRecoveryWords returns 12 new recovery words and keeps nothing.
 	GenerateRecoveryWords(context.Context, *connect.Request[v1.GenerateRecoveryWordsRequest]) (*connect.Response[v1.GenerateRecoveryWordsResponse], error)
 	// CreateIdentity keeps an identity on this device for the 12 recovery words. The same words give
@@ -147,6 +154,12 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+IdentityServiceGetIdentityProcedure,
 			connect.WithSchema(identityServiceMethods.ByName("GetIdentity")),
+			connect.WithClientOptions(opts...),
+		),
+		watchIdentity: connect.NewClient[v1.WatchIdentityRequest, v1.WatchIdentityResponse](
+			httpClient,
+			baseURL+IdentityServiceWatchIdentityProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("WatchIdentity")),
 			connect.WithClientOptions(opts...),
 		),
 		generateRecoveryWords: connect.NewClient[v1.GenerateRecoveryWordsRequest, v1.GenerateRecoveryWordsResponse](
@@ -245,6 +258,7 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // identityServiceClient implements IdentityServiceClient.
 type identityServiceClient struct {
 	getIdentity           *connect.Client[v1.GetIdentityRequest, v1.GetIdentityResponse]
+	watchIdentity         *connect.Client[v1.WatchIdentityRequest, v1.WatchIdentityResponse]
 	generateRecoveryWords *connect.Client[v1.GenerateRecoveryWordsRequest, v1.GenerateRecoveryWordsResponse]
 	createIdentity        *connect.Client[v1.CreateIdentityRequest, v1.CreateIdentityResponse]
 	startRestore          *connect.Client[v1.StartRestoreRequest, v1.StartRestoreResponse]
@@ -265,6 +279,11 @@ type identityServiceClient struct {
 // GetIdentity calls numen.v1.IdentityService.GetIdentity.
 func (c *identityServiceClient) GetIdentity(ctx context.Context, req *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error) {
 	return c.getIdentity.CallUnary(ctx, req)
+}
+
+// WatchIdentity calls numen.v1.IdentityService.WatchIdentity.
+func (c *identityServiceClient) WatchIdentity(ctx context.Context, req *connect.Request[v1.WatchIdentityRequest]) (*connect.ServerStreamForClient[v1.WatchIdentityResponse], error) {
+	return c.watchIdentity.CallServerStream(ctx, req)
 }
 
 // GenerateRecoveryWords calls numen.v1.IdentityService.GenerateRecoveryWords.
@@ -346,6 +365,10 @@ func (c *identityServiceClient) ConfirmRecoveryWords(ctx context.Context, req *c
 type IdentityServiceHandler interface {
 	// GetIdentity returns the identity of this device, or none when the device holds no identity.
 	GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error)
+	// WatchIdentity reports to the window when the identity of this device may have changed, as when this device is removed
+	// from it or a restore completes: once when the stream opens and again after each change. The window reads it with
+	// GetIdentity.
+	WatchIdentity(context.Context, *connect.Request[v1.WatchIdentityRequest], *connect.ServerStream[v1.WatchIdentityResponse]) error
 	// GenerateRecoveryWords returns 12 new recovery words and keeps nothing.
 	GenerateRecoveryWords(context.Context, *connect.Request[v1.GenerateRecoveryWordsRequest]) (*connect.Response[v1.GenerateRecoveryWordsResponse], error)
 	// CreateIdentity keeps an identity on this device for the 12 recovery words. The same words give
@@ -403,6 +426,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		IdentityServiceGetIdentityProcedure,
 		svc.GetIdentity,
 		connect.WithSchema(identityServiceMethods.ByName("GetIdentity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceWatchIdentityHandler := connect.NewServerStreamHandler(
+		IdentityServiceWatchIdentityProcedure,
+		svc.WatchIdentity,
+		connect.WithSchema(identityServiceMethods.ByName("WatchIdentity")),
 		connect.WithHandlerOptions(opts...),
 	)
 	identityServiceGenerateRecoveryWordsHandler := connect.NewUnaryHandler(
@@ -499,6 +528,8 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case IdentityServiceGetIdentityProcedure:
 			identityServiceGetIdentityHandler.ServeHTTP(w, r)
+		case IdentityServiceWatchIdentityProcedure:
+			identityServiceWatchIdentityHandler.ServeHTTP(w, r)
 		case IdentityServiceGenerateRecoveryWordsProcedure:
 			identityServiceGenerateRecoveryWordsHandler.ServeHTTP(w, r)
 		case IdentityServiceCreateIdentityProcedure:
@@ -540,6 +571,10 @@ type UnimplementedIdentityServiceHandler struct{}
 
 func (UnimplementedIdentityServiceHandler) GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.IdentityService.GetIdentity is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) WatchIdentity(context.Context, *connect.Request[v1.WatchIdentityRequest], *connect.ServerStream[v1.WatchIdentityResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.IdentityService.WatchIdentity is not implemented"))
 }
 
 func (UnimplementedIdentityServiceHandler) GenerateRecoveryWords(context.Context, *connect.Request[v1.GenerateRecoveryWordsRequest]) (*connect.Response[v1.GenerateRecoveryWordsResponse], error) {

@@ -2,14 +2,10 @@ package drivingcalls
 
 import (
 	"go/ast"
-	"os"
 	"path/filepath"
 	"slices"
-	"strings"
-	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
-	"gopkg.in/yaml.v3"
 )
 
 func getPortFields(file *ast.File) []string {
@@ -61,41 +57,4 @@ func getFieldCalls(file *ast.File, fields []string) []string {
 
 func isDrivingAdapterFile(rel string) bool {
 	return load.IsAmong([]string{"adapter/cli", "adapter/window", "adapter/plugin"}, filepath.ToSlash(filepath.Dir(rel)))
-}
-
-func depguardFiles(t *testing.T) []string {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", ".golangci.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var config struct {
-		Linters struct {
-			Settings struct {
-				Depguard struct {
-					Rules map[string]struct {
-						Files []string `yaml:"files"`
-					} `yaml:"rules"`
-				} `yaml:"depguard"`
-			} `yaml:"settings"`
-		} `yaml:"linters"`
-	}
-	if err := yaml.Unmarshal(raw, &config); err != nil {
-		t.Fatal(err)
-	}
-	return config.Linters.Settings.Depguard.Rules["driving-adapter"].Files
-}
-
-func getUncoveredPatterns(driving map[string]bool, patterns []string) []string {
-	var found []string
-	for one := range driving {
-		if !slices.ContainsFunc(patterns, func(pattern string) bool {
-			target := strings.TrimSuffix(strings.TrimPrefix(pattern, "**/"), "/**")
-			return !strings.HasPrefix(pattern, "!") && (one == target || strings.HasPrefix(one, target+"/"))
-		}) {
-			found = append(found, one)
-		}
-	}
-	slices.Sort(found)
-	return found
 }

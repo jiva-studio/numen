@@ -18,7 +18,7 @@
 </picture>
 </p>
 
-[![Total Downloads](https://img.shields.io/github/downloads/jiva-studio/numen/total?color=2ea44f&logo=github)](https://github.com/jiva-studio/numen/releases)
+[![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fnumen-stats.s3.us-east-2.amazonaws.com%2Fpublic%2Fdownloads.json)](https://numen.md/#get)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/akdasa/d232b23b1b45234f6fd6570b93f2e63a/raw/coverage.json)](https://github.com/jiva-studio/numen)
 [![Mutation Score](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/akdasa/d232b23b1b45234f6fd6570b93f2e63a/raw/mutation.json)](https://github.com/jiva-studio/numen)
@@ -82,11 +82,11 @@ The study of energy and its transformations. See also [[Entropy]].
 
 ## Download
 
-| Platform                          | Download                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **macOS** (Apple Silicon & Intel) | [.dmg](https://github.com/jiva-studio/numen/releases/latest/download/numen-macos.dmg)                                                                                                                                                                                                                                                                                                                                                                            |
-| **Windows** (x64)                 | [Installer (.exe)](https://github.com/jiva-studio/numen/releases/latest/download/numen-windows-setup.exe) · [Portable (.zip)](https://github.com/jiva-studio/numen/releases/latest/download/numen-windows-amd64.zip)                                                                                                                                                                                                                                              |
-| **Linux** (x64)                   | [.deb](https://github.com/jiva-studio/numen/releases/latest/download/numen-linux-amd64.deb) · [.rpm](https://github.com/jiva-studio/numen/releases/latest/download/numen-linux-amd64.rpm) · [Flatpak](https://github.com/jiva-studio/numen/releases/latest/download/numen-linux-amd64.flatpak) · [Snap](https://github.com/jiva-studio/numen/releases/latest/download/numen-linux-amd64.snap) · [.tar.gz](https://github.com/jiva-studio/numen/releases/latest/download/numen-linux-amd64.tar.gz) |
+| Platform                          | Download                                                                                                                                                                                                                                                                                                                                                        |
+| :-------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **macOS** (Apple Silicon & Intel) | [.dmg](https://dl.numen.md/releases/latest/numen-macos.dmg)                                                                                                                                                                                                                                                                                                     |
+| **Windows** (x64)                 | [Installer (.exe)](https://dl.numen.md/releases/latest/numen-windows-setup.exe) · [Portable (.zip)](https://dl.numen.md/releases/latest/numen-windows-amd64.zip)                                                                                                                                                                                                |
+| **Linux** (x64)                   | [.deb](https://dl.numen.md/releases/latest/numen-linux-amd64.deb) · [.rpm](https://dl.numen.md/releases/latest/numen-linux-amd64.rpm) · [Flatpak](https://dl.numen.md/releases/latest/numen-linux-amd64.flatpak) · [Snap](https://dl.numen.md/releases/latest/numen-linux-amd64.snap) · [.tar.gz](https://dl.numen.md/releases/latest/numen-linux-amd64.tar.gz) |
 
 <details>
 <summary><b>Package managers (Arch AUR & Nix / NixOS)</b></summary>
@@ -96,7 +96,7 @@ The study of energy and its transformations. See also [[Entropy]].
 paru -S numen-bin   # or: yay -S numen-bin
 
 # Nix / NixOS
-nix run tarball+https://dl.numen.md/latest/numen-nix.tar.gz
+nix run tarball+https://dl.numen.md/releases/latest/numen-nix.tar.gz
 ```
 
 See the [Installation Guide](https://docs.numen.md/install/) for Flatpak/Snap permissions, NixOS config, and data paths.

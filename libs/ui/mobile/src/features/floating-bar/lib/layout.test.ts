@@ -16,6 +16,7 @@ describe('where the parts of the bar stand', () => {
       capsule: 'aside',
       search: 'shown',
       agent: 'aside',
+      page: 'sunk',
     })
   })
 
@@ -24,6 +25,7 @@ describe('where the parts of the bar stand', () => {
       capsule: 'aside',
       search: 'aside',
       agent: 'shown',
+      page: 'sunk',
     })
   })
 

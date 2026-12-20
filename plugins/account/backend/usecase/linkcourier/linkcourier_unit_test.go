@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -758,5 +759,362 @@ func TestCourier_Execute_RelayNamesAWaitForANewChannel_WaitsIt(t *testing.T) {
 
 	if len(h.clock.waits) != 1 || h.clock.waits[0] != time.Minute {
 		t.Errorf("waits = %v, want the minute the server named", h.clock.waits)
+	}
+}
+
+func TestCourier_AsksTheCoreForWorkFor20SecondsAndTheRelayForMessagesFor10(t *testing.T) {
+	h := newCourierHarness()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	asked, once := make(chan struct{}), sync.Once{}
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		once.Do(func() { close(asked) })
+		return relay.Messages{IsClosed: true}, nil
+	}
+	h.core.getWorkFn = func(_ context.Context, since uint64, _ time.Duration) (ports.LinkWork, error) {
+		if since == 0 {
+			return ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-scanner-16b")}, nil
+		}
+		<-asked
+		cancel()
+		return ports.LinkWork{}, ctx.Err()
+	}
+
+	if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want canceled", err)
+	}
+
+	if h.core.workCalls[0].wait != 20*time.Second {
+		t.Errorf("the core was asked for work for %s, want 20s", h.core.workCalls[0].wait)
+	}
+	if len(h.relay.waitCalls) != 1 || h.relay.waitCalls[0].wait != 10*time.Second {
+		t.Errorf("the relay was asked for messages %+v, want once for 10s", h.relay.waitCalls)
+	}
+}
+
+func TestCourier_Execute_WaitsForTheReaderOfTheChannelBeforeItReturnsOrSwitches(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newCourierHarness()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var mu sync.Mutex
+		ended := map[string]bool{}
+		started := make(chan struct{}, 2)
+		h.relay.waitFn = func(wctx context.Context, channelID []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
+			started <- struct{}{}
+			<-wctx.Done()
+			time.Sleep(20 * time.Millisecond)
+			mu.Lock()
+			ended[string(channelID)] = true
+			mu.Unlock()
+			return relay.Messages{}, wctx.Err()
+		}
+		var sentAfterTheFirstEnded bool
+		h.relay.sendFn = func(_ context.Context, channelID []byte, _ relay.Side, _ []byte) (uint32, error) {
+			if string(channelID) == "chan-second-16bb" {
+				mu.Lock()
+				sentAfterTheFirstEnded = ended["chan-first-16bbb"]
+				mu.Unlock()
+			}
+			return 1, nil
+		}
+		h.core.getWorkFn = func(_ context.Context, since uint64, _ time.Duration) (ports.LinkWork, error) {
+			switch since {
+			case 0:
+				return ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-first-16bbb")}, nil
+			case 1:
+				<-started
+				return ports.LinkWork{Version: 2, IsActive: true, ChannelID: []byte("chan-second-16bb"), Outbound: [][]byte{[]byte("offer")}}, nil
+			default:
+				<-started
+				cancel()
+				return ports.LinkWork{}, ctx.Err()
+			}
+		}
+
+		if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Execute = %v, want canceled", err)
+		}
+
+		mu.Lock()
+		defer mu.Unlock()
+		if !sentAfterTheFirstEnded {
+			t.Error("the offer went to the second channel while the reader of the first still ran, want the first reader ended")
+		}
+		if !ended["chan-second-16bb"] {
+			t.Error("Execute returned while the reader of the second channel still ran, want it ended")
+		}
+	})
+}
+
+func TestCourier_Execute_CarriesNoWorkAfterTheContextEnded(t *testing.T) {
+	h := newCourierHarness()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h.core.getWorkFn = func(context.Context, uint64, time.Duration) (ports.LinkWork, error) {
+		cancel()
+		return ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-scanner-16b"), Outbound: [][]byte{[]byte("offer")}}, nil
+	}
+
+	if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want canceled", err)
+	}
+
+	if len(h.relay.sends) != 0 {
+		t.Errorf("sends = %+v, want none after the context ended", h.relay.sends)
+	}
+}
+
+func TestCourier_Execute_SkipsOnlyWorkThatIsUnchangedAndInactive(t *testing.T) {
+	h := newCourierHarness()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		return relay.Messages{IsClosed: true}, nil
+	}
+	works := []ports.LinkWork{
+		{Version: 0, IsActive: true, ChannelID: []byte("chan-scanner-16b"), Outbound: [][]byte{[]byte("offer")}},
+		{Version: 5, IsActive: false},
+		{Version: 5, IsActive: false, Server: "https://other.example"},
+	}
+	h.core.getWorkFn = func(_ context.Context, _ uint64, _ time.Duration) (ports.LinkWork, error) {
+		h.core.mu.Lock()
+		step := len(h.core.workCalls) - 1
+		h.core.mu.Unlock()
+		if step < len(works) {
+			return works[step], nil
+		}
+		cancel()
+		return ports.LinkWork{}, ctx.Err()
+	}
+
+	if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want canceled", err)
+	}
+
+	if len(h.relay.sends) != 1 {
+		t.Errorf("sends = %+v, want the offer of the active work", h.relay.sends)
+	}
+	var since []uint64
+	for _, call := range h.core.workCalls {
+		since = append(since, call.since)
+	}
+	if !slices.Equal(since, []uint64{0, 0, 5, 5}) {
+		t.Errorf("the core was asked for work since %v, want [0 0 5 5]", since)
+	}
+	if len(h.health.reported) != 0 {
+		t.Errorf("reported = %+v, want nothing for unchanged inactive work", h.health.reported)
+	}
+}
+
+func TestCourier_Execute_WaitsFromTheFirstStepAgainAfterWorkThatSucceeded(t *testing.T) {
+	h := newCourierHarness()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	results := []error{errors.New("the core is busy"), errors.New("the core is busy"), nil, errors.New("the core is busy")}
+	h.core.getWorkFn = func(context.Context, uint64, time.Duration) (ports.LinkWork, error) {
+		h.core.mu.Lock()
+		step := len(h.core.workCalls) - 1
+		h.core.mu.Unlock()
+		if step < len(results) {
+			return ports.LinkWork{Version: uint64(step + 1)}, results[step]
+		}
+		cancel()
+		return ports.LinkWork{}, ctx.Err()
+	}
+	h.clock.waitFn = func(context.Context, time.Duration) error { return nil }
+
+	if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want canceled", err)
+	}
+
+	if !slices.Equal(h.clock.waits, []time.Duration{time.Second, 2 * time.Second, time.Second}) {
+		t.Errorf("waits = %v, want [1s 2s 1s]", h.clock.waits)
+	}
+}
+
+func TestCourier_Carry_MakesAChannelOnlyWhenTheCoreWantsOneAndHasNone(t *testing.T) {
+	for name, work := range map[string]ports.LinkWork{
+		"no channel wanted":       {Version: 1, IsActive: true},
+		"a channel that is there": {Version: 1, IsActive: true, WantsChannel: true, ChannelID: []byte("chan-scanner-16b")},
+	} {
+		h := newCourierHarness()
+		var created []byte
+		var current channelState
+
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatalf("%s: carry = %v", name, err)
+		}
+		stopWaits(&current)
+
+		if h.relay.createCalls != 0 {
+			t.Errorf("%s: %d channels made, want none", name, h.relay.createCalls)
+		}
+	}
+}
+
+func TestCourier_Carry_StartsNoReaderWithoutAChannel(t *testing.T) {
+	h := newCourierHarness()
+	var created []byte
+	var current channelState
+
+	if err := h.courier.carry(t.Context(), ports.LinkWork{Version: 1, IsActive: true}, &created, &current); err != nil {
+		t.Fatal(err)
+	}
+
+	if current.stopWaits != nil {
+		stopWaits(&current)
+		t.Error("a reader started for work without a channel, want none")
+	}
+}
+
+func TestCourier_Carry_ReportsAFailedSendAndStartsNoReader(t *testing.T) {
+	h := newCourierHarness()
+	h.relay.sendFn = func(context.Context, []byte, relay.Side, []byte) (uint32, error) { return 0, errors.New("network") }
+	var created []byte
+	var current channelState
+	work := ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-scanner-16b"), Outbound: [][]byte{[]byte("offer")}}
+
+	err := h.courier.carry(t.Context(), work, &created, &current)
+
+	if err == nil {
+		t.Error("carry of a failed send = nil, want the failure")
+	}
+	if current.stopWaits != nil {
+		stopWaits(&current)
+		t.Error("a reader started after a failed send, want none")
+	}
+}
+
+func TestCourier_Carry_StopsTheReaderWhenTheLinkEnds(t *testing.T) {
+	h := newCourierHarness()
+	var created []byte
+	var current channelState
+	channel := []byte("chan-scanner-16b")
+	if err := h.courier.carry(t.Context(), ports.LinkWork{Version: 1, IsActive: true, ChannelID: channel}, &created, &current); err != nil {
+		t.Fatal(err)
+	}
+	reader := current.ended
+
+	if err := h.courier.carry(t.Context(), ports.LinkWork{Version: 2, IsActive: true, ChannelID: channel, IsClosed: true}, &created, &current); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-reader:
+	default:
+		stopWaits(&current)
+		t.Error("the reader still runs after the link ended, want it stopped")
+	}
+}
+
+func countReaders(t *testing.T, works ...ports.LinkWork) int {
+	t.Helper()
+	h := newCourierHarness()
+	started := make(chan struct{}, 4)
+	h.relay.waitFn = func(wctx context.Context, _ []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
+		started <- struct{}{}
+		<-wctx.Done()
+		return relay.Messages{}, wctx.Err()
+	}
+	var created []byte
+	var current channelState
+	for _, work := range works {
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readers := 0
+	for {
+		select {
+		case <-started:
+			readers++
+		case <-time.After(100 * time.Millisecond):
+			stopWaits(&current)
+			return readers
+		}
+	}
+}
+
+func TestCourier_Carry_RunsOneReaderPerChannel(t *testing.T) {
+	channel := []byte("chan-scanner-16b")
+
+	readers := countReaders(t, ports.LinkWork{Version: 1, IsActive: true, ChannelID: channel}, ports.LinkWork{Version: 2, IsActive: true, ChannelID: channel})
+
+	if readers != 1 {
+		t.Errorf("%d readers for one channel, want 1", readers)
+	}
+}
+
+func TestCourier_Carry_RunsNoReaderOnAClosedChannel(t *testing.T) {
+	channel := []byte("chan-scanner-16b")
+
+	readers := countReaders(t, ports.LinkWork{Version: 1, IsActive: true, ChannelID: channel, IsClosed: true}, ports.LinkWork{Version: 2, IsActive: true, ChannelID: channel})
+
+	if readers != 0 {
+		t.Errorf("%d readers for a closed channel, want none", readers)
+	}
+}
+
+func TestCourier_ReadInbound_WaitsFromTheFirstStepAgainAfterAnAnswer(t *testing.T) {
+	h := newCourierHarness()
+	answers := []error{errors.New("the relay is away"), nil, errors.New("the relay is away")}
+	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		h.relay.mu.Lock()
+		step := len(h.relay.waitCalls) - 1
+		h.relay.mu.Unlock()
+		if step < len(answers) {
+			return relay.Messages{}, answers[step]
+		}
+		return relay.Messages{IsClosed: true}, nil
+	}
+	h.clock.waitFn = func(context.Context, time.Duration) error { return nil }
+
+	h.courier.readInbound(t.Context(), []byte("ch1"), relay.Scanner)
+
+	if !slices.Equal(h.clock.waits, []time.Duration{time.Second, time.Second}) {
+		t.Errorf("waits = %v, want [1s 1s]", h.clock.waits)
+	}
+}
+
+func TestCourier_ClearsNoHealthItItDidNotRaise(t *testing.T) {
+	h := newCourierHarness()
+	var created []byte
+	var current channelState
+
+	if err := h.courier.carry(t.Context(), ports.LinkWork{Version: 1, IsActive: true, WantsChannel: true}, &created, &current); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(h.health.cleared) != 0 {
+		t.Errorf("cleared = %v, want nothing", h.health.cleared)
+	}
+}
+
+type countingChooser struct{ count int }
+
+func (c *countingChooser) Execute(context.Context) error {
+	c.count++
+	return nil
+}
+
+func TestCourier_Carry_ChoosesTheServerOnceThisDeviceJoined(t *testing.T) {
+	h := newCourierHarness()
+	choose := &countingChooser{}
+	h.courier.deps.Choose = choose
+	var created []byte
+	var current channelState
+	channel := []byte("chan-scanner-16b")
+
+	for version, isJoined := range []bool{false, true, true} {
+		work := ports.LinkWork{Version: uint64(version + 1), IsActive: true, ChannelID: channel, IsJoined: isJoined}
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stopWaits(&current)
+
+	if choose.count != 1 {
+		t.Errorf("chose %d times, want once: when this device joined the account", choose.count)
 	}
 }

@@ -21,6 +21,10 @@ describe('how each screen moves', () => {
     expect(getScreenMotion(2, position)).toBe('out-right')
     expect(getScreenMotion(1, position)).toBe('hidden-right')
   })
+
+  it('brings the screen in force in from the left when it is also the screen before', () => {
+    expect(getScreenMotion(1, { current: 1, previous: 1, hasMoved: true })).toBe('in-left')
+  })
 })
 
 describe('the screen a swipe reaches', () => {
