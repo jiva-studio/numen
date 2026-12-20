@@ -85,16 +85,8 @@ func (r pageRun) reconcile(ctx context.Context) error {
 		if err != nil {
 			return errors.Join(append(failures, err)...)
 		}
-		for _, change := range page.Changes {
-			if change != nil {
-				present[string(change.Stored.GetFileID())] = true
-			}
-		}
-		isStopped, failed, err := r.applyPage(ctx, page)
+		isStopped, failed, err := r.applyListedPage(ctx, page, present)
 		failures = append(failures, failed...)
-		if err == nil {
-			err = r.records.WriteRecords(ctx, r.id, r.state.records.List())
-		}
 		if err != nil {
 			return errors.Join(append(failures, err)...)
 		}
@@ -109,6 +101,19 @@ func (r pageRun) reconcile(ctx context.Context) error {
 		}
 		since = page.NextSeq
 	}
+}
+
+func (r pageRun) applyListedPage(ctx context.Context, page note.SharePage, present map[string]bool) (bool, []error, error) {
+	for _, change := range page.Changes {
+		if change != nil {
+			present[string(change.Stored.GetFileID())] = true
+		}
+	}
+	isStopped, failed, err := r.applyPage(ctx, page)
+	if err == nil {
+		err = r.records.WriteRecords(ctx, r.id, r.state.records.List())
+	}
+	return isStopped, failed, err
 }
 
 func (r pageRun) removeAbsent(ctx context.Context, present map[string]bool, next uint64) error {
