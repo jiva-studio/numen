@@ -126,7 +126,6 @@ func readWholeReply(reader *bufio.Reader, state *chatReader) (*llm.ChatFinish, e
 func readChatStream(ctx context.Context, reader *bufio.Reader, wait time.Duration, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	state := &chatReader{send: send, calls: nil, finish: "", reason: llm.FinishReason_FINISH_REASON_STOP, isDone: false}
 	isWhole, err := awaitFirstByte(ctx, reader, wait)
-	// gomutants:disable-next-line BRANCH_IF reason="the reply is then read as a stream, and the first wait for a line ends with the same cancel or silence"
 	if err != nil {
 		return nil, err
 	}
@@ -201,10 +200,10 @@ func awaitFirstByte(ctx context.Context, reader *bufio.Reader, wait time.Duratio
 		return isWhole, nil
 	case <-waiting.Done():
 		if ctx.Err() != nil {
-			// gomutants:disable-next-line RETURN_TRUE,RETURN_ERROR_NIL reason="the caller reads no flag beside an error, and without the error the reply is read as a stream whose first wait ends with the same cancel or silence"
+			// gomutants:disable-next-line RETURN_TRUE reason="the caller reads no flag beside an error"
 			return false, ctx.Err()
 		}
-		// gomutants:disable-next-line RETURN_TRUE,RETURN_ERROR_NIL reason="the caller reads no flag beside an error, and without the error the reply is read as a stream whose first wait ends with the same cancel or silence"
+		// gomutants:disable-next-line RETURN_TRUE reason="the caller reads no flag beside an error"
 		return false, errSilent
 	}
 }
