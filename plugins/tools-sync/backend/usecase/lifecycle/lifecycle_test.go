@@ -139,6 +139,25 @@ func TestSuspend_SendsTheNoteCreatedOnThePhoneBeforeItStops(t *testing.T) {
 	}
 }
 
+func TestSuspend_SendsTheNoteWrittenOnThePhoneJustBeforeItLeaves(t *testing.T) {
+	w := synctest.NewPhoneWorld(t)
+	life := newLifecycle(w, &synctest.Stream{})
+	if err := life.Resume(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w.Phone.WriteNote(synctest.PhoneVault, "Shopping list.md", "bread")
+	w.Clock.Advance(time.Second)
+
+	if err := life.Suspend(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	w.SyncComputer(t)
+	if text, ok := w.Computer.ReadNote(synctest.ComputerVault, "Shopping list.md"); !ok || text != "bread" {
+		t.Errorf("note on the computer = %q (there: %v), want bread", text, ok)
+	}
+}
+
 // slowPass is a pass that does not end until the context does: a connection that hangs.
 type slowPass struct{ started chan struct{} }
 
