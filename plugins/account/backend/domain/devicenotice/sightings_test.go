@@ -10,18 +10,20 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
+// newChainOfDevices returns a chain where the recovery words added the first device and the first device added the others.
 func newChainOfDevices(t *testing.T, names ...string) notifyChain {
 	t.Helper()
 	c := newNotifyChain(t, names...)
-	for _, name := range names {
-		c.add(t, c.recovery, name)
+	c.add(t, c.recovery, names[0])
+	for _, name := range names[1:] {
+		c.add(t, c.devices[names[0]], name)
 	}
 	return c
 }
 
 func TestSightings_TakeTheTimeOfTheLookForNewEntriesOnceARecordExists(t *testing.T) {
 	t.Parallel()
-	c := newChainOfDevices(t, "A")
+	c := newChainOfDevices(t, "A", "B")
 	now := c.at.Add(time.Hour)
 	var sightings Sightings
 	sightings.Load(map[string]int64{}, nil)
@@ -40,7 +42,7 @@ func TestSightings_TakeTheTimeOfTheLookForNewEntriesOnceARecordExists(t *testing
 
 func TestSightings_RecordEveryEntryNotSeenBefore(t *testing.T) {
 	t.Parallel()
-	c := newChainOfDevices(t, "A", "B", "C", "D", "E")
+	c := newChainOfDevices(t, "A", "B", "C", "D", "E", "F")
 	known := signedTimes(c.chain)
 	for id := range known {
 		delete(known, id)
