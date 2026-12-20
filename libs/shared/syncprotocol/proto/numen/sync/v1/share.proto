@@ -150,9 +150,14 @@ message GetShareChangesRequest {
 message GetShareChangesResponse {
   // changes are ordered by seq, then file_id; a batch is never split.
   repeated ShareChange changes = 1;
-  // next_seq is the highest seq in the page, or since_seq for an empty page.
+  // next_seq is the highest seq in the page, or since_seq for an empty page. On the last page it is at least the seq
+  // up to which the server pruned deletion records, so a cursor kept after a full listing is never answered with reset.
   uint64 next_seq = 2;
   bool has_more = 3;
+  // reset is true when since_seq is older than the deletion records the server keeps: a deletion or an exit from the
+  // share may be gone from the feed. The reader lists the share again from since_seq 0 and removes the files the
+  // listing does not name. A reset page carries changes, next_seq and has_more like any other page.
+  bool reset = 4;
 }
 
 message ShareChange {
