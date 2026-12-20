@@ -40,6 +40,16 @@ func TestPluginAdapterRuleDeniesEveryOtherAdapter(t *testing.T) {
 	})
 }
 
+// A new package of internal/adapter/ or of the index adapter is driven: it imports no use case and no composition root.
+func TestDrivenAdapterRuleCoversANewPackage(t *testing.T) {
+	settings := readRootSettings(t)
+	for _, dir := range []string{"internal/adapter/newadapter", "internal/adapter/plugin/newpart", "adapter/index/newindex"} {
+		file := "/repo/libs/core/kernel/" + dir + "/probe.go"
+		checkDenied(t, settings, "driven-adapter", file, []string{load.CoreImportPath + "/usecase/vault", load.CoreImportPath + "/container"})
+		checkAllowed(t, settings, "driven-adapter", file, []string{load.CoreImportPath + "/port/vaultport"})
+	}
+}
+
 func TestCatalogAdapterRuleDeniesEveryOtherAdapter(t *testing.T) {
 	settings := readRootSettings(t)
 	adapters := []string{"localsource", "indexsource", "packagecache", "snapshotcache", "newsource"}

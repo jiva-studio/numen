@@ -180,6 +180,20 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/port/"
               desc: "a port package is an independent contract and imports no sibling port package"
 
+        # Every package of internal/adapter/ and of the index adapter is driven, including the ones that implement no
+        # port themselves. go/adapter-role holds every other driven adapter, read from the port it implements, to the same rule.
+        driven-adapter:
+          list-mode: lax
+          files:
+            - "**/libs/core/kernel/internal/adapter/**"
+            - "**/libs/core/kernel/adapter/index/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/usecase"
+              desc: "a driven adapter stands behind a port and runs no scenario"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/container"
+              desc: "an adapter is given what it needs and assembles nothing"
+
         # The packages of the window adapter, of the host side that serves plugin calls and of the wire library are
         # driving, and so are the applications. go/layers holds every other driving adapter, read from its imports, to
         # the same rule, and go/adapter-role keeps a driven adapter off the use cases and the composition root.
