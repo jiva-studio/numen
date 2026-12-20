@@ -63,6 +63,7 @@ func (s *Server) EmbedTexts(ctx context.Context, address, token string, batch em
 		return embedding.Vectors{}, err
 	}
 	body, err := json.Marshal(embedBody{Model: batch.Model, Input: batch.Texts})
+	// gomutants:disable-next-line BRANCH_IF reason="the body holds only a string and a list of strings, which json.Marshal never fails on"
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
@@ -81,9 +82,11 @@ func (s *Server) EmbedTexts(ctx context.Context, address, token string, batch em
 		return embedding.Vectors{}, errors.Join(session.ErrUnreachable, err)
 	}
 	defer closeBody(response.Body)
+	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT reason="net/http reads a 1xx answer as interim and no upgrade is asked for, so a final status below 200 never arrives"
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return embedding.Vectors{}, readStatus(response)
 	}
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return embedding.Vectors{}, errors.Join(session.ErrUnreachable, err)
@@ -153,6 +156,7 @@ func readStatus(response *http.Response) error {
 }
 
 func closeBody(body io.Closer) {
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if err := body.Close(); err != nil {
 		return
 	}

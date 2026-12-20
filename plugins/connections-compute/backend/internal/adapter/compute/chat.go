@@ -79,6 +79,7 @@ func (s *Server) Chat(
 		return nil, err
 	}
 	defer closeBody(response.Body)
+	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT reason="net/http reads a 1xx answer as interim and no upgrade is asked for, so a final status below 200 never arrives"
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return nil, awaitRead(requestCtx, silenceLimit, func() error { return readStatus(response) }, errors.Join(session.ErrUnreachable, errSilent))
 	}
@@ -100,6 +101,7 @@ func (s *Server) openStream(
 	ctx, requestCtx context.Context, cancel context.CancelFunc, destination, token string, body []byte,
 ) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, destination, bytes.NewReader(body))
+	// gomutants:disable-next-line BRANCH_IF reason="the destination was parsed by getEndpointAt, the method is a constant and the context comes from context.WithCancel, so the request is always made"
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +113,7 @@ func (s *Server) openStream(
 	stopCanceling := context.AfterFunc(opening, cancel)
 	response, err := s.http.Do(request)
 	if err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="after a failed request the cancel it holds back only ends the request that already failed"
 		stopCanceling()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

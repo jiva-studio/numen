@@ -46,6 +46,7 @@ func (s *Server) ListModels(ctx context.Context, address, token string) ([]chatm
 		return nil, errors.Join(session.ErrUnreachable, err)
 	}
 	defer closeBody(response.Body)
+	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT reason="net/http reads a 1xx answer as interim and no upgrade is asked for, so a final status below 200 never arrives"
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return nil, readStatus(response)
 	}
@@ -53,6 +54,7 @@ func (s *Server) ListModels(ctx context.Context, address, token string) ([]chatm
 }
 
 func readModels(response *http.Response) ([]chatmodel.Model, error) {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, errors.Join(session.ErrUnreachable, err)

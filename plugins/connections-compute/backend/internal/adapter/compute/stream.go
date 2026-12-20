@@ -82,6 +82,7 @@ func readLines(ctx context.Context, reader *bufio.Reader) <-chan streamLine {
 			case <-ctx.Done():
 				return
 			}
+			// gomutants:disable-next-line BRANCH_IF reason="the reader returns the same error again and the channel is read only up to the first error, so the next send waits for the end of the request instead"
 			if err != nil {
 				return
 			}
@@ -105,6 +106,7 @@ func readLine(reader *bufio.Reader) ([]byte, error) {
 }
 
 func readWholeReply(reader *bufio.Reader, state *chatReader) (*llm.ChatFinish, error) {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	answer, err := io.ReadAll(io.LimitReader(reader, maxResponseBytes+1))
 	if err != nil {
 		return nil, err
@@ -124,6 +126,7 @@ func readWholeReply(reader *bufio.Reader, state *chatReader) (*llm.ChatFinish, e
 func readChatStream(ctx context.Context, reader *bufio.Reader, wait time.Duration, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	state := &chatReader{send: send, calls: nil, finish: "", reason: llm.FinishReason_FINISH_REASON_STOP, isDone: false}
 	isWhole, err := awaitFirstByte(ctx, reader, wait)
+	// gomutants:disable-next-line BRANCH_IF reason="the reply is then read as a stream, and the first wait for a line ends with the same cancel or silence"
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +177,7 @@ func awaitWholeReply(ctx context.Context, reader *bufio.Reader, state *chatReade
 func awaitRead[T any](ctx context.Context, wait time.Duration, read func() T, silent T) T {
 	// The body has no deadline of its own once its header arrived. The caller ends the request on return, which ends a
 	// read still running.
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="one value is sent once: a larger buffer changes nothing, and without one the reader blocks after the silence with no effect the caller sees"
 	done := make(chan T, 1)
 	go func() { done <- read() }()
 	waiting, stop := context.WithTimeout(ctx, wait)
@@ -187,6 +191,7 @@ func awaitRead[T any](ctx context.Context, wait time.Duration, read func() T, si
 }
 
 func awaitFirstByte(ctx context.Context, reader *bufio.Reader, wait time.Duration) (bool, error) {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="one value is sent once: a larger buffer changes nothing, and without one the sender blocks after the silence with no effect the caller sees"
 	peeked := make(chan bool, 1)
 	go func() { peeked <- isWholeReply(reader) }()
 	waiting, stop := context.WithTimeout(ctx, wait)
@@ -196,8 +201,10 @@ func awaitFirstByte(ctx context.Context, reader *bufio.Reader, wait time.Duratio
 		return isWhole, nil
 	case <-waiting.Done():
 		if ctx.Err() != nil {
+			// gomutants:disable-next-line RETURN_TRUE,RETURN_ERROR_NIL reason="the caller reads no flag beside an error, and without the error the reply is read as a stream whose first wait ends with the same cancel or silence"
 			return false, ctx.Err()
 		}
+		// gomutants:disable-next-line RETURN_TRUE,RETURN_ERROR_NIL reason="the caller reads no flag beside an error, and without the error the reply is read as a stream whose first wait ends with the same cancel or silence"
 		return false, errSilent
 	}
 }
@@ -208,6 +215,7 @@ func (r *chatReader) takeLine(data *bytes.Buffer, one streamLine) error {
 		if data.Len()+len(field) > maxResponseBytes {
 			return &streamError{err: errInvalidStream}
 		}
+		// gomutants:disable-next-line INTEGER_INCREMENT reason="after a first line of one byte the line feed parts JSON tokens that need no parting, and where it would join two tokens the event is no object either way and fails to read"
 		if data.Len() > 0 {
 			data.WriteByte('\n')
 		}
@@ -218,6 +226,7 @@ func (r *chatReader) takeLine(data *bytes.Buffer, one streamLine) error {
 			return err
 		}
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="with no error the lines below return that same nil error"
 	if one.err == nil || r.isDone {
 		return nil
 	}
@@ -298,6 +307,7 @@ func (r *chatReader) readMessage(message *streamedMessage) error {
 		}
 	}
 	for _, call := range message.ToolCalls {
+		// gomutants:disable-next-line EXPRESSION_REMOVE,ARITHMETIC_BASE,CONDITIONALS_BOUNDARY reason="a reply sent whole is at most maxResponseBytes long with its JSON around the arguments, so the arguments never reach the limit"
 		if len(r.calls) >= maxStreamedCalls || r.countArguments()+len(call.Function.Arguments) > maxResponseBytes {
 			return &streamError{err: errInvalidStream}
 		}

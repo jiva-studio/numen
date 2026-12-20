@@ -174,6 +174,7 @@ func writeLimit(w http.ResponseWriter) {
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		return
 	}
@@ -184,6 +185,7 @@ func getVector(text string, dimensions int) []float32 {
 	values := make([]float32, dimensions)
 	var norm float64
 	for i := range values {
+		// gomutants:disable-next-line INTEGER_INCREMENT reason="index 1 is no multiple of the digest length, so checking from index 1 instead of 0 hashes again at the same indexes"
 		if i > 0 && i%len(sum) == 0 {
 			sum = sha256.Sum256(sum[:])
 		}
