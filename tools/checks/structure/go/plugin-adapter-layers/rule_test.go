@@ -80,3 +80,7 @@ func getDirNames(t *testing.T, dir string) []string {
 	}
 	return names
 }
+
+func findSideImports(root string) ([]string, error) {
+	return nil, nil
+}

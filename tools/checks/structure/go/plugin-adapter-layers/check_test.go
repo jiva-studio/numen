@@ -120,3 +120,37 @@ func TestPluginSideRulesNameEveryPackage(t *testing.T) {
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
 }
+
+// A bridge is a package of internal/adapter/plugin whose name ends in bridge, and a host package is one of adapter/plugin,
+// so a new bridge and a new host package are held to the rule without an edit of it. A bridge uses the shared bridge
+// package, its own subpackages and the rest of the plugin adapter; a test file is not read.
+func TestPluginSideRule_FindsTheImportsOfANewBridgeAndHost(t *testing.T) {
+	core := load.Module
+	root := load.WriteTreeFixture(t, map[string]string{
+		"internal/adapter/plugin/newbridge/call.go": "package newbridge\n\nimport (\n" +
+			"\t_ \"" + core + "internal/adapter/plugin/commandbridge\"\n" +
+			"\t_ \"" + core + "adapter/plugin/newhost\"\n" +
+			"\t_ \"" + core + "internal/adapter/plugin/bridge\"\n" +
+			"\t_ \"" + core + "internal/adapter/plugin/transport\"\n)\n",
+		"internal/adapter/plugin/newbridge/call_test.go":   "package newbridge\n\nimport _ \"" + core + "internal/adapter/plugin/commandbridge\"\n",
+		"internal/adapter/plugin/newbridge/inner/inner.go": "package inner\n\nimport _ \"" + core + "internal/adapter/plugin/newbridge\"\n",
+		"internal/adapter/plugin/lifecycle/run.go":         "package lifecycle\n\nimport _ \"" + core + "internal/adapter/plugin/commandbridge\"\n",
+		"adapter/plugin/newhost/serve.go": "package newhost\n\nimport (\n" +
+			"\t_ \"" + core + "internal/adapter/plugin/bridge\"\n" +
+			"\t_ \"" + core + "internal/adapter/plugin/newbridge\"\n" +
+			"\t_ \"" + core + "usecase/vault\"\n)\n",
+	})
+	found, err := findSideImports(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"adapter/plugin/newhost reaches internal/adapter/plugin/bridge: the host side that serves plugin calls does not use the bridges to a plugin",
+		"adapter/plugin/newhost reaches internal/adapter/plugin/newbridge: the host side that serves plugin calls does not use the bridges to a plugin",
+		"internal/adapter/plugin/newbridge reaches adapter/plugin/newhost: a bridge to a plugin does not use the host side that serves plugin calls",
+		"internal/adapter/plugin/newbridge reaches internal/adapter/plugin/commandbridge: a bridge to a plugin does not use another bridge",
+	}
+	if !slices.Equal(found, want) {
+		t.Errorf("the rule refuses %v, want %v", found, want)
+	}
+}

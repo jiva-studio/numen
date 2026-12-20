@@ -291,6 +291,25 @@
       "target": "deadcode"
     },
     {
+      "name": "go/depguard-patterns",
+      "paths": [
+        ".golangci.yml",
+        "libs/core/kernel/**",
+        "libs/plugin/catalog/**"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/go/depguard-patterns/check_test.go",
+      "runner": "go",
+      "target": "depguard-patterns"
+    },
+    {
       "name": "go/direction",
       "paths": [
         "libs/core/kernel/**",

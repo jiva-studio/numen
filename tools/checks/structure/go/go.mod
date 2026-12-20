@@ -3,6 +3,7 @@ module github.com/jiva-studio/numen/tools/checks/structure/go
 go 1.26.12
 
 require (
+	github.com/OpenPeeDeeP/depguard/v2 v2.2.1
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0
 	golang.org/x/mod v0.42.0
 	golang.org/x/tools v0.52.0
@@ -13,6 +14,7 @@ require (
 	cel.dev/cel-go v0.32.0 // indirect
 	cel.dev/expr v0.25.1 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
+	github.com/gobwas/glob v0.2.3 // indirect
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0

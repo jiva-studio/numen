@@ -86,3 +86,32 @@ func TestPortInterfaces_ReadsThePortsByTheirRole(t *testing.T) {
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
 }
+
+// A driven adapter imports no use case package, also for a port declared there, and not the composition root.
+func TestDrivenImportRule_FindsAUseCaseImportOfADrivenAdapter(t *testing.T) {
+	files := getAdapterRoleFixture()
+	files["container/container.go"] = "package container\n"
+	files["adapter/keyed/keyed.go"] = `package keyed
+
+import (
+	"fixture/usecase/find"
+	_ "fixture/container"
+)
+
+type Keyed struct{ cache find.Cache }
+
+func (k Keyed) Read() string { return k.cache.Get() }
+`
+	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, files))
+	var adapters []*packages.Package
+	for _, pkg := range pkgs {
+		if load.IsInLayer(pkg.PkgPath, "fixture", "adapter") {
+			adapters = append(adapters, pkg)
+		}
+	}
+	roles := load.ListAdapterRoles(adapters, pkgs, "fixture")
+	got := load.FormatFindings(getDrivenImports(adapters, roles, "fixture"))
+	if want := []string{"keyed.go:4 fixture/usecase/find", "keyed.go:5 fixture/container"}; !slices.Equal(got, want) {
+		t.Errorf("the rule refuses %v, want %v", got, want)
+	}
+}

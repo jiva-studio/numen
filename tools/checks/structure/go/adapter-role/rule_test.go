@@ -170,3 +170,7 @@ func describeRole(role load.AdapterRole) []string {
 	}
 	return kinds
 }
+
+func getDrivenImports(adapters []*packages.Package, roles []load.AdapterRole, root string) []load.Finding {
+	return nil
+}
