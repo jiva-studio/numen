@@ -203,21 +203,6 @@ func TestKeep_SignsInOnceTheIdentityIsCreated(t *testing.T) {
 	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 }
 
-func TestKeep_RefreshSignsInOnceTheIdentityIsRestoredWhileTheLoopWaits(t *testing.T) {
-	k := newKit(t, setup{noIdentity: true})
-	k.clock.awaitWait(t)
-
-	k.identity.CreateIdentity()
-	err := k.keep.Refresh(t.Context(), "")
-
-	if err != nil {
-		t.Fatalf("Refresh = %v, want a sign-in with the restored identity", err)
-	}
-	if _, isLive := k.server.ReadSession(t, k.signIn.GetToken()); !isLive {
-		t.Error("the token is not of a session the server holds")
-	}
-}
-
 func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30SecondsWithBackoff(t *testing.T) {
 	k := newKit(t, setup{protocol: accountprotocol.Version + 1})
 

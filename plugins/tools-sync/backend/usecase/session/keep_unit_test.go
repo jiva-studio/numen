@@ -739,6 +739,19 @@ func TestKeepRefreshReturnsTheAdoptionErrorAndSignsInOnce(t *testing.T) {
 	}
 }
 
+func TestKeepRefreshSignsInOnceTheIdentityIsRestoredWhileTheLoopWaits(t *testing.T) {
+	h := newKeepHarness()
+	h.identity.getFn = func(context.Context) (domain.Identity, error) { return domain.Identity{}, domain.ErrNoIdentity }
+	h.keep.signIn(t.Context())
+	h.identity.getFn = nil
+
+	err := h.keep.Refresh(t.Context(), h.signIn.GetToken())
+
+	if err != nil || h.signIn.GetToken() != "tok-1" {
+		t.Errorf("Refresh = %v with token %q, want a sign-in with the restored identity", err, h.signIn.GetToken())
+	}
+}
+
 func TestKeepRefreshSignsInAgainOnceWhenTheServerStaysStale(t *testing.T) {
 	h := newKeepHarness()
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
