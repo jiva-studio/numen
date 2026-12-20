@@ -59,7 +59,6 @@ const items = useVaultItems({
   files: props.files,
   notes: props.notes,
   watch: props.watchVault,
-  view,
   pages,
   onOpenNote: recent.remember,
   onFocus: (path) => emit('focus', path),

@@ -166,8 +166,8 @@ async function openFile(page, path) {
   await row.click()
 }
 
-// A note opens on its page. Any other file is downloaded and brings Plex forward; the plex draws notes only, so it
-// keeps its focus.
+// A note opens on its page. Any other file opens in another app of the phone, which hides the page, or the phone says
+// that no app opens it.
 /**
  * @param {Page} page
  * @param {string} path
@@ -176,7 +176,12 @@ async function waitForShown(page, path) {
   await waitFor(`${path} to be shown`, async () =>
     path.endsWith('.md')
       ? isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))
-      : (await isCurrent(page, 'Views')) && (await isCurrent(page, 'Plex')),
+      : (await page.evaluate(() => document.visibilityState === 'hidden')) ||
+          (await isShown(
+            page
+              .locator(byTestId('error'))
+              .filter({ hasText: `No app on this phone opens ${path.split('/').pop()}.` }),
+          )),
   )
 }
 

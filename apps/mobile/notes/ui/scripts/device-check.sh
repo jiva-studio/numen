@@ -331,6 +331,17 @@ expect_phone_size() {
   wait_until 60 "$1 on the phone to be $2 bytes" has_phone_size "$1" "$2"
 }
 
+# A file a tap opened is shown by another app in front, handed over by the file provider of Numen, unless the phone
+# said that no app opens it and stays in front.
+expect_opened_outside() {
+  local activities
+  activities="$(adb shell dumpsys activity activities)"
+  if grep -F 'ResumedActivity' <<<"${activities}" | grep -qF "${PACKAGE}/"; then
+    return 0
+  fi
+  grep -qF "content://${PACKAGE}.fileprovider/vault/$1" <<<"${activities}" || fail "no app in front shows $1"
+}
+
 compose_server() {
   NUMEN_SYNC_PORT_SERVER="${SERVER_PORT}" NUMEN_SYNC_PORT_PAYMENT=$((SERVER_PORT + 1)) \
     NUMEN_SYNC_PORT_CONTROL=$((SERVER_PORT + 2)) NUMEN_SYNC_PORT_BUCKET="${BUCKET_PORT}" \
@@ -389,6 +400,8 @@ check_large_file_listed() {
 
 check_open_on_tap() {
   page open Books/Guide.pdf
+  expect_opened_outside Books/Guide.pdf
+  open_app
   page expect-marker Books/Guide.pdf none
   expect_phone_size Books/Guide.pdf 5242880
 }
@@ -402,6 +415,8 @@ check_remove_download() {
 
 check_download_again() {
   page open Books/Guide.pdf
+  expect_opened_outside Books/Guide.pdf
+  open_app
   expect_phone_size Books/Guide.pdf 5242880
   page remove-download Books/Guide.pdf
 }
