@@ -617,8 +617,8 @@ func TestStartRestoreAndGetOrCreateIdentity_FinishBothWhenTheyRunAtTheSameTime(t
 		})
 		calls.Go(func() {
 			<-begin
-			if _, err := k.getOrCreate.Execute(t.Context()); err != nil && !errors.Is(err, identitydomain.ErrRestorePending) {
-				t.Errorf("GetOrCreateIdentity() error = %v, want none or ErrRestorePending", err)
+			if _, err := k.getOrCreate.Execute(t.Context()); err != nil {
+				t.Errorf("GetOrCreateIdentity() error = %v, want an identity", err)
 			}
 		})
 		finished := make(chan struct{})

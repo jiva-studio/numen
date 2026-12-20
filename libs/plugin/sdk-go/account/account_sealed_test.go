@@ -320,7 +320,7 @@ func TestCompleteRestore_RefusesAChainOfAnotherRootAndABrokenChain(t *testing.T)
 	}
 }
 
-func TestRestoreCalls_ReadTheRestoredIdentityAndRefuseTheDeviceKeysUntilTheJoin(t *testing.T) {
+func TestRestoreCalls_GiveAFullIdentityBeforeTheJoin(t *testing.T) {
 	client, _ := newRestoringClient(t, newFirstDevice(t).words)
 
 	if public, err := client.GetPublicIdentity(t.Context()); err != nil || len(public.DeviceSignKey) != 32 {
@@ -329,10 +329,14 @@ func TestRestoreCalls_ReadTheRestoredIdentityAndRefuseTheDeviceKeysUntilTheJoin(
 	if _, err := client.SignAsRecovery(t.Context(), []byte("m")); err != nil {
 		t.Errorf("SignAsRecovery() error = %v, want the call to work while the join is pending", err)
 	}
-	if _, err := client.SignAsDevice(t.Context(), []byte("m")); !errors.Is(err, account.ErrRestorePending) {
-		t.Errorf("SignAsDevice() error = %v, want ErrRestorePending until the join", err)
+	if _, err := client.SignAsDevice(t.Context(), []byte("m")); err != nil {
+		t.Errorf("SignAsDevice() error = %v, want a signature before the join", err)
 	}
-	if _, err := client.SealData(t.Context(), []byte(dataContext), []byte("m")); !errors.Is(err, account.ErrRestorePending) {
-		t.Errorf("SealData() error = %v, want ErrRestorePending until the join", err)
+	sealed, err := client.SealData(t.Context(), []byte(dataContext), []byte("m"))
+	if err != nil {
+		t.Fatalf("SealData() error = %v, want the data sealed before the join", err)
+	}
+	if plain, err := client.OpenData(t.Context(), []byte(dataContext), sealed); err != nil || string(plain) != "m" {
+		t.Errorf("OpenData() = %q, %v, want m", plain, err)
 	}
 }

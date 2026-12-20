@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"maps"
 	"strings"
@@ -114,27 +115,34 @@ func TestStartRestore_WritesTheIdentityOfTheWordsAtOnceWithNoPlugin(t *testing.T
 	}
 }
 
-func TestStartRestore_SignsAndSealsNothingForAPluginUntilTheJoin(t *testing.T) {
+func TestStartRestore_GivesAnIdentityThatSignsSealsAndOpensWithNoPlugin(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := identity.NewSignAsDevice(k.deps).Execute(t.Context(), syncPlugin, []byte("message")); !errors.Is(err, identitydomain.ErrRestorePending) {
-		t.Errorf("SignAsDevice() error = %v, want ErrRestorePending", err)
+	if _, err := identity.NewSignAsDevice(k.deps).Execute(t.Context(), syncPlugin, []byte("message")); err != nil {
+		t.Errorf("SignAsDevice() error = %v, want a signature of the restored device", err)
 	}
-	if _, err := k.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("milk")); !errors.Is(err, identitydomain.ErrRestorePending) {
-		t.Errorf("SealData() error = %v, want ErrRestorePending", err)
+	sealed, err := k.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("milk"))
+	if err != nil {
+		t.Fatalf("SealData() error = %v, want the data sealed", err)
 	}
-	if err := k.complete.Execute(t.Context(), syncPlugin, nil); err != nil {
+	plain, err := identity.NewOpenData(k.deps).Execute(t.Context(), syncPlugin, []byte(sealContext), sealed)
+	if err != nil || string(plain) != "milk" {
+		t.Errorf("OpenData() = %q, %v, want milk", plain, err)
+	}
+	state, err := identity.NewStoredIdentity(k.deps).ReadState(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := identity.NewSignAsDevice(k.deps).Execute(t.Context(), syncPlugin, []byte("message")); err != nil {
-		t.Errorf("SignAsDevice() after the join error = %v", err)
+	box, err := identitylib.SealToAccountBox(rand.Reader, state.Chain.GetKeyHistory().AccountBoxKey(), syncPlugin, []byte(sealContext), []byte("bread"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := k.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("milk")); err != nil {
-		t.Errorf("SealData() after the join error = %v", err)
+	if opened, err := identity.NewOpenSealedBox(k.deps).Execute(t.Context(), syncPlugin, []byte(sealContext), box); err != nil || string(opened) != "bread" {
+		t.Errorf("OpenSealedBox() = %q, %v, want bread", opened, err)
 	}
 }
 

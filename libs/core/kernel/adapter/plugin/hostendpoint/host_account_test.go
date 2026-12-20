@@ -395,16 +395,3 @@ func TestGetOrCreateIdentityAnswersThePublicIdentityTheHostKeeps(t *testing.T) {
 		t.Errorf("GetOrCreateIdentity ran %d times, want 1", h.operations.creates)
 	}
 }
-
-func TestGetOrCreateIdentityAnswersConflictWhileARestoreIsPending(t *testing.T) {
-	h := newAccountHost(t)
-	h.operations.err = identitydomain.ErrRestorePending
-
-	response, err := h.client("token-a").GetOrCreateIdentity(t.Context(), connect.NewRequest(&v1.HostAccountServiceGetOrCreateIdentityRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || len(response.Msg.GetDeviceSignKey()) != 0 {
-		t.Errorf("response = %v, want CONFLICT and no identity", response.Msg)
-	}
-}

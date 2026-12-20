@@ -17,7 +17,7 @@ import (
 
 const syncPluginID = "md.numen.tools.sync"
 
-func TestTheWindowRestoreWritesTheIdentityAtOnceAndThePluginsSeeItsJoin(t *testing.T) {
+func TestTheWindowRestoreWritesAFullIdentityAtOnceAndThePluginsSeeItsJoin(t *testing.T) {
 	t.Parallel()
 	keys := memoryKeys{}
 	clock := testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC))
@@ -45,8 +45,8 @@ func TestTheWindowRestoreWritesTheIdentityAtOnceAndThePluginsSeeItsJoin(t *testi
 	if err != nil || !identitylib.VerifyForRecovery(pending.RootSignKey, syncPluginID, []byte("chain read"), [64]byte(signature)) {
 		t.Errorf("signature = %x, error = %v, want a signature of the recovery key of the words", signature, err)
 	}
-	if _, err := account.SealData(t.Context(), syncPluginID, []byte("context"), []byte("milk")); !errors.Is(err, identitydomain.ErrRestorePending) {
-		t.Errorf("SealData() before the join: error = %v, want ErrRestorePending", err)
+	if _, err := account.SealData(t.Context(), syncPluginID, []byte("context"), []byte("milk")); err != nil {
+		t.Errorf("SealData() of the restored identity: error = %v, want the data sealed", err)
 	}
 }
 

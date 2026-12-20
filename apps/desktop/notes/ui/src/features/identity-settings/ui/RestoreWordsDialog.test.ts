@@ -7,43 +7,34 @@ const mounted: VueWrapper[] = []
 
 const getBody = () => new DOMWrapper(document.body)
 
+const reading = { proof: undefined, note: '', isProblem: false }
+
 afterEach(() => {
   while (mounted.length) mounted.pop()?.unmount()
 })
 
-const WARNING =
-  'The account server cannot be checked against your recovery kit. If you have another device, open it and confirm the devices listed are yours.'
-
 describe('the restore dialogs', () => {
-  it('tell the person that the account server cannot be checked against the recovery kit', () => {
+  it('ask only for the 12 recovery words', () => {
     mounted.push(
       mount(RestoreWordsDialog, {
         attachTo: document.body,
-        props: {
-          text: '',
-          reading: { proof: undefined, note: '', isProblem: false },
-          problem: '',
-          isBusy: false,
-        },
+        props: { text: '', reading, problem: '', isBusy: false },
       }),
     )
 
-    expect(getBody().text()).toContain(WARNING)
+    expect(getBody().text()).toContain('Enter your 12 recovery words.')
+    expect(getBody().text()).not.toMatch(/server|Numen Account/)
   })
 
-  it('tell it before a restore from typed sheets too', () => {
+  it('say nothing about a server when the sheets are typed', () => {
     mounted.push(
       mount(RestoreTypedDialog, {
         attachTo: document.body,
-        props: {
-          sheets: ['', ''],
-          reading: { proof: undefined, note: '', isProblem: false },
-          problem: '',
-          isBusy: false,
-        },
+        props: { sheets: ['', ''], reading, problem: '', isBusy: false },
       }),
     )
 
-    expect(getBody().text()).toContain(WARNING)
+    expect(getBody().text()).toContain('Type the words of two sheets, one sheet in each field.')
+    expect(getBody().text()).not.toMatch(/server|Numen Account/)
   })
 })
