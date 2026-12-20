@@ -157,6 +157,10 @@ export class OwnStack {
     await this.startServer()
   }
 
+  async stopAccountServer(): Promise<void> {
+    await this.compose(['stop', '--timeout', '2', 'account'])
+  }
+
   /** Restarts the account server and waits until it is healthy: its retention sweep runs 5 s after the start. */
   async restartAccountServer(): Promise<void> {
     await this.compose(['restart', '--timeout', '2', 'account'])

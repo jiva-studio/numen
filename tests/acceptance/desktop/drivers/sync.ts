@@ -370,6 +370,10 @@ export class SyncDriver {
     await this.controlStand('stop the server').stopServer()
   }
 
+  async pauseAccount(): Promise<void> {
+    await this.controlStand('stop the account server').stopAccountServer()
+  }
+
   async resume(): Promise<void> {
     const own = this.requireOwn('run the server again')
     await own.startServer()
