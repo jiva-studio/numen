@@ -4,18 +4,18 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { createApp, h, type App } from 'vue'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import '@numen/ui/styles.css'
 import type { LinkInfo } from '@/entities/identity'
 import type { LinkCalls } from '../../lib/types'
 import { HostHarness } from '../../testing/DialogHarness'
 import { createInfo } from '../../testing/linkStory'
 
-const apps: App[] = []
+const wrappers: VueWrapper[] = []
 const hosts: HTMLElement[] = []
 
 afterEach(() => {
-  for (const app of apps.splice(0)) app.unmount()
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount()
   for (const host of hosts.splice(0)) host.remove()
 })
 
@@ -35,7 +35,9 @@ function createCore() {
     start: () => ok(current),
     get: () => ok(current),
     decide: (isApproved) => {
-      current = isApproved ? peer({ phase: 'linked' }) : peer({ phase: 'failed', reason: 'declined' })
+      current = isApproved
+        ? peer({ phase: 'linked' })
+        : peer({ phase: 'failed', reason: 'declined' })
       return ok(undefined)
     },
     confirmJoin: () => ok(undefined),
@@ -50,9 +52,7 @@ function draw(calls: LinkCalls): void {
   host.style.cssText = 'position:relative;width:1100px;height:720px'
   document.body.append(host)
   hosts.push(host)
-  const app = createApp({ render: () => h(HostHarness, { calls, stallMs: 1500 }) })
-  app.mount(host)
-  apps.push(app)
+  wrappers.push(mount(HostHarness, { props: { calls, stallMs: 1500 }, attachTo: host }))
 }
 
 const getDialog = (): HTMLElement => {
