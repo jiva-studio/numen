@@ -99,6 +99,7 @@ services:
       NUMEN_MIGRATE_SYNC_ROLE: numen_sync
       NUMEN_MIGRATE_COMPUTE_ROLE: numen_compute
       NUMEN_MIGRATE_ACCOUNT_ROLE: numen_account
+      NUMEN_MIGRATE_BACKUP_ROLE: numen_backup
     depends_on:
       postgres: {condition: service_healthy}
     restart: "no"
@@ -152,7 +153,7 @@ services:
   account:
     image: ${NUMEN_ACCOUNT_IMAGE:-ghcr.io/jiva-studio/numen-account:main}
     profiles: [account]
-    environment:
+    environment: &account-environment
       NUMEN_ACCOUNT_ENV: dev
       NUMEN_ACCOUNT_LISTEN_ADDR: 0.0.0.0:8792
       NUMEN_ACCOUNT_PUBLIC_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_ACCOUNT:-8792}
@@ -187,7 +188,9 @@ services:
     image: ${NUMEN_SYNC_DEVTOOLS_IMAGE:-ghcr.io/jiva-studio/numen-sync-devtools:main}
     entrypoint: ["/numen-sync-dev"]
     command: ["stand", "-listen=0.0.0.0:8791", "-database-url=postgres://postgres:postgres@postgres:5432/numen_sync?sslmode=disable"]
-    environment: *sync-environment
+    # The account admin commands it runs (grant, bind, revoke sessions) take the environment of the account server.
+    environment:
+      <<: [*sync-environment, *account-environment]
     volumes: ["keys:/keys:ro"]
     network_mode: "service:payment"
     depends_on:
@@ -210,10 +213,11 @@ configs:
       CREATE USER numen_sync PASSWORD 'numen_sync';
       CREATE USER numen_compute PASSWORD 'numen_compute';
       CREATE USER numen_account PASSWORD 'numen_account';
+      CREATE USER numen_backup PASSWORD 'numen_backup';
       CREATE DATABASE numen_sync OWNER numen_sync_owner;
       \connect numen_sync
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute, numen_account;
+      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute, numen_account, numen_backup;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO numen_sync;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO numen_sync;
 
