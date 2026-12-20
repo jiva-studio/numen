@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -792,56 +793,58 @@ func TestCourier_AsksTheCoreForWorkFor20SecondsAndTheRelayForMessagesFor10(t *te
 }
 
 func TestCourier_Execute_WaitsForTheReaderOfTheChannelBeforeItReturnsOrSwitches(t *testing.T) {
-	h := newCourierHarness()
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	var mu sync.Mutex
-	ended := map[string]bool{}
-	started := make(chan struct{}, 2)
-	h.relay.waitFn = func(wctx context.Context, channelID []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
-		started <- struct{}{}
-		<-wctx.Done()
-		time.Sleep(20 * time.Millisecond)
-		mu.Lock()
-		ended[string(channelID)] = true
-		mu.Unlock()
-		return relay.Messages{}, wctx.Err()
-	}
-	var sentAfterTheFirstEnded bool
-	h.relay.sendFn = func(_ context.Context, channelID []byte, _ relay.Side, _ []byte) (uint32, error) {
-		if string(channelID) == "chan-second-16bb" {
+	synctest.Test(t, func(t *testing.T) {
+		h := newCourierHarness()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var mu sync.Mutex
+		ended := map[string]bool{}
+		started := make(chan struct{}, 2)
+		h.relay.waitFn = func(wctx context.Context, channelID []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
+			started <- struct{}{}
+			<-wctx.Done()
+			time.Sleep(20 * time.Millisecond)
 			mu.Lock()
-			sentAfterTheFirstEnded = ended["chan-first-16bbb"]
+			ended[string(channelID)] = true
 			mu.Unlock()
+			return relay.Messages{}, wctx.Err()
 		}
-		return 1, nil
-	}
-	h.core.getWorkFn = func(_ context.Context, since uint64, _ time.Duration) (ports.LinkWork, error) {
-		switch since {
-		case 0:
-			return ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-first-16bbb")}, nil
-		case 1:
-			<-started
-			return ports.LinkWork{Version: 2, IsActive: true, ChannelID: []byte("chan-second-16bb"), Outbound: [][]byte{[]byte("offer")}}, nil
-		default:
-			<-started
-			cancel()
-			return ports.LinkWork{}, ctx.Err()
+		var sentAfterTheFirstEnded bool
+		h.relay.sendFn = func(_ context.Context, channelID []byte, _ relay.Side, _ []byte) (uint32, error) {
+			if string(channelID) == "chan-second-16bb" {
+				mu.Lock()
+				sentAfterTheFirstEnded = ended["chan-first-16bbb"]
+				mu.Unlock()
+			}
+			return 1, nil
 		}
-	}
+		h.core.getWorkFn = func(_ context.Context, since uint64, _ time.Duration) (ports.LinkWork, error) {
+			switch since {
+			case 0:
+				return ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-first-16bbb")}, nil
+			case 1:
+				<-started
+				return ports.LinkWork{Version: 2, IsActive: true, ChannelID: []byte("chan-second-16bb"), Outbound: [][]byte{[]byte("offer")}}, nil
+			default:
+				<-started
+				cancel()
+				return ports.LinkWork{}, ctx.Err()
+			}
+		}
 
-	if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("Execute = %v, want canceled", err)
-	}
+		if err := h.courier.Execute(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Execute = %v, want canceled", err)
+		}
 
-	mu.Lock()
-	defer mu.Unlock()
-	if !sentAfterTheFirstEnded {
-		t.Error("the offer went to the second channel while the reader of the first still ran, want the first reader ended")
-	}
-	if !ended["chan-second-16bb"] {
-		t.Error("Execute returned while the reader of the second channel still ran, want it ended")
-	}
+		mu.Lock()
+		defer mu.Unlock()
+		if !sentAfterTheFirstEnded {
+			t.Error("the offer went to the second channel while the reader of the first still ran, want the first reader ended")
+		}
+		if !ended["chan-second-16bb"] {
+			t.Error("Execute returned while the reader of the second channel still ran, want it ended")
+		}
+	})
 }
 
 func TestCourier_Execute_CarriesNoWorkAfterTheContextEnded(t *testing.T) {

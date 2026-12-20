@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-// newChainOfDevices returns a chain where the recovery words added the first device and the first device added the others.
 func newChainOfDevices(t *testing.T, names ...string) notifyChain {
 	t.Helper()
 	c := newNotifyChain(t, names...)

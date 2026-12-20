@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
@@ -411,32 +412,34 @@ func (s *gatedServer) GetAddress() string { return s.address }
 
 func TestGetToken_RunsOneSignInAtATime(t *testing.T) {
 	t.Parallel()
-	remote := &gatedServer{address: "https://account.example.org", release: make(chan struct{}), asked: make(chan struct{})}
-	signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}})
-	first := make(chan error, 1)
-	go func() {
-		_, err := signIn.GetToken(t.Context())
-		first <- err
-	}()
-	<-remote.asked
-	second := make(chan error, 1)
-	go func() {
-		_, err := signIn.GetToken(t.Context())
-		second <- err
-	}()
+	synctest.Test(t, func(t *testing.T) {
+		remote := &gatedServer{address: "https://account.example.org", release: make(chan struct{}), asked: make(chan struct{})}
+		signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}})
+		first := make(chan error, 1)
+		go func() {
+			_, err := signIn.GetToken(t.Context())
+			first <- err
+		}()
+		<-remote.asked
+		second := make(chan error, 1)
+		go func() {
+			_, err := signIn.GetToken(t.Context())
+			second <- err
+		}()
 
-	time.Sleep(50 * time.Millisecond)
-	close(remote.release)
+		synctest.Wait()
+		close(remote.release)
 
-	if err := <-first; err != nil {
-		t.Fatal(err)
-	}
-	if err := <-second; err != nil {
-		t.Fatal(err)
-	}
-	if got := remote.challenges.Load(); got != 1 {
-		t.Errorf("the server gave %d challenges, want one sign-in for both callers", got)
-	}
+		if err := <-first; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-second; err != nil {
+			t.Fatal(err)
+		}
+		if got := remote.challenges.Load(); got != 1 {
+			t.Errorf("the server gave %d challenges, want one sign-in for both callers", got)
+		}
+	})
 }
 
 func TestGetToken_StopsWaitingForTheRunningSignInWhenTheCallerCancels(t *testing.T) {
