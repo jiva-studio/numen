@@ -1,7 +1,9 @@
 package service
 
 import (
+	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,6 +37,12 @@ type transcription struct {
 
 func newTranscription(t *testing.T, tokens ...string) *transcription {
 	t.Helper()
+	return newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder { return folder }, tokens...)
+}
+
+// newTranscriptionOverStore is the transcription whose folder in the store of the vault is the one wrap returns.
+func newTranscriptionOverStore(t *testing.T, wrap func(transcribe.Folder) transcribe.Folder, tokens ...string) *transcription {
+	t.Helper()
 	w := newWorld(t, tokens...)
 	vault := hosttest.New("Lectures")
 	vault.WriteFile(lecture, lectureSound)
@@ -46,7 +54,7 @@ func newTranscription(t *testing.T, tokens ...string) *transcription {
 	transcriber, auto := buildTranscription(w.built.sessions, w.built.speech, hostClients{
 		files:    hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return vault.With(id) }),
 		getFeed:  func(id domain.VaultID) host.FileChangeLister { return vault.With(id) },
-		getStore: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		getStore: func(id domain.VaultID) transcribe.Folder { return wrap(store.With(id)) },
 		getTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		tasks:    queue,
 		report:   func(string, error) {},
@@ -143,6 +151,71 @@ func TestTheSameBytesAreNotSentTwice(t *testing.T) {
 	}
 	if version, _ := w.readLiveTranscript(t, lecture); version.PluginID != transcribe.PluginID {
 		t.Errorf("the live version is %+v, want the transcript kept", version)
+	}
+}
+
+// lookups counts how often the transcripts were looked for, and holds the writing of a transcript until they were
+// looked for as often as want.
+type lookups struct {
+	want     int
+	mu       sync.Mutex
+	count    int
+	released chan struct{}
+}
+
+func newLookups(want int) *lookups {
+	return &lookups{want: want, mu: sync.Mutex{}, count: 0, released: make(chan struct{})}
+}
+
+func (l *lookups) wrap(folder transcribe.Folder) transcribe.Folder {
+	return heldTranscripts{Folder: folder, lookups: l}
+}
+
+// heldTranscripts is a folder of the store whose transcripts are written only after the lookups it counts.
+type heldTranscripts struct {
+	transcribe.Folder
+	lookups *lookups
+}
+
+func (f heldTranscripts) Read(ctx context.Context, name string) ([]byte, error) {
+	if strings.HasSuffix(name, ".jsonl") {
+		f.lookups.mu.Lock()
+		f.lookups.count++
+		if f.lookups.count == f.lookups.want {
+			close(f.lookups.released)
+		}
+		f.lookups.mu.Unlock()
+	}
+	return f.Folder.Read(ctx, name)
+}
+
+func (f heldTranscripts) Write(ctx context.Context, name string, content []byte) error {
+	select {
+	case <-f.lookups.released:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return f.Folder.Write(ctx, name, content)
+}
+
+func TestTwoRecordingsWithTheSameBytesStartedTogetherAreSentOnce(t *testing.T) {
+	const lectureCopy = "Lectures/spring-tide (copy).mp3"
+	w := newTranscriptionOverStore(t, newLookups(2).wrap, "session-1")
+	w.vault.WriteFile(lectureCopy, lectureSound)
+	w.texts.WriteFile(lectureCopy, []byte(lectureSound))
+
+	w.transcribe(t, lecture)
+	w.transcribe(t, lectureCopy)
+	w.waitUntilNoRun(t, lecture)
+	w.waitUntilNoRun(t, lectureCopy)
+
+	if sent := w.stand.ListListenRequests(); len(sent) != 1 {
+		t.Errorf("the server got %d recordings, want one", len(sent))
+	}
+	for _, path := range []string{lecture, lectureCopy} {
+		if version, _ := w.readLiveTranscript(t, path); version.PluginID != transcribe.PluginID {
+			t.Errorf("the live version of %s is %+v, want the transcript of Numen Compute", path, version)
+		}
 	}
 }
 
