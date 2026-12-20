@@ -130,12 +130,15 @@ func TestASettingsWriteThePhoneCannotReadReachesNoSetting(t *testing.T) {
 		read func(t *testing.T) *http.Request
 	}{
 		{name: "a request that names no setting", read: func(t *testing.T) *http.Request {
+			t.Helper()
 			return newFilterRequest(t, numenv1connect.SettingsServiceWriteSettingsProcedure, "application/json", strings.NewReader(`{"settings":[]}`), true)
 		}},
 		{name: "a request whose connection drops", read: func(t *testing.T) *http.Request {
+			t.Helper()
 			return newFilterRequest(t, numenv1connect.SettingsServiceWriteSettingsProcedure, "application/json", failAfter(turnOnRequest), true)
 		}},
 		{name: "a binary request cut after its setting", read: func(t *testing.T) *http.Request {
+			t.Helper()
 			body := cutAfterMessage(t, &v1.WriteSettingsRequest{Settings: []*v1.Setting{{KeyPath: []string{searchPluginID, "enabled"}, Value: "true"}}})
 			return newFilterRequest(t, numenv1connect.SettingsServiceWriteSettingsProcedure, "application/proto", strings.NewReader(string(body)), true)
 		}},
@@ -205,7 +208,7 @@ func TestSettingsTheCoreAnswersInAShapeThePhoneCannotNarrowAreNotPassedOn(t *tes
 	}
 }
 
-func TestTheRefusalOfTheCoreReachesThePhoneWithItsStatus(t *testing.T) {
+func TestSettingsFilterPassesOnTheErrorStatusOfTheCore(t *testing.T) {
 	refusal := `{"code":"not_found","message":"no such plugin"}`
 	core := &coreBehindFilter{t: t, contentType: "application/json", status: http.StatusNotFound, answer: []byte(refusal)}
 

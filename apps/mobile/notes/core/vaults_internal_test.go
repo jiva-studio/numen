@@ -127,12 +127,15 @@ func TestAVaultRequestThePhoneCannotReadMakesNoFolder(t *testing.T) {
 		read func(t *testing.T, vaultsDir string) *http.Request
 	}{
 		{"a request whose connection drops", func(t *testing.T, vaultsDir string) *http.Request {
+			t.Helper()
 			return newFilterRequest(t, numenv1connect.VaultsServiceAddVaultProcedure, "application/json", failAfter(newAddVaultRequest(vaultsDir, "Garden")), true)
 		}},
 		{"a request without a media type", func(t *testing.T, vaultsDir string) *http.Request {
+			t.Helper()
 			return newFilterRequest(t, numenv1connect.VaultsServiceAddVaultProcedure, ";", strings.NewReader(newAddVaultRequest(vaultsDir, "Garden")), true)
 		}},
 		{"a binary request cut after its folder", func(t *testing.T, vaultsDir string) *http.Request {
+			t.Helper()
 			body := cutAfterMessage(t, &v1.AddVaultRequest{Path: filepath.Join(vaultsDir, "Garden"), Name: "Garden"})
 			return newFilterRequest(t, numenv1connect.VaultsServiceAddVaultProcedure, "application/proto", strings.NewReader(string(body)), true)
 		}},

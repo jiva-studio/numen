@@ -16,7 +16,7 @@ import (
 const filterToken = "test-token"
 
 // coreBehindFilter stands for the handler of the core behind a filter: it records each request that reaches it and
-// answers as it is told.
+// answers with the configured status and body.
 type coreBehindFilter struct {
 	t           *testing.T
 	contentType string
@@ -59,7 +59,6 @@ func newFilterRequest(t *testing.T, path, contentType string, body io.Reader, ha
 	return request
 }
 
-// padJSON pads a JSON request with spaces to size bytes.
 func padJSON(t *testing.T, text string, size int) []byte {
 	t.Helper()
 	if len(text) > size {
@@ -68,7 +67,6 @@ func padJSON(t *testing.T, text string, size int) []byte {
 	return append([]byte(text), bytes.Repeat([]byte(" "), size-len(text))...)
 }
 
-// cutAfterMessage is a binary request that holds message and then a field that cannot be read.
 func cutAfterMessage(t *testing.T, message proto.Message) []byte {
 	t.Helper()
 	body, err := proto.Marshal(message)
@@ -78,7 +76,6 @@ func cutAfterMessage(t *testing.T, message proto.Message) []byte {
 	return append(body, 0xff)
 }
 
-// failAfter reads text and then fails, as a connection that drops in the middle of a request.
 func failAfter(text string) io.Reader {
 	return io.MultiReader(bytes.NewReader([]byte(text)), iotest.ErrReader(errors.New("the connection dropped")))
 }

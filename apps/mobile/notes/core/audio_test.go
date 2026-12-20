@@ -60,7 +60,7 @@ func TestACoreThatIsNotRunningOpensNoAudioSession(t *testing.T) {
 	}
 }
 
-func TestACoreThatIsNotRunningTakesNoSound(t *testing.T) {
+func TestWriteToAStoppedCoreReturnsAnError(t *testing.T) {
 	stopped := core.NewCore().GetAudio()
 
 	if isWritten, err := stopped.Write("audio-1", []byte{0x10, 0x00}); isWritten || err == nil {
@@ -70,7 +70,7 @@ func TestACoreThatIsNotRunningTakesNoSound(t *testing.T) {
 	stopped.Discard("audio-1")
 }
 
-func TestADiscardedSessionTakesNoMoreSound(t *testing.T) {
+func TestWriteAfterDiscardReturnsFalse(t *testing.T) {
 	started := startCoreWithAGraph(t)
 	id := openAudio(t, started)
 
