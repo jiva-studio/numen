@@ -203,6 +203,6 @@ func getDrivenImports(adapters []*packages.Package, roles []load.AdapterRole, ro
 func checkDrivenAdapterImportsNoUseCase(t *testing.T, adapters []*packages.Package, roles []load.AdapterRole) {
 	t.Helper()
 	for _, one := range getDrivenImports(adapters, roles, load.CoreImportPath) {
-		t.Errorf("%s imports %s: a driven adapter stands behind a port, runs no scenario and assembles nothing", one.Position, one.Name)
+		t.Errorf("%s imports %s: a driven adapter implements a port and imports no use case and no composition root", one.Position, one.Name)
 	}
 }
