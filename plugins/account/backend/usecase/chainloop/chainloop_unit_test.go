@@ -901,7 +901,8 @@ func TestLoop_EndsWithTheFailureOfAWaitAHintEnded(t *testing.T) {
 	clock, hinted := &failingHintedClock{waits: make(chan time.Duration, 4), err: errFakeWaitStop}, make(chan struct{})
 	ended := make(chan error, 1)
 	go func() {
-		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(t.Context())
+		deps := Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}
+		ended <- NewLoop(deps).Execute(t.Context())
 	}()
 	<-clock.waits
 

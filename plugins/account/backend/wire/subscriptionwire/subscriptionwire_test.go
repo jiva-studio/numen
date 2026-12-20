@@ -331,7 +331,8 @@ func TestChangePlan_ReturnsAFailureWithAnEmptySubscription(t *testing.T) {
 		}
 	}
 	noIdentity := &subscriptions{}
-	if _, err := newMethods(identity{err: sessiondomain.ErrNoIdentity}, noIdentity).ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "pro", RequestID: "change-to-pro"}); err == nil || len(noIdentity.asked) != 0 {
+	change := api.ChangePlanRequest{Plan: "pro", RequestID: "change-to-pro"}
+	if _, err := newMethods(identity{err: sessiondomain.ErrNoIdentity}, noIdentity).ChangePlan(t.Context(), change); err == nil || len(noIdentity.asked) != 0 {
 		t.Errorf("ChangePlan without identity = %v after %d calls, want an error and no call", err, len(noIdentity.asked))
 	}
 }
@@ -346,10 +347,10 @@ func TestLinkSubscription_AnswersNoWaitButForTooManyAttempts(t *testing.T) {
 		"a server failure": {identity: identity{}, source: &subscriptions{err: errors.New("the server is down")}},
 		"no identity":      {identity: identity{err: sessiondomain.ErrNoIdentity}, source: &subscriptions{}},
 	} {
-		got, _ := newMethods(one.identity, one.source).LinkSubscription(t.Context(), api.LinkSubscriptionRequest{LicenseKey: "key"})
+		got, err := newMethods(one.identity, one.source).LinkSubscription(t.Context(), api.LinkSubscriptionRequest{LicenseKey: "key"})
 
 		if got.RetryAfterSeconds != 0 {
-			t.Errorf("%s: wait %d seconds, want none", name, got.RetryAfterSeconds)
+			t.Errorf("%s: wait %d seconds with %v, want none", name, got.RetryAfterSeconds, err)
 		}
 	}
 }
@@ -357,7 +358,8 @@ func TestLinkSubscription_AnswersNoWaitButForTooManyAttempts(t *testing.T) {
 func TestResumeSubscription_ReturnsTheFailureOfTheServer(t *testing.T) {
 	down := errors.New("the server is down")
 
-	got, err := newPayments(identity{}, &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}, err: down}).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
+	payments := newPayments(identity{}, &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}, err: down})
+	got, err := payments.ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
 
 	if !errors.Is(err, down) || got.Subscription.HasIdentity {
 		t.Errorf("ResumeSubscription = %+v, %v; want the failure and an empty answer", got, err)

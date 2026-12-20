@@ -210,11 +210,13 @@ func (c backedUpCreator) GetOrCreateIdentity(context.Context) (session.Identity,
 
 func TestGetOrCreateIdentity_ReportsTheBackupAndTheKeyStoreError(t *testing.T) {
 	for _, isReadOnly := range []bool{false, true} {
-		read, err := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{})).GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: isReadOnly})
+		request := api.GetOrCreateIdentityRequest{IsReadOnly: isReadOnly}
+		read, err := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{})).GetOrCreateIdentity(t.Context(), request)
 		if err != nil || !read.IsBackedUp {
 			t.Errorf("read only %v: %+v, %v; want the backup made", isReadOnly, read, err)
 		}
-		if _, err := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{err: session.ErrKeyStore})).GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: isReadOnly}); !errors.Is(err, session.ErrKeyStore) {
+		refusing := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{err: session.ErrKeyStore}))
+		if _, err := refusing.GetOrCreateIdentity(t.Context(), request); !errors.Is(err, session.ErrKeyStore) {
 			t.Errorf("read only %v: error = %v, want ErrKeyStore", isReadOnly, err)
 		}
 	}

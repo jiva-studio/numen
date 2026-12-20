@@ -236,8 +236,8 @@ func TestPublish_ReportsARefusedRevokeAsNotPublished(t *testing.T) {
 	t.Parallel()
 	core, chain := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}, &fakeChain{appendErr: errors.New("the chain does not verify")}
 
-	if isPublished, _ := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); isPublished {
-		t.Error("Execute of a refused revoke = published, want not published")
+	if isPublished, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); isPublished {
+		t.Errorf("Execute of a refused revoke = published, %v; want not published", err)
 	}
 }
 

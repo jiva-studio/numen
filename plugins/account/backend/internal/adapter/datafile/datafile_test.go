@@ -205,7 +205,11 @@ func TestFile_WritesNothingForAChangeThatChangesNothing(t *testing.T) {
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 
 	again := deletions.MarkDeletion(t.Context(), "acct-1")
 	unknown := deletions.ClearDeletion(t.Context(), "acct-9")
@@ -225,7 +229,11 @@ func TestFile_ReportsAFolderItCannotMake(t *testing.T) {
 	if err := os.Chmod(parent, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(parent, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(parent, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 	t.Setenv(cache.EnvDataDir, filepath.Join(parent, "account"))
 
 	err := datafile.New().WriteEntrySightings(t.Context(), map[string]int64{"entry": 42})

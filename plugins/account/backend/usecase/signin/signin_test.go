@@ -263,15 +263,15 @@ func TestGetToken_SignsInAgainAtAnotherServer(t *testing.T) {
 	accept := func(public, message, signature []byte) bool { return ed25519.Verify(public, message, signature) }
 	first := signintest.NewServer(t, at.Now, accept, "session-of-the-first")
 	second := signintest.NewServer(t, at.Now, accept, "session-of-the-second")
-	address := &atomic.Value{}
-	address.Store(first.URL)
-	remote := server.New(server.Config{Address: func() string { return address.Load().(string) }, HTTP: http.DefaultClient, Now: at.Now})
+	address := &atomic.Pointer[string]{}
+	address.Store(&first.URL)
+	remote := server.New(server.Config{Address: func() string { return *address.Load() }, HTTP: http.DefaultClient, Now: at.Now})
 	signIn := signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: remote, Clock: at})
 	if _, err := signIn.GetToken(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	address.Store(second.URL)
+	address.Store(&second.URL)
 	token, err := signIn.GetToken(t.Context())
 
 	if err != nil || token != "session-of-the-second" {
@@ -372,7 +372,7 @@ func TestWatchSignIn_ClosesOnceMoreSignInsSucceededThanItWasGiven(t *testing.T) 
 	}
 }
 
-// gatedServer is an account server whose first challenge waits until the test lets it go.
+// gatedServer is an account server whose first challenge waits until the test releases it.
 type gatedServer struct {
 	address    string
 	release    chan struct{}
