@@ -42,7 +42,11 @@ func newTranscription(t *testing.T, tokens ...string) *transcription {
 
 func newTranscriptionOverStore(t *testing.T, wrap func(transcribe.Folder) transcribe.Folder, tokens ...string) *transcription {
 	t.Helper()
-	w := newWorld(t, tokens...)
+	return newTranscriptionInWorld(t, newWorld(t, tokens...), wrap)
+}
+
+func newTranscriptionInWorld(t *testing.T, w world, wrap func(transcribe.Folder) transcribe.Folder) *transcription {
+	t.Helper()
 	vault := hosttest.New("Lectures")
 	vault.WriteFile(lecture, lectureSound)
 	store := vault.Store()
@@ -134,6 +138,22 @@ func TestTranscribeSendsTheRecordingAsItIsAndWritesWhatTheServerHeardAsTheLiveTr
 	}
 	if tasks := w.queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("the tasks %+v are listed after the transcript was written", tasks)
+	}
+}
+
+func TestATranscriptionGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
+	changing, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
+	w := newTranscriptionInWorld(t, changing, func(folder transcribe.Folder) transcribe.Folder { return folder })
+
+	w.transcribe(t, lecture)
+	w.waitUntilNoRun(t, lecture)
+
+	if sent := elsewhere.ListListenRequests(); len(sent) != 0 {
+		t.Errorf("the session opened for %s went to %s with %d recordings, want none", w.standURL, elsewhereURL, len(sent))
+	}
+	if version, _ := w.readLiveTranscript(t, lecture); version.PluginID != transcribe.PluginID || len(w.stand.ListListenRequests()) != 1 {
+		t.Errorf("the live version is %+v after %d recordings sent to the server the session was opened for, want the transcript of one",
+			version, len(w.stand.ListListenRequests()))
 	}
 }
 
