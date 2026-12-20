@@ -296,3 +296,52 @@ func TestATranscriptionThatEndedWithoutTextIsNotStartedAgain(t *testing.T) {
 
 	s.checkStartedPaths(t, "lectures/ohm.mp3", "interviews/board.wav")
 }
+
+func TestAStartThatFailedIsTriedAgainOnTheNextUpdate(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.runs.failing["lectures/ohm.mp3"] = true
+	s.update(t)
+
+	s.runs.failing["lectures/ohm.mp3"] = false
+	s.update(t)
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3")
+}
+
+func TestARecordingWhoseTextIsMadeLeavesThePendingFile(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.restart(newRuns("lectures/ohm.mp3"))
+
+	s.update(t)
+
+	content, err := s.store.Read(t.Context(), feed.PendingFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files, ok := (pendingjson.Codec{}).ParseFiles(content); !ok || len(files) != 0 {
+		t.Errorf("the pending file keeps %v, want no recording", files)
+	}
+}
+
+// unencodable is the format of a pending file that cannot be written.
+type unencodable struct {
+	pendingjson.Codec
+}
+
+func (unencodable) EncodeFiles(map[int64]string) ([]byte, error) {
+	return nil, errors.New("the format cannot hold the files")
+}
+
+func TestAPendingFileThatCannotBeEncodedFailsTheUpdate(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	follower := feed.New(func(domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: s.feed, Store: s.store, Pending: unencodable{Codec: pendingjson.Codec{}}}
+	}, s.runs, func(string, error) {})
+
+	if err := follower.Execute(t.Context(), "Lectures"); err == nil {
+		t.Error("an update whose pending file was not written succeeded")
+	}
+	if _, err := s.store.Read(t.Context(), feed.PendingFile); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("the pending file was read with %v, want none written", err)
+	}
+}

@@ -83,11 +83,15 @@ func (a *App) Mount(s *server.Server) error {
 		auto.UpdateSettings(lifetime, values)
 	})
 	commands, err := newCommands(transcriber)
+	// gomutants:disable-next-line BRANCH_IF reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and the branch never runs"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and this return never runs"
 		return err
 	}
 	agentTools, err := newTools(transcriber, settings)
+	// gomutants:disable-next-line BRANCH_IF reason="the tool spec is constant and valid, so newTools never fails and the branch never runs"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the tool spec is constant and valid, so newTools never fails and this return never runs"
 		return err
 	}
 	connection.Mount(s, built.provider.roles())

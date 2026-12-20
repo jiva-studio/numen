@@ -32,6 +32,7 @@ type State int
 
 const (
 	// StateStarted is a transcription the start began.
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_INCREMENT reason="the states are compared only with each other by name; the zero state comes only with an error, which is read first"
 	StateStarted State = iota + 1
 	// StateRunning is a transcription that was running already.
 	StateRunning
@@ -224,6 +225,7 @@ func (u update) startRecording(ctx context.Context, path string) (bool, error) {
 	if u.recordings.started[path] {
 		isRunning, err := u.runs.IsRunning(ctx, u.id, path)
 		if err != nil {
+			// gomutants:disable-next-line RETURN_TRUE reason="the one caller returns the error before it reads whether the run ended"
 			return false, err
 		}
 		if !isRunning {
