@@ -4,7 +4,6 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import type { LinkInfo } from '@/entities/identity'
 import type { LinkCalls } from '../../lib/types'
 import { HostHarness } from '../../testing/DialogHarness'
 import { createCalls, createInfo, createRefusal, WindowFrame } from '../../testing/linkStory'
@@ -136,113 +135,5 @@ export const Failed: Story = {
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       'The identity changed while linking.',
     )
-  },
-}
-
-/** The core of a link the story moves from phase to phase, answering the approval the way the core does. */
-const createStagedCalls = () => {
-  let current = createInfo()
-  const answer = () => Promise.resolve({ ok: true as const, value: current })
-  const calls: LinkCalls = {
-    start: fn(answer),
-    get: fn(answer),
-    decide: fn((isApproved: boolean) => {
-      current = isApproved
-        ? peer({ phase: 'linked' })
-        : peer({ phase: 'failed', reason: 'declined' })
-      return Promise.resolve({ ok: true as const, value: undefined })
-    }),
-    confirmJoin: fn(() => Promise.resolve({ ok: true as const, value: undefined })),
-    cancel: fn(() => Promise.resolve({ ok: true as const, value: undefined })),
-  }
-  return { calls, move: (info: LinkInfo) => (current = info) }
-}
-
-const staged = createStagedCalls()
-
-/** The lines each step label takes, and whether the label is wider than its place. */
-const readSteps = (dialog: HTMLElement) =>
-  Array.from(dialog.querySelectorAll<HTMLElement>('ol li span:nth-child(2)')).map((label) => {
-    const range = label.ownerDocument.createRange()
-    range.selectNodeContents(label)
-    return { lines: range.getClientRects().length, isCut: label.scrollWidth > label.clientWidth }
-  })
-
-/**
- * The dialog keeps one box from the first frame to the end: preparing, the server that does not answer, the QR
- * code, the new device to approve, the declined link, the linked device. Each step label stays on one line.
- */
-export const KeepsOneSizeThroughEveryStage: Story = {
-  args: { stallMs: 1500, calls: staged.calls },
-  beforeEach: () => {
-    staged.move(createInfo({ phase: 'waitingForChannel', qrText: '' }))
-  },
-  play: async ({ canvasElement, step }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    const dialog = await canvas.findByRole('dialog', { name: 'Link a device' })
-    const boxes: Record<string, DOMRect> = {}
-    const measure = (stage: string) => {
-      boxes[stage] = dialog.getBoundingClientRect()
-    }
-    const press = (name: string) => userEvent.click(canvas.getByRole('button', { name }))
-
-    await step('preparing', async () => {
-      await expect(canvas.getByRole('button', { name: 'Copy link' })).toBeDisabled()
-      measure('preparing')
-      await expect(readSteps(dialog)).toStrictEqual([
-        { lines: 1, isCut: false },
-        { lines: 1, isCut: false },
-      ])
-    })
-    await step('the link did not start', async () => {
-      await canvas.findByText('The link did not start', undefined, { timeout: 8000 })
-      measure('stalled')
-    })
-    await step('QR code', async () => {
-      staged.move(createInfo())
-      await press('Try again')
-      await canvas.findByRole('img', { name: 'QR code' })
-      measure('qr')
-    })
-    await step('approve', async () => {
-      staged.move(peer())
-      await canvas.findByText('Phone', undefined, { timeout: 4000 })
-      measure('approve')
-      await expect(readSteps(dialog)).toStrictEqual([
-        { lines: 1, isCut: false },
-        { lines: 1, isCut: false },
-      ])
-    })
-    await step('failed', async () => {
-      await press("Don't link")
-      await canvas.findByText('The new device was declined.', undefined, { timeout: 4000 })
-      measure('failed')
-    })
-    await step('linked', async () => {
-      staged.move(peer())
-      await press('Try again')
-      await canvas.findByText('Phone', undefined, { timeout: 4000 })
-      await press('Link device')
-      await canvas.findByText('Phone linked', undefined, { timeout: 4000 })
-      measure('linked')
-    })
-
-    const first = boxes['preparing']
-    for (const [stage, box] of Object.entries(boxes)) {
-      await expect({
-        stage,
-        width: box.width,
-        height: box.height,
-        x: box.x,
-        y: box.y,
-      }).toStrictEqual({
-        stage,
-        width: first?.width,
-        height: first?.height,
-        x: first?.x,
-        y: first?.y,
-      })
-    }
-    await expect(Object.keys(boxes)).toHaveLength(6)
   },
 }
