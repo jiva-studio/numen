@@ -153,8 +153,6 @@ func (a afterSignIn) RoundTrip(request *http.Request) (*http.Response, error) {
 	return response, err
 }
 
-// newWorldWhereTheServerChangesDuringTheSignIn returns a world whose server setting moves to another Compute server,
-// which also accepts session-1, as soon as the sign-in server answered, with that other server and its address.
 func newWorldWhereTheServerChangesDuringTheSignIn(t *testing.T) (world, *fakecompute.Server, string) {
 	t.Helper()
 	elsewhere := fakecompute.New("session-1")

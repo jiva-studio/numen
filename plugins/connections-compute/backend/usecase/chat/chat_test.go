@@ -11,15 +11,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/chat"
 )
 
-func getOpened() session.Addresses {
-	return session.Addresses{Server: "https://compute.example.org", SignInServer: "https://account.example.org"}
-}
+const openedServer = "https://compute.example.org"
 
-// live holds a session opened for the addresses of getOpened.
+// live holds a session opened for openedServer.
 type live struct{}
 
 func (live) GetLiveAccess(context.Context) (session.Access, error) {
-	return session.Access{Token: "session-1", Addresses: getOpened()}, nil
+	return session.Access{Token: "session-1", Addresses: session.Addresses{Server: openedServer, SignInServer: "https://account.example.org"}}, nil
 }
 
 // listing is a request for the list of models: where it went and with which token.
@@ -46,7 +44,7 @@ func TestListModelsAsksTheServerTheLiveSessionWasOpenedForAlsoForThePublicList(t
 
 	models, err := chats.ListModels(t.Context())
 
-	want := []listing{{address: getOpened().Server, token: "session-1"}, {address: getOpened().Server, token: ""}}
+	want := []listing{{address: openedServer, token: "session-1"}, {address: openedServer, token: ""}}
 	if err != nil || len(models) != 1 || !slices.Equal(remote.listings, want) {
 		t.Errorf("models %+v, %v after the requests %+v, want the public list after %+v", models, err, remote.listings, want)
 	}
