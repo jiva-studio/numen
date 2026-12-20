@@ -49,6 +49,7 @@ func (s *Server) OpenListen(ctx context.Context, address, token string, stream d
 		HTTPClient: s.http,
 		HTTPHeader: http.Header{"Authorization": {"Bearer " + token}},
 	})
+	// gomutants:disable-next-line BRANCH_IF reason="closing the body of the upgrade answer only gives the connection back; what the caller gets is the same"
 	if response != nil && response.Body != nil {
 		defer closeBody(response.Body)
 	}

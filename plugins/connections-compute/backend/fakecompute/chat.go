@@ -103,6 +103,7 @@ func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="the first write of the body sends status 200 where none was written, so writing it first changes nothing"
 	w.WriteHeader(http.StatusOK)
 	for i, word := range strings.SplitAfter(reply.Text, " ") {
 		if word != "" {
@@ -121,6 +122,7 @@ func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
 		}}}, "")
 	}
 	writeDelta(w, map[string]any{}, finish)
+	// gomutants:disable-next-line BRANCH_IF reason="after a failed write the flush has nothing to send, so going on to it changes nothing"
 	if _, err := io.WriteString(w, "data: [DONE]\n\n"); err != nil {
 		return
 	}
@@ -132,18 +134,21 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 	defer s.mu.Unlock()
 	if r.Header.Get("Authorization") != "Bearer "+s.token {
 		writeError(w, http.StatusUnauthorized, "no live session")
+		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
 		return Reply{Text: "", ToolCalls: nil}, false
 	}
 	body, err := io.ReadAll(r.Body)
 	var request ChatRequest
 	if err != nil || json.Unmarshal(body, &request) != nil || request.Model == "" || len(request.Messages) == 0 {
 		writeError(w, http.StatusBadRequest, "the model or the messages are missing")
+		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
 		return Reply{Text: "", ToolCalls: nil}, false
 	}
 	request.Body = body
 	s.chats = append(s.chats, request)
 	if s.used >= s.limit {
 		writeLimit(w)
+		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
 		return Reply{Text: "", ToolCalls: nil}, false
 	}
 	s.used++
@@ -170,9 +175,11 @@ func writeDelta(w http.ResponseWriter, delta map[string]any, finish string) {
 
 func writeEvent(w http.ResponseWriter, chunk map[string]any) {
 	data, err := json.Marshal(chunk)
+	// gomutants:disable-next-line BRANCH_IF reason="the chunk holds only strings, numbers, booleans, maps and slices, which json.Marshal never fails on"
 	if err != nil {
 		return
 	}
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if _, err := fmt.Fprintf(w, "data: %s\n\n", data); err != nil {
 		return
 	}

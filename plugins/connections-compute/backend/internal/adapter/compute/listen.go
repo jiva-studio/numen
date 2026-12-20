@@ -67,6 +67,7 @@ func (s *Server) TranscribeRecording(ctx context.Context, address, token string,
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return nil, readStatus(response)
 	}
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, errors.Join(session.ErrUnreachable, err)

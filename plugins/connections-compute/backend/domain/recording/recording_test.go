@@ -32,3 +32,9 @@ func TestANoteAVideoAndAFileWithoutExtensionAreNoRecordings(t *testing.T) {
 		}
 	}
 }
+
+func TestTheFormatsAreNamedByTheirFirstExtensionsWithOrBeforeTheLast(t *testing.T) {
+	if got, want := recording.JoinFormatNames(), "wav, mp3, flac, f4a, oga, aac or amr"; got != want {
+		t.Errorf("JoinFormatNames() = %q, want %q", got, want)
+	}
+}
