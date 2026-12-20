@@ -25,10 +25,12 @@ type fakeFetcher struct {
 	manifest  release.Manifest
 	err       error
 	requested []string
+	callers   []updates.Caller
 }
 
-func (f *fakeFetcher) Fetch(_ context.Context, endpoint string) (release.Manifest, error) {
+func (f *fakeFetcher) Fetch(_ context.Context, endpoint string, caller updates.Caller) (release.Manifest, error) {
 	f.requested = append(f.requested, endpoint)
+	f.callers = append(f.callers, caller)
 	return f.manifest, f.err
 }
 

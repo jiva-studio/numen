@@ -47,9 +47,18 @@ type Status struct {
 	Update *release.Update
 }
 
-// Fetcher requests the release manifest from an endpoint.
+// Caller is the running build as it names itself to the endpoint: its version, its system and machine, and the
+// channel whose feed it asks.
+type Caller struct {
+	Version  string
+	Platform string
+	Arch     string
+	Channel  string
+}
+
+// Fetcher requests the release manifest from an endpoint on behalf of the running build.
 type Fetcher interface {
-	Fetch(ctx context.Context, endpoint string) (release.Manifest, error)
+	Fetch(ctx context.Context, endpoint string, caller Caller) (release.Manifest, error)
 }
 
 // Installation is how the running build was installed: the store that updates it, empty for none, the
@@ -119,7 +128,8 @@ func (c *Checker) Check(ctx context.Context, app App) (Status, error) {
 	endpoint := chosen.getEndpoint(app.Version)
 	status := Status{State: StateUnreachable, Update: nil}
 	if endpoint != "" {
-		manifest, fetchErr := c.fetcher.Fetch(ctx, endpoint)
+		caller := Caller{Version: app.Version, Platform: app.Platform, Arch: c.installation.Arch, Channel: chosen.getChannel(app.Version)}
+		manifest, fetchErr := c.fetcher.Fetch(ctx, endpoint, caller)
 		if fetchErr == nil {
 			status = newStatus(manifest, current)
 		}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-updater/backend/domain/release"
+	"github.com/jiva-studio/numen/plugins/tools-updater/backend/usecase/updates"
 )
 
 // requestTimeout bounds one fetch of the manifest, connection and body included.
@@ -74,9 +75,15 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// Fetch requests the manifest from the endpoint. It fails for an endpoint that is no web address, for
-// an answer other than 200 and for a body that is no manifest.
-func (c *Client) Fetch(ctx context.Context, endpoint string) (manifest release.Manifest, err error) {
+// GetUserAgent returns what a request names the running build as, so the download host tells the checks of the
+// application from any other client: `Numen/2026.12.0 (linux-amd64; stable)`.
+func GetUserAgent(caller updates.Caller) string {
+	return fmt.Sprintf("Numen/%s (%s-%s; %s)", caller.Version, caller.Platform, caller.Arch, caller.Channel)
+}
+
+// Fetch requests the manifest from the endpoint on behalf of caller. It fails for an endpoint that is no web
+// address, for an answer other than 200 and for a body that is no manifest.
+func (c *Client) Fetch(ctx context.Context, endpoint string, caller updates.Caller) (manifest release.Manifest, err error) {
 	if err := CheckEndpoint(endpoint); err != nil {
 		return release.Manifest{}, err
 	}
@@ -86,6 +93,7 @@ func (c *Client) Fetch(ctx context.Context, endpoint string) (manifest release.M
 		return release.Manifest{}, fmt.Errorf("create release request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", GetUserAgent(caller))
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return release.Manifest{}, fmt.Errorf("request release manifest: %w", err)
