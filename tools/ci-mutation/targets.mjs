@@ -142,6 +142,32 @@ export const findTestdata = (at, tests, folders = new Set()) => {
   )
 }
 
+const RELATIVE_IMPORT = /\b(?:from|import)\s*\(?\s*['"](\.\.?\/[^'"?]+)['"]/g
+
+/**
+ * A config and the tracked files it reaches through relative imports, each with its source.
+ * Vite bundles a config with every file it imports before a test runs, so a Storybook config
+ * that the Vitest config imports, and what that imports, belong in the sandbox too.
+ */
+export const listImportedFiles = (config, tracked, read) => {
+  const found = new Map()
+  const pending = [config]
+  while (pending.length > 0) {
+    const path = pending.pop()
+    if (found.has(path)) continue
+    const source = read(path)
+    found.set(path, source)
+    for (const [, specifier] of source.matchAll(RELATIVE_IMPORT)) {
+      const base = normalize(join(dirname(path), specifier))
+      const next = [base, `${base}.ts`, `${base}.mts`, `${base}.js`, `${base}.mjs`, `${base}/index.ts`].find(
+        (candidate) => tracked.has(candidate),
+      )
+      if (next !== undefined) pending.push(next)
+    }
+  }
+  return [...found].map(([path, source]) => ({ path, source }))
+}
+
 /* -------------------------------- Discovery ------------------------------- */
 
 const listTrackedFiles = () =>
@@ -212,6 +238,8 @@ const getSourceFolder = (at, tracked, workspaces) => {
 const findTsTargets = (tracked) => {
   const workspaces = readWorkspaces()
   const folders = listFolders(tracked)
+  const trackedSet = new Set(tracked)
+  const readSource = (path) => readFileSync(join(root, path), 'utf8')
   return tracked
     .filter((path) => path.endsWith('/vitest.config.ts'))
     .map(dirname)
@@ -222,13 +250,16 @@ const findTsTargets = (tracked) => {
       const sources = tracked.filter(
         (path) => isUnder(path, `${at}/${source}`) && isMutatedSource(path),
       )
-      const tests = tracked
-        .filter(
-          (path) =>
-            isUnder(path, at) &&
-            (/\.test\.ts$/.test(path) || (isTestSupport(path) && /\.ts$/.test(path)) || path === config),
-        )
-        .map((path) => ({ path, source: readFileSync(join(root, path), 'utf8') }))
+      const tests = [
+        ...tracked
+          .filter(
+            (path) =>
+              isUnder(path, at) &&
+              (/\.test\.ts$/.test(path) || (isTestSupport(path) && /\.ts$/.test(path))),
+          )
+          .map((path) => ({ path, source: readSource(path) })),
+        ...listImportedFiles(config, trackedSet, readSource),
+      ]
       if (tests.some((one) => one.path === config && one.source.includes('@numen/workbench/vite'))) {
         tests.push({
           path: config,
