@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
  * A row of full screens, one in force, like the desktops of a computer. When
- * another screen is put in force, the screen leaving shrinks into a rounded
- * card, both slide, and the screen arriving grows back to the full screen. A
+ * another screen is put in force, the panels slide using the selected motion. A
  * swipe across sideways goes to the neighbouring screen when `isSwipeable`.
  * The screens out of force are out of reach. The content of each screen is
  * the slot named by its id.
@@ -12,18 +11,22 @@ import { getSwipeStep } from '@/shared/lib/gesture'
 import { getNeighbour, getScreenMotion } from '../lib/motion'
 import type { SwitchScreen } from '../types'
 
+/* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
   defineProps<{
     screens: readonly SwitchScreen[]
     isSwipeable?: boolean
+    motion?: 'standard' | 'simple'
   }>(),
-  { isSwipeable: true },
+  { isSwipeable: true, motion: 'standard' },
 )
 
 const current = defineModel<string>({ default: '' })
 
+/* --------------------------------- State ---------------------------------- */
 const previous = ref(current.value)
 const hasMoved = ref(false)
+const motion = ref(props.motion)
 let start: { x: number; y: number } | null = null
 
 const position = computed(() => ({
@@ -36,11 +39,14 @@ const motions = computed(() =>
   props.screens.map((_, index) => getScreenMotion(index, position.value)),
 )
 
+/* --------------------------------- Hooks ---------------------------------- */
 watch(current, (_, before) => {
   previous.value = before
+  motion.value = props.motion
   hasMoved.value = true
 })
 
+/* -------------------------------- Handlers -------------------------------- */
 function onPointerDown(event: PointerEvent): void {
   start = { x: event.clientX, y: event.clientY }
 }
@@ -59,6 +65,7 @@ function onPointerCancel(): void {
   start = null
 }
 
+/* -------------------------------- Helpers --------------------------------- */
 function getIndex(id: string): number {
   return props.screens.findIndex((one) => one.id === id)
 }
@@ -67,7 +74,7 @@ function getIndex(id: string): number {
 <template>
   <div
     class="numen screen-switch"
-    :class="{ 'screen-switch--swipeable': isSwipeable }"
+    :class="[`screen-switch--${motion}`, { 'screen-switch--swipeable': isSwipeable }]"
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"
     @pointercancel="onPointerCancel"
@@ -87,6 +94,11 @@ function getIndex(id: string): number {
 </template>
 
 <style scoped>
+:where(.screen-switch) {
+  --screen-scale: 0.88;
+  --screen-duration: var(--numen-motion-screen);
+}
+
 .screen-switch {
   position: relative;
   overflow: hidden;
@@ -101,6 +113,8 @@ function getIndex(id: string): number {
 }
 
 .screen-switch__screen {
+  --screen-radius: var(--numen-radius-screen);
+  --screen-distance: 104%;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -108,9 +122,18 @@ function getIndex(id: string): number {
   box-shadow:
     0 0 0 0.0625rem var(--numen-rule),
     var(--numen-panel-shadow);
-  animation-duration: var(--numen-motion-screen);
+  animation-duration: var(--screen-duration);
   animation-timing-function: linear;
   animation-fill-mode: both;
+}
+
+.screen-switch--simple > .screen-switch__screen {
+  --screen-duration: var(--numen-motion-marker);
+  animation-timing-function: var(--numen-easing-screen);
+  --screen-radius: 0;
+  --screen-scale: 1;
+  --screen-distance: 100%;
+  box-shadow: none;
 }
 
 .screen-switch--shown,
@@ -124,37 +147,66 @@ function getIndex(id: string): number {
 .screen-switch--out-left,
 .screen-switch--hidden-right,
 .screen-switch--out-right {
-  border-radius: var(--numen-radius-screen);
+  border-radius: var(--screen-radius);
   pointer-events: none;
 }
 
 .screen-switch--hidden-left,
-.screen-switch--out-left {
-  transform: translateX(-104%) scale(0.88);
+.screen-switch--out-left,
+.screen-switch--in-left {
+  --screen-offset: calc(-1 * var(--screen-distance));
 }
 
 .screen-switch--hidden-right,
-.screen-switch--out-right {
-  transform: translateX(104%) scale(0.88);
-}
-
-.screen-switch--in-left {
-  animation-name: screen-in-left;
-}
-
+.screen-switch--out-right,
 .screen-switch--in-right {
-  animation-name: screen-in-right;
+  --screen-offset: var(--screen-distance);
 }
 
-.screen-switch--out-left {
-  animation-name: screen-out-left;
-}
-
+.screen-switch--hidden-left,
+.screen-switch--out-left,
+.screen-switch--hidden-right,
 .screen-switch--out-right {
-  animation-name: screen-out-right;
+  transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
 }
 
-@keyframes screen-out-left {
+.screen-switch--in-left,
+.screen-switch--in-right {
+  animation-name: screen-in;
+}
+
+.screen-switch--out-left,
+.screen-switch--out-right {
+  animation-name: screen-out;
+}
+
+.screen-switch--simple > :is(.screen-switch--in-left, .screen-switch--in-right) {
+  animation-name: screen-slide-in;
+}
+
+.screen-switch--simple > :is(.screen-switch--out-left, .screen-switch--out-right) {
+  animation-name: screen-slide-out;
+}
+
+@keyframes screen-slide-in {
+  from {
+    transform: translateX(var(--screen-offset));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes screen-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--screen-offset));
+  }
+}
+
+@keyframes screen-out {
   0% {
     border-radius: 0;
     transform: none;
@@ -162,62 +214,26 @@ function getIndex(id: string): number {
   }
   22% {
     border-radius: var(--numen-radius-screen);
-    transform: scale(0.88);
+    transform: scale(var(--screen-scale));
     animation-timing-function: var(--numen-easing-screen);
   }
   78%,
   100% {
     border-radius: var(--numen-radius-screen);
-    transform: translateX(-104%) scale(0.88);
+    transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
   }
 }
 
-@keyframes screen-out-right {
-  0% {
-    border-radius: 0;
-    transform: none;
-    animation-timing-function: var(--numen-easing-screen);
-  }
-  22% {
-    border-radius: var(--numen-radius-screen);
-    transform: scale(0.88);
-    animation-timing-function: var(--numen-easing-screen);
-  }
-  78%,
-  100% {
-    border-radius: var(--numen-radius-screen);
-    transform: translateX(104%) scale(0.88);
-  }
-}
-
-@keyframes screen-in-left {
+@keyframes screen-in {
   0%,
   22% {
     border-radius: var(--numen-radius-screen);
-    transform: translateX(-104%) scale(0.88);
+    transform: translateX(var(--screen-offset)) scale(var(--screen-scale));
     animation-timing-function: var(--numen-easing-screen);
   }
   78% {
     border-radius: var(--numen-radius-screen);
-    transform: scale(0.88);
-    animation-timing-function: var(--numen-easing-screen);
-  }
-  100% {
-    border-radius: 0;
-    transform: none;
-  }
-}
-
-@keyframes screen-in-right {
-  0%,
-  22% {
-    border-radius: var(--numen-radius-screen);
-    transform: translateX(104%) scale(0.88);
-    animation-timing-function: var(--numen-easing-screen);
-  }
-  78% {
-    border-radius: var(--numen-radius-screen);
-    transform: scale(0.88);
+    transform: scale(var(--screen-scale));
     animation-timing-function: var(--numen-easing-screen);
   }
   100% {
@@ -227,7 +243,7 @@ function getIndex(id: string): number {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen-switch__screen {
+  .screen-switch > .screen-switch__screen {
     animation: none;
   }
 }
