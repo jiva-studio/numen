@@ -55,7 +55,7 @@ func TestTheFileIsWatchedAgainWhenAReaderSubscribesAfterTheLastOneLeft(t *testin
 // measured against the file as it is then, so a save made while no one followed is no change to it.
 func TestAPluginHostThatStopsFollowingTheSettingsEndsTheWatchOfTheFile(t *testing.T) {
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
-	container.StopFollowingSettings(cfg.Preferences, cfg.Resources)
+	container.OpenStopFollowingSettings(cfg.Preferences, cfg.Resources).Execute()
 	if err := os.WriteFile(path, []byte(`{"app":{"appearance":{"mode":"dark"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

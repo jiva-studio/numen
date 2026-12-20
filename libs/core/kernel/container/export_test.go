@@ -176,7 +176,7 @@ func GetSettingsWriter(c TestInstallation) func(entries []settingsdomain.Setting
 
 // UnsubscribeHost stops the settings subscription of the plugin host before a test ends.
 func UnsubscribeHost(c TestInstallation) {
-	StopFollowingSettings(c.Preferences, c.Resources)
+	OpenStopFollowingSettings(c.Preferences, c.Resources).Execute()
 }
 
 func VaultReaders(c TestInstallation) vaultport.VaultReaders {

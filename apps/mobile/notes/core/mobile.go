@@ -82,13 +82,13 @@ type mobilePlugins struct {
 	fileTextPluginID  string
 	followAccount     func(context.Context)
 	searchPluginID    string
-	resources         *container.Resources
+	stopSettings      func()
 }
 
 func (p mobilePlugins) stop(ctx context.Context) error {
 	// A change delivered after the stop reads the settings file, and a read that finds the file gone writes the
 	// defaults into its folder.
-	container.StopFollowingSettings(p.preferences, p.resources)
+	p.stopSettings()
 	return container.StopPlugins(p.execution.Watch, ctx)
 }
 
@@ -311,7 +311,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
 		searchPluginID:    searchPluginID,
-		resources:         res,
+		stopSettings:      container.OpenStopFollowingSettings(preferences, res).Execute,
 	}, nil
 }
 

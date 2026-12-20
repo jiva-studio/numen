@@ -31,11 +31,9 @@ func (c Config) WithAppliedSettings(exec *PluginExecution, prefs *PluginPreferen
 	return c
 }
 
-// StopFollowingSettings ends the delivery of setting changes to the plugin host of prefs and the watch of the
-// settings file behind it, and returns after a change being delivered has ended. A host that follows no changes is
-// left as it is.
-func StopFollowingSettings(prefs *PluginPreferences, res *Resources) {
-	res.subscriptions.Hosts.Unsubscribe(&prefs.settingsHost)
+// OpenStopFollowingSettings returns the use case that ends the delivery of setting changes to the plugin host of prefs.
+func OpenStopFollowingSettings(prefs *PluginPreferences, res *Resources) *settingsusecase.StopFollowingSettings {
+	return settingsusecase.NewStopFollowingSettings(&res.subscriptions.Hosts, &prefs.settingsHost)
 }
 
 func openApplyToPlugins(c settingswiring.Parts, prefs *PluginPreferences, hosts *settingsusecase.HostSubscriptions) *settingsusecase.ApplyToPlugins {
