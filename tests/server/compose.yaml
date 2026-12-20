@@ -173,10 +173,13 @@ services:
       NUMEN_ACCOUNT_LIMIT_CHALLENGES_GLOBAL_PER_MINUTE: "100000"
       NUMEN_ACCOUNT_LIMIT_REQUESTS_ENABLED: "false"
     network_mode: "service:payment"
+    # A restore through the stand control API ends the server as it ends the sync server, and the restart policy starts it again.
+    pid: "service:stand"
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
+      stand: {condition: service_started}
       payment: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "/numen-account", "healthcheck"]
