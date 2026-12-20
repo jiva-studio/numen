@@ -223,7 +223,10 @@ func TestACopyRunningFromAnAppImageIsOfferedItsAppImage(t *testing.T) {
 	manifest := newManifest()
 	manifest.Files = append(manifest.Files,
 		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen.tar.gz", Size: 10, SHA256: "tar"},
-		release.File{Name: "numen-linux-" + runtime.GOARCH + ".AppImage", Platform: "linux", Arch: runtime.GOARCH, Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen.AppImage", Size: 10, SHA256: "image"},
+		release.File{
+			Name: "numen-linux-" + runtime.GOARCH + ".AppImage", Platform: "linux", Arch: runtime.GOARCH, Kind: "appimage",
+			URL: "https://dl.numen.md/releases/v2026.10.1/numen.AppImage", Size: 10, SHA256: "image",
+		},
 	)
 	t.Setenv(hostcall.StoreEnv, "")
 	t.Setenv("APPIMAGE", "/home/reader/Applications/numen.AppImage")
