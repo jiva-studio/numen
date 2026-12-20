@@ -51,7 +51,6 @@ const isVaultsOpen = ref(false)
 const health = usePluginHealth(props.menu.health, isVaultsOpen)
 const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
-const search = useSearch(props.files, props.device.timer, notice.show)
 const pages = usePage()
 const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
@@ -65,6 +64,7 @@ const items = useVaultItems({
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
+const search = useSearch(props.files, items.files, props.device.timer, notice.show)
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,
@@ -94,8 +94,6 @@ const footPage = computed<FootPage>(() => ({
 }))
 
 /* --------------------------------- Hooks ---------------------------------- */
-// The files are listed again on every change of the vault.
-watch(items.files, () => search.askAgain())
 watch(
   () => props.requested,
   (asked) => asked && onOpenItem(asked.path),

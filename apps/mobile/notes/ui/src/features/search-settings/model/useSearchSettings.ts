@@ -2,7 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { SearchSettingsApi, SemanticSearch } from '@/entities/semantic-search'
 import { formatError } from '@/shared/api/errors'
-import { getIndexLines, type IndexState } from '../lib/indexState'
+import { getIndexLines } from '../lib/indexState'
 import { WORDS } from '../words'
 import { useIndexState } from './useIndexState'
 
@@ -23,20 +23,7 @@ export function useSearchSettings(api: SearchSettingsApi, timer: Timer) {
   }
 
   const isSearchOn = (): boolean => search.value?.isOn === true
-  const readIndexState = async (): Promise<IndexState> => {
-    const [recipes, progress, isScanning] = await Promise.all([
-      api.listRecipes(),
-      isSearchOn() ? api.readIndexProgress() : undefined,
-      api.isScanning(),
-    ])
-    return { recipes, progress, isScanning }
-  }
-  const { index, loadIndexState } = useIndexState({
-    read: readIndexState,
-    timer,
-    isSearchOn,
-    report,
-  })
+  const { index, loadIndexState } = useIndexState({ api, timer, isSearchOn, report })
 
   async function open(): Promise<void> {
     search.value = await api.read()

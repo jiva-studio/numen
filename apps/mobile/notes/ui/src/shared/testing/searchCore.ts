@@ -76,7 +76,7 @@ export function createSearchCore(options: SearchCoreOptions = {}) {
     search: {
       getIndexStats: () => {
         if (options.hasVault === false) return { error: WIRE_ERROR_CODE.NO_VAULT }
-        if (owners[SEARCH_PLUGIN]?.enabled !== true)
+        if (owners[SEARCH_PLUGIN].enabled !== true)
           return { error: WIRE_ERROR_CODE.NO_SEARCH_SOURCE }
         return {
           recipe: CURRENT_RECIPE,
