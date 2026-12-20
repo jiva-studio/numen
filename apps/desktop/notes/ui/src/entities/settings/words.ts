@@ -1,7 +1,7 @@
 /**
  * What the settings store reports when a write or a read fails.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 
 export const SETTINGS_WORDS = {
   unturned: 'Setting not saved:',

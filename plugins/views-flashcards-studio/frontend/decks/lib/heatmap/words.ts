@@ -5,7 +5,7 @@
  * name for a month, an answer or a day, so the grid is displayed in the
  * user's language wherever it is used.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 
 /** What each line of a day's account is called. */
 export interface Words {

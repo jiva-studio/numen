@@ -1,7 +1,7 @@
 /**
  * The words the window appearance reports in.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { AppearanceWords } from '@/entities/settings'
 
 export const APPEARANCE_WORDS: AppearanceWords = {

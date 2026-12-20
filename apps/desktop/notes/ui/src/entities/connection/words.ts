@@ -1,7 +1,7 @@
 /**
  * What the connection store reports when the core refuses a change or a read fails.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 
 const toUpperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 

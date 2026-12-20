@@ -1,5 +1,5 @@
 /** The words a book is read with. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 
 /** The words a book is read with. */
 export interface BookWords {

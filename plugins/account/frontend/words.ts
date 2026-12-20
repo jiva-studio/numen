@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 const SUPPORT_EMAIL = 'support@numen.md'
 
 function getWaitText(seconds: number): string {

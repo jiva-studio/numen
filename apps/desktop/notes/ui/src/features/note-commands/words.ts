@@ -1,7 +1,7 @@
 /**
  * What the commands over a note say: the text of their rows, and the answers they report.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { WORDS } from '@/shared/ui/words'
 
 export const NOTE_WORDS = {

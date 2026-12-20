@@ -1,5 +1,5 @@
 /** What a book tab displays: turning its spreads, and what the book divides into. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   back: 'Previous page',
   next: 'Next page',

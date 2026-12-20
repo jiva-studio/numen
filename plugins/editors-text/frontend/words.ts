@@ -1,7 +1,7 @@
 import type { FileFailure } from '@numen/plugin-sdk'
 
 /** Texts of a Text Editor tab. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   title: 'Text Editor',
   stale: 'Saving paused: the file changed on disk.',
