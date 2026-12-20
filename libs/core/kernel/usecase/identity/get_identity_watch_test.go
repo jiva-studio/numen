@@ -17,12 +17,12 @@ type identityWatch struct {
 	stop    context.CancelFunc
 }
 
-func startWatch(t *testing.T, watch *identity.WatchIdentity) identityWatch {
+func startWatch(t *testing.T, watch *identity.GetIdentity) identityWatch {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
 	w := identityWatch{changes: make(chan struct{}, 8), done: make(chan error, 1), stop: stop}
 	go func() {
-		w.done <- watch.Execute(ctx, func() error {
+		w.done <- watch.Watch(ctx, func() error {
 			w.changes <- struct{}{}
 			return nil
 		})
@@ -36,7 +36,7 @@ func (w identityWatch) expectChange(t *testing.T, when string) {
 	select {
 	case <-w.changes:
 	case <-time.After(watchLimit):
-		t.Fatalf("WatchIdentity() made no call %s", when)
+		t.Fatalf("Watch() made no call %s", when)
 	}
 }
 
@@ -44,7 +44,7 @@ func (w identityWatch) expectNoChange(t *testing.T, when string) {
 	t.Helper()
 	select {
 	case <-w.changes:
-		t.Fatalf("WatchIdentity() made a call %s", when)
+		t.Fatalf("Watch() made a call %s", when)
 	default:
 	}
 }
@@ -55,10 +55,10 @@ func (w identityWatch) end(t *testing.T) {
 	select {
 	case err := <-w.done:
 		if err != nil {
-			t.Fatalf("WatchIdentity() = %v, want nil once its context ends", err)
+			t.Fatalf("Watch() = %v, want nil once its context ends", err)
 		}
 	case <-time.After(watchLimit):
-		t.Fatal("WatchIdentity() did not return once its context ended")
+		t.Fatal("Watch() did not return once its context ended")
 	}
 }
 
@@ -68,11 +68,11 @@ func newWatchedDevice() *storedDevice {
 	return device
 }
 
-func TestWatchIdentity_CallsAfterTheAdoptionOfANewerChain(t *testing.T) {
+func TestGetIdentityWatch_CallsAfterTheAdoptionOfANewerChain(t *testing.T) {
 	t.Parallel()
 	device := newWatchedDevice()
 	device.createAccount(t)
-	w := startWatch(t, identity.NewWatchIdentity(device.deps))
+	w := startWatch(t, identity.NewGetIdentity(device.deps))
 	w.expectNoChange(t, "before the identity changed")
 
 	rotated := rotateWithRecoveryWords(t, device.readChain(t))
@@ -84,11 +84,11 @@ func TestWatchIdentity_CallsAfterTheAdoptionOfANewerChain(t *testing.T) {
 	w.end(t)
 }
 
-func TestWatchIdentity_CallsAfterTheDeleteOfTheIdentity(t *testing.T) {
+func TestGetIdentityWatch_CallsAfterTheDeleteOfTheIdentity(t *testing.T) {
 	t.Parallel()
 	device := newWatchedDevice()
 	device.createAccount(t)
-	w := startWatch(t, identity.NewWatchIdentity(device.deps))
+	w := startWatch(t, identity.NewGetIdentity(device.deps))
 
 	if err := device.remove().Execute(t.Context()); err != nil {
 		t.Fatal(err)

@@ -32,7 +32,6 @@ type UseCases struct {
 	Link     LinkUseCases
 	Account  AccountUseCases
 	Backup   *identity.WordsBackup
-	Watch    *identity.WatchIdentity
 }
 
 // IdentityUseCases are the use cases that read, create and delete the identity.

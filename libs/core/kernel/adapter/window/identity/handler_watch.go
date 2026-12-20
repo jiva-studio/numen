@@ -17,7 +17,7 @@ func (h *Handler) WatchIdentity(
 	out *connect.ServerStream[v1.WatchIdentityResponse],
 ) error {
 	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchIdentityResponse) error) error {
-		return h.identity.Watch.Execute(ctx, func() error {
+		return h.identity.Identity.Get.Watch(ctx, func() error {
 			return send(&v1.WatchIdentityResponse{IsChanged: true})
 		})
 	})
