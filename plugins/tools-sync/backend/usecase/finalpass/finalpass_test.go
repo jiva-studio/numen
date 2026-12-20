@@ -17,7 +17,7 @@ import (
 
 type canceledPass struct{}
 
-func (canceledPass) Execute(context.Context, domain.VaultID) error {
+func (canceledPass) Flush(context.Context, domain.VaultID) error {
 	return fmt.Errorf("pass: %w", ports.ErrPassCanceled)
 }
 

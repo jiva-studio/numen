@@ -188,7 +188,7 @@ func TestSuspend_SendsTheNoteWrittenOnThePhoneJustBeforeItLeaves(t *testing.T) {
 // slowPass is a pass that does not end until the context does: a connection that hangs.
 type slowPass struct{ started chan struct{} }
 
-func (p slowPass) Execute(ctx context.Context, _ domain.VaultID) error {
+func (p slowPass) Flush(ctx context.Context, _ domain.VaultID) error {
 	select {
 	case p.started <- struct{}{}:
 	default:
