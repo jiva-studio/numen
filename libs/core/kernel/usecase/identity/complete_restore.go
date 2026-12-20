@@ -61,7 +61,7 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 		return fmt.Errorf("wait for the write of the identity: %w", err)
 	}
 	defer write()
-	if err := c.checkRestored(ctx, restore); err != nil {
+	if err := c.checkRestoreRecord(ctx, restore); err != nil {
 		if errors.Is(err, identitydomain.ErrNoPendingRestore) {
 			store.clearLocked()
 			return errors.Join(err, store.forgetLocked(ctx))
@@ -75,7 +75,7 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 	return store.forgetLocked(ctx)
 }
 
-func (c restoreCompletion) checkRestored(ctx context.Context, restore *pendingRestore) error {
+func (c restoreCompletion) checkRestoreRecord(ctx context.Context, restore *pendingRestore) error {
 	record, err := c.records.readRecord(ctx)
 	if isNoKey(err) {
 		return fmt.Errorf("%w: the restored identity was removed", identitydomain.ErrNoPendingRestore)

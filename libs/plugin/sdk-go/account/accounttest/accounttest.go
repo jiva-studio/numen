@@ -121,7 +121,7 @@ func (f *Fake) StartRestoreAsCore(words []string) {
 
 func (f *Fake) startRestore(restore *pendingRestore) {
 	f.t.Helper()
-	restored, err := buildRestored(restore, f.now())
+	restored, err := buildRestoredIdentity(restore, f.now())
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ type service struct {
 
 func (s *service) SignAsDevice(_ context.Context, req *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error) {
 	f := s.fake
-	record, code, err := f.readJoined()
+	record, code, err := f.readIdentityAfterJoin()
 	if err != nil {
 		return nil, err
 	}
@@ -370,8 +370,8 @@ func isRevoked(record fakeIdentity) bool {
 	})
 }
 
-// readJoined reads the identity for a call that signs or seals for the plugin, which a restore whose join is pending refuses.
-func (f *Fake) readJoined() (fakeIdentity, v1.ErrorCode, error) {
+// readIdentityAfterJoin reads the identity for a call that signs or seals for the plugin, which a restore whose join is pending refuses.
+func (f *Fake) readIdentityAfterJoin() (fakeIdentity, v1.ErrorCode, error) {
 	record, code, err := f.read()
 	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return record, code, err

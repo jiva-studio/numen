@@ -35,7 +35,7 @@ func TestStartRestoreFromKit_RefusesARestoreWithoutAChainMarkAndWithoutConfirmat
 	}
 }
 
-func TestStartRestore_ASilentServerWithAChainMarkLeavesTheRestoredIdentityAndItsJoinPending(t *testing.T) {
+func TestStartRestore_KeepsTheIdentityAndTheJoinOfAKitWithAChainMarkWithNoServer(t *testing.T) {
 	t.Parallel()
 	_, _, made := kitOfRestoredPhone(t)
 	k := newRestoreKit(t, "Tablet")

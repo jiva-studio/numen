@@ -19,7 +19,7 @@ func startRestore(t *testing.T, h *windowidentity.Handler, words []string) *v1.S
 	return answer.Msg
 }
 
-func TestStartRestore_AnswersWithTheIdentityOfTheWordsWrittenAtOnce(t *testing.T) {
+func TestStartRestore_WritesTheIdentityOfTheWordsThatGetIdentityReturns(t *testing.T) {
 	t.Parallel()
 	keys := newKeys()
 	h := newHandler(keys)

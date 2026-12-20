@@ -470,7 +470,7 @@ func TestCompleteRestore_ReportsAKeyStoreThatRefusesAndKeepsTheJoinPending(t *te
 	}
 }
 
-func TestCompleteRestore_EndsTheJoinWhenTheRestoredIdentityIsGone(t *testing.T) {
+func TestCompleteRestore_ClearsTheJoinAfterTheIdentityWasDeleted(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {

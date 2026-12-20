@@ -26,7 +26,7 @@ func (u *SignAsDevice) Execute(ctx context.Context, pluginID string, message []b
 	if pluginID == "" {
 		return nil, errNoPluginID
 	}
-	if err := checkJoined(ctx, u.pending); err != nil {
+	if err := refuseBeforeJoin(ctx, u.pending); err != nil {
 		return nil, err
 	}
 	record, err := u.records.readRecord(ctx)

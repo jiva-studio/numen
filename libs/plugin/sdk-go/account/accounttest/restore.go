@@ -55,7 +55,7 @@ func (f *Fake) readPendingRestore() (*pendingRestore, v1.ErrorCode, error) {
 }
 
 func (f *Fake) readAccountKeys() (identity.AccountKeys, v1.ErrorCode, error) {
-	record, code, err := f.readJoined()
+	record, code, err := f.readIdentityAfterJoin()
 	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return identity.AccountKeys{}, code, err
 	}
@@ -161,7 +161,7 @@ func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.Com
 	return connect.NewResponse(&v1.CompleteRestoreResponse{}), nil
 }
 
-func buildRestored(restore *pendingRestore, now time.Time) (fakeIdentity, error) {
+func buildRestoredIdentity(restore *pendingRestore, now time.Time) (fakeIdentity, error) {
 	keys, err := identity.NewAccountKeys(rand.Reader)
 	if err != nil {
 		return fakeIdentity{}, err

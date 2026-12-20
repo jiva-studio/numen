@@ -35,7 +35,7 @@ func readAccountKeys(ctx context.Context, records records, pending restoreReader
 	if pluginID == "" {
 		return identitylib.AccountKeys{}, errNoPluginID
 	}
-	if err := checkJoined(ctx, pending); err != nil {
+	if err := refuseBeforeJoin(ctx, pending); err != nil {
 		return identitylib.AccountKeys{}, err
 	}
 	state, err := records.readState(ctx)
@@ -45,8 +45,8 @@ func readAccountKeys(ctx context.Context, records records, pending restoreReader
 	return state.OpenAccountKeys()
 }
 
-// checkJoined refuses what a plugin would sign or seal with an identity whose keys and chain the pending join of a restore replaces.
-func checkJoined(ctx context.Context, pending restoreReader) error {
+// refuseBeforeJoin refuses what a plugin would sign or seal with an identity whose keys and chain the pending join of a restore replaces.
+func refuseBeforeJoin(ctx context.Context, pending restoreReader) error {
 	if pending.read(ctx) != nil {
 		return identitydomain.ErrRestorePending
 	}

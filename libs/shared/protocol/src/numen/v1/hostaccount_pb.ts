@@ -1045,8 +1045,8 @@ export const HostAccountService: GenService<{
   /**
    * GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
    * the identity without showing its words where the device holds none. A plugin calls it before a request a person
-   * made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
-   * ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+   * made, never for a read: the other calls create nothing. A key store that refuses sets
+   * ERROR_CODE_KEY_STORE_FAILED.
    *
    * @generated from rpc numen.v1.HostAccountService.GetOrCreateIdentity
    */
@@ -1090,7 +1090,7 @@ export const HostAccountService: GenService<{
     output: typeof OpenSealedBoxResponseSchema;
   },
   /**
-   * GetPendingRestore returns the public keys of a restore that waits for the account chain of the server.
+   * GetPendingRestore returns the public keys of a restored identity that waits to join the chain of its root.
    *
    * @generated from rpc numen.v1.HostAccountService.GetPendingRestore
    */
@@ -1112,9 +1112,9 @@ export const HostAccountService: GenService<{
     output: typeof SignAsRecoveryResponseSchema;
   },
   /**
-   * CompleteRestore finishes the pending restore with the chain the server stores for the account, or
-   * with no chain when the server has no such account. A chain that does not verify or does not belong to
-   * the words sets ERROR_CODE_INVALID_CHAIN on the response.
+   * CompleteRestore joins the restored identity to the chain the server stores for the account, or keeps
+   * its own chain when the server has no such account. A chain that does not verify, does not belong to
+   * the words or is older than the chain mark sets ERROR_CODE_INVALID_CHAIN on the response.
    *
    * @generated from rpc numen.v1.HostAccountService.CompleteRestore
    */

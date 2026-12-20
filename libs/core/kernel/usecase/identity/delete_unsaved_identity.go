@@ -8,7 +8,7 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-func (c restoreCompletion) checkUnsaved(ctx context.Context, backup BackupSource) error {
+func (c restoreCompletion) checkBackupState(ctx context.Context, backup BackupSource) error {
 	state, err := c.records.readState(ctx)
 	if errors.Is(err, identitydomain.ErrNoIdentity) {
 		return nil
@@ -27,7 +27,7 @@ func (c restoreCompletion) checkUnsaved(ctx context.Context, backup BackupSource
 }
 
 func (c restoreCompletion) startOverUnsaved(ctx context.Context, store *pendingStore, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
-	if err := c.checkUnsaved(ctx, replaced); err != nil {
+	if err := c.checkBackupState(ctx, replaced); err != nil {
 		return err
 	}
 	return c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed)
