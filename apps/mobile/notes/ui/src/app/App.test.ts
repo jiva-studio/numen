@@ -191,7 +191,10 @@ describe('App startup and page wiring', () => {
     await flushPromises()
     await tap(app, 'button[aria-label="Notes"]')
 
-    await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]')
+    await tap(
+      app,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]',
+    )
 
     expect(core.getBodies('FetchFile')).toStrictEqual([{ path: 'Books/Guide.pdf' }])
     expect(plugin.openFile.mock.calls).toStrictEqual([
@@ -220,7 +223,10 @@ describe('App startup and page wiring', () => {
     await flushPromises()
     await tap(app, 'button[aria-label="Notes"]')
 
-    await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]')
+    await tap(
+      app,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]',
+    )
 
     expect(app.get('[data-testid="error"]').text()).toBe('No app on this phone opens Guide.pdf.')
     expect(app.get('section[aria-label="Notes"]').attributes('aria-hidden')).toBe('false')

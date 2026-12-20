@@ -177,11 +177,11 @@ async function waitForShown(page, path) {
     path.endsWith('.md')
       ? isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))
       : (await page.evaluate(() => document.visibilityState === 'hidden')) ||
-          (await isShown(
-            page
-              .locator(byTestId('error'))
-              .filter({ hasText: `No app on this phone opens ${path.split('/').pop()}.` }),
-          )),
+        (await isShown(
+          page
+            .locator(byTestId('error'))
+            .filter({ hasText: `No app on this phone opens ${path.split('/').pop()}.` }),
+        )),
   )
 }
 
