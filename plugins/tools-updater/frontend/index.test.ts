@@ -14,7 +14,7 @@ const AVAILABLE: Status = {
     channel: 'stable',
     releasedAt: '2026-10-15T12:00:00Z',
     notesUrl: 'https://github.com/jiva-studio/numen/releases/tag/v2026.10.1',
-    downloadUrl: 'https://dl.numen.md/numen-windows-setup.exe',
+    downloadUrl: 'https://dl.numen.md/releases/v2026.10.1/numen-windows-setup.exe',
   },
 }
 
@@ -100,7 +100,9 @@ describe('the updater frontend', () => {
     await download?.trigger('click')
     await flush()
 
-    expect(context.getOpenedAddresses()).toEqual(['https://dl.numen.md/numen-windows-setup.exe'])
+    expect(context.getOpenedAddresses()).toEqual([
+      'https://dl.numen.md/releases/v2026.10.1/numen-windows-setup.exe',
+    ])
     expect(wrapper.find('.update-popover').exists()).toBe(false)
   })
 

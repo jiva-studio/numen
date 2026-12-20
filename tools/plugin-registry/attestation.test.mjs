@@ -10,7 +10,7 @@ import {
 } from './attestation.mjs'
 import { createCheck } from './checks.mjs'
 import { collectExternal, createGitHub, readArtifactPlatform } from './external.mjs'
-import { INTERNAL_REPO, verifyInternalRelease } from './internal.mjs'
+import { INTERNAL_REPO, RELEASE_FEED, verifyInternalRelease } from './internal.mjs'
 
 const REPO = 'someone/word-count'
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
@@ -275,19 +275,16 @@ test('collectExternal invalidates cache when an asset is swapped or a signer is 
   }
 })
 
-test('verifyInternalRelease verifies the latest Numen release asset and returns provenance', async () => {
-  const assetUrl = 'https://downloads.example/numen-linux-amd64.tar.gz'
+test('verifyInternalRelease verifies each build the release feed names and returns provenance', async () => {
+  const assetUrl = 'https://dl.numen.md/releases/v0.10.0/numen-0.10.0-linux-amd64.tar.gz'
   const routes = {
     [`https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`]: {
+      json: { tag_name: 'v0.10.0', assets: [] },
+    },
+    [RELEASE_FEED]: {
       json: {
-        tag_name: 'v0.10.0',
-        assets: [
-          {
-            name: 'numen-linux-amd64.tar.gz.sigstore.json',
-            browser_download_url: 'https://downloads.example/sig',
-          },
-          { name: 'numen-linux-amd64.tar.gz', browser_download_url: assetUrl },
-        ],
+        version: '0.10.0',
+        files: [{ name: 'numen-linux-amd64.tar.gz', url: assetUrl, size: 19, sha256: 'x' }],
       },
     },
     [`https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v0.10.0`]: {
@@ -309,7 +306,8 @@ test('verifyInternalRelease verifies the latest Numen release asset and returns 
     trustedSigners: [TRUSTED_SIGNER],
     verifiers: {
       canVerifyAttestation: () => true,
-      verifyAttestation: async ({ repo, commitSha }) => {
+      verifyAttestation: async ({ repo, commitSha, file }) => {
+        assert.ok(file.endsWith('/numen-0.10.0-linux-amd64.tar.gz'), file)
         assert.equal(repo, INTERNAL_REPO)
         assert.equal(commitSha, COMMIT)
         return {
@@ -329,4 +327,29 @@ test('verifyInternalRelease verifies the latest Numen release asset and returns 
 
   assert.equal(result.check.status, 'pass')
   assert.equal(result.provenance.commit, COMMIT)
+})
+
+test('verifyInternalRelease skips when the release feed names another version than the latest release', async () => {
+  const routes = {
+    [`https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`]: {
+      json: { tag_name: 'v0.10.1' },
+    },
+    [RELEASE_FEED]: { json: { version: '0.10.0', files: [] } },
+  }
+  const github = createGitHub({
+    fetcher: async (url) =>
+      routes[url]
+        ? new Response(JSON.stringify(routes[url].json), { status: 200 })
+        : new Response('', { status: 404 }),
+  })
+  const result = await verifyInternalRelease({
+    github,
+    trustedSigners: [TRUSTED_SIGNER],
+    verifiers: {
+      canVerifyAttestation: () => true,
+      verifyAttestation: async () => assert.fail('nothing is verified'),
+    },
+  })
+  assert.equal(result.check.status, 'skipped')
+  assert.equal(result.provenance, null)
 })

@@ -20,12 +20,12 @@ export type Shelf = 'latest' | 'nightly'
 
 /** The release feed of each shelf. */
 export const FEEDS: Readonly<Record<Shelf, string>> = {
-  latest: 'https://dl.numen.md/latest/latest.json',
-  nightly: 'https://dl.numen.md/nightly/latest.json',
+  latest: 'https://dl.numen.md/releases/latest/latest.json',
+  nightly: 'https://dl.numen.md/releases/nightly/latest.json',
 }
 
 /** Where the newest stable release serves its files under names without a version. */
-export const LATEST_DOWNLOADS = `${GITHUB}releases/latest/download`
+export const LATEST_DOWNLOADS = 'https://dl.numen.md/releases/latest'
 
 function getStatusFeedUrl(configured: string | undefined): string {
   return configured?.trim() || 'https://numen-status.b-cdn.net/'
