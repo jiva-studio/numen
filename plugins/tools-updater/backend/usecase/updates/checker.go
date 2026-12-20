@@ -62,11 +62,11 @@ type Fetcher interface {
 }
 
 // Installation is how the running build was installed: the store that updates it, empty for none, the
-// architecture it was built for, and whether it runs from an AppImage.
+// architecture it was built for, and the Linux package it runs from, empty for none.
 type Installation struct {
-	Store      string
-	Arch       string
-	IsAppImage bool
+	Store   string
+	Arch    string
+	Package string
 }
 
 // Checker holds the endpoint the host configured and the result of the last check. A store install is
@@ -163,7 +163,7 @@ func newCurrentRelease(app App, installation Installation) (release.Current, err
 	}
 	return release.Current{
 		Version: app.Version, Build: release.Build(app.Build), Platform: app.Platform,
-		Arch: installation.Arch, IsAppImage: installation.IsAppImage,
+		Arch: installation.Arch, Package: installation.Package,
 	}, nil
 }
 

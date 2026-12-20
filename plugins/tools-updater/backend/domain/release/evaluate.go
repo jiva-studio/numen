@@ -18,14 +18,21 @@ const DownloadPage = "https://numen.md/#get"
 // releaseTagPrefix is the address of the page a release is published on, before the version.
 const releaseTagPrefix = "https://github.com/jiva-studio/numen/releases/tag/v"
 
+// The Linux packages a build runs from by itself, named as a manifest names the kind of their file.
+const (
+	PackageAppImage = "appimage"
+	PackageFlatpak  = "flatpak"
+	PackageSnap     = "snap"
+)
+
 // Current is the build that is running. Arch is the architecture it was built for, as a manifest names
-// it, and IsAppImage is a build that runs from an AppImage.
+// it, and Package is the package it runs from, empty for none.
 type Current struct {
-	Version    string
-	Build      Build
-	Platform   string
-	Arch       string
-	IsAppImage bool
+	Version  string
+	Build    Build
+	Platform string
+	Arch     string
+	Package  string
 }
 
 // Update describes a build newer than the running one.
@@ -55,18 +62,19 @@ func IsNewer(current Current, latest Manifest) bool {
 }
 
 // Evaluate returns the update the manifest offers the running build, and false where the running
-// build is current. A build that runs from an AppImage is offered the AppImage of its architecture.
+// build is current. A build that runs from an AppImage, a Flatpak or a snap is offered that package of
+// its architecture, and the download page where the release has none.
 func Evaluate(latest Manifest, current Current) (Update, bool) {
 	if !IsNewer(current, latest) {
 		return Update{}, false
 	}
 	file := FindPlatformFile(latest.Files, current.Platform)
 	download := DownloadPage
-	image := FindAppImage(latest.Files, current.Arch)
+	own := FindPackage(latest.Files, current.Package, current.Arch)
 	switch {
-	case current.IsAppImage && image != nil:
-		file = image
-		download = image.URL
+	case own != nil:
+		file = own
+		download = own.URL
 	case current.Platform != PlatformLinux && file != nil:
 		download = file.URL
 	}
@@ -101,10 +109,11 @@ func FindPlatformFile(files []File, platform string) *File {
 	}
 }
 
-// FindAppImage picks the AppImage of the release for the architecture, or nil where there is none.
-func FindAppImage(files []File, arch string) *File {
+// FindPackage picks the file of the release of the package kind for the architecture, or nil where there
+// is none.
+func FindPackage(files []File, kind, arch string) *File {
 	return findFile(files, func(f File) bool {
-		return f.Platform == PlatformLinux && f.Kind == "appimage" && f.Arch == arch
+		return f.Platform == PlatformLinux && f.Kind == kind && f.Arch == arch
 	})
 }
 
