@@ -177,7 +177,7 @@ func awaitWholeReply(ctx context.Context, reader *bufio.Reader, state *chatReade
 func awaitRead[T any](ctx context.Context, wait time.Duration, read func() T, silent T) T {
 	// The body has no deadline of its own once its header arrived. The caller ends the request on return, which ends a
 	// read still running.
-	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="one value is sent once: a larger buffer changes nothing, and without one the reader blocks after the silence with no effect the caller sees"
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="one value is sent once and a second place in the buffer stays empty"
 	done := make(chan T, 1)
 	go func() { done <- read() }()
 	waiting, stop := context.WithTimeout(ctx, wait)
@@ -191,7 +191,7 @@ func awaitRead[T any](ctx context.Context, wait time.Duration, read func() T, si
 }
 
 func awaitFirstByte(ctx context.Context, reader *bufio.Reader, wait time.Duration) (bool, error) {
-	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="one value is sent once: a larger buffer changes nothing, and without one the sender blocks after the silence with no effect the caller sees"
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="one value is sent once and a second place in the buffer stays empty"
 	peeked := make(chan bool, 1)
 	go func() { peeked <- isWholeReply(reader) }()
 	waiting, stop := context.WithTimeout(ctx, wait)
