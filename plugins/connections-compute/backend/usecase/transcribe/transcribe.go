@@ -261,12 +261,18 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 		path: path, key: domain.HashContent(raw),
 		folder: t.deps.Host.GetFolder(vault), texts: t.deps.Host.GetTexts(vault),
 	}
-	isKept, err := j.hasTranscript(ctx)
+	isKept, err := j.putKeptVersion(ctx)
+	if err != nil || isKept {
+		return err
+	}
+	// a run of another recording with the same bytes may be sending them; its transcript is kept once it ends
+	release, err := t.runs.claimContent(ctx, "compute-content:"+string(vault)+":"+j.key)
 	if err != nil {
 		return err
 	}
-	if isKept {
-		return j.putVersionOnce(ctx)
+	defer release()
+	if isKept, err = j.putKeptVersion(ctx); err != nil || isKept {
+		return err
 	}
 	contentType, isListed := recording.GetContentType(path)
 	if !isListed {
