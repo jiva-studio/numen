@@ -68,8 +68,7 @@ const anotherPick = ref<PlanPick>(RECOMMENDED_PICK)
 const isDeleted = computed(() => accountData?.state.isDeleted.value === true)
 const isChosen = computed(() => billing.value.isChosen === true)
 const canChangeAccount = computed(
-  () =>
-    accountData !== undefined && status.value === 'ready' && isChosen.value && !isDeleted.value,
+  () => accountData !== undefined && status.value === 'ready' && isChosen.value && !isDeleted.value,
 )
 
 /**

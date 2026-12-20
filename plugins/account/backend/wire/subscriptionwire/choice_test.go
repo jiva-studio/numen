@@ -35,14 +35,14 @@ func (d device) SignAsDevice(_ context.Context, message []byte) ([]byte, error) 
 	return ed25519.Sign(d.key, message), nil
 }
 
+// accountServer is an account server that signs in and serves no subscription method, so a sign-in is the only call that
+// reaches it.
 type accountServer struct {
 	methods *subscriptionwire.Subscription
 	remote  *signintest.Server
 	choices *datafile.Choices
 }
 
-// newAccountServer returns the methods of the subscription over an account server that signs in and holds no
-// subscription service, so a sign-in is the only thing that can reach it.
 func newAccountServer(t *testing.T) accountServer {
 	t.Helper()
 	public, key, err := ed25519.GenerateKey(nil)

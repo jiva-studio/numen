@@ -118,7 +118,7 @@ func (c *chooser) Execute(context.Context) error {
 	return nil
 }
 
-func TestJoin_ChoosesTheServerOnlyForAnAccountItHolds(t *testing.T) {
+func TestJoin_ChoosesTheServerOnlyForAKnownAccount(t *testing.T) {
 	t.Parallel()
 	held, unknown := &chooser{}, &chooser{}
 

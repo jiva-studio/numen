@@ -301,7 +301,7 @@ func TestPublish_ChoosesTheServerOnlyForAPendingChain(t *testing.T) {
 	}
 }
 
-func TestAdopt_GivesTheCoreTheChainThatRevokedThisDevice(t *testing.T) {
+func TestAdopt_AdoptsTheChainSentWithARevokedSignIn(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B")
