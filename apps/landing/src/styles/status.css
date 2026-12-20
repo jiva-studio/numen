@@ -8,7 +8,7 @@
 }
 
 .st-head:not([data-tone]),
-.st-grid:not([data-loaded]) .chip {
+.st-groups:not([data-loaded]) .chip {
   visibility: hidden;
 }
 
@@ -46,6 +46,10 @@
   padding: 0 2rem;
 }
 
+.st-group + .st-group {
+  margin-top: 2.25rem;
+}
+
 .st-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -68,7 +72,7 @@
   margin-bottom: 1rem;
 }
 
-.st-card h2 {
+.st-card h3 {
   margin: 0;
   color: var(--ink);
   font-size: 1.05rem;
@@ -148,7 +152,7 @@
   margin-top: 3rem;
 }
 
-.st-incidents__title {
+.st-section-title {
   margin: 0 0 1rem;
   color: var(--ink);
   font-size: 1.35rem;

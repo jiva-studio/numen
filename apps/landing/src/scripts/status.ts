@@ -247,7 +247,7 @@ async function fetchFeed(url: string): Promise<StatusFeed | null> {
   }
 }
 
-/** Reads the feed named by the grid's data-feed and fills each card by its data-card name. */
+/** Reads the feed named by the cards' container data-feed and fills each card by its data-card name. */
 export async function initStatusCards(): Promise<void> {
   const grid = document.getElementById('status-cards')
   const url = grid?.dataset['feed']
