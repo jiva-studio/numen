@@ -161,7 +161,7 @@ func newDiskPhone(t *testing.T) (*synctest.Clock, *synctest.Computer, *synctest.
 	return clock, computer, phone
 }
 
-func TestSuspend_SendsANoteWrittenOneSecondBeforeTheSuspend(t *testing.T) {
+func TestSuspend_SendsANoteSavedOneSecondBeforeTheSuspend(t *testing.T) {
 	// The files on the disk carry the time of the machine, so the note settles only ten seconds after the phone first sees it.
 	clock, computer, phone := newDiskPhone(t)
 	life := lifecycle.NewLifecycle(phone.GetLifecycleDeps(interval, hintLoop{stream: &synctest.Stream{}, pass: phone.NewSyncVault()}, phone.NewWakes()))
