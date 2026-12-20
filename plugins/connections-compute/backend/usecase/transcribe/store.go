@@ -32,7 +32,6 @@ func (j job) hasTranscript(ctx context.Context) (bool, error) {
 	return err == nil, err
 }
 
-// putKeptVersion records the kept transcript of the bytes for the path, where it is kept, and reports whether it is.
 func (j job) putKeptVersion(ctx context.Context) (bool, error) {
 	isKept, err := j.hasTranscript(ctx)
 	if err != nil || !isKept {

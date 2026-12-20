@@ -79,8 +79,6 @@ func (r *runs) isClosed() bool {
 	}
 }
 
-// claimContent waits until no other run sends the content of the key, claims it, and returns the release of the
-// claim.
 func (r *runs) claimContent(ctx context.Context, key string) (func(), error) {
 	for {
 		r.mu.Lock()

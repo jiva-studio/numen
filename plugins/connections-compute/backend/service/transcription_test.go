@@ -40,7 +40,6 @@ func newTranscription(t *testing.T, tokens ...string) *transcription {
 	return newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder { return folder }, tokens...)
 }
 
-// newTranscriptionOverStore is the transcription whose folder in the store of the vault is the one wrap returns.
 func newTranscriptionOverStore(t *testing.T, wrap func(transcribe.Folder) transcribe.Folder, tokens ...string) *transcription {
 	t.Helper()
 	w := newWorld(t, tokens...)
