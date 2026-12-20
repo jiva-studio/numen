@@ -4,7 +4,9 @@
  * Every window applies the syncs in the order the core broadcasts them, its own
  * included, so all windows end on the path of the last sync. Each snapshot
  * carries the path of each group, and a window moves its tabs that missed a
- * sync to it.
+ * sync to it. A tab of another window whose kind is not registered here, as
+ * its plugin has not started here, takes the files its reader opens, by the
+ * extensions the plugin list gives for that reader.
  */
 import type { LinkableTab, TabId, TabLinkGroup, TabPathSync } from '../lib/links'
 import { getExtension } from './openers'
@@ -18,7 +20,6 @@ export interface TabSyncDeps {
   }
   sendSync: (sync: { sourceTabId: string; path: string; title: string }) => Promise<void>
   onError: (error: unknown) => void
-  /** The file extensions the readers of a tab kind open, each with or without its dot. */
   getReaderExtensions: (kind: string) => readonly string[]
 }
 
@@ -105,10 +106,6 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
   return { getShownPath, isShownPath, takeEcho, moveTab, setShownPath }
 }
 
-/**
- * Whether a tab can show a path: by its kind in this window, else by the extensions of the reader
- * of the kind another window reports for it, whose plugin may not run in this window.
- */
 function createPathTest({
   windowTabs,
   tabLinks,
