@@ -4,6 +4,7 @@ package watchhub
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/rjeczalik/notify"
@@ -40,4 +41,25 @@ func TestAFollowerReceivesNoEventNumberedBeforeItJoined(t *testing.T) {
 	expectEvent(t, first, note)
 	expectEvent(t, second, note)
 	expectNoEvent(t, second)
+}
+
+// A follower of a folder followed alone moves to the watch of the tree when a folder inside is followed. Its former
+// watch has read it for the last event by then, and the move changes it only after that watch has ended.
+func TestAFollowerMovesToTheWatchOfTheTreeOnlyAfterItsFormerWatchHasStopped(t *testing.T) {
+	dirs := makeTree(t, "vault")
+	system := newFakeSystem(t)
+	h := newHub(system)
+	settings, _ := follow(t, h, dirs[""], false)
+	saved := filepath.Join(dirs[""], "numen.json")
+	system.emitInfo(numbered{path: saved, id: 20})
+	for len(settings) == 0 {
+		runtime.Gosched()
+	}
+
+	follow(t, h, dirs["vault"], true)
+
+	expectEvent(t, settings, saved)
+	later := filepath.Join(dirs[""], "numen.json.lock")
+	system.emitInfo(numbered{path: later, id: 30})
+	expectEvent(t, settings, later)
 }
