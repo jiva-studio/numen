@@ -21,11 +21,14 @@ func (c *Core) SetSettingsFile(path string) {
 
 func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.Config, plugins mobilePlugins, res *container.Resources) (container.Config, []string, error) {
 	cfg.SettingsPath = c.platform.SettingsFile
+	// gomutants:disable-next-line BRANCH_IF reason="the settings store falls back to numen.json beside vaults.json, which makeConfig keeps in the same folder, so an empty path names the same file"
 	if cfg.SettingsPath == "" {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="the settings store falls back to numen.json beside vaults.json, which makeConfig keeps in the same folder, so an empty path names the same file"
 		cfg.SettingsPath = filepath.Join(dir, settingsFileName)
 	}
 	applied, err := cfg.OpenApplySettings(plugins.execution, plugins.preferences, res).Execute(ctx)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="openAndServe stops on the error and never reads the configuration returned with it"
 		return cfg, nil, err
 	}
 	return cfg.WithAppliedSettings(plugins.execution, plugins.preferences, res, applied), applied.Notices, nil

@@ -114,6 +114,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	res := makeResources(os.Stderr)
 	if keys := c.getKeyStore(); keys != nil {
 		container.SetKeys(res, keys)
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="nothing follows the identity progress before the plugin host opens below, so the change reaches no listener"
 		container.GetIdentityProgress(res).NotifyChange()
 	}
 	res.Stores.Chains = identityfile.Open(dir)
@@ -427,21 +428,26 @@ func isStreamingRequest(r *http.Request) bool {
 
 func isStreamingMethod(urlPath string) (isStream, found bool) {
 	service, method, hasMethod := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
+	// gomutants:disable-next-line BRANCH_IF,EXPRESSION_REMOVE,INVERT_LOGICAL reason="each path this guard turns away gives a name with an empty part or a slash, which the registry never finds, so the lookup below answers false, false the same"
 	if !hasMethod || service == "" || method == "" || strings.Contains(method, "/") {
 		return false, false
 	}
 	desc, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(service + "." + method))
+	// gomutants:disable-next-line BRANCH_IF reason="a name the registry does not find comes with a nil descriptor, which the method check below turns away with false, false the same"
 	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="found is false on this line, so the caller ignores the first value and goes on to the content type"
 		return false, false
 	}
 	m, ok := desc.(protoreflect.MethodDescriptor)
 	if !ok {
+		// gomutants:disable-next-line RETURN_TRUE reason="found is false on this line, so the caller ignores the first value and goes on to the content type"
 		return false, false
 	}
 	return m.IsStreamingServer() || m.IsStreamingClient(), true
 }
 
 func collectLifecycles(services []string, handler http.Handler, token string) []lifecycleCall {
+	// gomutants:disable-next-line BRANCH_IF,INTEGER_DECREMENT reason="without the early return an empty list gives an empty slice, which the suspend and resume loops range over the same as nil"
 	if len(services) == 0 {
 		return nil
 	}
@@ -492,6 +498,7 @@ func makeConfig(dir string) container.Config {
 func makeResources(out io.Writer) *container.Resources {
 	res := container.NewResources()
 	res.ErrorHandler = func(err error) {
+		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 		if _, writeErr := fmt.Fprintln(out, "numen:", err); writeErr != nil {
 			return
 		}

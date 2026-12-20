@@ -40,6 +40,7 @@ func (a *Audio) Write(id string, chunk []byte) (bool, error) {
 	if errors.Is(err, audio.ErrNoSession) {
 		return false, nil
 	}
+	// gomutants:disable-next-line RETURN_TRUE,RETURN_ERROR_NIL reason="the sessions answer a write with nil or ErrNoSession alone, so err is nil when this line runs"
 	return err == nil, err
 }
 

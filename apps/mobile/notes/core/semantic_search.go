@@ -95,6 +95,7 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 }
 
 func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID string) bool {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="a read limit of two bytes over the largest request reads a body the size check below refuses just the same"
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSettingsRequestBytes+1))
 	if err != nil {
 		http.Error(w, "the request could not be read", http.StatusBadRequest)
@@ -160,6 +161,7 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(held.status)
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
 	if _, err := w.Write(body); err != nil {
 		return
 	}
@@ -198,6 +200,7 @@ func getOwnSettings(settingsJSON, pluginID string) (string, error) {
 		kept[pluginID] = own
 	}
 	narrowed, err := json.Marshal(kept)
+	// gomutants:disable-next-line RETURN_ERROR_NIL reason="the map holds only values json.Unmarshal has just read, so Marshal of it never fails"
 	return string(narrowed), err
 }
 
