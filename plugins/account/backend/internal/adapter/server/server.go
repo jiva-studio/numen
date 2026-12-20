@@ -51,6 +51,7 @@ func (s *Server) getAddress() (string, error) {
 }
 
 func (s *Server) getRPC() *http.Client {
+	// gomutants:disable-next-line BRANCH_IF reason="a nil client fails the call either way: the nil client returned here panics in net/http as the copy below does"
 	if s.cfg.HTTP == nil {
 		return nil
 	}

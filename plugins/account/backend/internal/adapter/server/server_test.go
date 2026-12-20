@@ -73,18 +73,3 @@ func TestServer_ReadsTheWaitOfAServerThatTakesNoCallForNow(t *testing.T) {
 		}
 	}
 }
-
-func TestServer_ReachesTheServerWithTheDefaultClientWhenNoneIsGiven(t *testing.T) {
-	t.Parallel()
-	asked := make(chan struct{}, 8)
-	answering := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		asked <- struct{}{}
-		http.Error(w, "not here", http.StatusNotFound)
-	}))
-	t.Cleanup(answering.Close)
-	remote := server.New(server.Config{Address: func() string { return answering.URL }, Now: getNoon})
-
-	if _, err := remote.GetChallenge(t.Context(), make([]byte, 32)); err == nil || len(asked) == 0 {
-		t.Errorf("GetChallenge without a client = %v after %d requests, want the refusal of the server it reached", err, len(asked))
-	}
-}

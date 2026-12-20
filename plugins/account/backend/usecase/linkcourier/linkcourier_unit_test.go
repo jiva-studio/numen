@@ -765,13 +765,16 @@ func TestCourier_AsksTheCoreForWorkFor20SecondsAndTheRelayForMessagesFor10(t *te
 	h := newCourierHarness()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	asked, once := make(chan struct{}), sync.Once{}
 	h.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
+		once.Do(func() { close(asked) })
 		return relay.Messages{IsClosed: true}, nil
 	}
 	h.core.getWorkFn = func(_ context.Context, since uint64, _ time.Duration) (ports.LinkWork, error) {
 		if since == 0 {
 			return ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-scanner-16b")}, nil
 		}
+		<-asked
 		cancel()
 		return ports.LinkWork{}, ctx.Err()
 	}
