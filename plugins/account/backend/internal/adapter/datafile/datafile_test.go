@@ -242,3 +242,22 @@ func TestFile_ReportsAFolderItCannotMake(t *testing.T) {
 		t.Errorf("WriteEntrySightings = %v, want the error of the file system", err)
 	}
 }
+
+func TestFile_KeepsTheChoiceOfEachServerAcrossARestart(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	if err := datafile.New().GetChoices("https://account.example").Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	after := datafile.New()
+
+	if isChosen, err := after.GetChoices("https://account.example/").IsChosen(t.Context(), "acct-1"); err != nil || !isChosen {
+		t.Errorf("IsChosen = %v, %v; want the choice kept", isChosen, err)
+	}
+	if isChosen, err := after.GetChoices("https://other.example").IsChosen(t.Context(), "acct-1"); err != nil || isChosen {
+		t.Errorf("IsChosen at another server = %v, %v; want false", isChosen, err)
+	}
+	if isChosen, err := after.GetChoices("https://account.example").IsChosen(t.Context(), "acct-2"); err != nil || isChosen {
+		t.Errorf("IsChosen of another account = %v, %v; want false", isChosen, err)
+	}
+}

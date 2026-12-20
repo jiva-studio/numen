@@ -38,7 +38,7 @@ func NormalizeAddress(address string) (string, error) {
 }
 
 func hasExtraAddressParts(parsed *url.URL) bool {
-	return parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Opaque != ""
+	return parsed.User != nil || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != ""
 }
 
 func isDefaultPort(scheme, port string) bool {

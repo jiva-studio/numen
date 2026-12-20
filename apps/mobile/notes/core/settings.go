@@ -19,7 +19,7 @@ func (c *Core) SetSettingsFile(path string) {
 	c.platform.SettingsFile = path
 }
 
-func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.Config, plugins mobilePlugins, res *container.Resources) (container.Config, []string, error) {
+func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.Config, plugins mobilePlugins, res *container.Resources) (container.Config, error) {
 	cfg.SettingsPath = c.platform.SettingsFile
 	// gomutants:disable-next-line BRANCH_IF reason="the settings store falls back to numen.json beside vaults.json, which makeConfig keeps in the same folder, so an empty path names the same file"
 	if cfg.SettingsPath == "" {
@@ -29,7 +29,7 @@ func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.
 	applied, err := cfg.OpenApplySettings(plugins.execution, plugins.preferences, res).Execute(ctx)
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ZERO reason="openAndServe stops on the error and never reads the configuration returned with it"
-		return cfg, nil, err
+		return cfg, err
 	}
-	return cfg.WithAppliedSettings(plugins.execution, plugins.preferences, res, applied), applied.Notices, nil
+	return cfg.WithAppliedSettings(plugins.execution, plugins.preferences, res, applied), nil
 }

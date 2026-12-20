@@ -3,6 +3,7 @@
  * shows the QR code that links a new device, the dialog that joins an identity by a QR code, and the revoke of a device.
  */
 import { expect, type Locator } from 'playwright/test'
+import { waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
 import { decodeQr } from './qr.js'
 import { readFingerprint } from './link.js'
 import type { Scenario } from './scenario.js'
@@ -27,6 +28,7 @@ const DELETE_REVOKED = 'Delete identity from this device'
 const ACCOUNT_FINGERPRINT = 'Identity fingerprint'
 /** The people at the two computers act within seconds; the plugin carries a message in about a second. */
 const STEP_LIMIT_MS = 30_000
+const REVOKED_READ_MS = 3_000
 
 /** A device as the list shows it. */
 export interface DeviceRow {
@@ -203,9 +205,20 @@ export class DevicesDriver {
     await expect(this.scenario.page.getByRole('menuitem', { name: REVOKE })).toHaveCount(0)
   }
 
+  /**
+   * Deletes the identity of a revoked device. Numen Account tells the core of the revoke after it starts, which can be after the
+   * page read the identity, and the page does not read it again by itself: the window is reloaded until the page offers the deletion.
+   */
   async deleteRevoked(): Promise<void> {
+    await expect(async () => {
+      const button = (await this.showPage()).getByRole('button', { name: DELETE_REVOKED, exact: true })
+      if (await button.waitFor({ timeout: REVOKED_READ_MS }).then(() => true, () => false)) return
+      await this.scenario.page.reload()
+      await waitForWindow(this.scenario.page)
+      throw new Error('the page does not offer to delete the identity of the revoked device')
+    }).toPass({ timeout: STEP_LIMIT_MS })
     const panel = await this.showPage()
-    await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click({ timeout: STEP_LIMIT_MS })
+    await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click()
     const dialog = this.scenario.page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(dialog).toBeHidden({ timeout: STEP_LIMIT_MS })

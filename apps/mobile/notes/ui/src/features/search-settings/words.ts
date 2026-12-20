@@ -4,6 +4,9 @@ export const WORDS = {
   computeDescription: 'Use Numen Compute to index and find notes by meaning.',
   unavailable: 'Semantic search is unavailable.',
   waitingForVectors: 'Waiting for Numen Compute to index notes.',
+  indexingNotes: 'Indexing notes',
+  indexedByMeaning: (vectors: number, chunks: number) =>
+    `Indexed by meaning: ${vectors} of ${chunks}`,
   vectors: 'Stored vectors',
   unnamed: 'Unnamed source',
   current: 'In use',

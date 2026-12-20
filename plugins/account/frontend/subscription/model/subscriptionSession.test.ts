@@ -14,6 +14,7 @@ afterEach(() => {
 
 const NO_IDENTITY = {
   hasIdentity: false,
+  isChosen: false,
   phase: '',
   periodEndAt: '',
   writesEndAt: '',

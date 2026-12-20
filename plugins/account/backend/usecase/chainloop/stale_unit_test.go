@@ -60,21 +60,23 @@ func TestLoop_AdoptsAgainAfterEachSignIn(t *testing.T) {
 	}
 }
 
-func TestLoop_WaitsForAnIdentityWithoutAFailure(t *testing.T) {
+func TestLoop_WaitsForAnIdentityOrTheChoiceWithoutAFailure(t *testing.T) {
 	t.Parallel()
-	health := &fakeHealth{}
-	publish := &fakeCourier{failOn: func(int) error { return session.ErrNoIdentity }}
-	adopt := &fakeCourier{failOn: func(int) error { return session.ErrNoIdentity }}
+	for _, missing := range []error{session.ErrNoIdentity, session.ErrNotChosen} {
+		health := &fakeHealth{}
+		publish := &fakeCourier{failOn: func(int) error { return missing }}
+		adopt := &fakeCourier{failOn: func(int) error { return missing }}
 
-	err := NewLoop(Deps{
-		Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 3}, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: health,
-	}).Execute(t.Context())
+		err := NewLoop(Deps{
+			Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 3}, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: health,
+		}).Execute(t.Context())
 
-	if !errors.Is(err, errFakeWaitStop) || errors.Is(err, session.ErrNoIdentity) {
-		t.Fatalf("err = %v, want only the end of the wait", err)
-	}
-	if len(health.reported) != 0 || adopt.calls != 3 {
-		t.Errorf("reported %v and adopted %d times, want no failure and an adopt each round until the identity comes", health.reported, adopt.calls)
+		if !errors.Is(err, errFakeWaitStop) || errors.Is(err, missing) {
+			t.Fatalf("%v: err = %v, want only the end of the wait", missing, err)
+		}
+		if len(health.reported) != 0 || adopt.calls != 3 {
+			t.Errorf("%v: reported %v and adopted %d times, want no failure and an adopt each round", missing, health.reported, adopt.calls)
+		}
 	}
 }
 

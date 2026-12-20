@@ -1,0 +1,212 @@
+package transcribe_test
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/transcribe"
+)
+
+const lecture = "Lectures/spring-tide.mp3"
+
+// accessAnswer is one answer of the sessions of this device.
+type accessAnswer struct {
+	access session.Access
+	err    error
+}
+
+// scriptedSessions are the sessions of this device, answering each GetAccess with the next answer.
+type scriptedSessions struct {
+	mu      sync.Mutex
+	answers []accessAnswer
+}
+
+func (s *scriptedSessions) GetAccess(context.Context) (session.Access, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.answers[0]
+	if len(s.answers) > 1 {
+		s.answers = s.answers[1:]
+	}
+	return next.access, next.err
+}
+
+func (s *scriptedSessions) Refresh(context.Context, string) error { return nil }
+
+// recordingServer is the transcription service of the Compute server, answering each recording with the next
+// answer and counting the recordings it got.
+type recordingServer struct {
+	mu      sync.Mutex
+	answers []error
+	count   int
+}
+
+func (s *recordingServer) TranscribeRecording(context.Context, string, string, transcript.Recording) ([]transcript.Cue, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.count++
+	var err error
+	if len(s.answers) > 0 {
+		err, s.answers = s.answers[0], s.answers[1:]
+	}
+	return []transcript.Cue{{Text: "The spring tide comes twice a month.", From: 240, To: 2500}}, err
+}
+
+func (s *recordingServer) countRecordings() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count
+}
+
+// refusedSelectors is a format of selectors that cannot encode a span.
+type refusedSelectors struct{}
+
+func (refusedSelectors) EncodeSelector(int, int) (domain.Selector, error) {
+	return "", errors.New("the span cannot be encoded")
+}
+
+type scene struct {
+	vault       *hosttest.Vault
+	store       *hosttest.Store
+	queue       *hosttest.Queue
+	server      *recordingServer
+	transcriber *transcribe.Transcriber
+}
+
+func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer, format transcribe.TextFormat) *scene {
+	t.Helper()
+	vault := hosttest.New("Lectures")
+	vault.WriteFile(lecture, "ID3 the bytes of a lecture on the tides")
+	store := vault.Store()
+	texts := hosttest.NewTexts(vault.Vault().ID, transcribe.PluginID)
+	texts.SetStore(transcribe.PluginID, store)
+	queue := hosttest.NewQueue()
+	transcriber := transcribe.New(transcribe.Deps{
+		Host: transcribe.Host{
+			Files:     vaultFiles{vault: vault},
+			GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+			GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+			Tasks:     queue,
+			Format:    format,
+		},
+		Sessions: sessions, Server: server, Report: func(string, error) {},
+	})
+	t.Cleanup(transcriber.Close)
+	return &scene{vault: vault, store: store, queue: queue, server: server, transcriber: transcriber}
+}
+
+func (s *scene) transcribe(t *testing.T) {
+	t.Helper()
+	vault := s.vault.Vault().ID
+	if err := s.transcriber.Start(t.Context(), vault, lecture); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.After(time.Minute)
+	for s.transcriber.IsRunning(vault, lecture) {
+		select {
+		case <-deadline:
+			t.Fatal("the transcription did not end within a minute")
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
+func (s *scene) readFailure(t *testing.T) string {
+	t.Helper()
+	tasks := s.queue.ListTasks()
+	if len(tasks) != 1 {
+		t.Fatalf("the tasks are %+v, want the failed one", tasks)
+	}
+	return tasks[0].FailureReason
+}
+
+func (s *scene) hasTranscript(t *testing.T) bool {
+	t.Helper()
+	files, err := s.store.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if strings.HasSuffix(file.Name, ".jsonl") {
+			return true
+		}
+	}
+	return false
+}
+
+func newAccess(token string) accessAnswer {
+	return accessAnswer{access: session.Access{Token: token, Addresses: session.Addresses{Server: "https://compute.example.org", SignInServer: ""}}, err: nil}
+}
+
+func TestASpanTheFormatCannotEncodeFailsTheTaskAndWritesNoTranscript(t *testing.T) {
+	s := newScene(t, &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, &recordingServer{}, refusedSelectors{})
+
+	s.transcribe(t)
+
+	if failure := s.readFailure(t); !strings.Contains(failure, "the span cannot be encoded") {
+		t.Errorf("the task failed with %q, want the refused span", failure)
+	}
+	if s.hasTranscript(t) {
+		t.Error("a transcript was written")
+	}
+}
+
+func TestARecordingIsNotSentWithoutASession(t *testing.T) {
+	noIdentity := errors.New("this device has no identity")
+	s := newScene(t, &scriptedSessions{answers: []accessAnswer{{access: session.Access{}, err: noIdentity}}}, &recordingServer{}, plainSelectors{})
+
+	s.transcribe(t)
+
+	if failure := s.readFailure(t); failure != noIdentity.Error() {
+		t.Errorf("the task failed with %q, want the missing session", failure)
+	}
+	if count := s.server.countRecordings(); count != 0 {
+		t.Errorf("the server got %d recordings, want none", count)
+	}
+}
+
+func TestARecordingIsNotSentAgainWithoutASessionAfterTheSignIn(t *testing.T) {
+	signedOut := errors.New("the device was signed out")
+	sessions := &scriptedSessions{answers: []accessAnswer{newAccess("session-1"), {access: session.Access{}, err: signedOut}}}
+	s := newScene(t, sessions, &recordingServer{answers: []error{session.ErrUnauthenticated}}, plainSelectors{})
+
+	s.transcribe(t)
+
+	if failure := s.readFailure(t); failure != signedOut.Error() {
+		t.Errorf("the task failed with %q, want the missing session", failure)
+	}
+	if count := s.server.countRecordings(); count != 1 || s.hasTranscript(t) {
+		t.Errorf("the server got %d recordings, want the refused one alone and no transcript", count)
+	}
+}
+
+// plainSelectors is a format of selectors that writes a span as its two milliseconds.
+type plainSelectors struct{}
+
+func (plainSelectors) EncodeSelector(from, to int) (domain.Selector, error) {
+	return domain.Selector(strconv.Itoa(from) + "-" + strconv.Itoa(to)), nil
+}
+
+// vaultFiles is the files of the one vault of the test host, which its window shows.
+type vaultFiles struct {
+	vault *hosttest.Vault
+}
+
+func (f vaultFiles) ReadFile(ctx context.Context, _ domain.VaultID, path string) ([]byte, error) {
+	raw, _, err := f.vault.Read(ctx, path)
+	return raw, err
+}
+
+func (f vaultFiles) GetShownVaultID(context.Context) (domain.VaultID, error) {
+	return f.vault.Vault().ID, nil
+}
