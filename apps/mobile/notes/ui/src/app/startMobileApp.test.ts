@@ -9,6 +9,7 @@ import type * as Capacitor from '@capacitor/core'
 import type { HostServices, PluginContext } from '@numen/plugin-host'
 import { startMobileApp } from './startMobileApp'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
+import { PHONE_VAULT_ID, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 
 const native = vi.hoisted(() => ({
   start: vi.fn(async () => ({
@@ -37,11 +38,17 @@ const MANIFEST = {
   frontend: {},
 }
 
-function answerCore(): string[] {
+/** How the core answers a method a test names, by the last part of its path. */
+type Replies = Readonly<Record<string, () => Response>>
+
+function answerCore(replies: Replies = {}): string[] {
   const called: string[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input)
-    called.push(url.split('/').pop() ?? '')
+    const method = url.split('/').pop() ?? ''
+    called.push(method)
+    const reply = replies[method]
+    if (reply !== undefined) return reply()
     if (url.endsWith('/WatchVaultChanges')) {
       const signal = init?.signal
       const body = new ReadableStream<Uint8Array>({
@@ -56,6 +63,67 @@ function answerCore(): string[] {
     return new Response('{}', { headers: { 'content-type': 'application/json' } })
   })
   return called
+}
+
+const encoder = new TextEncoder()
+
+/** A message of a Connect stream in JSON, or with `isEnd` the message that ends it. */
+function createEnvelope(message: object, isEnd = false): Uint8Array {
+  const body = encoder.encode(JSON.stringify(message))
+  const envelope = new Uint8Array(5 + body.length)
+  envelope[0] = isEnd ? 2 : 0
+  new DataView(envelope.buffer).setUint32(1, body.length)
+  envelope.set(body, 5)
+  return envelope
+}
+
+/** A stream of the core that sends `messages` and ends. */
+const createCoreStream = (messages: readonly object[]) => (): Response => {
+  const envelopes = [...messages.map((message) => createEnvelope(message)), createEnvelope({}, true)]
+  const body = new Uint8Array(envelopes.reduce((size, one) => size + one.length, 0))
+  envelopes.reduce((at, one) => {
+    body.set(one, at)
+    return at + one.length
+  }, 0)
+  return new Response(body, { headers: { 'content-type': 'application/connect+json' } })
+}
+
+const createJson = (value: object) => (): Response =>
+  new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
+
+// The values of FailureReason and HealthSeverity of numen.v1.
+const RATE_LIMITED = 3
+const SEVERITY_ERROR = 3
+
+/** The agent of Numen Compute refusing a question once the chat limit is reached. */
+const LIMITED_CALL = createCoreStream([
+  {
+    failure: {
+      error: 22,
+      failures: [{ connectionName: 'Numen agent', reason: 'limit', code: RATE_LIMITED }],
+    },
+  },
+])
+
+const OTHER_ITEM = {
+  pluginId: 'md.numen.engines.transcription',
+  key: 'model',
+  severity: SEVERITY_ERROR,
+  text: 'The speech model is missing',
+}
+
+const CHAT_LIMIT_ITEM = {
+  pluginId: 'md.numen.connections.compute',
+  key: 'chat-limit',
+  severity: SEVERITY_ERROR,
+  text: 'Numen Compute chat limit reached until 1 January 2027',
+}
+
+const QUESTION = {
+  text: 'What is in the garden?',
+  chatId: 'chat-1',
+  vaultId: PHONE_VAULT_ID,
+  model: { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' },
 }
 
 /** What a plugin found on the phone when it was activated. */
@@ -154,6 +222,43 @@ describe('startMobileApp', () => {
     await startMobileApp()
 
     await vi.waitFor(() => expect(called).toContain('manifest.json'))
+  })
+
+  it('says until when the chat limit of Numen Compute is reached, from the health of Numen Compute', async () => {
+    answerCore({ Call: LIMITED_CALL, WatchHealth: createCoreStream([{ items: [OTHER_ITEM, CHAT_LIMIT_ITEM] }]) })
+    const services = await startMobileApp()
+
+    const reply = await services.agent.ask(QUESTION, () => undefined)
+
+    expect(reply).toStrictEqual({ ok: false, error: 'Numen Compute chat limit reached until 1 January 2027' })
+  })
+
+  it('says that the limit of Numen Compute is reached when the health of Numen Compute has no chat limit', async () => {
+    answerCore({ Call: LIMITED_CALL, WatchHealth: createCoreStream([{ items: [OTHER_ITEM] }]) })
+    const services = await startMobileApp()
+
+    const reply = await services.agent.ask(QUESTION, () => undefined)
+
+    expect(reply).toStrictEqual({ ok: false, error: 'The limit of Numen Compute is reached' })
+  })
+
+  it('follows the Numen Sync status of the vault the phone shows', async () => {
+    const other = createWireVault({ id: 'vault-other', state: 'connected' })
+    answerCore({
+      GetVaultState: createJson({ id: PHONE_VAULT_ID, name: 'numen' }),
+      WatchStatus: () =>
+        new Response(`data: ${JSON.stringify(createStatusChange({ vaults: [other, createWireVault()] }))}\n\n`, {
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+    })
+    const services = await startMobileApp()
+    const following = new AbortController()
+
+    const first = await services.sync.watchStatus(following.signal).next()
+    following.abort()
+
+    expect(first.done).toBe(false)
+    expect(first.done === true ? undefined : first.value.vault).toMatchObject({ id: PHONE_VAULT_ID, state: 'notConnected' })
   })
 
   it('follows the changes of the vault through the core', async () => {

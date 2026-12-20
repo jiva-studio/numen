@@ -246,3 +246,69 @@ describe('useSyncPage with the vault of the phone', () => {
     expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
   })
 })
+
+describe('useSyncPage restoring', () => {
+  it('asks before a restore while the identity of the phone is still read', async () => {
+    const { page } = await openSync()
+
+    page.steps.startRestore()
+
+    expect(page.stage.value).toBe('replace')
+  })
+
+  it('offers the words of the restore at once when the phone has no identity', async () => {
+    const { page } = await openSync()
+    await flushPromises()
+
+    page.steps.startRestore()
+
+    expect(page.stage.value).toBe('restore')
+  })
+
+  it('hides the recovery words of the phone when a restore starts', async () => {
+    const { page } = await openSync({ hasIdentity: true })
+    await flushPromises()
+    await page.recoveryWords.actions.open('show')
+    expect(page.recoveryWords.step.value).toBe('words')
+
+    page.steps.startRestore()
+
+    expect(page.recoveryWords.step.value).toBe('hidden')
+    expect(page.recoveryWords.shown.value).toStrictEqual([])
+  })
+
+  it('forgets the words typed for the restore on Cancel', async () => {
+    const { page } = await openSync({ hasIdentity: true })
+    await flushPromises()
+    page.steps.startRestore()
+    page.steps.confirmReplace()
+    page.restore.text.value = 'abandon ability able'
+
+    await page.steps.cancelRestore()
+
+    expect(page.restore.text.value).toBe('')
+    expect(page.stage.value).toBe('identity')
+  })
+})
+
+describe('useSyncPage with an identity call that throws', () => {
+  it('says that the identity could not be read', async () => {
+    const core = createIdentityCore()
+    const scope = effectScope()
+    scopes.push(scope)
+    const plugin = createPluginFetch({ ListRemoteVaults: { vaults: [] } })
+    const page = scope.run(() =>
+      useSyncPage({
+        identity: {
+          ...createIdentityApi(core.rpc),
+          getIdentity: () => Promise.reject(new Error('the core stopped')),
+        },
+        sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID),
+        words: createRecoveryWordsApi(),
+      }),
+    )
+    await flushPromises()
+
+    expect(page?.problem.value).not.toBe('')
+  })
+})
