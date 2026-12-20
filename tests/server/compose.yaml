@@ -99,6 +99,7 @@ services:
       NUMEN_MIGRATE_SYNC_ROLE: numen_sync
       NUMEN_MIGRATE_COMPUTE_ROLE: numen_compute
       NUMEN_MIGRATE_ACCOUNT_ROLE: numen_account
+      NUMEN_MIGRATE_BACKUP_ROLE: numen_backup
     depends_on:
       postgres: {condition: service_healthy}
     restart: "no"
@@ -210,10 +211,11 @@ configs:
       CREATE USER numen_sync PASSWORD 'numen_sync';
       CREATE USER numen_compute PASSWORD 'numen_compute';
       CREATE USER numen_account PASSWORD 'numen_account';
+      CREATE USER numen_backup PASSWORD 'numen_backup';
       CREATE DATABASE numen_sync OWNER numen_sync_owner;
       \connect numen_sync
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute, numen_account;
+      GRANT USAGE ON SCHEMA public TO numen_sync, numen_compute, numen_account, numen_backup;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO numen_sync;
       ALTER DEFAULT PRIVILEGES FOR ROLE numen_sync_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO numen_sync;
 
