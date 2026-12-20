@@ -202,7 +202,7 @@ func TestEveryReaderReturnsAFailureThatDidNotComeFromTheServerUnchanged(t *testi
 	}
 }
 
-func TestServiceReaders_ReturnAGeneralErrorUnderAnyCode(t *testing.T) {
+func TestServiceReaders_ReturnAGeneralErrorForAnyCode(t *testing.T) {
 	for name, refusal := range map[string]error{
 		"a limit of the server": RateLimitedError{RetryAfter: 5 * time.Second},
 		"another version":       ErrUpdateRequired,
