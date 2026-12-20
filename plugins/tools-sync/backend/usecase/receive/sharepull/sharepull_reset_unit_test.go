@@ -159,3 +159,59 @@ func TestPullShare_ResetKeepsAFileTheOwnerRecreatedAtTheSamePath(t *testing.T) {
 		t.Fatalf("record ids = %x, want Soup.md and the new id of Pancakes.md", ids)
 	}
 }
+
+func TestPullShare_ResetKeepsAFileAtAPathTheListingNamesUnderAConflict(t *testing.T) {
+	t.Parallel()
+	h := newPullHarness(t)
+	vault := newResetVault(h)
+	recreated := bytes.Repeat([]byte{4}, 16)
+	soup := h.makeShareChange(t, 5, vault.kept, bytes.Repeat([]byte{0xc1}, 16), "Soup.md", vault.keptBody, 1, 0, h.epochKey0)
+	pancakes := h.makeShareChange(t, 60, recreated, bytes.Repeat([]byte{0xc4}, 16), "Pancakes.md", []byte("Pancakes: flour, milk, eggs, sugar."), 1, 0, h.epochKey0)
+	h.shares.pages = []note.SharePage{
+		{Changes: nil, NextSeq: 40, HasMore: false, IsReset: true},
+		{Changes: []*note.SharedRevision{soup, pancakes}, NextSeq: 90, HasMore: false},
+	}
+
+	result, err := h.uc.Execute(t.Context(), testPullVault)
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if slices.Contains(h.notes.Removed, "Pancakes.md") {
+		t.Fatalf("removed = %v, want Pancakes.md kept: the listing names its path", h.notes.Removed)
+	}
+	if !bytes.Equal(h.files.Data["Pancakes.md"], []byte("Pancakes: flour, milk, eggs.")) {
+		t.Fatalf("Pancakes.md = %q, want the local note as it was", h.files.Data["Pancakes.md"])
+	}
+	if !slices.Contains(result.Conflicts, "Pancakes.md") {
+		t.Fatalf("conflicts = %v, want Pancakes.md reported", result.Conflicts)
+	}
+}
+
+func TestPullShare_ResetRemovesTheOtherAbsentFilesWhenOneFails(t *testing.T) {
+	t.Parallel()
+	h := newPullHarness(t)
+	vault := newResetVault(h)
+	tea := bytes.Repeat([]byte{5}, 16)
+	teaBody := []byte("Tea: water, leaves.")
+	h.files.Data["Tea.md"] = teaBody
+	h.records.Records = append(h.records.Records, newPulledRecord(tea, "Tea.md", note.Hash(teaBody), bytes.Repeat([]byte{0x14}, 32)))
+	h.files.ReadErr = map[string]error{"Pancakes.md": errFakePullBoom}
+	soup := h.makeShareChange(t, 5, vault.kept, bytes.Repeat([]byte{0xc1}, 16), "Soup.md", vault.keptBody, 1, 0, h.epochKey0)
+	h.shares.pages = []note.SharePage{
+		{Changes: nil, NextSeq: 40, HasMore: false, IsReset: true},
+		{Changes: []*note.SharedRevision{soup}, NextSeq: 90, HasMore: false},
+	}
+
+	if _, err := h.uc.Execute(t.Context(), testPullVault); err == nil {
+		t.Fatal("Execute() error = nil, want the failure of Pancakes.md")
+	}
+	if !slices.Contains(h.notes.Removed, "Tea.md") {
+		t.Fatalf("removed = %v, want Tea.md removed past the failure of Pancakes.md", h.notes.Removed)
+	}
+	if !slices.ContainsFunc(h.records.Records, func(r transfer.FileRecord) bool { return bytes.Equal(r.FileID, vault.gone) }) {
+		t.Fatalf("records = %+v, want the record of Pancakes.md kept for the next reset", h.records.Records)
+	}
+	if h.links.link.ServerSeq != 40 {
+		t.Fatalf("cursor = %d, want 40, so the next pull lists the share again", h.links.link.ServerSeq)
+	}
+}

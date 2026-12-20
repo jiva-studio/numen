@@ -79,8 +79,8 @@ type openedShare struct {
 // Execute reads the share log after the entry it verified last, then the changes of the share, and applies them by
 // the rule of three hashes: a file that differs from its base is left as it is and counted. It writes nothing to the
 // server. A share the owner ended stops the pass with ErrEnded and keeps the files. A reset lists the share again from
-// seq 0 and removes the files the listing does not name; a listing that fails or that the server stops removes nothing
-// and keeps the cursor.
+// seq 0 and removes the files the listing does not name; a listing that fails or that the server stops keeps the
+// cursor and removes no file it did not list, while the changes it listed are applied as in any pull.
 func (u *PullShare) Execute(ctx context.Context, id domain.VaultID) (restore.PullResult, error) {
 	link, err := u.deps.Links.ReadLink(ctx, id)
 	if errors.Is(err, vaultlink.ErrNotConnected) {

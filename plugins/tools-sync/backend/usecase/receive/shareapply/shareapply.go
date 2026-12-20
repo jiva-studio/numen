@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -48,12 +49,13 @@ type Applier struct {
 	verifier Verifier
 	records  *transfer.Table
 	progress *restore.Progress
+	listed   map[string]bool
 }
 
 // NewApplier returns the applier of the changes of the share over the records of the vault and the result of the
 // pull.
 func NewApplier(deps Deps, target Target, verifier Verifier, records *transfer.Table, progress *restore.Progress) *Applier {
-	return &Applier{deps: deps, target: target, verifier: verifier, records: records, progress: progress}
+	return &Applier{deps: deps, target: target, verifier: verifier, records: records, progress: progress, listed: map[string]bool{}}
 }
 
 // Apply counts a change that does not verify and goes on, refuses a revision older than one the reader has seen
@@ -86,6 +88,7 @@ func (a *Applier) place(ctx context.Context, stored *note.StoredRevision) error 
 		a.progress.AddUnverified()
 		return nil
 	}
+	a.listed[meta.Path] = true
 	local, stat, err := a.readLocal(ctx, meta.Path)
 	if errors.Is(err, host.ErrNotANote) {
 		a.progress.AddUnsaved(meta.Path, stored.Seq)
@@ -153,15 +156,17 @@ func (a *Applier) remove(ctx context.Context, fileID []byte, seq uint64) error {
 
 // RemoveAbsent removes each file whose id a full listing of the share did not name: a file that matches its base goes
 // to the trash, an edited one stays and is reported as a conflict. Either way its record is dropped. A path that a
-// file of the listing holds now is left as it is.
+// file of the listing names is left as it is, whether or not that file has a record. A file that fails keeps its
+// record for the next reset, and the others are still removed.
 func (a *Applier) RemoveAbsent(ctx context.Context, present map[string]bool) error {
 	records := slices.Clone(a.records.List())
-	held := map[string]bool{}
+	held := maps.Clone(a.listed)
 	for _, record := range records {
 		if present[string(record.FileID)] {
 			held[record.Path] = true
 		}
 	}
+	var failures []error
 	for _, record := range records {
 		if present[string(record.FileID)] {
 			continue
@@ -170,11 +175,9 @@ func (a *Applier) RemoveAbsent(ctx context.Context, present map[string]bool) err
 			a.records.Remove(record.FileID)
 			continue
 		}
-		if err := a.removeAbsent(ctx, record); err != nil {
-			return err
-		}
+		failures = append(failures, a.removeAbsent(ctx, record))
 	}
-	return nil
+	return errors.Join(failures...)
 }
 
 func (a *Applier) removeAbsent(ctx context.Context, record transfer.FileRecord) error {
