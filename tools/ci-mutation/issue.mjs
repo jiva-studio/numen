@@ -49,6 +49,12 @@ export const readCount = (body) => {
   return found ? Number(found[1]) : null
 }
 
+/** The number of the closed issue an issue body follows, or null. */
+export const readFollows = (body) => {
+  const found = (body ?? '').match(/^Follows #(\d+)\.$/m)
+  return found ? Number(found[1]) : null
+}
+
 /**
  * Survivors by line, in file order: the first of each line, and how many more
  * survive on it. One mutant per line is what a reader acts on.
@@ -220,8 +226,11 @@ const main = () => {
   const existing = issues
     .filter((one) => isTargetIssue(target.name, one.body))
     .sort((a, b) => (b.state === 'OPEN') - (a.state === 'OPEN') || b.number - a.number)[0]
-  const { action, fresh, follows = null } = planIssue(existing, survivors, summary.efficacy)
-  const previous = existing && action !== 'create' ? readCount(existing.body) : null
+  const plan = planIssue(existing, survivors, summary.efficacy)
+  const { action, fresh } = plan
+  const isRewrite = existing && action !== 'create'
+  const previous = isRewrite ? readCount(existing.body) : null
+  const follows = isRewrite ? readFollows(existing.body) : (plan.follows ?? null)
   const body = renderBody({
     name: target.name,
     summary,

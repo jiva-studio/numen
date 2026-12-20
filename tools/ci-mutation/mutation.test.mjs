@@ -26,6 +26,7 @@ import {
   isTargetIssue,
   planIssue,
   readCount,
+  readFollows,
   readKeys,
   renderBody,
   renderComment,
@@ -548,6 +549,8 @@ test('a new issue names the closed issue it follows', () => {
   })
   assert.ok(body.includes('Follows #12.'))
   assert.ok(!bodyWith(['aaaaaa1111']).includes('Follows #'))
+  assert.equal(readFollows(body), 12)
+  assert.equal(readFollows(bodyWith(['aaaaaa1111'])), null)
 })
 
 test('reaching the efficacy threshold closes an open issue and leaves others untouched', () => {
