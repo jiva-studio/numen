@@ -89,6 +89,7 @@ type Rpc<Name extends keyof Client<typeof IdentityService>> = Pick<
 /** The calls of IdentityService that keep the identity of this device. */
 type AccountRpc = Rpc<
   | 'getIdentity'
+  | 'watchIdentity'
   | 'generateRecoveryWords'
   | 'createIdentity'
   | 'startRestore'
@@ -114,6 +115,8 @@ type IdentityRpc = AccountRpc & LinkRpc & DevicesRpc & BackupRpc
 export interface AccountClient {
   /** The identity of this device, or undefined when it has none. */
   get(): Promise<Result<IdentityInfo | undefined, IdentityFailure>>
+  /** Yields when the identity of this device may have changed: once when the stream opens and after each change, until `signal` aborts. */
+  watch(signal: AbortSignal): AsyncGenerator<void>
   generateWords(): Promise<readonly string[]>
   create(words: readonly string[]): Promise<Result<IdentityInfo, IdentityFailure>>
   /**
@@ -265,6 +268,11 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
       return asFailure(failure)
     }
     return asValue(answer.identity === undefined ? undefined : readInfo(answer.identity))
+  },
+  watch: async function* (signal: AbortSignal): AsyncGenerator<void> {
+    for await (const update of rpc.watchIdentity({}, { signal })) {
+      if (update.isChanged) yield
+    }
   },
   generateWords: async () => [...(await rpc.generateRecoveryWords({})).words],
   create: async (words) => {

@@ -157,6 +157,7 @@ const createPage = async (
       identity,
       writeMessage: vi.fn(),
       load: calls.load,
+      watch: vi.fn(() => Promise.resolve()),
       create: calls.create,
       delete: calls.delete,
       recovery: {

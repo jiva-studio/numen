@@ -18,12 +18,15 @@ import { useSetupStage } from './useSetupStage'
 
 type Step = 'idle' | 'setup' | 'restore-words' | 'restore-sheets' | 'restore-typed'
 
-function useLoadOnMount(getIdentity: () => IdentityCalls, problem: Ref<string>): void {
+function useLoadWhileMounted(getIdentity: () => IdentityCalls, problem: Ref<string>): void {
+  const watching = new AbortController()
   onMounted(() => {
     runInBackground(getIdentity().load(), (caughtError) => {
       problem.value = formatError(caughtError)
     })
+    runInBackground(getIdentity().watch(watching.signal), () => undefined)
   })
+  onBeforeUnmount(() => watching.abort())
 }
 
 export function useIdentitySection(
@@ -45,7 +48,7 @@ export function useIdentitySection(
     onRestored: () => reset(),
   })
 
-  useLoadOnMount(getIdentity, problem)
+  useLoadWhileMounted(getIdentity, problem)
   onBeforeUnmount(reset)
 
   let generation = 0
