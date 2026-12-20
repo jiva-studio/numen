@@ -188,6 +188,49 @@ describe('dictating into the phone message', () => {
     expect(sent).toEqual(['ja', ''])
   })
 
+  it('measures opening the microphone, the first frame, the first words and the longest gap', async () => {
+    const names = ['open-audio', 'first-frame', 'first-text', 'longest-gap']
+    const read = () =>
+      names.map((name) => performance.getEntriesByName(`numen.dictation.${name}`).length)
+    for (const name of names) performance.clearMeasures(`numen.dictation.${name}`)
+    const heard = createDeferred<void>()
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('')
+          yield frame('to')
+          await heard.promise
+          yield frame('tomatoes', true)
+          yield DONE
+        },
+      },
+    })
+
+    field.record('start')
+    await flushPromises()
+    expect(read()).toEqual([1, 1, 1, 0])
+
+    heard.resolve()
+    await flushPromises()
+    expect(read()).toEqual([1, 1, 1, 1])
+  })
+
+  it('measures no first words when nothing was heard', async () => {
+    performance.clearMeasures('numen.dictation.first-text')
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('')
+          yield DONE
+        },
+      },
+    })
+
+    field.record('start')
+    await flushPromises()
+    expect(performance.getEntriesByName('numen.dictation.first-text')).toHaveLength(0)
+  })
+
   it('replaces interim text with final text and keeps the unsent message after release', async () => {
     const released = createDeferred<void>()
     const requests: Array<{ sourceId: string; payloadSource: string; operation: string }> = []
