@@ -1,6 +1,6 @@
 Feature: Restore an identity
   A person deletes the identity from this device and gets it back from its 12 recovery words.
-  The restore finishes on this device at once, with no server and no plugin.
+  The restore finishes on this device at once, with no server and no plugin, and the restored identity works at once.
 
   As a person who uses Numen on more than one device
   I want an identity that 12 words restore

@@ -41,9 +41,6 @@ var (
 	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
 	// refused to read or keep the identity.
 	ErrKeyStore = errors.New("the key store failed")
-	// ErrRestorePending means the identity was restored from its words and waits to be joined to a chain of its root, so it signs and
-	// seals nothing for a plugin yet.
-	ErrRestorePending = errors.New("a restore of the identity is in progress")
 
 	errMessageSize = errors.New("the message to sign has 1 to 4096 bytes")
 	errDataSize    = errors.New("the data to seal has at most 32 KiB")
@@ -87,8 +84,7 @@ func newClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *C
 }
 
 // SignAsDevice returns the signature of the key of this device over the message, 64 bytes, made under the
-// id of this plugin. The message has 1 to 4096 bytes. It returns ErrNoIdentity where the device holds none, and ErrRestorePending
-// while a restored identity waits to be joined to a chain of its root.
+// id of this plugin. The message has 1 to 4096 bytes. It returns ErrNoIdentity where the device holds none.
 func (c *Client) SignAsDevice(ctx context.Context, message []byte) ([]byte, error) {
 	if len(message) == 0 || len(message) > maxMessageSize {
 		return nil, errMessageSize
@@ -139,7 +135,7 @@ type PendingRestore struct {
 
 // SealData encrypts plain with a key only this plugin can derive from the account keys of this device, bound to
 // context. Any device of the account opens it. Plain has at most 32 KiB. It returns ErrNoIdentity where the device
-// holds none, and ErrRestorePending while a restored identity waits to be joined to a chain of its root.
+// holds none.
 func (c *Client) SealData(ctx context.Context, dataContext, plain []byte) ([]byte, error) {
 	if len(plain) > maxSealedData {
 		return nil, errDataSize
@@ -155,8 +151,7 @@ func (c *Client) SealData(ctx context.Context, dataContext, plain []byte) ([]byt
 }
 
 // OpenData decrypts what SealData sealed for this plugin and the same context. It returns ErrCannotOpen for bytes
-// that do not open, ErrNoIdentity where the device holds no identity, and ErrRestorePending while a restored identity waits to be
-// joined to a chain of its root.
+// that do not open, and ErrNoIdentity where the device holds no identity.
 func (c *Client) OpenData(ctx context.Context, dataContext, sealed []byte) ([]byte, error) {
 	if len(sealed) > maxSealedData+maxSealedOverhead {
 		return nil, errDataSize
@@ -234,8 +229,6 @@ func readErrorCode(code v1.ErrorCode) error {
 		return ErrNoPendingRevoke
 	case v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED:
 		return ErrKeyStore
-	case v1.ErrorCode_ERROR_CODE_CONFLICT:
-		return ErrRestorePending
 	default:
 		return fmt.Errorf("host account error: %s", code)
 	}
@@ -243,8 +236,7 @@ func readErrorCode(code v1.ErrorCode) error {
 
 // OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for this
 // plugin and the same context. The box has at most 1 KiB. It returns ErrCannotOpen for bytes that do not open,
-// ErrNoIdentity where the device holds no identity, and ErrRestorePending while a restored identity waits to be joined to a chain of
-// its root.
+// and ErrNoIdentity where the device holds no identity.
 func (c *Client) OpenSealedBox(ctx context.Context, boxContext, sealed []byte) ([]byte, error) {
 	if len(sealed) > maxSealedBox {
 		return nil, errBoxSize

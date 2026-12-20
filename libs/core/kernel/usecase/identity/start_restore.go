@@ -23,12 +23,12 @@ func NewStartRestore(d Deps) *StartRestore {
 
 // Execute parses the words (ErrInvalidWords), refuses when an identity exists (ErrIdentityExists), derives the recovery key, makes
 // a device key and writes the identity of the words at once: a chain whose genesis the recovery key signs, with new account keys and
-// this device in it. Nothing outside the core is asked or waited for. The secret of the words, the device key and the mark stay in
-// the key store as the pending join of the identity, until CompleteRestore joins it to a chain that exists for the same root or
-// learns that none does; no timer ends it. Until then the identity signs and seals nothing for a plugin (ErrRestorePending). The
-// mark is the chain mark printed on the recovery kit: the join refuses a chain that does not contain it (ErrInvalidChainMark for a
-// text that is no mark). Without a mark the restore needs confirmUnmarked, the explicit confirmation of the person, and is refused
-// with ErrInvalidChainMark otherwise. A key store that refuses a write refuses the restore and keeps nothing (ErrKeyStore).
+// this device in it. The identity is complete and works at once; nothing outside the core is asked or waited for. The secret of the
+// words, the device key and the mark stay in the key store as the join of the identity, which a plugin may use to join it to a chain
+// of the same root (CompleteRestore); no timer ends it. The mark is the chain mark printed on the recovery kit: the join refuses a
+// chain that does not contain it (ErrInvalidChainMark for a text that is no mark). Without a mark the restore needs confirmUnmarked,
+// the explicit confirmation of the person, and is refused with ErrInvalidChainMark otherwise. A key store that refuses a write
+// refuses the restore and keeps nothing (ErrKeyStore).
 func (u *StartRestore) Execute(ctx context.Context, words []string, mark string, confirmUnmarked bool) error {
 	return u.start(ctx, words, mark, confirmUnmarked, nil)
 }

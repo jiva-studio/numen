@@ -35,7 +35,6 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>>
   identityExists: WORDS.identityExists,
   keyStoreFailed: WORDS.keyStoreFailed,
   noKeptWords: WORDS.noKeptWords,
-  restorePending: WORDS.restorePending,
 }
 
 const describeFailure = (failure: IdentityFailure): string =>

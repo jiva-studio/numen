@@ -17,8 +17,7 @@ import (
 type IdentityRecord interface {
 	// ReadState returns the record and the chain of this device, or identity.ErrNoIdentity.
 	ReadState(ctx context.Context) (identitylib.State, error)
-	// ReadIdentity returns the identity of this device as the person sees it, identity.ErrNoIdentity, or identity.ErrRestorePending
-	// while the identity restored from its words waits to be joined to a chain of its root.
+	// ReadIdentity returns the identity of this device as the person sees it, or identity.ErrNoIdentity.
 	ReadIdentity(ctx context.Context) (identitydomain.Identity, error)
 	// CheckAbsent returns nil when this device holds no identity that can be used, and identity.ErrIdentityExists when it holds one.
 	CheckAbsent(ctx context.Context) error

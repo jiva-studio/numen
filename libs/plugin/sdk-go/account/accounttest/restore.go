@@ -55,7 +55,7 @@ func (f *Fake) readPendingRestore() (*pendingRestore, v1.ErrorCode, error) {
 }
 
 func (f *Fake) readAccountKeys() (identity.AccountKeys, v1.ErrorCode, error) {
-	record, code, err := f.readIdentityAfterJoin()
+	record, code, err := f.read()
 	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return identity.AccountKeys{}, code, err
 	}

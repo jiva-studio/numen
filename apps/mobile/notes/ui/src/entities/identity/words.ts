@@ -4,7 +4,6 @@ export const WORDS = {
   identityExists: 'This device already has an identity.',
   keyStoreFailed: 'The identity could not be saved. Check the screen lock of the phone.',
   noKeptWords: 'This device keeps no recovery words.',
-  restorePending: 'This device has not joined the other devices of its identity yet.',
   readFailed: (reason: string): string => `The identity could not be read: ${reason}`,
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
   nobodyRecovers:

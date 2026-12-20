@@ -126,7 +126,6 @@ func getAccountRefusals() []accountRefusal {
 		{identitydomain.ErrNoLink, v1.ErrorCode_ERROR_CODE_NO_LINK},
 		{identitydomain.ErrNoPendingRevoke, v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE},
 		{identitydomain.ErrKeyStore, v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED},
-		{identitydomain.ErrRestorePending, v1.ErrorCode_ERROR_CODE_CONFLICT},
 	}
 }
 

@@ -39,8 +39,6 @@ var (
 	ErrNoKeptWords = errors.New("this device keeps no recovery words")
 	// ErrWrongWord means a word of the check of the recovery words is not the word at its position.
 	ErrWrongWord = errors.New("a word of the check is not the word at its position")
-	// ErrRestorePending means the join of a restored identity is pending, so the identity signs and seals nothing for a plugin.
-	ErrRestorePending = errors.New("a restore of the identity is in progress")
 	// ErrUserCheckFailed means the person did not pass the check of the system (the password, Touch ID or Windows
 	// Hello) or closed it.
 	ErrUserCheckFailed = errors.New("the check of the system did not pass")

@@ -34,7 +34,6 @@ export type IdentityErrorCode =
   | 'unknownDevice'
   | 'invalidChainMark'
   | 'chainOutdated'
-  | 'restorePending'
   | 'noKeptWords'
   | 'checkFailed'
   | 'failed'

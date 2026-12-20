@@ -39,7 +39,6 @@ const scannerWords = {
   <IdentityDialog
     :title="words.identityRestoreSheets"
     :hint="words.restoreSheetsHint"
-    :caution="words.restoreUnverifiedNote"
     @cancel="emit('cancel')"
   >
     <QrScanner

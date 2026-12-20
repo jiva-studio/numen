@@ -103,8 +103,7 @@ func (f *Fake) CreateIdentity() {
 
 // StartRestore makes the host restore the identity of the recovery words, as the window of a host does: the identity of the words
 // is written at once, on a new chain, in place of one the host had, and waits to be joined to a chain of its root by a call of
-// CompleteRestore. Until then the host signs and seals nothing (account.ErrRestorePending). It fails the test for words that are not
-// valid.
+// CompleteRestore. The restored identity signs and seals at once. It fails the test for words that are not valid.
 func (f *Fake) StartRestore(words []string) {
 	f.t.Helper()
 	f.startRestore(newPendingRestore(f.t, words))
@@ -213,7 +212,7 @@ type service struct {
 
 func (s *service) SignAsDevice(_ context.Context, req *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error) {
 	f := s.fake
-	record, code, err := f.readIdentityAfterJoin()
+	record, code, err := f.read()
 	if err != nil {
 		return nil, err
 	}
@@ -368,17 +367,4 @@ func isRevoked(record fakeIdentity) bool {
 	return slices.ContainsFunc(record.Chain.GetRoster().ListRevoked(), func(device identity.Device) bool {
 		return bytes.Equal(device.Public.Sign, record.Device.SignerKey())
 	})
-}
-
-func (f *Fake) readIdentityAfterJoin() (fakeIdentity, v1.ErrorCode, error) {
-	record, code, err := f.read()
-	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		return record, code, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.pending != nil {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_CONFLICT, nil
-	}
-	return record, code, nil
 }
