@@ -67,8 +67,8 @@ func TestDeleteCloudData_AsksNoServerWhenThisDeviceCannotPrepareTheDeletion(t *t
 
 		err := accountdata.NewDeleteCloudData(deps).Execute(t.Context())
 
-		if !errors.Is(err, one.want) || answer.calls != 0 || device.isDeleted {
-			t.Errorf("%s: Execute = %v after %d calls, deleted %v; want %v, no call and nothing deleted", name, err, answer.calls, device.isDeleted, one.want)
+		if !errors.Is(err, one.want) || answer.calls != 0 || device.isDeleted || len(one.marks.pending) != 0 {
+			t.Errorf("%s: Execute = %v after %d calls, deleted %v, marked %q; want %v and nothing called, deleted or marked", name, err, answer.calls, device.isDeleted, one.marks.pending, one.want)
 		}
 	}
 }
@@ -210,5 +210,16 @@ func TestFinishLoop_ReturnsTheFailureOfTheLastLookWithTheEndOfItsContext(t *test
 
 	if !errors.Is(err, context.Canceled) || !errors.Is(err, session.ErrUnreachable) {
 		t.Errorf("Execute = %v, want the end of the context with ErrUnreachable", err)
+	}
+}
+
+func TestDeleteCloudData_KeepsAWaitingDeletionWhenTheServerStillDoesNotAnswer(t *testing.T) {
+	t.Parallel()
+	answer, waiting, device := &countingServer{err: session.ErrUnreachable}, &marks{pending: []string{account}}, &deletion{}
+
+	err := accountdata.NewDeleteCloudData(newMarkedDeps(answer, waiting, device)).Execute(t.Context())
+
+	if !errors.Is(err, session.ErrUnreachable) || device.isDeleted || !slices.Equal(waiting.pending, []string{account}) {
+		t.Errorf("Execute = %v, deleted %v, waiting %v; want ErrUnreachable, nothing deleted and the deletion kept", err, device.isDeleted, waiting.pending)
 	}
 }
