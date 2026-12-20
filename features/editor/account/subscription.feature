@@ -45,8 +45,7 @@ Feature: Numen Sync subscription
     @stand
     Scenario: The page tells when the server is away
       Given the account server stops
-      And the person opens the page "Identity and licenses"
-      When the person opens the plans
+      When the person opens the page "Identity and licenses"
       Then the person is told "The account server is not available."
 
   Rule: A canceled subscription stays active and does not renew
