@@ -120,6 +120,19 @@ export function createIdentityStore(
     )
   }
 
+  /** Reads the identity again at each change the core tells, until `signal` is aborted. */
+  const watch = async (signal: AbortSignal): Promise<void> => {
+    try {
+      for await (const _ of api.account.watchIdentity(signal)) {
+        if (signal.aborted) return
+        await load()
+      }
+    } catch (caughtError) {
+      if (signal.aborted) return
+      notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
+    }
+  }
+
   const generateWords = (): Promise<Result<readonly string[], string>> =>
     attempt(() => api.account.generateWords())
 
@@ -174,6 +187,7 @@ export function createIdentityStore(
     identity,
     devices,
     load,
+    watch,
     create,
     delete: remove,
     recovery: { generateWords, restore, isRestoreWaiting },

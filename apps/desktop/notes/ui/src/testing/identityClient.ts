@@ -27,6 +27,9 @@ export type IdentityCalls = AccountClient & LinkClient & DevicesClient & BackupC
 
 export const createIdentityClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
   get: () => Promise.resolve({ ok: true, value: undefined }),
+  watch: async function* () {
+    yield* []
+  },
   generateWords: () => Promise.resolve([]),
   create: () => Promise.resolve(asRefused()),
   startRestore: () => Promise.resolve(asRefused()),

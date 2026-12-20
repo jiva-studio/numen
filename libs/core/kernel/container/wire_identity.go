@@ -30,6 +30,7 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 			StartRestore:  identity.NewStartRestore(deps),
 		},
 		Backup: identity.NewWordsBackup(deps),
+		Watch:  identity.NewWatchIdentity(deps),
 		Kit: windowidentity.KitUseCases{
 			Save:    identity.NewSaveRecoveryKit(deps, kitpdf.NewSaver(dialog)),
 			Restore: identity.NewStartRestoreFromKit(deps),

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
@@ -11,22 +12,33 @@ import (
 // restore that waits for a chain.
 type changeSignal struct {
 	mu        sync.Mutex
-	listeners []func()
+	listeners []*changeListener
 }
 
-func (s *changeSignal) subscribe(listener func()) {
+type changeListener struct{ call func() }
+
+func (s *changeSignal) subscribe(listener func()) { s.watch(listener) }
+
+// watch adds listener and returns the function that removes it.
+func (s *changeSignal) watch(listener func()) func() {
+	added := &changeListener{call: listener}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.listeners = append(s.listeners, listener)
+	s.listeners = append(s.listeners, added)
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.listeners = slices.DeleteFunc(s.listeners, func(one *changeListener) bool { return one == added })
+	}
 }
 
 func (s *changeSignal) notify() {
 	// Called under the lock of a store: a listener returns at once and takes none.
 	s.mu.Lock()
-	listeners := append([]func(){}, s.listeners...)
+	listeners := slices.Clone(s.listeners)
 	s.mu.Unlock()
 	for _, listener := range listeners {
-		listener()
+		listener.call()
 	}
 }
 
@@ -57,4 +69,5 @@ type changeNotifier interface{ notify() }
 type changeSource interface {
 	changeNotifier
 	subscribe(listener func())
+	watch(listener func()) func()
 }

@@ -61,6 +61,7 @@ const openPage = async (core: ReturnType<typeof createCore>) => {
       identity: ref(undefined),
       writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
+      watch: vi.fn(() => Promise.resolve()),
       create: vi.fn(() => Promise.resolve(asFailure('Not kept.'))),
       delete: vi.fn(() => Promise.resolve(asFailure('Not deleted.'))),
       recovery: {

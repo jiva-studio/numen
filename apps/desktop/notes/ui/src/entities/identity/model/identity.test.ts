@@ -39,6 +39,9 @@ const createSampleIdentity = (overrides: Partial<IdentityInfo> = {}): IdentityIn
 
 const createClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
   get: () => Promise.resolve(asValue(undefined)),
+  watch: async function* () {
+    yield* []
+  },
   generateWords: () => Promise.resolve(WORDS),
   create: () => Promise.resolve(asValue(createSampleIdentity())),
   startRestore: () => Promise.resolve(asStarted()),
@@ -74,6 +77,35 @@ describe('the identity store', () => {
     )
     await store.load()
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
+  })
+
+  it('reads the identity again when the core tells that this device was removed', async () => {
+    let held = createSampleIdentity()
+    const { store } = createStore(
+      createClient({
+        get: () => Promise.resolve(asValue(held)),
+        watch: async function* () {
+          yield
+          held = createSampleIdentity({ isRevoked: true })
+          yield
+        },
+      }),
+    )
+    await store.watch(new AbortController().signal)
+    expect(store.identity.value).toStrictEqual(createSampleIdentity({ isRevoked: true }))
+  })
+
+  it('says that the identity could not be read when the watch fails', async () => {
+    const { store, notify } = createStore(
+      createClient({
+        watch: async function* () {
+          yield* []
+          throw new Error('the core is gone')
+        },
+      }),
+    )
+    await store.watch(new AbortController().signal)
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining(IDENTITY_WORDS.loadFailed), 'error')
   })
 
   it('holds no identity when the core has none', async () => {

@@ -27,6 +27,9 @@ export const createAccountApi = (identity: AccountClient) => ({
     return found.value === undefined ? undefined : { ...found.value }
   },
 
+  /** Yields when the identity of this device may have changed, until `signal` aborts. */
+  watchIdentity: (signal: AbortSignal): AsyncGenerator<void> => identity.watch(signal),
+
   /** The identity of this device while a restore runs; throws `RestoreChainOutdatedError` once the core ended the restore as outdated. */
   getRestoredIdentity: async (): Promise<IdentityInfo | undefined> => {
     const found = await identity.get()

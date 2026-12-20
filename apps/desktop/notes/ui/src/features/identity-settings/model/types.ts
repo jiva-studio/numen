@@ -11,6 +11,8 @@ export interface IdentityCalls {
   readonly identity: Readonly<Ref<IdentityInfo | undefined>>
   readonly writeMessage: MessageWriter
   load(): Promise<void>
+  /** Reads the identity again at each change the core tells, until `signal` aborts. */
+  watch(signal: AbortSignal): Promise<void>
   create(words: readonly string[]): Promise<Result<IdentityInfo, string>>
   delete(): Promise<Result<void, string>>
   readonly recovery: {

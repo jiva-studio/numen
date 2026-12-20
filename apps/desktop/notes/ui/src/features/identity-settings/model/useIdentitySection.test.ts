@@ -28,6 +28,7 @@ describe('the identity section', () => {
       identity: ref<IdentityInfo | undefined>(undefined),
       writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
+      watch: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
       delete: vi.fn(),
       recovery: {
@@ -67,6 +68,7 @@ describe('the identity section restoring from words', () => {
       identity: ref<IdentityInfo | undefined>(undefined),
       writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
+      watch: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
       delete: vi.fn(),
       recovery: {
@@ -106,6 +108,7 @@ describe('the identity section restoring from words', () => {
       identity: ref<IdentityInfo | undefined>(undefined),
       writeMessage: vi.fn(),
       load: vi.fn(() => Promise.resolve()),
+      watch: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
       delete: vi.fn(),
       recovery: {
@@ -138,5 +141,45 @@ describe('the identity section restoring from words', () => {
     section?.actions.cancel()
     await flushPromises()
     expect(section?.call.problem.value).toBe('')
+  })
+})
+
+describe('the identity section following the identity', () => {
+  it('watches the changes of the identity while it is shown and stops when it leaves the page', async () => {
+    let signal: AbortSignal | undefined
+    const installation: IdentityCalls = {
+      identity: ref<IdentityInfo | undefined>(undefined),
+      writeMessage: vi.fn(),
+      load: vi.fn(() => Promise.resolve()),
+      watch: vi.fn((given: AbortSignal) => {
+        signal = given
+        return Promise.resolve()
+      }),
+      create: vi.fn(),
+      delete: vi.fn(),
+      recovery: {
+        generateWords: vi.fn(),
+        restore: vi.fn(),
+        saveKit: vi.fn(),
+        getWords: vi.fn(),
+        confirmWords: vi.fn(),
+      },
+    }
+    const host = mount(
+      defineComponent({
+        setup() {
+          useIdentitySection(
+            () => installation,
+            () => undefined,
+          )
+          return () => null
+        },
+      }),
+    )
+    await flushPromises()
+    expect(installation.watch).toHaveBeenCalledOnce()
+    expect(signal?.aborted).toBe(false)
+    host.unmount()
+    expect(signal?.aborted).toBe(true)
   })
 })
