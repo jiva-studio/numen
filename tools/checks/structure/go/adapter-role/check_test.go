@@ -104,7 +104,7 @@ import (
 
 type Keyed struct{ cache find.Cache }
 
-func (k Keyed) Read() string { return k.cache.Get() }
+func (Keyed) Read() string { return "" }
 `
 	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, files))
 	var adapters []*packages.Package
