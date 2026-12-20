@@ -51,9 +51,6 @@ func getDirNames(t *testing.T, dir string) []string {
 	return names
 }
 
-// findSideImports walks the plugin adapter and the host packages under the kernel folder root and returns each import
-// that crosses the sides: a bridge (a package of internal/adapter/plugin named <x>bridge) that imports another bridge
-// or a host package (one of adapter/plugin), and a host package that imports a bridge or the shared bridge package.
 func findSideImports(root string) ([]string, error) {
 	var found []string
 	for _, dir := range []string{"internal/adapter/plugin", "adapter/plugin"} {
@@ -103,7 +100,6 @@ func getSideRefusal(from, to string) string {
 	return ""
 }
 
-// getBridgeName returns the bridge a package of the kernel belongs to, or "" for a package outside every bridge.
 func getBridgeName(pkg string) string {
 	rest, found := strings.CutPrefix(pkg, "internal/adapter/plugin/")
 	if !found {

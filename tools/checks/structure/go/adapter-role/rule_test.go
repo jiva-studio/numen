@@ -173,8 +173,6 @@ func describeRole(role load.AdapterRole) []string {
 	return kinds
 }
 
-// getDrivenImports lists the imports of a use case package or of the composition root in the non-test files of the
-// adapters that are driven and not driving; one with both roles is reported by checkAdapterHasOneRole.
 func getDrivenImports(adapters []*packages.Package, roles []load.AdapterRole, root string) []load.Finding {
 	driven := map[string]bool{}
 	for _, role := range roles {

@@ -80,7 +80,6 @@ func ListDepguardRefusals(settings depguard.LinterSettings, path string, imports
 	return found, nil
 }
 
-// readRefusal turns "import 'x' is not allowed from list 'rule': why" into "rule x".
 func readRefusal(message string) string {
 	imported, rest, _ := strings.Cut(strings.TrimPrefix(message, "import '"), "' is not allowed from list '")
 	rule, _, _ := strings.Cut(rest, "'")
