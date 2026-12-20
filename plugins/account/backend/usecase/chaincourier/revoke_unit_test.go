@@ -217,7 +217,7 @@ func TestPublish_EndsARevokeWhenTheServerCannotNameTheLogsOfTheDevice(t *testing
 	}
 }
 
-func TestPublish_GivesTheCoreTheChainOfTheServerWhenAnotherDeviceAppendedBeforeTheRevoke(t *testing.T) {
+func TestPublish_ReportsTheChainOfTheServerWhenAnotherDeviceAppendedBeforeTheRevoke(t *testing.T) {
 	t.Parallel()
 	core := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}
 	chain := &fakeChain{appendErr: session.ChainStaleError{Head: []byte("chain-of-the-server")}}
@@ -241,7 +241,7 @@ func TestPublish_ReportsARefusedRevokeAsNotPublished(t *testing.T) {
 	}
 }
 
-func TestPublish_CutsTheReasonOfAFailedRevokeTo500Characters(t *testing.T) {
+func TestPublish_TruncatesTheReasonOfAFailedRevokeTo500Characters(t *testing.T) {
 	t.Parallel()
 	for length, want := range map[int]int{499: 499, 500: 500, 501: 500} {
 		core := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}

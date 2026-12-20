@@ -43,7 +43,6 @@ func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 // account, and reports whether there was one to complete. A completed restore wakes the sign-in, which waits for the identity it made.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a restore that cannot be read is not pending, so the branch returns the error either way"
 	if err != nil || !pending.IsPending {
 		return false, err
 	}

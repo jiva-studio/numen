@@ -439,7 +439,7 @@ func TestGetToken_RunsOneSignInAtATime(t *testing.T) {
 	}
 }
 
-func TestGetToken_GivesUpWaitingForTheRunningSignInWhenTheCallerLeaves(t *testing.T) {
+func TestGetToken_StopsWaitingForTheRunningSignInWhenTheCallerCancels(t *testing.T) {
 	t.Parallel()
 	remote := &gatedServer{address: "https://account.example.org", release: make(chan struct{}), asked: make(chan struct{})}
 	signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}})

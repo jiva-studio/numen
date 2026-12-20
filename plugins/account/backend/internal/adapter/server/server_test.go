@@ -55,7 +55,7 @@ func TestServer_CallsNoServerOverPlainHTTPToAnotherComputer(t *testing.T) {
 	}
 }
 
-func TestServer_ReadsTheWaitOfAServerThatTakesNoCallForNow(t *testing.T) {
+func TestServer_ReadsTheWaitOfABusyServer(t *testing.T) {
 	t.Parallel()
 	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set(accountprotocol.HeaderRetryAfter, "7")

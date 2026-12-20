@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
 )
 
-func TestDeviceRevokedError_SaysTheDeviceWasRevokedAndKeepsTheRefusal(t *testing.T) {
+func TestDeviceRevokedError_NamesTheRevocationAndUnwrapsToTheServerError(t *testing.T) {
 	t.Parallel()
 	refusal := errors.New("permission_denied: refused")
 	err := error(session.DeviceRevokedError{Chain: []byte("chain-without-this-device"), Cause: refusal})
@@ -19,7 +19,7 @@ func TestDeviceRevokedError_SaysTheDeviceWasRevokedAndKeepsTheRefusal(t *testing
 	}
 }
 
-func TestRateLimitedError_NamesTheWaitReadsAsErrRateLimitedAndKeepsTheRefusal(t *testing.T) {
+func TestRateLimitedError_NamesTheWaitAndMatchesErrRateLimited(t *testing.T) {
 	t.Parallel()
 	refusal := errors.New("resource_exhausted: refused")
 	err := error(session.RateLimitedError{RetryAfter: 30 * time.Second, Cause: refusal})

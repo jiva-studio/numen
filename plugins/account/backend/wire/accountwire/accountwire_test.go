@@ -208,7 +208,7 @@ func (c backedUpCreator) GetOrCreateIdentity(context.Context) (session.Identity,
 	return session.Identity{AccountFingerprint: "acct", IsBackedUp: true}, c.err
 }
 
-func TestGetOrCreateIdentity_ReportsTheBackupAndTheRefusalOfTheKeyStore(t *testing.T) {
+func TestGetOrCreateIdentity_ReportsTheBackupAndTheKeyStoreError(t *testing.T) {
 	for _, isReadOnly := range []bool{false, true} {
 		read, err := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{})).GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{IsReadOnly: isReadOnly})
 		if err != nil || !read.IsBackedUp {

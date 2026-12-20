@@ -40,7 +40,7 @@ func TestSightings_TakeTheTimeOfTheLookForNewEntriesOnceARecordExists(t *testing
 	}
 }
 
-func TestSightings_RecordEveryEntryNotSeenBefore(t *testing.T) {
+func TestSightings_RecordEveryNewEntry(t *testing.T) {
 	t.Parallel()
 	c := newChainOfDevices(t, "A", "B", "C", "D", "E", "F")
 	known := signedTimes(c.chain)
@@ -60,7 +60,7 @@ func TestSightings_RecordEveryEntryNotSeenBefore(t *testing.T) {
 	}
 }
 
-func TestListNotices_RaisesNoNoticeOfARemovalSeenLongAgo(t *testing.T) {
+func TestListNotices_RaisesNoNoticeOfAnOldRemoval(t *testing.T) {
 	t.Parallel()
 	words, err := identity.NewRecoveryWords(rand.Reader)
 	if err != nil {

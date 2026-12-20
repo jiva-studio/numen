@@ -856,7 +856,7 @@ type noStale struct{}
 
 func (noStale) GetStaleChainLength() uint32 { return 0 }
 
-func TestLoop_ShowsAFailedPublishWithItsReasonCutTo500Characters(t *testing.T) {
+func TestLoop_ShowsAFailedPublishWithItsReasonTruncatedTo500Characters(t *testing.T) {
 	t.Parallel()
 	for length, want := range map[int]int{499: 499, 500: 500, 501: 500} {
 		reason := errors.New(strings.Repeat("é", length))
