@@ -1,17 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ isSimple: boolean; isBusy: boolean; error: string }>()
+const props = defineProps<{
+  isSimple: boolean
+  isKnown: boolean
+  isBusy: boolean
+  error: string
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ select: [isSimple: boolean] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const selected = computed(() => {
+  if (!props.isKnown) return ''
+  return props.isSimple ? 'simple' : 'standard'
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChange(event: Event): void {
   const field = event.currentTarget as HTMLSelectElement
   const isSimple = field.value === 'simple'
-  field.value = props.isSimple ? 'simple' : 'standard'
+  field.value = selected.value
   emit('select', isSimple)
 }
 </script>
@@ -20,7 +32,7 @@ function onChange(event: Event): void {
   <section class="tab-transition-setting">
     <label class="tab-transition-setting__row">
       <span>{{ WORDS.title }}</span>
-      <select :value="isSimple ? 'simple' : 'standard'" :disabled="isBusy" @change="onChange">
+      <select :value="selected" :disabled="isBusy" @change="onChange">
         <option value="standard">{{ WORDS.standard }}</option>
         <option value="simple">{{ WORDS.simple }}</option>
       </select>

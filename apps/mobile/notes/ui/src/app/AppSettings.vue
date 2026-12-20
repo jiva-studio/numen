@@ -20,6 +20,7 @@ const emit = defineEmits<{ 'open-dictation': [] }>()
       <SearchSettings v-if="!isDictationOpen" :api="search" :timer="timer" />
       <TabTransitionSetting
         :is-simple="tabTransition.isSimple.value"
+        :is-known="tabTransition.isKnown.value"
         :is-busy="tabTransition.isBusy.value"
         :error="tabTransition.error.value"
         @select="tabTransition.save"

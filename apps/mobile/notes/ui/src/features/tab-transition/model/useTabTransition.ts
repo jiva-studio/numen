@@ -9,10 +9,12 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
   const isSimple = ref(false)
   const isBusy = ref(true)
   const error = ref('')
+  const isKnown = ref(false)
 
   async function load(): Promise<void> {
     try {
       isSimple.value = (await preferences.getItem(KEY)) === 'simple'
+      isKnown.value = true
     } catch {
       error.value = WORDS.loadError
     } finally {
@@ -21,12 +23,13 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
   }
 
   async function save(value: boolean): Promise<void> {
-    if (isBusy.value || value === isSimple.value) return
+    if (isBusy.value || (isKnown.value && value === isSimple.value)) return
     isBusy.value = true
     error.value = ''
     try {
       await preferences.setItem(KEY, value ? 'simple' : 'standard')
       isSimple.value = value
+      isKnown.value = true
     } catch {
       error.value = WORDS.saveError
     } finally {
@@ -35,5 +38,5 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
   }
 
   runInBackground(load(), reportFailure)
-  return { isSimple, isBusy, error, save }
+  return { isSimple, isKnown, isBusy, error, save }
 }

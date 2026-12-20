@@ -23,4 +23,24 @@ describe('tab transition preference', () => {
     await reopened.save(false)
     expect(reopened.isSimple.value).toBe(false)
   })
+
+  it('saves Standard after the saved mode could not be read', async () => {
+    const stored = new Map([['numen.tabs.transition', 'simple']])
+    const preferences = {
+      getItem: () => {
+        throw new Error('preferences are not available')
+      },
+      setItem: (key: string, value: string) => {
+        stored.set(key, value)
+      },
+    }
+
+    const transition = useTabTransition(preferences)
+    await flushPromises()
+    expect(transition.error.value).toBe('Could not read the tab transition setting.')
+    await transition.save(false)
+
+    expect(stored.get('numen.tabs.transition')).toBe('standard')
+    expect(transition.error.value).toBe('')
+  })
 })
