@@ -37,11 +37,11 @@ const (
 // errRawFormat means the samples are of a kind Deepgram is not told how to read.
 var errRawFormat = errors.New("the raw samples are not 16-bit little-endian")
 
-// OpenListen opens the streaming recognition of the server with the session of token, for sound of the media type
-// and the language of stream. A refused session is session.ErrUnauthenticated, a reached limit a
+// OpenListen opens the streaming recognition of the server at address with the session of token, for sound of the
+// media type and the language of stream. A refused session is session.ErrUnauthenticated, a reached limit a
 // session.LimitReachedError and a server that does not answer session.ErrUnreachable.
-func (s *Server) OpenListen(ctx context.Context, token string, stream dictation.Stream) (ports.ListenStream, error) {
-	destination, err := s.getListenEndpoint(stream)
+func (s *Server) OpenListen(ctx context.Context, address, token string, stream dictation.Stream) (ports.ListenStream, error) {
+	destination, err := getListenEndpoint(address, stream)
 	if err != nil {
 		return nil, err
 	}
@@ -64,8 +64,8 @@ func (s *Server) OpenListen(ctx context.Context, token string, stream dictation.
 	return &listenConn{conn: conn}, nil
 }
 
-func (s *Server) getListenEndpoint(stream dictation.Stream) (string, error) {
-	parsed, err := url.Parse(s.address())
+func getListenEndpoint(address string, stream dictation.Stream) (string, error) {
+	parsed, err := url.Parse(address)
 	if err != nil || (parsed.Scheme != "https" && (parsed.Scheme != "http" || !netaddr.IsLoopbackHost(parsed.Hostname()))) {
 		return "", session.ErrInsecureAddress
 	}

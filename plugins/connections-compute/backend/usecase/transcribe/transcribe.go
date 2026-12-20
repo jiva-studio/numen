@@ -103,7 +103,7 @@ type Host struct {
 // failures of the background work go.
 type Deps struct {
 	Host     Host
-	Sessions ports.Sessions
+	Sessions ports.AccessSessions
 	Server   ports.SpeechServer
 	Report   func(what string, err error)
 }
@@ -293,21 +293,21 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 }
 
 func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Recording) ([]transcript.Cue, error) {
-	token, err := t.deps.Sessions.GetToken(ctx)
+	access, err := t.deps.Sessions.GetAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cues, err := t.deps.Server.TranscribeRecording(ctx, token, rec)
+	cues, err := t.deps.Server.TranscribeRecording(ctx, access.Addresses.Server, access.Token, rec)
 	if !errors.Is(err, session.ErrUnauthenticated) {
 		return cues, err
 	}
-	if err := t.deps.Sessions.Refresh(ctx, token); err != nil {
+	if err := t.deps.Sessions.Refresh(ctx, access.Token); err != nil {
 		return nil, err
 	}
-	if token, err = t.deps.Sessions.GetToken(ctx); err != nil {
+	if access, err = t.deps.Sessions.GetAccess(ctx); err != nil {
 		return nil, err
 	}
-	return t.deps.Server.TranscribeRecording(ctx, token, rec)
+	return t.deps.Server.TranscribeRecording(ctx, access.Addresses.Server, access.Token, rec)
 }
 
 func (t *Transcriber) findDoneVersion(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersionID, bool, error) {

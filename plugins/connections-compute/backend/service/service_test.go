@@ -153,7 +153,8 @@ func (a afterSignIn) RoundTrip(request *http.Request) (*http.Response, error) {
 	return response, err
 }
 
-func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
+func newWorldWhereTheServerChangesDuringTheSignIn(t *testing.T) (world, *fakecompute.Server, string) {
+	t.Helper()
 	elsewhere := fakecompute.New("session-1")
 	elsewhere.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	elsewhereListener := httptest.NewServer(elsewhere)
@@ -166,11 +167,16 @@ func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDur
 	}}
 	w := newWorldWithHTTPClient(t, httpClient, "session-1")
 	settings, signInURL = w.settings, w.signIn.URL
+	return w, elsewhere, elsewhereListener.URL
+}
+
+func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
+	w, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
 
 	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}, connection.PriorityBackground)
 
 	if sent := elsewhere.ListEmbedRequests(); len(sent) != 0 {
-		t.Errorf("the session opened for %s went to %s with %d requests, want none", w.standURL, elsewhereListener.URL, len(sent))
+		t.Errorf("the session opened for %s went to %s with %d requests, want none", w.standURL, elsewhereURL, len(sent))
 	}
 	if sent := w.stand.ListEmbedRequests(); err != nil || len(sent) != 1 {
 		t.Errorf("err = %v after %d requests to the server the session was opened for, want one answered", err, len(sent))

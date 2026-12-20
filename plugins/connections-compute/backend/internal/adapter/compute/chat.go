@@ -56,15 +56,15 @@ type streamBody struct {
 	MaxTokens   int                  `json:"max_tokens,omitempty"`
 }
 
-// Chat asks the chat completions endpoint of the server for the next turn of the model, made with the session of
-// token, and sends its frames as they arrive: text deltas, then the complete tool calls. It returns why the turn
+// Chat asks the chat completions endpoint of the server at address for the next turn of the model, made with the
+// session of token, and sends its frames as they arrive: text deltas, then the complete tool calls. It returns why the turn
 // ended. The server may stay silent for silenceLimit, also before the first byte of its answer. A refused session
 // is session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does not answer
 // session.ErrUnreachable.
 func (s *Server) Chat(
-	ctx context.Context, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error,
+	ctx context.Context, address, token, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error,
 ) (*llm.ChatFinish, error) {
-	destination, err := s.getEndpoint(chatPath)
+	destination, err := getEndpointAt(address, chatPath)
 	if err != nil {
 		return nil, err
 	}

@@ -30,16 +30,15 @@ const (
 // errInvalidAnswer means the server answered something that is not one vector for each text.
 var errInvalidAnswer = errors.New("the Compute server answered no vector for each text")
 
-// Server is the Compute server at the address a setting holds.
+// Server is the Compute server, at the address each call names.
 type Server struct {
-	address func() string
-	http    *http.Client
+	http *http.Client
 }
 
-// New returns the server at the address address returns at each call, reached with httpClient. An address must
-// be https, or http on this computer: the session never goes to another host in clear text.
-func New(address func() string, httpClient *http.Client) *Server {
-	return &Server{address: address, http: httpClient}
+// New returns the server reached with httpClient. An address a call names must be https, or http on this computer:
+// the session never goes to another host in clear text.
+func New(httpClient *http.Client) *Server {
+	return &Server{http: httpClient}
 }
 
 type embedBody struct {
@@ -116,10 +115,6 @@ func readVectors(answer embedAnswer, count int) ([][]float32, error) {
 		vectors[index] = one.Embedding
 	}
 	return vectors, nil
-}
-
-func (s *Server) getEndpoint(path string) (string, error) {
-	return getEndpointAt(s.address(), path)
 }
 
 func getEndpointAt(address, path string) (string, error) {

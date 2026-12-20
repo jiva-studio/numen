@@ -22,11 +22,11 @@ type modelsAnswer struct {
 	} `json:"data"`
 }
 
-// ListModels returns the chat models the server offers, in its order: asked with the session of token, those the
-// account may use; asked with an empty token, the public list, sent with no Authorization. Its errors are those of
-// EmbedTexts.
-func (s *Server) ListModels(ctx context.Context, token string) ([]chatmodel.Model, error) {
-	destination, err := s.getEndpoint(modelsPath)
+// ListModels returns the chat models the server at address offers, in its order: asked with the session of token,
+// those the account may use; asked with an empty token, the public list, sent with no Authorization. Its errors are
+// those of EmbedTexts.
+func (s *Server) ListModels(ctx context.Context, address, token string) ([]chatmodel.Model, error) {
+	destination, err := getEndpointAt(address, modelsPath)
 	if err != nil {
 		return nil, err
 	}
