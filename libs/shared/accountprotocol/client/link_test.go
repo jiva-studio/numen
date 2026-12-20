@@ -150,11 +150,14 @@ func TestTheRelayReadsAGoneChannelAndABusyWait(t *testing.T) {
 		stub, relay := serveRelayStub(t)
 		stub.fail = connect.NewError(one.code, errors.New("refused"))
 
-		_, sendErr := relay.SendMessage(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, []byte("sealed offer"))
+		seq, sendErr := relay.SendMessage(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, []byte("sealed offer"))
 		_, waitErr := relay.WaitMessages(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, 0, time.Second)
 
 		if !errors.Is(sendErr, one.want) || !errors.Is(waitErr, one.want) {
 			t.Errorf("%s: SendMessage = %v, WaitMessages = %v, want %v", name, sendErr, waitErr, one.want)
+		}
+		if seq != 0 {
+			t.Errorf("%s: a refused message got the number %d, want none", name, seq)
 		}
 	}
 }
