@@ -63,6 +63,23 @@ describe("the Stryker disable comments", () => {
     assert.deepEqual(find("a.ts", "// Stryker disable next-line StringLiteral: label of the interface\nconst a = 'x'"), []);
     assert.deepEqual(find("a.ts", "/* Stryker disable OptionalChaining,ObjectLiteral: forwards optional capabilities */\nconst a = 1"), []);
   });
+  it("fails a reason under three words or one that admits a missing test, as gomutants does", () => {
+    const reasons = [
+      "interface copy",
+      "copy */",
+      "no test covers this branch",
+      "no unit test reaches it",
+      "this branch is not tested yet",
+      "untested error path here",
+      "missing a test for it",
+    ];
+    for (const reason of reasons) {
+      assert.deepEqual(find("a.ts", `// Stryker disable next-line StringLiteral: ${reason}\nconst a = 'x'`), ["Stryker disable without a reason"], reason);
+    }
+    assert.deepEqual(find("a.ts", "/* Stryker disable StringLiteral: interface copy */\nconst a = 'x'"), ["Stryker disable without a reason"]);
+    assert.deepEqual(find("a.ts", "// Stryker disable StringLiteral: interface copy that code never compares\nconst a = 'x'"), []);
+    assert.deepEqual(find("a.ts", "// Stryker disable next-line all: no-op cleanup on a cleared handle\nconst a = 1"), []);
+  });
   it("passes any number of disables that each give a reason and reads no test", () => {
     const text = ("// Stryker disable StringLiteral: label of the interface\nconst value = 'x';\n").repeat(400);
     assert.deepEqual(find("a.ts", text), []);
