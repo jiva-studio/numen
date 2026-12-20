@@ -167,11 +167,15 @@ func (a *Applier) RemoveAbsent(ctx context.Context, present map[string]bool) err
 
 func (a *Applier) removeAbsent(ctx context.Context, record transfer.FileRecord) error {
 	local, _, err := a.readLocal(ctx, record.Path)
-	if err != nil && !errors.Is(err, host.ErrNotANote) {
+	if errors.Is(err, host.ErrNotANote) {
+		a.records.Remove(record.FileID)
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	switch {
-	case err != nil || local == "":
+	case local == "":
 	case local != record.BaseHash:
 		a.progress.ReportConflict(record.Path)
 	default:

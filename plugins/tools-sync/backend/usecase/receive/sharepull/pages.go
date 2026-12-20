@@ -77,9 +77,6 @@ func (r pageRun) execute(ctx context.Context) error {
 	}
 }
 
-// reconcile lists the share again from seq 0, applies the listing, then removes the files it did not name and saves
-// the end of the listing as the cursor. A listing that fails or that the server stops removes nothing and keeps the
-// cursor, so the next pull gets the reset again.
 func (r pageRun) reconcile(ctx context.Context) error {
 	present := map[string]bool{}
 	var failures []error
