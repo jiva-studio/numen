@@ -115,6 +115,7 @@ build_debug_apk() {
   [[ ${SKIP_BUILD} -eq 1 ]] && return
   (cd "${REPO}/libs/ui/components" && npm run build)
   (cd "${REPO}/libs/ui/workbench" && npm run build)
+  (cd "${REPO}/libs/ui/mobile" && npm run build)
   (cd "${REPO}/plugins/views-plex-graph" && npm run build)
   make -C "${MOBILE}" core TARGETS=android/arm64 ANDROID_NDK_HOME="${ANDROID_NDK_HOME}"
   (cd "${MOBILE}/ui" && npm run build && npx cap sync android)
@@ -331,15 +332,18 @@ expect_phone_size() {
   wait_until 60 "$1 on the phone to be $2 bytes" has_phone_size "$1" "$2"
 }
 
-# A file a tap opened is shown by another app in front, handed over by the file provider of Numen, unless the phone
-# said that no app opens it and stays in front.
+has_view_start() {
+  adb logcat -d -s ActivityTaskManager:I | grep -F "act=android.intent.action.VIEW" |
+    grep -qF "dat=content://${PACKAGE}.fileprovider/"
+}
+
+# A tap on a file that is not a note starts another app on it through the file provider of Numen, as the log of the
+# phone shows; then Numen is brought back. The log is cleared first, so a start found is this one.
 expect_opened_outside() {
-  local activities
-  activities="$(adb shell dumpsys activity activities)"
-  if grep -F 'ResumedActivity' <<<"${activities}" | grep -qF "${PACKAGE}/"; then
-    return 0
-  fi
-  grep -qF "content://${PACKAGE}.fileprovider/vault/$1" <<<"${activities}" || fail "no app in front shows $1"
+  adb logcat -c
+  page open "$1"
+  wait_until 60 "another app to open $1" has_view_start
+  open_app
 }
 
 compose_server() {
@@ -399,9 +403,7 @@ check_large_file_listed() {
 }
 
 check_open_on_tap() {
-  page open Books/Guide.pdf
   expect_opened_outside Books/Guide.pdf
-  open_app
   page expect-marker Books/Guide.pdf none
   expect_phone_size Books/Guide.pdf 5242880
 }
@@ -414,9 +416,7 @@ check_remove_download() {
 }
 
 check_download_again() {
-  page open Books/Guide.pdf
   expect_opened_outside Books/Guide.pdf
-  open_app
   expect_phone_size Books/Guide.pdf 5242880
   page remove-download Books/Guide.pdf
 }
