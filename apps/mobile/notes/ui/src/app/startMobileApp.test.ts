@@ -67,7 +67,6 @@ function answerCore(replies: Replies = {}): string[] {
 
 const encoder = new TextEncoder()
 
-/** A message of a Connect stream in JSON, or with `isEnd` the message that ends it. */
 function createEnvelope(message: object, isEnd = false): Uint8Array {
   const body = encoder.encode(JSON.stringify(message))
   const envelope = new Uint8Array(5 + body.length)
@@ -77,7 +76,6 @@ function createEnvelope(message: object, isEnd = false): Uint8Array {
   return envelope
 }
 
-/** A stream of the core that sends `messages` and ends. */
 const createCoreStream = (messages: readonly object[]) => (): Response => {
   const envelopes = [...messages.map((message) => createEnvelope(message)), createEnvelope({}, true)]
   const body = new Uint8Array(envelopes.reduce((size, one) => size + one.length, 0))
