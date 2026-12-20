@@ -74,6 +74,7 @@ func serveInVaultsFolder(w http.ResponseWriter, r *http.Request, vaultsDir strin
 }
 
 func readSmallRequest(w http.ResponseWriter, r *http.Request, message proto.Message) bool {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="a read limit of two bytes over the largest request reads a body the size check below refuses just the same"
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSmallRequestBytes+1))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

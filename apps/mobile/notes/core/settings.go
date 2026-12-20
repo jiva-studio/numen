@@ -21,7 +21,9 @@ func (c *Core) SetSettingsFile(path string) {
 
 func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.Config, plugins mobilePlugins, res *container.Resources) (container.Config, []string, error) {
 	cfg.SettingsPath = c.platform.SettingsFile
+	// gomutants:disable-next-line BRANCH_IF reason="the settings store falls back to numen.json beside vaults.json, which makeConfig keeps in the same folder, so an empty path names the same file"
 	if cfg.SettingsPath == "" {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="the settings store falls back to numen.json beside vaults.json, which makeConfig keeps in the same folder, so an empty path names the same file"
 		cfg.SettingsPath = filepath.Join(dir, settingsFileName)
 	}
 	applied, err := cfg.OpenApplySettings(plugins.execution, plugins.preferences, res).Execute(ctx)
