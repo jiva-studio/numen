@@ -56,6 +56,7 @@ import {
   isMutatedGoFile,
   isMutatedSource,
   keepOnly,
+  listImportedFiles,
   nameTargets,
   parsePackages,
   pickShard,
@@ -236,6 +237,25 @@ test('a folder a test helper reads outside the package is kept whole', () => {
   ]
   const folders = new Set(['apps', 'apps/desktop', 'apps/desktop/notes/ui', 'plugins'])
   assert.deepEqual(findTestdata('apps/desktop/notes/ui', tests, folders), ['plugins'])
+})
+
+test('the files a Vitest config reaches through its imports are read for the test data they need', () => {
+  const files = new Map([
+    ['apps/phone/vitest.config.ts', "import { storyAliases } from './.storybook/vite.config'"],
+    ['apps/phone/.storybook/vite.config.ts', "import { createPlugin } from '../../../libs/sdk/stories/.storybook/utilities'"],
+    ['libs/sdk/stories/.storybook/utilities.ts', "import { getCss } from '../../src/css.ts'"],
+    ['libs/sdk/src/css.ts', "import { readFileSync } from 'node:fs'"],
+  ])
+  const found = listImportedFiles('apps/phone/vitest.config.ts', new Set(files.keys()), (path) => files.get(path))
+
+  assert.deepEqual(found.map((one) => one.path).sort(), [...files.keys()].sort())
+  assert.deepEqual(findTestdata('apps/phone', found), ['libs/sdk/src', 'libs/sdk/stories/.storybook'])
+})
+
+test('the phone keeps the Storybook utilities its Vitest config imports through its Storybook config', () => {
+  const phone = getTargets().find((one) => one.at === 'apps/mobile/notes/ui')
+  assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/stories/.storybook'))
+  assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/src'))
 })
 
 test('the editor keeps the plugins folder its test helpers read', () => {
