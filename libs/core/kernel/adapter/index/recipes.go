@@ -113,9 +113,19 @@ SELECT l.recipe, l.name, l.width, l.bytes, EXISTS (SELECT 1 FROM coarse_recipe c
 FROM listed l ORDER BY l.name, l.recipe`
 
 // DeleteRecipe deletes the vectors and the similarity floors kept under the recipe, and its record.
+// The recipe that filled the coarse index is refused with searchsource.ErrCurrentRecipe; the check runs
+// in the deleting transaction, so a fit that makes the recipe current lands before or after it.
 // The space the vectors took is reused by later rows; the file keeps its size until a full rebuild.
 func (d *VectorIndex) DeleteRecipe(ctx context.Context, recipe string) error {
 	return sqlwrite.RunInTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
+		var current bool
+		if err := tx.QueryRowContext(ctx,
+			`SELECT EXISTS (SELECT 1 FROM coarse_recipe WHERE recipe = ?)`, recipe).Scan(&current); err != nil {
+			return fmt.Errorf("delete the vectors of recipe %q: %w", recipe, err)
+		}
+		if current {
+			return fmt.Errorf("delete the vectors of recipe %q: %w", recipe, searchsource.ErrCurrentRecipe)
+		}
 		for _, statement := range []string{
 			`DELETE FROM vectors WHERE recipe = ?`,
 			`DELETE FROM search_floors WHERE recipe = ?`,

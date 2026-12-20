@@ -29,8 +29,16 @@ func (x *index) ListRecipes(context.Context) ([]searchsource.RecipeUsage, error)
 }
 
 func (x *index) DeleteRecipe(_ context.Context, recipe string) error {
+	if x.err != nil {
+		return x.err
+	}
+	for _, one := range x.kept {
+		if one.Recipe == recipe && one.IsCurrent {
+			return searchsource.ErrCurrentRecipe
+		}
+	}
 	x.kept = slices.DeleteFunc(x.kept, func(one searchsource.RecipeUsage) bool { return one.Recipe == recipe })
-	return x.err
+	return nil
 }
 
 func newIndex() *index {
@@ -42,7 +50,7 @@ func newIndex() *index {
 
 func newClient(t *testing.T, kept *index) numenv1connect.VectorRecipeServiceClient {
 	t.Helper()
-	handler := windowvectorrecipe.NewHandler(vectorrecipe.NewListVectorRecipes(kept), vectorrecipe.NewDeleteVectorRecipe(kept, kept))
+	handler := windowvectorrecipe.NewHandler(vectorrecipe.NewListVectorRecipes(kept), vectorrecipe.NewDeleteVectorRecipe(kept))
 	mux := http.NewServeMux()
 	mux.Handle(windowvectorrecipe.NewRoute(handler, connect.WithInterceptors()))
 	server := httptest.NewServer(mux)

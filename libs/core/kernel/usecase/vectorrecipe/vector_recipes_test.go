@@ -10,18 +10,22 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorrecipe"
 )
 
-// recipes is an index that keeps the vectors of the recipes it lists.
+// recipes is an index that keeps the vectors of the recipes it lists and refuses to delete the current one.
 type recipes struct {
 	kept    []searchsource.RecipeUsage
-	listErr error
 	deleted []string
 }
 
 func (r *recipes) ListRecipes(context.Context) ([]searchsource.RecipeUsage, error) {
-	return r.kept, r.listErr
+	return r.kept, nil
 }
 
 func (r *recipes) DeleteRecipe(_ context.Context, recipe string) error {
+	for _, one := range r.kept {
+		if one.Recipe == recipe && one.IsCurrent {
+			return searchsource.ErrCurrentRecipe
+		}
+	}
 	r.deleted = append(r.deleted, recipe)
 	r.kept = slices.DeleteFunc(r.kept, func(one searchsource.RecipeUsage) bool { return one.Recipe == recipe })
 	return nil
@@ -50,7 +54,7 @@ func TestListingReturnsEveryRecipeTheIndexKeeps(t *testing.T) {
 func TestDeletingARecipeSearchDoesNotAnswerByDeletesItsVectors(t *testing.T) {
 	index := newRecipes()
 
-	if err := vectorrecipe.NewDeleteVectorRecipe(index, index).Execute(t.Context(), "wide|int8"); err != nil {
+	if err := vectorrecipe.NewDeleteVectorRecipe(index).Execute(t.Context(), "wide|int8"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(index.deleted, []string{"wide|int8"}) {
@@ -61,22 +65,9 @@ func TestDeletingARecipeSearchDoesNotAnswerByDeletesItsVectors(t *testing.T) {
 func TestDeletingTheCurrentRecipeIsRefused(t *testing.T) {
 	index := newRecipes()
 
-	err := vectorrecipe.NewDeleteVectorRecipe(index, index).Execute(t.Context(), "small|int8")
+	err := vectorrecipe.NewDeleteVectorRecipe(index).Execute(t.Context(), "small|int8")
 	if !errors.Is(err, searchsource.ErrCurrentRecipe) {
 		t.Errorf("answered %v, want %v", err, searchsource.ErrCurrentRecipe)
-	}
-	if len(index.deleted) != 0 {
-		t.Errorf("deleted %v", index.deleted)
-	}
-}
-
-func TestADeletionTheIndexCannotListForDeletesNothing(t *testing.T) {
-	index := newRecipes()
-	index.listErr = errors.New("disk full")
-
-	err := vectorrecipe.NewDeleteVectorRecipe(index, index).Execute(t.Context(), "wide|int8")
-	if !errors.Is(err, index.listErr) {
-		t.Errorf("answered %v, want %v", err, index.listErr)
 	}
 	if len(index.deleted) != 0 {
 		t.Errorf("deleted %v", index.deleted)
