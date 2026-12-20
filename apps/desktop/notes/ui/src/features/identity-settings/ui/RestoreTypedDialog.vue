@@ -5,6 +5,7 @@
  */
 import { computed, useId } from 'vue'
 import { Button } from '@numen/ui'
+import { AccountNeeded, type AccountNeed } from '@/entities/identity'
 import type { ProofReading } from '../model/readProof'
 import { WORDS as words } from '../words'
 import IdentityDialog from './IdentityDialog.vue'
@@ -15,6 +16,7 @@ const props = defineProps<{
   reading: ProofReading
   problem: string
   isBusy: boolean
+  accountNeeded?: AccountNeed | undefined
 }>()
 
 const emit = defineEmits<{
@@ -68,6 +70,7 @@ function onInput(position: 0 | 1, event: Event): void {
     >
       {{ note }}
     </p>
+    <AccountNeeded v-if="accountNeeded" v-bind="accountNeeded" />
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
         {{ words.identityCancel }}

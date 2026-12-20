@@ -67,3 +67,34 @@ export const Busy: Story = {
     await expect(within(canvasElement.ownerDocument.body).getByRole('textbox')).toBeDisabled()
   },
 }
+
+/** The restore waits for Numen Account, which is off: the dialog offers to turn it on. */
+export const WaitingForAccount: Story = {
+  args: { isBusy: true },
+  render: (args) => ({
+    components: { RestoreWordsDialog },
+    setup: () => ({
+      args,
+      proof: useRecoveryProof(ref(PHRASE), readWordsOnly),
+      account: { isEnabled: ref(false), enable: () => Promise.resolve() },
+    }),
+    template: `
+      <div class="numen" style="position:relative;contain:strict;box-sizing:border-box;inline-size:760px;block-size:560px;margin:1.5rem auto;border:1px solid var(--numen-rule);background:var(--numen-surface)">
+        <RestoreWordsDialog
+          :text="proof.text.value"
+          :reading="proof.reading.value"
+          :problem="args.problem"
+          :is-busy="args.isBusy"
+          :account-needed="{ text: 'Restoring needs Numen Account', account }"
+          @change="proof.setText"
+        />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog', {
+      name: 'Recovery words',
+    })
+    await expect(within(dialog).getByRole('button', { name: 'Enable Numen Account' })).toBeEnabled()
+  },
+}

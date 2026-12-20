@@ -8,7 +8,7 @@ export {
   type IdentityApi,
 } from './api/identity'
 export { default as AccountNeeded } from './ui/AccountNeeded.vue'
-export type { AccountPlugin } from './model/account'
+export type { AccountNeed, AccountPlugin } from './model/account'
 export type {
   DeviceInfo,
   DeviceRemoval,

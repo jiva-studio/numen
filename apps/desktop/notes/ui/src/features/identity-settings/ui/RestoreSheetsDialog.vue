@@ -6,6 +6,7 @@
  */
 import { computed } from 'vue'
 import { QrScanner, StageList, type ScannerCamera } from '@numen/ui'
+import { AccountNeeded, type AccountNeed } from '@/entities/identity'
 import { getRestoreStages } from '../model/getRestoreStages'
 import { WORDS as shared } from '@/shared/ui/words'
 import { WORDS as words } from '../words'
@@ -17,6 +18,7 @@ const props = defineProps<{
   note: string
   problem: string
   isBusy: boolean
+  accountNeeded?: AccountNeed | undefined
   camera?: ScannerCamera
 }>()
 
@@ -63,6 +65,7 @@ const scannerWords = {
     >
       {{ note }}
     </p>
+    <AccountNeeded v-if="accountNeeded" v-bind="accountNeeded" />
   </IdentityDialog>
 </template>
 

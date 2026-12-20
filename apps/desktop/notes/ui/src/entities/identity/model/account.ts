@@ -8,3 +8,9 @@ export interface AccountPlugin {
   readonly isEnabled: Readonly<Ref<boolean>>
   enable(): Promise<void>
 }
+
+/** What a step that waits on Numen Account while the plugin is off says, and the plugin it offers to turn on. */
+export interface AccountNeed {
+  readonly text: string
+  readonly account: AccountPlugin
+}

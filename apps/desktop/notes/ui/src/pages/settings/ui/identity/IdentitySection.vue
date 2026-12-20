@@ -26,7 +26,7 @@ import {
 } from '@/features/identity-settings'
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
-import { AccountNeeded } from '@/entities/identity'
+import { AccountNeeded, type AccountNeed } from '@/entities/identity'
 import IdentityDetails from './IdentityDetails.vue'
 import { deleteBeforeJoin, getNoneActions } from './restoreActions'
 import { watchBackupRequest, type BackupRequest } from './backupRequest'
@@ -68,6 +68,11 @@ const toast = computed(() => {
 })
 
 const noneActions = computed(() => getNoneActions(call.isBusy.value))
+const accountNeeded = computed<AccountNeed | undefined>(() =>
+  props.identity.isRestoreWaiting.value && !props.identity.account.isEnabled.value
+    ? { text: words.restoreNeedsAccount, account: props.identity.account }
+    : undefined,
+)
 
 /* --------------------------------- Hooks ---------------------------------- */
 watchBackupRequest(() => props.backupRequest, current, {
@@ -179,11 +184,7 @@ function onLoadLinkedIdentity(): void {
       :text="words.identityNoneDetail"
     />
 
-    <AccountNeeded
-      v-if="identity.isRestoreWaiting.value && !identity.account.isEnabled.value"
-      :text="words.restoreNeedsAccount"
-      :account="identity.account"
-    />
+    <AccountNeeded v-if="accountNeeded && step === 'idle'" v-bind="accountNeeded" />
 
     <p
       v-if="call.problem.value !== '' && step === 'idle'"
@@ -231,6 +232,7 @@ function onLoadLinkedIdentity(): void {
     :reading="restoring.reading.value"
     :problem="call.problem.value"
     :is-busy="call.isBusy.value"
+    :account-needed="accountNeeded"
     @change="restoring.setText"
     @restore="actions.restore"
     @cancel="actions.cancel"
@@ -242,6 +244,7 @@ function onLoadLinkedIdentity(): void {
     :note="scanning.note.value"
     :problem="call.problem.value"
     :is-busy="call.isBusy.value"
+    :account-needed="accountNeeded"
     @scanned="scanning.scan"
     @cancel="actions.cancel"
   />
@@ -252,6 +255,7 @@ function onLoadLinkedIdentity(): void {
     :reading="typing.reading.value"
     :problem="call.problem.value"
     :is-busy="call.isBusy.value"
+    :account-needed="accountNeeded"
     @change="typing.setSheet"
     @restore="actions.restoreTyped"
     @cancel="actions.cancel"
