@@ -24,8 +24,9 @@ type installation struct {
 }
 
 // GetStore returns the store this application was installed from, which updates it: microsoft-store or
-// snap, and an empty string for any other installation. No Flatpak remote serves Numen, so a Flatpak is
-// never updated by one.
+// snap, and an empty string for any other installation. snapd gives a snap installed from a file without
+// store assertions a revision that starts with "x" and never refreshes it. No Flatpak remote serves Numen,
+// so a Flatpak is never updated by one.
 func GetStore() string {
 	executable, err := os.Executable()
 	if err == nil {
@@ -51,8 +52,6 @@ func getInstallationStore(in installation) string {
 	return ""
 }
 
-// isSnapFromStore reports a snap the Snap Store refreshes. snapd gives a snap installed from a file without
-// store assertions a revision that starts with "x", and never refreshes it.
 func isSnapFromStore(in installation) bool {
 	folder, _ := in.lookupEnv("SNAP")
 	_, hasName := in.lookupEnv("SNAP_NAME")
