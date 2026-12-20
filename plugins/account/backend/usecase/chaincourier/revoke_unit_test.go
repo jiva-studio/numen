@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
@@ -182,5 +184,99 @@ func TestPublish_KeepsTheLengthOfALongerChainTheCoreNamed(t *testing.T) {
 
 	if got := publish.GetStaleChainLength(); got != 7 {
 		t.Errorf("GetStaleChainLength = %d, want 7", got)
+	}
+}
+
+func TestPublish_EndsARevokeWhoseDeviceTheServerCannotSignOut(t *testing.T) {
+	t.Parallel()
+	rejected := errors.New("the server rejected to end the sessions")
+	core, chain := &fakeChainCore{pending: getRevokePending(0, true, true)}, &fakeChain{}
+
+	isPublished, err := newRevoke(core, chain, &fakeRevokes{endErr: rejected}).Execute(t.Context())
+
+	if !errors.Is(err, rejected) || isPublished || chain.appendCalls != 0 {
+		t.Fatalf("Execute = %v, %v with %d appends; want the server error and nothing sent", isPublished, err, chain.appendCalls)
+	}
+	if !slices.Equal(listProgress(core), []account.RevokeProgress{account.RevokeFailed}) {
+		t.Errorf("progress = %v, want failed", listProgress(core))
+	}
+}
+
+func TestPublish_EndsARevokeWhenTheServerCannotNameTheLogsOfTheDevice(t *testing.T) {
+	t.Parallel()
+	rejected := errors.New("the server rejected to name the logs")
+	core, chain := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, false)}, &fakeChain{}
+
+	isPublished, err := newRevoke(core, chain, &fakeRevokes{boundsErr: rejected}).Execute(t.Context())
+
+	if !errors.Is(err, rejected) || isPublished || chain.appendCalls != 0 {
+		t.Fatalf("Execute = %v, %v with %d appends; want the server error and nothing sent", isPublished, err, chain.appendCalls)
+	}
+	if !slices.Equal(listProgress(core), []account.RevokeProgress{account.RevokeFailed}) {
+		t.Errorf("progress = %v, want failed", listProgress(core))
+	}
+}
+
+func TestPublish_ReportsTheChainOfTheServerWhenAnotherDeviceAppendedBeforeTheRevoke(t *testing.T) {
+	t.Parallel()
+	core := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}
+	chain := &fakeChain{appendErr: session.ChainStaleError{Head: []byte("chain-of-the-server")}}
+
+	isPublished, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context())
+
+	if err != nil || !isPublished || len(core.progress) != 0 {
+		t.Fatalf("Execute = %v, %v, progress %+v; want the stale chain reported", isPublished, err, core.progress)
+	}
+	if len(core.putReports) != 1 || core.putReports[0].accepted || !bytes.Equal(core.putReports[0].latest, []byte("chain-of-the-server")) {
+		t.Errorf("reports = %+v, want the chain of the server", core.putReports)
+	}
+}
+
+func TestPublish_ReportsARejectedRevokeAsNotPublished(t *testing.T) {
+	t.Parallel()
+	core, chain := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}, &fakeChain{appendErr: errors.New("the chain does not verify")}
+
+	if isPublished, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); isPublished {
+		t.Errorf("Execute of a rejected revoke = published, %v; want not published", err)
+	}
+}
+
+func TestPublish_TruncatesTheReasonOfAFailedRevokeTo500Characters(t *testing.T) {
+	t.Parallel()
+	for length, want := range map[int]int{499: 499, 500: 500, 501: 500} {
+		core := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}
+		chain := &fakeChain{appendErr: errors.New(strings.Repeat("é", length))}
+
+		if _, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); err == nil {
+			t.Fatal("Execute of a rejected revoke = nil, want the server error")
+		}
+
+		if got := len([]rune(core.progress[0].detail)); got != want {
+			t.Errorf("a reason of %d characters is kept as %d, want %d", length, got, want)
+		}
+	}
+}
+
+func TestPublish_KeepsARevokeForAFailureThatPasses(t *testing.T) {
+	t.Parallel()
+	for name, failure := range map[string]error{
+		"an unreachable server": session.ErrUnreachable,
+		"a limit of the server": session.RateLimitedError{RetryAfter: time.Minute},
+		"a rejected sign-in":    session.ErrUnauthenticated,
+		"another version":       session.ErrUpdateRequired,
+		"no identity":           session.ErrNoIdentity,
+		"no server":             session.ErrNoServer,
+		"a revoked device":      session.DeviceRevokedError{Chain: []byte("chain-without-this-device")},
+		"a canceled call":       context.Canceled,
+		"a call out of time":    context.DeadlineExceeded,
+	} {
+		core := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}
+		chain := &fakeChain{appendErr: fmt.Errorf("append: %w", failure)}
+
+		_, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context())
+
+		if err == nil || len(core.progress) != 0 {
+			t.Errorf("%s: Execute = %v, progress %+v; want the error and the revoke kept", name, err, core.progress)
+		}
 	}
 }

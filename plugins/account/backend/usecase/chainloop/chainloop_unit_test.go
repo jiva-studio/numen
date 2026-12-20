@@ -855,3 +855,97 @@ func TestLoop_WaitsPastTheSignInsOfBothCouriersWhenBothFailedUnauthenticated(t *
 type noStale struct{}
 
 func (noStale) GetStaleChainLength() uint32 { return 0 }
+
+func TestLoop_ShowsAFailedPublishWithItsReasonTruncatedTo500Characters(t *testing.T) {
+	t.Parallel()
+	for length, want := range map[int]int{499: 499, 500: 500, 501: 500} {
+		reason := errors.New(strings.Repeat("é", length))
+		h := &fakeHealth{}
+
+		err := NewLoop(Deps{
+			Publish: &fakeCourier{failOn: func(int) error { return reason }}, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1},
+			Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: h,
+		}).Execute(t.Context())
+		if !errors.Is(err, reason) {
+			t.Fatalf("Execute = %v, want the failure of the publish", err)
+		}
+
+		if len(h.reported) != 1 || h.reported[0].Key != publishFailedKey || utf8.RuneCountInString(h.reported[0].Detail) != want {
+			t.Errorf("a reason of %d characters: reported %+v, want one item with %d characters of the reason", length, h.reported, want)
+		}
+	}
+}
+
+// failingHintedClock waits until its context ends at the first wait, then fails with its own error; a later wait fails at once.
+type failingHintedClock struct {
+	waits chan time.Duration
+	err   error
+	calls int
+}
+
+func (c *failingHintedClock) Now() time.Time {
+	return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+}
+
+func (c *failingHintedClock) Wait(ctx context.Context, d time.Duration) error {
+	c.waits <- d
+	if c.calls++; c.calls == 1 {
+		<-ctx.Done()
+	}
+	return c.err
+}
+
+func TestLoop_EndsWithTheFailureOfAWaitAHintEnded(t *testing.T) {
+	t.Parallel()
+	publish := &fakeCourier{}
+	clock, hinted := &failingHintedClock{waits: make(chan time.Duration, 4), err: errFakeWaitStop}, make(chan struct{})
+	ended := make(chan error, 1)
+	go func() {
+		deps := Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}
+		ended <- NewLoop(deps).Execute(t.Context())
+	}()
+	<-clock.waits
+
+	hinted <- struct{}{}
+
+	if err := <-ended; !errors.Is(err, errFakeWaitStop) || publish.calls != 1 {
+		t.Errorf("Execute() = %v after %d rounds, want the failure of the wait after one round", err, publish.calls)
+	}
+}
+
+// quietCancelingClock waits until its context ends, then ends the context of the loop and returns no error.
+type quietCancelingClock struct {
+	waits  chan time.Duration
+	cancel context.CancelFunc
+}
+
+func (c *quietCancelingClock) Now() time.Time {
+	return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+}
+
+func (c *quietCancelingClock) Wait(ctx context.Context, d time.Duration) error {
+	c.waits <- d
+	<-ctx.Done()
+	c.cancel()
+	return nil
+}
+
+func TestLoop_EndsWhenItsContextEndsWhileAHintEndsAWaitThatReturnsNoError(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	publish := &fakeCourier{}
+	clock, hinted := &quietCancelingClock{waits: make(chan time.Duration, 4), cancel: cancel}, make(chan struct{})
+	ended := make(chan error, 1)
+	go func() {
+		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
+	}()
+	<-clock.waits
+
+	hinted <- struct{}{}
+	err := <-ended
+
+	if !errors.Is(err, context.Canceled) || publish.calls != 1 {
+		t.Errorf("Execute() = %v after %d rounds, want the error of its context after one round", err, publish.calls)
+	}
+}
