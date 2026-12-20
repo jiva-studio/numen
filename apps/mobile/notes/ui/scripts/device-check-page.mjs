@@ -166,17 +166,13 @@ async function openFile(page, path) {
   await row.click()
 }
 
-// A note opens on its page. Any other file is downloaded and brings Plex forward; the plex draws notes only, so it
-// keeps its focus.
 /**
  * @param {Page} page
  * @param {string} path
  */
 async function waitForShown(page, path) {
-  await waitFor(`${path} to be shown`, async () =>
-    path.endsWith('.md')
-      ? isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))
-      : (await isCurrent(page, 'Views')) && (await isCurrent(page, 'Plex')),
+  await waitFor(`${path} to be shown`, () =>
+    isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`)),
   )
 }
 
@@ -230,7 +226,9 @@ const actions = {
 
   async open(page, path) {
     await openFile(page, path)
-    await waitForShown(page, path)
+    // A file that is not a note opens in another app, which the page does not see; device-check.sh reads its start
+    // from the log of the phone.
+    if (path.endsWith('.md')) await waitForShown(page, path)
   },
 
   'expect-shown': (page, path) => waitForShown(page, path),

@@ -16,7 +16,7 @@ const (
 	// RunModeEnv names the environment variable holding the run mode the host started the plugin in.
 	RunModeEnv = "NUMEN_RUN_MODE"
 	// StoreEnv names the environment variable holding the store the application was installed from, which
-	// updates it: microsoft-store, snap or flatpak. It is unset for any other installation.
+	// updates it: microsoft-store or snap. It is unset for any other installation.
 	StoreEnv = "NUMEN_STORE"
 )
 

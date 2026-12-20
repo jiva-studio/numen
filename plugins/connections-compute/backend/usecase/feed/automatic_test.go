@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -301,5 +302,132 @@ func TestFeedErrorPaths(t *testing.T) {
 	}
 	if err := fRun.Execute(t.Context(), "v2"); !errors.Is(err, errRun) {
 		t.Errorf("second Execute IsRunning error = %v, want %v", err, errRun)
+	}
+}
+
+func TestAnotherEventDoesNothingWhileTheSettingIsOn(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	auto := feed.NewAutomatic(s.follower, func(context.Context) (domain.VaultID, error) {
+		return "", errors.New("no window is open")
+	}, func(string, error) {})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+
+	err := auto.HandleEvent(t.Context(), "onNoteOpened:"+string(s.vault.Vault().ID))
+	auto.Close()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.checkStartedPaths(t)
+}
+
+func TestCloseWaitsForTheBackgroundRun(t *testing.T) {
+	s := newScene(t)
+	entered := make(chan struct{})
+	var isEnded atomic.Bool
+	auto := feed.NewAutomatic(s.follower, func(ctx context.Context) (domain.VaultID, error) {
+		close(entered)
+		<-ctx.Done()
+		isEnded.Store(true)
+		return "", ctx.Err()
+	}, func(string, error) {})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	<-entered
+
+	auto.Close()
+
+	if !isEnded.Load() {
+		t.Error("Close returned before the background run ended")
+	}
+}
+
+func TestNoVaultIsFollowedWhenTheHostCannotNameTheShownOne(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	var isOpened atomic.Bool
+	follower := feed.New(func(domain.VaultID) feed.Vault {
+		isOpened.Store(true)
+		return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}}
+	}, s.runs, func(string, error) {})
+	asked := make(chan struct{})
+	auto := feed.NewAutomatic(follower, func(context.Context) (domain.VaultID, error) {
+		close(asked)
+		return "", errors.New("no window is open")
+	}, func(string, error) {})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	<-asked
+
+	auto.Close()
+
+	if isOpened.Load() {
+		t.Error("a vault was followed although the host named none")
+	}
+}
+
+// heldStore is the plugin's store folder whose reads wait until they are canceled.
+type heldStore struct {
+	entered chan struct{}
+}
+
+func (h heldStore) Read(ctx context.Context, _ string) ([]byte, error) {
+	close(h.entered)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func (heldStore) Write(context.Context, string, []byte) error { return nil }
+
+func TestAFollowCanceledByTheCloseIsNotReported(t *testing.T) {
+	s := newScene(t)
+	entered := make(chan struct{})
+	follower := feed.New(func(domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: s.feed, Store: heldStore{entered: entered}, Pending: pendingjson.Codec{}}
+	}, s.runs, func(string, error) {})
+	var reported atomic.Int32
+	auto := feed.NewAutomatic(follower, func(context.Context) (domain.VaultID, error) {
+		return s.vault.Vault().ID, nil
+	}, func(string, error) { reported.Add(1) })
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	<-entered
+
+	auto.Close()
+
+	if count := reported.Load(); count != 0 {
+		t.Errorf("reported %d failures, want none for a follow the close canceled", count)
+	}
+}
+
+func TestTheShownVaultIsNotFollowedWhenTheSettingTurnedOffMeanwhile(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	asked, answer := make(chan struct{}), make(chan struct{})
+	auto := feed.NewAutomatic(s.follower, func(context.Context) (domain.VaultID, error) {
+		close(asked)
+		<-answer
+		return s.vault.Vault().ID, nil
+	}, func(string, error) {})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	<-asked
+
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
+	close(answer)
+	auto.Close()
+
+	s.checkStartedPaths(t)
+}
+
+func TestOnlyTurningTheSettingOnReadsTheShownVault(t *testing.T) {
+	s := newScene(t)
+	var asked atomic.Int32
+	auto := feed.NewAutomatic(s.follower, func(context.Context) (domain.VaultID, error) {
+		asked.Add(1)
+		return "", errors.New("no window is open")
+	}, func(string, error) {})
+
+	for _, value := range []string{"true", "true", "false", "false"} {
+		auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: value})
+	}
+	auto.Close()
+
+	if count := asked.Load(); count != 1 {
+		t.Errorf("the shown vault was read %d times, want once when the setting turned on", count)
 	}
 }

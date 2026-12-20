@@ -767,3 +767,42 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 		t.Fatalf("cleared = %d, want 2 when Report had failed", len(h.cleared))
 	}
 }
+
+func TestAdopt_ClearsTheNoticeOfAnotherDeviceOnceItIsOld(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+	fx := newTestChainFixture(t, at, "A", "B", "C")
+	fx.addAt(t, fx.recovery, "A", at)
+	fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
+	baseBytes := fx.chain.Bytes()
+	fx.addAt(t, fx.devices["B"], "C", at.Add(2*time.Minute))
+	addedBytes := fx.chain.Bytes()
+	h := &fakeHealth{}
+	clock := &fakeClock{now: at.Add(time.Hour)}
+	chain := &fakeChain{stored: baseBytes}
+	uc := NewAdopt(Deps{
+		Identity:  &fakeIdentity{pub: session.Identity{Chain: baseBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
+		Chain:     chain,
+		Core:      &fakeChainCore{},
+		Health:    h,
+		Clock:     clock,
+		Sightings: &fakeSightings{stored: map[string]int64{}},
+	})
+	if _, err := uc.Execute(ctx); err != nil {
+		t.Fatal(err)
+	}
+	chain.stored = addedBytes
+	if _, err := uc.Execute(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	clock.now = clock.now.Add(identity.CoolingOff)
+	if _, err := uc.Execute(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(h.reported) != 1 || len(h.cleared) != 2 {
+		t.Errorf("reported %d, cleared %d; want the notice raised once and cleared again once it is old", len(h.reported), len(h.cleared))
+	}
+}

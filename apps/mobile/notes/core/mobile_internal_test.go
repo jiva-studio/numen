@@ -1456,3 +1456,9 @@ func TestStop_CancelsAnEventStreamWithoutTimingOut(t *testing.T) {
 		t.Errorf("Serve() = %v, want http.ErrServerClosed", err)
 	}
 }
+
+func TestThePhoneKeepsAtMostAHundredMebibytesOfVaultHistory(t *testing.T) {
+	if got := makeConfig(t.TempDir()).HistorySize; got != 100*1024*1024 {
+		t.Errorf("the phone keeps %d bytes of vault history, want 100 MiB", got)
+	}
+}

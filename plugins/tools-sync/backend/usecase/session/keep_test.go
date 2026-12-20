@@ -54,7 +54,7 @@ func newKit(t *testing.T, s setup) *kit {
 	if s.protocol != 0 {
 		k.server.SetProtocol(s.protocol)
 	}
-	address := k.server.URL
+	address := k.server.AccountURL
 	if s.isOtherName {
 		address = strings.Replace(address, "127.0.0.1", "localhost", 1)
 	}

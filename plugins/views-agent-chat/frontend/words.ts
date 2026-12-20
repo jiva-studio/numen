@@ -1,5 +1,5 @@
 /** What an agent tab displays: the composer, the answers, and the tab's own name. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   ask: 'Ask about the vault',
   send: 'Send',

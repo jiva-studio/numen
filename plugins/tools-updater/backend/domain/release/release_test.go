@@ -111,9 +111,9 @@ func TestCompareVersionsOrdersReleasesAndPrereleases(t *testing.T) {
 
 func files() []release.File {
 	return []release.File{
-		{Name: "numen-macos.dmg", Platform: "macos", Arch: "universal", Kind: "dmg", URL: "https://dl.numen.md/numen-macos.dmg", Size: 100, SHA256: "hash1"},
-		{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/numen-windows-setup.exe", Size: 100, SHA256: "hash2"},
-		{Name: "numen-linux-amd64.deb", Platform: "linux", Arch: "amd64", Kind: "deb", URL: "https://dl.numen.md/numen-linux-amd64.deb", Size: 100, SHA256: "hash3"},
+		{Name: "numen-macos.dmg", Platform: "macos", Arch: "universal", Kind: "dmg", URL: "https://dl.numen.md/releases/v2026.10.1/numen-macos.dmg", Size: 100, SHA256: "hash1"},
+		{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/releases/v2026.10.1/numen-windows-setup.exe", Size: 100, SHA256: "hash2"},
+		{Name: "numen-linux-amd64.deb", Platform: "linux", Arch: "amd64", Kind: "deb", URL: "https://dl.numen.md/releases/v2026.10.1/numen-linux-amd64.deb", Size: 100, SHA256: "hash3"},
 	}
 }
 
@@ -224,7 +224,7 @@ func TestEvaluateReturnsTheFileOfThePlatformAndTheReleasePage(t *testing.T) {
 	if update.Version != "2026.10.1" || update.Build != 950 || update.Channel != "stable" || update.ReleasedAt != "2026-10-15T12:00:00Z" {
 		t.Errorf("update = %+v", update)
 	}
-	if update.DownloadURL != "https://dl.numen.md/numen-windows-setup.exe" {
+	if update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen-windows-setup.exe" {
 		t.Errorf("download = %s", update.DownloadURL)
 	}
 	if update.NotesURL != "https://github.com/jiva-studio/numen/releases/tag/v2026.10.1" {
@@ -255,22 +255,22 @@ func TestEvaluateSendsLinuxToTheDownloadPage(t *testing.T) {
 
 func TestEvaluateOffersAnAppImageBuildTheAppImageOfItsArchitecture(t *testing.T) {
 	latest := release.Manifest{Version: "2026.10.1", Build: 950, Files: []release.File{
-		{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/numen-linux-amd64.tar.gz"},
-		{Name: "numen-linux-amd64.AppImage", Platform: "linux", Arch: "amd64", Kind: "appimage", URL: "https://dl.numen.md/numen-linux-amd64.AppImage"},
-		{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/numen-linux-arm64.AppImage"},
+		{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen-linux-amd64.tar.gz"},
+		{Name: "numen-linux-amd64.AppImage", Platform: "linux", Arch: "amd64", Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen-linux-amd64.AppImage"},
+		{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen-linux-arm64.AppImage"},
 	}}
-	running := release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "arm64", IsAppImage: true}
+	running := release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "arm64", Package: release.PackageAppImage}
 
 	update, ok := release.Evaluate(latest, running)
 
-	if !ok || update.DownloadURL != "https://dl.numen.md/numen-linux-arm64.AppImage" {
+	if !ok || update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen-linux-arm64.AppImage" {
 		t.Errorf("update = %+v, %v; want the arm64 AppImage", update, ok)
 	}
 	if update.File == nil || update.File.Name != "numen-linux-arm64.AppImage" {
 		t.Errorf("file = %+v, want the arm64 AppImage", update.File)
 	}
 
-	running.IsAppImage = false
+	running.Package = ""
 	if plain, _ := release.Evaluate(latest, running); plain.DownloadURL != release.DownloadPage || plain.File == nil || plain.File.Kind != "tar.gz" {
 		t.Errorf("update of a build outside an AppImage = %+v, want the download page and the archive", plain)
 	}
@@ -278,18 +278,18 @@ func TestEvaluateOffersAnAppImageBuildTheAppImageOfItsArchitecture(t *testing.T)
 
 func TestEvaluateSendsAnAppImageBuildToTheDownloadPageWithoutItsAppImage(t *testing.T) {
 	latest := release.Manifest{Version: "2026.10.1", Build: 950, Files: []release.File{
-		{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/numen-linux-amd64.tar.gz"},
-		{Name: "numen-linux-amd64.AppImage", Platform: "linux", Arch: "amd64", Kind: "appimage", URL: "https://dl.numen.md/numen-linux-amd64.AppImage"},
+		{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen-linux-amd64.tar.gz"},
+		{Name: "numen-linux-amd64.AppImage", Platform: "linux", Arch: "amd64", Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen-linux-amd64.AppImage"},
 	}}
 
-	update, ok := release.Evaluate(latest, release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "arm64", IsAppImage: true})
+	update, ok := release.Evaluate(latest, release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "arm64", Package: release.PackageAppImage})
 
 	if !ok || update.DownloadURL != release.DownloadPage || update.File == nil || update.File.Kind != "tar.gz" {
 		t.Errorf("update = %+v, %v; want the download page", update, ok)
 	}
 }
 
-func TestFindAppImageMatchesPlatformKindAndArchitecture(t *testing.T) {
+func TestFindPackageMatchesPlatformKindAndArchitecture(t *testing.T) {
 	candidates := []release.File{
 		{Name: "a", Platform: "windows", Arch: "arm64", Kind: "appimage"},
 		{Name: "b", Platform: "linux", Arch: "arm64", Kind: "snap"},
@@ -297,11 +297,78 @@ func TestFindAppImageMatchesPlatformKindAndArchitecture(t *testing.T) {
 		{Name: "d", Platform: "linux", Arch: "arm64", Kind: "appimage"},
 	}
 
-	if got := release.FindAppImage(candidates, "arm64"); got == nil || got.Name != "d" {
-		t.Errorf("FindAppImage(arm64) = %+v, want d", got)
+	if got := release.FindPackage(candidates, release.PackageAppImage, "arm64"); got == nil || got.Name != "d" {
+		t.Errorf("FindPackage(appimage, arm64) = %+v, want d", got)
 	}
-	if got := release.FindAppImage(candidates, "riscv64"); got != nil {
-		t.Errorf("FindAppImage(riscv64) = %+v, want none", got)
+	if got := release.FindPackage(candidates, release.PackageSnap, "arm64"); got == nil || got.Name != "b" {
+		t.Errorf("FindPackage(snap, arm64) = %+v, want b", got)
+	}
+	if got := release.FindPackage(candidates, release.PackageAppImage, "riscv64"); got != nil {
+		t.Errorf("FindPackage(appimage, riscv64) = %+v, want none", got)
+	}
+}
+
+func linuxRelease() release.Manifest {
+	const base = "https://dl.numen.md/releases/v2026.10.1/"
+	var files []release.File
+	for _, one := range []struct{ name, arch, kind string }{
+		{"numen-linux-amd64.tar.gz", "amd64", "tar.gz"},
+		{"numen-linux-amd64.deb", "amd64", "deb"},
+		{"numen-linux-amd64.rpm", "amd64", "rpm"},
+		{"numen-linux-amd64.flatpak", "amd64", "flatpak"},
+		{"numen-linux-amd64.snap", "amd64", "snap"},
+		{"numen-linux-arm64.snap", "arm64", "snap"},
+		{"numen-linux-amd64.AppImage", "amd64", "appimage"},
+		{"numen-linux-arm64.AppImage", "arm64", "appimage"},
+	} {
+		files = append(files, release.File{Name: one.name, Platform: "linux", Arch: one.arch, Kind: one.kind, URL: base + one.name})
+	}
+	return release.Manifest{Version: "2026.10.1", Build: 950, Files: files}
+}
+
+func TestEvaluateOffersAFlatpakBuildTheFlatpakOfItsArchitecture(t *testing.T) {
+	running := release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "amd64", Package: release.PackageFlatpak}
+
+	update, ok := release.Evaluate(linuxRelease(), running)
+
+	if !ok || update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen-linux-amd64.flatpak" {
+		t.Errorf("update = %+v, %v; want the amd64 Flatpak", update, ok)
+	}
+	if update.File == nil || update.File.Name != "numen-linux-amd64.flatpak" {
+		t.Errorf("file = %+v, want the amd64 Flatpak", update.File)
+	}
+}
+
+func TestEvaluateOffersASnapFromAFileTheSnapOfItsArchitecture(t *testing.T) {
+	running := release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "arm64", Package: release.PackageSnap}
+
+	update, ok := release.Evaluate(linuxRelease(), running)
+
+	if !ok || update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen-linux-arm64.snap" {
+		t.Errorf("update = %+v, %v; want the arm64 snap", update, ok)
+	}
+	if update.File == nil || update.File.Name != "numen-linux-arm64.snap" {
+		t.Errorf("file = %+v, want the arm64 snap", update.File)
+	}
+}
+
+func TestEvaluateSendsAFlatpakBuildToTheDownloadPageWithoutItsFlatpak(t *testing.T) {
+	running := release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "arm64", Package: release.PackageFlatpak}
+
+	update, ok := release.Evaluate(linuxRelease(), running)
+
+	if !ok || update.DownloadURL != release.DownloadPage || update.File == nil || update.File.Kind != "deb" {
+		t.Errorf("update = %+v, %v; want the download page and the deb", update, ok)
+	}
+}
+
+func TestEvaluateOffersADebBuildTheDebOnTheDownloadPage(t *testing.T) {
+	running := release.Current{Version: "2026.9.0", Build: 900, Platform: release.PlatformLinux, Arch: "amd64"}
+
+	update, ok := release.Evaluate(linuxRelease(), running)
+
+	if !ok || update.DownloadURL != release.DownloadPage || update.File == nil || update.File.Name != "numen-linux-amd64.deb" {
+		t.Errorf("update = %+v, %v; want the download page and the deb", update, ok)
 	}
 }
 

@@ -1,5 +1,6 @@
 import type { DictationApi, DictationFrame } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
+import { createDictationMeasurements } from './dictationMeasurements'
 
 /** One microphone capture and its recognized text. */
 export interface RecordingSession {
@@ -28,16 +29,18 @@ interface RecordingListener {
   onEnd(): void
 }
 
-/** Starts the microphone and sends the captured audio for recognition. */
+/** Starts the microphone, sends the captured audio for recognition and measures each wait. */
 export async function followRecording(
   session: RecordingSession,
   listener: RecordingListener,
 ): Promise<void> {
+  const measurements = createDictationMeasurements()
   const opened = await session.api.open()
   if (!opened.ok) {
     listener.onError(opened.error)
     return
   }
+  measurements.openAudio()
   session.sourceId = opened.value
   if (!listener.isListening()) {
     listener.onEnd()
@@ -48,9 +51,15 @@ export async function followRecording(
   const answer = await session.api.follow(
     opened.value,
     session.controller.signal,
-    listener.onFrame,
+    (frame) => {
+      measurements.receiveFrame()
+      const before = getDictationText(session)
+      listener.onFrame(frame)
+      if (getDictationText(session) !== before) measurements.changeText()
+    },
     language,
   )
+  measurements.publish()
   if (!answer.ok) {
     listener.onError(answer.error)
     return

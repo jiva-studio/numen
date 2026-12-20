@@ -143,6 +143,7 @@ func TestIsStreamingRequest_CountsAServerSentEventsRequestAsAStream(t *testing.T
 	}{
 		{"events", "text/event-stream", true},
 		{"events with a parameter", "text/event-stream; charset=utf-8", true},
+		{"events with a broken parameter", "text/event-stream; charset", false},
 		{"JSON", "application/json", false},
 		{"no accept", "", false},
 	}

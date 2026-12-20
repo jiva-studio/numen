@@ -172,9 +172,9 @@ describe('createNoteApi.createRelatedNote', () => {
   it('fails when every untitled name is taken', async () => {
     const { api } = answerWith({ isNameExhausted: true })
 
-    const answer = await api.createRelatedNote('Garden.md', 'jump', '')
-
-    expect(answer.ok).toBe(false)
-    expect(answer.ok ? '' : answer.error).not.toBe('')
+    expect(await api.createRelatedNote('Garden.md', 'jump', '')).toStrictEqual({
+      ok: false,
+      error: 'every untitled name is taken',
+    })
   })
 })

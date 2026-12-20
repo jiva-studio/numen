@@ -53,6 +53,7 @@ func (s *Server) ListModels(ctx context.Context, address, token string) ([]chatm
 }
 
 func readModels(response *http.Response) ([]chatmodel.Model, error) {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="reading one byte or two past the limit both find the answer longer than the limit, so it is refused alike"
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, errors.Join(session.ErrUnreachable, err)

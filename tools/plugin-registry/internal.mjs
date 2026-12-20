@@ -84,7 +84,8 @@ export const listCommitAccounts = async (github, repo, path) => {
   }
 }
 
-const SIGNATURE_FILE = /\.(sigstore\.json|intoto\.jsonl|sha256|asc|sig|txt|md)$/i
+/** The feed of the newest stable release, which names every build and its address. */
+export const RELEASE_FEED = 'https://dl.numen.md/releases/latest/latest.json'
 
 const readVersionAtCommit = (root, commit, folder) => {
   try {
@@ -120,7 +121,21 @@ export const verifyInternalRelease = async ({
     }
   }
   const release = latest.body
-  const assets = (release.assets ?? []).filter((one) => !SIGNATURE_FILE.test(one.name))
+  const feed = JSON.parse((await github.getBytes(RELEASE_FEED)).toString('utf8'))
+  if (`v${feed.version}` !== release.tag_name) {
+    return {
+      check: createCheck(
+        'attestation',
+        'skipped',
+        `The release feed names ${feed.version}, not ${release.tag_name}.`,
+      ),
+      provenance: null,
+    }
+  }
+  const assets = (feed.files ?? []).map((one) => ({
+    name: one.url.split('/').at(-1),
+    url: one.url,
+  }))
   if (assets.length === 0) {
     return {
       check: createCheck('attestation', 'skipped', 'No release artifact to verify.'),
@@ -133,7 +148,7 @@ export const verifyInternalRelease = async ({
     let provenance = null
     for (const asset of assets) {
       const file = join(work, asset.name)
-      writeFileSync(file, await github.getBytes(asset.browser_download_url))
+      writeFileSync(file, await github.getBytes(asset.url))
       const verified = await verifiers.verifyAttestation({
         repo: INTERNAL_REPO,
         file,

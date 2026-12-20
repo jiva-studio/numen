@@ -16,6 +16,7 @@ func TestCheckRequestID_AcceptsOnlyTheShapeOfTheProtocol(t *testing.T) {
 	}{
 		{"a random uuid", "0b6f6a1e-4c1d-4a6e-9a51-3f3f2b9c7d10", true},
 		{"one letter", "a", true},
+		{"the last letter of each case", "zZ", true},
 		{"64 bytes", strings.Repeat("A_9-", 16), true},
 		{"empty", "", false},
 		{"65 bytes", strings.Repeat("a", 65), false},

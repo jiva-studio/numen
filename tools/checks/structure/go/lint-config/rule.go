@@ -206,7 +206,3 @@ func getDirectiveLines(path string) ([]string, error) {
 	}
 	return found, nil
 }
-
-func getDirectivesOverCeiling(count, ceiling int) int {
-	return max(count-ceiling, 0)
-}

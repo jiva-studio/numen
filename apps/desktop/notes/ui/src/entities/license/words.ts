@@ -2,7 +2,7 @@
  * What the license store reports when the core refuses an activation or deactivation, or a read
  * fails.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { LicenseErrorCode } from './lib/types'
 
 export const LICENSE_WORDS = {

@@ -78,24 +78,24 @@ paru -S numen-bin        # or: yay -S numen-bin
 
 ### Nix, NixOS
 
-The flake is published next to the builds.
+The flake is published next to the builds, on dl.numen.md.
 
 ```sh
-nix run tarball+https://github.com/jiva-studio/numen/releases/latest/download/numen-nix.tar.gz
+nix run tarball+https://dl.numen.md/releases/latest/numen-nix.tar.gz
 ```
 
 On NixOS, add it as an input and use its package:
 
 ```nix
 {
-  inputs.numen.url = "tarball+https://github.com/jiva-studio/numen/releases/latest/download/numen-nix.tar.gz";
+  inputs.numen.url = "tarball+https://dl.numen.md/releases/latest/numen-nix.tar.gz";
 
   # in the configuration:
   environment.systemPackages = [ inputs.numen.packages.x86_64-linux.numen ];
 }
 ```
 
-The address above is whatever release is newest, and your lock file pins the one you installed, and `nix flake update numen` updates to the newest. A specific release is available by its version, as `https://github.com/jiva-studio/numen/releases/download/v<version>/numen-nix.tar.gz`.
+The address above is whatever release is newest, and your lock file pins the one you installed, and `nix flake update numen` updates to the newest. A specific release is available by its version, as `https://dl.numen.md/releases/v<version>/numen-nix.tar.gz`, for as long as that version is kept (the five newest stable releases).
 
 ### Anything else
 

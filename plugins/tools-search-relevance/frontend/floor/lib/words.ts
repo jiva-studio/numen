@@ -4,7 +4,7 @@
  */
 const CALIBRATION_MIN_NOTES = 20
 
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   title: 'Search relevance',
   modeLabel: 'Relevance threshold',

@@ -52,6 +52,13 @@ describe('a tap on the agent button', () => {
     expect(ports.text.value).toBe('')
   })
 
+  it('leaves an open pinned field open after sending', () => {
+    const { ports, tap } = createField('peas', true, true)
+    tap()
+    expect(ports.send).toHaveBeenCalledWith('peas')
+    expect(ports.isOpen.value).toBe(true)
+  })
+
   it('sends nothing from an empty open field', () => {
     const { ports, tap } = createField('   ', true)
     tap()
@@ -68,6 +75,7 @@ describe('a hold on the agent button', () => {
     expect(ports.record).toHaveBeenCalledWith('start')
     expect(field.state.value.isRecording).toBe(true)
     expect(field.tone.value).toBe('alarm')
+    expect(field.icon.value).toBe('microphone')
   })
 
   it('keeps what was heard when the finger is lifted', () => {

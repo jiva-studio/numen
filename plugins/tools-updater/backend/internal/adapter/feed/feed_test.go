@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/plugins/tools-updater/backend/usecase/updates"
 )
 
 func serve(t *testing.T, handler http.HandlerFunc) string {
@@ -16,6 +19,10 @@ func serve(t *testing.T, handler http.HandlerFunc) string {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return server.URL
+}
+
+func newNightlyLinux() updates.Caller {
+	return updates.Caller{Version: "2026.12.1-nightly.2430", Platform: "linux", Arch: "arm64", Channel: "nightly"}
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -58,7 +65,7 @@ func TestFetchReadsTheManifestTheEndpointPublishes(t *testing.T) {
 		}
 	})
 
-	manifest, err := New().Fetch(t.Context(), endpoint)
+	manifest, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +83,7 @@ func TestFetchBoundsTheManifestBody(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := New().Fetch(t.Context(), exactEndpoint); err != nil {
+	if _, err := New().Fetch(t.Context(), exactEndpoint, newNightlyLinux()); err != nil {
 		t.Fatalf("Fetch at body limit failed: %v", err)
 	}
 
@@ -86,7 +93,7 @@ func TestFetchBoundsTheManifestBody(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := New().Fetch(t.Context(), overEndpoint); err == nil {
+	if _, err := New().Fetch(t.Context(), overEndpoint, newNightlyLinux()); err == nil {
 		t.Error("Fetch beyond body limit succeeded")
 	}
 }
@@ -96,7 +103,7 @@ func TestFetchFailsOnAnAnswerOtherThan200(t *testing.T) {
 		http.Error(w, "gone", http.StatusNotFound)
 	})
 
-	_, err := New().Fetch(t.Context(), endpoint)
+	_, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 
 	if !errors.Is(err, ErrStatus) {
 		t.Errorf("error = %v, want a status error", err)
@@ -110,7 +117,7 @@ func TestFetchFailsOnABodyThatIsNoManifest(t *testing.T) {
 		}
 	})
 
-	if _, err := New().Fetch(t.Context(), endpoint); err == nil {
+	if _, err := New().Fetch(t.Context(), endpoint, newNightlyLinux()); err == nil {
 		t.Error("a page that is no manifest was read")
 	}
 }
@@ -120,7 +127,7 @@ func TestFetchFailsWhereNothingListens(t *testing.T) {
 	endpoint := server.URL
 	server.Close()
 
-	_, err := New().Fetch(t.Context(), endpoint)
+	_, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 	if !errors.As(err, new(*url.Error)) {
 		t.Errorf("error = %v, want url.Error", err)
 	}
@@ -138,7 +145,7 @@ func TestFetchReportsReadAndCloseFailures(t *testing.T) {
 			}),
 		},
 	}
-	if _, err := readClient.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json"); !errors.Is(err, errRead) {
+	if _, err := readClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", newNightlyLinux()); !errors.Is(err, errRead) {
 		t.Errorf("read error = %v, want %v", err, errRead)
 	}
 
@@ -156,17 +163,17 @@ func TestFetchReportsReadAndCloseFailures(t *testing.T) {
 			}),
 		},
 	}
-	if _, err := closeClient.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json"); !errors.Is(err, errClose) {
+	if _, err := closeClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", newNightlyLinux()); !errors.Is(err, errClose) {
 		t.Errorf("close error = %v, want %v", err, errClose)
 	}
 }
 
 func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
-	if err := CheckEndpoint("https://dl.numen.md/latest/latest.json"); err != nil {
+	if err := CheckEndpoint("https://dl.numen.md/releases/latest/latest.json"); err != nil {
 		t.Fatalf("CheckEndpoint(https) = %v", err)
 	}
 	for _, endpoint := range []string{"", "latest.json", "file:///etc/passwd", "ftp://example.org/latest.json", "http://", "://bad"} {
-		_, err := New().Fetch(t.Context(), endpoint)
+		_, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 
 		if !errors.Is(err, ErrNotWebAddress) {
 			t.Errorf("Fetch(%q) error = %v, want a refusal of the address", endpoint, err)
@@ -175,7 +182,7 @@ func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
 }
 
 func TestCheckEndpointRefusesAPlainHTTPAddress(t *testing.T) {
-	if err := CheckEndpoint("http://dl.numen.md/latest/latest.json"); err == nil {
+	if err := CheckEndpoint("http://dl.numen.md/releases/latest/latest.json"); err == nil {
 		t.Error("CheckEndpoint accepted a plain http feed on a remote host")
 	}
 }
@@ -194,15 +201,58 @@ func TestFetchRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 		}
 		return &http.Response{
 			StatusCode: http.StatusFound,
-			Header:     http.Header{"Location": []string{"http://dl.numen.md/latest/latest.json"}},
+			Header:     http.Header{"Location": []string{"http://dl.numen.md/releases/latest/latest.json"}},
 			Body:       http.NoBody,
 			Request:    req,
 		}, nil
 	})
 
-	_, err := client.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json")
+	_, err := client.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", newNightlyLinux())
 
 	if err == nil || plainRequested {
 		t.Errorf("Fetch followed a redirect to plain http: error = %v, http requested = %v", err, plainRequested)
+	}
+}
+
+func TestFetchNamesTheRunningBuildAsItsUserAgent(t *testing.T) {
+	var agents []string
+	endpoint := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		agents = append(agents, r.Header.Get("User-Agent"))
+		if _, err := w.Write([]byte(`{"version":"2026.12.1-nightly.2440","build":2440,"channel":"nightly"}`)); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if _, err := New().Fetch(t.Context(), endpoint, newNightlyLinux()); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"Numen/2026.12.1-nightly.2430 (linux-arm64; nightly)"}
+	if !slices.Equal(agents, want) {
+		t.Errorf("User-Agent = %q, want %q", agents, want)
+	}
+}
+
+func TestFetchKeepsItsUserAgentAcrossARedirect(t *testing.T) {
+	var agents []string
+	target := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		agents = append(agents, r.Header.Get("User-Agent"))
+		if _, err := w.Write([]byte(`{"version":"2026.12.0","build":2412,"channel":"stable"}`)); err != nil {
+			t.Error(err)
+		}
+	})
+	endpoint := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		agents = append(agents, r.Header.Get("User-Agent"))
+		http.Redirect(w, r, target, http.StatusFound)
+	})
+	stable := updates.Caller{Version: "2026.12.0", Platform: "darwin", Arch: "arm64", Channel: "stable"}
+
+	if _, err := New().Fetch(t.Context(), endpoint, stable); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"Numen/2026.12.0 (darwin-arm64; stable)", "Numen/2026.12.0 (darwin-arm64; stable)"}
+	if !slices.Equal(agents, want) {
+		t.Errorf("User-Agent = %q, want %q", agents, want)
 	}
 }

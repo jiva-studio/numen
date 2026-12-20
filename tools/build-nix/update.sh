@@ -18,7 +18,7 @@ esac
 served_from=${NUMEN_DOWNLOADS_BASE:-https://dl.numen.md}
 at=$(dirname "$0")/release.json
 
-said=$(curl -fsS "$served_from/$shelf/latest.json")
+said=$(curl -fsS "$served_from/releases/$shelf/latest.json")
 
 version=$(printf '%s' "$said" | jq -r .version)
 url=$(printf '%s' "$said" | jq -r '.files[] | select(.name == "numen-linux-amd64.tar.gz") | .url')

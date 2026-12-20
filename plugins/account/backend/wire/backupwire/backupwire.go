@@ -22,12 +22,15 @@ func New(read *backup.ReadBackup, mark *backup.MarkBackedUp) *Backup {
 	return &Backup{read: read, mark: mark}
 }
 
-// GetBackup returns when the server first recorded the backup. A device with no identity gets an empty answer and the
-// server is not asked.
+// GetBackup returns when the server first recorded the backup. A device with no identity, or on which the person did not
+// choose to use the account server, gets an empty answer and the server is not asked.
 func (b *Backup) GetBackup(ctx context.Context, _ api.GetBackupRequest) (api.GetBackupResponse, error) {
 	at, err := b.read.Execute(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
 		return api.GetBackupResponse{HasIdentity: false, BackedUpAt: ""}, nil
+	}
+	if errors.Is(err, session.ErrNotChosen) {
+		return api.GetBackupResponse{HasIdentity: true, BackedUpAt: ""}, nil
 	}
 	if err != nil {
 		return api.GetBackupResponse{}, err

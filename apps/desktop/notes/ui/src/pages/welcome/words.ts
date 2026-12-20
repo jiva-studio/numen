@@ -1,7 +1,7 @@
 /**
  * The text of the welcome screen that no other part of the window uses.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { getKeyChord } from '@numen/ui'
 
 export const WELCOME_WORDS = {

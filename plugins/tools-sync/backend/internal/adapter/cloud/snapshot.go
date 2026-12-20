@@ -38,7 +38,6 @@ type snapshotEntry[T any] struct {
 
 type chainReads interface {
 	readChain(ctx context.Context, fetch func() ([]byte, error)) ([]byte, error)
-	dropChain()
 }
 
 type catalogReads interface {
@@ -140,12 +139,6 @@ func (s *Snapshot) dropAll() {
 	drop(&s.catalog)
 	drop(&s.subscription)
 	drop(&s.shares)
-}
-
-func (s *Snapshot) dropChain() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	drop(&s.chain)
 }
 
 func (s *Snapshot) dropCatalog() {

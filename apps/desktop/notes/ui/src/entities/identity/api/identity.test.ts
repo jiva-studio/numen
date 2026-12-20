@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { AccountClient } from '@numen/core-client'
+import type { AccountClient, IdentityClient } from '@numen/core-client'
 import { IDENTITY_WORDS } from '../words'
-import { createAccountApi, RestoreChainOutdatedError } from './identity'
+import { createIdentityApi, RestoreChainOutdatedError } from './identity'
 
-const createApi = (get: AccountClient['get']) => createAccountApi({ get } as AccountClient)
+const createApi = (get: AccountClient['get']) =>
+  createIdentityApi({ account: { get } } as IdentityClient).account
 
 describe('the identity read of a restore the core ended', () => {
   it('is worded for the person when the server holds an older chain than the kit', async () => {

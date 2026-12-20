@@ -25,6 +25,7 @@ describe('subscriptionAccount', () => {
 
     applyAnswer(account, {
       hasIdentity: false,
+      isChosen: false,
       phase: 'active',
       periodEndAt: '2026-12-23T12:00:00Z',
       writesEndAt: '2026-12-30T12:00:00Z',

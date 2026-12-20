@@ -5,7 +5,7 @@
  * the code that renders it. This file holds the window's own text: tabs,
  * palette, commands, status corner, and quit.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { getCommandKeyChord } from '@numen/workbench'
 import { ERRORS } from '../api/errors'
 

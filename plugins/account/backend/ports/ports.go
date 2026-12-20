@@ -76,6 +76,13 @@ type EntrySightings interface {
 	WriteEntrySightings(ctx context.Context, seen map[string]int64) error
 }
 
+// Choices are the accounts whose person chose on this device to use the account server: they opened the plans, paid,
+// linked a license key, linked or removed a device, or restored an identity the server holds.
+type Choices interface {
+	IsChosen(ctx context.Context, account string) (bool, error)
+	Choose(ctx context.Context, account string) error
+}
+
 // SignIns counts the sign-ins of this device to the account server that succeeded.
 type SignIns interface {
 	// CountSignIns returns how many sign-ins succeeded so far.

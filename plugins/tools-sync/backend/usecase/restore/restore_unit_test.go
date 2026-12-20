@@ -34,10 +34,6 @@ func (c *fakeAccountChain) SendAccountChain(context.Context) error {
 	return c.sendErr
 }
 
-func (*fakeAccountChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) {
-	return chain, nil
-}
-
 type fakeAccountMirror struct {
 	journal     domainrestore.Journal
 	readErr     error

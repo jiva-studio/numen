@@ -32,6 +32,9 @@ var (
 	ErrNoServer = errors.New("no account server is set")
 	// ErrNoDevice means the chain the server stores lists no such active device.
 	ErrNoDevice = errors.New("the account has no such active device")
+	// ErrNotChosen means the person did not choose on this device to use the account server for the identity: nothing of the
+	// identity goes to the server before that.
+	ErrNotChosen = errors.New("the person did not choose to use the account server on this device")
 )
 
 // DeviceRevokedError means the server refused the sign-in because the account revoked this device. Chain is the chain the

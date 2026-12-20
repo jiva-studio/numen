@@ -144,6 +144,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     searchSettings: createSearchSettingsApi({
       ...createSettingsClients(transport),
       connectionCalls: clients.connectionCalls,
+      search: clients.search,
+      vault: clients.vault,
     }),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
   }

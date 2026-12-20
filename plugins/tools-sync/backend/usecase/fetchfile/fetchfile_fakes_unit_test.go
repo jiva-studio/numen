@@ -561,10 +561,6 @@ func (f *fakeChain) GetAccountChain(ctx context.Context) ([]byte, error) {
 
 func (f *fakeChain) SendAccountChain(ctx context.Context) error { return nil }
 
-func (f *fakeChain) AppendChain(ctx context.Context, chain []byte) ([]byte, error) {
-	return slices.Clone(chain), nil
-}
-
 type fetchHarness struct {
 	account   fakeFetchAccount
 	remoteID  []byte

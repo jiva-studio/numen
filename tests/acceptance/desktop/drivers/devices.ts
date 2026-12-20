@@ -203,6 +203,7 @@ export class DevicesDriver {
     await expect(this.scenario.page.getByRole('menuitem', { name: REVOKE })).toHaveCount(0)
   }
 
+  /** Deletes the identity of a revoked device once the page offers it. */
   async deleteRevoked(): Promise<void> {
     const panel = await this.showPage()
     await panel.getByRole('button', { name: DELETE_REVOKED, exact: true }).click({ timeout: STEP_LIMIT_MS })

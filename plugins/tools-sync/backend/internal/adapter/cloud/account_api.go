@@ -6,7 +6,7 @@ import (
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 )
 
-// AccountAPI is the chain of the account on the sign-in server.
+// AccountAPI is the chain of the account on the sign-in server. A session of Sync only reads it: Numen Account publishes the chain.
 type AccountAPI struct {
 	session  credentials
 	account  *accountclient.AccountClient
@@ -38,12 +38,4 @@ func (c *AccountAPI) GetAccountChain(ctx context.Context) ([]byte, error) {
 // takes the longer one.
 func (c *AccountAPI) SendAccountChain(ctx context.Context) error {
 	return c.session.refresh(ctx, c.session.token())
-}
-
-// AppendChain presents a longer chain of the account and returns the chain the server stores after the call.
-func (c *AccountAPI) AppendChain(ctx context.Context, chain []byte) ([]byte, error) {
-	if c.snapshot != nil {
-		defer c.snapshot.dropChain()
-	}
-	return call(ctx, c.session, func() ([]byte, error) { return c.account.AppendChain(ctx, chain) })
 }

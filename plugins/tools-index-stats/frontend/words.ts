@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** Words used across the index stats frontend. */
 export const WORDS = {
   title: 'Index stats',

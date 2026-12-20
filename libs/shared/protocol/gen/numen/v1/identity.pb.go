@@ -512,6 +512,87 @@ func (x *GetIdentityResponse) GetDetail() string {
 	return ""
 }
 
+type WatchIdentityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchIdentityRequest) Reset() {
+	*x = WatchIdentityRequest{}
+	mi := &file_numen_v1_identity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchIdentityRequest) ProtoMessage() {}
+
+func (x *WatchIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchIdentityRequest.ProtoReflect.Descriptor instead.
+func (*WatchIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{3}
+}
+
+type WatchIdentityResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// is_changed is true when the identity may have changed; a keepalive leaves it false.
+	IsChanged     bool `protobuf:"varint,1,opt,name=is_changed,json=isChanged,proto3" json:"is_changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchIdentityResponse) Reset() {
+	*x = WatchIdentityResponse{}
+	mi := &file_numen_v1_identity_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchIdentityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchIdentityResponse) ProtoMessage() {}
+
+func (x *WatchIdentityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_identity_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchIdentityResponse.ProtoReflect.Descriptor instead.
+func (*WatchIdentityResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WatchIdentityResponse) GetIsChanged() bool {
+	if x != nil {
+		return x.IsChanged
+	}
+	return false
+}
+
 type GenerateRecoveryWordsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -520,7 +601,7 @@ type GenerateRecoveryWordsRequest struct {
 
 func (x *GenerateRecoveryWordsRequest) Reset() {
 	*x = GenerateRecoveryWordsRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[3]
+	mi := &file_numen_v1_identity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -532,7 +613,7 @@ func (x *GenerateRecoveryWordsRequest) String() string {
 func (*GenerateRecoveryWordsRequest) ProtoMessage() {}
 
 func (x *GenerateRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[3]
+	mi := &file_numen_v1_identity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -545,7 +626,7 @@ func (x *GenerateRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateRecoveryWordsRequest.ProtoReflect.Descriptor instead.
 func (*GenerateRecoveryWordsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{3}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 type GenerateRecoveryWordsResponse struct {
@@ -557,7 +638,7 @@ type GenerateRecoveryWordsResponse struct {
 
 func (x *GenerateRecoveryWordsResponse) Reset() {
 	*x = GenerateRecoveryWordsResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[4]
+	mi := &file_numen_v1_identity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -569,7 +650,7 @@ func (x *GenerateRecoveryWordsResponse) String() string {
 func (*GenerateRecoveryWordsResponse) ProtoMessage() {}
 
 func (x *GenerateRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[4]
+	mi := &file_numen_v1_identity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -582,7 +663,7 @@ func (x *GenerateRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateRecoveryWordsResponse.ProtoReflect.Descriptor instead.
 func (*GenerateRecoveryWordsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GenerateRecoveryWordsResponse) GetWords() []string {
@@ -601,7 +682,7 @@ type CreateIdentityRequest struct {
 
 func (x *CreateIdentityRequest) Reset() {
 	*x = CreateIdentityRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[5]
+	mi := &file_numen_v1_identity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +694,7 @@ func (x *CreateIdentityRequest) String() string {
 func (*CreateIdentityRequest) ProtoMessage() {}
 
 func (x *CreateIdentityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[5]
+	mi := &file_numen_v1_identity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +707,7 @@ func (x *CreateIdentityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateIdentityRequest.ProtoReflect.Descriptor instead.
 func (*CreateIdentityRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateIdentityRequest) GetWords() []string {
@@ -648,7 +729,7 @@ type CreateIdentityResponse struct {
 
 func (x *CreateIdentityResponse) Reset() {
 	*x = CreateIdentityResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[6]
+	mi := &file_numen_v1_identity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -660,7 +741,7 @@ func (x *CreateIdentityResponse) String() string {
 func (*CreateIdentityResponse) ProtoMessage() {}
 
 func (x *CreateIdentityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[6]
+	mi := &file_numen_v1_identity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -673,7 +754,7 @@ func (x *CreateIdentityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateIdentityResponse.ProtoReflect.Descriptor instead.
 func (*CreateIdentityResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateIdentityResponse) GetIdentity() *IdentityInfo {
@@ -715,7 +796,7 @@ type StartRestoreRequest struct {
 
 func (x *StartRestoreRequest) Reset() {
 	*x = StartRestoreRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[7]
+	mi := &file_numen_v1_identity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +808,7 @@ func (x *StartRestoreRequest) String() string {
 func (*StartRestoreRequest) ProtoMessage() {}
 
 func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[7]
+	mi := &file_numen_v1_identity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +821,7 @@ func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreRequest.ProtoReflect.Descriptor instead.
 func (*StartRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *StartRestoreRequest) GetWords() []string {
@@ -782,7 +863,7 @@ type StartRestoreResponse struct {
 
 func (x *StartRestoreResponse) Reset() {
 	*x = StartRestoreResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[8]
+	mi := &file_numen_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +875,7 @@ func (x *StartRestoreResponse) String() string {
 func (*StartRestoreResponse) ProtoMessage() {}
 
 func (x *StartRestoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[8]
+	mi := &file_numen_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +888,7 @@ func (x *StartRestoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreResponse.ProtoReflect.Descriptor instead.
 func (*StartRestoreResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *StartRestoreResponse) GetError() ErrorCode {
@@ -832,7 +913,7 @@ type DeleteIdentityRequest struct {
 
 func (x *DeleteIdentityRequest) Reset() {
 	*x = DeleteIdentityRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[9]
+	mi := &file_numen_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +925,7 @@ func (x *DeleteIdentityRequest) String() string {
 func (*DeleteIdentityRequest) ProtoMessage() {}
 
 func (x *DeleteIdentityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[9]
+	mi := &file_numen_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +938,7 @@ func (x *DeleteIdentityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteIdentityRequest.ProtoReflect.Descriptor instead.
 func (*DeleteIdentityRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 type DeleteIdentityResponse struct {
@@ -868,7 +949,7 @@ type DeleteIdentityResponse struct {
 
 func (x *DeleteIdentityResponse) Reset() {
 	*x = DeleteIdentityResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[10]
+	mi := &file_numen_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -880,7 +961,7 @@ func (x *DeleteIdentityResponse) String() string {
 func (*DeleteIdentityResponse) ProtoMessage() {}
 
 func (x *DeleteIdentityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[10]
+	mi := &file_numen_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -893,7 +974,7 @@ func (x *DeleteIdentityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteIdentityResponse.ProtoReflect.Descriptor instead.
 func (*DeleteIdentityResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 // RecoverySheet is one sheet of a kit: 33 words of the SLIP-39 list in order.
@@ -906,7 +987,7 @@ type RecoverySheet struct {
 
 func (x *RecoverySheet) Reset() {
 	*x = RecoverySheet{}
-	mi := &file_numen_v1_identity_proto_msgTypes[11]
+	mi := &file_numen_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -918,7 +999,7 @@ func (x *RecoverySheet) String() string {
 func (*RecoverySheet) ProtoMessage() {}
 
 func (x *RecoverySheet) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[11]
+	mi := &file_numen_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -931,7 +1012,7 @@ func (x *RecoverySheet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoverySheet.ProtoReflect.Descriptor instead.
 func (*RecoverySheet) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RecoverySheet) GetWords() []string {
@@ -950,7 +1031,7 @@ type RecoveryWordsProof struct {
 
 func (x *RecoveryWordsProof) Reset() {
 	*x = RecoveryWordsProof{}
-	mi := &file_numen_v1_identity_proto_msgTypes[12]
+	mi := &file_numen_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -962,7 +1043,7 @@ func (x *RecoveryWordsProof) String() string {
 func (*RecoveryWordsProof) ProtoMessage() {}
 
 func (x *RecoveryWordsProof) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[12]
+	mi := &file_numen_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -975,7 +1056,7 @@ func (x *RecoveryWordsProof) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryWordsProof.ProtoReflect.Descriptor instead.
 func (*RecoveryWordsProof) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecoveryWordsProof) GetWords() []string {
@@ -994,7 +1075,7 @@ type RecoverySheetsProof struct {
 
 func (x *RecoverySheetsProof) Reset() {
 	*x = RecoverySheetsProof{}
-	mi := &file_numen_v1_identity_proto_msgTypes[13]
+	mi := &file_numen_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1006,7 +1087,7 @@ func (x *RecoverySheetsProof) String() string {
 func (*RecoverySheetsProof) ProtoMessage() {}
 
 func (x *RecoverySheetsProof) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[13]
+	mi := &file_numen_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1019,7 +1100,7 @@ func (x *RecoverySheetsProof) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoverySheetsProof.ProtoReflect.Descriptor instead.
 func (*RecoverySheetsProof) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RecoverySheetsProof) GetSheets() []*RecoverySheet {
@@ -1044,7 +1125,7 @@ type SaveRecoveryKitRequest struct {
 
 func (x *SaveRecoveryKitRequest) Reset() {
 	*x = SaveRecoveryKitRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[14]
+	mi := &file_numen_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1056,7 +1137,7 @@ func (x *SaveRecoveryKitRequest) String() string {
 func (*SaveRecoveryKitRequest) ProtoMessage() {}
 
 func (x *SaveRecoveryKitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[14]
+	mi := &file_numen_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1069,7 +1150,7 @@ func (x *SaveRecoveryKitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRecoveryKitRequest.ProtoReflect.Descriptor instead.
 func (*SaveRecoveryKitRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SaveRecoveryKitRequest) GetProof() isSaveRecoveryKitRequest_Proof {
@@ -1126,7 +1207,7 @@ type SaveRecoveryKitResponse struct {
 
 func (x *SaveRecoveryKitResponse) Reset() {
 	*x = SaveRecoveryKitResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[15]
+	mi := &file_numen_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1138,7 +1219,7 @@ func (x *SaveRecoveryKitResponse) String() string {
 func (*SaveRecoveryKitResponse) ProtoMessage() {}
 
 func (x *SaveRecoveryKitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[15]
+	mi := &file_numen_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1151,7 +1232,7 @@ func (x *SaveRecoveryKitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRecoveryKitResponse.ProtoReflect.Descriptor instead.
 func (*SaveRecoveryKitResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SaveRecoveryKitResponse) GetIsSaved() bool {
@@ -1191,7 +1272,7 @@ type StartRestoreFromKitRequest struct {
 
 func (x *StartRestoreFromKitRequest) Reset() {
 	*x = StartRestoreFromKitRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[16]
+	mi := &file_numen_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1203,7 +1284,7 @@ func (x *StartRestoreFromKitRequest) String() string {
 func (*StartRestoreFromKitRequest) ProtoMessage() {}
 
 func (x *StartRestoreFromKitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[16]
+	mi := &file_numen_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1216,7 +1297,7 @@ func (x *StartRestoreFromKitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreFromKitRequest.ProtoReflect.Descriptor instead.
 func (*StartRestoreFromKitRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{16}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StartRestoreFromKitRequest) GetSheets() []*RecoverySheet {
@@ -1258,7 +1339,7 @@ type StartRestoreFromKitResponse struct {
 
 func (x *StartRestoreFromKitResponse) Reset() {
 	*x = StartRestoreFromKitResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[17]
+	mi := &file_numen_v1_identity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1270,7 +1351,7 @@ func (x *StartRestoreFromKitResponse) String() string {
 func (*StartRestoreFromKitResponse) ProtoMessage() {}
 
 func (x *StartRestoreFromKitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[17]
+	mi := &file_numen_v1_identity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1283,7 +1364,7 @@ func (x *StartRestoreFromKitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreFromKitResponse.ProtoReflect.Descriptor instead.
 func (*StartRestoreFromKitResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{17}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StartRestoreFromKitResponse) GetError() ErrorCode {
@@ -1321,7 +1402,7 @@ type LinkInfo struct {
 
 func (x *LinkInfo) Reset() {
 	*x = LinkInfo{}
-	mi := &file_numen_v1_identity_proto_msgTypes[18]
+	mi := &file_numen_v1_identity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +1414,7 @@ func (x *LinkInfo) String() string {
 func (*LinkInfo) ProtoMessage() {}
 
 func (x *LinkInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[18]
+	mi := &file_numen_v1_identity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1427,7 @@ func (x *LinkInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkInfo.ProtoReflect.Descriptor instead.
 func (*LinkInfo) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{18}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LinkInfo) GetPhase() LinkPhase {
@@ -1431,7 +1512,7 @@ type StartLinkRequest struct {
 
 func (x *StartLinkRequest) Reset() {
 	*x = StartLinkRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[19]
+	mi := &file_numen_v1_identity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1443,7 +1524,7 @@ func (x *StartLinkRequest) String() string {
 func (*StartLinkRequest) ProtoMessage() {}
 
 func (x *StartLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[19]
+	mi := &file_numen_v1_identity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1456,7 +1537,7 @@ func (x *StartLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartLinkRequest.ProtoReflect.Descriptor instead.
 func (*StartLinkRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{19}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StartLinkRequest) GetRole() LinkRole {
@@ -1491,7 +1572,7 @@ type StartLinkResponse struct {
 
 func (x *StartLinkResponse) Reset() {
 	*x = StartLinkResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[20]
+	mi := &file_numen_v1_identity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1503,7 +1584,7 @@ func (x *StartLinkResponse) String() string {
 func (*StartLinkResponse) ProtoMessage() {}
 
 func (x *StartLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[20]
+	mi := &file_numen_v1_identity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1516,7 +1597,7 @@ func (x *StartLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartLinkResponse.ProtoReflect.Descriptor instead.
 func (*StartLinkResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{20}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StartLinkResponse) GetLink() *LinkInfo {
@@ -1548,7 +1629,7 @@ type GetLinkRequest struct {
 
 func (x *GetLinkRequest) Reset() {
 	*x = GetLinkRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[21]
+	mi := &file_numen_v1_identity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +1641,7 @@ func (x *GetLinkRequest) String() string {
 func (*GetLinkRequest) ProtoMessage() {}
 
 func (x *GetLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[21]
+	mi := &file_numen_v1_identity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +1654,7 @@ func (x *GetLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinkRequest.ProtoReflect.Descriptor instead.
 func (*GetLinkRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{21}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{23}
 }
 
 type GetLinkResponse struct {
@@ -1587,7 +1668,7 @@ type GetLinkResponse struct {
 
 func (x *GetLinkResponse) Reset() {
 	*x = GetLinkResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[22]
+	mi := &file_numen_v1_identity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1599,7 +1680,7 @@ func (x *GetLinkResponse) String() string {
 func (*GetLinkResponse) ProtoMessage() {}
 
 func (x *GetLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[22]
+	mi := &file_numen_v1_identity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1612,7 +1693,7 @@ func (x *GetLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinkResponse.ProtoReflect.Descriptor instead.
 func (*GetLinkResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{22}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetLinkResponse) GetLink() *LinkInfo {
@@ -1645,7 +1726,7 @@ type DecideLinkRequest struct {
 
 func (x *DecideLinkRequest) Reset() {
 	*x = DecideLinkRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[23]
+	mi := &file_numen_v1_identity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1738,7 @@ func (x *DecideLinkRequest) String() string {
 func (*DecideLinkRequest) ProtoMessage() {}
 
 func (x *DecideLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[23]
+	mi := &file_numen_v1_identity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1751,7 @@ func (x *DecideLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideLinkRequest.ProtoReflect.Descriptor instead.
 func (*DecideLinkRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{23}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DecideLinkRequest) GetApprove() bool {
@@ -1690,7 +1771,7 @@ type DecideLinkResponse struct {
 
 func (x *DecideLinkResponse) Reset() {
 	*x = DecideLinkResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[24]
+	mi := &file_numen_v1_identity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1702,7 +1783,7 @@ func (x *DecideLinkResponse) String() string {
 func (*DecideLinkResponse) ProtoMessage() {}
 
 func (x *DecideLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[24]
+	mi := &file_numen_v1_identity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1715,7 +1796,7 @@ func (x *DecideLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideLinkResponse.ProtoReflect.Descriptor instead.
 func (*DecideLinkResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{24}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DecideLinkResponse) GetError() ErrorCode {
@@ -1741,7 +1822,7 @@ type ConfirmJoinRequest struct {
 
 func (x *ConfirmJoinRequest) Reset() {
 	*x = ConfirmJoinRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[25]
+	mi := &file_numen_v1_identity_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +1834,7 @@ func (x *ConfirmJoinRequest) String() string {
 func (*ConfirmJoinRequest) ProtoMessage() {}
 
 func (x *ConfirmJoinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[25]
+	mi := &file_numen_v1_identity_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1766,7 +1847,7 @@ func (x *ConfirmJoinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmJoinRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmJoinRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{25}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ConfirmJoinRequest) GetApprove() bool {
@@ -1786,7 +1867,7 @@ type ConfirmJoinResponse struct {
 
 func (x *ConfirmJoinResponse) Reset() {
 	*x = ConfirmJoinResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[26]
+	mi := &file_numen_v1_identity_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1798,7 +1879,7 @@ func (x *ConfirmJoinResponse) String() string {
 func (*ConfirmJoinResponse) ProtoMessage() {}
 
 func (x *ConfirmJoinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[26]
+	mi := &file_numen_v1_identity_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1811,7 +1892,7 @@ func (x *ConfirmJoinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmJoinResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmJoinResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{26}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ConfirmJoinResponse) GetError() ErrorCode {
@@ -1836,7 +1917,7 @@ type CancelLinkRequest struct {
 
 func (x *CancelLinkRequest) Reset() {
 	*x = CancelLinkRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[27]
+	mi := &file_numen_v1_identity_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1848,7 +1929,7 @@ func (x *CancelLinkRequest) String() string {
 func (*CancelLinkRequest) ProtoMessage() {}
 
 func (x *CancelLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[27]
+	mi := &file_numen_v1_identity_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1861,7 +1942,7 @@ func (x *CancelLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelLinkRequest.ProtoReflect.Descriptor instead.
 func (*CancelLinkRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{27}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{29}
 }
 
 type CancelLinkResponse struct {
@@ -1874,7 +1955,7 @@ type CancelLinkResponse struct {
 
 func (x *CancelLinkResponse) Reset() {
 	*x = CancelLinkResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[28]
+	mi := &file_numen_v1_identity_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1886,7 +1967,7 @@ func (x *CancelLinkResponse) String() string {
 func (*CancelLinkResponse) ProtoMessage() {}
 
 func (x *CancelLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[28]
+	mi := &file_numen_v1_identity_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1899,7 +1980,7 @@ func (x *CancelLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelLinkResponse.ProtoReflect.Descriptor instead.
 func (*CancelLinkResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{28}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CancelLinkResponse) GetError() ErrorCode {
@@ -1935,7 +2016,7 @@ type DeviceInfo struct {
 
 func (x *DeviceInfo) Reset() {
 	*x = DeviceInfo{}
-	mi := &file_numen_v1_identity_proto_msgTypes[29]
+	mi := &file_numen_v1_identity_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1947,7 +2028,7 @@ func (x *DeviceInfo) String() string {
 func (*DeviceInfo) ProtoMessage() {}
 
 func (x *DeviceInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[29]
+	mi := &file_numen_v1_identity_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1960,7 +2041,7 @@ func (x *DeviceInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeviceInfo.ProtoReflect.Descriptor instead.
 func (*DeviceInfo) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{29}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DeviceInfo) GetName() string {
@@ -2020,7 +2101,7 @@ type ListDevicesRequest struct {
 
 func (x *ListDevicesRequest) Reset() {
 	*x = ListDevicesRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[30]
+	mi := &file_numen_v1_identity_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2032,7 +2113,7 @@ func (x *ListDevicesRequest) String() string {
 func (*ListDevicesRequest) ProtoMessage() {}
 
 func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[30]
+	mi := &file_numen_v1_identity_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2045,7 +2126,7 @@ func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ListDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{30}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{32}
 }
 
 type ListDevicesResponse struct {
@@ -2059,7 +2140,7 @@ type ListDevicesResponse struct {
 
 func (x *ListDevicesResponse) Reset() {
 	*x = ListDevicesResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[31]
+	mi := &file_numen_v1_identity_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2071,7 +2152,7 @@ func (x *ListDevicesResponse) String() string {
 func (*ListDevicesResponse) ProtoMessage() {}
 
 func (x *ListDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[31]
+	mi := &file_numen_v1_identity_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2084,7 +2165,7 @@ func (x *ListDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDevicesResponse.ProtoReflect.Descriptor instead.
 func (*ListDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{31}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListDevicesResponse) GetDevices() []*DeviceInfo {
@@ -2118,7 +2199,7 @@ type RevokeDeviceRequest struct {
 
 func (x *RevokeDeviceRequest) Reset() {
 	*x = RevokeDeviceRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[32]
+	mi := &file_numen_v1_identity_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2130,7 +2211,7 @@ func (x *RevokeDeviceRequest) String() string {
 func (*RevokeDeviceRequest) ProtoMessage() {}
 
 func (x *RevokeDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[32]
+	mi := &file_numen_v1_identity_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2143,7 +2224,7 @@ func (x *RevokeDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeDeviceRequest.ProtoReflect.Descriptor instead.
 func (*RevokeDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{32}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RevokeDeviceRequest) GetFingerprint() string {
@@ -2163,7 +2244,7 @@ type RevokeDeviceResponse struct {
 
 func (x *RevokeDeviceResponse) Reset() {
 	*x = RevokeDeviceResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[33]
+	mi := &file_numen_v1_identity_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2175,7 +2256,7 @@ func (x *RevokeDeviceResponse) String() string {
 func (*RevokeDeviceResponse) ProtoMessage() {}
 
 func (x *RevokeDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[33]
+	mi := &file_numen_v1_identity_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2188,7 +2269,7 @@ func (x *RevokeDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeDeviceResponse.ProtoReflect.Descriptor instead.
 func (*RevokeDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{33}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RevokeDeviceResponse) GetError() ErrorCode {
@@ -2213,7 +2294,7 @@ type GetRecoveryWordsRequest struct {
 
 func (x *GetRecoveryWordsRequest) Reset() {
 	*x = GetRecoveryWordsRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[34]
+	mi := &file_numen_v1_identity_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2225,7 +2306,7 @@ func (x *GetRecoveryWordsRequest) String() string {
 func (*GetRecoveryWordsRequest) ProtoMessage() {}
 
 func (x *GetRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[34]
+	mi := &file_numen_v1_identity_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2238,7 +2319,7 @@ func (x *GetRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecoveryWordsRequest.ProtoReflect.Descriptor instead.
 func (*GetRecoveryWordsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{34}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{36}
 }
 
 type GetRecoveryWordsResponse struct {
@@ -2252,7 +2333,7 @@ type GetRecoveryWordsResponse struct {
 
 func (x *GetRecoveryWordsResponse) Reset() {
 	*x = GetRecoveryWordsResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[35]
+	mi := &file_numen_v1_identity_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2264,7 +2345,7 @@ func (x *GetRecoveryWordsResponse) String() string {
 func (*GetRecoveryWordsResponse) ProtoMessage() {}
 
 func (x *GetRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[35]
+	mi := &file_numen_v1_identity_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2277,7 +2358,7 @@ func (x *GetRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecoveryWordsResponse.ProtoReflect.Descriptor instead.
 func (*GetRecoveryWordsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{35}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetRecoveryWordsResponse) GetWords() []string {
@@ -2313,7 +2394,7 @@ type RecoveryWordAnswer struct {
 
 func (x *RecoveryWordAnswer) Reset() {
 	*x = RecoveryWordAnswer{}
-	mi := &file_numen_v1_identity_proto_msgTypes[36]
+	mi := &file_numen_v1_identity_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2325,7 +2406,7 @@ func (x *RecoveryWordAnswer) String() string {
 func (*RecoveryWordAnswer) ProtoMessage() {}
 
 func (x *RecoveryWordAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[36]
+	mi := &file_numen_v1_identity_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2338,7 +2419,7 @@ func (x *RecoveryWordAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryWordAnswer.ProtoReflect.Descriptor instead.
 func (*RecoveryWordAnswer) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{36}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RecoveryWordAnswer) GetPosition() uint32 {
@@ -2365,7 +2446,7 @@ type ConfirmRecoveryWordsRequest struct {
 
 func (x *ConfirmRecoveryWordsRequest) Reset() {
 	*x = ConfirmRecoveryWordsRequest{}
-	mi := &file_numen_v1_identity_proto_msgTypes[37]
+	mi := &file_numen_v1_identity_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2377,7 +2458,7 @@ func (x *ConfirmRecoveryWordsRequest) String() string {
 func (*ConfirmRecoveryWordsRequest) ProtoMessage() {}
 
 func (x *ConfirmRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[37]
+	mi := &file_numen_v1_identity_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2390,7 +2471,7 @@ func (x *ConfirmRecoveryWordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRecoveryWordsRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmRecoveryWordsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{37}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ConfirmRecoveryWordsRequest) GetAnswers() []*RecoveryWordAnswer {
@@ -2411,7 +2492,7 @@ type ConfirmRecoveryWordsResponse struct {
 
 func (x *ConfirmRecoveryWordsResponse) Reset() {
 	*x = ConfirmRecoveryWordsResponse{}
-	mi := &file_numen_v1_identity_proto_msgTypes[38]
+	mi := &file_numen_v1_identity_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2504,7 @@ func (x *ConfirmRecoveryWordsResponse) String() string {
 func (*ConfirmRecoveryWordsResponse) ProtoMessage() {}
 
 func (x *ConfirmRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_identity_proto_msgTypes[38]
+	mi := &file_numen_v1_identity_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2517,7 @@ func (x *ConfirmRecoveryWordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRecoveryWordsResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmRecoveryWordsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_identity_proto_rawDescGZIP(), []int{38}
+	return file_numen_v1_identity_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ConfirmRecoveryWordsResponse) GetError() ErrorCode {
@@ -2473,7 +2554,11 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x13GetIdentityResponse\x122\n" +
 	"\bidentity\x18\x01 \x01(\v2\x16.numen.v1.IdentityInfoR\bidentity\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x1e\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x16\n" +
+	"\x14WatchIdentityRequest\"6\n" +
+	"\x15WatchIdentityResponse\x12\x1d\n" +
+	"\n" +
+	"is_changed\x18\x01 \x01(\bR\tisChanged\"\x1e\n" +
 	"\x1cGenerateRecoveryWordsRequest\":\n" +
 	"\x1dGenerateRecoveryWordsResponse\x12\x19\n" +
 	"\x05words\x18\x01 \x03(\tB\x03\x80\x01\x01R\x05words\"2\n" +
@@ -2622,10 +2707,10 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x16DEVICE_REMOVAL_PENDING\x10\x01\x12\x1d\n" +
 	"\x19DEVICE_REMOVAL_SIGNED_OUT\x10\x02\x12\x17\n" +
 	"\x13DEVICE_REMOVAL_HELD\x10\x03\x12\x19\n" +
-	"\x15DEVICE_REMOVAL_FAILED\x10\x042\xbd\n" +
-	"\n" +
+	"\x15DEVICE_REMOVAL_FAILED\x10\x042\x91\v\n" +
 	"\x0fIdentityService\x12J\n" +
-	"\vGetIdentity\x12\x1c.numen.v1.GetIdentityRequest\x1a\x1d.numen.v1.GetIdentityResponse\x12h\n" +
+	"\vGetIdentity\x12\x1c.numen.v1.GetIdentityRequest\x1a\x1d.numen.v1.GetIdentityResponse\x12R\n" +
+	"\rWatchIdentity\x12\x1e.numen.v1.WatchIdentityRequest\x1a\x1f.numen.v1.WatchIdentityResponse0\x01\x12h\n" +
 	"\x15GenerateRecoveryWords\x12&.numen.v1.GenerateRecoveryWordsRequest\x1a'.numen.v1.GenerateRecoveryWordsResponse\x12S\n" +
 	"\x0eCreateIdentity\x12\x1f.numen.v1.CreateIdentityRequest\x1a .numen.v1.CreateIdentityResponse\x12M\n" +
 	"\fStartRestore\x12\x1d.numen.v1.StartRestoreRequest\x1a\x1e.numen.v1.StartRestoreResponse\x12S\n" +
@@ -2657,7 +2742,7 @@ func file_numen_v1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_numen_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_numen_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_numen_v1_identity_proto_goTypes = []any{
 	(LinkRole)(0),                         // 0: numen.v1.LinkRole
 	(LinkMode)(0),                         // 1: numen.v1.LinkMode
@@ -2667,110 +2752,114 @@ var file_numen_v1_identity_proto_goTypes = []any{
 	(*IdentityInfo)(nil),                  // 5: numen.v1.IdentityInfo
 	(*GetIdentityRequest)(nil),            // 6: numen.v1.GetIdentityRequest
 	(*GetIdentityResponse)(nil),           // 7: numen.v1.GetIdentityResponse
-	(*GenerateRecoveryWordsRequest)(nil),  // 8: numen.v1.GenerateRecoveryWordsRequest
-	(*GenerateRecoveryWordsResponse)(nil), // 9: numen.v1.GenerateRecoveryWordsResponse
-	(*CreateIdentityRequest)(nil),         // 10: numen.v1.CreateIdentityRequest
-	(*CreateIdentityResponse)(nil),        // 11: numen.v1.CreateIdentityResponse
-	(*StartRestoreRequest)(nil),           // 12: numen.v1.StartRestoreRequest
-	(*StartRestoreResponse)(nil),          // 13: numen.v1.StartRestoreResponse
-	(*DeleteIdentityRequest)(nil),         // 14: numen.v1.DeleteIdentityRequest
-	(*DeleteIdentityResponse)(nil),        // 15: numen.v1.DeleteIdentityResponse
-	(*RecoverySheet)(nil),                 // 16: numen.v1.RecoverySheet
-	(*RecoveryWordsProof)(nil),            // 17: numen.v1.RecoveryWordsProof
-	(*RecoverySheetsProof)(nil),           // 18: numen.v1.RecoverySheetsProof
-	(*SaveRecoveryKitRequest)(nil),        // 19: numen.v1.SaveRecoveryKitRequest
-	(*SaveRecoveryKitResponse)(nil),       // 20: numen.v1.SaveRecoveryKitResponse
-	(*StartRestoreFromKitRequest)(nil),    // 21: numen.v1.StartRestoreFromKitRequest
-	(*StartRestoreFromKitResponse)(nil),   // 22: numen.v1.StartRestoreFromKitResponse
-	(*LinkInfo)(nil),                      // 23: numen.v1.LinkInfo
-	(*StartLinkRequest)(nil),              // 24: numen.v1.StartLinkRequest
-	(*StartLinkResponse)(nil),             // 25: numen.v1.StartLinkResponse
-	(*GetLinkRequest)(nil),                // 26: numen.v1.GetLinkRequest
-	(*GetLinkResponse)(nil),               // 27: numen.v1.GetLinkResponse
-	(*DecideLinkRequest)(nil),             // 28: numen.v1.DecideLinkRequest
-	(*DecideLinkResponse)(nil),            // 29: numen.v1.DecideLinkResponse
-	(*ConfirmJoinRequest)(nil),            // 30: numen.v1.ConfirmJoinRequest
-	(*ConfirmJoinResponse)(nil),           // 31: numen.v1.ConfirmJoinResponse
-	(*CancelLinkRequest)(nil),             // 32: numen.v1.CancelLinkRequest
-	(*CancelLinkResponse)(nil),            // 33: numen.v1.CancelLinkResponse
-	(*DeviceInfo)(nil),                    // 34: numen.v1.DeviceInfo
-	(*ListDevicesRequest)(nil),            // 35: numen.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),           // 36: numen.v1.ListDevicesResponse
-	(*RevokeDeviceRequest)(nil),           // 37: numen.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),          // 38: numen.v1.RevokeDeviceResponse
-	(*GetRecoveryWordsRequest)(nil),       // 39: numen.v1.GetRecoveryWordsRequest
-	(*GetRecoveryWordsResponse)(nil),      // 40: numen.v1.GetRecoveryWordsResponse
-	(*RecoveryWordAnswer)(nil),            // 41: numen.v1.RecoveryWordAnswer
-	(*ConfirmRecoveryWordsRequest)(nil),   // 42: numen.v1.ConfirmRecoveryWordsRequest
-	(*ConfirmRecoveryWordsResponse)(nil),  // 43: numen.v1.ConfirmRecoveryWordsResponse
-	(ErrorCode)(0),                        // 44: numen.v1.ErrorCode
+	(*WatchIdentityRequest)(nil),          // 8: numen.v1.WatchIdentityRequest
+	(*WatchIdentityResponse)(nil),         // 9: numen.v1.WatchIdentityResponse
+	(*GenerateRecoveryWordsRequest)(nil),  // 10: numen.v1.GenerateRecoveryWordsRequest
+	(*GenerateRecoveryWordsResponse)(nil), // 11: numen.v1.GenerateRecoveryWordsResponse
+	(*CreateIdentityRequest)(nil),         // 12: numen.v1.CreateIdentityRequest
+	(*CreateIdentityResponse)(nil),        // 13: numen.v1.CreateIdentityResponse
+	(*StartRestoreRequest)(nil),           // 14: numen.v1.StartRestoreRequest
+	(*StartRestoreResponse)(nil),          // 15: numen.v1.StartRestoreResponse
+	(*DeleteIdentityRequest)(nil),         // 16: numen.v1.DeleteIdentityRequest
+	(*DeleteIdentityResponse)(nil),        // 17: numen.v1.DeleteIdentityResponse
+	(*RecoverySheet)(nil),                 // 18: numen.v1.RecoverySheet
+	(*RecoveryWordsProof)(nil),            // 19: numen.v1.RecoveryWordsProof
+	(*RecoverySheetsProof)(nil),           // 20: numen.v1.RecoverySheetsProof
+	(*SaveRecoveryKitRequest)(nil),        // 21: numen.v1.SaveRecoveryKitRequest
+	(*SaveRecoveryKitResponse)(nil),       // 22: numen.v1.SaveRecoveryKitResponse
+	(*StartRestoreFromKitRequest)(nil),    // 23: numen.v1.StartRestoreFromKitRequest
+	(*StartRestoreFromKitResponse)(nil),   // 24: numen.v1.StartRestoreFromKitResponse
+	(*LinkInfo)(nil),                      // 25: numen.v1.LinkInfo
+	(*StartLinkRequest)(nil),              // 26: numen.v1.StartLinkRequest
+	(*StartLinkResponse)(nil),             // 27: numen.v1.StartLinkResponse
+	(*GetLinkRequest)(nil),                // 28: numen.v1.GetLinkRequest
+	(*GetLinkResponse)(nil),               // 29: numen.v1.GetLinkResponse
+	(*DecideLinkRequest)(nil),             // 30: numen.v1.DecideLinkRequest
+	(*DecideLinkResponse)(nil),            // 31: numen.v1.DecideLinkResponse
+	(*ConfirmJoinRequest)(nil),            // 32: numen.v1.ConfirmJoinRequest
+	(*ConfirmJoinResponse)(nil),           // 33: numen.v1.ConfirmJoinResponse
+	(*CancelLinkRequest)(nil),             // 34: numen.v1.CancelLinkRequest
+	(*CancelLinkResponse)(nil),            // 35: numen.v1.CancelLinkResponse
+	(*DeviceInfo)(nil),                    // 36: numen.v1.DeviceInfo
+	(*ListDevicesRequest)(nil),            // 37: numen.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),           // 38: numen.v1.ListDevicesResponse
+	(*RevokeDeviceRequest)(nil),           // 39: numen.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),          // 40: numen.v1.RevokeDeviceResponse
+	(*GetRecoveryWordsRequest)(nil),       // 41: numen.v1.GetRecoveryWordsRequest
+	(*GetRecoveryWordsResponse)(nil),      // 42: numen.v1.GetRecoveryWordsResponse
+	(*RecoveryWordAnswer)(nil),            // 43: numen.v1.RecoveryWordAnswer
+	(*ConfirmRecoveryWordsRequest)(nil),   // 44: numen.v1.ConfirmRecoveryWordsRequest
+	(*ConfirmRecoveryWordsResponse)(nil),  // 45: numen.v1.ConfirmRecoveryWordsResponse
+	(ErrorCode)(0),                        // 46: numen.v1.ErrorCode
 }
 var file_numen_v1_identity_proto_depIdxs = []int32{
 	5,  // 0: numen.v1.GetIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
-	44, // 1: numen.v1.GetIdentityResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 1: numen.v1.GetIdentityResponse.error:type_name -> numen.v1.ErrorCode
 	5,  // 2: numen.v1.CreateIdentityResponse.identity:type_name -> numen.v1.IdentityInfo
-	44, // 3: numen.v1.CreateIdentityResponse.error:type_name -> numen.v1.ErrorCode
-	44, // 4: numen.v1.StartRestoreResponse.error:type_name -> numen.v1.ErrorCode
-	16, // 5: numen.v1.RecoverySheetsProof.sheets:type_name -> numen.v1.RecoverySheet
-	17, // 6: numen.v1.SaveRecoveryKitRequest.words:type_name -> numen.v1.RecoveryWordsProof
-	18, // 7: numen.v1.SaveRecoveryKitRequest.sheets:type_name -> numen.v1.RecoverySheetsProof
-	44, // 8: numen.v1.SaveRecoveryKitResponse.error:type_name -> numen.v1.ErrorCode
-	16, // 9: numen.v1.StartRestoreFromKitRequest.sheets:type_name -> numen.v1.RecoverySheet
-	44, // 10: numen.v1.StartRestoreFromKitResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 3: numen.v1.CreateIdentityResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 4: numen.v1.StartRestoreResponse.error:type_name -> numen.v1.ErrorCode
+	18, // 5: numen.v1.RecoverySheetsProof.sheets:type_name -> numen.v1.RecoverySheet
+	19, // 6: numen.v1.SaveRecoveryKitRequest.words:type_name -> numen.v1.RecoveryWordsProof
+	20, // 7: numen.v1.SaveRecoveryKitRequest.sheets:type_name -> numen.v1.RecoverySheetsProof
+	46, // 8: numen.v1.SaveRecoveryKitResponse.error:type_name -> numen.v1.ErrorCode
+	18, // 9: numen.v1.StartRestoreFromKitRequest.sheets:type_name -> numen.v1.RecoverySheet
+	46, // 10: numen.v1.StartRestoreFromKitResponse.error:type_name -> numen.v1.ErrorCode
 	2,  // 11: numen.v1.LinkInfo.phase:type_name -> numen.v1.LinkPhase
 	1,  // 12: numen.v1.LinkInfo.mode:type_name -> numen.v1.LinkMode
 	0,  // 13: numen.v1.LinkInfo.role:type_name -> numen.v1.LinkRole
 	3,  // 14: numen.v1.LinkInfo.reason:type_name -> numen.v1.LinkReason
 	0,  // 15: numen.v1.StartLinkRequest.role:type_name -> numen.v1.LinkRole
 	1,  // 16: numen.v1.StartLinkRequest.mode:type_name -> numen.v1.LinkMode
-	23, // 17: numen.v1.StartLinkResponse.link:type_name -> numen.v1.LinkInfo
-	44, // 18: numen.v1.StartLinkResponse.error:type_name -> numen.v1.ErrorCode
-	23, // 19: numen.v1.GetLinkResponse.link:type_name -> numen.v1.LinkInfo
-	44, // 20: numen.v1.GetLinkResponse.error:type_name -> numen.v1.ErrorCode
-	44, // 21: numen.v1.DecideLinkResponse.error:type_name -> numen.v1.ErrorCode
-	44, // 22: numen.v1.ConfirmJoinResponse.error:type_name -> numen.v1.ErrorCode
-	44, // 23: numen.v1.CancelLinkResponse.error:type_name -> numen.v1.ErrorCode
+	25, // 17: numen.v1.StartLinkResponse.link:type_name -> numen.v1.LinkInfo
+	46, // 18: numen.v1.StartLinkResponse.error:type_name -> numen.v1.ErrorCode
+	25, // 19: numen.v1.GetLinkResponse.link:type_name -> numen.v1.LinkInfo
+	46, // 20: numen.v1.GetLinkResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 21: numen.v1.DecideLinkResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 22: numen.v1.ConfirmJoinResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 23: numen.v1.CancelLinkResponse.error:type_name -> numen.v1.ErrorCode
 	4,  // 24: numen.v1.DeviceInfo.removal:type_name -> numen.v1.DeviceRemoval
-	34, // 25: numen.v1.ListDevicesResponse.devices:type_name -> numen.v1.DeviceInfo
-	44, // 26: numen.v1.ListDevicesResponse.error:type_name -> numen.v1.ErrorCode
-	44, // 27: numen.v1.RevokeDeviceResponse.error:type_name -> numen.v1.ErrorCode
-	44, // 28: numen.v1.GetRecoveryWordsResponse.error:type_name -> numen.v1.ErrorCode
-	41, // 29: numen.v1.ConfirmRecoveryWordsRequest.answers:type_name -> numen.v1.RecoveryWordAnswer
-	44, // 30: numen.v1.ConfirmRecoveryWordsResponse.error:type_name -> numen.v1.ErrorCode
+	36, // 25: numen.v1.ListDevicesResponse.devices:type_name -> numen.v1.DeviceInfo
+	46, // 26: numen.v1.ListDevicesResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 27: numen.v1.RevokeDeviceResponse.error:type_name -> numen.v1.ErrorCode
+	46, // 28: numen.v1.GetRecoveryWordsResponse.error:type_name -> numen.v1.ErrorCode
+	43, // 29: numen.v1.ConfirmRecoveryWordsRequest.answers:type_name -> numen.v1.RecoveryWordAnswer
+	46, // 30: numen.v1.ConfirmRecoveryWordsResponse.error:type_name -> numen.v1.ErrorCode
 	6,  // 31: numen.v1.IdentityService.GetIdentity:input_type -> numen.v1.GetIdentityRequest
-	8,  // 32: numen.v1.IdentityService.GenerateRecoveryWords:input_type -> numen.v1.GenerateRecoveryWordsRequest
-	10, // 33: numen.v1.IdentityService.CreateIdentity:input_type -> numen.v1.CreateIdentityRequest
-	12, // 34: numen.v1.IdentityService.StartRestore:input_type -> numen.v1.StartRestoreRequest
-	14, // 35: numen.v1.IdentityService.DeleteIdentity:input_type -> numen.v1.DeleteIdentityRequest
-	19, // 36: numen.v1.IdentityService.SaveRecoveryKit:input_type -> numen.v1.SaveRecoveryKitRequest
-	21, // 37: numen.v1.IdentityService.StartRestoreFromKit:input_type -> numen.v1.StartRestoreFromKitRequest
-	24, // 38: numen.v1.IdentityService.StartLink:input_type -> numen.v1.StartLinkRequest
-	26, // 39: numen.v1.IdentityService.GetLink:input_type -> numen.v1.GetLinkRequest
-	28, // 40: numen.v1.IdentityService.DecideLink:input_type -> numen.v1.DecideLinkRequest
-	30, // 41: numen.v1.IdentityService.ConfirmJoin:input_type -> numen.v1.ConfirmJoinRequest
-	32, // 42: numen.v1.IdentityService.CancelLink:input_type -> numen.v1.CancelLinkRequest
-	35, // 43: numen.v1.IdentityService.ListDevices:input_type -> numen.v1.ListDevicesRequest
-	37, // 44: numen.v1.IdentityService.RevokeDevice:input_type -> numen.v1.RevokeDeviceRequest
-	39, // 45: numen.v1.IdentityService.GetRecoveryWords:input_type -> numen.v1.GetRecoveryWordsRequest
-	42, // 46: numen.v1.IdentityService.ConfirmRecoveryWords:input_type -> numen.v1.ConfirmRecoveryWordsRequest
-	7,  // 47: numen.v1.IdentityService.GetIdentity:output_type -> numen.v1.GetIdentityResponse
-	9,  // 48: numen.v1.IdentityService.GenerateRecoveryWords:output_type -> numen.v1.GenerateRecoveryWordsResponse
-	11, // 49: numen.v1.IdentityService.CreateIdentity:output_type -> numen.v1.CreateIdentityResponse
-	13, // 50: numen.v1.IdentityService.StartRestore:output_type -> numen.v1.StartRestoreResponse
-	15, // 51: numen.v1.IdentityService.DeleteIdentity:output_type -> numen.v1.DeleteIdentityResponse
-	20, // 52: numen.v1.IdentityService.SaveRecoveryKit:output_type -> numen.v1.SaveRecoveryKitResponse
-	22, // 53: numen.v1.IdentityService.StartRestoreFromKit:output_type -> numen.v1.StartRestoreFromKitResponse
-	25, // 54: numen.v1.IdentityService.StartLink:output_type -> numen.v1.StartLinkResponse
-	27, // 55: numen.v1.IdentityService.GetLink:output_type -> numen.v1.GetLinkResponse
-	29, // 56: numen.v1.IdentityService.DecideLink:output_type -> numen.v1.DecideLinkResponse
-	31, // 57: numen.v1.IdentityService.ConfirmJoin:output_type -> numen.v1.ConfirmJoinResponse
-	33, // 58: numen.v1.IdentityService.CancelLink:output_type -> numen.v1.CancelLinkResponse
-	36, // 59: numen.v1.IdentityService.ListDevices:output_type -> numen.v1.ListDevicesResponse
-	38, // 60: numen.v1.IdentityService.RevokeDevice:output_type -> numen.v1.RevokeDeviceResponse
-	40, // 61: numen.v1.IdentityService.GetRecoveryWords:output_type -> numen.v1.GetRecoveryWordsResponse
-	43, // 62: numen.v1.IdentityService.ConfirmRecoveryWords:output_type -> numen.v1.ConfirmRecoveryWordsResponse
-	47, // [47:63] is the sub-list for method output_type
-	31, // [31:47] is the sub-list for method input_type
+	8,  // 32: numen.v1.IdentityService.WatchIdentity:input_type -> numen.v1.WatchIdentityRequest
+	10, // 33: numen.v1.IdentityService.GenerateRecoveryWords:input_type -> numen.v1.GenerateRecoveryWordsRequest
+	12, // 34: numen.v1.IdentityService.CreateIdentity:input_type -> numen.v1.CreateIdentityRequest
+	14, // 35: numen.v1.IdentityService.StartRestore:input_type -> numen.v1.StartRestoreRequest
+	16, // 36: numen.v1.IdentityService.DeleteIdentity:input_type -> numen.v1.DeleteIdentityRequest
+	21, // 37: numen.v1.IdentityService.SaveRecoveryKit:input_type -> numen.v1.SaveRecoveryKitRequest
+	23, // 38: numen.v1.IdentityService.StartRestoreFromKit:input_type -> numen.v1.StartRestoreFromKitRequest
+	26, // 39: numen.v1.IdentityService.StartLink:input_type -> numen.v1.StartLinkRequest
+	28, // 40: numen.v1.IdentityService.GetLink:input_type -> numen.v1.GetLinkRequest
+	30, // 41: numen.v1.IdentityService.DecideLink:input_type -> numen.v1.DecideLinkRequest
+	32, // 42: numen.v1.IdentityService.ConfirmJoin:input_type -> numen.v1.ConfirmJoinRequest
+	34, // 43: numen.v1.IdentityService.CancelLink:input_type -> numen.v1.CancelLinkRequest
+	37, // 44: numen.v1.IdentityService.ListDevices:input_type -> numen.v1.ListDevicesRequest
+	39, // 45: numen.v1.IdentityService.RevokeDevice:input_type -> numen.v1.RevokeDeviceRequest
+	41, // 46: numen.v1.IdentityService.GetRecoveryWords:input_type -> numen.v1.GetRecoveryWordsRequest
+	44, // 47: numen.v1.IdentityService.ConfirmRecoveryWords:input_type -> numen.v1.ConfirmRecoveryWordsRequest
+	7,  // 48: numen.v1.IdentityService.GetIdentity:output_type -> numen.v1.GetIdentityResponse
+	9,  // 49: numen.v1.IdentityService.WatchIdentity:output_type -> numen.v1.WatchIdentityResponse
+	11, // 50: numen.v1.IdentityService.GenerateRecoveryWords:output_type -> numen.v1.GenerateRecoveryWordsResponse
+	13, // 51: numen.v1.IdentityService.CreateIdentity:output_type -> numen.v1.CreateIdentityResponse
+	15, // 52: numen.v1.IdentityService.StartRestore:output_type -> numen.v1.StartRestoreResponse
+	17, // 53: numen.v1.IdentityService.DeleteIdentity:output_type -> numen.v1.DeleteIdentityResponse
+	22, // 54: numen.v1.IdentityService.SaveRecoveryKit:output_type -> numen.v1.SaveRecoveryKitResponse
+	24, // 55: numen.v1.IdentityService.StartRestoreFromKit:output_type -> numen.v1.StartRestoreFromKitResponse
+	27, // 56: numen.v1.IdentityService.StartLink:output_type -> numen.v1.StartLinkResponse
+	29, // 57: numen.v1.IdentityService.GetLink:output_type -> numen.v1.GetLinkResponse
+	31, // 58: numen.v1.IdentityService.DecideLink:output_type -> numen.v1.DecideLinkResponse
+	33, // 59: numen.v1.IdentityService.ConfirmJoin:output_type -> numen.v1.ConfirmJoinResponse
+	35, // 60: numen.v1.IdentityService.CancelLink:output_type -> numen.v1.CancelLinkResponse
+	38, // 61: numen.v1.IdentityService.ListDevices:output_type -> numen.v1.ListDevicesResponse
+	40, // 62: numen.v1.IdentityService.RevokeDevice:output_type -> numen.v1.RevokeDeviceResponse
+	42, // 63: numen.v1.IdentityService.GetRecoveryWords:output_type -> numen.v1.GetRecoveryWordsResponse
+	45, // 64: numen.v1.IdentityService.ConfirmRecoveryWords:output_type -> numen.v1.ConfirmRecoveryWordsResponse
+	48, // [48:65] is the sub-list for method output_type
+	31, // [31:48] is the sub-list for method input_type
 	31, // [31:31] is the sub-list for extension type_name
 	31, // [31:31] is the sub-list for extension extendee
 	0,  // [0:31] is the sub-list for field type_name
@@ -2782,7 +2871,7 @@ func file_numen_v1_identity_proto_init() {
 		return
 	}
 	file_numen_v1_shared_proto_init()
-	file_numen_v1_identity_proto_msgTypes[14].OneofWrappers = []any{
+	file_numen_v1_identity_proto_msgTypes[16].OneofWrappers = []any{
 		(*SaveRecoveryKitRequest_Words)(nil),
 		(*SaveRecoveryKitRequest_Sheets)(nil),
 	}
@@ -2792,7 +2881,7 @@ func file_numen_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_identity_proto_rawDesc), len(file_numen_v1_identity_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   39,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -190,3 +190,34 @@ func TestGetOrCreateIdentity_CreatesNothingForARequestThatIsReadOnly(t *testing.
 		t.Errorf("error = %v after %d creations, want one creation", err, creator.creations)
 	}
 }
+
+func TestGetOrCreateIdentity_FailsOnAWindowWithoutIdentitySetup(t *testing.T) {
+	if _, err := accountwire.New(nil).GetOrCreateIdentity(t.Context(), api.GetOrCreateIdentityRequest{}); err == nil {
+		t.Error("GetOrCreateIdentity without identity setup: expected error, got nil")
+	}
+}
+
+// backedUpCreator is the host of a device whose identity is backed up, or whose key store rejects.
+type backedUpCreator struct{ err error }
+
+func (c backedUpCreator) GetPublicIdentity(context.Context) (session.Identity, error) {
+	return session.Identity{AccountFingerprint: "acct", IsBackedUp: true}, c.err
+}
+
+func (c backedUpCreator) GetOrCreateIdentity(context.Context) (session.Identity, error) {
+	return session.Identity{AccountFingerprint: "acct", IsBackedUp: true}, c.err
+}
+
+func TestGetOrCreateIdentity_ReportsTheBackupAndTheKeyStoreError(t *testing.T) {
+	for _, isReadOnly := range []bool{false, true} {
+		request := api.GetOrCreateIdentityRequest{IsReadOnly: isReadOnly}
+		read, err := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{})).GetOrCreateIdentity(t.Context(), request)
+		if err != nil || !read.IsBackedUp {
+			t.Errorf("read only %v: %+v, %v; want the backup made", isReadOnly, read, err)
+		}
+		rejecting := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{err: session.ErrKeyStore}))
+		if _, err := rejecting.GetOrCreateIdentity(t.Context(), request); !errors.Is(err, session.ErrKeyStore) {
+			t.Errorf("read only %v: error = %v, want ErrKeyStore", isReadOnly, err)
+		}
+	}
+}

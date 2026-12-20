@@ -1,13 +1,13 @@
 import { computed } from 'vue'
 import type { SubscriptionAction } from '../api/subscription'
 import { getPlanOffer, getSavingText, type PlanOffer } from '../lib/subscriptionView'
-import type { SubscriptionAccount } from './subscriptionAccount'
+import { isChosen, type SubscriptionAccount } from './subscriptionAccount'
 
 /**
  * The plans the person can choose and the actions the account allows: to buy a plan, to change it, to manage it.
  * An active subscription offers every plan to change to, of both periods, its own plan among them as the current
- * one. The saving says how much less a year costs paid at once. Before the person chose Numen Sync the plans are not
- * known yet, and choosing a plan is offered to ask for them.
+ * one. The saving says how much less a year costs paid at once. Before the person chose to use the account server the
+ * plans are not known yet, and choosing a plan is offered to ask for them.
  */
 export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBlocked = false) {
   const canBuy = computed(
@@ -29,7 +29,9 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
   )
   const saving = computed(() => getSavingText(account.plans.value))
   const canLinkKey = computed(() => canBuy.value && !isPurchaseBlocked)
-  const canChoosePlan = computed(() => buyOffers.value.length > 0)
+  const canChoosePlan = computed(
+    () => buyOffers.value.length > 0 || (canLinkKey.value && !isChosen(account)),
+  )
   const canManage = computed(() => hasAction('openBillingPortal'))
 
   return {

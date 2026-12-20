@@ -330,7 +330,7 @@ export class SyncDriver {
     await expect.poll(() => stand.readExpiredPaidSubscription(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toBe(subscription)
 
     const since = new Date()
-    await stand.restartServer()
+    await stand.restartAccountServer()
     try {
       await expect.poll(() => stand.readRetentionState(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toEqual({ hasErasure: true, vaultCount: 0 })
     } catch (failure) {
@@ -368,6 +368,10 @@ export class SyncDriver {
 
   async pause(): Promise<void> {
     await this.controlStand('stop the server').stopServer()
+  }
+
+  async pauseAccount(): Promise<void> {
+    await this.controlStand('stop the account server').stopAccountServer()
   }
 
   async resume(): Promise<void> {

@@ -1,7 +1,7 @@
 /**
  * What the commands over the vaults say: the text of their rows, and the answers they report.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { VAULT_ERRORS } from '@/entities/vault'
 import { WORDS } from '@/shared/ui/words'
 

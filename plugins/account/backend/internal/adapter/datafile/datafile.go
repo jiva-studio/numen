@@ -1,5 +1,6 @@
 // Package datafile keeps, in the data folder the host grants the plugin, when this device first saw each device entry of
-// the chain of the account, and the deletions of an account that were sent and not answered yet at each server address.
+// the chain of the account, the accounts whose person chose to use each server address, and the deletions of an account
+// that were sent and not answered yet at each server address.
 // Where the host grants no folder, they last as long as the plugin runs.
 package datafile
 
@@ -27,6 +28,7 @@ const (
 
 type document struct {
 	Seen      map[string]int64    `json:"seen,omitempty"`
+	Chosen    map[string][]string `json:"chosen,omitempty"`
 	Deletions map[string][]string `json:"deletions,omitempty"`
 }
 
@@ -39,7 +41,7 @@ type File struct {
 
 // New returns the data file.
 func New() *File {
-	return &File{mu: sync.Mutex{}, memory: document{Seen: nil, Deletions: map[string][]string{}}}
+	return &File{mu: sync.Mutex{}, memory: newDocument()}
 }
 
 // ReadEntrySightings returns when this device first saw each entry of the chain, nil when nothing was written yet.
@@ -58,13 +60,41 @@ func (f *File) WriteEntrySightings(_ context.Context, seen map[string]int64) err
 	})
 }
 
-// GetDeletions returns the deletions of the account server at the address.
-func (f *File) GetDeletions(address string) *Deletions {
+func normalize(address string) string {
 	normalized, err := accountprotocol.NormalizeAddress(address)
 	if err != nil {
-		normalized = address
+		return address
 	}
-	return &Deletions{file: f, server: normalized}
+	return normalized
+}
+
+// GetChoices returns the choices made at the account server at the address.
+func (f *File) GetChoices(address string) *Choices {
+	return &Choices{file: f, server: normalize(address)}
+}
+
+// Choices are the accounts whose person chose on this device to use one account server.
+type Choices struct {
+	file   *File
+	server string
+}
+
+// IsChosen reports whether the person chose to use the server for the account.
+func (c *Choices) IsChosen(_ context.Context, account string) (bool, error) {
+	c.file.mu.Lock()
+	defer c.file.mu.Unlock()
+	stored, err := c.file.read()
+	return slices.Contains(stored.Chosen[c.server], account), err
+}
+
+// Choose records that the person chose to use the server for the account.
+func (c *Choices) Choose(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool { return addAccount(stored.Chosen, c.server, account) })
+}
+
+// GetDeletions returns the deletions of the account server at the address.
+func (f *File) GetDeletions(address string) *Deletions {
+	return &Deletions{file: f, server: normalize(address)}
 }
 
 // Deletions are the deletions of accounts sent to one server and not answered yet.
@@ -75,13 +105,15 @@ type Deletions struct {
 
 // MarkDeletion records that the device sent the deletion of the account.
 func (d *Deletions) MarkDeletion(_ context.Context, account string) error {
-	return d.file.change(func(stored *document) bool {
-		if slices.Contains(stored.Deletions[d.server], account) {
-			return false
-		}
-		stored.Deletions[d.server] = append(stored.Deletions[d.server], account)
-		return true
-	})
+	return d.file.change(func(stored *document) bool { return addAccount(stored.Deletions, d.server, account) })
+}
+
+func addAccount(servers map[string][]string, server, account string) bool {
+	if slices.Contains(servers[server], account) {
+		return false
+	}
+	servers[server] = append(servers[server], account)
+	return true
 }
 
 // IsDeletionPending reports whether a deletion of the account waits to be finished.
@@ -126,7 +158,7 @@ func (f *File) read() (document, error) {
 	if !isGranted {
 		return cloneDocument(f.memory), nil
 	}
-	stored := document{Seen: nil, Deletions: map[string][]string{}}
+	stored := newDocument()
 	content, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return stored, nil
@@ -135,7 +167,10 @@ func (f *File) read() (document, error) {
 		return stored, fmt.Errorf("read the data of Numen Account: %w", err)
 	}
 	if err := json.Unmarshal(content, &stored); err != nil {
-		return document{Seen: nil, Deletions: map[string][]string{}}, fmt.Errorf("read the data of Numen Account: %w", err)
+		return newDocument(), fmt.Errorf("read the data of Numen Account: %w", err)
+	}
+	if stored.Chosen == nil {
+		stored.Chosen = map[string][]string{}
 	}
 	if stored.Deletions == nil {
 		stored.Deletions = map[string][]string{}
@@ -174,10 +209,18 @@ func getPath() (string, bool) {
 	return filepath.Join(dir, fileName), true
 }
 
+func newDocument() document {
+	return document{Seen: nil, Chosen: map[string][]string{}, Deletions: map[string][]string{}}
+}
+
 func cloneDocument(stored document) document {
-	deletions := make(map[string][]string, len(stored.Deletions))
-	for server, accounts := range stored.Deletions {
-		deletions[server] = slices.Clone(accounts)
+	return document{Seen: maps.Clone(stored.Seen), Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions)}
+}
+
+func cloneServers(servers map[string][]string) map[string][]string {
+	cloned := make(map[string][]string, len(servers))
+	for server, accounts := range servers {
+		cloned[server] = slices.Clone(accounts)
 	}
-	return document{Seen: maps.Clone(stored.Seen), Deletions: deletions}
+	return cloned
 }

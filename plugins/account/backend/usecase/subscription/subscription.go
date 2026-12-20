@@ -9,9 +9,23 @@ import (
 	"github.com/jiva-studio/numen/plugins/account/backend/ports"
 )
 
-// Deps are what the use cases of the subscription need.
+// Chooser records that the person chose on this device to use the account server.
+type Chooser interface {
+	Execute(ctx context.Context) error
+}
+
+// Deps are what the use cases of the subscription need. Choose is optional: ListPlans and LinkSubscription run it before
+// they ask the server.
 type Deps struct {
 	Subscriptions ports.Subscriptions
+	Choose        Chooser
+}
+
+func choose(ctx context.Context, chooser Chooser) error {
+	if chooser == nil {
+		return nil
+	}
+	return chooser.Execute(ctx)
 }
 
 // ReadSubscription reads the subscription of the account from the server.
@@ -25,19 +39,27 @@ func (u *ReadSubscription) Execute(ctx context.Context) (domain.State, error) {
 	return u.deps.Subscriptions.GetSubscription(ctx)
 }
 
-// CreateCheckout asks the server for a payment page.
-type CreateCheckout struct{ shop ports.Shop }
+// CreateCheckout asks the server for a payment page. Buying a plan chooses the account server on this device.
+type CreateCheckout struct {
+	shop   ports.Shop
+	choose Chooser
+}
 
-// NewCreateCheckout returns the use case over the shop of the server.
-func NewCreateCheckout(shop ports.Shop) *CreateCheckout { return &CreateCheckout{shop: shop} }
+// NewCreateCheckout returns the use case over the shop of the server and the choice, which is optional.
+func NewCreateCheckout(shop ports.Shop, choose Chooser) *CreateCheckout {
+	return &CreateCheckout{shop: shop, choose: choose}
+}
 
 // Execute returns the address of the payment page for the plan. An account with an active subscription gets
 // domain.ErrAlreadySubscribed.
 func (u *CreateCheckout) Execute(ctx context.Context, plan, requestID string) (string, error) {
+	if err := choose(ctx, u.choose); err != nil {
+		return "", err
+	}
 	return u.shop.CreateCheckout(ctx, plan, requestID)
 }
 
-// ListPlans asks the server for the plans it sells.
+// ListPlans asks the server for the plans it sells. Opening the plans chooses the account server on this device.
 type ListPlans struct{ deps Deps }
 
 // NewListPlans returns the use case over the dependencies.
@@ -45,6 +67,9 @@ func NewListPlans(deps Deps) *ListPlans { return &ListPlans{deps: deps} }
 
 // Execute returns the plans in the order of the server, ascending by quota.
 func (u *ListPlans) Execute(ctx context.Context) ([]domain.Plan, error) {
+	if err := choose(ctx, u.deps.Choose); err != nil {
+		return nil, err
+	}
 	return u.deps.Subscriptions.ListPlans(ctx)
 }
 
@@ -73,7 +98,8 @@ func (u *CreatePortalSession) Execute(ctx context.Context) (string, error) {
 	return u.shop.CreatePortalSession(ctx)
 }
 
-// LinkSubscription gives the subscription of a license key to the account.
+// LinkSubscription gives the subscription of a license key to the account. Linking a key chooses the account server on
+// this device.
 type LinkSubscription struct{ deps Deps }
 
 // NewLinkSubscription returns the use case over the dependencies.
@@ -83,6 +109,9 @@ func NewLinkSubscription(deps Deps) *LinkSubscription { return &LinkSubscription
 // them: domain.ErrNoSuchKey, ErrKeyUsed, ErrAlreadySubscribed, ErrPaymentReversed, KeyRateLimitedError and
 // ErrBillingUnavailable.
 func (u *LinkSubscription) Execute(ctx context.Context, licenseKey string) (domain.State, error) {
+	if err := choose(ctx, u.deps.Choose); err != nil {
+		return domain.State{}, err
+	}
 	return u.deps.Subscriptions.LinkSubscription(ctx, licenseKey)
 }
 

@@ -45,12 +45,15 @@ export function useDictationPreview(
     }
     const start = getChangedWordStart(previous, draft, recognition.start)
     const parts = draft.slice(start).match(/\s+|\S+/gu) ?? []
+    // Stryker disable next-line ArithmeticOperator: an index past the end reads nothing, which the loop below skips as a blank
     let lastWord = parts.length - 1
+    // Stryker disable next-line OptionalChaining: lastWord stays inside parts while it is 0 or more, so the read never meets nothing
     while (lastWord >= 0 && !parts[lastWord]?.trim()) lastWord--
     if (lastWord < 0) {
       clear()
       return
     }
+    // Stryker disable next-line UpdateOperator: the id only has to differ from the one before, so counting down works as counting up
     preview.value = { id: ++id, before: draft.slice(0, start), parts, lastWord }
   })
   watch(preview, onScroll, { flush: 'post' })

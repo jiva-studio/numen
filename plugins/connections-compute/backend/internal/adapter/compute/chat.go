@@ -100,6 +100,7 @@ func (s *Server) openStream(
 	ctx, requestCtx context.Context, cancel context.CancelFunc, destination, token string, body []byte,
 ) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, destination, bytes.NewReader(body))
+	// gomutants:disable-next-line BRANCH_IF reason="the destination was parsed by getEndpointAt, the method is a constant and the context comes from context.WithCancel, so the request is always made"
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +112,7 @@ func (s *Server) openStream(
 	stopCanceling := context.AfterFunc(opening, cancel)
 	response, err := s.http.Do(request)
 	if err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="after a failed request the cancel it holds back only ends the request that already failed"
 		stopCanceling()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
