@@ -138,7 +138,7 @@ func TestWaitMessagesReturnsTheMessagesAndWhetherTheChannelEnded(t *testing.T) {
 	}
 }
 
-func TestTheRelayReadsAGoneChannelAndABusyWait(t *testing.T) {
+func TestLinkClient_ReadsAClosedChannelAndABusyWait(t *testing.T) {
 	t.Parallel()
 	for name, one := range map[string]struct {
 		code connect.Code

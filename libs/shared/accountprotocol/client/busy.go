@@ -22,7 +22,6 @@ func (t BusyTransport) RoundTrip(request *http.Request) (*http.Response, error) 
 	}
 	response, err := next.RoundTrip(request)
 	if err != nil {
-		// gomutants:disable-next-line RETURN_ZERO reason="http.Client drops the response of a round trip that failed"
 		return response, err
 	}
 	limited, isBusy := accountprotocol.ReadBusyAnswer(response.StatusCode, response.Header)

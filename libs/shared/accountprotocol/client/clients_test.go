@@ -529,7 +529,8 @@ func TestGetAccountChainByRootFindsNoAccountWhenTheCallFails(t *testing.T) {
 	stub.chain = []byte("chain-of-the-account")
 	stub.fail = connect.NewError(connect.CodeUnauthenticated, errors.New("the signature does not verify"))
 
-	_, found, err := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "" }).GetAccountChainByRoot(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64))
+	account := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "" })
+	_, found, err := account.GetAccountChainByRoot(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64))
 
 	if err == nil || found {
 		t.Errorf("GetAccountChainByRoot = found %v, %v, want an error and no account", found, err)
@@ -574,7 +575,9 @@ type closeFailingBody struct {
 }
 
 func (b closeFailingBody) Close() error {
-	_ = b.ReadCloser.Close()
+	if err := b.ReadCloser.Close(); err != nil {
+		return err
+	}
 	return b.err
 }
 

@@ -18,7 +18,6 @@ func CheckServerAddress(address string) error {
 		return err
 	}
 	parsed, err := url.Parse(normal)
-	// gomutants:disable-next-line BRANCH_IF reason="NormalizeAddress returns an address url.Parse reads, so the branch never runs"
 	if err != nil {
 		return err
 	}

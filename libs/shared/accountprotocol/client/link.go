@@ -77,7 +77,6 @@ func (c *LinkClient) SendMessage(ctx context.Context, channelID []byte, to LinkS
 // A second wait on the same side is ErrLinkBusy.
 func (c *LinkClient) WaitMessages(ctx context.Context, channelID []byte, reader LinkSide, afterSeq uint32, wait time.Duration) (LinkMessages, error) {
 	response, err := c.rpc.WaitMessages(ctx, connect.NewRequest(&accountv1.WaitMessagesRequest{
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="a wait under a second is cut to 0 seconds, so a floor of -1ns, 0 or 1ns sends the same seconds"
 		ChannelId: channelID, Reader: writeLinkSide(reader), AfterSeq: afterSeq, WaitSeconds: checkedint.ClampUint32(int(max(wait, 0) / time.Second)),
 	}))
 	if err != nil {
@@ -105,13 +104,11 @@ func writeLinkSide(side LinkSide) accountv1.LinkSide {
 	if side == LinkSideScanner {
 		return accountv1.LinkSide_LINK_SIDE_SCANNER
 	}
-	// gomutants:disable-next-line RETURN_ZERO reason="LINK_SIDE_UNSPECIFIED is the zero value of LinkSide"
 	return accountv1.LinkSide_LINK_SIDE_UNSPECIFIED
 }
 
 func readLinkError(err error) error {
 	failure, ok := errors.AsType[*connect.Error](err)
-	// gomutants:disable-next-line BRANCH_IF reason="the Connect client returns every failure of a call as *connect.Error, so the branch never runs"
 	if !ok {
 		return accountprotocol.ReadError(err)
 	}

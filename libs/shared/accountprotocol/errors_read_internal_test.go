@@ -196,13 +196,13 @@ func TestEveryReaderReturnsAFailureThatDidNotComeFromTheServerUnchanged(t *testi
 		"ReadResumeError":            ReadResumeError,
 		"ReadLinkError":              ReadLinkError,
 	} {
-		if err := read(failure); err != failure {
+		if err := read(failure); !errors.Is(err, failure) {
 			t.Errorf("%s = %v, want the failure unchanged", name, err)
 		}
 	}
 }
 
-func TestTheReadersOfAServiceKeepAGeneralRefusalWhateverItsCode(t *testing.T) {
+func TestServiceReaders_ReturnAGeneralErrorUnderAnyCode(t *testing.T) {
 	for name, refusal := range map[string]error{
 		"a limit of the server": RateLimitedError{RetryAfter: 5 * time.Second},
 		"another version":       ErrUpdateRequired,
@@ -223,7 +223,7 @@ func TestTheReadersOfAServiceKeepAGeneralRefusalWhateverItsCode(t *testing.T) {
 			if errors.Is(err, call.wrong) {
 				t.Errorf("%s of %s = %v, want no %v", reader, name, err, call.wrong)
 			}
-			if _, isLimited := refusal.(RateLimitedError); isLimited {
+			if _, isLimited := errors.AsType[RateLimitedError](refusal); isLimited {
 				if _, keeps := errors.AsType[RateLimitedError](err); !keeps {
 					t.Errorf("%s of %s = %v, want the RateLimitedError kept", reader, name, err)
 				}
@@ -234,7 +234,7 @@ func TestTheReadersOfAServiceKeepAGeneralRefusalWhateverItsCode(t *testing.T) {
 	}
 }
 
-func TestReadErrorOfAServerOfAnotherVersionSaysToUpdate(t *testing.T) {
+func TestReadError_AsksToUpdateForAServerOfAnotherVersion(t *testing.T) {
 	if err := ReadError(newUpdateRequiredFailure(t)); err.Error() != ErrUpdateRequired.Error() {
 		t.Errorf("ReadError = %q, want %q", err, ErrUpdateRequired)
 	}
@@ -275,12 +275,12 @@ func TestReadBusyAnswerReadsTheWaitOfA429OrA503Only(t *testing.T) {
 	}
 }
 
-func TestReadBusyAnswerTakesAWaitOf32BitsOfSeconds(t *testing.T) {
+func TestReadBusyAnswer_ReadsAWaitOf32BitsOfSeconds(t *testing.T) {
 	if limited, ok := ReadBusyAnswer(http.StatusTooManyRequests, http.Header{HeaderRetryAfter: {"4294967295"}}); !ok || limited.RetryAfter != 4294967295*time.Second {
 		t.Errorf("ReadBusyAnswer of the longest wait = %v, %v, want a wait of 4294967295s", limited, ok)
 	}
-	if _, ok := ReadBusyAnswer(http.StatusTooManyRequests, http.Header{HeaderRetryAfter: {"4294967296"}}); ok {
-		t.Error("ReadBusyAnswer of a wait past 32 bits is busy, want no named wait")
+	if past, ok := ReadBusyAnswer(http.StatusTooManyRequests, http.Header{HeaderRetryAfter: {"4294967296"}}); ok {
+		t.Errorf("ReadBusyAnswer of a wait past 32 bits = %v, want no named wait", past)
 	}
 }
 
@@ -326,7 +326,7 @@ func TestARateLimitedErrorNamesTheWait(t *testing.T) {
 	}
 }
 
-func TestReadLinkErrorKeepsARefusalItDoesNotKnow(t *testing.T) {
+func TestReadLinkError_ReturnsAnUnknownErrorUnchanged(t *testing.T) {
 	for name, failure := range map[string]*connect.Error{
 		"a precondition without a reason": connect.NewError(connect.CodeFailedPrecondition, errors.New("not linkable")),
 		"a failure of the server":         connect.NewError(connect.CodeInternal, errors.New("the database is down")),
