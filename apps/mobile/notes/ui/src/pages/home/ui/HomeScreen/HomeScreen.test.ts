@@ -13,6 +13,7 @@ import { createFileTextApi } from '@/features/file-text'
 import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { createVaultStream } from '@/shared/testing/vaultStream'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { CHATS, COMPUTE_LIMIT, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
@@ -256,6 +257,36 @@ describe('the home screen', () => {
     expect(listPaths('[data-testid="note-list"] [data-testid="file-row"]')).toStrictEqual([
       'Beds/Tomatoes.md',
     ])
+  })
+
+  it('searches the open query again when sync changes the vault, listing what now matches', async () => {
+    const phone = createStoryPhone()
+    const stream = createVaultStream()
+    const home = await mountHome({ watchVault: stream.watch }, phone, AT_ONCE)
+    const listPaths = () =>
+      home
+        .findAll('[data-testid="note-list"] [data-testid="file-row"]')
+        .map((row) => row.attributes('data-path'))
+    await tap(home, 'button[aria-label="Notes"]')
+    await search(home, 'bins')
+    expect(listPaths()).toStrictEqual(['Beds/Compost.md'])
+
+    await phone.clients.notes.createNote({ title: 'Rain barrel' })
+    await phone.clients.notes.writeNote({
+      path: 'Rain barrel.md',
+      body: '# Rain barrel\nTwo bins catch the water of the shed roof.',
+    })
+    await phone.clients.notes.writeNote({
+      path: 'Beds/Compost.md',
+      body: '# Compost\nOne heap behind the shed.',
+    })
+    stream.send({ paths: ['Rain barrel.md', 'Beds/Compost.md'] })
+    await flushPromises()
+
+    expect(listPaths()).toStrictEqual(['Rain barrel.md'])
+    expect(home.get('[data-testid="file-row"][data-path="Rain barrel.md"]').text()).toContain(
+      'catch the water of the shed roof',
+    )
   })
 
   it('makes a note from a search on the plex as the child of the note the plex shows, in two steps', async () => {
@@ -548,13 +579,19 @@ describe('the home screen', () => {
 })
 
 describe('the reminder to back up the identity', () => {
-  const NOT_BACKED_UP = { accountFingerprint: 'account', deviceFingerprint: 'phone', isBackedUp: false }
+  const NOT_BACKED_UP = {
+    accountFingerprint: 'account',
+    deviceFingerprint: 'phone',
+    isBackedUp: false,
+  }
   const REMINDER = 'section[aria-label="Back up your identity"]'
 
   async function mountWithoutBackup() {
     const phone = createStoryPhone()
     return mountHome(
-      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) } },
+      {
+        identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) },
+      },
       phone,
     )
   }
@@ -576,7 +613,10 @@ describe('the reminder to back up the identity', () => {
   it('opens Numen Sync, where the backup is made, from the reminder', async () => {
     const home = await mountWithoutBackup()
 
-    const backUp = home.get(REMINDER).findAll('button').find((one) => one.text() === 'Back up')
+    const backUp = home
+      .get(REMINDER)
+      .findAll('button')
+      .find((one) => one.text() === 'Back up')
     await backUp?.trigger('click')
     await flushPromises()
 
@@ -625,7 +665,9 @@ describe('the reminder to back up the identity', () => {
     await tap(home, `${REMINDER} button[aria-label="Close"]`)
 
     expect(home.find(REMINDER).exists()).toBe(false)
-    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({ count: 1 })
+    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({
+      count: 1,
+    })
   })
 })
 
