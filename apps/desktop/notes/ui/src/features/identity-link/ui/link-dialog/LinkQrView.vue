@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The QR code of this device. Its box keeps its size from the first frame and holds a spinner until the text arrives. */
+/** The QR code of this device. Its box keeps its size from the first frame and holds a spinner in a dashed frame until the text arrives. */
 import { QrCode, Spinner } from '@numen/ui'
 import { WORDS as words } from '../../words'
 
@@ -8,7 +8,7 @@ defineProps<{ qrText: string }>()
 </script>
 
 <template>
-  <div class="link-qr">
+  <div class="link-qr" :class="{ 'link-qr--empty': qrText === '' }">
     <QrCode v-if="qrText !== ''" class="link-qr__code" :text="qrText" :label="words.linkQr" />
     <Spinner v-else />
   </div>
@@ -25,6 +25,10 @@ defineProps<{ qrText: string }>()
   margin-inline: auto;
   border-radius: var(--numen-radius);
   background: var(--numen-field-bg);
+}
+
+.link-qr--empty {
+  border: var(--numen-stroke) dashed var(--numen-field-border);
 }
 
 .link-qr__code {

@@ -60,7 +60,6 @@ function onClose(): void {
     <LinkDialog
       v-if="host"
       :state="host.state.value"
-      v-bind="account === undefined ? {} : { account }"
       @extra="host.copy"
       @submit="host.submit"
       @decline="host.decline"

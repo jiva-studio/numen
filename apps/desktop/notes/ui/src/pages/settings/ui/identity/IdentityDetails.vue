@@ -43,6 +43,8 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const isLinking = ref(false)
+/* Linking runs through the account server, so it waits until Numen Account is on. */
+const canLink = computed(() => props.account?.isEnabled.value !== false)
 const replacing = ref('')
 const accountActions = computed<readonly CardActionItem[]>(() => [
   ...(props.info.isBackedUp || props.info.isRevoked ? [] : getRestoreActions(props.isBusy)),
@@ -104,9 +106,13 @@ function onConfirmReplace(): void {
 
   <IslandCard class="identity-details__devices" :title="words.identityDevices">
     <template #aside>
+      <span v-if="!info.isRevoked && !canLink" class="settings-badge">
+        {{ words.identityLinkNeedsAccount }}
+      </span>
       <CardAction
         v-if="!info.isRevoked"
         is-primary
+        :is-disabled="!canLink"
         :label="words.identityLinkDevice"
         @click="isLinking = true"
       >

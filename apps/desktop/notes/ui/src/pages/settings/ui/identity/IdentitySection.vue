@@ -216,7 +216,6 @@ function onLoadLinkedIdentity(): void {
   <JoinDialog
     v-if="join"
     :state="join.state.value"
-    :account="identity.account"
     @change="join.setText"
     @scanned="join.scan"
     @extra="join.pressExtra"

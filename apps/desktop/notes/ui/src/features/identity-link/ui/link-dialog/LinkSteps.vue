@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The three steps of linking a device, in one fixed list through every phase: done ones checked, the awaited one active. */
+/** The two steps of linking a device, in one fixed list through every phase: done ones checked, the awaited one active. */
 import { computed } from 'vue'
 import { StageList, type Stage } from '@numen/ui'
 import type { LinkView } from '../../lib/phases'
@@ -9,7 +9,7 @@ import { WORDS as words } from '../../words'
 const props = defineProps<{ view: LinkView }>()
 
 /* --------------------------------- State ---------------------------------- */
-const ACTIVE_STEP: Partial<Record<LinkView, number>> = { qr: 1, peer: 2, linking: 2 }
+const ACTIVE_STEP: Partial<Record<LinkView, number>> = { qr: 0, peer: 1, linking: 1 }
 
 const stages = computed<Stage[]>(() => {
   const active = ACTIVE_STEP[props.view] ?? (props.view === 'linked' ? words.linkHostSteps.length : -1)

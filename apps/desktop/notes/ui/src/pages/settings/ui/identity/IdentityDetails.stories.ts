@@ -12,6 +12,7 @@ import IdentityDetails from './IdentityDetails.vue'
 interface Knobs {
   devices: readonly DeviceInfo[]
   isAskingDelete: boolean
+  isAccountOn: boolean
 }
 
 const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value })
@@ -79,10 +80,16 @@ const meta: Meta<Knobs> = {
   title: 'Window/Identity/Devices',
   component: IdentityDetails,
   parameters: { layout: 'fullscreen' },
-  args: { devices: [THIS_DEVICE, PHONE], isAskingDelete: false },
+  args: { devices: [THIS_DEVICE, PHONE], isAskingDelete: false, isAccountOn: true },
   render: (args) => ({
     components: { IdentityDetails },
-    setup: () => ({ args, info: INFO, calls: createCalls(args.devices), onDelete }),
+    setup: () => ({
+      args,
+      info: INFO,
+      calls: createCalls(args.devices),
+      account: { isEnabled: ref(args.isAccountOn), enable: fn(() => Promise.resolve()) },
+      onDelete,
+    }),
     template: `
       <div
         class="numen"
@@ -91,6 +98,7 @@ const meta: Meta<Knobs> = {
         <IdentityDetails
           :info="info"
           :devices="calls"
+          :account="account"
           problem=""
           :is-busy="false"
           :is-asking-delete="args.isAskingDelete"
@@ -111,6 +119,16 @@ export const Loaded: Story = {
     const canvas = within(canvasElement.ownerDocument.body)
     await expect(canvas.getByRole('button', { name: 'Link a new device' })).toBeVisible()
     await expect(canvas.getByText('Phone')).toBeVisible()
+  },
+}
+
+/** Numen Account is off: Link a new device stays off and a badge beside it says why. */
+export const AccountOff: Story = {
+  args: { isAccountOn: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await expect(canvas.getByRole('button', { name: 'Link a new device' })).toBeDisabled()
+    await expect(canvas.getByText('Needs Numen Account')).toBeVisible()
   },
 }
 

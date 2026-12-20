@@ -339,6 +339,19 @@ describe('the page "Identity and licenses"', () => {
     expect(findButton(tab, 'Create identity')).toBeUndefined()
   })
 
+  it('keeps Link a new device off and says it needs Numen Account while the plugin is off', async () => {
+    const account = { isEnabled: ref(false), enable: vi.fn(() => Promise.resolve()) }
+    const { tab } = await createPage(IDENTITY, undefined, {}, account)
+    expect(findButton(tab, 'Link a new device')?.attributes('disabled')).toBeDefined()
+    expect(tab.text()).toContain('Needs Numen Account')
+    account.isEnabled.value = true
+    await flushPromises()
+    expect(findButton(tab, 'Link a new device')?.attributes('disabled')).toBeUndefined()
+    expect(tab.text()).not.toContain('Needs Numen Account')
+    await press(tab, 'Link a new device')
+    expect(getDialog(tab).text()).toContain('Link a device')
+  })
+
   it('shows the twelve numbered recovery words alone in the first step', async () => {
     const { tab, generateWords } = await createPage()
     await press(tab, 'Create identity')

@@ -34,7 +34,6 @@ export const WORDS = {
   linkJoinHint: 'Scan the code shown on your other device.',
   linkJoinPasteHint: 'Paste the link shown on your other device.',
   linkHostSteps: [
-    'On this device, choose Link a device.',
     'On the other device, choose Use existing and scan this code.',
     'Approve the other device here.',
   ],
@@ -42,8 +41,6 @@ export const WORDS = {
   linkPreparingTitle: 'Preparing the link',
   linkPreparingDetail: 'Waiting for the account server. This takes a few seconds.',
   linkStalledTitle: 'The link did not start',
-  linkViaAccount: 'Connect via Numen Account',
-  linkViaAccountNote: 'Devices exchange encrypted messages through the Numen Account server. It cannot read them.',
   linkStalled: 'Numen Account server is unavailable. Try again later.',
   linkRefusedTitle: 'The link did not start',
   linkWaitingTitle: 'Waiting for the other device',

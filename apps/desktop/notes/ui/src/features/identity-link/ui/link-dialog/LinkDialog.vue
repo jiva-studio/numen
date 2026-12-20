@@ -1,19 +1,18 @@
 <script setup lang="ts">
 /**
- * The dialog of a device that has the account: it shows its QR code at once for the new device to scan, with three
+ * The dialog of a device that has the account: it shows its QR code at once for the new device to scan, with two
  * steps and a button that copies the link for a device without a camera. The new device then asks to join, and this
  * dialog shows its name and fingerprint to approve. Escape closes it. It draws the state it is given and says what
  * the person did.
  */
 import { Dialog } from '@numen/ui'
-import type { AccountPlugin } from '@/entities/identity'
 import type { HostState } from '../../model/types'
 import { WORDS as words } from '../../words'
 import LinkActions from './LinkActions.vue'
 import LinkProgress from './LinkProgress.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-defineProps<{ state: HostState; account?: AccountPlugin }>()
+defineProps<{ state: HostState }>()
 
 const emit = defineEmits<{
   (e: 'extra'): void
@@ -33,8 +32,7 @@ const emit = defineEmits<{
     @submit="emit('submit')"
     @cancel="emit('close')"
   >
-    <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem"
-      v-bind="account === undefined ? {} : { account }" @retry="emit('submit')" />
+    <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem" />
     <template #actions>
       <LinkActions
         :view="state.view"
