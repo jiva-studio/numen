@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/restoretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
@@ -139,21 +141,46 @@ func TestSuspend_SendsTheNoteCreatedOnThePhoneBeforeItStops(t *testing.T) {
 	}
 }
 
+// newDiskPhone returns a computer of the account of a new world and a phone whose vault is a folder on the disk,
+// connected to the synced vault of the computer. The files of the disk carry the time of the machine, so a note written
+// on the phone settles only ten seconds after the phone first sees it, as on a real phone.
+func newDiskPhone(t *testing.T) (*synctest.Clock, *synctest.Computer, *synctest.Computer) {
+	t.Helper()
+	clock := synctest.NewClock(synctest.GetStart())
+	server := synctest.NewServer(t, clock)
+	words := synctest.NewWords(t)
+	computer := synctest.NewFirstComputer(t, server, clock, synctest.ComputerVault, words)
+	computer.Connect(t, synctest.ComputerVault)
+	phone := synctest.NewComputer(t, server, clock, hosttest.CreateOnDisk(t, synctest.PhoneVault, nil))
+	phone.Fake.StartRestore(words)
+	if _, err := restoretest.Complete(t.Context(), phone.Client, phone.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
+		t.Fatal(err)
+	}
+	if err := phone.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	phone.LazyHeavy = true
+	phone.ConnectExisting(t, synctest.PhoneVault, computer.Link(t, synctest.ComputerVault).RemoteVaultID)
+	return clock, computer, phone
+}
+
 func TestSuspend_SendsTheNoteWrittenOnThePhoneJustBeforeItLeaves(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	life := newLifecycle(w, &synctest.Stream{})
+	clock, computer, phone := newDiskPhone(t)
+	life := lifecycle.NewLifecycle(phone.GetLifecycleDeps(interval, hintLoop{stream: &synctest.Stream{}, pass: phone.NewSyncVault()}, phone.NewWakes()))
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	w.Phone.WriteNote(synctest.PhoneVault, "Shopping list.md", "bread")
-	w.Clock.Advance(time.Second)
+	phone.WriteNote(synctest.PhoneVault, "Shopping list.md", "bread")
+	clock.Advance(time.Second)
 
 	if err := life.Suspend(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	w.SyncComputer(t)
-	if text, ok := w.Computer.ReadNote(synctest.ComputerVault, "Shopping list.md"); !ok || text != "bread" {
+	if err := computer.Sync(t.Context(), synctest.ComputerVault); err != nil {
+		t.Fatal(err)
+	}
+	if text, ok := computer.ReadNote(synctest.ComputerVault, "Shopping list.md"); !ok || text != "bread" {
 		t.Errorf("note on the computer = %q (there: %v), want bread", text, ok)
 	}
 }
