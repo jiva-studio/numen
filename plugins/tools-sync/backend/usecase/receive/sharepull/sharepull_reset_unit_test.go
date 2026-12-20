@@ -160,7 +160,7 @@ func TestPullShare_ResetKeepsAFileTheOwnerRecreatedAtTheSamePath(t *testing.T) {
 	}
 }
 
-func TestPullShare_ResetKeepsAFileAtAPathTheListingNamesUnderAConflict(t *testing.T) {
+func TestPullShare_ResetKeepsAConflictedFileAtAListedPath(t *testing.T) {
 	t.Parallel()
 	h := newPullHarness(t)
 	vault := newResetVault(h)
