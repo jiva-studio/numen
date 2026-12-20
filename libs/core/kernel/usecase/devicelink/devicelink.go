@@ -26,6 +26,8 @@ type IdentityRecord interface {
 	// WriteJoined keeps the record and the chain of this device once it joined an account (identity.ErrChainOutdated
 	// for a chain shorter than one of the account this device has held).
 	WriteJoined(ctx context.Context, record identitylib.Record, chain identitylib.Chain) error
+	// HasPendingRestore reports whether the identity was restored from its words and waits to be joined to a chain of its root.
+	HasPendingRestore(ctx context.Context) (bool, error)
 }
 
 // DeviceName gives the name a device is listed under in the device chain.

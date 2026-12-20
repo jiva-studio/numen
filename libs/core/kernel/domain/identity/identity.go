@@ -19,7 +19,7 @@ var (
 	ErrKeyStore = errors.New("the key store failed")
 	// ErrCannotOpen means sealed data does not open for this plugin, context and account.
 	ErrCannotOpen = errors.New("the sealed data cannot be opened")
-	// ErrNoPendingRestore means no restore waits for a plugin.
+	// ErrNoPendingRestore means no restored identity waits to be joined to a chain of its root.
 	ErrNoPendingRestore = errors.New("no restore is pending")
 	// ErrInvalidChain means a chain does not verify or does not belong to the recovery words.
 	ErrInvalidChain = errors.New("the device chain is not valid for these recovery words")
@@ -32,14 +32,14 @@ var (
 	// ErrInvalidChainMark means the chain mark of a recovery kit is not a number, a dash and 32 hex digits.
 	ErrInvalidChainMark = errors.New("the chain mark of the recovery kit is not valid")
 	// ErrChainOutdated means the chain the server holds is older than the chain mark of the recovery kit, or is another history, or the
-	// server holds none: the restore was refused and keeps nothing.
+	// server holds none: the join of the restored identity was refused, and the identity and its pending join stay as they were.
 	ErrChainOutdated = errors.New("the server holds an older chain than the recovery kit names")
 	// ErrNoKeptWords means this device keeps no recovery words: the backup of the identity is made, or the device
 	// joined the identity by a restore or a link.
 	ErrNoKeptWords = errors.New("this device keeps no recovery words")
 	// ErrWrongWord means a word of the check of the recovery words is not the word at its position.
 	ErrWrongWord = errors.New("a word of the check is not the word at its position")
-	// ErrRestorePending means a restore waits for the server, so no identity is created.
+	// ErrRestorePending means the join of a restored identity is pending, so the identity signs and seals nothing for a plugin.
 	ErrRestorePending = errors.New("a restore of the identity is in progress")
 	// ErrUserCheckFailed means the person did not pass the check of the system (the password, Touch ID or Windows
 	// Hello) or closed it.
@@ -80,7 +80,7 @@ type Public struct {
 	IsBackedUp         bool
 }
 
-// PendingRestore is what a restore that waits for the account chain shows to a plugin: public keys only.
+// PendingRestore is what the pending join of a restored identity shows to a plugin: public keys only.
 type PendingRestore struct {
 	IsPending     bool
 	RootSignKey   []byte

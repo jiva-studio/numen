@@ -13,13 +13,10 @@ export function createIdentityRestore(
   readProof: () => KitProof | undefined,
 ) {
   /** Whether the identity was restored; nothing is asked of the core until the input is a whole proof. */
-  const restore = async (
-    proof: KitProof | undefined = readProof(),
-    signal?: AbortSignal,
-  ): Promise<boolean> => {
+  const restore = async (proof: KitProof | undefined = readProof()): Promise<boolean> => {
     const given = proof
     if (given === undefined) return false
-    const answer = await run(() => getIdentity().recovery.restore(given, signal))
+    const answer = await run(() => getIdentity().recovery.restore(given))
     return answer.ok
   }
 

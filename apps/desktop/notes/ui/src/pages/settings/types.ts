@@ -81,7 +81,6 @@ export interface InstallationIdentity extends IdentityCalls {
   readonly keyFile: KeyFileStore
   readonly devices: DeviceCalls
   readonly account: AccountPlugin
-  readonly isRestoreWaiting: Readonly<Ref<boolean>>
 }
 
 /** What the settings tab holds. */

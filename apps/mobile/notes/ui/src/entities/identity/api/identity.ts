@@ -20,8 +20,8 @@ export interface IdentityApi {
   generateWords(): Promise<Result<readonly string[], string>>
   createIdentity(words: readonly string[]): Promise<Result<PhoneIdentity, string>>
   /**
-   * Starts a restore from the words, in place of an identity of the phone without backup; the core completes it once
-   * the sync server answered.
+   * Restores the identity of the words, in place of an identity of the phone without backup; the core writes it at
+   * once.
    */
   startRestore(words: readonly string[]): Promise<Result<undefined, string>>
   /** The recovery words the core keeps until the backup of the identity is made. */
@@ -34,7 +34,6 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>>
   invalidWords: WORDS.invalidWords,
   identityExists: WORDS.identityExists,
   keyStoreFailed: WORDS.keyStoreFailed,
-  chainOutdated: WORDS.chainOutdated,
   noKeptWords: WORDS.noKeptWords,
   restorePending: WORDS.restorePending,
 }

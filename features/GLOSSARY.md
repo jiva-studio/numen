@@ -589,8 +589,8 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 ### Numen Account and account server
 
-- Is: Numen Account is the plugin that connects the identity with the account server: it completes a restore, links a device, publishes and adopts the device chain, sends the removal of a device, and sells and shows the subscription. The account server is the server it signs in to, set in its setting "Account server"; Numen Sync and Numen Compute sign in there for their own sessions.
-- States: on; off, where a restore, a link or a removal of a device that waits says "Restoring needs Numen Account", "Linking needs Numen Account" or "Removing a device needs Numen Account" with the button "Enable Numen Account", and the page "Identity and licenses" shows no card "Subscription".
+- Is: Numen Account is the plugin that connects the identity with the account server: it joins a restored identity to the other devices of the identity, links a device, publishes and adopts the device chain, sends the removal of a device, and sells and shows the subscription. The account server is the server it signs in to, set in its setting "Account server"; Numen Sync and Numen Compute sign in there for their own sessions.
+- States: on; off, where a link or a removal of a device that waits says "Linking needs Numen Account" or "Removing a device needs Numen Account" with the button "Enable Numen Account", and the page "Identity and licenses" shows no card "Subscription".
 - Not: not the identity, which stays on the devices, and not the sync server, which keeps the vaults.
 
 ### subscription

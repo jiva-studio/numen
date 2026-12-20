@@ -12,7 +12,6 @@ export const WORDS = {
   /** The identity section of the page of identity and licenses. */
   identitySection: 'Identity',
   identityNoneTitle: 'Your identity lives on this computer',
-  restoreNeedsAccount: 'Restoring needs Numen Account',
   identityNoneDetail:
     'No email and no password. Your devices recognize each other by it, and your subscription belongs to it. When you create it, write down the 12 recovery words.',
   identityCreate: 'Create identity',

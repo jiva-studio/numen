@@ -10,31 +10,31 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
+// pendingRestore is the join a restore from the recovery words leaves behind: the identity of the words is written, and the
+// recovery key waits to append this device to a chain an identity:link plugin may read for the same root.
 type pendingRestore struct {
 	recovery identitylib.RecoveryKey
 	device   identitylib.DeviceKey
 	mark     identitylib.Mark
-	refusal  error
 }
 
-// restoreHold changes the restore that waits for the account chain of an identity:link plugin: discard takes the lock of the
-// store itself, and hold waits for the lock and returns the store with the function that gives it back. A call that
-// holds the store as well as the creation gate takes the store first.
+// restoreHold changes the pending join of a restored identity: discard takes the lock of the store itself, and hold waits for the
+// lock and returns the store with the function that gives it back. A call that holds the store as well as the creation gate takes
+// the store first.
 type restoreHold interface {
 	discard(ctx context.Context) error
 	attach(keys pluginport.KeyStore)
 	hold(ctx context.Context) (*pendingStore, func())
 }
 
-// restoreReader reads the restore that waits for the account chain of an identity:link plugin; read and readRefusal take the lock of the
-// store themselves.
+// restoreReader reads the pending join of a restored identity; read takes the lock of the store itself.
 type restoreReader interface {
 	read(ctx context.Context) *pendingRestore
-	readRefusal(ctx context.Context) error
 }
 
-// pendingStore keeps the one restore that waits for the account chain of an identity:link plugin. The key store holds it too, so that a restart of
-// the app does not end it: the first read after the start of the app reads it back.
+// pendingStore keeps the one pending join of a restored identity. The key store holds it too, with the secret of the words, so that a
+// restart of the app does not end it: the first read after the start of the app reads it back. Only the join or the removal of the
+// identity ends it.
 type pendingStore struct {
 	mu      sync.Mutex
 	current *pendingRestore
@@ -108,7 +108,13 @@ func (s *pendingStore) forgetLocked(ctx context.Context) error {
 	return nil
 }
 
-func (s *pendingStore) clearLocked() { s.current = nil }
+func (s *pendingStore) clearLocked() {
+	if s.current == nil {
+		return
+	}
+	s.current = nil
+	s.signal.notify()
+}
 
 func (s *pendingStore) replaceLocked(next *pendingRestore) {
 	s.loaded = true
@@ -125,10 +131,7 @@ func (s *pendingStore) discard(ctx context.Context) error {
 func (s *pendingStore) discardLocked(ctx context.Context) error {
 	s.loaded = true
 	err := s.forgetLocked(ctx)
-	if s.current != nil {
-		s.clearLocked()
-		s.signal.notify()
-	}
+	s.clearLocked()
 	return err
 }
 
@@ -136,27 +139,7 @@ func (s *pendingStore) read(ctx context.Context) *pendingRestore {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadFromKeyStore(ctx)
-	if s.current == nil || s.current.refusal != nil {
-		return nil
-	}
 	return s.current
-}
-
-func (s *pendingStore) readRefusal(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.loadFromKeyStore(ctx)
-	if s.current == nil {
-		return nil
-	}
-	return s.current.refusal
-}
-
-func (s *pendingStore) refuseLocked(restore *pendingRestore, reason error) {
-	restore.recovery = identitylib.RecoveryKey{}
-	restore.device = identitylib.DeviceKey{}
-	restore.refusal = reason
-	s.signal.notify()
 }
 
 func encodePendingRestore(pending identitylib.PendingRestore) string {

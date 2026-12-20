@@ -1,4 +1,4 @@
-// Package hostidentity reads and signs with the identity of this device through the host, and completes the restore the
+// Package hostidentity reads and signs with the identity of this device through the host, and joins the restored identity the
 // host keeps.
 package hostidentity
 
@@ -45,7 +45,7 @@ func (a *Identity) SignAsDevice(ctx context.Context, message []byte) ([]byte, er
 	return signature, readError(err)
 }
 
-// GetPendingRestore returns the restore that waits for an account chain.
+// GetPendingRestore returns the restored identity that waits to be joined to a chain of its root.
 func (a *Identity) GetPendingRestore(ctx context.Context) (session.PendingRestore, error) {
 	pending, err := a.client.GetPendingRestore(ctx)
 	if err != nil {
@@ -54,13 +54,13 @@ func (a *Identity) GetPendingRestore(ctx context.Context) (session.PendingRestor
 	return session.PendingRestore{IsPending: pending.IsPending, RootSignKey: pending.RootSignKey, DeviceSignKey: pending.DeviceSignKey}, nil
 }
 
-// SignAsRecovery signs the message with the recovery key of the pending restore.
+// SignAsRecovery signs the message with the recovery key of the restored identity.
 func (a *Identity) SignAsRecovery(ctx context.Context, message []byte) ([]byte, error) {
 	signature, err := a.client.SignAsRecovery(ctx, message)
 	return signature, readError(err)
 }
 
-// CompleteRestore finishes the pending restore with the chain, or with none.
+// CompleteRestore joins the restored identity to the chain, or keeps it as it is with none.
 func (a *Identity) CompleteRestore(ctx context.Context, chain []byte) error {
 	return readError(a.client.CompleteRestore(ctx, chain))
 }
@@ -71,6 +71,8 @@ func readError(err error) error {
 		return errors.Join(session.ErrNoIdentity, err)
 	case errors.Is(err, sdk.ErrNoPendingRestore):
 		return errors.Join(session.ErrNoPendingRestore, err)
+	case errors.Is(err, sdk.ErrInvalidChain):
+		return errors.Join(session.ErrInvalidChain, err)
 	case errors.Is(err, sdk.ErrKeyStore):
 		return errors.Join(session.ErrKeyStore, err)
 	}

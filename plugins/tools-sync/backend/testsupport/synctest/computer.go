@@ -373,7 +373,7 @@ func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
 	return c.NewSyncVault().Execute(ctx, id)
 }
 
-// NewPendingComputer makes a computer whose host keeps a restore of the words, with no identity and not signed
+// NewPendingComputer makes a computer whose host restored the identity of the words and waits for its join, not signed
 // in, as a second computer is before the plugin joins the account.
 func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()

@@ -29,9 +29,10 @@ var (
 	ErrNoIdentity = errors.New("no identity on this device")
 	// ErrCannotOpen means sealed data does not open for this plugin, context and account.
 	ErrCannotOpen = errors.New("the sealed data cannot be opened")
-	// ErrNoPendingRestore means this device has no restore that waits for an account chain.
+	// ErrNoPendingRestore means no identity restored from its words waits on this device to be joined to a chain of its root.
 	ErrNoPendingRestore = errors.New("no restore is pending on this device")
-	// ErrInvalidChain means the chain does not verify or does not belong to the recovery words.
+	// ErrInvalidChain means the chain does not verify, does not belong to the recovery words or is older than the chain mark of the
+	// recovery kit.
 	ErrInvalidChain = errors.New("the account chain is not valid for the recovery words")
 	// ErrNoLink means no link is in progress on this device.
 	ErrNoLink = errors.New("no link is in progress on this device")
@@ -40,7 +41,8 @@ var (
 	// ErrKeyStore means the key store of the machine, the system keychain or the credentials file used without one,
 	// refused to read or keep the identity.
 	ErrKeyStore = errors.New("the key store failed")
-	// ErrRestorePending means a restore of the identity waits for the server, so no identity is created.
+	// ErrRestorePending means the identity was restored from its words and waits to be joined to a chain of its root, so it signs and
+	// seals nothing for a plugin yet.
 	ErrRestorePending = errors.New("a restore of the identity is in progress")
 
 	errMessageSize = errors.New("the message to sign has 1 to 4096 bytes")
@@ -85,7 +87,8 @@ func newClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *C
 }
 
 // SignAsDevice returns the signature of the key of this device over the message, 64 bytes, made under the
-// id of this plugin. The message has 1 to 4096 bytes. It returns ErrNoIdentity where the device holds none.
+// id of this plugin. The message has 1 to 4096 bytes. It returns ErrNoIdentity where the device holds none, and ErrRestorePending
+// while a restored identity waits to be joined to a chain of its root.
 func (c *Client) SignAsDevice(ctx context.Context, message []byte) ([]byte, error) {
 	if len(message) == 0 || len(message) > maxMessageSize {
 		return nil, errMessageSize
@@ -112,8 +115,7 @@ func (c *Client) GetPublicIdentity(ctx context.Context) (PublicIdentity, error) 
 
 // GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and makes the
 // host create the identity, without showing its words, where the device holds none. Call it before a request a person
-// made, never for a read. It returns ErrRestorePending while a restore waits for the server, and ErrKeyStore where
-// the key store refuses; no identity is created then.
+// made, never for a read. It returns ErrKeyStore where the key store refuses; no identity is created then.
 func (c *Client) GetOrCreateIdentity(ctx context.Context) (PublicIdentity, error) {
 	response, err := c.rpc.GetOrCreateIdentity(ctx, connect.NewRequest(&v1.HostAccountServiceGetOrCreateIdentityRequest{}))
 	if err != nil {
@@ -122,7 +124,7 @@ func (c *Client) GetOrCreateIdentity(ctx context.Context) (PublicIdentity, error
 	return readPublicIdentity(toPublicResponse(response.Msg))
 }
 
-// PendingRestore is a restore of recovery words that waits for the account chain of the server. It holds public
+// PendingRestore is an identity restored from its recovery words that waits to be joined to a chain of its root. It holds public
 // keys only.
 //
 //numen:api
@@ -137,7 +139,7 @@ type PendingRestore struct {
 
 // SealData encrypts plain with a key only this plugin can derive from the account keys of this device, bound to
 // context. Any device of the account opens it. Plain has at most 32 KiB. It returns ErrNoIdentity where the device
-// holds none.
+// holds none, and ErrRestorePending while a restored identity waits to be joined to a chain of its root.
 func (c *Client) SealData(ctx context.Context, dataContext, plain []byte) ([]byte, error) {
 	if len(plain) > maxSealedData {
 		return nil, errDataSize
@@ -153,7 +155,8 @@ func (c *Client) SealData(ctx context.Context, dataContext, plain []byte) ([]byt
 }
 
 // OpenData decrypts what SealData sealed for this plugin and the same context. It returns ErrCannotOpen for bytes
-// that do not open, and ErrNoIdentity where the device holds no identity.
+// that do not open, ErrNoIdentity where the device holds no identity, and ErrRestorePending while a restored identity waits to be
+// joined to a chain of its root.
 func (c *Client) OpenData(ctx context.Context, dataContext, sealed []byte) ([]byte, error) {
 	if len(sealed) > maxSealedData+maxSealedOverhead {
 		return nil, errDataSize
@@ -168,7 +171,7 @@ func (c *Client) OpenData(ctx context.Context, dataContext, sealed []byte) ([]by
 	return response.Msg.GetPlain(), nil
 }
 
-// GetPendingRestore returns the public keys of the restore that waits for an account chain.
+// GetPendingRestore returns the public keys of a restored identity that waits to be joined to a chain of its root.
 func (c *Client) GetPendingRestore(ctx context.Context) (PendingRestore, error) {
 	response, err := c.rpc.GetPendingRestore(ctx, connect.NewRequest(&v1.GetPendingRestoreRequest{}))
 	if err != nil {
@@ -201,9 +204,10 @@ func (c *Client) SignAsRecovery(ctx context.Context, message []byte) ([]byte, er
 	return response.Msg.GetSignature(), nil
 }
 
-// CompleteRestore finishes the pending restore with the chain the server stores for the account, or with no chain
-// where the server has no such account. It returns ErrNoPendingRestore where none is pending and ErrInvalidChain
-// for a chain that does not verify or does not belong to the recovery words.
+// CompleteRestore joins the restored identity to the chain the server stores for its root: the host appends this device and starts
+// a new epoch of keys. No chain, where the server has none, keeps the restored identity as it is. Either way the host then erases
+// the secret of the words. It returns ErrNoPendingRestore where none is pending and ErrInvalidChain for a chain that does not
+// verify, does not belong to the recovery words or is older than the chain mark of the kit; the identity stays as it was then.
 func (c *Client) CompleteRestore(ctx context.Context, chain []byte) error {
 	response, err := c.rpc.CompleteRestore(ctx, connect.NewRequest(&v1.CompleteRestoreRequest{Chain: chain}))
 	if err != nil {
@@ -238,8 +242,9 @@ func readErrorCode(code v1.ErrorCode) error {
 }
 
 // OpenSealedBox opens a box that identity.SealToAccountBox sealed to the account box key of this device, for this
-// plugin and the same context. The box has at most 1 KiB. It returns ErrCannotOpen for bytes that do not open, and
-// ErrNoIdentity where the device holds no identity.
+// plugin and the same context. The box has at most 1 KiB. It returns ErrCannotOpen for bytes that do not open,
+// ErrNoIdentity where the device holds no identity, and ErrRestorePending while a restored identity waits to be joined to a chain of
+// its root.
 func (c *Client) OpenSealedBox(ctx context.Context, boxContext, sealed []byte) ([]byte, error) {
 	if len(sealed) > maxSealedBox {
 		return nil, errBoxSize

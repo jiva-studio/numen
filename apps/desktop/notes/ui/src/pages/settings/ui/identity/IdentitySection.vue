@@ -26,7 +26,6 @@ import {
 } from '@/features/identity-settings'
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
-import { AccountNeeded } from '@/entities/identity'
 import IdentityDetails from './IdentityDetails.vue'
 import { deleteBeforeJoin, getNoneActions } from './restoreActions'
 import { watchBackupRequest, type BackupRequest } from './backupRequest'
@@ -177,12 +176,6 @@ function onLoadLinkedIdentity(): void {
       :icon="KeyRound"
       :title="words.identityNoneTitle"
       :text="words.identityNoneDetail"
-    />
-
-    <AccountNeeded
-      v-if="identity.isRestoreWaiting.value && !identity.account.isEnabled.value"
-      :text="words.restoreNeedsAccount"
-      :account="identity.account"
     />
 
     <p

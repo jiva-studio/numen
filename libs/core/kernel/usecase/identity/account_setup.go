@@ -7,7 +7,7 @@ import (
 )
 
 // AccountSetup is what a plugin with the identity permission may ask to set up the identity of this device: its
-// creation where there is none, and the restore of an identity that waits for the chain of the server. It reads the
+// creation where there is none, and the join of a restored identity to a chain of its root. It reads the
 // stores of the Account it is made from when a call is made.
 type AccountSetup struct {
 	stores accountStores
@@ -29,7 +29,7 @@ func (s *AccountSetup) GetOrCreateIdentity(ctx context.Context) (identitydomain.
 	return NewGetPublicIdentity(deps).Execute(ctx)
 }
 
-// GetPendingRestore returns the public keys of the pending restore.
+// GetPendingRestore returns the public keys of the pending join of a restored identity.
 func (s *AccountSetup) GetPendingRestore(ctx context.Context) (identitydomain.PendingRestore, error) {
 	deps, err := s.stores.open()
 	if err != nil {
@@ -38,7 +38,7 @@ func (s *AccountSetup) GetPendingRestore(ctx context.Context) (identitydomain.Pe
 	return NewGetPendingRestore(deps).Execute(ctx)
 }
 
-// SignAsRecovery signs the message with the recovery key of the pending restore.
+// SignAsRecovery signs the message with the recovery key of a restored identity whose join is pending.
 func (s *AccountSetup) SignAsRecovery(ctx context.Context, pluginID string, message []byte) ([]byte, error) {
 	deps, err := s.stores.open()
 	if err != nil {
@@ -47,7 +47,7 @@ func (s *AccountSetup) SignAsRecovery(ctx context.Context, pluginID string, mess
 	return NewSignAsRecovery(deps).Execute(ctx, pluginID, message)
 }
 
-// CompleteRestore completes the pending restore with the chain of the server, or with none.
+// CompleteRestore joins the restored identity to the chain read for its root, or keeps it as it is when none exists.
 func (s *AccountSetup) CompleteRestore(ctx context.Context, pluginID string, chain []byte) error {
 	deps, err := s.stores.open()
 	if err != nil {

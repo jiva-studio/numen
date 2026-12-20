@@ -10,15 +10,18 @@ import (
 )
 
 // OpenData decrypts data that SealData sealed.
-type OpenData struct{ records records }
+type OpenData struct {
+	records records
+	pending restoreReader
+}
 
 // NewOpenData returns the use case that opens data sealed for a plugin.
-func NewOpenData(d Deps) *OpenData { return &OpenData{records: d.records} }
+func NewOpenData(d Deps) *OpenData { return &OpenData{records: d.records, pending: d.progress.pending} }
 
 // Execute opens sealed for the plugin and the context. Bytes that do not open are ErrCannotOpen; a device with no
-// record is identity.ErrNoIdentity.
+// record is identity.ErrNoIdentity, and a restored identity whose join is pending is identity.ErrRestorePending.
 func (u *OpenData) Execute(ctx context.Context, pluginID string, dataContext, sealed []byte) ([]byte, error) {
-	keys, err := readAccountKeys(ctx, u.records, pluginID)
+	keys, err := readAccountKeys(ctx, u.records, u.pending, pluginID)
 	if err != nil {
 		return nil, err
 	}

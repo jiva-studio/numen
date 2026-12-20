@@ -83,3 +83,13 @@ func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Rec
 	}
 	return d.records.writeNewState(ctx, state.Record, state.Chain)
 }
+
+// HasPendingRestore reports whether the identity of this device was restored from its words and waits to be joined to a chain of
+// its root: until then it extends no chain.
+func (s *StoredIdentity) HasPendingRestore(ctx context.Context) (bool, error) {
+	d, err := s.open()
+	if err != nil {
+		return false, err
+	}
+	return d.progress.pending.read(ctx) != nil, nil
+}

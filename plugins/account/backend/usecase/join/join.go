@@ -1,5 +1,6 @@
-// Package join adds this device to the account of the recovery words a person typed, by reading the chain of
-// that account from the account server for the host.
+// Package join adds this device to the devices of the identity it restored from the recovery words, by reading the chain of
+// the root of that identity from the account server for the host. The host restored the identity on its own already; the join
+// only appends this device to a chain the server holds, or confirms that the server holds none.
 package join
 
 import (
@@ -7,13 +8,18 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/account/backend/ports"
 )
 
-const watchInterval = 15 * time.Second
+const (
+	watchInterval = 15 * time.Second
+	refusedKey    = "restore-join-refused"
+	refusedText   = "Could not join this device to the other devices of the identity: the server holds an older state than the recovery kit"
+)
 
-// Identity is the restore the host keeps until the plugin completes it.
+// Identity is the restored identity the host keeps until the plugin joins it.
 type Identity interface {
 	GetPendingRestore(ctx context.Context) (session.PendingRestore, error)
 	SignAsRecovery(ctx context.Context, message []byte) ([]byte, error)
@@ -26,21 +32,25 @@ type Server interface {
 	GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) ([]byte, bool, error)
 }
 
-// Deps are what Join needs. Wake is optional: it ends the wait of the sign-in for an identity.
+// Deps are what Join needs. Wake is optional: it ends the wait of the chain loop, which signs in with the joined identity. Health is
+// optional: it shows the person a join the host refused.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Wake     func()
+	Health   ports.Health
 }
 
-// Join completes a pending restore.
+// Join joins a restored identity to the chain of its root.
 type Join struct{ deps Deps }
 
 // NewJoin returns the use case over the dependencies.
 func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 
-// Execute completes the pending restore with the chain of the account, or with none when the server has no such
-// account, and reports whether there was one to complete. A completed restore wakes the sign-in, which waits for the identity it made.
+// Execute gives the host the chain the server holds for the root of the restored identity, or none when the server holds no such
+// account, and reports whether there was a join to do. A join wakes the chain loop. A chain the host refuses, older than the chain
+// mark of the recovery kit or of another history, is shown to the person as a warning until a join succeeds; the restored identity
+// keeps working on this device either way.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
 	if err != nil || !pending.IsPending {
@@ -62,12 +72,26 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 		chain = nil
 	}
 	if err := u.deps.Identity.CompleteRestore(ctx, chain); err != nil {
-		return false, ignoreNoRestore(err)
+		return false, errors.Join(ignoreNoRestore(err), u.reportRefused(ctx, err))
 	}
 	if u.deps.Wake != nil {
 		defer u.deps.Wake()
 	}
-	return true, nil
+	return true, u.clearRefused(ctx)
+}
+
+func (u *Join) reportRefused(ctx context.Context, err error) error {
+	if u.deps.Health == nil || !errors.Is(err, session.ErrInvalidChain) {
+		return nil
+	}
+	return u.deps.Health.Report(ctx, health.Item{Key: refusedKey, Severity: health.Warning, Text: refusedText})
+}
+
+func (u *Join) clearRefused(ctx context.Context) error {
+	if u.deps.Health == nil {
+		return nil
+	}
+	return u.deps.Health.Clear(ctx, refusedKey)
 }
 
 func ignoreNoRestore(err error) error {
@@ -77,7 +101,7 @@ func ignoreNoRestore(err error) error {
 	return err
 }
 
-// Watch completes a restore as soon as one is pending.
+// Watch joins a restored identity as soon as one waits.
 type Watch struct {
 	join  *Join
 	clock ports.Clock
@@ -86,8 +110,8 @@ type Watch struct {
 // NewWatch returns the use case over a join and a clock.
 func NewWatch(join *Join, clock ports.Clock) *Watch { return &Watch{join: join, clock: clock} }
 
-// Execute looks for a pending restore every fifteen seconds until ctx ends, and returns its error. A restore that
-// cannot be completed now is looked at again.
+// Execute looks for a restored identity to join every fifteen seconds until ctx ends, and returns its error. A join that cannot be
+// done now is tried again.
 func (u *Watch) Execute(ctx context.Context) error {
 	for {
 		if _, err := u.join.Execute(ctx); err != nil && ctx.Err() != nil {

@@ -4,58 +4,14 @@
  * whose backup is not made; the window asks the person before it offers one.
  */
 import { shallowRef } from 'vue'
-import { ReportedError, type Result } from '@numen/result'
+import type { Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
-import { type IdentityApi, RestoreChainOutdatedError } from '../api/identity'
+import type { IdentityApi } from '../api/identity'
 import type { IdentityFailure, IdentityInfo, KitProof, WordAnswer } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 import { createDeviceStore } from './devices'
-
-const RESTORE_POLL_MS = 1000
-const RESTORE_READ_FAILURES = 5
-
-const RESTORE_LIMIT_MS = 60_000
-
-const sleep = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    if (signal?.aborted === true) {
-      reject(signal.reason)
-      return
-    }
-    const onAbort = (): void => {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-
-const waitForIdentity = async (
-  api: IdentityApi,
-  signal: AbortSignal | undefined,
-): Promise<IdentityInfo> => {
-  let failures = 0
-  for (let polls = 0; polls < RESTORE_LIMIT_MS / RESTORE_POLL_MS; polls += 1) {
-    await sleep(RESTORE_POLL_MS, signal)
-    try {
-      const found = await api.account.getRestoredIdentity()
-      failures = 0
-      signal?.throwIfAborted()
-      if (found !== undefined) return found
-    } catch (caughtError) {
-      if (signal?.aborted === true) throw caughtError
-      if (caughtError instanceof RestoreChainOutdatedError) throw caughtError
-      failures += 1
-      if (failures >= RESTORE_READ_FAILURES) throw caughtError
-    }
-  }
-  throw new ReportedError(IDENTITY_WORDS.restoreWaiting)
-}
 
 const attempt = async <T>(call: () => Promise<T>): Promise<Result<T, string>> => {
   try {
@@ -99,8 +55,6 @@ export function createIdentityStore(
   retryAfterAsking: RetryAfterAsking = retryNever,
 ) {
   const identity = shallowRef<IdentityInfo | undefined>(undefined)
-  /** Whether a restore the person started waits for the account server, which stays so until the identity arrives. */
-  const isRestoreWaiting = shallowRef(false)
   const remote = createRemoteCalls<IdentityFailure>(IDENTITY_WORDS, notify)
 
   const settle = <T>(
@@ -115,7 +69,6 @@ export function createIdentityStore(
       () => api.account.getIdentity(),
       (found) => {
         identity.value = found
-        if (found !== undefined) isRestoreWaiting.value = false
       },
     )
   }
@@ -134,10 +87,8 @@ export function createIdentityStore(
       },
     })
 
-  const restore = async (
-    proof: KitProof,
-    signal?: AbortSignal,
-  ): Promise<Result<IdentityInfo, string>> => {
+  /** Restores the identity of the words or sheets in the core, which writes it at once, and reads it. */
+  const restore = async (proof: KitProof): Promise<Result<IdentityInfo, string>> => {
     const started = await retryAfterAsking(() =>
       settle(
         () =>
@@ -148,12 +99,11 @@ export function createIdentityStore(
       ),
     )
     if (!started.ok) return started
-    isRestoreWaiting.value = true
     remote.dropReads()
     identity.value = undefined
     return attempt(async () => {
-      const found = await waitForIdentity(api, signal)
-      isRestoreWaiting.value = false
+      const found = await api.account.getIdentity()
+      if (found === undefined) throw new Error(IDENTITY_WORDS.loadFailed)
       remote.dropReads()
       identity.value = found
       return found
@@ -176,7 +126,7 @@ export function createIdentityStore(
     load,
     create,
     delete: remove,
-    recovery: { generateWords, restore, isRestoreWaiting },
+    recovery: { generateWords, restore },
     backup,
   }
 }

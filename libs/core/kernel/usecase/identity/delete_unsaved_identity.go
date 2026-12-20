@@ -8,37 +8,27 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-func (c restoreCompletion) isUnsavedPresent(ctx context.Context, backup BackupSource) (bool, error) {
+func (c restoreCompletion) checkUnsaved(ctx context.Context, backup BackupSource) error {
 	state, err := c.records.readState(ctx)
 	if errors.Is(err, identitydomain.ErrNoIdentity) {
-		return false, nil
+		return nil
 	}
 	if err != nil {
-		return false, err
+		return err
 	}
 	isBackedUp, err := backup.IsBackedUp(ctx, state)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if isBackedUp {
-		return false, identitydomain.ErrIdentityExists
+		return identitydomain.ErrIdentityExists
 	}
-	return true, nil
+	return nil
 }
 
 func (c restoreCompletion) startOverUnsaved(ctx context.Context, store *pendingStore, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
-	isPresent, err := c.isUnsavedPresent(ctx, replaced)
-	if err != nil {
+	if err := c.checkUnsaved(ctx, replaced); err != nil {
 		return err
 	}
-	if err := c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed); err != nil {
-		return err
-	}
-	if !isPresent {
-		return nil
-	}
-	if err := c.records.keys.DeleteKey(ctx, keyName); err != nil && !isNoKey(err) {
-		return errors.Join(err, store.discardLocked(ctx))
-	}
-	return c.records.chains.Delete(ctx)
+	return c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed)
 }

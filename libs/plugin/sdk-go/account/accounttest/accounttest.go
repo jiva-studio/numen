@@ -101,26 +101,33 @@ func (f *Fake) CreateIdentity() {
 	f.link = nil
 }
 
-// StartRestore makes the host keep a restore of the recovery words, as the window of a host does. The host has no
-// identity until a call of CompleteRestore finishes the restore: an identity it had is removed. It fails the test for words that are not valid.
+// StartRestore makes the host restore the identity of the recovery words, as the window of a host does: the identity of the words
+// is written at once, on a new chain, in place of one the host had, and waits to be joined to a chain of its root by a call of
+// CompleteRestore. Until then the host signs and seals nothing (account.ErrRestorePending). It fails the test for words that are not
+// valid.
 func (f *Fake) StartRestore(words []string) {
 	f.t.Helper()
-	restore := newPendingRestore(f.t, words)
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.record = nil
-	f.pending = restore
+	f.startRestore(newPendingRestore(f.t, words))
 }
 
-// StartRestoreAsCore is StartRestore for a host that completes the restore as the core does: the recovery key starts a new epoch of keys
+// StartRestoreAsCore is StartRestore for a host that joins the restore as the core does: the recovery key starts a new epoch of keys
 // for every device of the chain.
 func (f *Fake) StartRestoreAsCore(words []string) {
 	f.t.Helper()
 	restore := newPendingRestore(f.t, words)
 	restore.rotates = true
+	f.startRestore(restore)
+}
+
+func (f *Fake) startRestore(restore *pendingRestore) {
+	f.t.Helper()
+	restored, err := buildRestored(restore, f.now())
+	if err != nil {
+		f.t.Fatal(err)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.record = nil
+	f.record = &restored
 	f.pending = restore
 }
 
@@ -206,7 +213,7 @@ type service struct {
 
 func (s *service) SignAsDevice(_ context.Context, req *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error) {
 	f := s.fake
-	record, code, err := f.read()
+	record, code, err := f.readJoined()
 	if err != nil {
 		return nil, err
 	}
@@ -273,9 +280,6 @@ func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
 	created.isUnsaved = true
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.pending != nil && !f.pending.refused {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_CONFLICT, nil
-	}
 	if f.record == nil {
 		f.record = &created
 		f.created++
@@ -364,4 +368,18 @@ func isRevoked(record fakeIdentity) bool {
 	return slices.ContainsFunc(record.Chain.GetRoster().ListRevoked(), func(device identity.Device) bool {
 		return bytes.Equal(device.Public.Sign, record.Device.SignerKey())
 	})
+}
+
+// readJoined reads the identity for a call that signs or seals for the plugin, which a restore whose join is pending refuses.
+func (f *Fake) readJoined() (fakeIdentity, v1.ErrorCode, error) {
+	record, code, err := f.read()
+	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return record, code, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.pending != nil {
+		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_CONFLICT, nil
+	}
+	return record, code, nil
 }

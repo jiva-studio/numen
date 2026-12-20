@@ -12,32 +12,25 @@ import (
 // GetOrCreateIdentity returns the identity of this device and creates one, without showing its words, where there is
 // none. It is the only use case that creates an identity no person asked for.
 type GetOrCreateIdentity struct {
-	records  records
-	builder  stateBuilder
-	created  wordsHold
-	restores restoreHold
-	gate     CreateGate
+	records records
+	builder stateBuilder
+	created wordsHold
+	gate    CreateGate
 }
 
 // NewGetOrCreateIdentity returns the use case that returns or creates the identity of this device.
 func NewGetOrCreateIdentity(d Deps) *GetOrCreateIdentity {
-	return &GetOrCreateIdentity{records: d.records, builder: d.getBuilder(), created: d.progress.created, restores: d.progress.restores, gate: d.records.gate}
+	return &GetOrCreateIdentity{records: d.records, builder: d.getBuilder(), created: d.progress.created, gate: d.records.gate}
 }
 
 // Execute returns the identity this device holds. Where it holds none, it creates one under the creation gate, so
 // calls at the same time make one identity: of the words GenerateRecoveryWords holds for the create dialog, so that
-// the dialog then keeps the same identity, or of new words. The record keeps the words until the backup is made. It
-// creates nothing while a restore is pending (identity.ErrRestorePending), and nothing when the key store refuses
-// (identity.ErrKeyStore); the next call tries again.
+// the dialog then keeps the same identity, or of new words. The record keeps the words until the backup is made. It creates
+// nothing when the key store refuses (identity.ErrKeyStore); the next call tries again.
 func (u *GetOrCreateIdentity) Execute(ctx context.Context) (identitydomain.Identity, error) {
 	found, err := u.read(ctx)
 	if !errors.Is(err, identitydomain.ErrNoIdentity) {
 		return found, err
-	}
-	store, releaseRestores := u.restores.hold(ctx)
-	defer releaseRestores()
-	if store.current != nil && store.current.refusal == nil {
-		return identitydomain.Identity{}, identitydomain.ErrRestorePending
 	}
 	release, err := u.gate.acquire(ctx)
 	if err != nil {

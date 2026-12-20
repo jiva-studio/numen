@@ -10,24 +10,27 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-// CompleteRestore finishes the pending restore with the chain an identity:link plugin read from the account server.
+// CompleteRestore joins the identity a restore from the recovery words wrote to the chain an identity:link plugin read for the
+// same root.
 type CompleteRestore struct {
 	completion restoreCompletion
 	pending    restoreReader
 }
 
-// NewCompleteRestore returns the use case that completes a restore.
+// NewCompleteRestore returns the use case that joins a restored identity to the chain of its root.
 func NewCompleteRestore(d Deps) *CompleteRestore {
 	return &CompleteRestore{completion: d.getCompletion(), pending: d.progress.pending}
 }
 
-// Execute joins the account of chainBytes: the chain must verify, have the root of the pending words and contain the chain mark of the
-// kit when one was given, the recovery key unwraps the account keys of the latest epoch and they must be the keys of the account box of the
-// chain. This device is appended and the recovery key starts a new epoch of keys for every device of the chain, which only the words can
-// do, so what the chain wrapped for the words is not the keys in use. Empty chainBytes means the account server answered that it has no such account, and the
-// result is a new identity of the words, unless the kit named a chain mark. A server that did not answer is no reason to call it: the restore stays pending. The record is written with one SetKey and the pending restore
-// is cleared. ErrNoPendingRestore, ErrInvalidChain, ErrIdentityExists and ErrChainOutdated refuse it; after
-// ErrChainOutdated the restore is over and GetIdentity reports the refusal.
+// Execute joins the restored identity to the chain of chainBytes: the chain must verify, have the root of the words, be no shorter
+// than a chain of the root this device held and contain the chain mark of the kit when one was given; the recovery key unwraps
+// the account keys of the latest epoch, appends this device on the head of the chain and starts a new epoch of keys for every
+// device of the chain, which only the words can do, so what the chain wrapped for the words is not the keys in use. The joined
+// record and chain take the place of the ones the restore wrote. Empty chainBytes means no chain exists for the root, and the
+// identity the restore wrote stays as it is, unless the kit named a chain mark or this device held a longer chain of the root
+// (ErrChainOutdated). The secret of the words is erased once the join is done. ErrNoPendingRestore, ErrInvalidChain and
+// ErrChainOutdated refuse it and leave the identity and the pending join as they were; a restored identity that was removed or
+// replaced since ends the join with ErrNoPendingRestore.
 func (u *CompleteRestore) Execute(ctx context.Context, pluginID string, chainBytes []byte) error {
 	if pluginID == "" {
 		return errNoPluginID
@@ -39,7 +42,7 @@ func (u *CompleteRestore) Execute(ctx context.Context, pluginID string, chainByt
 	return u.completion.complete(ctx, restore, chainBytes)
 }
 
-// restoreCompletion completes a pending restore: it keeps the identity the restore makes and forgets the restore.
+// restoreCompletion writes the identity of a restore and joins it to the chain of its root.
 type restoreCompletion struct {
 	records  records
 	restores restoreHold
@@ -50,7 +53,7 @@ type restoreCompletion struct {
 func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore, chainBytes []byte) error {
 	store, release := c.restores.hold(ctx)
 	defer release()
-	if store.current != restore || restore.refusal != nil {
+	if store.current != restore {
 		return identitydomain.ErrNoPendingRestore
 	}
 	write, err := c.gate.acquire(ctx)
@@ -58,33 +61,47 @@ func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore
 		return fmt.Errorf("wait for the write of the identity: %w", err)
 	}
 	defer write()
-	if err := c.records.checkAbsent(ctx); err != nil {
-		if errors.Is(err, identitydomain.ErrIdentityExists) {
+	if err := c.checkRestored(ctx, restore); err != nil {
+		if errors.Is(err, identitydomain.ErrNoPendingRestore) {
 			store.clearLocked()
 			return errors.Join(err, store.forgetLocked(ctx))
 		}
 		return err
 	}
-	state, err := c.buildRestoredState(ctx, restore, chainBytes)
-	if err != nil {
-		if errors.Is(err, identitydomain.ErrChainOutdated) {
-			store.refuseLocked(restore, err)
-			return errors.Join(err, store.forgetLocked(ctx))
-		}
-		return err
-	}
-	if err := c.records.writeNewState(ctx, state.Record, state.Chain); err != nil {
+	if err := c.join(ctx, restore, chainBytes); err != nil {
 		return err
 	}
 	store.clearLocked()
 	return store.forgetLocked(ctx)
 }
 
-func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pendingRestore, chainBytes []byte) (identitylib.State, error) {
+func (c restoreCompletion) checkRestored(ctx context.Context, restore *pendingRestore) error {
+	record, err := c.records.readRecord(ctx)
+	if isNoKey(err) {
+		return fmt.Errorf("%w: the restored identity was removed", identitydomain.ErrNoPendingRestore)
+	}
+	if err != nil {
+		return err
+	}
+	if !record.Device.Public().Sign.Equal(restore.device.Public().Sign) {
+		return fmt.Errorf("%w: another identity took the place of the restored one", identitydomain.ErrNoPendingRestore)
+	}
+	return nil
+}
+
+func (c restoreCompletion) join(ctx context.Context, restore *pendingRestore, chainBytes []byte) error {
 	fingerprint := restore.recovery.Public().Fingerprint().String()
 	if len(chainBytes) == 0 {
-		return c.buildWithoutChain(ctx, restore, fingerprint)
+		return c.checkWithoutChain(ctx, restore, fingerprint)
 	}
+	state, err := c.buildJoinedState(ctx, restore, chainBytes, fingerprint)
+	if err != nil {
+		return err
+	}
+	return c.records.writeNewState(ctx, state.Record, state.Chain)
+}
+
+func (c restoreCompletion) buildJoinedState(ctx context.Context, restore *pendingRestore, chainBytes []byte, fingerprint string) (identitylib.State, error) {
 	chain, err := c.readChain(ctx, restore, chainBytes, fingerprint)
 	if err != nil {
 		return identitylib.State{}, err
@@ -110,14 +127,14 @@ func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pend
 	return identitylib.NewState(identitylib.Record{Device: restore.device, Wrapped: wrapped}, chain)
 }
 
-func (c restoreCompletion) buildWithoutChain(ctx context.Context, restore *pendingRestore, fingerprint string) (identitylib.State, error) {
+func (c restoreCompletion) checkWithoutChain(ctx context.Context, restore *pendingRestore, fingerprint string) error {
 	if err := checkHighWater(ctx, c.records.keys, fingerprint, 0); err != nil {
-		return identitylib.State{}, err
+		return err
 	}
 	if !restore.mark.IsZero() {
-		return identitylib.State{}, fmt.Errorf("%w: the server holds no chain", identitydomain.ErrChainOutdated)
+		return fmt.Errorf("%w: no chain exists for the root and the kit names a chain mark", identitydomain.ErrChainOutdated)
 	}
-	return c.builder.buildNew(restore.recovery, restore.device)
+	return nil
 }
 
 func (c restoreCompletion) readChain(ctx context.Context, restore *pendingRestore, chainBytes []byte, fingerprint string) (identitylib.Chain, error) {
