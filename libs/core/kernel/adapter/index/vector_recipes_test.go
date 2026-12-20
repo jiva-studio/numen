@@ -119,6 +119,10 @@ func TestDeletingAndListingRecipesReportTheirFailure(t *testing.T) {
 		run    func(db *DB) error
 	}{
 		{"deleting the record", "DELETE FROM vector_recipes", func(db *DB) error {
+			// The coarse index no longer records the recipe, so the deletion is not refused as current.
+			if _, err := db.write.ExecContext(t.Context(), `DELETE FROM coarse_recipe`); err != nil {
+				return err
+			}
 			return db.Chunks().VectorIndex().DeleteRecipe(t.Context(), narrowRecipe(384))
 		}},
 		{"listing", "WITH kept AS", func(db *DB) error {
