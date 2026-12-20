@@ -92,3 +92,64 @@ func TestWatch_LooksForARestoreEveryFifteenSeconds(t *testing.T) {
 		t.Errorf("Execute = %v after the waits %v, want two waits of 15s", err, clock.waits)
 	}
 }
+
+var errClockStopped = errors.New("the clock of the test stopped")
+
+// stoppingClock records the waits of a watch and ends it with errClockStopped at the second, even after its context ended.
+type stoppingClock struct{ waits int }
+
+func (*stoppingClock) Now() time.Time { return time.Time{} }
+
+func (c *stoppingClock) Wait(context.Context, time.Duration) error {
+	c.waits++
+	if c.waits == 2 {
+		return errClockStopped
+	}
+	return nil
+}
+
+// cancelingServer ends the context of the watch while it answers the challenge.
+type cancelingServer struct {
+	server
+	cancel context.CancelFunc
+	err    error
+}
+
+func (s *cancelingServer) GetChainReadChallenge(context.Context, []byte) (session.Challenge, error) {
+	s.cancel()
+	return session.Challenge{ID: []byte("challenge"), Message: []byte("read-chain")}, s.err
+}
+
+func TestWatch_LooksAgainAfterARestoreThatCannotBeCompletedNow(t *testing.T) {
+	t.Parallel()
+	clock := &stoppingClock{}
+	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{err: session.ErrUnreachable}}), clock)
+
+	if err := watch.Execute(t.Context()); !errors.Is(err, errClockStopped) || clock.waits != 2 {
+		t.Errorf("Execute = %v after %d waits, want the watch to go on until the clock stops", err, clock.waits)
+	}
+}
+
+func TestWatch_EndsWithTheContextWhenTheJoinFailsAfterTheContextEnded(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	clock := &stoppingClock{waits: 1}
+	remote := &cancelingServer{cancel: cancel, err: session.ErrUnreachable}
+
+	if err := join.NewWatch(join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: remote}), clock).Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("Execute = %v, want the end of the context", err)
+	}
+}
+
+func TestWatch_WaitsAfterAJoinThatSucceededAsTheContextEnded(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	clock := &stoppingClock{waits: 1}
+	remote := &cancelingServer{cancel: cancel}
+
+	if err := join.NewWatch(join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: remote}), clock).Execute(ctx); !errors.Is(err, errClockStopped) {
+		t.Errorf("Execute = %v, want the error of the wait that follows the join", err)
+	}
+}

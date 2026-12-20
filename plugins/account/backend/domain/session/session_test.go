@@ -45,3 +45,13 @@ func TestSession_IsLiveOnlyWithATokenBeforeItsEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestChainStaleError_ReturnsTheMessageOfTheServerAndUnwrapsToIt(t *testing.T) {
+	t.Parallel()
+	answer := errors.New("failed_precondition: the chain moved on")
+	err := error(session.ChainStaleError{Head: []byte("head"), Cause: answer})
+
+	if err.Error() != answer.Error() || !errors.Is(err, answer) {
+		t.Errorf("ChainStaleError = %q, want the message of the server and the server error", err)
+	}
+}

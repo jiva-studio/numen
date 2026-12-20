@@ -73,3 +73,12 @@ func TestServer_ReadsTheWaitOfABusyServer(t *testing.T) {
 		}
 	}
 }
+
+func TestServer_FindsNoAccountChainWithoutAServer(t *testing.T) {
+	t.Parallel()
+	chain, found, err := newServer("").GetAccountChainByRoot(t.Context(), make([]byte, 16), make([]byte, 32), make([]byte, 64))
+
+	if !errors.Is(err, session.ErrNoServer) || found || chain != nil {
+		t.Errorf("GetAccountChainByRoot = %q, %v, %v; want no chain, not found and ErrNoServer", chain, found, err)
+	}
+}
