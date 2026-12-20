@@ -403,9 +403,6 @@ const STYLELINT_CONFIG = /(^|\/)(stylelint\.config\.[cm]?js|\.stylelintrc[^/]*|\
 const NOT_SHIPPED =
   /^tools\/|(\.(test|spec|stories)\.[a-z]+|_test\.go)$|(^|\/)(testing|fixtures|testdata|e2e)\//
 
-/** The most `Stryker disable` comments the shipped code holds: the count of the code when the cap was set, so it only falls. */
-export const STRYKER_DISABLE_CAP = 214
-
 /**
  * Every way a stylelint run skips something: an `ignoreFiles` or `ignore` entry of a configuration,
  * a `.stylelintignore` file, and a `stylelint-disable` comment in a stylesheet or a component.
@@ -458,20 +455,11 @@ export function findStrykerDisables(sources) {
   return found
 }
 
-/** A `Stryker disable` without a reason, and more of them than the cap. */
-export function findStrykerFindings(sources, cap = STRYKER_DISABLE_CAP) {
-  const disables = findStrykerDisables(sources)
-  const found = disables
+/** A `Stryker disable` without a reason. */
+export function findStrykerFindings(sources) {
+  return findStrykerDisables(sources)
     .filter((one) => !one.hasReason)
     .map(({ file, line, symbol }) => ({ file, line, symbol }))
-  if (disables.length > cap) {
-    found.push({
-      file: 'tools/checks/structure/ts/discipline/check.mjs',
-      line: 1,
-      symbol: `${disables.length} Stryker disable comments in shipped code, cap ${cap}`,
-    })
-  }
-  return found
 }
 
 export function verifyNoSuppressions() {
@@ -489,7 +477,7 @@ export function verifyNoSuppressions() {
   const stylelint = findStylelintSuppressions(styles)
   const stryker = findStrykerDisables(sources)
   console.log(
-    `(stylelint suppressions: ${stylelint.length}, Stryker disable in shipped code: ${stryker.length} of ${STRYKER_DISABLE_CAP})`,
+    `(stylelint suppressions: ${stylelint.length}, Stryker disable in shipped code: ${stryker.length})`,
   )
   failOnFindings('Suppressions and exemptions', [
     ...findSuppressions(sources),

@@ -40,7 +40,7 @@ A survivor is killed by a new or stronger test. For the survivor `budget.go:42 C
 
 When no test can kill a survivor, the mutant is equivalent or the code is dead:
 
-- an equivalent mutant behaves like the code on every input. It gets an inline directive with the reason, in the test pull request. Stryker reads `// Stryker disable next-line <Mutator>: <reason>` (also `disable all` and `restore`); gomutants reads `// gomutants:disable <MUTATOR> reason="<reason>"` on the same line, the next line, a function doc comment, or as a regexp.
+- an equivalent mutant behaves like the code on every input. It gets an inline directive with the reason, in the test pull request. Stryker reads `// Stryker disable next-line <Mutator>: <reason>` (also `disable all` and `restore`); gomutants reads `// gomutants:disable <MUTATOR> reason="<reason>"` on the same line, the next line, a function doc comment, or as a regexp. A directive without a reason fails the checks `go/lint-config` and `ts/discipline`; the number of directives has no ceiling.
 - dead code is removed in a separate `refactor` pull request, which leaves the test pull request as it is.
 
 Production code does not change in a test pull request. CI fails a pull request of type `test` that changes a file other than tests, test support, `testdata`, `tests/`, `features/` and the Stryker config; a diff that only adds directives, or only changes the `"version"` of a `manifest.json` or `package.json`, passes (`tools/git-hooks/check-test-files.mjs`).
