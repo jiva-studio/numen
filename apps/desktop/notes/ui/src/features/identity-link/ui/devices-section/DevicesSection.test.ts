@@ -192,7 +192,7 @@ describe('the devices section', () => {
     expect(getScreen().get('[role="dialog"] h2').text()).toBe('Link a device')
   })
 
-  it('shows a link that waits for the account server while Numen Account is off with the button that turns it on', async () => {
+  it('offers Connect via Numen Account in a link that waits for the account server while Numen Account is off', async () => {
     const link = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
     const account = createAccount(false)
     await mountSection(
@@ -202,8 +202,9 @@ describe('the devices section', () => {
       account,
     )
 
-    expect(getScreen().get('[role="dialog"]').text()).toContain('Linking needs Numen Account')
-    await click(findButton(/^Enable Numen Account$/))
+    expect(getScreen().get('[role="dialog"]').text()).toContain('Devices exchange encrypted messages through the Numen Account server. It cannot read them.')
+    expect(getScreen().text()).not.toContain('Linking needs Numen Account')
+    await click(findButton(/^Connect via Numen Account$/))
     expect(account.enable).toHaveBeenCalledOnce()
   })
 

@@ -1,7 +1,8 @@
 /** The dialog of a device that has the account: the QR code, the new device, the code and the end. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createIdentityStore, type LinkInfo } from '@/entities/identity'
+import { createIdentityStore, type AccountPlugin, type LinkInfo } from '@/entities/identity'
 import { formatError } from '@/shared/api/errors'
 import { click, dispose, findButton, findButtons, getScreen } from '@/testing/dom'
 import {
@@ -24,6 +25,7 @@ const mountDialog = async (
   link: LinkInfo,
   overrides: Partial<IdentityCalls> = {},
   writeMessage = vi.fn(),
+  around: { account?: AccountPlugin; stallMs?: number } = {},
 ) => {
   const client = createIdentityClient({
     startLink: () => ok(link),
@@ -32,7 +34,7 @@ const mountDialog = async (
   })
   const store = createIdentityStore(wrapIdentityClient(client), writeMessage)
   wrapper = mount(HostHarness, {
-    props: { calls: store.devices.link, writeMessage: store.devices.writeMessage },
+    props: { calls: store.devices.link, writeMessage: store.devices.writeMessage, ...around },
     attachTo: document.body,
   })
   await flushPromises()
@@ -158,5 +160,78 @@ describe('the dialog that links a new device', () => {
     dialog.unmount()
     await flushPromises()
     expect(cancelLink).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the link of a new device and Numen Account', () => {
+  const WAITING = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
+  const NOTE =
+    'Devices exchange encrypted messages through the Numen Account server. It cannot read them.'
+
+  /** Numen Account as the window sees it; turning it on lets the link the core holds go on to its QR code. */
+  const createAccount = (isEnabled: boolean, onEnabled: () => void = () => undefined) => {
+    const isOn = ref(isEnabled)
+    const account: AccountPlugin = {
+      isEnabled: isOn,
+      enable: vi.fn(() => {
+        isOn.value = true
+        onEnabled()
+        return Promise.resolve()
+      }),
+    }
+    return account
+  }
+
+  it('offers Connect via Numen Account with what the server sees while Numen Account is off', async () => {
+    await mountDialog(WAITING, {}, vi.fn(), { account: createAccount(false) })
+    expect(findButton(/^Connect via Numen Account$/)).toBeTruthy()
+    expect(getScreen().get('[role="dialog"]').text()).toContain(NOTE)
+    expect(getScreen().text()).not.toContain('Linking needs Numen Account')
+    expect(findButtons(/^Enable Numen Account$/)).toHaveLength(0)
+  })
+
+  it('turns Numen Account on and shows the QR code in the same dialog', async () => {
+    let link = WAITING
+    const account = createAccount(false, () => {
+      link = createLinkInfo()
+    })
+    await mountDialog(WAITING, { getLink: () => ok(link) }, vi.fn(), { account })
+    await click(findButton(/^Connect via Numen Account$/))
+    expect(account.enable).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(getScreen().find('svg[role="img"]').exists()).toBe(true))
+    expect(getScreen().get('[role="dialog"] h2').text()).toBe('Link a device')
+    expect(findButtons(/^Connect via Numen Account$/)).toHaveLength(0)
+  })
+
+  it('starts a link that stalled while Numen Account was off again once it is turned on', async () => {
+    const startLink = vi.fn(() => ok(WAITING))
+    const cancelLink = vi.fn(() => ok(undefined))
+    const account = createAccount(false)
+    await mountDialog(WAITING, { startLink, cancelLink }, vi.fn(), { account, stallMs: 1 })
+    await vi.waitFor(() => expect(cancelLink).toHaveBeenCalledOnce())
+    expect(findButton(/^Try again$/)).toBeTruthy()
+    expect(getScreen().text()).not.toContain('Numen Account server is unavailable')
+    await click(findButton(/^Connect via Numen Account$/))
+    await vi.waitFor(() => expect(startLink).toHaveBeenCalledTimes(2))
+  })
+
+  it('says the server is unavailable when Numen Account is on and the link stalls, and tries again', async () => {
+    const startLink = vi.fn(() => ok(WAITING))
+    await mountDialog(WAITING, { startLink }, vi.fn(), { account: createAccount(true), stallMs: 1 })
+    await vi.waitFor(() =>
+      expect(getScreen().get('[role="alert"]').text()).toContain(
+        'Numen Account server is unavailable. Try again later.',
+      ),
+    )
+    expect(findButtons(/^Connect via Numen Account$/)).toHaveLength(0)
+    await click(findButton(/^Try again$/))
+    await vi.waitFor(() => expect(startLink).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows the QR code and no Numen Account button while Numen Account is on', async () => {
+    await mountDialog(createLinkInfo(), {}, vi.fn(), { account: createAccount(true) })
+    expect(getScreen().find('svg[role="img"]').exists()).toBe(true)
+    expect(findButtons(/^Connect via Numen Account$/)).toHaveLength(0)
+    expect(getScreen().text()).not.toContain(NOTE)
   })
 })

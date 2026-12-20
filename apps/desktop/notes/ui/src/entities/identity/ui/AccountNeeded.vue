@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * What a step of the identity shows while it waits for Numen Account and the plugin is turned off: the step it waits
- * on and the button that turns the plugin on. The step goes on by itself once the plugin runs.
+ * on and the button that turns the plugin on, or only the button with its own label and a line under it. The step goes
+ * on by itself once the plugin runs.
  */
 import { ref } from 'vue'
 import { Button, runInBackground } from '@numen/ui'
@@ -10,7 +11,7 @@ import type { AccountPlugin } from '../model/account'
 import { IDENTITY_WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ text: string; account: AccountPlugin }>()
+const props = defineProps<{ text?: string; action?: string; note?: string; account: AccountPlugin }>()
 
 /* --------------------------------- State ---------------------------------- */
 const isBusy = ref(false)
@@ -33,10 +34,11 @@ function onEnable(): void {
 
 <template>
   <div class="account-needed" role="status">
-    <p class="account-needed__text">{{ text }}</p>
+    <p v-if="text" class="account-needed__text">{{ text }}</p>
     <Button type="button" variant="solid" :disabled="isBusy" @click="onEnable">
-      {{ words.enableAccount }}
+      {{ action ?? words.enableAccount }}
     </Button>
+    <p v-if="note" class="account-needed__note">{{ note }}</p>
     <p v-if="problem !== ''" role="alert" class="account-needed__problem">{{ problem }}</p>
   </div>
 </template>
@@ -55,6 +57,11 @@ function onEnable(): void {
   margin: 0;
   color: var(--numen-ink);
   font-weight: var(--numen-weight-semibold);
+}
+
+.account-needed__note {
+  margin: 0;
+  color: var(--numen-hushed);
 }
 
 .account-needed__problem {

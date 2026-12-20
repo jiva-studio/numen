@@ -1,5 +1,6 @@
 import { defineComponent, h, onBeforeUnmount, type PropType } from 'vue'
 import type { ScannerCamera } from '@numen/ui'
+import type { AccountPlugin } from '@/entities/identity'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createHostLink } from '../model/createHostLink'
 import { createJoinLink } from '../model/createJoinLink'
@@ -44,6 +45,7 @@ export const HostHarness = defineComponent({
     calls: { type: Object as PropType<LinkCalls>, required: true },
     writeMessage: { type: Function as PropType<MessageWriter>, default: undefined },
     stallMs: { type: Number, default: undefined },
+    account: { type: Object as PropType<AccountPlugin>, default: undefined },
   },
   emits: ['close'],
   setup(props, { emit }) {
@@ -56,6 +58,7 @@ export const HostHarness = defineComponent({
     return () =>
       h(LinkDialog, {
         state: host.state.value,
+        ...(props.account === undefined ? {} : { account: props.account }),
         onExtra: host.copy,
         onSubmit: host.submit,
         onDecline: host.decline,

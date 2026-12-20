@@ -54,6 +54,7 @@ const emit = defineEmits<{
       role="joiner"
       :problem="state.problem"
       v-bind="account === undefined ? {} : { account }"
+      @retry="emit('submit')"
     />
     <template #actions>
       <LinkActions

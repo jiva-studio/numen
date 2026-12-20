@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** What a link in progress draws in each view: a status, the QR code, the new device, the account, the end. */
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { ErrorState } from '@numen/ui'
 import { AccountNeeded, type AccountPlugin, type LinkInfo, type LinkRole } from '@/entities/identity'
 import type { Fact } from '../../lib/types'
@@ -21,6 +21,8 @@ const props = defineProps<{
   account?: AccountPlugin
 }>()
 
+const emit = defineEmits<{ (e: 'retry'): void }>()
+
 const ACCOUNT_VIEWS: ReadonlySet<LinkView> = new Set(['preparing', 'stalled', 'waiting', 'linking'])
 
 /* --------------------------------- State ---------------------------------- */
@@ -39,6 +41,14 @@ const isOwnShown = computed(() => isOwnFactsView(props.view))
 const isAccountNeeded = computed(
   () => props.account?.isEnabled.value === false && ACCOUNT_VIEWS.has(props.view),
 )
+
+/* A link that stalled while Numen Account was off was cancelled, so it starts again once the plugin runs. */
+watch(
+  () => props.account?.isEnabled.value,
+  (isOn, wasOn) => {
+    if (isOn === true && wasOn === false && props.view === 'stalled') emit('retry')
+  },
+)
 </script>
 
 <template>
@@ -46,7 +56,12 @@ const isAccountNeeded = computed(
     <LinkFacts v-if="isOwnShown && ownFacts.length > 0" :facts="ownFacts" />
     <LinkQrView v-if="isQrShown" :qr-text="link?.qrText ?? ''" />
     <LinkSteps v-if="isStepsShown" :view="view" />
-    <AccountNeeded v-if="isAccountNeeded && account" :text="words.linkNeedsAccount" :account="account" />
+    <AccountNeeded
+      v-if="isAccountNeeded && account"
+      :action="words.linkViaAccount"
+      :note="words.linkViaAccountNote"
+      :account="account"
+    />
     <template v-else-if="isStepsShown && view !== 'peer'" />
     <LinkStatus
       v-else-if="view === 'preparing'"

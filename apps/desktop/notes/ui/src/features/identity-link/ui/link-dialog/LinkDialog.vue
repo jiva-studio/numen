@@ -34,7 +34,7 @@ const emit = defineEmits<{
     @cancel="emit('close')"
   >
     <LinkProgress :view="state.view" :link="state.link" role="host" :problem="state.problem"
-      v-bind="account === undefined ? {} : { account }" />
+      v-bind="account === undefined ? {} : { account }" @retry="emit('submit')" />
     <template #actions>
       <LinkActions
         :view="state.view"
