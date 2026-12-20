@@ -10,6 +10,7 @@ const NO_DATES: SubscriptionDates = { periodEnd: '', writesEnd: '', deleteAt: ''
 
 const NO_IDENTITY: SubscriptionResponse = {
   hasIdentity: false,
+  isChosen: false,
   phase: '',
   periodEndAt: '',
   writesEndAt: '',
@@ -19,10 +20,14 @@ const NO_IDENTITY: SubscriptionResponse = {
   usedBytes: 0,
 }
 
-type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isCanceled'>
+type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isCanceled'> & {
+  readonly isChosen?: boolean
+}
 
 /**
- * What the card knows of the identity: the last answer of the server and the plans it sells.
+ * What the card knows of the identity: the last answer of the server and the plans it sells. The isChosen of billing is
+ * whether the person chose on this device to use the account server; before that the server is not asked and the phase
+ * is empty.
  */
 export interface SubscriptionAccount {
   readonly status: Ref<SubscriptionStatus>
@@ -48,10 +53,20 @@ export function createAccount(): SubscriptionAccount {
   }
 }
 
+/** Whether the person chose on this device to use the account server, as the last answer said. */
+export function isChosen(account: SubscriptionAccount): boolean {
+  return account.billing.value.isChosen === true
+}
+
 /** Takes the answer of the server: an account without an identity has no phase, plan or space. */
 export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionResponse): void {
   account.billing.value = answer.hasIdentity
-    ? { role: answer.role, actions: answer.actions, isCanceled: answer.isCanceled }
+    ? {
+        role: answer.role,
+        actions: answer.actions,
+        isCanceled: answer.isCanceled,
+        isChosen: answer.isChosen,
+      }
     : {}
   account.status.value = answer.hasIdentity ? 'ready' : 'noIdentity'
   account.phase.value = answer.hasIdentity ? answer.phase : ''

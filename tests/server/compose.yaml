@@ -125,6 +125,9 @@ services:
       NUMEN_SYNC_PAYMENT_CHECKOUT_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}/pay
       NUMEN_SYNC_PAYMENT_WEBHOOK_SECRET: pdl_ntfset_numen_dev_standin_secret
       NUMEN_SYNC_PAYMENT_PLANS_INTERVAL: 5s
+      # The account server sets the erasure of an account whose retention ended; the erasure sweep of the sync server erases its vaults. It runs
+      # every 30 s by default, longer than a scenario waits for the vaults to go.
+      NUMEN_SYNC_JOB_ERASURE_INTERVAL: 1s
       NUMEN_SYNC_LIMIT_SIGN_IN_SOURCE_PER_MINUTE: "100000"
       NUMEN_SYNC_LIMIT_ACCOUNTS_NEW_SOURCE_PER_HOUR: "100000"
       NUMEN_SYNC_LIMIT_ACCOUNTS_NEW_GLOBAL_PER_HOUR: "100000"

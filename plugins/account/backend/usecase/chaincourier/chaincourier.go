@@ -20,7 +20,13 @@ const (
 	maxDetail = 500
 )
 
-// Deps are what the courier needs.
+// Chooser records that the person chose on this device to use the account server.
+type Chooser interface {
+	Execute(ctx context.Context) error
+}
+
+// Deps are what the courier needs. Choose is optional: a link or a revoke the person started chooses the account server
+// before its chain goes out.
 type Deps struct {
 	Identity  ports.Identity
 	Core      ports.ChainCore
@@ -29,6 +35,7 @@ type Deps struct {
 	Health    ports.Health
 	Clock     ports.Clock
 	Sightings ports.EntrySightings
+	Choose    Chooser
 }
 
 // Publish gives the server the chain the core wants it to hold and tells the core the answer.
@@ -50,7 +57,7 @@ func (u *Publish) GetStaleChainLength() uint32 { return u.stale.Load() }
 // names no log that holds an entry of the device; otherwise the core holds it until a plugin answers with boundaries. A
 // revoke the server refuses for a moved log asks the plugins to answer again, and one it refuses for another reason ends
 // with the reason. An accepted chain is reported as accepted; where another device appended first, the core gets the chain
-// the server holds.
+// the server holds. A pending chain chooses the account server on this device: the person linked or removed a device.
 func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Core.GetChainPublish(ctx)
 	if err != nil {
@@ -59,6 +66,11 @@ func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	u.stale.Store(pending.StaleChainLength)
 	if !pending.IsPending {
 		return false, nil
+	}
+	if u.deps.Choose != nil {
+		if err := u.deps.Choose.Execute(ctx); err != nil {
+			return false, err
+		}
 	}
 	if len(pending.RevokedDevice) == 0 {
 		_, err := u.deps.Chain.AppendChain(ctx, pending.Chain)
@@ -157,7 +169,8 @@ func NewAdopt(deps Deps) *Adopt {
 	return &Adopt{deps: deps, mu: sync.Mutex{}, notice: noticeUnknown, sightings: &devicenotice.Sightings{}}
 }
 
-// Execute returns whether the core took a chain.
+// Execute returns whether the core took a chain. A server that refuses this device as revoked sends the chain that says
+// so, and the core takes it.
 func (u *Adopt) Execute(ctx context.Context) (bool, error) {
 	own, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
@@ -168,6 +181,10 @@ func (u *Adopt) Execute(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	stored, err := u.deps.Chain.GetAccountChain(ctx)
+	if revoked, isRevoked := errors.AsType[session.DeviceRevokedError](err); isRevoked && len(revoked.Chain) > 0 {
+		adopted := u.deps.Core.AdoptChain(ctx, revoked.Chain)
+		return adopted == nil, errors.Join(err, adopted)
+	}
 	if err != nil {
 		return false, err
 	}

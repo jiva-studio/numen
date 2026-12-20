@@ -94,7 +94,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheServer(t *testing.T) {
 }
 
 func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
-	got, err := subscription.NewCreateCheckout(server{checkout: "https://pay.example/checkout/abc"}).Execute(t.Context(), "plus", "buy-plus")
+	got, err := subscription.NewCreateCheckout(server{checkout: "https://pay.example/checkout/abc"}, nil).Execute(t.Context(), "plus", "buy-plus")
 
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the address of the server", got, err)
@@ -103,7 +103,7 @@ func TestCreateCheckout_ReturnsTheAddressOfThePaymentPage(t *testing.T) {
 
 func TestCreateCheckout_ReturnsAlreadySubscribedAndBillingUnavailableAsTheServerSentThem(t *testing.T) {
 	for _, want := range []error{accountprotocol.ErrAlreadySubscribed, accountprotocol.ErrBillingUnavailable} {
-		_, err := subscription.NewCreateCheckout(server{err: want}).Execute(t.Context(), "plus", "buy-plus")
+		_, err := subscription.NewCreateCheckout(server{err: want}, nil).Execute(t.Context(), "plus", "buy-plus")
 
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)

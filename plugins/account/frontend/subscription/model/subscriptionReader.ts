@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { SubscriptionClient, SubscriptionResponse } from '../api/subscription'
 import { WORDS as words } from '../../words'
-import { applyAnswer, type SubscriptionAccount } from './subscriptionAccount'
+import { applyAnswer, isChosen, type SubscriptionAccount } from './subscriptionAccount'
 import { isServerAway } from '../../api/failure'
 
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
@@ -37,9 +37,10 @@ function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAcco
 
 function hasBillingChange(account: SubscriptionAccount, answer: SubscriptionResponse): boolean {
   return (
-    account.phase.value !== answer.phase ||
-    account.plan.value !== answer.plan ||
-    account.billing.value.role !== answer.role
+    isChosen(account) &&
+    (account.phase.value !== answer.phase ||
+      account.plan.value !== answer.plan ||
+      account.billing.value.role !== answer.role)
   )
 }
 
@@ -70,7 +71,7 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
       catalog.clear()
     applyAnswer(account, answer)
     failure.value = ''
-    if (answer.hasIdentity && !catalog.isAsked()) await catalog.load()
+    if (answer.hasIdentity && answer.isChosen && !catalog.isAsked()) await catalog.load()
   }
 
   async function read(): Promise<void> {
@@ -117,8 +118,9 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
   }
 
   /**
-   * The person opened the plans: they are asked for again and the subscription is read again, so the card follows what
-   * the server now says. A read asked before is dropped.
+   * The person opened the plans: they are asked for, which chooses the account server on this device, and the
+   * subscription is read again, so the card follows what the server now says. A read asked before is dropped: its answer
+   * predates the choice.
    */
   async function openPlans(): Promise<void> {
     version++
