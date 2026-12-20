@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,40 @@ type transcription struct {
 	commands    *command.Registry
 	transcriber *transcribe.Transcriber
 	auto        *feed.Automatic
+	reports     *reports
+}
+
+// reports are the failures of the background work the plugin reported, as "what: error".
+type reports struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (r *reports) add(what string, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.list = append(r.list, what+": "+err.Error())
+}
+
+func (r *reports) take() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.list)
+}
+
+// hostWraps change what a part of the test host does; a nil wrap leaves the part as it is.
+type hostWraps struct {
+	files func(transcribe.Files) transcribe.Files
+	store func(transcribe.Folder) transcribe.Folder
+	texts func(host.TextVersions) host.TextVersions
+	tasks func(transcribe.Tasks) transcribe.Tasks
+}
+
+func wrapPart[T any](wrap func(T) T, part T) T {
+	if wrap == nil {
+		return part
+	}
+	return wrap(part)
 }
 
 func newTranscription(t *testing.T, tokens ...string) *transcription {
@@ -42,10 +77,10 @@ func newTranscription(t *testing.T, tokens ...string) *transcription {
 
 func newTranscriptionOverStore(t *testing.T, wrap func(transcribe.Folder) transcribe.Folder, tokens ...string) *transcription {
 	t.Helper()
-	return newTranscriptionInWorld(t, newWorld(t, tokens...), wrap)
+	return newTranscriptionInWorld(t, newWorld(t, tokens...), hostWraps{files: nil, store: wrap, texts: nil, tasks: nil})
 }
 
-func newTranscriptionInWorld(t *testing.T, w world, wrap func(transcribe.Folder) transcribe.Folder) *transcription {
+func newTranscriptionInWorld(t *testing.T, w world, wraps hostWraps) *transcription {
 	t.Helper()
 	vault := hosttest.New("Lectures")
 	vault.WriteFile(lecture, lectureSound)
@@ -54,13 +89,19 @@ func newTranscriptionInWorld(t *testing.T, w world, wrap func(transcribe.Folder)
 	texts.WriteFile(lecture, []byte(lectureSound))
 	texts.SetStore(transcribe.PluginID, store)
 	queue := hosttest.NewQueue()
+	reported := &reports{mu: sync.Mutex{}, list: nil}
+	files := hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return vault.With(id) })
 	transcriber, auto := buildTranscription(w.built.sessions, w.built.speech, hostClients{
-		files:    hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return vault.With(id) }),
-		getFeed:  func(id domain.VaultID) host.FileChangeLister { return vault.With(id) },
-		getStore: func(id domain.VaultID) transcribe.Folder { return wrap(store.With(id)) },
-		getTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		tasks:    queue,
-		report:   func(string, error) {},
+		files:   wrapPart(wraps.files, transcribe.Files(files)),
+		getFeed: func(id domain.VaultID) host.FileChangeLister { return vault.With(id) },
+		getStore: func(id domain.VaultID) transcribe.Folder {
+			return wrapPart(wraps.store, transcribe.Folder(store.With(id)))
+		},
+		getTexts: func(id domain.VaultID) host.TextVersions {
+			return wrapPart(wraps.texts, host.TextVersions(texts.With(id)))
+		},
+		tasks:  wrapPart(wraps.tasks, transcribe.Tasks(queue)),
+		report: reported.add,
 	})
 	t.Cleanup(transcriber.Close)
 	t.Cleanup(auto.Close)
@@ -70,6 +111,7 @@ func newTranscriptionInWorld(t *testing.T, w world, wrap func(transcribe.Folder)
 	}
 	return &transcription{
 		world: w, vault: vault, texts: texts, queue: queue, commands: commands, transcriber: transcriber, auto: auto,
+		reports: reported,
 	}
 }
 
@@ -143,7 +185,7 @@ func TestTranscribeSendsTheRecordingAsItIsAndWritesWhatTheServerHeardAsTheLiveTr
 
 func TestATranscriptionGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
 	changing, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
-	w := newTranscriptionInWorld(t, changing, func(folder transcribe.Folder) transcribe.Folder { return folder })
+	w := newTranscriptionInWorld(t, changing, hostWraps{files: nil, store: nil, texts: nil, tasks: nil})
 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
@@ -264,8 +306,12 @@ func TestTheTranscriptionSignsInAgainWhenTheServerEndedTheSession(t *testing.T) 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
 
-	if version, _ := w.readLiveTranscript(t, lecture); version.PluginID != transcribe.PluginID || w.signIn.CountSignIns() != 2 {
+	version, text := w.readLiveTranscript(t, lecture)
+	if version.PluginID != transcribe.PluginID || w.signIn.CountSignIns() != 2 {
 		t.Errorf("the live version is %+v after %d sign-ins, want the transcript after a second sign-in", version, w.signIn.CountSignIns())
+	}
+	if !strings.HasPrefix(text, "The spring tide comes twice a month.") {
+		t.Errorf("the transcript reads %q, want what the server heard", text)
 	}
 }
 

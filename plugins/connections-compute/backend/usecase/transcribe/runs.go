@@ -23,6 +23,7 @@ func (r *runs) claim(taskID string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.isClosed() {
+		// gomutants:disable-next-line RETURN_TRUE reason="the one caller returns the error before it reads whether the run was claimed"
 		return false, errClosed
 	}
 	if _, isHeld := r.claims[taskID]; isHeld {
