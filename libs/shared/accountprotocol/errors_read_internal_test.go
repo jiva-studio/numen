@@ -325,3 +325,20 @@ func TestARateLimitedErrorNamesTheWait(t *testing.T) {
 		t.Errorf("RateLimitedError = %q, want it to name 5s", err)
 	}
 }
+
+func TestReadLinkErrorKeepsARefusalItDoesNotKnow(t *testing.T) {
+	for name, failure := range map[string]*connect.Error{
+		"a precondition without a reason": connect.NewError(connect.CodeFailedPrecondition, errors.New("not linkable")),
+		"a failure of the server":         connect.NewError(connect.CodeInternal, errors.New("the database is down")),
+	} {
+		if err := ReadLinkError(failure); !errors.Is(err, failure) || errors.Is(err, ErrAlreadySubscribed) || errors.Is(err, ErrPaymentReversed) {
+			t.Errorf("ReadLinkError of %s = %v, want the failure unchanged", name, err)
+		}
+	}
+}
+
+func TestAnAccountRestrictedErrorNamesTheReasonOfTheOperator(t *testing.T) {
+	if err := (AccountRestrictedError{ReasonCode: "chargeback"}); !strings.Contains(err.Error(), "chargeback") {
+		t.Errorf("AccountRestrictedError = %q, want it to name the reason chargeback", err)
+	}
+}
