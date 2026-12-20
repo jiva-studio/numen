@@ -21,8 +21,9 @@ func serve(t *testing.T, handler http.HandlerFunc) string {
 	return server.URL
 }
 
-// nightlyLinux is the running build a fetch is made for.
-var nightlyLinux = updates.Caller{Version: "2026.12.1-nightly.2430", Platform: "linux", Arch: "arm64", Channel: "nightly"}
+func newNightlyLinux() updates.Caller {
+	return updates.Caller{Version: "2026.12.1-nightly.2430", Platform: "linux", Arch: "arm64", Channel: "nightly"}
+}
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
@@ -64,7 +65,7 @@ func TestFetchReadsTheManifestTheEndpointPublishes(t *testing.T) {
 		}
 	})
 
-	manifest, err := New().Fetch(t.Context(), endpoint, nightlyLinux)
+	manifest, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +83,7 @@ func TestFetchBoundsTheManifestBody(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := New().Fetch(t.Context(), exactEndpoint, nightlyLinux); err != nil {
+	if _, err := New().Fetch(t.Context(), exactEndpoint, newNightlyLinux()); err != nil {
 		t.Fatalf("Fetch at body limit failed: %v", err)
 	}
 
@@ -92,7 +93,7 @@ func TestFetchBoundsTheManifestBody(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := New().Fetch(t.Context(), overEndpoint, nightlyLinux); err == nil {
+	if _, err := New().Fetch(t.Context(), overEndpoint, newNightlyLinux()); err == nil {
 		t.Error("Fetch beyond body limit succeeded")
 	}
 }
@@ -102,7 +103,7 @@ func TestFetchFailsOnAnAnswerOtherThan200(t *testing.T) {
 		http.Error(w, "gone", http.StatusNotFound)
 	})
 
-	_, err := New().Fetch(t.Context(), endpoint, nightlyLinux)
+	_, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 
 	if !errors.Is(err, ErrStatus) {
 		t.Errorf("error = %v, want a status error", err)
@@ -116,7 +117,7 @@ func TestFetchFailsOnABodyThatIsNoManifest(t *testing.T) {
 		}
 	})
 
-	if _, err := New().Fetch(t.Context(), endpoint, nightlyLinux); err == nil {
+	if _, err := New().Fetch(t.Context(), endpoint, newNightlyLinux()); err == nil {
 		t.Error("a page that is no manifest was read")
 	}
 }
@@ -126,7 +127,7 @@ func TestFetchFailsWhereNothingListens(t *testing.T) {
 	endpoint := server.URL
 	server.Close()
 
-	_, err := New().Fetch(t.Context(), endpoint, nightlyLinux)
+	_, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 	if !errors.As(err, new(*url.Error)) {
 		t.Errorf("error = %v, want url.Error", err)
 	}
@@ -144,7 +145,7 @@ func TestFetchReportsReadAndCloseFailures(t *testing.T) {
 			}),
 		},
 	}
-	if _, err := readClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", nightlyLinux); !errors.Is(err, errRead) {
+	if _, err := readClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", newNightlyLinux()); !errors.Is(err, errRead) {
 		t.Errorf("read error = %v, want %v", err, errRead)
 	}
 
@@ -162,7 +163,7 @@ func TestFetchReportsReadAndCloseFailures(t *testing.T) {
 			}),
 		},
 	}
-	if _, err := closeClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", nightlyLinux); !errors.Is(err, errClose) {
+	if _, err := closeClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", newNightlyLinux()); !errors.Is(err, errClose) {
 		t.Errorf("close error = %v, want %v", err, errClose)
 	}
 }
@@ -172,7 +173,7 @@ func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
 		t.Fatalf("CheckEndpoint(https) = %v", err)
 	}
 	for _, endpoint := range []string{"", "latest.json", "file:///etc/passwd", "ftp://example.org/latest.json", "http://", "://bad"} {
-		_, err := New().Fetch(t.Context(), endpoint, nightlyLinux)
+		_, err := New().Fetch(t.Context(), endpoint, newNightlyLinux())
 
 		if !errors.Is(err, ErrNotWebAddress) {
 			t.Errorf("Fetch(%q) error = %v, want a refusal of the address", endpoint, err)
@@ -206,7 +207,7 @@ func TestFetchRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 		}, nil
 	})
 
-	_, err := client.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", nightlyLinux)
+	_, err := client.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json", newNightlyLinux())
 
 	if err == nil || plainRequested {
 		t.Errorf("Fetch followed a redirect to plain http: error = %v, http requested = %v", err, plainRequested)
@@ -222,7 +223,7 @@ func TestFetchNamesTheRunningBuildAsItsUserAgent(t *testing.T) {
 		}
 	})
 
-	if _, err := New().Fetch(t.Context(), endpoint, nightlyLinux); err != nil {
+	if _, err := New().Fetch(t.Context(), endpoint, newNightlyLinux()); err != nil {
 		t.Fatal(err)
 	}
 

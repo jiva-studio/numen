@@ -28,7 +28,6 @@ func newSelection(values map[string]string) selection {
 	return selection{channel: strings.TrimSpace(values["channel"]), endpoint: strings.TrimSpace(values["endpoint"])}
 }
 
-// getChannel returns the channel the settings name, or the channel of the running build where they name none.
 func (s selection) getChannel(version string) string {
 	if s.channel == "" {
 		return getBuildChannel(version)
