@@ -308,7 +308,6 @@ func TestFindPackageMatchesPlatformKindAndArchitecture(t *testing.T) {
 	}
 }
 
-// linuxRelease is a release with every Linux file the release workflow publishes.
 func linuxRelease() release.Manifest {
 	const base = "https://dl.numen.md/releases/v2026.10.1/"
 	var files []release.File

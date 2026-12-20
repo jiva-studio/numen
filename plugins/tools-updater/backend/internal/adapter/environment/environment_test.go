@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-updater/backend/domain/release"
 )
 
-// setInstallation sets the variables GetInstallation reads, each empty unless named.
 func setInstallation(t *testing.T, values map[string]string) {
 	t.Helper()
 	for _, name := range []string{hostcall.StoreEnv, "APPIMAGE", "FLATPAK_ID", "SNAP", "SNAP_REVISION"} {
