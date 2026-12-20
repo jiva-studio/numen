@@ -189,13 +189,13 @@ func TestPublish_KeepsTheLengthOfALongerChainTheCoreNamed(t *testing.T) {
 
 func TestPublish_EndsARevokeWhoseDeviceTheServerCannotSignOut(t *testing.T) {
 	t.Parallel()
-	refused := errors.New("the server refused to end the sessions")
+	rejected := errors.New("the server rejected to end the sessions")
 	core, chain := &fakeChainCore{pending: getRevokePending(0, true, true)}, &fakeChain{}
 
-	isPublished, err := newRevoke(core, chain, &fakeRevokes{endErr: refused}).Execute(t.Context())
+	isPublished, err := newRevoke(core, chain, &fakeRevokes{endErr: rejected}).Execute(t.Context())
 
-	if !errors.Is(err, refused) || isPublished || chain.appendCalls != 0 {
-		t.Fatalf("Execute = %v, %v with %d appends; want the refusal and nothing sent", isPublished, err, chain.appendCalls)
+	if !errors.Is(err, rejected) || isPublished || chain.appendCalls != 0 {
+		t.Fatalf("Execute = %v, %v with %d appends; want the server error and nothing sent", isPublished, err, chain.appendCalls)
 	}
 	if !slices.Equal(listProgress(core), []account.RevokeProgress{account.RevokeFailed}) {
 		t.Errorf("progress = %v, want failed", listProgress(core))
@@ -204,13 +204,13 @@ func TestPublish_EndsARevokeWhoseDeviceTheServerCannotSignOut(t *testing.T) {
 
 func TestPublish_EndsARevokeWhenTheServerCannotNameTheLogsOfTheDevice(t *testing.T) {
 	t.Parallel()
-	refused := errors.New("the server refused to name the logs")
+	rejected := errors.New("the server rejected to name the logs")
 	core, chain := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, false)}, &fakeChain{}
 
-	isPublished, err := newRevoke(core, chain, &fakeRevokes{boundsErr: refused}).Execute(t.Context())
+	isPublished, err := newRevoke(core, chain, &fakeRevokes{boundsErr: rejected}).Execute(t.Context())
 
-	if !errors.Is(err, refused) || isPublished || chain.appendCalls != 0 {
-		t.Fatalf("Execute = %v, %v with %d appends; want the refusal and nothing sent", isPublished, err, chain.appendCalls)
+	if !errors.Is(err, rejected) || isPublished || chain.appendCalls != 0 {
+		t.Fatalf("Execute = %v, %v with %d appends; want the server error and nothing sent", isPublished, err, chain.appendCalls)
 	}
 	if !slices.Equal(listProgress(core), []account.RevokeProgress{account.RevokeFailed}) {
 		t.Errorf("progress = %v, want failed", listProgress(core))
@@ -232,12 +232,12 @@ func TestPublish_ReportsTheChainOfTheServerWhenAnotherDeviceAppendedBeforeTheRev
 	}
 }
 
-func TestPublish_ReportsARefusedRevokeAsNotPublished(t *testing.T) {
+func TestPublish_ReportsARejectedRevokeAsNotPublished(t *testing.T) {
 	t.Parallel()
 	core, chain := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}, &fakeChain{appendErr: errors.New("the chain does not verify")}
 
 	if isPublished, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); isPublished {
-		t.Errorf("Execute of a refused revoke = published, %v; want not published", err)
+		t.Errorf("Execute of a rejected revoke = published, %v; want not published", err)
 	}
 }
 
@@ -248,7 +248,7 @@ func TestPublish_TruncatesTheReasonOfAFailedRevokeTo500Characters(t *testing.T) 
 		chain := &fakeChain{appendErr: errors.New(strings.Repeat("é", length))}
 
 		if _, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); err == nil {
-			t.Fatal("Execute of a refused revoke = nil, want the refusal")
+			t.Fatal("Execute of a rejected revoke = nil, want the server error")
 		}
 
 		if got := len([]rune(core.progress[0].detail)); got != want {
@@ -262,7 +262,7 @@ func TestPublish_KeepsARevokeForAFailureThatPasses(t *testing.T) {
 	for name, failure := range map[string]error{
 		"an unreachable server": session.ErrUnreachable,
 		"a limit of the server": session.RateLimitedError{RetryAfter: time.Minute},
-		"a refused sign-in":     session.ErrUnauthenticated,
+		"a rejected sign-in":    session.ErrUnauthenticated,
 		"another version":       session.ErrUpdateRequired,
 		"no identity":           session.ErrNoIdentity,
 		"no server":             session.ErrNoServer,

@@ -31,20 +31,20 @@ func (r *brokenRestore) SignAsRecovery(ctx context.Context, message []byte) ([]b
 	return r.restore.SignAsRecovery(ctx, message)
 }
 
-// refusingServer gives a challenge and refuses to read the chain.
-type refusingServer struct {
+// failingServer gives a challenge and rejects to read the chain.
+type failingServer struct {
 	server
 	readErr error
 }
 
-func (s *refusingServer) GetAccountChainByRoot(context.Context, []byte, []byte, []byte) ([]byte, bool, error) {
+func (s *failingServer) GetAccountChainByRoot(context.Context, []byte, []byte, []byte) ([]byte, bool, error) {
 	return []byte("chain"), true, s.readErr
 }
 
 func TestJoin_ReturnsWhatStopsTheRestoreAndKeepsItPending(t *testing.T) {
 	t.Parallel()
 	locked := errors.New("the keychain is locked")
-	refused := errors.New("the signature does not verify")
+	rejected := errors.New("the signature does not verify")
 	full := errors.New("the disk is full")
 	for name, one := range map[string]struct {
 		restore *brokenRestore
@@ -53,7 +53,7 @@ func TestJoin_ReturnsWhatStopsTheRestoreAndKeepsItPending(t *testing.T) {
 	}{
 		"a restore that cannot be read":  {restore: &brokenRestore{restore: restore{isPending: true}, readErr: locked}, server: &server{}, want: locked},
 		"a key that cannot sign":         {restore: &brokenRestore{restore: restore{isPending: true}, signErr: locked}, server: &server{isFound: true}, want: locked},
-		"a chain the server refuses":     {restore: &brokenRestore{restore: restore{isPending: true}}, server: &refusingServer{readErr: refused}, want: refused},
+		"a chain the server rejects":     {restore: &brokenRestore{restore: restore{isPending: true}}, server: &failingServer{readErr: rejected}, want: rejected},
 		"a restore that cannot complete": {restore: &brokenRestore{restore: restore{isPending: true, completeErr: full}}, server: &server{isFound: true}, want: full},
 	} {
 		woken := 0

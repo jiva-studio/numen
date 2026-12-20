@@ -114,17 +114,17 @@ func TestDeleteCloudData_KeepsTheDeletionWaitingWhenTheServerLimitsTheDeletion(t
 	}
 }
 
-// refusedChallenges is a server that refuses the challenge of a deletion.
-type refusedChallenges struct{}
+// failingChallenges is a server that rejects the challenge of a deletion.
+type failingChallenges struct{}
 
-func (refusedChallenges) GetAccountDeleteChallenge(context.Context, []byte) (session.Challenge, error) {
-	return session.Challenge{}, errors.New("the server refused the challenge")
+func (failingChallenges) GetAccountDeleteChallenge(context.Context, []byte) (session.Challenge, error) {
+	return session.Challenge{}, errors.New("the server rejected the challenge")
 }
 
 func TestDeleteCloudData_KeepsTheDeletionWaitingWhenTheDeletionWasNotSent(t *testing.T) {
 	t.Parallel()
 	for name, deps := range map[string]func(accountdata.Deps) accountdata.Deps{
-		"a refused challenge":       func(d accountdata.Deps) accountdata.Deps { d.Challenges = refusedChallenges{}; return d },
+		"a rejected challenge":      func(d accountdata.Deps) accountdata.Deps { d.Challenges = failingChallenges{}; return d },
 		"a device that cannot sign": func(d accountdata.Deps) accountdata.Deps { d.Identity = lockedIdentity{}; return d },
 	} {
 		answer, waiting := &countingServer{}, &marks{}

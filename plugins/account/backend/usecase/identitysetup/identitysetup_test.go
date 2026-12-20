@@ -75,7 +75,7 @@ func TestIsBackedUp_FailsWithErrKeyStoreWhenTheKeyStoreRefuses(t *testing.T) {
 	}
 }
 
-func TestGetOrCreate_ReportsNoBackupWhenTheKeyStoreRefuses(t *testing.T) {
+func TestGetOrCreate_ReportsNoBackupWhenTheKeyStoreRejects(t *testing.T) {
 	creator := &fakeCreator{identity: session.Identity{IsBackedUp: true}, err: session.ErrKeyStore}
 	setup := identitysetup.NewGetOrCreate(creator)
 

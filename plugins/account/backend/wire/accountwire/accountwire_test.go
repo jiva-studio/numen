@@ -197,7 +197,7 @@ func TestGetOrCreateIdentity_FailsOnAWindowWithoutIdentitySetup(t *testing.T) {
 	}
 }
 
-// backedUpCreator is the host of a device whose identity is backed up, or whose key store refuses.
+// backedUpCreator is the host of a device whose identity is backed up, or whose key store rejects.
 type backedUpCreator struct{ err error }
 
 func (c backedUpCreator) GetPublicIdentity(context.Context) (session.Identity, error) {
@@ -215,8 +215,8 @@ func TestGetOrCreateIdentity_ReportsTheBackupAndTheKeyStoreError(t *testing.T) {
 		if err != nil || !read.IsBackedUp {
 			t.Errorf("read only %v: %+v, %v; want the backup made", isReadOnly, read, err)
 		}
-		refusing := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{err: session.ErrKeyStore}))
-		if _, err := refusing.GetOrCreateIdentity(t.Context(), request); !errors.Is(err, session.ErrKeyStore) {
+		rejecting := accountwire.New(identitysetup.NewGetOrCreate(backedUpCreator{err: session.ErrKeyStore}))
+		if _, err := rejecting.GetOrCreateIdentity(t.Context(), request); !errors.Is(err, session.ErrKeyStore) {
 			t.Errorf("read only %v: error = %v, want ErrKeyStore", isReadOnly, err)
 		}
 	}

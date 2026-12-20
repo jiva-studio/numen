@@ -173,7 +173,7 @@ func TestGetToken_RenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
 	}
 }
 
-func TestRefresh_KeepsTheSessionWhenAnotherTokenWasRefused(t *testing.T) {
+func TestRefresh_KeepsTheSessionWhenAnotherTokenWasRejected(t *testing.T) {
 	t.Parallel()
 	signIn, remote := newSignIn(t, &clock{now: getNoon()}, "session-1", "session-2")
 	if _, err := signIn.GetToken(t.Context()); err != nil {
@@ -189,7 +189,7 @@ func TestRefresh_KeepsTheSessionWhenAnotherTokenWasRefused(t *testing.T) {
 	}
 }
 
-func TestRefresh_SignsInAgainWhenTheSessionEndedWhateverTokenWasRefused(t *testing.T) {
+func TestRefresh_SignsInAgainWhenTheSessionEndedWhateverTokenWasRejected(t *testing.T) {
 	t.Parallel()
 	at := &clock{now: getNoon()}
 	signIn, remote := newSignIn(t, at, "session-1", "session-2")
@@ -207,7 +207,7 @@ func TestRefresh_SignsInAgainWhenTheSessionEndedWhateverTokenWasRefused(t *testi
 	}
 }
 
-func newRefusingSignIn(t *testing.T, isRefused *atomic.Bool) *signin.SignIn {
+func newRejectingSignIn(t *testing.T, isRejected *atomic.Bool) *signin.SignIn {
 	t.Helper()
 	at := &clock{now: getNoon()}
 	public, key, err := ed25519.GenerateKey(nil)
@@ -215,42 +215,42 @@ func newRefusingSignIn(t *testing.T, isRefused *atomic.Bool) *signin.SignIn {
 		t.Fatal(err)
 	}
 	remote := signintest.NewServer(t, at.Now, func(public, message, signature []byte) bool {
-		return !isRefused.Load() && ed25519.Verify(public, message, signature)
+		return !isRejected.Load() && ed25519.Verify(public, message, signature)
 	}, "session-1")
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
 	return signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at})
 }
 
-func TestGetToken_ReportsARefusedSignIn(t *testing.T) {
+func TestGetToken_ReportsARejectedSignIn(t *testing.T) {
 	t.Parallel()
-	isRefused := &atomic.Bool{}
-	isRefused.Store(true)
+	isRejected := &atomic.Bool{}
+	isRejected.Store(true)
 
-	token, err := newRefusingSignIn(t, isRefused).GetToken(t.Context())
+	token, err := newRejectingSignIn(t, isRejected).GetToken(t.Context())
 
 	if !errors.Is(err, session.ErrUnauthenticated) || token != "" {
 		t.Errorf("GetToken = %q, %v, want ErrUnauthenticated and no token", token, err)
 	}
 }
 
-func TestRefresh_DropsTheRefusedSessionWhenTheSignInFails(t *testing.T) {
+func TestRefresh_DropsTheRejectedSessionWhenTheSignInFails(t *testing.T) {
 	t.Parallel()
-	isRefused := &atomic.Bool{}
-	signIn := newRefusingSignIn(t, isRefused)
-	refused, err := signIn.GetToken(t.Context())
+	isRejected := &atomic.Bool{}
+	signIn := newRejectingSignIn(t, isRejected)
+	rejected, err := signIn.GetToken(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	isRefused.Store(true)
+	isRejected.Store(true)
 
-	refreshErr := signIn.Refresh(t.Context(), refused)
+	refreshErr := signIn.Refresh(t.Context(), rejected)
 	token, err := signIn.GetToken(t.Context())
 
 	if !errors.Is(refreshErr, session.ErrUnauthenticated) {
 		t.Errorf("Refresh = %v, want ErrUnauthenticated", refreshErr)
 	}
 	if err == nil || token != "" {
-		t.Errorf("GetToken after the refused refresh = %q, %v, want a new sign-in that fails", token, err)
+		t.Errorf("GetToken after the rejected refresh = %q, %v, want a new sign-in that fails", token, err)
 	}
 }
 
@@ -497,7 +497,7 @@ func TestGetToken_ReportsWhatStopsTheSignIn(t *testing.T) {
 	t.Parallel()
 	locked := errors.New("the keychain is locked")
 	unreachable := errors.New("the server is unreachable")
-	refused := errors.New("the server refused the sign-in")
+	rejected := errors.New("the server rejected the sign-in")
 	for name, one := range map[string]struct {
 		identity failingDevice
 		remote   *gatedServer
@@ -506,7 +506,7 @@ func TestGetToken_ReportsWhatStopsTheSignIn(t *testing.T) {
 		"an identity that cannot be read": {identity: failingDevice{device: newDevice(t), readErr: locked}, remote: &gatedServer{}, want: locked},
 		"a device that cannot sign":       {identity: failingDevice{device: newDevice(t), signErr: locked}, remote: &gatedServer{}, want: locked},
 		"a server with no challenge":      {identity: failingDevice{device: newDevice(t)}, remote: &gatedServer{failAsk: unreachable}, want: unreachable},
-		"a refused proof":                 {identity: failingDevice{device: newDevice(t)}, remote: &gatedServer{failSign: refused}, want: refused},
+		"a rejected proof":                {identity: failingDevice{device: newDevice(t)}, remote: &gatedServer{failSign: rejected}, want: rejected},
 	} {
 		signIn := signin.New(signin.Deps{Identity: one.identity, Server: one.remote, Clock: &clock{now: getNoon()}})
 

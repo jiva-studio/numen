@@ -219,7 +219,7 @@ func TestFile_WritesNothingForAChangeThatChangesNothing(t *testing.T) {
 		t.Errorf("MarkDeletion again = %v, ClearDeletion of an unknown account = %v; want both done without a write", again, unknown)
 	}
 	if !errors.Is(other, fs.ErrPermission) {
-		t.Errorf("MarkDeletion in a folder this user cannot write = %v, want the refusal of the file system", other)
+		t.Errorf("MarkDeletion in a folder this user cannot write = %v, want the error of the file system", other)
 	}
 }
 
@@ -239,6 +239,6 @@ func TestFile_ReportsAFolderItCannotMake(t *testing.T) {
 	err := datafile.New().WriteEntrySightings(t.Context(), map[string]int64{"entry": 42})
 
 	if !errors.Is(err, fs.ErrPermission) {
-		t.Errorf("WriteEntrySightings = %v, want the refusal of the file system", err)
+		t.Errorf("WriteEntrySightings = %v, want the error of the file system", err)
 	}
 }
