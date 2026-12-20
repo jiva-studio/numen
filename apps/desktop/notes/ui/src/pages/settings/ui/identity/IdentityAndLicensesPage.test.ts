@@ -540,6 +540,37 @@ describe('the page "Identity and licenses"', () => {
     expect(account.enable).toHaveBeenCalledOnce()
   })
 
+  it('offers to turn on Numen Account in the restore dialog while the restore waits for it', async () => {
+    const account = { isEnabled: ref(false), enable: vi.fn(() => Promise.resolve()) }
+    const isRestoreWaiting = ref(false)
+    const { tab } = await createPage(
+      undefined,
+      () => new Promise<Result<IdentityInfo, string>>(() => undefined),
+      {},
+      account,
+      isRestoreWaiting,
+    )
+    await pressRestore(tab, 'Type the 12 words')
+    await enterProof(tab, RECOVERY_WORDS.join(' '))
+    await submitRestore(tab)
+    isRestoreWaiting.value = true
+    await flushPromises()
+
+    expect(getDialog(tab).text()).toContain('Restoring needs Numen Account')
+    const enable = getDialog(tab)
+      .findAll('button')
+      .filter((one) => one.text() === 'Enable Numen Account')
+    expect(enable).toHaveLength(1)
+    await enable[0]?.trigger('click')
+    await flushPromises()
+    expect(account.enable).toHaveBeenCalledOnce()
+    expect(
+      getBody(tab)
+        .findAll('button')
+        .filter((one) => one.text() === 'Enable Numen Account'),
+    ).toHaveLength(1)
+  })
+
   it('says nothing about Numen Account while a restore waits and the plugin is on', async () => {
     const { tab } = await createPage(undefined, undefined, {}, undefined, ref(true))
 
