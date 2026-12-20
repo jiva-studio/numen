@@ -266,7 +266,7 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 		return err
 	}
 	// a run of another recording with the same bytes may be sending them; its transcript is kept once it ends
-	release, err := t.runs.claimContent(ctx, string(vault)+":"+j.key)
+	release, err := t.runs.claimContent(ctx, "compute-content:"+string(vault)+":"+j.key)
 	if err != nil {
 		return err
 	}

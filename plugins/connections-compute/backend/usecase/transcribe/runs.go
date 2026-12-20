@@ -5,22 +5,18 @@ import (
 	"sync"
 )
 
-// runs are the transcriptions under way, by task id, and the contents being sent, by vault and hash, each with the
-// channel closed when its sender is done. A claimed run is counted in wg until it ends; after close no run is
-// claimed and the contexts of cancelOnClose end.
+// runs are the claims of the transcriptions under way: of a run by its task id, and of the bytes a run sends by
+// their vault and hash. The channel of a claim is closed at its release. A claimed run is counted in wg until it
+// ends; after close no run is claimed and the contexts of cancelOnClose end.
 type runs struct {
 	closing chan struct{}
 	mu      sync.Mutex
-	running map[string]bool
-	sending map[string]chan struct{}
+	claims  map[string]chan struct{}
 	wg      sync.WaitGroup
 }
 
 func newRuns() *runs {
-	return &runs{
-		closing: make(chan struct{}), mu: sync.Mutex{}, running: map[string]bool{}, sending: map[string]chan struct{}{},
-		wg: sync.WaitGroup{},
-	}
+	return &runs{closing: make(chan struct{}), mu: sync.Mutex{}, claims: map[string]chan struct{}{}, wg: sync.WaitGroup{}}
 }
 
 func (r *runs) claim(taskID string) (bool, error) {
@@ -29,24 +25,46 @@ func (r *runs) claim(taskID string) (bool, error) {
 	if r.isClosed() {
 		return false, errClosed
 	}
-	if r.running[taskID] {
+	if _, isHeld := r.claims[taskID]; isHeld {
 		return false, nil
 	}
-	r.running[taskID] = true
+	r.claims[taskID] = make(chan struct{})
 	r.wg.Add(1)
 	return true, nil
 }
 
-func (r *runs) release(taskID string) {
+func (r *runs) claimContent(ctx context.Context, key string) (func(), error) {
+	for {
+		r.mu.Lock()
+		held, isHeld := r.claims[key]
+		if !isHeld {
+			r.claims[key] = make(chan struct{})
+			r.mu.Unlock()
+			return func() { r.release(key) }, nil
+		}
+		r.mu.Unlock()
+		select {
+		case <-held:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+func (r *runs) release(key string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.running, taskID)
+	if held, isHeld := r.claims[key]; isHeld {
+		close(held)
+		delete(r.claims, key)
+	}
 }
 
 func (r *runs) isRunning(taskID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.running[taskID]
+	_, isHeld := r.claims[taskID]
+	return isHeld
 }
 
 func (r *runs) cancelOnClose(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -76,29 +94,5 @@ func (r *runs) isClosed() bool {
 		return true
 	default:
 		return false
-	}
-}
-
-func (r *runs) claimContent(ctx context.Context, key string) (func(), error) {
-	for {
-		r.mu.Lock()
-		held, isHeld := r.sending[key]
-		if !isHeld {
-			done := make(chan struct{})
-			r.sending[key] = done
-			r.mu.Unlock()
-			return func() {
-				r.mu.Lock()
-				delete(r.sending, key)
-				r.mu.Unlock()
-				close(done)
-			}, nil
-		}
-		r.mu.Unlock()
-		select {
-		case <-held:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
 	}
 }
