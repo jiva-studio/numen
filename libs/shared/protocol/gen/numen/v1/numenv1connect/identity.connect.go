@@ -89,7 +89,7 @@ const (
 type IdentityServiceClient interface {
 	// GetIdentity returns the identity of this device, or none when the device holds no identity.
 	GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error)
-	// WatchIdentity tells the window when the identity of this device may have changed, as when this device is removed
+	// WatchIdentity reports to the window when the identity of this device may have changed, as when this device is removed
 	// from it or a restore completes: once when the stream opens and again after each change. The window reads it with
 	// GetIdentity.
 	WatchIdentity(context.Context, *connect.Request[v1.WatchIdentityRequest]) (*connect.ServerStreamForClient[v1.WatchIdentityResponse], error)
@@ -365,7 +365,7 @@ func (c *identityServiceClient) ConfirmRecoveryWords(ctx context.Context, req *c
 type IdentityServiceHandler interface {
 	// GetIdentity returns the identity of this device, or none when the device holds no identity.
 	GetIdentity(context.Context, *connect.Request[v1.GetIdentityRequest]) (*connect.Response[v1.GetIdentityResponse], error)
-	// WatchIdentity tells the window when the identity of this device may have changed, as when this device is removed
+	// WatchIdentity reports to the window when the identity of this device may have changed, as when this device is removed
 	// from it or a restore completes: once when the stream opens and again after each change. The window reads it with
 	// GetIdentity.
 	WatchIdentity(context.Context, *connect.Request[v1.WatchIdentityRequest], *connect.ServerStream[v1.WatchIdentityResponse]) error

@@ -1252,7 +1252,7 @@ export const IdentityService: GenService<{
     output: typeof GetIdentityResponseSchema;
   },
   /**
-   * WatchIdentity tells the window when the identity of this device may have changed, as when this device is removed
+   * WatchIdentity reports to the window when the identity of this device may have changed, as when this device is removed
    * from it or a restore completes: once when the stream opens and again after each change. The window reads it with
    * GetIdentity.
    *

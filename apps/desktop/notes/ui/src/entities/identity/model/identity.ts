@@ -72,6 +72,24 @@ export type RetryAfterAsking = <T>(
 
 const retryNever: RetryAfterAsking = (call) => call()
 
+/** Reads the identity again at each change the core reports, until `signal` is aborted. */
+const followChanges = async (
+  api: IdentityApi,
+  signal: AbortSignal,
+  load: () => Promise<void>,
+  notify: MessageWriter,
+): Promise<void> => {
+  try {
+    for await (const _ of api.changes.watchIdentity(signal)) {
+      if (signal.aborted) return
+      await load()
+    }
+  } catch (caughtError) {
+    if (signal.aborted) return
+    notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
+  }
+}
+
 type Settle = <T>(
   call: () => Promise<Result<T, IdentityFailure>>,
   proves: 'words' | 'sheets',
@@ -120,20 +138,6 @@ export function createIdentityStore(
     )
   }
 
-  /** Reads the identity again at each change the core tells, until `signal` is aborted. */
-  const watch = async (signal: AbortSignal): Promise<void> => {
-    try {
-      for await (const _ of api.account.watchIdentity(signal)) {
-        if (signal.aborted) return
-        await load()
-      }
-    } catch (caughtError) {
-      if (signal.aborted) return
-      notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-    }
-  }
-
-  const generateWords = (): Promise<Result<readonly string[], string>> =>
     attempt(() => api.account.generateWords())
 
   const create = (words: readonly string[]): Promise<Result<IdentityInfo, string>> =>
@@ -187,7 +191,7 @@ export function createIdentityStore(
     identity,
     devices,
     load,
-    watch,
+    watch: (signal: AbortSignal) => followChanges(api, signal, load, notify),
     create,
     delete: remove,
     recovery: { generateWords, restore, isRestoreWaiting },

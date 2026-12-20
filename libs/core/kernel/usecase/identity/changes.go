@@ -19,7 +19,6 @@ type changeListener struct{ call func() }
 
 func (s *changeSignal) subscribe(listener func()) { s.watch(listener) }
 
-// watch adds listener and returns the function that removes it.
 func (s *changeSignal) watch(listener func()) func() {
 	added := &changeListener{call: listener}
 	s.mu.Lock()

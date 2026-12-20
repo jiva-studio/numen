@@ -16,6 +16,7 @@ import {
   createBackupApi,
   createDevicesApi,
   createDeviceLinkApi,
+  createIdentityChangesApi,
 } from '@/entities/identity'
 import { createKeyFileApi } from '@/entities/key-file'
 import { createLicenseApi } from '@/entities/license'
@@ -130,6 +131,7 @@ export function createWindowApi(transports: WindowTransports) {
         link: createDeviceLinkApi(settingsClients.identity.link),
         devices: createDevicesApi(settingsClients.identity.devices),
         backup: createBackupApi(settingsClients.identity.backup),
+        changes: createIdentityChangesApi(settingsClients.identity.account),
       },
       settings: createSettingsApi(
         settingsClients.settingsService,

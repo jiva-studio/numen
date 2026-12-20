@@ -79,7 +79,7 @@ describe('the identity store', () => {
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
   })
 
-  it('reads the identity again when the core tells that this device was removed', async () => {
+  it('reads the identity again after the core marks this device revoked', async () => {
     let held = createSampleIdentity()
     const { store } = createStore(
       createClient({

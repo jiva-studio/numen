@@ -27,9 +27,6 @@ export const createAccountApi = (identity: AccountClient) => ({
     return found.value === undefined ? undefined : { ...found.value }
   },
 
-  /** Yields when the identity of this device may have changed, until `signal` aborts. */
-  watchIdentity: (signal: AbortSignal): AsyncGenerator<void> => identity.watch(signal),
-
   /** The identity of this device while a restore runs; throws `RestoreChainOutdatedError` once the core ended the restore as outdated. */
   getRestoredIdentity: async (): Promise<IdentityInfo | undefined> => {
     const found = await identity.get()
@@ -76,6 +73,12 @@ export const createAccountApi = (identity: AccountClient) => ({
     identity.startRestoreFromKit(sheets, isUnmarkedConfirmed, isUnsavedReplaced),
 })
 
+/** The changes of the identity of this device that the core reports. */
+export const createIdentityChangesApi = (identity: Pick<AccountClient, 'watch'>) => ({
+  /** Yields when the identity of this device may have changed, until `signal` aborts. */
+  watchIdentity: (signal: AbortSignal): AsyncGenerator<void> => identity.watch(signal),
+})
+
 /** The calls of a link of this device to an account. */
 export const createDeviceLinkApi = (identity: LinkClient) => ({
   /** Starts a link of this device: the host that has the account, or the joiner that has none. */
@@ -116,11 +119,13 @@ type AccountApi = ReturnType<typeof createAccountApi>
 export type LinkApi = ReturnType<typeof createDeviceLinkApi>
 export type DevicesApi = ReturnType<typeof createDevicesApi>
 type BackupApi = ReturnType<typeof createBackupApi>
+type ChangesApi = ReturnType<typeof createIdentityChangesApi>
 
-/** The calls of the identity of this device, in the four groups the store keeps apart. */
+/** The calls of the identity of this device, in the five groups the store keeps apart. */
 export interface IdentityApi {
   readonly account: AccountApi
   readonly link: LinkApi
   readonly devices: DevicesApi
   readonly backup: BackupApi
+  readonly changes: ChangesApi
 }

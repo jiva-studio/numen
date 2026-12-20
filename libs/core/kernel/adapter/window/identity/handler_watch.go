@@ -9,7 +9,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-// WatchIdentity tells the window when the identity of this device may have changed: once when the stream opens and
+// WatchIdentity reports to the window when the identity of this device may have changed: once when the stream opens and
 // again after each change. A keepalive is a message with is_changed unset.
 func (h *Handler) WatchIdentity(
 	ctx context.Context,

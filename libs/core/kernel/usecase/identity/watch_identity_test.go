@@ -36,7 +36,7 @@ func (w identityWatch) expectChange(t *testing.T, when string) {
 	select {
 	case <-w.changes:
 	case <-time.After(watchLimit):
-		t.Fatalf("the watch told no change %s", when)
+		t.Fatalf("WatchIdentity() made no call %s", when)
 	}
 }
 
@@ -44,7 +44,7 @@ func (w identityWatch) expectNoChange(t *testing.T, when string) {
 	t.Helper()
 	select {
 	case <-w.changes:
-		t.Fatalf("the watch told a change %s", when)
+		t.Fatalf("WatchIdentity() made a call %s", when)
 	default:
 	}
 }
@@ -68,7 +68,7 @@ func newWatchedDevice() *storedDevice {
 	return device
 }
 
-func TestWatchIdentity_TellsTheAdoptionOfANewerChain(t *testing.T) {
+func TestWatchIdentity_CallsAfterTheAdoptionOfANewerChain(t *testing.T) {
 	t.Parallel()
 	device := newWatchedDevice()
 	device.createAccount(t)
@@ -84,7 +84,7 @@ func TestWatchIdentity_TellsTheAdoptionOfANewerChain(t *testing.T) {
 	w.end(t)
 }
 
-func TestWatchIdentity_TellsTheDeleteOfTheIdentity(t *testing.T) {
+func TestWatchIdentity_CallsAfterTheDeleteOfTheIdentity(t *testing.T) {
 	t.Parallel()
 	device := newWatchedDevice()
 	device.createAccount(t)

@@ -5,6 +5,7 @@ export {
   createBackupApi,
   createDevicesApi,
   createDeviceLinkApi,
+  createIdentityChangesApi,
   type IdentityApi,
 } from './api/identity'
 export { default as AccountNeeded } from './ui/AccountNeeded.vue'

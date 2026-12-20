@@ -13,6 +13,7 @@ import {
   createBackupApi,
   createDevicesApi,
   createDeviceLinkApi,
+  createIdentityChangesApi,
   type DeviceInfo,
   type IdentityApi,
 } from '@/entities/identity'
@@ -23,13 +24,17 @@ const asRefused = (): Result<never, IdentityFailure> => ({
   error: { error: 'noLink', message: 'No link.' },
 })
 
+/** A watch of the identity that reports no change and ends when `signal` aborts. */
+async function* waitForAbort(signal: AbortSignal): AsyncGenerator<void> {
+  await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+  yield* []
+}
+
 export type IdentityCalls = AccountClient & LinkClient & DevicesClient & BackupClient
 
 export const createIdentityClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
   get: () => Promise.resolve({ ok: true, value: undefined }),
-  watch: async function* () {
-    yield* []
-  },
+  watch: (signal) => waitForAbort(signal),
   generateWords: () => Promise.resolve([]),
   create: () => Promise.resolve(asRefused()),
   startRestore: () => Promise.resolve(asRefused()),
@@ -80,4 +85,5 @@ export const wrapIdentityClient = (client: IdentityCalls): IdentityApi => ({
   link: createDeviceLinkApi(client),
   devices: createDevicesApi(client),
   backup: createBackupApi(client),
+  changes: createIdentityChangesApi(client),
 })
