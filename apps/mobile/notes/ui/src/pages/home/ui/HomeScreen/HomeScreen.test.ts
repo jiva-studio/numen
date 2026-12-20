@@ -579,13 +579,19 @@ describe('the home screen', () => {
 })
 
 describe('the reminder to back up the identity', () => {
-  const NOT_BACKED_UP = { accountFingerprint: 'account', deviceFingerprint: 'phone', isBackedUp: false }
+  const NOT_BACKED_UP = {
+    accountFingerprint: 'account',
+    deviceFingerprint: 'phone',
+    isBackedUp: false,
+  }
   const REMINDER = 'section[aria-label="Back up your identity"]'
 
   async function mountWithoutBackup() {
     const phone = createStoryPhone()
     return mountHome(
-      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) } },
+      {
+        identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) },
+      },
       phone,
     )
   }
@@ -607,7 +613,10 @@ describe('the reminder to back up the identity', () => {
   it('opens Numen Sync, where the backup is made, from the reminder', async () => {
     const home = await mountWithoutBackup()
 
-    const backUp = home.get(REMINDER).findAll('button').find((one) => one.text() === 'Back up')
+    const backUp = home
+      .get(REMINDER)
+      .findAll('button')
+      .find((one) => one.text() === 'Back up')
     await backUp?.trigger('click')
     await flushPromises()
 
@@ -656,7 +665,9 @@ describe('the reminder to back up the identity', () => {
     await tap(home, `${REMINDER} button[aria-label="Close"]`)
 
     expect(home.find(REMINDER).exists()).toBe(false)
-    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({ count: 1 })
+    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({
+      count: 1,
+    })
   })
 })
 

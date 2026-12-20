@@ -75,7 +75,11 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
       if (!controller.signal.aborted) {
         asking = null
         const isReplaced = isAgain && !hasFailed
-        found.value = { ...found.value, hits: isReplaced ? hits : found.value.hits, isPending: false }
+        found.value = {
+          ...found.value,
+          hits: isReplaced ? hits : found.value.hits,
+          isPending: false,
+        }
       }
     }
   }

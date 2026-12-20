@@ -14,10 +14,8 @@ import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 const props = defineProps<{ api: SearchSettingsApi; timer: Timer }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove } = useSearchSettings(
-  props.api,
-  props.timer,
-)
+const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove } =
+  useSearchSettings(props.api, props.timer)
 </script>
 
 <template>
