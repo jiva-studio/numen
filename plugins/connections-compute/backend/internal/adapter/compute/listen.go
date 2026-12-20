@@ -42,10 +42,10 @@ type listenAnswer struct {
 	} `json:"results"`
 }
 
-// TranscribeRecording sends the recording as it is as the body of /v1/listen with the session of token and returns
-// the stretches of speech the server heard, in order. Its errors are those of EmbedTexts.
-func (s *Server) TranscribeRecording(ctx context.Context, token string, recording transcript.Recording) ([]transcript.Cue, error) {
-	destination, err := s.getEndpoint(listenPath)
+// TranscribeRecording sends the recording as it is as the body of /v1/listen of the server at address with the session
+// of token and returns the stretches of speech the server heard, in order. Its errors are those of EmbedTexts.
+func (s *Server) TranscribeRecording(ctx context.Context, address, token string, recording transcript.Recording) ([]transcript.Cue, error) {
+	destination, err := getEndpointAt(address, listenPath)
 	if err != nil {
 		return nil, err
 	}

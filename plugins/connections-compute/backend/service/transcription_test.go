@@ -256,7 +256,7 @@ func TestAReachedLimitIsShownAsTheFailureOfTheTaskAndWritesNoTranscript(t *testi
 
 func TestTheTranscriptionSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	w := newTranscription(t, "session-1", "session-2")
-	if _, err := w.built.sessions.GetToken(t.Context()); err != nil {
+	if _, err := w.built.sessions.GetAccess(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	w.stand.SetToken("session-2")

@@ -12,13 +12,13 @@ import (
 )
 
 func TestTranscribeRecordingReturnsTheUtterancesInMilliseconds(t *testing.T) {
-	server, fake := newServer(t)
+	server, fake, address := newServerAndAddress(t)
 	fake.SetUtterances([]fakecompute.Utterance{
 		{Start: 0.5, End: 1.25, Transcript: "Low tide at noon."},
 		{Start: 1.9, End: 3.25, Transcript: "Высокая вода к вечеру."},
 	})
 
-	cues, err := server.TranscribeRecording(t.Context(), token, transcript.Recording{Content: []byte("OggS a voice memo"), ContentType: "audio/ogg"})
+	cues, err := server.TranscribeRecording(t.Context(), address, token, transcript.Recording{Content: []byte("OggS a voice memo"), ContentType: "audio/ogg"})
 
 	want := []transcript.Cue{{Text: "Low tide at noon.", From: 500, To: 1250}, {Text: "Высокая вода к вечеру.", From: 1900, To: 3250}}
 	if err != nil || !slices.Equal(cues, want) {
@@ -31,12 +31,12 @@ func TestTranscribeRecordingReturnsTheUtterancesInMilliseconds(t *testing.T) {
 }
 
 func TestTranscribeRecordingReturnsErrUnauthenticatedAndLimitReachedError(t *testing.T) {
-	server, fake := newServer(t)
+	server, fake, address := newServerAndAddress(t)
 	fake.SetTokenLimit(0)
 	recording := transcript.Recording{Content: []byte("RIFF a field recording"), ContentType: "audio/vnd.wave"}
 
-	_, refused := server.TranscribeRecording(t.Context(), "ended-session", recording)
-	_, overLimit := server.TranscribeRecording(t.Context(), token, recording)
+	_, refused := server.TranscribeRecording(t.Context(), address, "ended-session", recording)
+	_, overLimit := server.TranscribeRecording(t.Context(), address, token, recording)
 
 	if !errors.Is(refused, session.ErrUnauthenticated) {
 		t.Errorf("another token gave %v, want ErrUnauthenticated", refused)

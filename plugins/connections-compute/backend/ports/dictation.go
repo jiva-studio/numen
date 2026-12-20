@@ -22,7 +22,8 @@ type AudioStream interface {
 // Listener is the speech recognition of the Compute server. Opening fails with session.ErrUnauthenticated,
 // session.ErrUnreachable, session.ErrInsecureAddress or session.LimitReachedError.
 type Listener interface {
-	OpenListen(ctx context.Context, token string, stream dictation.Stream) (ListenStream, error)
+	// OpenListen opens the recognition of stream with the session of token at the Compute server at address.
+	OpenListen(ctx context.Context, address, token string, stream dictation.Stream) (ListenStream, error)
 }
 
 // ListenStream is one open recognition: sound goes up, text comes down.

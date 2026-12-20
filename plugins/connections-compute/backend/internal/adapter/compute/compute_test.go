@@ -16,18 +16,12 @@ import (
 
 const token = "session-1"
 
-func newServer(t *testing.T) (*compute.Server, *fakecompute.Server) {
-	t.Helper()
-	server, fake, _ := newServerAndAddress(t)
-	return server, fake
-}
-
 func newServerAndAddress(t *testing.T) (*compute.Server, *fakecompute.Server, string) {
 	t.Helper()
 	fake := fakecompute.New(token)
 	listener := httptest.NewServer(fake)
 	t.Cleanup(listener.Close)
-	return compute.New(func() string { return listener.URL }, http.DefaultClient), fake, listener.URL
+	return compute.New(http.DefaultClient), fake, listener.URL
 }
 
 func TestEmbedTextsSendsTheModelAndTheTextsAndReturnsTheVectorsInOrder(t *testing.T) {
@@ -77,7 +71,7 @@ func TestEmbedTextsReturnsErrUnreachableForAFailureOrA429WithoutResetAt(t *testi
 	closed.Close()
 
 	for _, address := range []string{failing.URL, closed.URL, rateLimited.URL} {
-		server := compute.New(func() string { return address }, http.DefaultClient)
+		server := compute.New(http.DefaultClient)
 
 		_, err := server.EmbedTexts(t.Context(), address, token, embedding.Batch{Model: fakecompute.Model, Texts: []string{"passage: tide"}})
 
@@ -100,7 +94,7 @@ func TestAnAnswerWithoutAVectorForEachTextIsRefused(t *testing.T) {
 				t.Error(err)
 			}
 		}))
-		server := compute.New(func() string { return answering.URL }, http.DefaultClient)
+		server := compute.New(http.DefaultClient)
 
 		vectors, err := server.EmbedTexts(t.Context(), answering.URL, token, embedding.Batch{Model: fakecompute.Model, Texts: []string{"a", "b"}})
 		answering.Close()
@@ -118,7 +112,7 @@ func TestTheVectorsFollowTheIndexOfTheAnswer(t *testing.T) {
 		}
 	}))
 	t.Cleanup(answering.Close)
-	server := compute.New(func() string { return answering.URL }, http.DefaultClient)
+	server := compute.New(http.DefaultClient)
 
 	vectors, err := server.EmbedTexts(t.Context(), answering.URL, token, embedding.Batch{Model: "m", Texts: []string{"a", "b"}})
 
@@ -129,7 +123,7 @@ func TestTheVectorsFollowTheIndexOfTheAnswer(t *testing.T) {
 
 func TestAnAddressInClearTextToAnotherHostSendsNothing(t *testing.T) {
 	for _, address := range []string{"http://compute.example.org", "", "ftp://localhost"} {
-		server := compute.New(func() string { return address }, http.DefaultClient)
+		server := compute.New(http.DefaultClient)
 
 		_, err := server.EmbedTexts(t.Context(), address, token, embedding.Batch{Model: fakecompute.Model, Texts: []string{"passage: tide"}})
 

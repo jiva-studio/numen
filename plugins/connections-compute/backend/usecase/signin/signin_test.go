@@ -134,23 +134,33 @@ func newSignInWithSettings(skew time.Duration, servers *settings) (*signin.SignI
 	return signin.New(signin.Deps{Identity: newIdentity(), Server: remote, Clock: machine, Servers: servers}), machine, remote
 }
 
+func getAccessToken(ctx context.Context, sessions *signin.SignIn) (string, error) {
+	access, err := sessions.GetAccess(ctx)
+	return access.Token, err
+}
+
+func getLiveAccessToken(ctx context.Context, sessions *signin.SignIn) (string, error) {
+	access, err := sessions.GetLiveAccess(ctx)
+	return access.Token, err
+}
+
 func getToken(t *testing.T, sessions *signin.SignIn) string {
 	t.Helper()
-	token, err := sessions.GetToken(t.Context())
+	token, err := getAccessToken(t.Context(), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return token
 }
 
-func TestGetTokenSignsInOnceWithTheSignedChallengeAndKeepsTheSession(t *testing.T) {
+func TestGetAccessSignsInOnceWithTheSignedChallengeAndKeepsTheSession(t *testing.T) {
 	sessions, _, remote := newSignIn(0)
 
-	first, err := sessions.GetToken(t.Context())
+	first, err := getAccessToken(t.Context(), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := sessions.GetToken(t.Context())
+	second, err := getAccessToken(t.Context(), sessions)
 
 	if err != nil || first != "session-1" || second != "session-1" || remote.countSignIns() != 1 {
 		t.Errorf("tokens %q and %q, %v, after %d sign-ins, want session-1 twice after one", first, second, err, remote.countSignIns())
@@ -161,11 +171,11 @@ func TestGetTokenSignsInOnceWithTheSignedChallengeAndKeepsTheSession(t *testing.
 	}
 }
 
-func TestGetTokenRenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
+func TestGetAccessRenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
 	for name, skew := range map[string]time.Duration{"same clocks": 0, "server an hour ahead": time.Hour, "server ten minutes behind": -10 * time.Minute} {
 		t.Run(name, func(t *testing.T) {
 			sessions, machine, _ := newSignIn(skew)
-			if _, err := sessions.GetToken(t.Context()); err != nil {
+			if _, err := getAccessToken(t.Context(), sessions); err != nil {
 				t.Fatal(err)
 			}
 
@@ -174,7 +184,7 @@ func TestGetTokenRenewsTheSessionAMinuteBeforeItEnds(t *testing.T) {
 			machine.advance(time.Hour - time.Minute - 2*time.Second)
 			kept := getToken(t, sessions)
 			machine.advance(time.Second)
-			renewed, err := sessions.GetToken(t.Context())
+			renewed, err := getAccessToken(t.Context(), sessions)
 
 			if kept != "session-1" || renewed != "session-2" || err != nil {
 				t.Errorf("tokens %q then %q, %v, want session-1 until a minute before the end, then session-2", kept, renewed, err)
@@ -206,11 +216,11 @@ func newSignInOver(host *identity) (*signin.SignIn, *server) {
 	return signin.New(signin.Deps{Identity: host, Server: remote, Clock: machine, Servers: newSettings()}), remote
 }
 
-func TestGetLiveTokenWithoutIdentityReturnsNoTokenAndCreatesNone(t *testing.T) {
+func TestGetLiveAccessWithoutIdentityReturnsNoTokenAndCreatesNone(t *testing.T) {
 	host := &identity{}
 	sessions, remote := newSignInOver(host)
 
-	token, err := sessions.GetLiveToken(t.Context())
+	token, err := getLiveAccessToken(t.Context(), sessions)
 
 	if err != nil || token != "" || remote.countSignIns() != 0 || host.countCreates() != 0 {
 		t.Errorf("token %q, %v, %d sign-ins, %d identities made; want no token, no call of the server and no identity",
@@ -218,11 +228,11 @@ func TestGetLiveTokenWithoutIdentityReturnsNoTokenAndCreatesNone(t *testing.T) {
 	}
 }
 
-func TestGetTokenCreatesTheIdentityOfADeviceWithoutOneAndSignsIn(t *testing.T) {
+func TestGetAccessCreatesTheIdentityOfADeviceWithoutOneAndSignsIn(t *testing.T) {
 	host := &identity{}
 	sessions, remote := newSignInOver(host)
 
-	token, err := sessions.GetToken(t.Context())
+	token, err := getAccessToken(t.Context(), sessions)
 
 	if err != nil || token != "session-1" || host.countCreates() != 1 || remote.countSignIns() != 1 {
 		t.Errorf("token %q, %v, %d identities made, %d sign-ins; want session-1 after one identity and one sign-in",
@@ -230,12 +240,12 @@ func TestGetTokenCreatesTheIdentityOfADeviceWithoutOneAndSignsIn(t *testing.T) {
 	}
 }
 
-func TestGetTokenReturnsTheFailureOfTheKeyStoreAndKeepsNoSession(t *testing.T) {
+func TestGetAccessReturnsTheFailureOfTheKeyStoreAndKeepsNoSession(t *testing.T) {
 	failure := errors.New("the key store failed")
 	host := &identity{err: failure}
 	sessions, remote := newSignInOver(host)
 
-	token, err := sessions.GetToken(t.Context())
+	token, err := getAccessToken(t.Context(), sessions)
 
 	if !errors.Is(err, failure) || token != "" || remote.countSignIns() != 0 {
 		t.Errorf("token %q, %v, %d sign-ins; want the failure and no call of the server", token, err, remote.countSignIns())
@@ -261,20 +271,20 @@ func TestASessionIsDroppedOnceTheDeviceHasNoIdentity(t *testing.T) {
 	getToken(t, sessions)
 
 	host.setAccount("")
-	token, err := sessions.GetLiveToken(t.Context())
+	token, err := getLiveAccessToken(t.Context(), sessions)
 
 	if err != nil || token != "" || remote.countSignIns() != 1 {
 		t.Errorf("token %q, %v after %d sign-ins; want no token and no session of the identity that is gone", token, err, remote.countSignIns())
 	}
 }
 
-func TestGetLiveTokenReturnsNoTokenAfterTheIdentityOfTheDeviceChanged(t *testing.T) {
+func TestGetLiveAccessReturnsNoTokenAfterTheIdentityOfTheDeviceChanged(t *testing.T) {
 	host := newIdentity()
 	sessions, remote := newSignInOver(host)
 	getToken(t, sessions)
 
 	host.setAccount("5555 6666")
-	token, err := sessions.GetLiveToken(t.Context())
+	token, err := getLiveAccessToken(t.Context(), sessions)
 
 	if err != nil || token != "" || remote.countSignIns() != 1 {
 		t.Errorf("token %q, %v after %d sign-ins; want no token for the other identity and no sign-in", token, err, remote.countSignIns())
@@ -286,7 +296,7 @@ func TestCallersOfTheSameMomentShareOneSignIn(t *testing.T) {
 	var group sync.WaitGroup
 	for range 8 {
 		group.Go(func() {
-			if _, err := sessions.GetToken(t.Context()); err != nil {
+			if _, err := getAccessToken(t.Context(), sessions); err != nil {
 				t.Error(err)
 			}
 		})
@@ -318,41 +328,54 @@ func TestASessionIsNotUsedForServerAddressesItWasNotOpenedFor(t *testing.T) {
 	}
 }
 
-func TestGetLiveTokenReturnsNoTokenAndSignsNotInWithoutASession(t *testing.T) {
+func TestGetLiveAccessReturnsNoTokenAndSignsNotInWithoutASession(t *testing.T) {
 	sessions, _, remote := newSignIn(0)
 
-	token, err := sessions.GetLiveToken(t.Context())
+	token, err := getLiveAccessToken(t.Context(), sessions)
 
 	if err != nil || token != "" || remote.countSignIns() != 0 {
 		t.Errorf("token %q, %v after %d sign-ins, want no token and no sign-in", token, err, remote.countSignIns())
 	}
 }
 
-func TestGetLiveTokenReturnsTheTokenOfTheLiveSessionUntilItEnds(t *testing.T) {
+func TestGetLiveAccessReturnsTheTokenOfTheLiveSessionUntilItEnds(t *testing.T) {
 	sessions, machine, remote := newSignIn(0)
 	opened := getToken(t, sessions)
 
-	live, err := sessions.GetLiveToken(t.Context())
+	live, err := getLiveAccessToken(t.Context(), sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	machine.advance(time.Hour)
-	ended, err := sessions.GetLiveToken(t.Context())
+	ended, err := getLiveAccessToken(t.Context(), sessions)
 
 	if live != opened || ended != "" || err != nil || remote.countSignIns() != 1 {
 		t.Errorf("tokens %q then %q, %v after %d sign-ins, want %q while it lives, then none and no new sign-in", live, ended, err, remote.countSignIns(), opened)
 	}
 }
 
-func TestGetLiveTokenReturnsNoTokenForServerAddressesTheSessionWasNotOpenedFor(t *testing.T) {
+func TestGetLiveAccessReturnsNoTokenForServerAddressesTheSessionWasNotOpenedFor(t *testing.T) {
 	servers := newSettings()
 	sessions, _, _ := newSignInWithSettings(0, servers)
 	getToken(t, sessions)
 
-	servers.addresses = session.Addresses{Server: "https://elsewhere.example.org", SignInServer: "https://account.example.org"}
-	token, err := sessions.GetLiveToken(t.Context())
+	elsewhere := session.Addresses{Server: "https://elsewhere.example.org", SignInServer: "https://account.example.org"}
+	servers.addresses = elsewhere
+	access, err := sessions.GetLiveAccess(t.Context())
 
-	if err != nil || token != "" {
-		t.Errorf("token %q, %v, want none for other addresses", token, err)
+	if err != nil || access.Token != "" || access.Addresses != elsewhere {
+		t.Errorf("token %q for %+v, %v, want none for the addresses the settings hold", access.Token, access.Addresses, err)
+	}
+}
+
+func TestGetAccessReturnsTheServerAddressesTheSessionWasOpenedFor(t *testing.T) {
+	servers := newSettings()
+	opened := servers.addresses
+	sessions, _, _ := newSignInWithSettings(0, servers)
+
+	access, err := sessions.GetAccess(t.Context())
+
+	if err != nil || access.Token != "session-1" || access.Addresses != opened {
+		t.Errorf("token %q for %+v, %v, want session-1 for %+v", access.Token, access.Addresses, err, opened)
 	}
 }
