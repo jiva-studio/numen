@@ -72,7 +72,6 @@ export type RetryAfterAsking = <T>(
 
 const retryNever: RetryAfterAsking = (call) => call()
 
-/** Reads the identity again at each change the core reports, until `signal` is aborted. */
 const followChanges = async (
   api: IdentityApi,
   signal: AbortSignal,
@@ -138,6 +137,7 @@ export function createIdentityStore(
     )
   }
 
+  const generateWords = (): Promise<Result<readonly string[], string>> =>
     attempt(() => api.account.generateWords())
 
   const create = (words: readonly string[]): Promise<Result<IdentityInfo, string>> =>

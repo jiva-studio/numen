@@ -8,15 +8,7 @@ import type {
   LinkInfo,
 } from '@numen/core-client'
 import type { Result } from '@numen/result'
-import {
-  createAccountApi,
-  createBackupApi,
-  createDevicesApi,
-  createDeviceLinkApi,
-  createIdentityChangesApi,
-  type DeviceInfo,
-  type IdentityApi,
-} from '@/entities/identity'
+import { createIdentityApi, type DeviceInfo, type IdentityApi } from '@/entities/identity'
 
 const asDone = (): Result<undefined, IdentityFailure> => ({ ok: true, value: undefined })
 const asRefused = (): Result<never, IdentityFailure> => ({
@@ -24,7 +16,6 @@ const asRefused = (): Result<never, IdentityFailure> => ({
   error: { error: 'noLink', message: 'No link.' },
 })
 
-/** A watch of the identity that reports no change and ends when `signal` aborts. */
 async function* waitForAbort(signal: AbortSignal): AsyncGenerator<void> {
   await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
   yield* []
@@ -80,10 +71,5 @@ export const createDeviceInfo = (overrides: Partial<DeviceInfo> = {}): DeviceInf
 })
 
 /** The calls of the identity over a client of the core. */
-export const wrapIdentityClient = (client: IdentityCalls): IdentityApi => ({
-  account: createAccountApi(client),
-  link: createDeviceLinkApi(client),
-  devices: createDevicesApi(client),
-  backup: createBackupApi(client),
-  changes: createIdentityChangesApi(client),
-})
+export const wrapIdentityClient = (client: IdentityCalls): IdentityApi =>
+  createIdentityApi({ account: client, link: client, devices: client, backup: client })

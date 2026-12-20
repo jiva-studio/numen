@@ -11,13 +11,7 @@ import {
   createFileApi,
   createTextFileApi,
 } from '@/entities/file'
-import {
-  createAccountApi,
-  createBackupApi,
-  createDevicesApi,
-  createDeviceLinkApi,
-  createIdentityChangesApi,
-} from '@/entities/identity'
+import { createIdentityApi } from '@/entities/identity'
 import { createKeyFileApi } from '@/entities/key-file'
 import { createLicenseApi } from '@/entities/license'
 import { createLinkApi, createNoteApi } from '@/entities/note'
@@ -126,13 +120,7 @@ export function createWindowApi(transports: WindowTransports) {
       license: createLicenseApi(settingsClients.licenses),
       keyFile: createKeyFileApi(settingsClients.keyFile),
       vectorRecipes: createVectorRecipesApi(settingsClients.vectorRecipes),
-      identity: {
-        account: createAccountApi(settingsClients.identity.account),
-        link: createDeviceLinkApi(settingsClients.identity.link),
-        devices: createDevicesApi(settingsClients.identity.devices),
-        backup: createBackupApi(settingsClients.identity.backup),
-        changes: createIdentityChangesApi(settingsClients.identity.account),
-      },
+      identity: createIdentityApi(settingsClients.identity),
       settings: createSettingsApi(
         settingsClients.settingsService,
         pluginClients.pluginProcessService,
