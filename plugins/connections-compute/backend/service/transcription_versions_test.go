@@ -11,8 +11,6 @@ import (
 // subtitlesPluginID is another plugin that makes text versions of recordings.
 const subtitlesPluginID = "md.numen.example.subtitles"
 
-// putSubtitles puts a text version of the subtitles plugin for the lecture, in a file named as the plugin names its
-// transcripts, made from the source or from the recording itself for an empty source.
 func (w *transcription) putSubtitles(t *testing.T, key string, source domain.TextVersion) domain.TextVersion {
 	t.Helper()
 	file := key + ".jsonl"
@@ -49,7 +47,7 @@ func TestARecordingWhoseLiveTextIsTheSubtitlesOfAnotherPluginIsTranscribed(t *te
 	}
 }
 
-func TestARecordingWhoseLiveTextIsMadeFromItsTranscriptIsDone(t *testing.T) {
+func TestARecordingWhoseLiveTextIsMadeFromItsTranscriptIsNotTranscribedAgain(t *testing.T) {
 	w := newTranscription(t, "session-1")
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)

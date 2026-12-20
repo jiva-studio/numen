@@ -308,7 +308,7 @@ func TestAStartThatFailedIsTriedAgainOnTheNextUpdate(t *testing.T) {
 	s.checkStartedPaths(t, "lectures/ohm.mp3")
 }
 
-func TestARecordingWhoseTextIsMadeLeavesThePendingFile(t *testing.T) {
+func TestARecordingWhoseTextIsMadeIsDroppedFromThePendingFile(t *testing.T) {
 	s := newScene(t, "lectures/ohm.mp3")
 	s.restart(newRuns("lectures/ohm.mp3"))
 

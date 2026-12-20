@@ -395,3 +395,39 @@ func TestAFollowCanceledByTheCloseIsNotReported(t *testing.T) {
 		t.Errorf("reported %d failures, want none for a follow the close canceled", count)
 	}
 }
+
+func TestTheShownVaultIsNotFollowedWhenTheSettingTurnedOffMeanwhile(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	asked, answer := make(chan struct{}), make(chan struct{})
+	auto := feed.NewAutomatic(s.follower, func(context.Context) (domain.VaultID, error) {
+		close(asked)
+		<-answer
+		return s.vault.Vault().ID, nil
+	}, func(string, error) {})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	<-asked
+
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
+	close(answer)
+	auto.Close()
+
+	s.checkStartedPaths(t)
+}
+
+func TestOnlyTurningTheSettingOnReadsTheShownVault(t *testing.T) {
+	s := newScene(t)
+	var asked atomic.Int32
+	auto := feed.NewAutomatic(s.follower, func(context.Context) (domain.VaultID, error) {
+		asked.Add(1)
+		return "", errors.New("no window is open")
+	}, func(string, error) {})
+
+	for _, value := range []string{"true", "true", "false", "false"} {
+		auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: value})
+	}
+	auto.Close()
+
+	if count := asked.Load(); count != 1 {
+		t.Errorf("the shown vault was read %d times, want once when the setting turned on", count)
+	}
+}

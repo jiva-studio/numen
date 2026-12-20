@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/hostsettings"
 )
 
@@ -53,18 +54,16 @@ func TestACanceledCallEndsWithTheCancel(t *testing.T) {
 	}
 }
 
-func redirectToTheStand(t *testing.T, w world) {
+func redirectToTheStand(t *testing.T, w world, path string) {
 	t.Helper()
-	redirect := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		http.Redirect(rw, r, w.standURL+r.URL.RequestURI(), http.StatusTemporaryRedirect)
-	}))
+	redirect := httptest.NewServer(http.RedirectHandler(w.standURL+path, http.StatusTemporaryRedirect))
 	t.Cleanup(redirect.Close)
 	w.settings.Apply(map[string]string{hostsettings.SettingServer: redirect.URL + "/", hostsettings.SettingSignInServer: w.signIn.URL})
 }
 
 func TestAChatDoesNotFollowARedirectOfTheServer(t *testing.T) {
 	w := newWorld(t, "session-1")
-	redirectToTheStand(t, w)
+	redirectToTheStand(t, w, fakecompute.ChatPath)
 
 	_, err := chatWith(t, w, map[string]string{}, newChatRequest("Where does the heron nest?"))
 
@@ -75,7 +74,7 @@ func TestAChatDoesNotFollowARedirectOfTheServer(t *testing.T) {
 
 func TestATranscriptionDoesNotFollowARedirectOfTheServer(t *testing.T) {
 	w := newTranscription(t, "session-1")
-	redirectToTheStand(t, w.world)
+	redirectToTheStand(t, w.world, fakecompute.ListenPath)
 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)

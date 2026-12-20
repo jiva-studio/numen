@@ -48,7 +48,7 @@ type State int
 
 const (
 	// StateStarted is a transcription the start began.
-	// gomutants:disable-next-line INTEGER_INCREMENT reason="the states are compared only with each other by name, never as numbers or with zero"
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_DECREMENT,INTEGER_INCREMENT reason="the states are compared only with each other by name; the zero state comes only with an error, which is read first"
 	StateStarted State = iota + 1
 	// StateRunning is a transcription that was running already.
 	StateRunning

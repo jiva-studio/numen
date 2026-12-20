@@ -32,7 +32,7 @@ type State int
 
 const (
 	// StateStarted is a transcription the start began.
-	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_INCREMENT reason="the states are compared only with each other by name; the zero state comes only with an error, which is read first"
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_DECREMENT,INTEGER_INCREMENT reason="the states are compared only with each other by name; the zero state comes only with an error, which is read first"
 	StateStarted State = iota + 1
 	// StateRunning is a transcription that was running already.
 	StateRunning
@@ -115,6 +115,7 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 		return err
 	}
 	if err := changes.Follow(ctx, from, getEvents(), u.apply, u.review); err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="a failed follow keeps its cursor, so the next update replays the same batches, which set and delete by number alone, or the same review, which clears the set first"
 		one.isLoaded = false
 		return fmt.Errorf("follow the file changes: %w", err)
 	}
@@ -256,6 +257,7 @@ func readPendingFiles(ctx context.Context, vault Vault) (map[int64]string, bool,
 		return nil, false, nil
 	}
 	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="the one caller returns the error before it reads whether the file was read"
 		return nil, false, fmt.Errorf("read %s: %w", PendingFile, err)
 	}
 	files, ok := vault.Pending.ParseFiles(content)

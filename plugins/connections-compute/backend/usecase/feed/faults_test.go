@@ -93,7 +93,7 @@ func TestACursorTheStoreCannotForgetFailsTheUpdate(t *testing.T) {
 	s.checkStartedPaths(t)
 }
 
-func TestTheEndOfARunThatWasNotWrittenIsNotStartedAgain(t *testing.T) {
+func TestARunWhoseEndTheStoreRefusedIsNotStartedAgain(t *testing.T) {
 	s := newScene(t, "lectures/ohm.mp3")
 	store := newFaultyStore(s.store)
 	follower := newFollowerOver(s, store)
@@ -239,5 +239,32 @@ func TestAWalkStopsAtAResetAndReportsIt(t *testing.T) {
 	}
 	if len(reported) != 1 {
 		t.Errorf("reported %v, want the reset of the walk once", reported)
+	}
+}
+
+func TestARecordingRemovedWhileTheFeedWasRebuiltIsNotStarted(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.runs.failing["lectures/ohm.mp3"] = true
+	s.update(t)
+
+	s.vault.Remove("lectures/ohm.mp3")
+	s.vault.ResetFeed()
+	s.runs.failing["lectures/ohm.mp3"] = false
+	s.update(t)
+
+	s.checkStartedPaths(t)
+}
+
+func TestAnUpdateThatEndsNoRunDoesNotWriteThePendingFile(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	store := newFaultyStore(s.store)
+	follower := newFollowerOver(s, store)
+	if err := follower.Execute(t.Context(), "Lectures"); err != nil {
+		t.Fatal(err)
+	}
+	store.failNextWrite(feed.PendingFile)
+
+	if err := follower.Execute(t.Context(), "Lectures"); err != nil {
+		t.Errorf("an update with the run still going answered %v, want nothing written", err)
 	}
 }

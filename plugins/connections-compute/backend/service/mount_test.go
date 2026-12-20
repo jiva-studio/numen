@@ -30,7 +30,7 @@ type mounted struct {
 	url string
 }
 
-func newMounted(t *testing.T) mounted {
+func mountBackend(t *testing.T) mounted {
 	t.Helper()
 	silentHost := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(silentHost.Close)
@@ -52,8 +52,6 @@ func (m mounted) configure(t *testing.T, values map[string]string) {
 	}
 }
 
-// post sends the JSON body to the procedure as the host does, framed as a stream for a streaming procedure, and
-// returns the answer.
 func (m mounted) post(t *testing.T, procedure string, body any, isStream bool) []byte {
 	t.Helper()
 	message, err := json.Marshal(body)
@@ -106,7 +104,7 @@ func TestTheBackendIsNotMountedWithoutAHost(t *testing.T) {
 }
 
 func TestTheMountedBackendServesTheConnectionTheCommandAndTheToolWithTheSettingsOfTheHost(t *testing.T) {
-	m := newMounted(t)
+	m := mountBackend(t)
 
 	m.configure(t, map[string]string{
 		hostsettings.SettingServer: "https://compute.example.org/", hostsettings.SettingSignInServer: "https://account.example.org",

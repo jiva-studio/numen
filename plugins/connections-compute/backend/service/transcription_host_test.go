@@ -21,7 +21,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/usecase/transcribe"
 )
 
-// holdRecordings puts a gate before the Compute stand-in that holds each recording sent until the returned release.
 func holdRecordings(t *testing.T, w *transcription) func() {
 	t.Helper()
 	released := make(chan struct{})
@@ -262,22 +261,18 @@ func TestAFailureTheHostCannotShowIsReportedWithTheFailure(t *testing.T) {
 	}
 }
 
-// deadlineTasks is the list of tasks of the host, recording how long each report of a task may take.
+// deadlineTasks is the list of tasks of the host, recording the deadline of each report of a task.
 type deadlineTasks struct {
 	transcribe.Tasks
-	mu    sync.Mutex
-	times []time.Duration
+	mu        sync.Mutex
+	deadlines []time.Time
 }
 
 func (d *deadlineTasks) record(ctx context.Context) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	deadline, isBounded := ctx.Deadline()
-	if !isBounded {
-		d.times = append(d.times, 0)
-		return
-	}
-	d.times = append(d.times, time.Until(deadline))
+	deadline, _ := ctx.Deadline()
+	d.deadlines = append(d.deadlines, deadline)
 }
 
 func (d *deadlineTasks) ReportTask(ctx context.Context, task host.Task) error {
@@ -290,24 +285,34 @@ func (d *deadlineTasks) FinishTask(ctx context.Context, id string) error {
 	return d.Tasks.FinishTask(ctx, id)
 }
 
+func getDeadline(t *testing.T, span time.Duration) time.Time {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), span)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	return deadline
+}
+
 func TestTheHostHasTenSecondsForEachReportOfATask(t *testing.T) {
-	tasks := &deadlineTasks{Tasks: nil, mu: sync.Mutex{}, times: nil}
+	tasks := &deadlineTasks{Tasks: nil, mu: sync.Mutex{}, deadlines: nil}
 	w := newTranscriptionInWorld(t, newWorld(t, "session-1"), hostWraps{
 		files: nil, store: nil, texts: nil,
 		tasks: func(queue transcribe.Tasks) transcribe.Tasks { tasks.Tasks = queue; return tasks },
 	})
+	earliest := getDeadline(t, 9*time.Second)
 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
 
+	latest := getDeadline(t, 10*time.Second)
 	tasks.mu.Lock()
 	defer tasks.mu.Unlock()
-	if len(tasks.times) != 2 {
-		t.Fatalf("the host got %d reports, want the start and the finish", len(tasks.times))
+	if len(tasks.deadlines) != 2 {
+		t.Fatalf("the host got %d reports, want the start and the finish", len(tasks.deadlines))
 	}
-	for _, left := range tasks.times {
-		if left <= 9*time.Second || left > 10*time.Second {
-			t.Errorf("a report may take %v, want ten seconds", left)
+	for _, deadline := range tasks.deadlines {
+		if !deadline.After(earliest) || deadline.After(latest) {
+			t.Errorf("a report must end by %v, want ten seconds after it starts, between %v and %v", deadline, earliest, latest)
 		}
 	}
 }
