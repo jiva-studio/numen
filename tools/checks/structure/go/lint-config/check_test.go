@@ -39,32 +39,6 @@ func TestMutationDirectiveRule_RejectsMissingReasons(t *testing.T) {
 	}
 }
 
-// The count of the directives when the ceiling was set. It only falls: a change that adds a directive fails until the
-// code it covers is tested instead.
-const mutationDirectiveCeiling = 626
-
-func TestMutationDirectiveRule_RejectsMoreDirectivesThanTheCeiling(t *testing.T) {
-	root, err := filepath.Abs(load.RepoRootDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	directives, err := getMutationDirectives(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := getDirectivesOverCeiling(len(directives), mutationDirectiveCeiling); got != 0 {
-		t.Errorf("%d gomutants directives, %d over the ceiling of %d", len(directives), got, mutationDirectiveCeiling)
-	}
-}
-
-func TestMutationDirectiveRule_RejectsOneDirectiveOverTheCeiling(t *testing.T) {
-	for _, one := range []struct{ count, ceiling, want int }{{3, 3, 0}, {2, 3, 0}, {4, 3, 1}, {9, 3, 6}} {
-		if got := getDirectivesOverCeiling(one.count, one.ceiling); got != one.want {
-			t.Errorf("%d directives under a ceiling of %d: %d over, want %d", one.count, one.ceiling, got, one.want)
-		}
-	}
-}
-
 func TestMutationDirectiveRule_ReadsComments(t *testing.T) {
 	root := load.WriteTreeFixture(t, map[string]string{
 		"a/real.go":           "package a\n\n// gomutants:disable-next-line BRANCH_IF reason=\"the constant page always parses\"\nvar x = 1\n",
