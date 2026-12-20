@@ -73,13 +73,6 @@ func (u *StartLink) newLink(ctx context.Context, role identitydomain.LinkRole, m
 }
 
 func (u *StartLink) setHostIdentity(ctx context.Context, link *pendingLink) error {
-	isRestoring, err := u.record.HasPendingRestore(ctx)
-	if err != nil {
-		return err
-	}
-	if isRestoring {
-		return identitydomain.ErrRestorePending
-	}
 	me, err := u.record.ReadIdentity(ctx)
 	if err != nil {
 		return err

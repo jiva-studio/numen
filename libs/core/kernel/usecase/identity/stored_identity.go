@@ -33,8 +33,16 @@ func (s *StoredIdentity) ReadState(ctx context.Context) (identitylib.State, erro
 	return d.records.readState(ctx)
 }
 
-// ReadIdentity returns the identity of this device as the person sees it, or identity.ErrNoIdentity.
+// ReadIdentity returns the identity of this device as the person sees it, identity.ErrNoIdentity, or identity.ErrRestorePending
+// while the identity restored from its words waits to be joined to a chain of its root: until then it extends no chain.
 func (s *StoredIdentity) ReadIdentity(ctx context.Context) (identitydomain.Identity, error) {
+	d, err := s.open()
+	if err != nil {
+		return identitydomain.Identity{}, err
+	}
+	if d.progress.pending.read(ctx) != nil {
+		return identitydomain.Identity{}, identitydomain.ErrRestorePending
+	}
 	state, err := s.ReadState(ctx)
 	if err != nil {
 		return identitydomain.Identity{}, err
@@ -82,14 +90,4 @@ func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Rec
 		return err
 	}
 	return d.records.writeNewState(ctx, state.Record, state.Chain)
-}
-
-// HasPendingRestore reports whether the identity of this device was restored from its words and waits to be joined to a chain of
-// its root: until then it extends no chain.
-func (s *StoredIdentity) HasPendingRestore(ctx context.Context) (bool, error) {
-	d, err := s.open()
-	if err != nil {
-		return false, err
-	}
-	return d.progress.pending.read(ctx) != nil, nil
 }

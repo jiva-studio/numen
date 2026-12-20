@@ -45,7 +45,6 @@ func readAccountKeys(ctx context.Context, records records, pending restoreReader
 	return state.OpenAccountKeys()
 }
 
-// refuseBeforeJoin refuses what a plugin would sign or seal with an identity whose keys and chain the pending join of a restore replaces.
 func refuseBeforeJoin(ctx context.Context, pending restoreReader) error {
 	if pending.read(ctx) != nil {
 		return identitydomain.ErrRestorePending

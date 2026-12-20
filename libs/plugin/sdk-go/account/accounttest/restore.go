@@ -173,7 +173,6 @@ func buildRestoredIdentity(restore *pendingRestore, now time.Time) (fakeIdentity
 	return appendDevice(restore, chain, keys, now)
 }
 
-// joinRestore returns the identity a chain of the root makes of the restore, or nil for no chain: the restored identity stays.
 func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (*fakeIdentity, v1.ErrorCode, error) {
 	if len(chainBytes) == 0 {
 		return nil, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil

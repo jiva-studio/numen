@@ -370,7 +370,6 @@ func isRevoked(record fakeIdentity) bool {
 	})
 }
 
-// readIdentityAfterJoin reads the identity for a call that signs or seals for the plugin, which a restore whose join is pending refuses.
 func (f *Fake) readIdentityAfterJoin() (fakeIdentity, v1.ErrorCode, error) {
 	record, code, err := f.read()
 	if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {

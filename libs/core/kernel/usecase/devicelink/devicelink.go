@@ -17,7 +17,8 @@ import (
 type IdentityRecord interface {
 	// ReadState returns the record and the chain of this device, or identity.ErrNoIdentity.
 	ReadState(ctx context.Context) (identitylib.State, error)
-	// ReadIdentity returns the identity of this device as the person sees it, or identity.ErrNoIdentity.
+	// ReadIdentity returns the identity of this device as the person sees it, identity.ErrNoIdentity, or identity.ErrRestorePending
+	// while the identity restored from its words waits to be joined to a chain of its root.
 	ReadIdentity(ctx context.Context) (identitydomain.Identity, error)
 	// CheckAbsent returns nil when this device holds no identity that can be used, and identity.ErrIdentityExists when it holds one.
 	CheckAbsent(ctx context.Context) error
@@ -26,8 +27,6 @@ type IdentityRecord interface {
 	// WriteJoined keeps the record and the chain of this device once it joined an account (identity.ErrChainOutdated
 	// for a chain shorter than one of the account this device has held).
 	WriteJoined(ctx context.Context, record identitylib.Record, chain identitylib.Chain) error
-	// HasPendingRestore reports whether the identity was restored from its words and waits to be joined to a chain of its root.
-	HasPendingRestore(ctx context.Context) (bool, error)
 }
 
 // DeviceName gives the name a device is listed under in the device chain.
