@@ -26,6 +26,7 @@ import {
   isTargetIssue,
   planIssue,
   readCount,
+  readFollows,
   readKeys,
   renderBody,
   renderComment,
@@ -530,17 +531,32 @@ test('no survivors left: an open issue is closed, a closed one is left alone', (
   assert.equal(planIssue(undefined, []).action, 'none')
 })
 
-test('a survivor on a closed issue reopens it', () => {
-  assert.equal(
-    planIssue({ state: 'CLOSED', body: bodyWith([]) }, [survivor('aaaaaa1111')]).action,
-    'reopen',
-  )
+test('a survivor after the issue was closed opens a new issue that follows the closed one', () => {
+  const closed = { number: 12, state: 'CLOSED', body: bodyWith([]) }
+  const plan = planIssue(closed, [survivor('aaaaaa1111')])
+  assert.equal(plan.action, 'create')
+  assert.equal(plan.follows, 12)
+})
+
+test('a new issue names the closed issue it follows', () => {
+  const body = renderBody({
+    name: ts.name,
+    summary: { counts: { Survived: 1 }, total: 1, efficacy: 0 },
+    survivors: [survivor('aaaaaa1111')],
+    link,
+    runUrl: 'https://example.test/runs/1',
+    follows: 12,
+  })
+  assert.ok(body.includes('Follows #12.'))
+  assert.ok(!bodyWith(['aaaaaa1111']).includes('Follows #'))
+  assert.equal(readFollows(body), 12)
+  assert.equal(readFollows(bodyWith(['aaaaaa1111'])), null)
 })
 
 test('reaching the efficacy threshold closes an open issue and leaves others untouched', () => {
   const one = [survivor('aaaaaa1111')]
   const open = { state: 'OPEN', body: bodyWith(['aaaaaa1111']) }
-  const closed = { state: 'CLOSED', body: bodyWith(['aaaaaa1111']) }
+  const closed = { number: 7, state: 'CLOSED', body: bodyWith(['aaaaaa1111']) }
 
   assert.equal(planIssue(open, one, MIN_EFFICACY).action, 'close')
   assert.equal(planIssue(closed, one, MIN_EFFICACY).action, 'none')
@@ -548,7 +564,11 @@ test('reaching the efficacy threshold closes an open issue and leaves others unt
   assert.equal(planIssue(open, one, MIN_EFFICACY + 5).action, 'close')
 
   assert.equal(planIssue(open, one, MIN_EFFICACY - 0.1).action, 'update')
-  assert.equal(planIssue(closed, one, MIN_EFFICACY - 0.1).action, 'reopen')
+  assert.deepEqual(planIssue(closed, one, MIN_EFFICACY - 0.1), {
+    action: 'create',
+    fresh: [],
+    follows: 7,
+  })
   assert.equal(planIssue(undefined, one, MIN_EFFICACY - 0.1).action, 'create')
 })
 
