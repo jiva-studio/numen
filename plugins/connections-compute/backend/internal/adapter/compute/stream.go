@@ -225,7 +225,6 @@ func (r *chatReader) takeLine(data *bytes.Buffer, one streamLine) error {
 			return err
 		}
 	}
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="with no error the lines below return that same nil error"
 	if one.err == nil || r.isDone {
 		return nil
 	}

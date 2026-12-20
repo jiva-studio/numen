@@ -82,7 +82,6 @@ func (s *Server) EmbedTexts(ctx context.Context, address, token string, batch em
 		return embedding.Vectors{}, errors.Join(session.ErrUnreachable, err)
 	}
 	defer closeBody(response.Body)
-	// gomutants:disable-next-line EXPRESSION_REMOVE,INTEGER_DECREMENT reason="net/http reads a 1xx answer as interim and no upgrade is asked for, so a final status below 200 never arrives"
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return embedding.Vectors{}, readStatus(response)
 	}

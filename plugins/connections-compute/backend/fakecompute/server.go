@@ -185,7 +185,6 @@ func getVector(text string, dimensions int) []float32 {
 	values := make([]float32, dimensions)
 	var norm float64
 	for i := range values {
-		// gomutants:disable-next-line INTEGER_INCREMENT reason="index 1 is no multiple of the digest length, so checking from index 1 instead of 0 hashes again at the same indexes"
 		if i > 0 && i%len(sum) == 0 {
 			sum = sha256.Sum256(sum[:])
 		}
