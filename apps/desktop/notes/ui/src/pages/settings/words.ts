@@ -25,7 +25,7 @@ export const WORDS = {
   identityRestoreTypeDetail: 'Type the words of two sheets',
   identityJoin: 'Use existing',
   identityLinkDevice: 'Link a new device',
-  identityLinkNeedsAccount: 'Needs Numen Account',
+  identityLinkNeedsAccount: 'Turn on the Numen Account plugin to link a device.',
   identityAccount: 'Identity fingerprint',
   identityAccountDetail: 'Compare it when you link a device',
   identityThisDevice: 'This device',

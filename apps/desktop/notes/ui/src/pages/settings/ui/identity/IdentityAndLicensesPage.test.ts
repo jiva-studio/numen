@@ -339,17 +339,36 @@ describe('the page "Identity and licenses"', () => {
     expect(findButton(tab, 'Create identity')).toBeUndefined()
   })
 
-  it('keeps Link a new device off and says it needs Numen Account while the plugin is off', async () => {
+  it('keeps Link a new device off with the reason as its tooltip while Numen Account is off', async () => {
     const account = { isEnabled: ref(false), enable: vi.fn(() => Promise.resolve()) }
     const { tab } = await createPage(IDENTITY, undefined, {}, account)
-    expect(findButton(tab, 'Link a new device')?.attributes('disabled')).toBeDefined()
-    expect(tab.text()).toContain('Needs Numen Account')
+    const link = findButton(tab, 'Link a new device')
+    expect(link?.attributes('aria-disabled')).toBe('true')
+    expect(tab.text()).not.toContain('Needs Numen Account')
+    await link?.trigger('mouseenter')
+    expect(getBody(tab).get('[role="tooltip"]').text()).toBe(
+      'Turn on the Numen Account plugin to link a device.',
+    )
+    await press(tab, 'Link a new device')
+    expect(hasDialog(tab)).toBe(false)
     account.isEnabled.value = true
     await flushPromises()
-    expect(findButton(tab, 'Link a new device')?.attributes('disabled')).toBeUndefined()
-    expect(tab.text()).not.toContain('Needs Numen Account')
+    expect(findButton(tab, 'Link a new device')?.attributes('aria-disabled')).toBeUndefined()
     await press(tab, 'Link a new device')
     expect(getDialog(tab).text()).toContain('Link a device')
+  })
+
+  it('keeps Use existing off with the reason as its tooltip while Numen Account is off', async () => {
+    const account = { isEnabled: ref(false), enable: vi.fn(() => Promise.resolve()) }
+    const { tab } = await createPage(undefined, undefined, {}, account)
+    const join = findButton(tab, 'Use existing')
+    expect(join?.attributes('aria-disabled')).toBe('true')
+    await join?.trigger('mouseenter')
+    expect(getBody(tab).get('[role="tooltip"]').text()).toBe(
+      'Turn on the Numen Account plugin to link a device.',
+    )
+    await press(tab, 'Use existing')
+    expect(hasDialog(tab)).toBe(false)
   })
 
   it('shows the twelve numbered recovery words alone in the first step', async () => {

@@ -67,7 +67,7 @@ const toast = computed(() => {
   return kit.isSaved.value ? words.kitSaved : ''
 })
 
-const noneActions = computed(() => getNoneActions(call.isBusy.value))
+const noneActions = computed(() => getNoneActions(call.isBusy.value, props.identity.account.isEnabled.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 watchBackupRequest(() => props.backupRequest, current, {

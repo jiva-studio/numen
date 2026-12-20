@@ -50,7 +50,7 @@ export const WORDS = {
   linkDoneTitle: 'The device is linked',
   linkDoneDetail: 'It has the identity now.',
   linkFailedTitle: 'The link failed',
-  linkChecking: 'Make sure this is your new device.',
+  linkLinked: (name: string) => (name === '' ? 'Device linked' : `${name} linked`),
   linkTryAgain: 'Try again',
   linkDone: 'Done',
   linkDeviceName: 'Device name',

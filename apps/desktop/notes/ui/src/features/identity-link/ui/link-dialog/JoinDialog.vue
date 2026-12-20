@@ -50,7 +50,6 @@ const emit = defineEmits<{
       v-else
       :view="state.view"
       :link="state.link"
-      role="joiner"
       :problem="state.problem"
     />
     <template #actions>

@@ -47,7 +47,7 @@ const isLinking = ref(false)
 const canLink = computed(() => props.account?.isEnabled.value !== false)
 const replacing = ref('')
 const accountActions = computed<readonly CardActionItem[]>(() => [
-  ...(props.info.isBackedUp || props.info.isRevoked ? [] : getRestoreActions(props.isBusy)),
+  ...(props.info.isBackedUp || props.info.isRevoked ? [] : getRestoreActions(props.isBusy, canLink.value)),
   {
     id: 'delete',
     label: props.info.isRevoked ? words.deviceDeleteRevoked : words.identityDelete,
@@ -106,13 +106,11 @@ function onConfirmReplace(): void {
 
   <IslandCard class="identity-details__devices" :title="words.identityDevices">
     <template #aside>
-      <span v-if="!info.isRevoked && !canLink" class="settings-badge">
-        {{ words.identityLinkNeedsAccount }}
-      </span>
       <CardAction
         v-if="!info.isRevoked"
         is-primary
         :is-disabled="!canLink"
+        v-bind="canLink ? {} : { disabledReason: words.identityLinkNeedsAccount }"
         :label="words.identityLinkDevice"
         @click="isLinking = true"
       >

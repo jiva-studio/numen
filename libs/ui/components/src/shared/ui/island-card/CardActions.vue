@@ -49,6 +49,9 @@ const overflow = computed<readonly MenuItem[]>(() =>
       text: item.label,
       isDisabled: item.isDisabled === true,
       isDanger: item.isDanger === true,
+      ...(item.isDisabled === true && item.disabledReason !== undefined
+        ? { detail: item.disabledReason }
+        : {}),
     })),
 )
 
@@ -112,6 +115,7 @@ function getChoiceIcon(id: string): Component | undefined {
     :aria-haspopup="item.choices !== undefined ? 'menu' : undefined"
     :aria-expanded="item.choices !== undefined ? choice?.item.id === item.id : undefined"
     :is-disabled="item.isDisabled === true"
+    v-bind="item.disabledReason === undefined ? {} : { disabledReason: item.disabledReason }"
     @click="onPress(item, $event)"
   >
     <component :is="item.icon" :size="14" aria-hidden="true" />

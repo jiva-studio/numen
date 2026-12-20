@@ -134,6 +134,24 @@ describe('the dialog that links a new device', () => {
     expect(getScreen().findAll('ol li[data-state="done"]')).toHaveLength(2)
   })
 
+  it('says which device is linked once linked', async () => {
+    await mountDialog(createLinkInfo({ phase: 'linked', peerName: 'Phone' }))
+    expect(getScreen().get('[role="status"]').text()).toBe('Phone linked')
+  })
+
+  it('shows the new device with its whole fingerprint and asks nothing more', async () => {
+    await mountDialog(
+      createLinkInfo({
+        phase: 'confirmPeer',
+        peerName: 'Phone',
+        peerFingerprint: '1111 2222 3333 4444 5555 6666 7777 8888',
+      }),
+    )
+    expect(getScreen().text()).toContain('1111 2222 3333 4444')
+    expect(getScreen().text()).toContain('5555 6666 7777 8888')
+    expect(getScreen().text()).not.toContain('Make sure this is your new device.')
+  })
+
   it('ends with one action, Done, once the device is linked', async () => {
     await mountDialog(createLinkInfo({ phase: 'linked' }))
     expect(findButton(/^Done$/)).toBeTruthy()

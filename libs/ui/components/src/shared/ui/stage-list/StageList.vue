@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One fixed, ordered list of the stages of a task. Every stage keeps its row from the first frame to the last:
- * a done stage shows a check, the active one a spinner, a coming one an empty circle.
+ * a done stage shows a check, the active one a spinner, a coming one an empty circle. Only the marker and the colour change, so a label keeps its width and its line breaks in every state.
  */
 import { Check, Circle } from '@lucide/vue'
 import Spinner from '../spinner/Spinner.vue'
@@ -53,10 +53,6 @@ defineProps<{ stages: readonly Stage[] }>()
 .stage-list__row--done,
 .stage-list__row--active {
   color: var(--numen-ink);
-}
-
-.stage-list__row--active .stage-list__label {
-  font-weight: var(--numen-weight-semibold);
 }
 
 .stage-list__marker {
