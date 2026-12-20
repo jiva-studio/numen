@@ -51,6 +51,23 @@ func TestTheFileIsWatchedAgainWhenAReaderSubscribesAfterTheLastOneLeft(t *testin
 	expectChange(t, reader.await(t), []string{"app", "appearance", "mode"}, `"dark"`)
 }
 
+// A plugin host that stops following the settings ends the watch of the file: a reader that subscribes later is
+// measured against the file as it is then, so a save made while no one followed is no change to it.
+func TestAPluginHostThatStopsFollowingTheSettingsEndsTheWatchOfTheFile(t *testing.T) {
+	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
+	container.StopFollowingSettings(cfg.Preferences, cfg.Resources)
+	if err := os.WriteFile(path, []byte(`{"app":{"appearance":{"mode":"dark"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader := listen(t, cfg)
+
+	if err := os.WriteFile(path, []byte(`{"app":{"appearance":{"mode":"dark","textScale":1.2}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	expectChange(t, reader.await(t), []string{"app", "appearance", "textScale"}, `1.2`)
+}
+
 func TestAWriteThatDisablesAPluginReachesThePluginHost(t *testing.T) {
 	cfg, _, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
