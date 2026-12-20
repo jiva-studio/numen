@@ -144,3 +144,29 @@ func TestDeletingAndListingRecipesReportTheirFailure(t *testing.T) {
 		})
 	}
 }
+
+// The indexer can make a recipe current after the window listed it as not current. The deletion that
+// follows is refused and deletes nothing.
+func TestDeleteRecipeRefusesTheRecipeMadeCurrentAfterTheListing(t *testing.T) {
+	db := openDB(t)
+	ctx := t.Context()
+	embedTwoRecipes(t, db)
+	if listed := readRecipes(t, db); len(listed) != 2 || listed[1].Recipe != narrowRecipe(1024) || listed[1].IsCurrent {
+		t.Fatalf("listed %+v, want the wide recipe not current", listed)
+	}
+	if err := db.Chunks().VectorIndex().FitVectors(ctx, 1024, narrowRecipe(1024), "Wide model"); err != nil {
+		t.Fatal(err)
+	}
+
+	err := db.Chunks().VectorIndex().DeleteRecipe(ctx, narrowRecipe(1024))
+	if !errors.Is(err, searchsource.ErrCurrentRecipe) {
+		t.Errorf("answered %v, want %v", err, searchsource.ErrCurrentRecipe)
+	}
+	want := []searchsource.RecipeUsage{
+		{Recipe: narrowRecipe(384), Name: "Small model", Width: 384, Bytes: 384 + hashBytes},
+		{Recipe: narrowRecipe(1024), Name: "Wide model", Width: 1024, Bytes: 1024 + hashBytes, IsCurrent: true},
+	}
+	if got := readRecipes(t, db); !slices.Equal(got, want) {
+		t.Errorf("listed %+v, want %+v", got, want)
+	}
+}
