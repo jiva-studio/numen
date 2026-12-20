@@ -1,6 +1,7 @@
 package client_test
 
 import (
+	"bytes"
 	"errors"
 	"net"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 )
@@ -66,5 +68,40 @@ func TestBusyTransport_ReturnsTheFailureOfTheNextTransport(t *testing.T) {
 
 	if !errors.Is(err, syscall.ECONNREFUSED) || !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("GetAccountChain over a failed connection = %v, want ErrUnreachable with the connection error", err)
+	}
+}
+
+func newDeletionAnswer(state string) error {
+	answer := connect.NewError(connect.CodeUnavailable, errors.New("account deletion in progress"))
+	answer.Meta().Set(accountprotocol.HeaderRetryAfter, "30")
+	if state != "" {
+		answer.Meta().Set(accountprotocol.HeaderDeletionState, state)
+	}
+	return answer
+}
+
+func TestBusyTransport_ReadsADeletionTheServerAnswersAsPendingAsDeleted(t *testing.T) {
+	t.Parallel()
+	stub, address := serveStub(t, accountprotocol.Version)
+	stub.fail = newDeletionAnswer("pending")
+	busy := &http.Client{Transport: accountclient.BusyTransport{}}
+
+	err := accountclient.NewAccountClient(address, busy, func() string { return "token" }).DeleteAccount(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{8}, 64))
+
+	if err != nil {
+		t.Errorf("DeleteAccount the server answers as pending = %v, want no error", err)
+	}
+}
+
+func TestBusyTransport_ReadsAnUnavailableDeletionWithoutThePendingStateAsBusy(t *testing.T) {
+	t.Parallel()
+	stub, address := serveStub(t, accountprotocol.Version)
+	stub.fail = newDeletionAnswer("")
+	busy := &http.Client{Transport: accountclient.BusyTransport{}}
+
+	err := accountclient.NewAccountClient(address, busy, func() string { return "token" }).DeleteAccount(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{8}, 64))
+
+	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](err); !isLimited || limited.RetryAfter != 30*time.Second {
+		t.Errorf("DeleteAccount of a busy server = %v, want a RateLimitedError of 30s", err)
 	}
 }

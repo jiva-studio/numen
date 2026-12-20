@@ -39,10 +39,6 @@ func TestCloud_SignsInBeforeTheFirstCallAndSendsNothingWhenTheSignInFails(t *tes
 			_, err := cloud.NewSubscriptionAPI(cfg).GetSubscription(ctx)
 			return err
 		},
-		"the plans": func(ctx context.Context, cfg cloud.Config) error {
-			_, err := cloud.NewSubscriptionAPI(cfg).ListPlans(ctx)
-			return err
-		},
 		"the stream of change hints": func(ctx context.Context, cfg cloud.Config) error {
 			_, err := cloud.NewWatchAPI(cfg).Watch(ctx)
 			return err

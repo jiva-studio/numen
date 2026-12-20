@@ -66,7 +66,7 @@ func (a *account) publishWithoutEndorsing(t *testing.T) {
 	if err != nil || !pending.IsPending {
 		t.Fatalf("GetChainPublish() = %+v, %v, want the revoke pending", pending, err)
 	}
-	if _, err := a.laptop.Cloud.AppendChain(t.Context(), pending.Chain); err != nil {
+	if _, err := chaintest.AppendChain(t.Context(), a.laptop, pending.Chain); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.laptop.Client.PutChainPublished(t.Context(), true, nil); err != nil {

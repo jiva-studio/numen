@@ -39,11 +39,7 @@ func PublishChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 	if err != nil || !pending.IsPending || !pending.IsReady {
 		return false, err
 	}
-	token, err := accountsession.SignIn(ctx, c.Account, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
-	if err != nil {
-		return false, err
-	}
-	_, err = newAccountClient(c, token).AppendChain(ctx, pending.Chain)
+	_, err = AppendChain(ctx, c, pending.Chain)
 	if stale, isStale := errors.AsType[accountprotocol.ChainStaleError](err); isStale {
 		return true, c.Client.PutChainPublished(ctx, false, stale.Head)
 	}
@@ -51,6 +47,16 @@ func PublishChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 		return false, err
 	}
 	return true, c.Client.PutChainPublished(ctx, true, nil)
+}
+
+// AppendChain presents the chain at the account server under a session of Numen Account, as Numen Account publishes a chain, and
+// returns the chain the server stores after the call.
+func AppendChain(ctx context.Context, c *synctest.Computer, chain []byte) ([]byte, error) {
+	token, err := accountsession.SignIn(ctx, c.Account, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now)
+	if err != nil {
+		return nil, err
+	}
+	return newAccountClient(c, token).AppendChain(ctx, chain)
 }
 
 // AdoptChain gives the core the chain the server holds when it is longer than the chain of the core or outranks it at

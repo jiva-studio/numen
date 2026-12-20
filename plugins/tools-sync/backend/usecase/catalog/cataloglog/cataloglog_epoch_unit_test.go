@@ -18,8 +18,6 @@ func (c *epochChain) GetAccountChain(context.Context) ([]byte, error) { return c
 
 func (c *epochChain) SendAccountChain(context.Context) error { return nil }
 
-func (c *epochChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) { return chain, nil }
-
 type epochIdentity struct{ chain []byte }
 
 func (i *epochIdentity) GetPublicIdentity(context.Context) (session.Identity, error) {

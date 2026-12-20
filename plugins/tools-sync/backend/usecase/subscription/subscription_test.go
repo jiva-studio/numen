@@ -17,37 +17,11 @@ import (
 )
 
 type server struct {
-	state    accountprotocol.Subscription
-	checkout string
-	plans    []accountprotocol.Plan
-	err      error
+	state accountprotocol.Subscription
+	err   error
 }
 
 func (s server) GetSubscription(context.Context) (accountprotocol.Subscription, error) {
-	return s.state, s.err
-}
-
-func (s server) CreateCheckout(context.Context, string, string) (string, error) {
-	return s.checkout, s.err
-}
-
-func (s server) CreatePortalSession(context.Context) (string, error) { return "", s.err }
-
-func (s server) ListPlans(context.Context) ([]accountprotocol.Plan, error) { return s.plans, s.err }
-
-func (s server) LinkSubscription(context.Context, string) (accountprotocol.Subscription, error) {
-	return s.state, s.err
-}
-
-func (s server) UnlinkSubscription(context.Context, string) (accountprotocol.Subscription, error) {
-	return s.state, s.err
-}
-
-func (s server) ResumeSubscription(context.Context, string) (accountprotocol.Subscription, error) {
-	return s.state, s.err
-}
-
-func (s server) ChangePlan(context.Context, string, string) (accountprotocol.Subscription, error) {
 	return s.state, s.err
 }
 
