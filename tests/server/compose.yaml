@@ -188,7 +188,10 @@ services:
     image: ${NUMEN_SYNC_DEVTOOLS_IMAGE:-ghcr.io/jiva-studio/numen-sync-devtools:main}
     entrypoint: ["/numen-sync-dev"]
     command: ["stand", "-listen=0.0.0.0:8791", "-database-url=postgres://postgres:postgres@postgres:5432/numen_sync?sslmode=disable"]
-    environment: *sync-environment
+    environment:
+      <<: *sync-environment
+      # The account admin commands the stand runs (grant, bind, revoke sessions) connect as the account server.
+      NUMEN_ACCOUNT_DB_URL: postgres://numen_account:numen_account@postgres:5432/numen_sync?sslmode=disable
     volumes: ["keys:/keys:ro"]
     network_mode: "service:payment"
     depends_on:
