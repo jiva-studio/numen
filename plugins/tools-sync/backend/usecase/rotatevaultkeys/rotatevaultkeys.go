@@ -304,14 +304,13 @@ const (
 	failedText    = "Could not give a vault its new key"
 )
 
-// LoopDeps are what the loop needs besides the use case. Waker may be nil.
+// LoopDeps are what the loop needs besides the use case.
 type LoopDeps struct {
 	Deps
 
 	Health  ports.Health
 	Jitter  ports.Jitter
 	SignIns ports.SignIns
-	Waker   Waker
 }
 
 // Waker asks the sync loop for a pass over every vault.
@@ -344,7 +343,7 @@ func NewLoop(deps LoopDeps, clock ports.Clock) *Loop {
 		jitter:   deps.Jitter,
 		signIns:  deps.SignIns,
 		health:   deps.Health,
-		waker:    deps.Waker,
+		waker:    nil,
 		isFailed: false,
 		isClean:  false,
 	}
@@ -358,11 +357,7 @@ func (u *Loop) Execute(ctx context.Context) error {
 	wait := roundInterval
 	for {
 		seen := u.signIns.CountSignIns()
-		rotated, failure := u.rotate.Execute(ctx)
-		if rotated > 0 && u.waker != nil {
-			u.waker.WakeAll()
-		}
-		u.report(ctx, failure)
+		failure := u.runRound(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, failure)
 		}
@@ -387,6 +382,21 @@ func (u *Loop) Execute(ctx context.Context) error {
 			wait = min(2*wait, longestWait)
 		}
 	}
+}
+
+// WithWaker returns the loop that asks waker for a pass over every vault after a round that gave a vault a new key.
+func (u *Loop) WithWaker(waker Waker) *Loop {
+	u.waker = waker
+	return u
+}
+
+func (u *Loop) runRound(ctx context.Context) error {
+	rotated, failure := u.rotate.Execute(ctx)
+	if rotated > 0 && u.waker != nil {
+		u.waker.WakeAll()
+	}
+	u.report(ctx, failure)
+	return failure
 }
 
 func (u *Loop) countOwnSignIn(failure error, seen uint64) uint64 {

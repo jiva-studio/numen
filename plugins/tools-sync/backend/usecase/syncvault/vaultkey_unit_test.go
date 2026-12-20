@@ -24,7 +24,7 @@ func pendingKey(int) (ports.VaultKeyState, error) {
 	return ports.VaultKeyState{IsChanged: false, IsPending: true}, nil
 }
 
-func TestPassRunHoldsTheChangesWhileTheVaultKeyRotationIsPending(t *testing.T) {
+func TestPassRunPausesTheChangesWhileTheVaultKeyRotationIsPending(t *testing.T) {
 	f := newPassFixture(t)
 	f.addChangedNote()
 	f.vaultKey.Answer = pendingKey
@@ -89,7 +89,7 @@ func TestPassRunRotatesAndSendsAgainWhenTheServerRefusesAnOldEpoch(t *testing.T)
 	}
 }
 
-func TestPassRunHoldsTheChangesWhenTheServerRefusesAnOldEpochAndTheKeyIsNotThereYet(t *testing.T) {
+func TestPassRunPausesTheChangesWhenTheServerRejectsAnOldEpochBeforeTheNewKey(t *testing.T) {
 	f := newPassFixture(t)
 	f.addChangedNote()
 	f.commit.Err = transfer.ErrInvalidRevision
@@ -111,7 +111,7 @@ func TestPassRunHoldsTheChangesWhenTheServerRefusesAnOldEpochAndTheKeyIsNotThere
 	}
 }
 
-func TestPassRunReturnsTheRefusalWhenTheVaultKeyIsAlreadyCurrent(t *testing.T) {
+func TestPassRunReturnsTheInvalidRevisionErrorWhenTheVaultKeyIsCurrent(t *testing.T) {
 	f := newPassFixture(t)
 	f.addChangedNote()
 	f.commit.Err = transfer.ErrInvalidRevision

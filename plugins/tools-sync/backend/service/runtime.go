@@ -218,7 +218,7 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	syncLoops := map[string]lifecycle.Loop{
 		"sign-in": keep, "revoke-answer": answers,
 		"orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn),
-		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports, Jitter: jitter.NewSystem(), SignIns: signIn.GetSignIns(), Waker: r.wakes}, p.clock),
+		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports, Jitter: jitter.NewSystem(), SignIns: signIn.GetSignIns()}, p.clock).WithWaker(r.wakes),
 		"sync":    loop, "watch": push,
 	}
 	if assembly.IsSharingBuilt {

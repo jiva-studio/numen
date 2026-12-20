@@ -43,8 +43,6 @@ func newRotatedAccountChain(t *testing.T) (chainBytes, deviceSignKey []byte) {
 	return chain.Bytes(), device.Public().Sign
 }
 
-// newRotatedFixture is a vault with its key of epoch 0 on an account whose chain moved to epoch 1, on a device that holds
-// the account keys of keyEpoch.
 func newRotatedFixture(t *testing.T, keyEpoch uint32) *rotateFixture {
 	t.Helper()
 	f := newRotateFixture(t, keyEpoch)
@@ -56,7 +54,7 @@ func newRotatedFixture(t *testing.T, keyEpoch uint32) *rotateFixture {
 	return f
 }
 
-func TestRotateVault_ReportsPendingWhileThisDeviceHoldsNoKeysOfTheEpochOfTheChain(t *testing.T) {
+func TestRotateVault_ReportsPendingWithoutTheAccountKeysOfTheChainEpoch(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 0)
 
@@ -70,7 +68,7 @@ func TestRotateVault_ReportsPendingWhileThisDeviceHoldsNoKeysOfTheEpochOfTheChai
 	}
 }
 
-func TestRotateVault_GivesTheVaultTheKeyOfTheEpochOfTheChain(t *testing.T) {
+func TestRotateVault_AppendsTheKeyOfTheChainEpoch(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 1)
 
@@ -87,7 +85,7 @@ func TestRotateVault_GivesTheVaultTheKeyOfTheEpochOfTheChain(t *testing.T) {
 	}
 }
 
-func TestRotateVault_TakesTheKeyAnotherDeviceAddedToTheCatalog(t *testing.T) {
+func TestRotateVault_StoresTheKeyAnotherDeviceAppended(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 1)
 	later := []vaultlink.VaultKey{{Epoch: 0, Key: f.key0}, {Epoch: 1, Key: make([]byte, keySize)}}
@@ -103,7 +101,7 @@ func TestRotateVault_TakesTheKeyAnotherDeviceAddedToTheCatalog(t *testing.T) {
 	}
 }
 
-func TestRotateVault_LeavesACurrentKeyWithoutCatalogCalls(t *testing.T) {
+func TestRotateVault_SkipsTheCatalogForACurrentKey(t *testing.T) {
 	t.Parallel()
 	f := newRotateFixture(t, 0)
 
@@ -117,7 +115,7 @@ func TestRotateVault_LeavesACurrentKeyWithoutCatalogCalls(t *testing.T) {
 	}
 }
 
-func TestRotateVault_NeverHoldsAReceivedShare(t *testing.T) {
+func TestRotateVault_NeverReportsAReceivedSharePending(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 0)
 	link := f.links.links["v1"]
@@ -145,7 +143,7 @@ type countingWaker struct{ wakes int }
 
 func (w *countingWaker) WakeAll() { w.wakes++ }
 
-func TestLoop_WakesThePassesOnceItGaveAVaultANewKey(t *testing.T) {
+func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
 	t.Parallel()
 	f := newRotateFixture(t, 1)
 	waker := &countingWaker{}
@@ -157,7 +155,7 @@ func TestLoop_WakesThePassesOnceItGaveAVaultANewKey(t *testing.T) {
 		return nil
 	}}
 
-	err := NewLoop(LoopDeps{Deps: f.deps(), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}, Waker: waker}, clock).Execute(t.Context())
+	err := NewLoop(LoopDeps{Deps: f.deps(), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock).WithWaker(waker).Execute(t.Context())
 
 	if !errors.Is(err, stop) {
 		t.Fatalf("err = %v, want the stop", err)

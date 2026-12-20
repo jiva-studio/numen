@@ -188,17 +188,15 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 		return u.settle(ctx, p, err)
 	}
 	if key.IsPending {
-		return u.holdForKey(ctx, p)
+		p.isKeyPending = true
+		return u.writeEarlierStatus(ctx, p)
 	}
 	sent, err := u.push(ctx, p)
-	p.sent, p.shares = &sent, sent.Shares
-	if sent.IsAccepted {
-		if err := u.deps.Steps.Reports.ClearRefused(ctx); err != nil {
-			return err
-		}
+	if keepErr := keepSent(ctx, u.deps.Steps.Reports, p, sent); keepErr != nil {
+		return keepErr
 	}
 	if p.isKeyPending {
-		return u.holdForKey(ctx, p)
+		return u.writeEarlierStatus(ctx, p)
 	}
 	if err != nil {
 		return u.settle(ctx, p, err)
@@ -211,8 +209,6 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
 }
 
-// push sends the changes of the vault. When the server refuses a batch as invalid, it reads the key of the vault again
-// with the chain from the server: a newer key sends the changes once more, and a key still pending holds them.
 func (u *SyncVault) push(ctx context.Context, p *pass) (ports.PushResult, error) {
 	sent, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
 	if !errors.Is(err, transfer.ErrInvalidRevision) {
@@ -234,15 +230,12 @@ func (u *SyncVault) push(ctx context.Context, p *pass) (ports.PushResult, error)
 	return again, err
 }
 
-// holdForKey ends a pass whose changes wait for the key of the vault: the status keeps the time of the last pass whose
-// changes were sent and says the key is pending.
-func (u *SyncVault) holdForKey(ctx context.Context, p *pass) error {
-	p.isKeyPending = true
-	status, err := u.deps.Progress.ReadStatus(ctx, p.id)
-	if err != nil {
-		return err
+func keepSent(ctx context.Context, reports Reporter, p *pass, sent ports.PushResult) error {
+	p.sent, p.shares = &sent, sent.Shares
+	if !sent.IsAccepted {
+		return nil
 	}
-	return u.writeStatus(ctx, p, status.LastSyncedAt, false)
+	return reports.ClearRefused(ctx)
 }
 
 func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
@@ -255,7 +248,10 @@ func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
 	}
 	p.sent = &sent
 	if isUnsent {
-		return u.finishRefused(ctx, p)
+		if err := u.writeEarlierStatus(ctx, p); err != nil {
+			return err
+		}
+		return subscriptiondomain.ErrWritesRefused
 	}
 	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
 }
@@ -283,18 +279,18 @@ func (u *SyncVault) settle(ctx context.Context, p *pass, err error) error {
 	if !errors.Is(err, subscriptiondomain.ErrWritesRefused) {
 		return err
 	}
-	return u.finishRefused(ctx, p)
+	if err := u.writeEarlierStatus(ctx, p); err != nil {
+		return err
+	}
+	return subscriptiondomain.ErrWritesRefused
 }
 
-func (u *SyncVault) finishRefused(ctx context.Context, p *pass) error {
+func (u *SyncVault) writeEarlierStatus(ctx context.Context, p *pass) error {
 	status, err := u.deps.Progress.ReadStatus(ctx, p.id)
 	if err != nil {
 		return err
 	}
-	if err := u.writeStatus(ctx, p, status.LastSyncedAt, false); err != nil {
-		return err
-	}
-	return subscriptiondomain.ErrWritesRefused
+	return u.writeStatus(ctx, p, status.LastSyncedAt, false)
 }
 
 func (u *SyncVault) writeStatus(ctx context.Context, p *pass, syncedAt time.Time, isSent bool) error {

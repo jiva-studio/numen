@@ -745,7 +745,7 @@ func TestVaultList_ReadStatusChangeCarriesTheCountsOfAccountAndCatalogChanges(t 
 	}
 }
 
-func TestVaultList_GetStatusSaysTheSyncKeyIsUpdatingWhileAVaultWaitsForItsKey(t *testing.T) {
+func TestVaultList_GetStatusReportsUpdatingSyncKeyForAPendingVaultKey(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
 	rig.host.vaults = []domain.Vault{{ID: "v1"}, {ID: "v2"}}
