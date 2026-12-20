@@ -75,3 +75,14 @@ func (s Session) GoString() string { return s.String() }
 func (s Session) IsLive(now time.Time, margin time.Duration) bool {
 	return s.Token != "" && now.Add(margin).Before(s.ExpiresAt)
 }
+
+// Access is the token of a session with the server addresses it was opened for, so a call sends the token only to the
+// server it belongs to. It prints as [session], so its token reaches no log.
+type Access struct {
+	Token     string
+	Addresses Addresses
+}
+
+func (Access) String() string { return "[session]" }
+
+func (a Access) GoString() string { return a.String() }

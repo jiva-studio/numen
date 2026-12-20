@@ -55,11 +55,11 @@ type embedAnswer struct {
 	Model string `json:"model"`
 }
 
-// EmbedTexts returns the vectors of the texts of the batch, made with the session of token. A refused session is
-// session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does not answer
-// session.ErrUnreachable.
-func (s *Server) EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error) {
-	destination, err := s.getEndpoint(embeddingsPath)
+// EmbedTexts returns the vectors of the texts of the batch, made at the server at address with the session of token.
+// A refused session is session.ErrUnauthenticated, a reached limit a session.LimitReachedError and a server that does
+// not answer session.ErrUnreachable.
+func (s *Server) EmbedTexts(ctx context.Context, address, token string, batch embedding.Batch) (embedding.Vectors, error) {
+	destination, err := getEndpointAt(address, embeddingsPath)
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
@@ -119,7 +119,11 @@ func readVectors(answer embedAnswer, count int) ([][]float32, error) {
 }
 
 func (s *Server) getEndpoint(path string) (string, error) {
-	parsed, err := url.Parse(s.address())
+	return getEndpointAt(s.address(), path)
+}
+
+func getEndpointAt(address, path string) (string, error) {
+	parsed, err := url.Parse(address)
 	if err != nil || (parsed.Scheme != "https" && (parsed.Scheme != "http" || !netaddr.IsLoopbackHost(parsed.Hostname()))) {
 		return "", session.ErrInsecureAddress
 	}

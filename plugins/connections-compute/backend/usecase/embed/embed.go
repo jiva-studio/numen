@@ -13,13 +13,13 @@ import (
 
 // Deps are what the embedding needs.
 type Deps struct {
-	Sessions ports.Sessions
+	Sessions ports.AccessSessions
 	Server   ports.Embedder
 	Clock    ports.Clock
 }
 
-// Embed makes the vectors of the model of the Compute server. A call the server refused the token of is sent once
-// more after a new sign-in.
+// Embed makes the vectors of the model of the Compute server. Each call goes to the server address its session was
+// opened for. A call the server refused the token of is sent once more after a new sign-in.
 type Embed struct {
 	deps  Deps
 	model embedding.Model
@@ -58,19 +58,19 @@ func (u *Embed) EmbedTexts(ctx context.Context, texts []string) ([][]float32, er
 }
 
 func (u *Embed) embedBatch(ctx context.Context, batch embedding.Batch) (embedding.Vectors, error) {
-	token, err := u.deps.Sessions.GetToken(ctx)
+	access, err := u.deps.Sessions.GetAccess(ctx)
 	if err != nil {
 		return embedding.Vectors{}, err
 	}
-	answer, err := u.deps.Server.EmbedTexts(ctx, token, batch)
+	answer, err := u.deps.Server.EmbedTexts(ctx, access.Addresses.Server, access.Token, batch)
 	if !errors.Is(err, session.ErrUnauthenticated) {
 		return answer, err
 	}
-	if err := u.deps.Sessions.Refresh(ctx, token); err != nil {
+	if err := u.deps.Sessions.Refresh(ctx, access.Token); err != nil {
 		return embedding.Vectors{}, err
 	}
-	if token, err = u.deps.Sessions.GetToken(ctx); err != nil {
+	if access, err = u.deps.Sessions.GetAccess(ctx); err != nil {
 		return embedding.Vectors{}, err
 	}
-	return u.deps.Server.EmbedTexts(ctx, token, batch)
+	return u.deps.Server.EmbedTexts(ctx, access.Addresses.Server, access.Token, batch)
 }

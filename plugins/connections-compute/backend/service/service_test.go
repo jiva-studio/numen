@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
@@ -57,6 +58,11 @@ func isSignedForCompute(deviceSignKey, message, signature []byte) bool {
 
 func newWorld(t *testing.T, tokens ...string) world {
 	t.Helper()
+	return newWorldWithHTTPClient(t, newHTTPClient(), tokens...)
+}
+
+func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...string) world {
+	t.Helper()
 	identityHost := accounttest.NewFake(t, pluginID)
 	endpoint, err := hostcall.ReadVars(identityHost.BuildVars("plugin-token"))
 	if err != nil {
@@ -83,7 +89,7 @@ func newWorld(t *testing.T, tokens ...string) world {
 	}
 	audioHost := audiotest.NewHost(t)
 	host.audio = hostaudio.New(audioHost.NewClient(t))
-	built := build(host, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
+	built := build(host, settings, httpClient, newStreamHTTPClient(), newFileHTTPClient())
 	return world{
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
 		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,
@@ -130,6 +136,44 @@ func TestEmbedSendsOnlyTheTextsAndReturnsAVectorForEach(t *testing.T) {
 		if strings.Contains(string(sent[0].Body), private) {
 			t.Errorf("the request body carries %q", private)
 		}
+	}
+}
+
+// afterSignIn runs run once the sign-in server answered a sign-in.
+type afterSignIn struct {
+	next http.RoundTripper
+	run  func()
+}
+
+func (a afterSignIn) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := a.next.RoundTrip(request)
+	if err == nil && strings.HasSuffix(request.URL.Path, accountv1connect.SignInServiceSignInProcedure) {
+		a.run()
+	}
+	return response, err
+}
+
+func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
+	elsewhere := fakecompute.New("session-1")
+	elsewhere.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
+	elsewhereListener := httptest.NewServer(elsewhere)
+	t.Cleanup(elsewhereListener.Close)
+	var settings *hostsettings.Store
+	var signInURL string
+	httpClient := newHTTPClient()
+	httpClient.Transport = afterSignIn{next: http.DefaultTransport, run: func() {
+		settings.Apply(map[string]string{hostsettings.SettingServer: elsewhereListener.URL, hostsettings.SettingSignInServer: signInURL})
+	}}
+	w := newWorldWithHTTPClient(t, httpClient, "session-1")
+	settings, signInURL = w.settings, w.signIn.URL
+
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}, connection.PriorityBackground)
+
+	if sent := elsewhere.ListEmbedRequests(); len(sent) != 0 {
+		t.Errorf("the session opened for %s went to %s with %d requests, want none", w.standURL, elsewhereListener.URL, len(sent))
+	}
+	if sent := w.stand.ListEmbedRequests(); err != nil || len(sent) != 1 {
+		t.Errorf("err = %v after %d requests to the server the session was opened for, want one answered", err, len(sent))
 	}
 }
 
