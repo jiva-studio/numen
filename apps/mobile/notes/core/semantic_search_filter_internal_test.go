@@ -189,6 +189,8 @@ func TestSettingsTheCoreAnswersInAShapeThePhoneCannotNarrowAreNotPassedOn(t *tes
 			&coreBehindFilter{contentType: "application/json; charset", answer: []byte(`{"settingsJson":"{}"}`)}},
 		{"a page of text", numenv1connect.SettingsServiceGetSettingsProcedure,
 			&coreBehindFilter{contentType: "text/html", answer: []byte(`<p>sync.example.test</p>`)}},
+		{"settings sent as plain text", numenv1connect.SettingsServiceGetSettingsProcedure,
+			&coreBehindFilter{contentType: "text/plain", answer: newSettingsAnswer(t, &v1.GetSettingsResponse{SettingsJson: allSettings})}},
 		{"a page of text that refuses", numenv1connect.SettingsServiceGetSettingsProcedure,
 			&coreBehindFilter{contentType: "text/html", status: http.StatusNotFound, answer: []byte(`<p>sync.example.test</p>`)}},
 		{"a binary refusal", numenv1connect.SettingsServiceGetSettingsProcedure,
