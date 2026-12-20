@@ -22,7 +22,13 @@ const (
 	inboundWait     = 10 * time.Second
 )
 
-// Deps are what the courier needs.
+// Chooser records that the person chose on this device to use the account server.
+type Chooser interface {
+	Execute(ctx context.Context) error
+}
+
+// Deps are what the courier needs. Choose is optional: the device that joined the account by a link chooses the account
+// server.
 type Deps struct {
 	Core          ports.LinkCore
 	Relay         ports.Relay
@@ -31,6 +37,7 @@ type Deps struct {
 	Jitter        ports.Jitter
 	Server        string
 	IsSameAddress func(a, b string) bool
+	Choose        Chooser
 }
 
 // Courier runs for as long as the plugin does.
@@ -51,6 +58,7 @@ type channelState struct {
 	id        []byte
 	side      relay.Side
 	isClosed  bool
+	isChosen  bool
 	stopWaits context.CancelFunc
 	ended     chan struct{}
 }
@@ -112,15 +120,31 @@ func (u *Courier) carry(ctx context.Context, work ports.LinkWork, created *[]byt
 	}
 	if !bytes.Equal(current.id, work.ChannelID) {
 		stopWaits(current)
-		*current = channelState{id: bytes.Clone(work.ChannelID), side: getSide(work.ChannelID, *created), isClosed: false, stopWaits: nil, ended: nil}
+		*current = channelState{id: bytes.Clone(work.ChannelID), side: getSide(work.ChannelID, *created), isClosed: false, isChosen: false, stopWaits: nil, ended: nil}
 	}
 	if err := u.sendBlobs(ctx, current, work.Outbound); err != nil {
 		return err
+	}
+	if work.IsJoined {
+		if err := u.choose(ctx, current); err != nil {
+			return err
+		}
 	}
 	if work.IsClosed {
 		return u.close(ctx, current)
 	}
 	u.startWaits(ctx, current)
+	return nil
+}
+
+func (u *Courier) choose(ctx context.Context, current *channelState) error {
+	if current.isChosen || u.deps.Choose == nil {
+		return nil
+	}
+	if err := u.deps.Choose.Execute(ctx); err != nil {
+		return err
+	}
+	current.isChosen = true
 	return nil
 }
 

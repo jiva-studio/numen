@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/account/backend/internal/adapter/datafile"
 	"github.com/jiva-studio/numen/plugins/account/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/signin"
 )
@@ -35,6 +36,13 @@ func (d device) GetPublicIdentity(context.Context) (session.Identity, error) {
 	return session.Identity{AccountFingerprint: "acct-1", DeviceSignKey: d.public}, nil
 }
 
+// everyChosen holds that the person chose to use the server for every account.
+type everyChosen struct{}
+
+func (everyChosen) IsChosen(context.Context, string) (bool, error) { return true, nil }
+
+func (everyChosen) Choose(context.Context, string) error { return nil }
+
 func (d device) SignAsDevice(_ context.Context, message []byte) ([]byte, error) {
 	return ed25519.Sign(d.key, message), nil
 }
@@ -49,7 +57,7 @@ func newSignIn(t *testing.T, at *clock, tokens ...string) (*signin.SignIn, *sign
 		return ed25519.Verify(public, message, signature)
 	}, tokens...)
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
-	return signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at}), remote
+	return signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at, Choices: everyChosen{}}), remote
 }
 
 func TestGetToken_SignsInOnceAndKeepsTheSessionUntilItNearlyEnds(t *testing.T) {
@@ -135,7 +143,7 @@ func TestGetToken_SignsInAgainOnceARestoreReplacedTheIdentity(t *testing.T) {
 	}, "session-of-a", "session-of-b")
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
 	identity := &restoredDevice{device: device{public: public, key: key}, account: "acct-a"}
-	signIn := signin.New(signin.Deps{Identity: identity, Server: address, Clock: at})
+	signIn := signin.New(signin.Deps{Identity: identity, Server: address, Clock: at, Choices: everyChosen{}})
 	if _, err := signIn.GetToken(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +226,7 @@ func newRejectingSignIn(t *testing.T, isRejected *atomic.Bool) *signin.SignIn {
 		return !isRejected.Load() && ed25519.Verify(public, message, signature)
 	}, "session-1")
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
-	return signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at})
+	return signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at, Choices: everyChosen{}})
 }
 
 func TestGetToken_ReportsARejectedSignIn(t *testing.T) {
@@ -267,7 +275,7 @@ func TestGetToken_SignsInAgainAtAnotherServer(t *testing.T) {
 	address := &atomic.Pointer[string]{}
 	address.Store(&first.URL)
 	remote := server.New(server.Config{Address: func() string { return *address.Load() }, HTTP: http.DefaultClient, Now: at.Now})
-	signIn := signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: remote, Clock: at})
+	signIn := signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: remote, Clock: at, Choices: everyChosen{}})
 	if _, err := signIn.GetToken(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +323,7 @@ func TestGetToken_SignsInAgainOnceTheDeviceHasAnotherKey(t *testing.T) {
 	}, "session-of-the-old-key", "session-of-the-new-key")
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
 	identity := &rekeyedDevice{device: newDevice(t)}
-	signIn := signin.New(signin.Deps{Identity: identity, Server: address, Clock: at})
+	signIn := signin.New(signin.Deps{Identity: identity, Server: address, Clock: at, Choices: everyChosen{}})
 	if _, err := signIn.GetToken(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +422,7 @@ func TestGetToken_RunsOneSignInAtATime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		remote := &gatedServer{address: "https://account.example.org", release: make(chan struct{}), asked: make(chan struct{})}
-		signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}})
+		signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}, Choices: everyChosen{}})
 		first := make(chan error, 1)
 		go func() {
 			_, err := signIn.GetToken(t.Context())
@@ -445,7 +453,7 @@ func TestGetToken_RunsOneSignInAtATime(t *testing.T) {
 func TestGetToken_StopsWaitingForTheRunningSignInWhenTheCallerCancels(t *testing.T) {
 	t.Parallel()
 	remote := &gatedServer{address: "https://account.example.org", release: make(chan struct{}), asked: make(chan struct{})}
-	signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}})
+	signIn := signin.New(signin.Deps{Identity: newDevice(t), Server: remote, Clock: &clock{now: getNoon()}, Choices: everyChosen{}})
 	first := make(chan error, 1)
 	go func() {
 		_, err := signIn.GetToken(t.Context())
@@ -508,7 +516,7 @@ func TestGetToken_ReportsWhatStopsTheSignIn(t *testing.T) {
 		"a server with no challenge":      {identity: failingDevice{device: newDevice(t)}, remote: &gatedServer{failAsk: unreachable}, want: unreachable},
 		"a rejected proof":                {identity: failingDevice{device: newDevice(t)}, remote: &gatedServer{failSign: rejected}, want: rejected},
 	} {
-		signIn := signin.New(signin.Deps{Identity: one.identity, Server: one.remote, Clock: &clock{now: getNoon()}})
+		signIn := signin.New(signin.Deps{Identity: one.identity, Server: one.remote, Clock: &clock{now: getNoon()}, Choices: everyChosen{}})
 
 		token, tokenErr := signIn.GetToken(t.Context())
 		refreshErr := signIn.Refresh(t.Context(), "session-1")
@@ -516,5 +524,35 @@ func TestGetToken_ReportsWhatStopsTheSignIn(t *testing.T) {
 		if !errors.Is(tokenErr, one.want) || token != "" || !errors.Is(refreshErr, one.want) {
 			t.Errorf("%s: GetToken = %q, %v, Refresh = %v, want %v", name, token, tokenErr, refreshErr, one.want)
 		}
+	}
+}
+
+func TestGetToken_SignsInOnlyAfterThePersonChoseTheServer(t *testing.T) {
+	t.Parallel()
+	at := &clock{now: getNoon()}
+	public, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote := signintest.NewServer(t, func() time.Time { return at.now }, func(public, message, signature []byte) bool {
+		return ed25519.Verify(public, message, signature)
+	}, "session-1")
+	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
+	choices := datafile.New().GetChoices(remote.URL)
+	signIn := signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at, Choices: choices})
+
+	_, before := signIn.GetToken(t.Context())
+	refreshed := signIn.Refresh(t.Context(), "")
+	signInsBefore := remote.CountSignIns()
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	token, after := signIn.GetToken(t.Context())
+
+	if !errors.Is(before, session.ErrNotChosen) || !errors.Is(refreshed, session.ErrNotChosen) || signInsBefore != 0 {
+		t.Errorf("before the choice: GetToken %v, Refresh %v, %d sign-ins; want session.ErrNotChosen and no sign-in", before, refreshed, signInsBefore)
+	}
+	if after != nil || token != "session-1" {
+		t.Errorf("after the choice: GetToken = %s, %v; want session-1", token, after)
 	}
 }

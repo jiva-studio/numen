@@ -65,13 +65,15 @@ const (
 // GetSubscriptionRequest asks for the subscription of the account.
 type GetSubscriptionRequest struct{}
 
-// GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none; the server is
-// not asked then and Phase is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
+// GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none, and IsChosen
+// is false while the person did not choose on this device to use the account server; the server is not asked then and
+// Phase is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
 // none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
 // and Actions has none when it sent none, and the view offers only the listed actions. IsCanceled is true while the subscription
 // does not renew; it stays in its phase until PeriodEndAt.
 type GetSubscriptionResponse struct {
 	HasIdentity bool     `json:"hasIdentity"`
+	IsChosen    bool     `json:"isChosen"`
 	Phase       Phase    `json:"phase"`
 	PeriodEndAt string   `json:"periodEndAt"`
 	WritesEndAt string   `json:"writesEndAt"`

@@ -47,6 +47,7 @@ const answer = (server: Server, method: string | undefined): Response => {
     case 'GetSubscription':
       return Response.json({
         hasIdentity: true,
+        isChosen: true,
         phase: 'none',
         periodEndAt: '',
         writesEndAt: '',

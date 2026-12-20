@@ -74,8 +74,9 @@ func NewLoop(deps Deps) *Loop {
 // Execute runs until ctx ends and returns its error with the failures of the last round. A failed round waits from the upper half
 // of its doubling backoff up to one minute, or at least the Retry-After of a rate-limited answer; a failed publish is logged and
 // shown to the person until a round publishes again. A round that fails with a terminal session error waits for the next sign-in
-// that succeeds and resets the backoff. A round on a device without an identity did not reach the server and is no
-// failure. An adopt that did not finish, for want of an identity or for a failure, runs again at the next round; one that
+// that succeeds and resets the backoff. A round on a device without an identity, or before the person chose to use the
+// account server, did not reach the server and is no failure. An adopt that did not finish, for want of an identity or of
+// the choice or for a failure, runs again at the next round; one that
 // finished runs again after adoptInterval, at the next sign-in, at the next report of a longer chain or at the next hint.
 func (u *Loop) Execute(ctx context.Context) error {
 	wait := publishInterval
@@ -144,7 +145,7 @@ func getRetryAfter(err error) time.Duration {
 
 func (u *Loop) runRound(ctx context.Context) (published, adopted error) {
 	_, published = u.deps.Publish.Execute(ctx)
-	published = ignoreNoIdentity(published)
+	published = ignoreUnsent(published)
 	u.reportPublish(ctx, published)
 	if stale := u.deps.Stale.GetStaleChainLength(); stale != 0 && stale != u.lastStale {
 		u.lastStale, u.adoptedAt = stale, time.Time{}
@@ -156,13 +157,13 @@ func (u *Loop) runRound(ctx context.Context) (published, adopted error) {
 		} else {
 			u.adoptedAt, u.signIns = u.deps.Clock.Now(), u.deps.SignIns.CountSignIns()
 		}
-		adopted = ignoreNoIdentity(adopted)
+		adopted = ignoreUnsent(adopted)
 	}
 	return published, adopted
 }
 
-func ignoreNoIdentity(err error) error {
-	if errors.Is(err, session.ErrNoIdentity) {
+func ignoreUnsent(err error) error {
+	if errors.Is(err, session.ErrNoIdentity) || errors.Is(err, session.ErrNotChosen) {
 		return nil
 	}
 	return err

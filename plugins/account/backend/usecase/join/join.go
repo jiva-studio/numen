@@ -26,10 +26,16 @@ type Server interface {
 	GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) ([]byte, bool, error)
 }
 
-// Deps are what Join needs. Wake is optional: it ends the wait of the sign-in for an identity.
+// Chooser records that the person chose on this device to use the account server.
+type Chooser interface {
+	Execute(ctx context.Context) error
+}
+
+// Deps are what Join needs. Choose and Wake are optional: Wake ends the wait of the sign-in for an identity.
 type Deps struct {
 	Identity Identity
 	Server   Server
+	Choose   Chooser
 	Wake     func()
 }
 
@@ -40,7 +46,9 @@ type Join struct{ deps Deps }
 func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 
 // Execute completes the pending restore with the chain of the account, or with none when the server has no such
-// account, and reports whether there was one to complete. A completed restore wakes the sign-in, which waits for the identity it made.
+// account, and reports whether there was one to complete. A restore of an account the server holds chooses the account
+// server on this device; one of an account it does not hold sends nothing more. A completed restore wakes the sign-in,
+// which waits for the identity it made.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
 	if err != nil || !pending.IsPending {
@@ -66,6 +74,9 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	}
 	if u.deps.Wake != nil {
 		defer u.deps.Wake()
+	}
+	if found && u.deps.Choose != nil {
+		return true, u.deps.Choose.Execute(ctx)
 	}
 	return true, nil
 }

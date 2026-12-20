@@ -1090,3 +1090,31 @@ func TestCourier_ClearsNoHealthItItDidNotRaise(t *testing.T) {
 		t.Errorf("cleared = %v, want nothing", h.health.cleared)
 	}
 }
+
+type countingChooser struct{ count int }
+
+func (c *countingChooser) Execute(context.Context) error {
+	c.count++
+	return nil
+}
+
+func TestCourier_Carry_ChoosesTheServerOnceThisDeviceJoined(t *testing.T) {
+	h := newCourierHarness()
+	choose := &countingChooser{}
+	h.courier.deps.Choose = choose
+	var created []byte
+	var current channelState
+	channel := []byte("chan-scanner-16b")
+
+	for version, isJoined := range []bool{false, true, true} {
+		work := ports.LinkWork{Version: uint64(version + 1), IsActive: true, ChannelID: channel, IsJoined: isJoined}
+		if err := h.courier.carry(t.Context(), work, &created, &current); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stopWaits(&current)
+
+	if choose.count != 1 {
+		t.Errorf("chose %d times, want once: when this device joined the account", choose.count)
+	}
+}

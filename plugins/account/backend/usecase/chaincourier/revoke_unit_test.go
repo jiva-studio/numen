@@ -280,3 +280,44 @@ func TestPublish_KeepsARevokeForAFailureThatPasses(t *testing.T) {
 		}
 	}
 }
+
+type countingChooser struct{ count int }
+
+func (c *countingChooser) Execute(context.Context) error {
+	c.count++
+	return nil
+}
+
+func TestPublish_ChoosesTheServerOnlyForAPendingChain(t *testing.T) {
+	t.Parallel()
+	idle, pending := &countingChooser{}, &countingChooser{}
+
+	_, idleErr := NewPublish(Deps{Core: &fakeChainCore{}, Chain: &fakeChain{}, Choose: idle}).Execute(t.Context())
+	linked := account.ChainPublish{IsPending: true, IsReady: true, Chain: []byte("linked-chain")}
+	_, pendingErr := NewPublish(Deps{Core: &fakeChainCore{pending: linked}, Chain: &fakeChain{}, Choose: pending}).Execute(t.Context())
+
+	if idleErr != nil || pendingErr != nil || idle.count != 0 || pending.count != 1 {
+		t.Errorf("choices %d with nothing pending and %d for a link (%v, %v); want 0 and 1", idle.count, pending.count, idleErr, pendingErr)
+	}
+}
+
+func TestAdopt_GivesTheCoreTheChainThatRevokedThisDevice(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+	fx := newTestChainFixture(t, at, "A", "B")
+	fx.addAt(t, fx.recovery, "A", at)
+	own := fx.chain.Bytes()
+	refused := session.DeviceRevokedError{Chain: []byte("chain-without-this-device"), Cause: errFakeChain}
+	core := &fakeChainCore{}
+	uc := NewAdopt(Deps{
+		Identity: &fakeIdentity{pub: session.Identity{Chain: own, DeviceSignKey: fx.devices["A"].Public().Sign}},
+		Chain:    &fakeChain{getErr: refused},
+		Core:     core,
+	})
+
+	adopted, err := uc.Execute(t.Context())
+
+	if !adopted || !errors.As(err, new(session.DeviceRevokedError)) || len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], refused.Chain) {
+		t.Errorf("Execute = %v, %v, adopted %q; want the chain of the refusal given to the core and the refusal returned", adopted, err, core.adoptedChains)
+	}
+}

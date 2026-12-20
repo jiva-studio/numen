@@ -26,11 +26,13 @@ type Server interface {
 	GetAddress() string
 }
 
-// Deps are what the sign-in needs.
+// Deps are what the sign-in needs. Choices hold whether the person chose to use the server for the identity: it signs
+// in only after the choice.
 type Deps struct {
 	Identity ports.Identity
 	Server   Server
 	Clock    ports.Clock
+	Choices  ports.Choices
 }
 
 // SignIn keeps the session of this device. One sign-in runs at a time; a caller that waits for it uses the session it
@@ -66,7 +68,8 @@ func New(deps Deps) *SignIn {
 }
 
 // GetToken returns the token of the session, signing in first when there is none, it ends within a minute, it was
-// opened at another server address than the setting holds now or by another identity than the device holds now.
+// opened at another server address than the setting holds now or by another identity than the device holds now. Before
+// the person chose to use the server for the identity it signs in to nothing and returns session.ErrNotChosen.
 func (s *SignIn) GetToken(ctx context.Context) (string, error) {
 	if err := s.lock(ctx); err != nil {
 		return "", err
@@ -152,6 +155,13 @@ func (s *SignIn) unlock() { <-s.turn }
 
 func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, error) {
 	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
+	isChosen, err := s.deps.Choices.IsChosen(ctx, public.AccountFingerprint)
+	if err != nil {
+		return "", err
+	}
+	if !isChosen {
+		return "", session.ErrNotChosen
+	}
 	address := s.deps.Server.GetAddress()
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)

@@ -109,3 +109,23 @@ func TestJoin_EndsWithoutAnErrorWhenTheRestoreWasCanceled(t *testing.T) {
 		t.Errorf("Execute = %v, %v; want no join and no error", isJoined, err)
 	}
 }
+
+// chooser counts the choices of the account server.
+type chooser struct{ count int }
+
+func (c *chooser) Execute(context.Context) error {
+	c.count++
+	return nil
+}
+
+func TestJoin_ChoosesTheServerOnlyForAnAccountItHolds(t *testing.T) {
+	t.Parallel()
+	held, unknown := &chooser{}, &chooser{}
+
+	_, heldErr := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{chain: []byte("chain"), isFound: true}, Choose: held}).Execute(t.Context())
+	_, unknownErr := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{}, Choose: unknown}).Execute(t.Context())
+
+	if heldErr != nil || unknownErr != nil || held.count != 1 || unknown.count != 0 {
+		t.Errorf("choices %d for a held account and %d for an unknown one (%v, %v); want 1 and 0", held.count, unknown.count, heldErr, unknownErr)
+	}
+}

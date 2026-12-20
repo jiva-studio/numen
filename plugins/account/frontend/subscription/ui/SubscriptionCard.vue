@@ -66,8 +66,10 @@ const isChoosingAnother = ref(false)
 const isLinkingKey = ref(false)
 const anotherPick = ref<PlanPick>(RECOMMENDED_PICK)
 const isDeleted = computed(() => accountData?.state.isDeleted.value === true)
+const isChosen = computed(() => billing.value.isChosen === true)
 const canChangeAccount = computed(
-  () => accountData !== undefined && status.value === 'ready' && !isDeleted.value,
+  () =>
+    accountData !== undefined && status.value === 'ready' && isChosen.value && !isDeleted.value,
 )
 
 /**
@@ -77,15 +79,16 @@ const canChangeAccount = computed(
 const isChoosingPlan = ref(false)
 
 /**
- * No subscription yet: the card shows what the subscription gives and the two links in place of the plans and the key
- * field. It stays while the dialog of the plans is open, so an ended subscription it reveals or plans that load again do
- * not swap the dialog for the plan rows.
+ * No subscription yet, or the account server not chosen on this device: the card shows what the subscription gives and
+ * the two links in place of the plans and the key field. It stays while the dialog of the plans is open, so the choice it
+ * records, an ended subscription it reveals or plans that load again do not swap the dialog for the plan rows.
  */
 const isStart = computed(
   () =>
     status.value === 'ready' &&
     ((isChoosingPlan.value && session.account.phase.value !== 'active') ||
-      (session.account.phase.value === 'none' && (canChoosePlan.value || canLinkKey.value))),
+      ((session.account.phase.value === 'none' || !isChosen.value) &&
+        (canChoosePlan.value || canLinkKey.value))),
 )
 
 /** The plan picked in the dialog of the plans, kept here so it outlives the dialog drawn again while it is open. */
