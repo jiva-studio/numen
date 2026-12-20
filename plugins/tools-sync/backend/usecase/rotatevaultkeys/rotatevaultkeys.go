@@ -335,15 +335,16 @@ type Loop struct {
 	isClean  bool
 }
 
-// NewLoop returns the loop over the dependencies and the clock it waits on.
-func NewLoop(deps LoopDeps, clock ports.Clock) *Loop {
+// NewLoop returns the loop over the dependencies, the clock it waits on and the waker it asks for a pass over every vault
+// after a round that gave a vault a new key. Waker may be nil.
+func NewLoop(deps LoopDeps, clock ports.Clock, waker Waker) *Loop {
 	return &Loop{
 		rotate:   NewRotateVaultKeys(deps.Deps),
 		clock:    clock,
 		jitter:   deps.Jitter,
 		signIns:  deps.SignIns,
 		health:   deps.Health,
-		waker:    nil,
+		waker:    waker,
 		isFailed: false,
 		isClean:  false,
 	}
@@ -382,12 +383,6 @@ func (u *Loop) Execute(ctx context.Context) error {
 			wait = min(2*wait, longestWait)
 		}
 	}
-}
-
-// WithWaker returns the loop that asks waker for a pass over every vault after a round that gave a vault a new key.
-func (u *Loop) WithWaker(waker Waker) *Loop {
-	u.waker = waker
-	return u
 }
 
 func (u *Loop) runRound(ctx context.Context) error {

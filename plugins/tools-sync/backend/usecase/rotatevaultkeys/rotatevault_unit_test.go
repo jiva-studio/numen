@@ -155,7 +155,7 @@ func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
 		return nil
 	}}
 
-	err := NewLoop(LoopDeps{Deps: f.deps(), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock).WithWaker(waker).Execute(t.Context())
+	err := NewLoop(LoopDeps{Deps: f.deps(), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
 
 	if !errors.Is(err, stop) {
 		t.Fatalf("err = %v, want the stop", err)
