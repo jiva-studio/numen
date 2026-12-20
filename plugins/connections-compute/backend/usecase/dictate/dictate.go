@@ -54,6 +54,7 @@ func (u *Dictate) Dictate(parent context.Context, request dictation.Request, sen
 		return err
 	}
 	defer closeQuietly(listening)
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the dictation reads the one outcome of the sending in every path and the buffer size changes only how long the sender waits"
 	sent := make(chan error, 1)
 	var isRead atomic.Bool
 	go func() {
@@ -136,6 +137,7 @@ func receiveText(ctx context.Context, listening ports.ListenStream, send func(di
 }
 
 func closeQuietly(closer io.Closer) {
+	// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="both branches end the function with nothing returned"
 	if err := closer.Close(); err != nil {
 		return
 	}
