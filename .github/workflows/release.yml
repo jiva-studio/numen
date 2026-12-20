@@ -1633,7 +1633,10 @@ jobs:
               sort | while read -r name; do
                 printf -- '- [%s](%s)\n' "$name" "$DOWNLOADS/releases/v$VERSION/$name"
               done
-            printf '\nEach file has its Cosign signature (`.sigstore.json`) and attestation (`.intoto.jsonl`) beside it.\n'
+            cat <<'EOF'
+
+          Each file has its Cosign signature (`.sigstore.json`) and attestation (`.intoto.jsonl`) beside it.
+          EOF
           } > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md"
 
