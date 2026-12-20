@@ -231,7 +231,7 @@ func TestACheckFromAnAppImageReportsTheAppImageOfItsArchitecture(t *testing.T) {
 		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen.tar.gz", Size: 10, SHA256: "tar"},
 		release.File{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen-arm64.AppImage", Size: 10, SHA256: "image"},
 	)
-	c := NewChecker(&fakeFetcher{manifest: manifest}, Installation{Store: "", Arch: "arm64", IsAppImage: true})
+	c := NewChecker(&fakeFetcher{manifest: manifest}, Installation{Store: "", Arch: "arm64", Package: release.PackageAppImage})
 	c.Configure(map[string]string{})
 
 	status, err := c.Check(t.Context(), App{Version: "2026.9.0", Build: 900, Platform: "linux"})
