@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -147,6 +148,38 @@ func (a *Applier) remove(ctx context.Context, fileID []byte, seq uint64) error {
 		}
 	}
 	a.records.Remove(fileID)
+	return nil
+}
+
+// RemoveAbsent removes each file whose id a full listing of the share did not name: a file that matches its base goes
+// to the trash, an edited one stays and is reported as a conflict. Either way its record is dropped.
+func (a *Applier) RemoveAbsent(ctx context.Context, present map[string]bool) error {
+	for _, record := range slices.Clone(a.records.List()) {
+		if present[string(record.FileID)] {
+			continue
+		}
+		if err := a.removeAbsent(ctx, record); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *Applier) removeAbsent(ctx context.Context, record transfer.FileRecord) error {
+	local, _, err := a.readLocal(ctx, record.Path)
+	if err != nil && !errors.Is(err, host.ErrNotANote) {
+		return err
+	}
+	switch {
+	case err != nil || local == "":
+	case local != record.BaseHash:
+		a.progress.ReportConflict(record.Path)
+	default:
+		if err := a.moveToTrash(ctx, record.Path); err != nil {
+			return err
+		}
+	}
+	a.records.Remove(record.FileID)
 	return nil
 }
 

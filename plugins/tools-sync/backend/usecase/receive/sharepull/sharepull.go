@@ -25,9 +25,11 @@ var (
 )
 
 // Applier applies the changes of one pull to the vault. A change the server may not serve now stops the pull with
-// domainshare.RateLimitedError, and the pull goes on with the next pass.
+// domainshare.RateLimitedError, and the pull goes on with the next pass. After a full listing of the share,
+// RemoveAbsent removes the files whose ids the listing did not name.
 type Applier interface {
 	Apply(ctx context.Context, change *note.SharedRevision) error
+	RemoveAbsent(ctx context.Context, present map[string]bool) error
 }
 
 // RunState is what one pull read of the share before it applies its changes: the vault, the share, the record of the
