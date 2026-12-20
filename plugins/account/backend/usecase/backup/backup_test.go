@@ -69,3 +69,14 @@ func TestReadBackup_AsksTheServerNothingWithoutAnIdentity(t *testing.T) {
 		t.Errorf("ReadBackup = %v with %d calls, want ErrNoIdentity and no call", err, server.calls)
 	}
 }
+
+func TestMarkBackedUp_AsksTheServerNothingWithoutAnIdentity(t *testing.T) {
+	t.Parallel()
+	server := &record{now: time.Date(2026, time.December, 1, 9, 0, 0, 0, time.UTC)}
+
+	at, err := backup.NewMarkBackedUp(backup.Deps{Identity: identity{err: session.ErrNoIdentity}, Backups: server}).Execute(t.Context())
+
+	if !errors.Is(err, session.ErrNoIdentity) || server.calls != 0 || !at.IsZero() {
+		t.Errorf("MarkBackedUp = %v, %v with %d calls, want ErrNoIdentity, no time and no call", at, err, server.calls)
+	}
+}

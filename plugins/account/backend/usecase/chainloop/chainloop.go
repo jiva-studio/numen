@@ -194,6 +194,7 @@ func (u *Loop) wait(ctx context.Context, d time.Duration, isRateLimited bool) er
 	}
 	waitCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the wait is always received, so the channel works with no buffer or a larger one alike"
 	ended := make(chan error, 1)
 	go func() { ended <- u.deps.Clock.Wait(waitCtx, d) }()
 	select {
@@ -210,6 +211,7 @@ func (u *Loop) wait(ctx context.Context, d time.Duration, isRateLimited bool) er
 }
 
 func (u *Loop) waitRateLimited(ctx context.Context, d time.Duration) error {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the wait is always received, so the channel works with no buffer or a larger one alike"
 	ended := make(chan error, 1)
 	go func() { ended <- u.deps.Clock.Wait(ctx, d) }()
 	hinted := u.deps.Hinted

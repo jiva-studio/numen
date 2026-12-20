@@ -101,6 +101,7 @@ func (u *FinishCloudDeletion) Execute(ctx context.Context) error {
 		return err
 	}
 	isWaiting, err := u.deps.isWaiting(ctx, public.AccountFingerprint)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a mark that cannot be read is not pending, so the branch returns the error either way"
 	if err != nil || !isWaiting {
 		return err
 	}

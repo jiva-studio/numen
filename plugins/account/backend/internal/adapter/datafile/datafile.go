@@ -99,6 +99,7 @@ func (d *Deletions) ClearDeletion(_ context.Context, account string) error {
 		if !slices.Contains(accounts, account) {
 			return false
 		}
+		// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="an empty list of a server and no list both read as no deletion"
 		if left := slices.DeleteFunc(slices.Clone(accounts), func(one string) bool { return one == account }); len(left) > 0 {
 			stored.Deletions[d.server] = left
 		} else {
@@ -150,6 +151,7 @@ func (f *File) write(stored document) error {
 		return nil
 	}
 	content, err := json.Marshal(stored)
+	// gomutants:disable-next-line BRANCH_IF reason="a document of maps of strings, numbers and lists of strings always marshals"
 	if err != nil {
 		return err
 	}
@@ -160,6 +162,7 @@ func (f *File) write(stored document) error {
 	if err := os.WriteFile(temporary, content, fileMode); err != nil {
 		return fmt.Errorf("write the data of Numen Account: %w", err)
 	}
+	// gomutants:disable-next-line BRANCH_IF reason="the rename fails only onto a folder, which read refuses before any write"
 	if err := os.Rename(temporary, path); err != nil {
 		return fmt.Errorf("write the data of Numen Account: %w", err)
 	}

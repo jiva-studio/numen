@@ -20,4 +20,4 @@ func (b *Backoff) Next(named time.Duration, pick func(limit time.Duration) time.
 }
 
 // Reset starts the doubling again from one second, after a call that succeeded.
-func (b *Backoff) Reset() { b.limit = 0 }
+func (b *Backoff) Reset() { b.limit = 0 } // gomutants:disable INTEGER_DECREMENT,INTEGER_INCREMENT reason="Next raises any limit below one second to one second"

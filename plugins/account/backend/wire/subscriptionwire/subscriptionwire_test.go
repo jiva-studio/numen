@@ -3,6 +3,7 @@ package subscriptionwire_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -257,5 +258,108 @@ func TestResumeSubscription_AsksNoServerWithoutIdentity(t *testing.T) {
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) || len(source.asked) != 0 {
 		t.Errorf("error = %v and %d calls, want ErrNoIdentity and none", err, len(source.asked))
+	}
+}
+
+func TestGetSubscription_AnswersEmptyWithoutAskingTheServerWhenThisDeviceHasNoIdentity(t *testing.T) {
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, QuotaBytes: 100, UsedBytes: 10}}
+
+	got, err := newMethods(identity{err: sessiondomain.ErrNoIdentity}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+
+	if err != nil || !reflect.DeepEqual(got, api.GetSubscriptionResponse{}) {
+		t.Errorf("GetSubscription = %+v, %v; want an empty answer", got, err)
+	}
+}
+
+func TestGetSubscription_ReturnsTheFailureOfTheIdentityAndOfTheServer(t *testing.T) {
+	locked := errors.New("the keychain is locked")
+	down := errors.New("the server is down")
+	for name, one := range map[string]struct {
+		identity identity
+		source   *subscriptions
+		want     error
+	}{
+		"an identity that cannot be read": {identity: identity{err: locked}, source: &subscriptions{}, want: locked},
+		"a server that fails":             {identity: identity{}, source: &subscriptions{err: down}, want: down},
+	} {
+		got, err := newMethods(one.identity, one.source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+
+		if !errors.Is(err, one.want) || got.HasIdentity {
+			t.Errorf("%s: GetSubscription = %+v, %v; want %v and an empty answer", name, got, err, one.want)
+		}
+	}
+}
+
+func TestGetSubscription_AnswersTheTimesInUTCAndNoneTheServerDidNotSend(t *testing.T) {
+	berlin := time.FixedZone("CET", 3600)
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, PeriodEnd: time.Date(2026, time.December, 31, 1, 0, 0, 0, berlin)}}
+
+	got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.PeriodEndAt != "2026-12-31T00:00:00Z" || got.WritesEndAt != "" || got.DeleteAt != "" {
+		t.Errorf("times %q, %q, %q; want the end of the period in UTC and no other", got.PeriodEndAt, got.WritesEndAt, got.DeleteAt)
+	}
+}
+
+func TestChangePlan_ReturnsTheSubscriptionAfterTheChange(t *testing.T) {
+	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, PlanID: "pro", QuotaBytes: 200}}
+
+	got, err := newMethods(identity{}, source).ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "pro", RequestID: "change-to-pro"})
+
+	if err != nil || got.Subscription.Plan != "pro" || got.Subscription.QuotaBytes != 200 || !got.Subscription.HasIdentity {
+		t.Errorf("ChangePlan = %+v, %v; want the subscription on the plan pro", got, err)
+	}
+}
+
+func TestChangePlan_ReturnsAFailureWithAnEmptySubscription(t *testing.T) {
+	down := errors.New("the server is down")
+	for name, one := range map[string]struct {
+		identity identity
+		source   *subscriptions
+		want     error
+	}{
+		"no identity":         {identity: identity{err: sessiondomain.ErrNoIdentity}, source: &subscriptions{}, want: sessiondomain.ErrNoIdentity},
+		"a server that fails": {identity: identity{}, source: &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, PlanID: "plus"}, err: down}, want: down},
+	} {
+		got, err := newMethods(one.identity, one.source).ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "pro", RequestID: "change-to-pro"})
+
+		if !errors.Is(err, one.want) || !reflect.DeepEqual(got, api.ChangePlanResponse{}) {
+			t.Errorf("%s: ChangePlan = %+v, %v; want %v and an empty answer", name, got, err, one.want)
+		}
+	}
+	noIdentity := &subscriptions{}
+	if _, err := newMethods(identity{err: sessiondomain.ErrNoIdentity}, noIdentity).ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "pro", RequestID: "change-to-pro"}); err == nil || len(noIdentity.asked) != 0 {
+		t.Errorf("ChangePlan without identity = %v after %d calls, want an error and no call", err, len(noIdentity.asked))
+	}
+}
+
+func TestLinkSubscription_AnswersNoWaitButForTooManyAttempts(t *testing.T) {
+	for name, one := range map[string]struct {
+		identity identity
+		source   *subscriptions
+	}{
+		"a linked key":     {identity: identity{}, source: &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}}},
+		"an unknown key":   {identity: identity{}, source: &subscriptions{err: subscription.ErrNoSuchKey}},
+		"a server failure": {identity: identity{}, source: &subscriptions{err: errors.New("the server is down")}},
+		"no identity":      {identity: identity{err: sessiondomain.ErrNoIdentity}, source: &subscriptions{}},
+	} {
+		got, _ := newMethods(one.identity, one.source).LinkSubscription(t.Context(), api.LinkSubscriptionRequest{LicenseKey: "key"})
+
+		if got.RetryAfterSeconds != 0 {
+			t.Errorf("%s: wait %d seconds, want none", name, got.RetryAfterSeconds)
+		}
+	}
+}
+
+func TestResumeSubscription_ReturnsTheFailureOfTheServer(t *testing.T) {
+	down := errors.New("the server is down")
+
+	got, err := newPayments(identity{}, &subscriptions{state: subscription.State{Phase: subscription.PhaseActive}, err: down}).ResumeSubscription(t.Context(), api.ResumeSubscriptionRequest{RequestID: "renew-plus"})
+
+	if !errors.Is(err, down) || got.Subscription.HasIdentity {
+		t.Errorf("ResumeSubscription = %+v, %v; want the failure and an empty answer", got, err)
 	}
 }

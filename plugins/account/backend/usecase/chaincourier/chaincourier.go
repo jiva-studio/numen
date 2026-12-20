@@ -117,6 +117,7 @@ func isPassing(err error) bool {
 }
 
 func truncate(text string, limit int) string {
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="a text of exactly limit runes is the same text after the cut"
 	if runes := []rune(text); len(runes) > limit {
 		return string(runes[:limit])
 	}

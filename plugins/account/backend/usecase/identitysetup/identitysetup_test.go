@@ -74,3 +74,23 @@ func TestIsBackedUp_FailsWithErrKeyStoreWhenTheKeyStoreRefuses(t *testing.T) {
 		t.Errorf("error = %v, want ErrKeyStore", err)
 	}
 }
+
+func TestGetOrCreate_ReportsNoBackupWhenTheKeyStoreRefuses(t *testing.T) {
+	creator := &fakeCreator{identity: session.Identity{IsBackedUp: true}, err: session.ErrKeyStore}
+	setup := identitysetup.NewGetOrCreate(creator)
+
+	created, createErr := setup.Execute(t.Context())
+	read, readErr := setup.IsBackedUp(t.Context())
+
+	if created || read || createErr == nil || readErr == nil {
+		t.Errorf("Execute = %v, %v and IsBackedUp = %v, %v; want no backup with the error", created, createErr, read, readErr)
+	}
+}
+
+func TestIsBackedUp_ReportsNoBackupForAnIdentityNotBackedUp(t *testing.T) {
+	creator := &fakeCreator{identity: session.Identity{AccountFingerprint: "acct", IsBackedUp: false}, calls: 1}
+
+	if got, err := identitysetup.NewGetOrCreate(creator).IsBackedUp(t.Context()); err != nil || got {
+		t.Errorf("IsBackedUp() = %v, %v; want false", got, err)
+	}
+}
