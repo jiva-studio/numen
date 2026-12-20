@@ -129,3 +129,33 @@ func TestPullShare_ResetWithAFailedPageRemovesNothingAndKeepsTheCursor(t *testin
 		t.Fatalf("removed = %v, records = %d, cursor = %d, want nothing changed", h.notes.Removed, len(h.records.Records), h.links.link.ServerSeq)
 	}
 }
+
+func TestPullShare_ResetKeepsAFileTheOwnerRecreatedAtTheSamePath(t *testing.T) {
+	t.Parallel()
+	h := newPullHarness(t)
+	vault := newResetVault(h)
+	recreated := bytes.Repeat([]byte{4}, 16)
+	soup := h.makeShareChange(t, 5, vault.kept, bytes.Repeat([]byte{0xc1}, 16), "Soup.md", vault.keptBody, 1, 0, h.epochKey0)
+	pancakes := h.makeShareChange(t, 60, recreated, bytes.Repeat([]byte{0xc4}, 16), "Pancakes.md", h.files.Data["Pancakes.md"], 1, 0, h.epochKey0)
+	h.shares.pages = []note.SharePage{
+		{Changes: nil, NextSeq: 40, HasMore: false, IsReset: true},
+		{Changes: []*note.SharedRevision{soup, pancakes}, NextSeq: 90, HasMore: false},
+	}
+
+	if _, err := h.uc.Execute(t.Context(), testPullVault); err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if slices.Contains(h.notes.Removed, "Pancakes.md") {
+		t.Fatalf("removed = %v, want Pancakes.md kept: the listing names it under its new id", h.notes.Removed)
+	}
+	if _, isKept := h.files.Data["Pancakes.md"]; !isKept {
+		t.Fatal("Pancakes.md was deleted")
+	}
+	ids := make([][]byte, 0, len(h.records.Records))
+	for _, record := range h.records.Records {
+		ids = append(ids, record.FileID)
+	}
+	if len(ids) != 2 || !slices.ContainsFunc(ids, func(id []byte) bool { return bytes.Equal(id, recreated) }) || slices.ContainsFunc(ids, func(id []byte) bool { return bytes.Equal(id, vault.gone) }) {
+		t.Fatalf("record ids = %x, want Soup.md and the new id of Pancakes.md", ids)
+	}
+}

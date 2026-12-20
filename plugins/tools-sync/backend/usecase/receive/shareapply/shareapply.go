@@ -152,10 +152,22 @@ func (a *Applier) remove(ctx context.Context, fileID []byte, seq uint64) error {
 }
 
 // RemoveAbsent removes each file whose id a full listing of the share did not name: a file that matches its base goes
-// to the trash, an edited one stays and is reported as a conflict. Either way its record is dropped.
+// to the trash, an edited one stays and is reported as a conflict. Either way its record is dropped. A path that a
+// file of the listing holds now is left as it is.
 func (a *Applier) RemoveAbsent(ctx context.Context, present map[string]bool) error {
-	for _, record := range slices.Clone(a.records.List()) {
+	records := slices.Clone(a.records.List())
+	held := map[string]bool{}
+	for _, record := range records {
 		if present[string(record.FileID)] {
+			held[record.Path] = true
+		}
+	}
+	for _, record := range records {
+		if present[string(record.FileID)] {
+			continue
+		}
+		if held[record.Path] {
+			a.records.Remove(record.FileID)
 			continue
 		}
 		if err := a.removeAbsent(ctx, record); err != nil {
