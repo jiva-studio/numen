@@ -299,7 +299,7 @@ func TestTheHostHasTenSecondsForEachReportOfATask(t *testing.T) {
 		files: nil, store: nil, texts: nil,
 		tasks: func(queue transcribe.Tasks) transcribe.Tasks { tasks.Tasks = queue; return tasks },
 	})
-	earliest := getDeadline(t, 9*time.Second)
+	earliest := getDeadline(t, 9500*time.Millisecond)
 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
