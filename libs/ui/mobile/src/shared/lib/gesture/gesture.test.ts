@@ -22,8 +22,16 @@ describe('a swipe across a row of screens', () => {
     expect(getSwipeStep(-69, 0)).toBe(0)
   })
 
+  it('goes to the next screen when the finger moves exactly the swipe distance', () => {
+    expect(getSwipeStep(-70, 0)).toBe(1)
+  })
+
   it('goes nowhere when the finger moves more down than across', () => {
     expect(getSwipeStep(-80, 90)).toBe(0)
+  })
+
+  it('goes across when the finger moves as far down as across', () => {
+    expect(getSwipeStep(-80, 80)).toBe(1)
   })
 })
 
@@ -46,7 +54,10 @@ describe('the slide of a hold', () => {
 
   it('marks the cancel warning before the cancel distance', () => {
     expect(isCancelNear(-91)).toBe(true)
+    expect(isCancelNear(-90)).toBe(false)
+    expect(isCancelNear(-50)).toBe(false)
     expect(isCancelReached(-91)).toBe(false)
+    expect(isCancelReached(-120)).toBe(false)
     expect(isCancelReached(-121)).toBe(true)
   })
 

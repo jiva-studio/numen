@@ -31,6 +31,31 @@ describe('a press lifted before the delay', () => {
     expect(manual.isWaiting).toBe(false)
     expect(actions.onHoldStart).not.toHaveBeenCalled()
   })
+
+  it('never turns into a hold when the finger goes down twice before lifting', () => {
+    const { press, manual, actions } = createPress()
+    press.onPointerDown(down())
+    press.onPointerDown(down())
+    press.onPointerUp()
+    manual.fire()
+    expect(actions.onHoldStart).not.toHaveBeenCalled()
+  })
+
+  it('takes no slide before the hold starts', () => {
+    const { press, actions } = createPress()
+    press.onPointerDown(down(300))
+    press.onPointerMove(move(100))
+    expect(press.slide.value).toBe(0)
+    expect(actions.onHoldEnd).not.toHaveBeenCalled()
+  })
+
+  it('never turns into a hold after pointercancel', () => {
+    const { press, manual, actions } = createPress()
+    press.onPointerDown(down())
+    press.onPointerCancel()
+    expect(manual.isWaiting).toBe(false)
+    expect(actions.onHoldEnd).not.toHaveBeenCalled()
+  })
 })
 
 describe('a press kept down past the delay', () => {
@@ -51,6 +76,16 @@ describe('a press kept down past the delay', () => {
     press.onPointerUp()
     press.onClick()
     expect(actions.onTap).not.toHaveBeenCalled()
+  })
+
+  it('takes the second click after it as a tap', () => {
+    const { press, manual, actions } = createPress()
+    press.onPointerDown(down())
+    manual.fire()
+    press.onPointerUp()
+    press.onClick()
+    press.onClick()
+    expect(actions.onTap).toHaveBeenCalledTimes(1)
   })
 
   it('tracks a slide to the left and cancels the hold past the cancel distance', () => {
@@ -107,6 +142,14 @@ describe('what is not a press', () => {
     expect(manual.isWaiting).toBe(false)
   })
 
+  it('ends no hold when its scope ends after a tap', () => {
+    const { press, actions, scope } = createPress()
+    press.onPointerDown(down())
+    press.onPointerUp()
+    scope.stop()
+    expect(actions.onHoldEnd).not.toHaveBeenCalled()
+  })
+
   it('cancels an active hold when its scope ends', () => {
     const { press, manual, actions, scope } = createPress()
     press.onPointerDown(down())
@@ -114,5 +157,38 @@ describe('what is not a press', () => {
     scope.stop()
     expect(actions.onHoldEnd).toHaveBeenCalledWith(false)
     expect(press.isHeld.value).toBe(false)
+  })
+})
+
+describe('the pointer of a press', () => {
+  const pressOn = (button: HTMLElement) => {
+    const { press, manual } = createPress()
+    button.addEventListener('pointerdown', (event) => press.onPointerDown(event))
+    button.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 7 }))
+    return manual
+  }
+
+  it('captures the pointer on the button, so a slide off it still reaches the press', () => {
+    const button = document.createElement('button')
+    const captured: number[] = []
+    button.setPointerCapture = (pointerId) => {
+      captured.push(pointerId)
+    }
+    pressOn(button)
+    expect(captured).toEqual([7])
+  })
+
+  it('goes on without capture when the pointer is no longer active', () => {
+    const button = document.createElement('button')
+    button.setPointerCapture = () => {
+      throw new DOMException('No active pointer', 'NotFoundError')
+    }
+    expect(pressOn(button).isWaiting).toBe(true)
+  })
+
+  it('goes on without capture on a button that cannot capture', () => {
+    const button = document.createElement('button')
+    Object.defineProperty(button, 'setPointerCapture', { value: undefined })
+    expect(pressOn(button).isWaiting).toBe(true)
   })
 })
