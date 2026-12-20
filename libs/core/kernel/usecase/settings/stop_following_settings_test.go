@@ -3,6 +3,7 @@ package settings_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -22,7 +23,7 @@ func TestAHostThatStopsFollowingTheSettingsHasItsBatchDeliveredFirst(t *testing.
 	var delivered []string
 	hosts.Subscribe(t.Context(), key, subscribe, func(_ context.Context, batch []settingsdomain.Setting) {
 		for _, one := range batch {
-			delivered = append(delivered, settingsdomain.JoinPath(one.Path))
+			delivered = append(delivered, strings.Join(one.Path, "."))
 		}
 	})
 	feed <- []settingsdomain.Setting{setting(`4`, "org.example.scans", "depth")}
