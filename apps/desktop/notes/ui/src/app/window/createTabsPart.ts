@@ -8,6 +8,7 @@ import type { SettingsStore } from '@/entities/settings'
 import {
   createTabPluginStarts,
   createTabSync,
+  findReaderExtensions,
   createWindowTabs,
   type WindowTabs,
   createDownloadTabs,
@@ -73,6 +74,7 @@ export function createTabsPart(deps: TabsPartDeps) {
     tabLinks,
     sendSync: tabLinksApi.syncTabPath,
     onError: (error) => writeMessage(formatError(error), 'error'),
+    getReaderExtensions: (kind) => findReaderExtensions(deps.rest.state.plugins.value, kind),
   })
   watchLinkedTabPaths({ windowTabs, tabLinks, tabSync })
   const openMovedTab = createMovedTabStarter({

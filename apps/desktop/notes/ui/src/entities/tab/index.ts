@@ -21,6 +21,7 @@ export type {
 export * from './lib/kinds'
 export { getAllTabs, getEligibleTabs } from './lib/eligibility'
 export { getWindowName } from './lib/windowName'
+export { findReaderExtensions } from './lib/readerExtensions'
 export { createWindowTabs } from './model/windowTabs'
 export type { WindowTabs } from './model/windowTabs'
 export { formatSavedState, parseSavedTab, parseSavedTabs, useOpenTabs } from './model/useOpenTabs'
