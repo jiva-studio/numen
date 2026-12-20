@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -66,12 +67,15 @@ func TestAFirstByteThatOutlastsItsWaitEndsTheReadOnceItArrives(t *testing.T) {
 }
 
 type countedReads struct {
-	body  io.Reader
-	reads atomic.Int32
+	body    io.Reader
+	reads   atomic.Int32
+	started chan struct{}
+	once    sync.Once
 }
 
 func (c *countedReads) Read(p []byte) (int, error) {
 	c.reads.Add(1)
+	c.once.Do(func() { close(c.started) })
 	return c.body.Read(p)
 }
 
@@ -83,10 +87,13 @@ func TestAServerSilentBeforeItsFirstByteGetsOneReadOfItsBody(t *testing.T) {
 				t.Error(err)
 			}
 		})
-		body := &countedReads{body: pending}
+		body := &countedReads{body: pending, started: make(chan struct{})}
 		ctx, cancel := context.WithCancel(t.Context())
 		if isCanceled {
-			cancel()
+			go func() {
+				<-body.started
+				cancel()
+			}()
 		}
 
 		_, err := readChatStream(ctx, bufio.NewReader(body), 250*time.Millisecond, (&frames{}).take)
