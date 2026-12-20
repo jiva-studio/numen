@@ -205,9 +205,10 @@ describe('App startup and page wiring', () => {
   })
 
   it('says plainly that the phone has no app that opens Books/Guide.pdf', async () => {
-    plugin.openFile.mockRejectedValueOnce(
-      new CapacitorException('No Activity found to handle Intent', 'no-app'),
-    )
+    plugin.openFile.mockRejectedValueOnce({
+      message: 'No Activity found to handle Intent',
+      code: 'no-app',
+    })
     answerWith({
       GetVaultState: { id: 'vault-1', name: 'Garden', path: '/data/vaults/Garden' },
       ListFiles: (body) =>
