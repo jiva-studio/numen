@@ -74,9 +74,6 @@ type fakeConnectChain struct {
 
 func (f *fakeConnectChain) GetAccountChain(_ context.Context) ([]byte, error) { return f.chain, f.err }
 func (f *fakeConnectChain) SendAccountChain(_ context.Context) error          { return nil }
-func (f *fakeConnectChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) {
-	return chain, nil
-}
 
 type fakeConnectCrypto struct {
 	sealFn func(dataContext, plain []byte) ([]byte, error)

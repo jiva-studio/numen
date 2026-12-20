@@ -119,8 +119,6 @@ func (c *fakeChain) GetAccountChain(context.Context) ([]byte, error) {
 
 func (*fakeChain) SendAccountChain(context.Context) error { return nil }
 
-func (*fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error) { return chain, nil }
-
 type fakeHost struct {
 	vaults []domain.Vault
 	err    error

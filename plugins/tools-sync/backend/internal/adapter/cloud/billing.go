@@ -2,7 +2,6 @@ package cloud
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
@@ -12,13 +11,9 @@ import (
 
 type subscriptionClient interface {
 	GetSubscription(ctx context.Context) (accountprotocol.Subscription, error)
-	ListPlans(ctx context.Context) ([]accountprotocol.Plan, error)
-	ChangePlan(ctx context.Context, plan, requestID string) (accountprotocol.Subscription, error)
-	LinkSubscription(ctx context.Context, licenseKey string) (accountprotocol.Subscription, error)
-	UnlinkSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error)
 }
 
-// SubscriptionAccess reads the account's subscription and asks for a payment page or a plan change.
+// SubscriptionAccess reads the subscription of the account.
 type SubscriptionAccess struct{ client subscriptionClient }
 
 // NewSubscriptionAccess returns the typed subscription client.
@@ -28,42 +23,6 @@ func NewSubscriptionAccess(client subscriptionClient) *SubscriptionAccess {
 
 func (b *SubscriptionAccess) GetSubscription(ctx context.Context) (domain.State, error) {
 	read, err := b.client.GetSubscription(ctx)
-	if err != nil {
-		return domain.State{}, err
-	}
-	return getState(read)
-}
-
-// ListPlans reads a plan with no period as a monthly plan: a sync server without jiva-studio/numen-cloud#161 sells
-// monthly plans only and sends no period.
-func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, error) {
-	read, err := b.client.ListPlans(ctx)
-	if err != nil {
-		return nil, err
-	}
-	plans := make([]domain.Plan, 0, len(read))
-	for _, plan := range read {
-		period, err := getPeriod(plan.Period)
-		if err != nil {
-			return nil, err
-		}
-		plans = append(plans, domain.Plan{ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency, Period: period, IsChargedNow: plan.IsChargedNow})
-	}
-	return plans, nil
-}
-
-func getPeriod(wire accountprotocol.BillingPeriod) (domain.Period, error) {
-	switch wire {
-	case accountv1.BillingPeriod_BILLING_PERIOD_UNSPECIFIED, accountv1.BillingPeriod_BILLING_PERIOD_MONTH:
-		return domain.PeriodMonth, nil
-	case accountv1.BillingPeriod_BILLING_PERIOD_YEAR:
-		return domain.PeriodYear, nil
-	}
-	return 0, fmt.Errorf("the sync server sent the billing period %v that this version does not know", wire)
-}
-
-func (b *SubscriptionAccess) ChangePlan(ctx context.Context, plan, requestID string) (domain.State, error) {
-	read, err := b.client.ChangePlan(ctx, plan, requestID)
 	if err != nil {
 		return domain.State{}, err
 	}
@@ -125,23 +84,4 @@ func getPhase(wire accountprotocol.SubscriptionPhase) (domain.Phase, error) {
 	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_UNSPECIFIED:
 	}
 	return 0, fmt.Errorf("the sync server sent the subscription phase %v that this version does not know", wire)
-}
-
-func (b *SubscriptionAccess) LinkSubscription(ctx context.Context, licenseKey string) (domain.State, error) {
-	read, err := b.client.LinkSubscription(ctx, licenseKey)
-	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](err); isLimited {
-		return domain.State{}, domain.KeyRateLimitedError{RetryAfter: limited.RetryAfter, Cause: err}
-	}
-	if err != nil {
-		return domain.State{}, err
-	}
-	return getState(read)
-}
-
-func (b *SubscriptionAccess) UnlinkSubscription(ctx context.Context, requestID string) (domain.State, error) {
-	read, err := b.client.UnlinkSubscription(ctx, requestID)
-	if err != nil {
-		return domain.State{}, err
-	}
-	return getState(read)
 }

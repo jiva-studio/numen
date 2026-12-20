@@ -25,7 +25,6 @@ import (
 type Chain interface {
 	GetAccountChain(ctx context.Context) ([]byte, error)
 	SendAccountChain(ctx context.Context) error
-	AppendChain(ctx context.Context, chain []byte) ([]byte, error)
 }
 
 // BlobUploader reserves room for blobs and uploads them.
