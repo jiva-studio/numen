@@ -2,8 +2,10 @@ package client_test
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"syscall"
 	"testing"
 	"time"
 
@@ -41,5 +43,28 @@ func TestBusyTransport_ReportsAServerThatIsDownAsUnreachable(t *testing.T) {
 
 	if !errors.Is(err, accountprotocol.ErrUnreachable) {
 		t.Errorf("GetAccountChain of a server down with no Retry-After = %v, want ErrUnreachable", err)
+	}
+}
+
+func TestBusyTransport_SendsThroughTheDefaultTransportWhenItHasNone(t *testing.T) {
+	stub, address := serveStub(t, accountprotocol.Version)
+	stub.chain = []byte("chain-of-the-account")
+	busy := &http.Client{Transport: accountclient.BusyTransport{}}
+
+	chain, err := accountclient.NewAccountClient(address, busy, func() string { return "token" }).GetAccountChain(t.Context())
+
+	if err != nil || string(chain) != "chain-of-the-account" {
+		t.Errorf("GetAccountChain = %q, %v, want the chain of the account", chain, err)
+	}
+}
+
+func TestBusyTransport_ReturnsTheFailureOfTheNextTransport(t *testing.T) {
+	refused := &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+	busy := &http.Client{Transport: accountclient.BusyTransport{Next: failingTransport{err: refused}}}
+
+	_, err := accountclient.NewAccountClient("http://127.0.0.1", busy, func() string { return "token" }).GetAccountChain(t.Context())
+
+	if !errors.Is(err, syscall.ECONNREFUSED) || !errors.Is(err, accountprotocol.ErrUnreachable) {
+		t.Errorf("GetAccountChain over a refused connection = %v, want ErrUnreachable with the refusal", err)
 	}
 }

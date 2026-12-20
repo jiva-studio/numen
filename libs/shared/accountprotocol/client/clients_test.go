@@ -522,3 +522,71 @@ func TestAccountClientSendsNoBearerOverPlainHTTPToAnotherHost(t *testing.T) {
 		t.Errorf("https sent Authorization = %q, want the bearer", got)
 	}
 }
+
+func TestGetAccountChainByRootFindsNoAccountWhenTheCallFails(t *testing.T) {
+	t.Parallel()
+	stub, address := serveStub(t, accountprotocol.Version)
+	stub.chain = []byte("chain-of-the-account")
+	stub.fail = connect.NewError(connect.CodeUnauthenticated, errors.New("the signature does not verify"))
+
+	_, found, err := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "" }).GetAccountChainByRoot(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64))
+
+	if err == nil || found {
+		t.Errorf("GetAccountChainByRoot = found %v, %v, want an error and no account", found, err)
+	}
+}
+
+func TestAppendChainReturnsTheChainTheServerStores(t *testing.T) {
+	t.Parallel()
+	_, address := serveStub(t, accountprotocol.Version)
+
+	chain, err := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "token" }).AppendChain(t.Context(), []byte("chain-with-the-new-device"))
+
+	if err != nil || string(chain) != "chain-with-the-new-device" {
+		t.Errorf("AppendChain = %q, %v, want the stored chain", chain, err)
+	}
+}
+
+func TestExportAccountFromAnAddressThatIsNoAddressFails(t *testing.T) {
+	t.Parallel()
+	if _, err := accountclient.NewAccountClient("::not an address", http.DefaultClient, func() string { return "token" }).ExportAccount(t.Context()); err == nil {
+		t.Error("ExportAccount from no address succeeded, want an error")
+	}
+}
+
+type closeFailingTransport struct {
+	next http.RoundTripper
+	err  error
+}
+
+func (r closeFailingTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := r.next.RoundTrip(request)
+	if err != nil {
+		return nil, err
+	}
+	response.Body = closeFailingBody{ReadCloser: response.Body, err: r.err}
+	return response, nil
+}
+
+type closeFailingBody struct {
+	io.ReadCloser
+	err error
+}
+
+func (b closeFailingBody) Close() error {
+	_ = b.ReadCloser.Close()
+	return b.err
+}
+
+func TestExportAccountFailsWhenTheConnectionFailsToClose(t *testing.T) {
+	t.Parallel()
+	_, address := serveStub(t, accountprotocol.Version)
+	broken := &net.OpError{Op: "close", Net: "tcp", Err: syscall.ECONNRESET}
+	web := &http.Client{Transport: closeFailingTransport{next: http.DefaultTransport, err: broken}}
+
+	_, err := accountclient.NewAccountClient(address, web, func() string { return "token" }).ExportAccount(t.Context())
+
+	if !errors.Is(err, syscall.ECONNRESET) {
+		t.Errorf("ExportAccount = %v, want the failure of the close", err)
+	}
+}

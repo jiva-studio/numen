@@ -146,3 +146,15 @@ func TestUnlinkSubscriptionReadsTheRemainingRoleAndActions(t *testing.T) {
 		t.Errorf("role and actions = %v %v, want %v %v", got.Role, got.Actions, stub.state.GetRole(), stub.state.GetActions())
 	}
 }
+
+func TestUnlinkSubscription_ReportsARefusedSignIn(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
+	stub.fail = connect.NewError(connect.CodeUnauthenticated, errors.New("the session ended"))
+
+	_, err := newSubscriptionClient(address).UnlinkSubscription(t.Context(), "leave-family")
+
+	if !errors.Is(err, accountprotocol.ErrUnauthenticated) {
+		t.Errorf("UnlinkSubscription = %v, want ErrUnauthenticated", err)
+	}
+}

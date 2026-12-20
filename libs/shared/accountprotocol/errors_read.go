@@ -186,6 +186,7 @@ func readStaleRefusal(err error) (error, bool) {
 	}
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="Value returns a nil message with its error, which matches no case of the switch"
 		if valueErr != nil {
 			continue
 		}
@@ -262,6 +263,7 @@ func ReadLinkError(err error) error {
 func readLinkRefusal(failure *connect.Error) error {
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="Value returns a nil message with its error, which is no LinkRefused"
 		if valueErr != nil {
 			continue
 		}

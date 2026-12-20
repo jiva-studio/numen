@@ -1,8 +1,14 @@
 package accountprotocol
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -150,5 +156,172 @@ func TestReadErrorMapsAnUnauthenticatedWithoutADetailToErrUnauthenticated(t *tes
 
 	if !errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrAccountDeleted) {
 		t.Errorf("ReadError = %v, want ErrUnauthenticated only", err)
+	}
+}
+
+func newDeviceRevokedFailure(t *testing.T, chain []byte) *connect.Error {
+	t.Helper()
+	failure := connect.NewError(connect.CodeUnauthenticated, errors.New("the device is revoked"))
+	detail, err := connect.NewErrorDetail(&accountv1.DeviceRevoked{Chain: chain})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure.AddDetail(detail)
+	return failure
+}
+
+func TestReadErrorMapsADeviceRevokedDetailToTheChainOfTheServer(t *testing.T) {
+	err := ReadError(newDeviceRevokedFailure(t, []byte("chain-without-this-device")))
+
+	revoked, isRevoked := errors.AsType[DeviceRevokedError](err)
+	if !isRevoked || string(revoked.Chain) != "chain-without-this-device" {
+		t.Errorf("ReadError = %v, want DeviceRevokedError with the chain of the server", err)
+	}
+	if errors.Is(err, ErrUnauthenticated) {
+		t.Errorf("ReadError = %v, want no ErrUnauthenticated: the refusal says why", err)
+	}
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("code = %v, want Unauthenticated", connect.CodeOf(err))
+	}
+}
+
+func TestEveryReaderReturnsAFailureThatDidNotComeFromTheServerUnchanged(t *testing.T) {
+	failure := errors.New("the disk of this device is full")
+	for name, read := range map[string]func(error) error{
+		"ReadError":                  ReadError,
+		"ReadAccountError":           ReadAccountError,
+		"ReadEndDeviceSessionsError": ReadEndDeviceSessionsError,
+		"ReadSubscriptionError":      ReadSubscriptionError,
+		"ReadChangePlanError":        ReadChangePlanError,
+		"ReadResumeError":            ReadResumeError,
+		"ReadLinkError":              ReadLinkError,
+	} {
+		if err := read(failure); err != failure {
+			t.Errorf("%s = %v, want the failure unchanged", name, err)
+		}
+	}
+}
+
+func TestTheReadersOfAServiceKeepAGeneralRefusalWhateverItsCode(t *testing.T) {
+	for name, refusal := range map[string]error{
+		"a limit of the server": RateLimitedError{RetryAfter: 5 * time.Second},
+		"another version":       ErrUpdateRequired,
+		"a refused sign-in":     ErrUnauthenticated,
+		"no server":             ErrUnreachable,
+	} {
+		for reader, call := range map[string]struct {
+			read  func(error) error
+			code  connect.Code
+			wrong error
+		}{
+			"ReadAccountError":           {read: ReadAccountError, code: connect.CodePermissionDenied, wrong: ErrWriteNotAllowed},
+			"ReadEndDeviceSessionsError": {read: ReadEndDeviceSessionsError, code: connect.CodeNotFound, wrong: ErrNoDevice},
+			"ReadLinkError":              {read: ReadLinkError, code: connect.CodeNotFound, wrong: ErrKeyNotFound},
+		} {
+			err := call.read(connect.NewError(call.code, refusal))
+
+			if errors.Is(err, call.wrong) {
+				t.Errorf("%s of %s = %v, want no %v", reader, name, err, call.wrong)
+			}
+			if _, isLimited := refusal.(RateLimitedError); isLimited {
+				if _, keeps := errors.AsType[RateLimitedError](err); !keeps {
+					t.Errorf("%s of %s = %v, want the RateLimitedError kept", reader, name, err)
+				}
+			} else if !errors.Is(err, refusal) {
+				t.Errorf("%s of %s = %v, want %v kept", reader, name, err, refusal)
+			}
+		}
+	}
+}
+
+func TestReadErrorOfAServerOfAnotherVersionSaysToUpdate(t *testing.T) {
+	if err := ReadError(newUpdateRequiredFailure(t)); err.Error() != ErrUpdateRequired.Error() {
+		t.Errorf("ReadError = %q, want %q", err, ErrUpdateRequired)
+	}
+}
+
+func TestReadErrorReadsACanceledCallOnABrokenSocketAsUnreachable(t *testing.T) {
+	for name, one := range map[string]struct {
+		failure       error
+		isUnreachable bool
+	}{
+		"a reset connection":            {failure: connect.NewError(connect.CodeCanceled, fmt.Errorf("read tcp: %w", syscall.ECONNRESET)), isUnreachable: true},
+		"a broken pipe":                 {failure: connect.NewError(connect.CodeCanceled, fmt.Errorf("write tcp: %w", syscall.EPIPE)), isUnreachable: true},
+		"a call the caller canceled":    {failure: connect.NewError(connect.CodeCanceled, errors.Join(context.Canceled, syscall.ECONNRESET))},
+		"a cancellation with no socket": {failure: connect.NewError(connect.CodeCanceled, errors.New("the stream ended"))},
+		"a reset that is not canceled":  {failure: connect.NewError(connect.CodeUnknown, fmt.Errorf("read tcp: %w", syscall.ECONNRESET))},
+	} {
+		if err := ReadError(one.failure); errors.Is(err, ErrUnreachable) != one.isUnreachable {
+			t.Errorf("ReadError of %s = %v, unreachable should be %v", name, err, one.isUnreachable)
+		}
+	}
+}
+
+func TestReadBusyAnswerReadsTheWaitOfA429OrA503Only(t *testing.T) {
+	header := http.Header{HeaderRetryAfter: {"7"}}
+	for status, isBusy := range map[int]bool{
+		http.StatusTooManyRequests:     true,
+		http.StatusServiceUnavailable:  true,
+		http.StatusInternalServerError: false,
+		http.StatusOK:                  false,
+	} {
+		limited, ok := ReadBusyAnswer(status, header)
+		if ok != isBusy {
+			t.Errorf("ReadBusyAnswer(%d) = %v, busy should be %v", status, ok, isBusy)
+		}
+		if isBusy && limited.RetryAfter != 7*time.Second {
+			t.Errorf("ReadBusyAnswer(%d) waits %s, want 7s", status, limited.RetryAfter)
+		}
+	}
+}
+
+func TestReadBusyAnswerTakesAWaitOf32BitsOfSeconds(t *testing.T) {
+	if limited, ok := ReadBusyAnswer(http.StatusTooManyRequests, http.Header{HeaderRetryAfter: {"4294967295"}}); !ok || limited.RetryAfter != 4294967295*time.Second {
+		t.Errorf("ReadBusyAnswer of the longest wait = %v, %v, want a wait of 4294967295s", limited, ok)
+	}
+	if _, ok := ReadBusyAnswer(http.StatusTooManyRequests, http.Header{HeaderRetryAfter: {"4294967296"}}); ok {
+		t.Error("ReadBusyAnswer of a wait past 32 bits is busy, want no named wait")
+	}
+}
+
+func TestReadErrorMapsAnAccountDeletedDetailOnlyOnARefusedSignIn(t *testing.T) {
+	failure := connect.NewError(connect.CodePermissionDenied, errors.New("refused"))
+	detail, err := connect.NewErrorDetail(&accountv1.AccountDeleted{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure.AddDetail(detail)
+
+	if err := ReadError(failure); errors.Is(err, ErrAccountDeleted) {
+		t.Errorf("ReadError of PermissionDenied = %v, want no ErrAccountDeleted", err)
+	}
+}
+
+func TestReadResumeErrorMapsAnAccountThatHasASubscription(t *testing.T) {
+	err := ReadResumeError(connect.NewError(connect.CodeAlreadyExists, errors.New("subscribed")))
+
+	if !errors.Is(err, ErrAlreadySubscribed) || errors.Is(err, ErrNoActiveSubscription) {
+		t.Errorf("ReadResumeError of AlreadyExists = %v, want ErrAlreadySubscribed only", err)
+	}
+}
+
+func TestReadAccountErrorKeepsTheCodeOfARestrictedAccount(t *testing.T) {
+	failure := connect.NewError(connect.CodePermissionDenied, errors.New("restricted"))
+	detail, err := connect.NewErrorDetail(&accountv1.AccountRestricted{ReasonCode: "chargeback"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failure.AddDetail(detail)
+
+	err = ReadAccountError(failure)
+
+	if _, isRestricted := errors.AsType[AccountRestrictedError](err); !isRestricted || connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("ReadAccountError = %v (code %v), want AccountRestrictedError with PermissionDenied", err, connect.CodeOf(err))
+	}
+}
+
+func TestARateLimitedErrorNamesTheWait(t *testing.T) {
+	if err := (RateLimitedError{RetryAfter: 5 * time.Second}); !strings.Contains(err.Error(), "5s") {
+		t.Errorf("RateLimitedError = %q, want it to name 5s", err)
 	}
 }
