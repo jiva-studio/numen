@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { LinkDirection } from '@numen/plugin-sdk'
 import type { NameRelation } from './types'
 

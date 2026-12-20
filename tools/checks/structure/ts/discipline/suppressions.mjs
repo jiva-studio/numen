@@ -432,9 +432,18 @@ export function findStylelintSuppressions(sources) {
   return found
 }
 
-/** `Stryker disable [next-line] Mutators: reason`; the reason is a sentence, not a word. */
+/** `Stryker disable [next-line] Mutators: reason`, the reason up to the end of the comment. */
 const STRYKER_DISABLE =
-  /Stryker disable(?: next-line)?\s+[A-Za-z]+(?:\s*,\s*[A-Za-z]+)*(?<reason>\s*:\s*\S.{9,})?/
+  /Stryker disable(?: next-line)?\s+[A-Za-z]+(?:\s*,\s*[A-Za-z]+)*\s*:(?<reason>.*?)(?:\*\/|-->)?\s*$/s
+
+/** A reason that admits a missing test instead of explaining equivalence, the same words gomutants directives are checked for. */
+const MISSING_TEST_REASON = /\b(no\s+(unit\s+)?tests?|not\s+(yet\s+)?tested|untested|missing\s+(a\s+)?tests?)\b/i
+
+/** Whether a `Stryker disable` comment gives a reason of three words or more that does not admit a missing test. */
+function hasStrykerReason(value) {
+  const reason = STRYKER_DISABLE.exec(value)?.groups.reason.trim() ?? ''
+  return reason.split(/\s+/).filter(Boolean).length >= 3 && !MISSING_TEST_REASON.test(reason)
+}
 
 /** The `Stryker disable` comments of shipped code, each with whether it states a reason. */
 export function findStrykerDisables(sources) {
@@ -442,13 +451,12 @@ export function findStrykerDisables(sources) {
   for (const { file, text } of sources) {
     if (NOT_SHIPPED.test(file) || isGenerated(file, text) || !/Stryker disable/.test(text)) continue
     for (const { line, value } of getComments(file, text)) {
-      const match = STRYKER_DISABLE.exec(value)
       if (/Stryker disable/.test(value))
         found.push({
           file,
           line,
           symbol: 'Stryker disable without a reason',
-          hasReason: Boolean(match?.groups.reason),
+          hasReason: hasStrykerReason(value),
         })
     }
   }

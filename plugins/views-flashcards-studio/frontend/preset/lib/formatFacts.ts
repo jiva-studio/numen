@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { formatCount, formatPercent, pickPlural } from '@numen/ui'
 import type { BuyFact, LearningFact, MaterialFact } from './facts'
 

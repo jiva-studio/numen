@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { BudgetUnit, Goal, Rule } from '../../lib/presets'
 import type { Field } from './field'
 

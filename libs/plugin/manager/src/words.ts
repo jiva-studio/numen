@@ -4,7 +4,7 @@ import type { PluginCheckStatus } from './report'
 import type { PluginState } from './state'
 import { PERMISSION, type PermissionName } from './vocabulary.ts'
 
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 const countFiles = (files: number): string => (files === 1 ? '1 file' : `${files} files`)
 
 const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {

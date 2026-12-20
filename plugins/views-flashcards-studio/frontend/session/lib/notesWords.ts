@@ -1,5 +1,5 @@
 /** The text of the panel in which the deck's notes are shown. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   reading: 'Source notes',
   nothing: 'No linked notes.',

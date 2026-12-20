@@ -1,5 +1,5 @@
 /** Error messages the vault list reports for a command, in user-readable text. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { VaultErrorCode } from './lib/vault'
 
 export const VAULT_ERRORS: Record<VaultErrorCode, string> = {

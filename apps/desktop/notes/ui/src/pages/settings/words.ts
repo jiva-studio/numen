@@ -1,7 +1,7 @@
 import { PLUGIN_WORDS } from '@numen/plugin-manager'
 
 /** UI copy of the settings tab: group headings, setting titles and descriptions. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   ...PLUGIN_WORDS,
   processDetails: 'Details',
