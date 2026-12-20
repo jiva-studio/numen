@@ -27,7 +27,7 @@ func newManifest() release.Manifest {
 		Version: "2026.10.1", Build: 950, Commit: "abc1234", Stamp: "", Channel: "stable",
 		Notes: "", Released: "2026-10-15T12:00:00Z",
 		Files: []release.File{
-			{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/setup.exe", Size: 10, SHA256: "hash"},
+			{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/releases/v2026.10.1/setup.exe", Size: 10, SHA256: "hash"},
 		},
 	}
 }
@@ -63,7 +63,7 @@ func TestACheckOfANewerBuildReportsTheUpdate(t *testing.T) {
 	if status.State != StateAvailable || status.Update == nil {
 		t.Fatalf("status = %+v", status)
 	}
-	if status.Update.Version != "2026.10.1" || status.Update.DownloadURL != "https://dl.numen.md/setup.exe" {
+	if status.Update.Version != "2026.10.1" || status.Update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/setup.exe" {
 		t.Errorf("update = %+v", status.Update)
 	}
 	if status.Update.File == nil || status.Update.File.SHA256 != "hash" {
@@ -226,8 +226,8 @@ func TestACheckOfAStoreInstallRequestsNothingAndReportsNoUpdate(t *testing.T) {
 func TestACheckFromAnAppImageReportsTheAppImageOfItsArchitecture(t *testing.T) {
 	manifest := newManifest()
 	manifest.Files = append(manifest.Files,
-		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/numen.tar.gz", Size: 10, SHA256: "tar"},
-		release.File{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/numen-arm64.AppImage", Size: 10, SHA256: "image"},
+		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen.tar.gz", Size: 10, SHA256: "tar"},
+		release.File{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen-arm64.AppImage", Size: 10, SHA256: "image"},
 	)
 	c := NewChecker(&fakeFetcher{manifest: manifest}, Installation{Store: "", Arch: "arm64", IsAppImage: true})
 	c.Configure(map[string]string{})
@@ -237,7 +237,7 @@ func TestACheckFromAnAppImageReportsTheAppImageOfItsArchitecture(t *testing.T) {
 	if err != nil || status.State != StateAvailable || status.Update == nil {
 		t.Fatalf("Check = %+v, %v", status, err)
 	}
-	if status.Update.DownloadURL != "https://dl.numen.md/numen-arm64.AppImage" || status.Update.File == nil || status.Update.File.SHA256 != "image" {
+	if status.Update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen-arm64.AppImage" || status.Update.File == nil || status.Update.File.SHA256 != "image" {
 		t.Errorf("update = %+v, want the arm64 AppImage", status.Update)
 	}
 }

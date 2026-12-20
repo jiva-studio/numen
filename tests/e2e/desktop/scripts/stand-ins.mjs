@@ -163,7 +163,7 @@ const switchRelease = (req, res) =>
 
 /** The answers by method and path; each takes the request and the response. */
 const routes = new Map([
-  ['GET /latest/latest.json', (_req, res) => sendJson(res, 200, release)],
+  ['GET /releases/latest/latest.json', (_req, res) => sendJson(res, 200, release)],
   ['PUT /stand-in/release', switchRelease],
   ['GET /plugins/registry/latest.json', (_req, res) => sendJson(res, 200, getRegistry())],
   ['PUT /stand-in/revoked', switchRevoked],
@@ -224,7 +224,7 @@ const startServer = () =>
       const { port } = /** @type {import('node:net').AddressInfo} */ (server.address())
       const origin = `http://127.0.0.1:${port}`
       resolve({
-        updateUrl: `${origin}/latest/latest.json`,
+        updateUrl: `${origin}/releases/latest/latest.json`,
         registryUrl: `${origin}/plugins/registry/latest.json`,
         chatUrl: `${origin}/v1`,
         close: () => server.close(),

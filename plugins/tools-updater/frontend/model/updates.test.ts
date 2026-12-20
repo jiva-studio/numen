@@ -14,7 +14,7 @@ const UPDATE: NonNullable<Status['update']> = {
   channel: 'stable',
   releasedAt: '2026-10-15T12:00:00Z',
   notesUrl: 'https://github.com/jiva-studio/numen/releases/tag/v2026.10.1',
-  downloadUrl: 'https://dl.numen.md/numen-windows-setup.exe',
+  downloadUrl: 'https://dl.numen.md/releases/v2026.10.1/numen-windows-setup.exe',
 }
 
 const AVAILABLE: Status = {
@@ -269,7 +269,10 @@ describe('opening the pages of the update', () => {
     await updates.announcement.openDownload()
     await updates.announcement.openNotes()
 
-    expect(openExternal).toHaveBeenNthCalledWith(1, 'https://dl.numen.md/numen-windows-setup.exe')
+    expect(openExternal).toHaveBeenNthCalledWith(
+      1,
+      'https://dl.numen.md/releases/v2026.10.1/numen-windows-setup.exe',
+    )
     expect(openExternal).toHaveBeenNthCalledWith(
       2,
       'https://github.com/jiva-studio/numen/releases/tag/v2026.10.1',

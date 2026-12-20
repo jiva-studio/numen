@@ -37,7 +37,7 @@ func newManifest() release.Manifest {
 		Version: "2026.10.1", Build: 950, Commit: "abc1234", Stamp: "", Channel: "stable",
 		Notes: "", Released: "2026-10-15T12:00:00Z",
 		Files: []release.File{
-			{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/setup.exe", Size: 10, SHA256: "hash"},
+			{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/releases/v2026.10.1/setup.exe", Size: 10, SHA256: "hash"},
 		},
 	}
 }
@@ -107,7 +107,7 @@ func TestTheHostConfiguresThePluginThatThenAnswersTheAPI(t *testing.T) {
 	}
 	wantFile := api.File{
 		Name: "numen-windows-setup.exe", Arch: "amd64", Kind: "exe",
-		URL: "https://dl.numen.md/setup.exe", Size: 10, SHA256: "hash",
+		URL: "https://dl.numen.md/releases/v2026.10.1/setup.exe", Size: 10, SHA256: "hash",
 	}
 	if status != http.StatusOK || got.State != api.StateAvailable || got.Update == nil || got.Update.Version != "2026.10.1" || got.Update.File == nil || *got.Update.File != wantFile {
 		t.Errorf("Check after Configure = %d %s", status, body)
@@ -222,8 +222,8 @@ func TestAStoreInstallReceivesNoUpdate(t *testing.T) {
 func TestACopyRunningFromAnAppImageIsOfferedItsAppImage(t *testing.T) {
 	manifest := newManifest()
 	manifest.Files = append(manifest.Files,
-		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/numen.tar.gz", Size: 10, SHA256: "tar"},
-		release.File{Name: "numen-linux-" + runtime.GOARCH + ".AppImage", Platform: "linux", Arch: runtime.GOARCH, Kind: "appimage", URL: "https://dl.numen.md/numen.AppImage", Size: 10, SHA256: "image"},
+		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen.tar.gz", Size: 10, SHA256: "tar"},
+		release.File{Name: "numen-linux-" + runtime.GOARCH + ".AppImage", Platform: "linux", Arch: runtime.GOARCH, Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen.AppImage", Size: 10, SHA256: "image"},
 	)
 	t.Setenv(hostcall.StoreEnv, "")
 	t.Setenv("APPIMAGE", "/home/reader/Applications/numen.AppImage")
@@ -246,7 +246,7 @@ func TestACopyRunningFromAnAppImageIsOfferedItsAppImage(t *testing.T) {
 	if err := json.Unmarshal(body, &got); err != nil {
 		t.Fatal(err)
 	}
-	if status != http.StatusOK || got.Update == nil || got.Update.DownloadURL != "https://dl.numen.md/numen.AppImage" {
+	if status != http.StatusOK || got.Update == nil || got.Update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen.AppImage" {
 		t.Errorf("Check = %d %s, want the AppImage", status, body)
 	}
 }

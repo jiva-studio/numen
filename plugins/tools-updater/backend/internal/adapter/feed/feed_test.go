@@ -138,7 +138,7 @@ func TestFetchReportsReadAndCloseFailures(t *testing.T) {
 			}),
 		},
 	}
-	if _, err := readClient.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json"); !errors.Is(err, errRead) {
+	if _, err := readClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json"); !errors.Is(err, errRead) {
 		t.Errorf("read error = %v, want %v", err, errRead)
 	}
 
@@ -156,13 +156,13 @@ func TestFetchReportsReadAndCloseFailures(t *testing.T) {
 			}),
 		},
 	}
-	if _, err := closeClient.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json"); !errors.Is(err, errClose) {
+	if _, err := closeClient.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json"); !errors.Is(err, errClose) {
 		t.Errorf("close error = %v, want %v", err, errClose)
 	}
 }
 
 func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
-	if err := CheckEndpoint("https://dl.numen.md/latest/latest.json"); err != nil {
+	if err := CheckEndpoint("https://dl.numen.md/releases/latest/latest.json"); err != nil {
 		t.Fatalf("CheckEndpoint(https) = %v", err)
 	}
 	for _, endpoint := range []string{"", "latest.json", "file:///etc/passwd", "ftp://example.org/latest.json", "http://", "://bad"} {
@@ -175,7 +175,7 @@ func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
 }
 
 func TestCheckEndpointRefusesAPlainHTTPAddress(t *testing.T) {
-	if err := CheckEndpoint("http://dl.numen.md/latest/latest.json"); err == nil {
+	if err := CheckEndpoint("http://dl.numen.md/releases/latest/latest.json"); err == nil {
 		t.Error("CheckEndpoint accepted a plain http feed on a remote host")
 	}
 }
@@ -194,13 +194,13 @@ func TestFetchRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 		}
 		return &http.Response{
 			StatusCode: http.StatusFound,
-			Header:     http.Header{"Location": []string{"http://dl.numen.md/latest/latest.json"}},
+			Header:     http.Header{"Location": []string{"http://dl.numen.md/releases/latest/latest.json"}},
 			Body:       http.NoBody,
 			Request:    req,
 		}, nil
 	})
 
-	_, err := client.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json")
+	_, err := client.Fetch(t.Context(), "https://dl.numen.md/releases/latest/latest.json")
 
 	if err == nil || plainRequested {
 		t.Errorf("Fetch followed a redirect to plain http: error = %v, http requested = %v", err, plainRequested)

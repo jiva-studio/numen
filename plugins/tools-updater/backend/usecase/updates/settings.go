@@ -6,8 +6,8 @@ import "strings"
 
 // Endpoints of the release feeds of the two channels.
 const (
-	StableEndpoint  = "https://dl.numen.md/latest/latest.json"
-	NightlyEndpoint = "https://dl.numen.md/nightly/latest.json"
+	StableEndpoint  = "https://dl.numen.md/releases/latest/latest.json"
+	NightlyEndpoint = "https://dl.numen.md/releases/nightly/latest.json"
 )
 
 // channelNightly is the value of the channel setting that selects the nightly feed.

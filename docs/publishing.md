@@ -6,27 +6,28 @@ Where the page, the manual, the release feeds and the builds are served from, an
 
 Storage on bunny.net is never readable from the web: reading it needs the zone's password, and the password is a secret. What serves a file to the world is a **pull zone** placed in front of a storage zone. So a store is public exactly to the extent that a pull zone points at it, and each of the three has its own store — nothing in one store can be read through another store's pull zone.
 
-|                                       | Storage zone | Pull zone    | Served from                                 |
-| ------------------------------------- | ------------ | ------------ | ------------------------------------------- |
-| The page                              | `numen-site` | `numen-site` | `numen-site.b-cdn.net`, and `numen.md`      |
-| The manual                            | `numen-docs` | `numen-docs` | `numen-docs.b-cdn.net`, and `docs.numen.md` |
-| The feeds, the registry, quality data | `numen`      | `numen-dl`   | `numen-dl.b-cdn.net`, and `dl.numen.md`     |
+|                                     | Storage zone | Pull zone    | Served from                                 |
+| ----------------------------------- | ------------ | ------------ | ------------------------------------------- |
+| The page                            | `numen-site` | `numen-site` | `numen-site.b-cdn.net`, and `numen.md`      |
+| The manual                          | `numen-docs` | `numen-docs` | `numen-docs.b-cdn.net`, and `docs.numen.md` |
+| The builds, the feeds, the registry | `numen`      | `numen-dl`   | `numen-dl.b-cdn.net`, and `dl.numen.md`     |
 
 Every store is in Falkenstein, so the endpoint is `storage.bunnycdn.com`. Each zone serves from every continent and caches files for thirty days.
 
-The page and the manual go into the root of their stores. The two release feeds go into `latest/` and `nightly/` of the `numen` store. The builds themselves are not on bunny.net: they are on the GitHub release of their version.
+The page and the manual go into the root of their stores. The builds and the release feeds go into `releases/` of the `numen` store, the plugin registry and the quality data into `plugins/`.
 
 The manual is a folder of folders, each holding an `index.html`, and a pull zone in front of storage returns the file inside for `/install/` and `/install` alike. Nothing has to be configured for that.
 
 ## What is in a release
 
-| Where                             | What is in it                                                   |
-| --------------------------------- | --------------------------------------------------------------- |
-| `dl.numen.md/latest/latest.json`  | The feed of the newest stable release                           |
-| `dl.numen.md/nightly/latest.json` | The feed of the newest nightly                                  |
-| The GitHub release `v<version>`   | The builds of that version, under both names, and their recipes |
+| Where                              | What is in it                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `dl.numen.md/releases/latest/`     | The newest stable release under names without a version, its feed `latest.json`, and its recipes |
+| `dl.numen.md/releases/nightly/`    | The same for the newest nightly                                                                  |
+| `dl.numen.md/releases/v<version>/` | The builds of that version under names that carry its label, its recipes and its `checksums.txt` |
+| The GitHub release `v<version>`    | The notes, the `checksums.txt` of the version with its signatures, and a link to each file       |
 
-Eleven builds and the files that go with them, on the GitHub release of each version:
+Eleven builds and the files that go with them, on the shelf of each channel (`releases/latest/` and `releases/nightly/`):
 
 | File                               | What it is                                                                        |
 | ---------------------------------- | --------------------------------------------------------------------------------- |
@@ -46,21 +47,21 @@ Eleven builds and the files that go with them, on the GitHub release of each ver
 | `PKGBUILD`                         | The recipe an Arch machine uses to build a package from the archive               |
 | `numen-nix.tar.gz`                 | The flake a Nix machine reads; it refers to the archive above                     |
 | `checksums.txt`                    | The SHA-256 of each build                                                         |
-| `latest.json`                      | The feed of this release, the same file the run writes to the store               |
+| `latest.json`                      | The feed of the channel                                                           |
 
-Each file also has a Cosign signature and attestation beside it, and the release body is the notes of what this release contains that the last one did not.
+Each file also has a Cosign signature (`.sigstore.json`) and attestation (`.intoto.jsonl`) beside it, under each of its names. The folder of a version holds the same builds under names that carry its label, the two recipes and a `checksums.txt` of its own names, each signed the same way. The GitHub release of the version holds its notes, that `checksums.txt` with its signature and attestation, and a link to each file in the folder of the version.
 
-The `PKGBUILD` and the flake are recipes: they are read rather than fetched by a machine, so they are stored under their own names and are not in the manifest. Each is written by the run that made the build it refers to, and contains the address of the stamped archive on the release of its version and its hash.
+The `PKGBUILD` and the flake are recipes: they are read rather than fetched by a machine, so they are stored under their own names and are not in the manifest. Each is written by the run that made the build it refers to, and contains the address of the labelled archive in the folder of its version and its hash.
 
-Each AppImage carries its update information, `gh-releases-zsync|jiva-studio|numen|latest|numen-linux-<arch>.AppImage.zsync` in a stable build and `latest-pre` in place of `latest` in a nightly, so AppImageUpdate follows the channel the build came from: GitHub calls only the nightlies prereleases. AppManager reads the same information, follows `latest` and offers a nightly no update, since it takes `latest-pre` for the name of a tag. Its zsync file is found by that name and points to the AppImage beside it on the same release, so it is stored under its plain name only and is not in the manifest. The desktop entry inside the image carries `X-AppImage-Name`, `X-AppImage-Version`, `X-AppImage-Arch` and `X-AppImage-Homepage`, and a stable build also `X-AppImage-UpdateURL`; AppManager reads a GitHub address there as the stable channel, so a nightly has none.
+Each AppImage carries its update information, `zsync|https://dl.numen.md/releases/latest/numen-linux-<arch>.AppImage.zsync` in a stable build and `releases/nightly/` in place of `releases/latest/` in a nightly, so AppImageUpdate follows the shelf of the channel the build came from. Its zsync file points to the AppImage beside it on the same shelf, so it is stored on the shelf only and is not in the manifest. The desktop entry inside the image carries `X-AppImage-Name`, `X-AppImage-Version`, `X-AppImage-Arch` and `X-AppImage-Homepage`, and a stable build also `X-AppImage-UpdateURL`; AppManager reads a GitHub address there as the stable channel, so a nightly has none.
 
-The flake is distributed as a file — `nix run tarball+https://github.com/jiva-studio/numen/releases/latest/download/numen-nix.tar.gz` is what a user runs. It holds `flake.nix`, `tools/build-nix/numen.nix`, the desktop entries and the icons, a `tools/build-nix/release.json` written by the run, and the lock: a flake downloaded as a file cannot create its own lock file.
+The flake is distributed as a file — `nix run tarball+https://dl.numen.md/releases/latest/numen-nix.tar.gz` is what a user runs. It holds `flake.nix`, `tools/build-nix/numen.nix`, the desktop entries and the icons, a `tools/build-nix/release.json` written by the run, and the lock: a flake downloaded as a file cannot create its own lock file.
 
 What an Arch user installs is the AUR package `numen-bin`. Pushing the `PKGBUILD` to the AUR is done manually by a person; the AUR repository contains this file and nothing else from this project.
 
-Each build is on the release twice: under a name without a version, so that `https://github.com/jiva-studio/numen/releases/latest/download/<name>` — what the page is written with — always leads to the newest stable release, and under a name containing the stamp — `numen-2026.9.1-nightly.884-884-283d1d5-macos.dmg`.
+Each build is stored twice: on the shelf of its channel under a name without a version, so that `https://dl.numen.md/releases/latest/<name>` — what the page is written with — always leads to the newest stable release, and in the folder of its version under a name that carries its label. The label of a stable release is its version, `numen-2026.9.0-macos.dmg`; the label of a nightly is its stamp, `numen-2026.9.1-nightly.884-884-283d1d5-macos.dmg`.
 
-`latest.json` records the version, the build number, the commit, the stamp, the channel, the address of the GitHub release page, when it was released, and for each build its name without a version, platform, architecture, kind, size, SHA-256, and the address of its stamped file on the release of its version. A machine checking for the newest version fetches that address, and the page points its links to it, so a file taken from the page shows in its own name which build it is.
+`latest.json` records the version, the build number, the commit, the stamp, the channel, the address of the GitHub release page, when it was released, and for each build its name without a version, platform, architecture, kind, size, SHA-256, and the address of its labelled file in the folder of its version. A machine checking for the newest version fetches that address, and the page points its links to it, so a file taken from the page shows in its own name which build it is.
 
 A feed lists the builds its run made: a platform that was not built in a run is not in the feed, and the page hides its rows.
 
@@ -68,11 +69,11 @@ A feed lists the builds its run made: a platform that was not built in a run is 
 
 A release is named by a git tag, `v0.4.0-alpha.1`, and that tag is the only place the version is recorded. The build number is the count of commits up to the one that was built; it rises with every commit and never repeats. The third part is the commit itself, seven characters of it, which identifies the source and nothing else.
 
-The three written with dashes between them are the stamp, `0.4.0-alpha.1-364-283d1d5`, and every file a run uploads contains it in its name.
+The three written with dashes between them are the stamp, `0.4.0-alpha.1-364-283d1d5`, and every file of a nightly in the folder of its version contains it in its name; a file of a stable release contains the version alone.
 
 | Where                              | What it contains                                                                       |
 | ---------------------------------- | -------------------------------------------------------------------------------------- |
-| The stamped file names             | The version, the build number and the commit                                           |
+| The file names of a nightly        | The version, the build number and the commit                                           |
 | `numen-notes --version`            | `numen-notes 0.4.0-alpha.1 (build 364, commit 283d1d5)`                                |
 | The corner of the welcome screen   | The version                                                                            |
 | macOS `CFBundleShortVersionString` | The version                                                                            |
@@ -104,7 +105,7 @@ Variables:
 
 Three more variables are the identity Partner Center gives the Microsoft Store package: `MSSTORE_IDENTITY_NAME` (Package/Identity/Name), `MSSTORE_PUBLISHER` (Package/Identity/Publisher, `CN=...`) and `MSSTORE_PUBLISHER_DISPLAY_NAME`. Until they are set the package carries the placeholder identity `Numen.Placeholder`, `CN=Numen Placeholder`.
 
-Secrets: `BUNNY_STORAGE_KEY`, `BUNNY_SITE_STORAGE_KEY` and `BUNNY_DOCS_STORAGE_KEY` are the three stores' own passwords; `BUNNY_API_KEY` is the account key, which purging requires. They are stored in 1Password next to the account key they came from.
+Secrets: `BUNNY_STORAGE_KEY`, `BUNNY_SITE_STORAGE_KEY` and `BUNNY_DOCS_STORAGE_KEY` are the three stores' own passwords; `BUNNY_API_KEY` is the account key, which purging requires. They are stored in 1Password next to the account key they came from. Every job that writes to or deletes from the `numen` store runs in the `production` environment, so `BUNNY_STORAGE_KEY` belongs to that environment and not to the repository.
 
 Each workflow checks every one of these before it does anything, so a missing one is reported by name before downstream operations fail.
 
@@ -114,11 +115,13 @@ Each workflow checks every one of these before it does anything, so a missing on
 
 **The manual.** `docs.yml` does the same for `apps/docs`, and checks one thing more before it builds: that the five generated pages still match what the application does. It runs on a pull request touching the manual and on the twelve files those pages are generated from.
 
-**The builds.** `release.yml` builds one channel. A person starts it by hand for a stable release, and `nightly.yml` calls it for a nightly. A stable release is named from the month it is made in and the number of stable releases already made that month — `2026.9.0`, then `2026.9.1` — and its feed is `latest/latest.json`, which is where the page reads from. A nightly is named from the stable release it precedes and the number of commits before it — `2026.9.1-nightly.884` — and its feed is `nightly/latest.json`. Either way it renames what each platform produced to the names above, writes `latest.json` and `checksums.txt`, and puts every file on the GitHub release of the version. Then it writes the feed of its channel to the `numen` store, purges that one address, and fetches it back over the public address, checking that the downloaded feed is identical to the uploaded one.
+**The builds.** `release.yml` builds one channel. A person starts it by hand for a stable release, and `nightly.yml` calls it for a nightly. A stable release is named from the month it is made in and the number of stable releases already made that month — `2026.9.0`, then `2026.9.1` — and its shelf is `releases/latest/`, which is where the page reads from. A nightly is named from the stable release it precedes and the number of commits before it — `2026.9.1-nightly.884` — and its shelf is `releases/nightly/`. Either way it renames what each platform produced to the names above, writes `latest.json` and the two `checksums.txt`, and signs every file. Then it uploads the folder of the version, `releases/v<version>/`, tags the commit and makes the GitHub release, and last uploads the shelf of its channel with `latest.json` after every other file, deletes from the shelf any file this run did not make, purges the shelf, and fetches the feed back over the public address, checking that the downloaded feed is identical to the uploaded one.
 
-**The nightly.** `nightly.yml` runs at 02:00 UTC and on demand. It does nothing when the commit it would build is the commit of the latest nightly release on GitHub; a manual run can set `force`. Otherwise it calls `reports.yml` on Linux and in the macOS virtual machine with both browser engines, and publishes the report. When every test passes, it calls `release.yml` for the nightly channel on that same commit, for all three systems, notarized: the Linux acceptance and end-to-end runs, and the live run in the macOS virtual machine, which uses a real model. A failed live run, or one that did not start because its build failed, holds the release back; a live run that the manual run did not ask for does not. After a release it keeps the 30 newest nightlies and deletes the older ones: the prereleases and their tags on GitHub. Stable releases are never pruned. A manual run can set `dry-run-prune` to print what would be deleted and delete nothing. The live run in the guests of mridanga starts after the release and installs the installers this run built; when the run made no release, it skips the scenario of the installed application. A failed scheduled run opens the issue `Nightly failed`, or adds a comment to it while it is open.
+**The nightly.** `nightly.yml` runs at 02:00 UTC and on demand. It does nothing when the commit it would build is the commit of the latest nightly release on GitHub; a manual run can set `force`. Otherwise it calls `reports.yml` on Linux and in the macOS virtual machine with both browser engines, and publishes the report. When every test passes, it calls `release.yml` for the nightly channel on that same commit, for all three systems, notarized: the Linux acceptance and end-to-end runs, and the live run in the macOS virtual machine, which uses a real model. A failed live run, or one that did not start because its build failed, holds the release back; a live run that the manual run did not ask for does not. After a release it keeps the 30 newest nightly releases on GitHub and deletes the older ones with their tags; stable releases are never pruned there. A manual run can set `dry-run-prune` to print what would be deleted and delete nothing. The live run in the guests of mridanga starts after the release and installs the installers this run built; when the run made no release, it skips the scenario of the installed application. A failed scheduled run opens the issue `Nightly failed`, or adds a comment to it while it is open.
 
-**Going back.** The 30 newest nightlies stay on GitHub, so any of them can be downloaded by its stamp. `nightly/latest.json` holds the newest build only, and is not repointed by hand. To make an older nightly the current one, run `release.yml` by hand with the channel `nightly` and `sha` set to that commit; it builds and publishes that commit as a new nightly, and the next scheduled run builds `main` again.
+**Pruning the builds.** `release-prune.yml` runs at 05:00 UTC and on demand, in the `production` environment. It deletes from `releases/` the folders of the nightlies older than 14 days and of the stable releases beyond the five newest by version, and purges each folder it deleted. It never deletes the version that `releases/latest/latest.json` or `releases/nightly/latest.json` names, read from storage itself. A manual run can set `dry-run` to print what would be deleted and delete nothing.
+
+**Going back.** The nightlies of the last 14 days stay in `releases/`, so any of them can be downloaded by its label. `releases/nightly/latest.json` holds the newest build only, and is not repointed by hand. To make an older nightly the current one, run `release.yml` by hand with the channel `nightly` and `sha` set to that commit; it builds and publishes that commit as a new nightly, and the next scheduled run builds `main` again.
 
 The flatpak, the snaps and the AppImages are made from what the Linux job built, each in a job of its own, and the Linux checkbox selects all of them. The Linux job also builds the two windows for arm64 on an arm64 runner; that build goes into the arm64 snap and the arm64 AppImage only. An AppImage is made by `wails3 generate appimage` from the first window, then opened, given the second window and the plugins next to the first, and packed again; its version is queried before the run continues. Both snaps go to the Snap Store as `numen-md`, a stable release to its stable channel and a nightly to edge. The flatpak is installed from its own bundle before the run continues, and its version is queried, which shows that the GNOME runtime contains the browser the window is linked against.
 
@@ -126,11 +129,11 @@ The Windows job also stages a Microsoft Store package: both programs, the plugin
 
 The changes made since the last stable release are computed before anything is uploaded, and are the body of the GitHub release; `latest.json` contains the address of the release page.
 
-Then it tags the commit it built and makes a release on GitHub with the canonical and stamped builds, the recipes, `checksums.txt`, and `latest.json`. A nightly's release is marked as a prerelease. The tag is made once every build has succeeded, so no tag points to a failed build, and the feed is written only after the release exists, so a feed never names a file that is not on GitHub.
+It tags the commit it built only once the folder of the version is up, so no tag points to a failed build, and the shelf is written only after the release exists, so a feed never names a version without its notes. A nightly's release is marked as a prerelease.
 
-`latest/latest.json` is the one file requested repeatedly by installed copies — among them the editor, whose Update Notifier plugin (`md.numen.tools.updater`) requests it every few hours from its own backend, or requests `nightly/latest.json` on the nightly channel, which a build chooses for itself when no channel has been set, from the `-nightly` part of its version (a nightly build starts on the nightly channel and any other build on the stable one; a channel the person chose wins), or the address set in its settings instead — and the pull zone has to be set to cache it for no longer than a minute — today it is set to thirty days.
+`releases/latest/latest.json` is the one file requested repeatedly by installed copies — among them the editor, whose Update Notifier plugin (`md.numen.tools.updater`) requests it every few hours from its own backend, or requests `releases/nightly/latest.json` on the nightly channel, which a build chooses for itself when no channel has been set, from the `-nightly` part of its version (a nightly build starts on the nightly channel and any other build on the stable one; a channel the person chose wins), or the address set in its settings instead — and the pull zone has to be set to cache it for no longer than a minute — today it is set to thirty days.
 
-The page is on one host and the feeds on another, so the `numen-dl` zone has to send `Access-Control-Allow-Origin` for the page to read a feed at all. Until it does, the page keeps the links it was written with, which lead to the newest stable release on GitHub under names without a version.
+The page is on one host and the feeds on another, so the `numen-dl` zone has to send `Access-Control-Allow-Origin` for the page to read a feed at all. Until it does, the page keeps the links it was written with, which lead to the newest stable release on the `releases/latest/` shelf under names without a version.
 
 ## How long a copy is cached
 
