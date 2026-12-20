@@ -9,7 +9,7 @@ import { computed } from 'vue'
 import { ErrorState } from '@numen/ui'
 import type { LinkInfo } from '@/entities/identity'
 import { isQrView, type LinkView } from '../../lib/phases'
-import { WORDS as words } from '../../words'
+import { getLinkFailure } from '../../lib/failure'
 import LinkLinkedView from './LinkLinkedView.vue'
 import LinkPeerView from './LinkPeerView.vue'
 import LinkQrView from './LinkQrView.vue'
@@ -23,14 +23,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const failure = computed(() => {
-  if (props.view === 'stalled') return { heading: words.linkStalledTitle, message: words.linkStalled }
-  if (props.view === 'refused') return { heading: words.linkRefusedTitle, message: props.problem }
-  if (props.view === 'failed') {
-    return { heading: words.linkFailedTitle, message: words.linkReason(props.link?.reason) }
-  }
-  return undefined
-})
+const failure = computed(() => getLinkFailure(props.view, props.link, props.problem))
 const isProblemShown = computed(() => failure.value === undefined && props.problem !== '')
 const isPeerShown = computed(() => props.view === 'peer' || props.view === 'linking')
 </script>

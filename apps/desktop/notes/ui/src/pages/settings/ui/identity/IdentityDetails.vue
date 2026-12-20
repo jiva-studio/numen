@@ -47,7 +47,9 @@ const isLinking = ref(false)
 const canLink = computed(() => props.account?.isEnabled.value !== false)
 const replacing = ref('')
 const accountActions = computed<readonly CardActionItem[]>(() => [
-  ...(props.info.isBackedUp || props.info.isRevoked ? [] : getRestoreActions(props.isBusy, canLink.value)),
+  ...(props.info.isBackedUp || props.info.isRevoked
+    ? []
+    : getRestoreActions(props.isBusy, canLink.value)),
   {
     id: 'delete',
     label: props.info.isRevoked ? words.deviceDeleteRevoked : words.identityDelete,

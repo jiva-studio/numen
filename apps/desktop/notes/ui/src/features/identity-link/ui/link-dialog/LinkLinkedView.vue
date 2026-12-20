@@ -9,7 +9,9 @@ defineProps<{ name: string }>()
 
 <template>
   <div class="link-linked" role="status">
-    <span class="link-linked__mark"><Check :size="32" :stroke-width="2.5" aria-hidden="true" /></span>
+    <span class="link-linked__mark">
+      <Check :size="32" :stroke-width="2.5" aria-hidden="true" />
+    </span>
     <p class="link-linked__title">{{ words.linkLinked(name) }}</p>
   </div>
 </template>

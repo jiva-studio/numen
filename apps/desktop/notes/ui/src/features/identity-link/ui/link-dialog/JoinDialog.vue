@@ -46,12 +46,7 @@ const emit = defineEmits<{
       @update:model-value="emit('change', $event)"
       @scanned="emit('scanned', $event)"
     />
-    <LinkProgress
-      v-else
-      :view="state.view"
-      :link="state.link"
-      :problem="state.problem"
-    />
+    <LinkProgress v-else :view="state.view" :link="state.link" :problem="state.problem" />
     <template #actions>
       <LinkActions
         :view="state.view"

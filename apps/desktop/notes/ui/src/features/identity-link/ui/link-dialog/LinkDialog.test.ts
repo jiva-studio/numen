@@ -213,8 +213,10 @@ describe('the buttons of the link dialog', () => {
     await vi.waitFor(() => expect(startLink).toHaveBeenCalledTimes(2))
   })
 
-  it('puts Don\'t link at the left and Link device at the right when the new device asks', async () => {
-    await mountDialog(createLinkInfo({ phase: 'confirmPeer', peerName: 'Phone', peerFingerprint: '1111 2222' }))
+  it("puts Don't link at the left and Link device at the right when the new device asks", async () => {
+    await mountDialog(
+      createLinkInfo({ phase: 'confirmPeer', peerName: 'Phone', peerFingerprint: '1111 2222' }),
+    )
     expect(getActions()).toStrictEqual(["Don't link", 'Link device'])
   })
 })

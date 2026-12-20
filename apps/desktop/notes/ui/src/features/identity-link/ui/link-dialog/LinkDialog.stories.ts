@@ -147,7 +147,9 @@ const createStagedCalls = () => {
     start: fn(answer),
     get: fn(answer),
     decide: fn((isApproved: boolean) => {
-      current = isApproved ? peer({ phase: 'linked' }) : peer({ phase: 'failed', reason: 'declined' })
+      current = isApproved
+        ? peer({ phase: 'linked' })
+        : peer({ phase: 'failed', reason: 'declined' })
       return Promise.resolve({ ok: true as const, value: undefined })
     }),
     confirmJoin: fn(() => Promise.resolve({ ok: true as const, value: undefined })),
@@ -227,7 +229,13 @@ export const KeepsOneSizeThroughEveryStage: Story = {
 
     const first = boxes['preparing']
     for (const [stage, box] of Object.entries(boxes)) {
-      await expect({ stage, width: box.width, height: box.height, x: box.x, y: box.y }).toStrictEqual({
+      await expect({
+        stage,
+        width: box.width,
+        height: box.height,
+        x: box.x,
+        y: box.y,
+      }).toStrictEqual({
         stage,
         width: first?.width,
         height: first?.height,

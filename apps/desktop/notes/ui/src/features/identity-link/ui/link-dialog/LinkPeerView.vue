@@ -19,8 +19,14 @@ const rows = computed(() => splitInRows(props.fingerprint))
   <div class="link-peer">
     <MonitorSmartphone class="link-peer__icon" :size="28" aria-hidden="true" />
     <p class="link-peer__name">{{ name }}</p>
-    <p class="link-peer__fingerprint" role="group" :aria-label="`${words.linkDeviceFingerprint} ${fingerprint}`">
-      <span v-for="row in rows" :key="row" class="link-peer__row" aria-hidden="true">{{ row }}</span>
+    <p
+      class="link-peer__fingerprint"
+      role="group"
+      :aria-label="`${words.linkDeviceFingerprint} ${fingerprint}`"
+    >
+      <span v-for="row in rows" :key="row" class="link-peer__row" aria-hidden="true">
+        {{ row }}
+      </span>
     </p>
   </div>
 </template>

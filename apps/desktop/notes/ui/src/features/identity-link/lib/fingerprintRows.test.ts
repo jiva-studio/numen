@@ -10,7 +10,10 @@ describe('the rows of a fingerprint', () => {
   })
 
   it('keeps a short last row and ignores extra spaces', () => {
-    expect(splitInRows(' AAAA  BBBB CCCC DDDD EEEE ')).toStrictEqual(['AAAA BBBB CCCC DDDD', 'EEEE'])
+    expect(splitInRows(' AAAA  BBBB CCCC DDDD EEEE ')).toStrictEqual([
+      'AAAA BBBB CCCC DDDD',
+      'EEEE',
+    ])
   })
 
   it('has no row for an empty fingerprint', () => {
