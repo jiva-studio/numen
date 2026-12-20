@@ -90,22 +90,21 @@ func (s *sound) Close() error {
 }
 
 // recognition is the recognition of the server: the texts it sends once the sound has ended, a failure it ends with,
-// or an end before the sound has.
+// or an end before the sound has. A held finish waits for the cancel, and a failure waits for that finish to start.
 type recognition struct {
-	mu        sync.Mutex
-	tokens    []string
-	streams   []dictation.Stream
-	refusals  int
-	openErr   error
-	sent      [][]byte
-	sendErr   error
-	finished  chan struct{}
-	texts     []dictation.Transcript
-	failure   error
-	isEarly   bool
-	isClosed  bool
-	finishErr error
-	// isFinishHeld holds a finish until the cancel, and a failure of the recognition waits for that finish to start.
+	mu            sync.Mutex
+	tokens        []string
+	streams       []dictation.Stream
+	refusals      int
+	openErr       error
+	sent          [][]byte
+	sendErr       error
+	finished      chan struct{}
+	texts         []dictation.Transcript
+	failure       error
+	isEarly       bool
+	isClosed      bool
+	finishErr     error
 	isFinishHeld  bool
 	finishStarted chan struct{}
 	firstSent     chan struct{}

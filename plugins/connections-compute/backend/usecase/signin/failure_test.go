@@ -103,7 +103,7 @@ func newFailureWorld() failureWorld {
 	return failureWorld{sessions: sessions, clock: machine, server: remote, identity: host}
 }
 
-func TestEveryCallReturnsTheDeadlineWhileAnotherHoldsTheTurnAndCallsNoServer(t *testing.T) {
+func TestEveryCallReturnsTheDeadlineWhileASignInOfAnotherCallerRuns(t *testing.T) {
 	calls := map[string]func(context.Context, *signin.SignIn) error{
 		"GetAccess": func(ctx context.Context, sessions *signin.SignIn) error {
 			_, err := sessions.GetAccess(ctx)
