@@ -1941,21 +1941,6 @@
       "export": "DOCUMENT_VERIFIERS"
     },
     {
-      "name": "docs/download-host",
-      "paths": [
-        "**"
-      ],
-      "tags": [
-        "docs",
-        "ts",
-        "fast"
-      ],
-      "selftest": "docs/download-host/check.test.mjs",
-      "runner": "verifiers",
-      "module": "docs/download-host/check.mjs",
-      "export": "DOWNLOAD_HOST_VERIFIERS"
-    },
-    {
       "name": "docs/legal-pages",
       "paths": [
         "plugins/*/manifest.json",

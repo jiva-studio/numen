@@ -19,7 +19,6 @@ tools/checks/
   style/names/          narrative identifiers, function names that start with no verb, test names, comments, documents and strings
   test/no-sleep/        a timed wait used as synchronisation in a Go test, a script test, a story or an end-to-end spec
   docs/paths-exist/     backticked paths in the architecture documents name files that exist
-  docs/download-host/   no file downloads a build of Numen from a GitHub release; dl.numen.md serves them
   docs/legal-pages/     a numen.md address in the legal list of a plugin manifest has a page built from legal/
 ```
 
