@@ -44,7 +44,11 @@ func TestAReadThatOutlastsItsWaitEndsOnceItReturns(t *testing.T) {
 
 func TestAFirstByteThatOutlastsItsWaitEndsTheReadOnceItArrives(t *testing.T) {
 	pending, writer := io.Pipe()
-	t.Cleanup(func() { _ = writer.Close() })
+	t.Cleanup(func() {
+		if err := writer.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	before := runtime.NumGoroutine()
