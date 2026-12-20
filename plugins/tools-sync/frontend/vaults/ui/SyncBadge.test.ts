@@ -67,3 +67,12 @@ describe('SyncBadge', () => {
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
   })
 })
+
+describe('SyncBadge while the Sync key rotates', () => {
+  it('names the update of the Sync key', () => {
+    const wrapper = mount(SyncBadge, { props: { phase: 'updatingKey' } })
+
+    expect(wrapper.get('.sync-badge__label').text()).toBe('Updating Sync key')
+    expect(wrapper.get('.sync-badge').attributes('aria-label')).toBe('Updating Sync key')
+  })
+})

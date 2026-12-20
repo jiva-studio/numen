@@ -186,3 +186,25 @@ describe('answers to removals that wait', () => {
     expect(answers).toStrictEqual([['v1', 'p1', 'keep']])
   })
 })
+
+describe('createSyncState while the Sync key rotates', () => {
+  const updatingKey = { key: 'updating-key', text: 'Updating Sync key' }
+
+  it('says the Sync key is updating, not synced or syncing', () => {
+    const { state } = setup(createStatus({ items: [updatingKey] }), [
+      createVault({ syncing: true }),
+    ])
+
+    expect(state.phase.value).toBe('updatingKey')
+  })
+
+  it('still says the sync stopped when an error stops it', () => {
+    const { state } = setup(
+      createStatus({
+        items: [updatingKey, { key: 'not-syncing', text: 'This device was revoked' }],
+      }),
+    )
+
+    expect(state.phase.value).toBe('notSyncing')
+  })
+})

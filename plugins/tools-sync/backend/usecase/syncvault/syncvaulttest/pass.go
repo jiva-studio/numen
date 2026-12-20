@@ -467,3 +467,18 @@ func (u *UnrestoredStore) WriteUnrestoredFiles(_ context.Context, _ domain.Vault
 	u.Files = slices.Clone(files)
 	return nil
 }
+
+// VaultKey is the rotation of the key of a vault in tests: Answer gives the state for each call, counted from 1, and
+// Fresh keeps whether each call asked the snapshot for fresh reads. Without Answer the key is current.
+type VaultKey struct {
+	Answer func(call int) (ports.VaultKeyState, error)
+	Fresh  []bool
+}
+
+func (f *VaultKey) RotateVault(ctx context.Context, _ domain.VaultID) (ports.VaultKeyState, error) {
+	f.Fresh = append(f.Fresh, ports.IsFreshAsked(ctx))
+	if f.Answer == nil {
+		return ports.VaultKeyState{IsChanged: false, IsPending: false}, nil
+	}
+	return f.Answer(len(f.Fresh))
+}
