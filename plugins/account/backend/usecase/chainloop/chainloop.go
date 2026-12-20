@@ -151,9 +151,7 @@ func (u *Loop) runRound(ctx context.Context) (published, adopted error) {
 	}
 	if u.deps.SignIns.CountSignIns() != u.signIns || u.deps.Clock.Now().Sub(u.adoptedAt) >= adoptInterval {
 		_, adopted = u.deps.Adopt.Execute(ctx)
-		if adopted != nil {
-			u.adoptedAt = time.Time{}
-		} else {
+		if adopted == nil {
 			u.adoptedAt, u.signIns = u.deps.Clock.Now(), u.deps.SignIns.CountSignIns()
 		}
 		adopted = ignoreNoIdentity(adopted)

@@ -132,42 +132,41 @@ func ReadEndDeviceSessionsError(err error) error {
 // ReadSubscriptionError is ReadError for the calls of the subscription service: it also maps an account that has a
 // subscription to ErrAlreadySubscribed and a server that sells none to ErrBillingUnavailable.
 func ReadSubscriptionError(err error) error {
-	if failure, ok := errors.AsType[*connect.Error](err); ok {
-		switch failure.Code() {
-		case connect.CodeAlreadyExists:
-			return refusalError{sentinel: ErrAlreadySubscribed, cause: failure}
-		case connect.CodeUnimplemented:
-			return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
-		case connect.CodeInvalidArgument:
-			return refusalError{sentinel: ErrUnknownPlan, cause: failure}
-		default:
-			return ReadError(err)
-		}
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok {
+		return ReadError(err)
 	}
-	return ReadError(err)
+	switch failure.Code() {
+	case connect.CodeAlreadyExists:
+		return refusalError{sentinel: ErrAlreadySubscribed, cause: failure}
+	case connect.CodeUnimplemented:
+		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+	case connect.CodeInvalidArgument:
+		return refusalError{sentinel: ErrUnknownPlan, cause: failure}
+	default:
+		return ReadError(err)
+	}
 }
 
 // ReadChangePlanError is ReadError for the call of ChangePlan: a server of another version stays ErrUpdateRequired, and it maps FAILED_PRECONDITION to ErrNoActiveSubscription,
 // ALREADY_EXISTS to ErrSamePlan, INVALID_ARGUMENT to ErrUnknownPlan and a server that sells none to ErrBillingUnavailable.
 func ReadChangePlanError(err error) error {
-	if errors.Is(err, ErrUpdateRequired) {
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok || errors.Is(err, ErrUpdateRequired) {
 		return ReadError(err)
 	}
-	if failure, ok := errors.AsType[*connect.Error](err); ok {
-		switch failure.Code() {
-		case connect.CodeFailedPrecondition:
-			return refusalError{sentinel: ErrNoActiveSubscription, cause: failure}
-		case connect.CodeAlreadyExists:
-			return refusalError{sentinel: ErrSamePlan, cause: failure}
-		case connect.CodeInvalidArgument:
-			return refusalError{sentinel: ErrUnknownPlan, cause: failure}
-		case connect.CodeUnimplemented:
-			return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
-		default:
-			return ReadError(err)
-		}
+	switch failure.Code() {
+	case connect.CodeFailedPrecondition:
+		return refusalError{sentinel: ErrNoActiveSubscription, cause: failure}
+	case connect.CodeAlreadyExists:
+		return refusalError{sentinel: ErrSamePlan, cause: failure}
+	case connect.CodeInvalidArgument:
+		return refusalError{sentinel: ErrUnknownPlan, cause: failure}
+	case connect.CodeUnimplemented:
+		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+	default:
+		return ReadError(err)
 	}
-	return ReadError(err)
 }
 
 // ReadResumeError is ReadSubscriptionError for the call of ResumeSubscription: it also maps FAILED_PRECONDITION, a subscription
