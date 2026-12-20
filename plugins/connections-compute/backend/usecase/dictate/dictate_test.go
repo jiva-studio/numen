@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/dictation"
 	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/session"
@@ -104,12 +105,15 @@ type recognition struct {
 	isEarly   bool
 	isClosed  bool
 	finishErr error
-	firstSent chan struct{}
-	sentOnce  sync.Once
+	// isFinishHeld holds a finish until the cancel, and a failure of the recognition waits for that finish to start.
+	isFinishHeld  bool
+	finishStarted chan struct{}
+	firstSent     chan struct{}
+	sentOnce      sync.Once
 }
 
 func newRecognition(texts ...dictation.Transcript) *recognition {
-	return &recognition{finished: make(chan struct{}), texts: texts, firstSent: make(chan struct{})}
+	return &recognition{finished: make(chan struct{}), texts: texts, firstSent: make(chan struct{}), finishStarted: make(chan struct{})}
 }
 
 func (r *recognition) OpenListen(_ context.Context, _, token string, stream dictation.Stream) (ports.ListenStream, error) {
@@ -138,7 +142,12 @@ func (r *recognition) Send(_ context.Context, chunk []byte) error {
 	return nil
 }
 
-func (r *recognition) Finish(context.Context) error {
+func (r *recognition) Finish(ctx context.Context) error {
+	if r.isFinishHeld {
+		close(r.finishStarted)
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if r.finishErr != nil {
 		return r.finishErr
 	}
@@ -148,13 +157,14 @@ func (r *recognition) Finish(context.Context) error {
 
 func (r *recognition) Receive(ctx context.Context) (dictation.Transcript, error) {
 	if r.failure != nil {
+		if r.isFinishHeld {
+			<-r.finishStarted
+		}
 		return dictation.Transcript{}, r.failure
 	}
 	if !r.isEarly {
-		select {
-		case <-r.finished:
-		case <-ctx.Done():
-			return dictation.Transcript{}, errors.Join(session.ErrUnreachable, ctx.Err())
+		if err := r.awaitFinish(ctx); err != nil {
+			return dictation.Transcript{}, err
 		}
 	}
 	r.mu.Lock()
@@ -165,6 +175,20 @@ func (r *recognition) Receive(ctx context.Context) (dictation.Transcript, error)
 	heard := r.texts[0]
 	r.texts = r.texts[1:]
 	return heard, nil
+}
+
+func (r *recognition) awaitFinish(ctx context.Context) error {
+	select {
+	case <-r.finished:
+		return nil
+	default:
+	}
+	select {
+	case <-r.finished:
+		return nil
+	case <-ctx.Done():
+		return errors.Join(session.ErrUnreachable, ctx.Err())
+	}
 }
 
 func (r *recognition) Close() error {
@@ -349,5 +373,36 @@ func TestACanceledDictationReturnsTheCancel(t *testing.T) {
 
 	if !errors.Is(err, context.Canceled) || errors.Is(err, session.ErrUnreachable) {
 		t.Errorf("err = %v, want the cancel alone", err)
+	}
+}
+
+func TestADictationCanceledAfterTheSoundEndedReturnsTheCancelAndKeepsTheTextsReceived(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	listen := newRecognition(dictation.Transcript{Text: "Low tide.", IsFinal: true}, dictation.Transcript{Text: "High water.", IsFinal: true})
+	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen})
+	var heard []dictation.Transcript
+
+	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, func(one dictation.Transcript) error {
+		heard = append(heard, one)
+		cancel()
+		return nil
+	})
+
+	if !errors.Is(err, context.Canceled) || len(heard) != 2 {
+		t.Errorf("err = %v after texts %+v, want the cancel after both texts", err, heard)
+	}
+}
+
+func TestADictationWhoseRecognitionFailsWhileTheFinishWaitsReturnsTheFailure(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	listen := newRecognition()
+	listen.failure, listen.isFinishHeld = errServerDown, true
+	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen})
+
+	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, collect(&[]dictation.Transcript{}))
+
+	if !errors.Is(err, errServerDown) || errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("err = %v, want the failure of the recognition before the deadline", err)
 	}
 }
