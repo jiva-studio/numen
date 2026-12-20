@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
@@ -225,128 +225,22 @@ describe('the identity store', () => {
 })
 
 describe('the identity store restoring from words', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  const settle = async <T>(answer: Promise<T>): Promise<T> => {
-    let isDone = false
-    const markDone = () => {
-      isDone = true
-    }
-    answer.then(markDone, markDone)
-    for (let second = 0; second < 70 && !isDone; second += 1) {
-      await vi.advanceTimersByTimeAsync(1000)
-    }
-    return answer
-  }
-
-  it('starts the restore with the words and stores the identity once the core has it', async () => {
-    vi.useFakeTimers()
+  it('restores with the words and stores the identity the core wrote, reading it once', async () => {
     const startRestore = vi.fn(() => Promise.resolve(asStarted()))
     const create = vi.fn(() => Promise.resolve(asValue(createSampleIdentity())))
-    let reads = 0
-    const { store } = createStore(
-      createClient({
-        startRestore,
-        create,
-        get: () => {
-          reads += 1
-          return Promise.resolve(asValue(reads < 3 ? undefined : createSampleIdentity()))
-        },
-      }),
-    )
+    const get = vi.fn(() => Promise.resolve(asValue(createSampleIdentity())))
+    const { store } = createStore(createClient({ startRestore, create, get }))
 
-    const answer = await settle(store.recovery.restore({ words: WORDS }))
+    const answer = await store.recovery.restore({ words: WORDS })
 
     expect(answer).toStrictEqual({ ok: true, value: createSampleIdentity() })
     expect(startRestore).toHaveBeenCalledExactlyOnceWith(WORDS, true, true)
     expect(create).not.toHaveBeenCalled()
-    expect(reads).toBe(3)
+    expect(get).toHaveBeenCalledOnce()
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
   })
 
-  it('waits while the core has no identity yet', async () => {
-    vi.useFakeTimers()
-    let isDone = false
-    const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
-
-    store.recovery.restore({ words: WORDS }).then(
-      () => {
-        isDone = true
-      },
-      (error: unknown) => {
-        throw error
-      },
-    )
-    await vi.advanceTimersByTimeAsync(10_000)
-
-    expect(isDone).toBe(false)
-    expect(store.identity.value).toBeUndefined()
-  })
-
-  it('ends the wait with the words for an outdated chain at once', async () => {
-    vi.useFakeTimers()
-    const get = vi.fn(() =>
-      Promise.resolve(asFailure({ error: 'chainOutdated', message: 'the server holds no chain' })),
-    )
-    const { store } = createStore(createClient({ get }))
-
-    const answer = await settle(store.recovery.restore({ words: WORDS }))
-
-    expect(answer).toStrictEqual({ ok: false, error: IDENTITY_WORDS.chainOutdated })
-    expect(get).toHaveBeenCalledOnce()
-    expect(store.identity.value).toBeUndefined()
-  })
-
-  it('drops the identity without backup once a restore over it starts, also when the restore fails', async () => {
-    vi.useFakeTimers()
-    const get = vi
-      .fn<() => Promise<Result<IdentityInfo | undefined, IdentityFailure>>>()
-      .mockResolvedValueOnce(asValue(createSampleIdentity({ isBackedUp: false })))
-      .mockResolvedValue(asValue(undefined))
-    const { store } = createStore(createClient({ get }))
-    await store.load()
-    const controller = new AbortController()
-
-    const pending = store.recovery.restore({ words: WORDS }, controller.signal)
-    await vi.advanceTimersByTimeAsync(0)
-    controller.abort()
-
-    expect((await pending).ok).toBe(false)
-    expect(store.identity.value).toBeUndefined()
-  })
-
-  it('stops waiting when the signal is aborted and reads no more', async () => {
-    vi.useFakeTimers()
-    const get = vi.fn(() => Promise.resolve(asValue(undefined)))
-    const { store } = createStore(createClient({ get }))
-    const controller = new AbortController()
-
-    const pending = store.recovery.restore({ words: WORDS }, controller.signal)
-    await vi.advanceTimersByTimeAsync(2500)
-    const reads = get.mock.calls.length
-    controller.abort()
-    const answer = await pending
-    await vi.advanceTimersByTimeAsync(10_000)
-
-    expect(answer.ok).toBe(false)
-    expect(get).toHaveBeenCalledTimes(reads)
-    expect(store.identity.value).toBeUndefined()
-  })
-
-  it('stops waiting after one minute and says the account server has not answered', async () => {
-    vi.useFakeTimers()
-    const { store } = createStore(createClient({ get: () => Promise.resolve(asValue(undefined)) }))
-
-    const pending = store.recovery.restore({ words: WORDS })
-    await vi.advanceTimersByTimeAsync(61_000)
-
-    expect(await pending).toStrictEqual({ ok: false, error: IDENTITY_WORDS.restoreWaiting })
-    expect(store.identity.value).toBeUndefined()
-  })
-
-  it('reports that the words are not valid, stores no identity and does not wait', async () => {
+  it('reports that the words are not valid, stores no identity and reads nothing', async () => {
     const get = vi.fn(() => Promise.resolve(asValue(undefined)))
     const { store } = createStore(
       createClient({
@@ -389,38 +283,18 @@ describe('the identity store restoring from words', () => {
     expect(store.identity.value).toBeUndefined()
   })
 
-  it('answers with the failure when the core keeps failing to read the identity', async () => {
-    vi.useFakeTimers()
+  it('answers with the failure when the identity cannot be read after the restore', async () => {
     const get = vi.fn(() => Promise.reject(new Error('core is gone')))
     const { store } = createStore(createClient({ get }))
 
-    const answer = await settle(store.recovery.restore({ words: WORDS }))
+    const answer = await store.recovery.restore({ words: WORDS })
 
     expect(answer.ok).toBe(false)
-    expect(get).toHaveBeenCalledTimes(5)
+    expect(get).toHaveBeenCalledOnce()
     expect(store.identity.value).toBeUndefined()
   })
 
-  it('keeps waiting after a read failed once and the next reads answer', async () => {
-    vi.useFakeTimers()
-    let reads = 0
-    const { store } = createStore(
-      createClient({
-        get: () => {
-          reads += 1
-          if (reads === 1) return Promise.reject(new Error('busy'))
-          return Promise.resolve(asValue(reads < 4 ? undefined : createSampleIdentity()))
-        },
-      }),
-    )
-
-    const answer = await settle(store.recovery.restore({ words: WORDS }))
-
-    expect(answer).toStrictEqual({ ok: true, value: createSampleIdentity() })
-  })
-
   it('keeps the restored identity when a load that started before it answers that there is none', async () => {
-    vi.useFakeTimers()
     let answerLoad: (found: Result<IdentityInfo | undefined, IdentityFailure>) => void = () =>
       undefined
     let reads = 0
@@ -439,7 +313,7 @@ describe('the identity store restoring from words', () => {
     )
     const loading = store.load()
 
-    await settle(store.recovery.restore({ words: WORDS }))
+    await store.recovery.restore({ words: WORDS })
     answerLoad(asValue(undefined))
     await loading
 
@@ -519,7 +393,10 @@ describe('the identity store and the recovery kit', () => {
             Promise.resolve(asFailure({ error, message: 'sheet 2 is not valid' })),
         }),
       )
-      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({ ok: false, error: text })
+      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({
+        ok: false,
+        error: text,
+      })
     }
   })
 
@@ -543,25 +420,21 @@ describe('the identity store and the recovery kit', () => {
     expect(store.identity.value).toBeUndefined()
   })
 
-  it('starts the restore with two sheets and holds the identity once the core has it', async () => {
-    vi.useFakeTimers()
+  it('restores with two sheets and holds the identity the core wrote', async () => {
     const startRestoreFromKit = vi.fn(() => Promise.resolve(asStarted()))
-    let reads = 0
     const { store } = createStore(
       createClient({
         startRestoreFromKit,
-        get: () => {
-          reads += 1
-          return Promise.resolve(asValue(reads < 2 ? undefined : createSampleIdentity()))
-        },
+        get: () => Promise.resolve(asValue(createSampleIdentity())),
       }),
     )
-    const pending = store.recovery.restore({ sheets: SHEETS })
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(await pending).toStrictEqual({ ok: true, value: createSampleIdentity() })
+
+    expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({
+      ok: true,
+      value: createSampleIdentity(),
+    })
     expect(startRestoreFromKit).toHaveBeenCalledExactlyOnceWith(SHEETS, true, true)
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
-    vi.useRealTimers()
   })
 
   it('holds no identity when the sheets are refused and does not wait', async () => {

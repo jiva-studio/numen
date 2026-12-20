@@ -3,7 +3,6 @@ package accounttest_test
 import (
 	"bytes"
 	"crypto/rand"
-	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
@@ -70,7 +69,7 @@ func TestTheFakeIsAHostAPluginReachesByTheEnvironment(t *testing.T) {
 	}
 }
 
-func TestAFakeThatStartedARestoreHasNoIdentityUntilTheRestoreCompletes(t *testing.T) {
+func TestAFakeThatStartedARestoreHasTheIdentityOfTheWordsAtOnce(t *testing.T) {
 	fake := accounttest.NewFake(t, "md.numen.a")
 	fake.RemoveIdentity()
 	words, err := identity.NewRecoveryWords(rand.Reader)
@@ -80,8 +79,8 @@ func TestAFakeThatStartedARestoreHasNoIdentityUntilTheRestoreCompletes(t *testin
 	fake.StartRestore(words.List())
 	client := newClient(t, fake)
 
-	if _, err := client.GetPublicIdentity(t.Context()); !errors.Is(err, account.ErrNoIdentity) {
-		t.Fatalf("error = %v, want ErrNoIdentity while the restore is pending", err)
+	if _, err := client.GetPublicIdentity(t.Context()); err != nil {
+		t.Fatalf("error = %v, want the restored identity while the join is pending", err)
 	}
 	if err := client.CompleteRestore(t.Context(), nil); err != nil {
 		t.Fatal(err)

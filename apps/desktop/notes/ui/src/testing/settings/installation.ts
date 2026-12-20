@@ -162,7 +162,6 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     },
     devices: createInertDevices(),
     account: { isEnabled: ref(true), enable: fn(() => Promise.resolve()) },
-    isRestoreWaiting: ref(false),
   },
   licenses: overrides.licenses ?? {
     list: ref([]),

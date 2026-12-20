@@ -109,7 +109,6 @@ const createPage = async (
     restoreFromKit?: Result<IdentityInfo, string>
   } = {},
   account: AccountPlugin = { isEnabled: ref(true), enable: vi.fn(() => Promise.resolve()) },
-  isRestoreWaiting: Ref<boolean> = ref(false),
 ) => {
   const identity: Ref<IdentityInfo | undefined> = ref(initial)
   const calls = {
@@ -170,7 +169,6 @@ const createPage = async (
       devices: createInertDevices(),
       keyFile: createInertKeyFile(),
       account,
-      isRestoreWaiting,
     },
   })
   const state = createSettingsState(installation, { initialSearchQuery: ref('') })
@@ -529,21 +527,6 @@ describe('the page "Identity and licenses"', () => {
     finish(asValue(IDENTITY))
     await flushPromises()
     expect(tab.html()).toContain(IDENTITY.accountFingerprint)
-  })
-
-  it('says a waiting restore needs Numen Account while it is off and turns it on', async () => {
-    const account = { isEnabled: ref(false), enable: vi.fn(() => Promise.resolve()) }
-    const { tab } = await createPage(undefined, undefined, {}, account, ref(true))
-
-    expect(getBody(tab).text()).toContain('Restoring needs Numen Account')
-    await press(tab, 'Enable Numen Account')
-    expect(account.enable).toHaveBeenCalledOnce()
-  })
-
-  it('says nothing about Numen Account while a restore waits and the plugin is on', async () => {
-    const { tab } = await createPage(undefined, undefined, {}, undefined, ref(true))
-
-    expect(getBody(tab).text()).not.toContain('Restoring needs Numen Account')
   })
 
   it('returns the focus to Restore when the restore dialog is cancelled', async () => {

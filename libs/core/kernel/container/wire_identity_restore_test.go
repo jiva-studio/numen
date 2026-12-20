@@ -1,6 +1,7 @@
 package container
 
 import (
+	"bytes"
 	"errors"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ import (
 
 const syncPluginID = "md.numen.tools.sync"
 
-func TestTheAccountOfThePluginsSeesTheRestoreTheWindowStarted(t *testing.T) {
+func TestTheWindowRestoreWritesTheIdentityAtOnceAndThePluginsSeeItsJoin(t *testing.T) {
 	t.Parallel()
 	keys := memoryKeys{}
 	clock := testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC))
@@ -26,23 +27,76 @@ func TestTheAccountOfThePluginsSeesTheRestoreTheWindowStarted(t *testing.T) {
 	account := openAccount(res)
 	words := strings.Fields("legal winner thank year wave sausage worth useful legal winner thank yellow")
 	if use == nil || use.Identity.StartRestore == nil {
-		t.Fatalf("openIdentityUseCases() = %+v, want a use case that starts a restore", use)
+		t.Fatalf("openIdentityUseCases() = %+v, want a use case that restores", use)
 	}
 
 	if err := use.Identity.StartRestore.Execute(t.Context(), words, "", true); err != nil {
 		t.Fatal(err)
 	}
 
+	if shown, err := use.Identity.Get.Execute(t.Context()); err != nil || shown.AccountFingerprint == "" {
+		t.Fatalf("identity = %+v, error = %v, want the restored identity in the window at once", shown, err)
+	}
 	pending, err := identity.NewAccountSetup(account).GetPendingRestore(t.Context())
 	if err != nil || !pending.IsPending || len(pending.RootSignKey) != 32 || len(pending.DeviceSignKey) != 32 {
-		t.Fatalf("pending = %+v, error = %v, want the restore the window started", pending, err)
+		t.Fatalf("pending = %+v, error = %v, want the join of the restore the window made", pending, err)
 	}
 	signature, err := identity.NewAccountSetup(account).SignAsRecovery(t.Context(), syncPluginID, []byte("chain read"))
 	if err != nil || !identitylib.VerifyForRecovery(pending.RootSignKey, syncPluginID, []byte("chain read"), [64]byte(signature)) {
 		t.Errorf("signature = %x, error = %v, want a signature of the recovery key of the words", signature, err)
 	}
-	if _, hasIdentity := keys["identity"]; hasIdentity || len(keys) != 1 {
-		t.Errorf("the key store holds %d entries, identity among them: %v, want only the pending restore before it completes", len(keys), hasIdentity)
+	if _, err := account.SealData(t.Context(), syncPluginID, []byte("context"), []byte("milk")); !errors.Is(err, identitydomain.ErrRestorePending) {
+		t.Errorf("SealData() before the join: error = %v, want ErrRestorePending", err)
+	}
+}
+
+func TestAJoinOfThePluginsAppendsTheRestoredDeviceToTheChainOfTheRoot(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC))
+	desktopKeys := memoryKeys{}
+	desktop := &Resources{Stores: identity.Stores{Keys: desktopKeys, Chains: &memoryChain{}, Progress: identity.NewProgress()}, now: clock, links: devicelink.NewLinks()}
+	desktopUse := openIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: desktopKeys}}, vaultwiring.Parts{Clock: clock}, desktop, nil)
+	words, err := desktopUse.Identity.GenerateWords.Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := desktopUse.Identity.Create.Execute(t.Context(), words); err != nil {
+		t.Fatal(err)
+	}
+	held, err := openAccount(desktop).GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := memoryKeys{}
+	res := &Resources{Stores: identity.Stores{Keys: keys, Chains: &memoryChain{}, Progress: identity.NewProgress()}, now: clock, links: devicelink.NewLinks()}
+	use := openIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: keys}}, vaultwiring.Parts{Clock: clock}, res, nil)
+	account := openAccount(res)
+	if err := use.Identity.StartRestore.Execute(t.Context(), words, "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := identity.NewAccountSetup(account).CompleteRestore(t.Context(), syncPluginID, held.Chain); err != nil {
+		t.Fatal(err)
+	}
+
+	public, err := account.GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err := identitylib.ParseChain(public.Chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := identitylib.ParseChain(held.Chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := chain.GetRoster().ListActive()
+	if !chain.IsExtensionOf(stored) || len(active) != 2 || !bytes.Equal(active[1].Public.Sign, public.DeviceSignKey) {
+		t.Errorf("the chain lists %d active devices, want the devices of the stored chain and this device", len(active))
+	}
+	if _, err := account.SealData(t.Context(), syncPluginID, []byte("context"), []byte("milk")); err != nil {
+		t.Errorf("SealData() after the join: %v", err)
 	}
 }
 

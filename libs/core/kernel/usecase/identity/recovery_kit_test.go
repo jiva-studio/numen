@@ -343,8 +343,8 @@ func TestStartRestoreFromKit_JoinsTheAccountOfTheSheetsOnAnotherDevice(t *testin
 	if err != nil || !pending.IsPending || !bytes.Equal(pending.RootSignKey, second.getRootSignKey(t, getLegalWords())) {
 		t.Fatalf("pending = %+v, error = %v, want the root key of the words", pending, err)
 	}
-	if got := second.keys.snapshot(); len(got) != 0 {
-		t.Fatalf("the key store holds %v while the restore is pending", got)
+	if _, err := second.get.Execute(t.Context()); err != nil {
+		t.Fatalf("GetIdentity() error = %v, want the restored identity while the join is pending", err)
 	}
 	if err := second.complete.Execute(t.Context(), syncPlugin, first.getChain(t)); err != nil {
 		t.Fatal(err)

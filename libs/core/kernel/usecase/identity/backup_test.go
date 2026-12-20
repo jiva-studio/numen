@@ -193,18 +193,17 @@ func TestGetOrCreateIdentity_KeepsNothingWhenTheKeyStoreFails(t *testing.T) {
 	}
 }
 
-func TestGetOrCreateIdentity_CreatesNothingWhileARestoreIsPending(t *testing.T) {
+func TestGetOrCreateIdentity_ReturnsTheRestoredIdentityWhileItsJoinIsPending(t *testing.T) {
 	t.Parallel()
 	k := newBackupKit()
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := k.getOrCreate.Execute(t.Context()); !errors.Is(err, identitydomain.ErrRestorePending) {
-		t.Fatalf("error = %v, want ErrRestorePending", err)
-	}
-	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
-		t.Errorf("error = %v, want ErrNoIdentity", err)
+	found, err := k.getOrCreate.Execute(t.Context())
+
+	if err != nil || found.AccountFingerprint != accountOfWords(t, getLegalWords()) {
+		t.Errorf("identity = %+v, error = %v, want the restored identity and nothing created", found, err)
 	}
 }
 
@@ -517,8 +516,8 @@ func TestStartRestoreOverUnsaved_ReplacesAnIdentityThatIsNotBackedUp(t *testing.
 	if err := identity.NewStartRestore(k.deps).ExecuteOverUnsaved(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
-		t.Errorf("error = %v, want ErrNoIdentity while the restore waits", err)
+	if found, err := k.get.Execute(t.Context()); err != nil || found.AccountFingerprint != accountOfWords(t, getLegalWords()) {
+		t.Errorf("identity = %+v, error = %v, want the restored identity in place of the unsaved one", found, err)
 	}
 	if _, ok := k.keys.getPendingRestore(); !ok {
 		t.Error("no restore is pending")

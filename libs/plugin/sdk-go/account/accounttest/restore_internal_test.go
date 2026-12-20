@@ -20,13 +20,15 @@ func getWords(t *testing.T) []string {
 	return words.List()
 }
 
-func TestStartRestore_RemovesTheIdentityTheFakeHad(t *testing.T) {
+func TestStartRestore_ReplacesTheIdentityTheFakeHadWithTheIdentityOfTheWords(t *testing.T) {
 	fake := NewFake(t, "md.numen.a")
+	before := fake.Public()
 
 	fake.StartRestore(getWords(t))
 
-	if fake.Public().AccountFingerprint != "" {
-		t.Errorf("public = %+v, want no identity while the restore is pending", fake.Public())
+	after := fake.Public()
+	if after.AccountFingerprint == "" || after.AccountFingerprint == before.AccountFingerprint || fake.pending == nil {
+		t.Errorf("public = %+v, pending = %v, want the identity of the words and its join pending", after, fake.pending)
 	}
 }
 
@@ -60,8 +62,8 @@ func TestCompleteRestore_RefusesWhenItsRestoreWasReplacedAndKeepsTheNewOne(t *te
 	if response.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE {
 		t.Errorf("error = %v, want ERROR_CODE_NO_PENDING_RESTORE", response.Msg.GetError())
 	}
-	if fake.Public().AccountFingerprint != "" || fake.pending == nil {
-		t.Errorf("public = %+v, pending = %v, want no identity and the second restore pending", fake.Public(), fake.pending)
+	if fake.pending == nil || fake.Public().AccountFingerprint == "" {
+		t.Errorf("public = %+v, pending = %v, want the identity of the second restore and its join pending", fake.Public(), fake.pending)
 	}
 }
 

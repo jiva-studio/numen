@@ -233,7 +233,7 @@ func TestWrongRecoveryWordsKeepNothingOnThePhone(t *testing.T) {
 	}
 }
 
-func TestValidRecoveryWordsLeaveARestoreWaitingOnThePhone(t *testing.T) {
+func TestValidRecoveryWordsRestoreTheIdentityOnThePhoneAtOnce(t *testing.T) {
 	keys := newMemoryKeyVault()
 	p := startPhone(t, t.TempDir(), keys)
 	words := p.generateWords(t)
@@ -243,8 +243,11 @@ func TestValidRecoveryWordsLeaveARestoreWaitingOnThePhone(t *testing.T) {
 	if code, hasError := answer["error"]; hasError {
 		t.Fatalf("StartRestore with valid words answered %v: %v", code, answer["detail"])
 	}
+	if read := p.ask(t, numenv1connect.IdentityServiceGetIdentityProcedure, map[string]any{}); read["identity"] == nil {
+		t.Errorf("GetIdentity after the restore answered %v, want the restored identity", read)
+	}
 	if !keys.Has("pending-restore") {
-		t.Errorf("the key store of the platform holds %v, want the pending restore", keys.getNames())
+		t.Errorf("the key store of the platform holds %v, want the join of the restore kept", keys.getNames())
 	}
 }
 

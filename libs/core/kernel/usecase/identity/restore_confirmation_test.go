@@ -35,7 +35,7 @@ func TestStartRestoreFromKit_RefusesARestoreWithoutAChainMarkAndWithoutConfirmat
 	}
 }
 
-func TestStartRestore_ASilentServerWithAChainMarkCreatesNoIdentityAndTheRestoreStaysPending(t *testing.T) {
+func TestStartRestore_ASilentServerWithAChainMarkLeavesTheRestoredIdentityAndItsJoinPending(t *testing.T) {
 	t.Parallel()
 	_, _, made := kitOfRestoredPhone(t)
 	k := newRestoreKit(t, "Tablet")
@@ -45,11 +45,11 @@ func TestStartRestore_ASilentServerWithAChainMarkCreatesNoIdentityAndTheRestoreS
 
 	k.clock.Advance(72 * time.Hour)
 
-	if got := k.keys.snapshot(); len(got) != 0 {
-		t.Errorf("the key store holds %v after a silent server, want nothing", got)
+	if _, err := k.get.Execute(t.Context()); err != nil {
+		t.Errorf("GetIdentity() error = %v, want the restored identity", err)
 	}
 	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending {
-		t.Errorf("pending = %+v, error = %v, want the restore still pending", pending, err)
+		t.Errorf("pending = %+v, error = %v, want the join still pending", pending, err)
 	}
 }
 

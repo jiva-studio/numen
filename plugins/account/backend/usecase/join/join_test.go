@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/account/backend/usecase/join"
 )
@@ -107,5 +108,58 @@ func TestJoin_EndsWithoutAnErrorWhenTheRestoreWasCanceled(t *testing.T) {
 
 	if err != nil || isJoined {
 		t.Errorf("Execute = %v, %v; want no join and no error", isJoined, err)
+	}
+}
+
+type shownHealth struct{ items map[string]health.Item }
+
+func (h *shownHealth) Report(_ context.Context, item health.Item) error {
+	if h.items == nil {
+		h.items = map[string]health.Item{}
+	}
+	h.items[item.Key] = item
+	return nil
+}
+
+func (h *shownHealth) Clear(_ context.Context, key string) error {
+	delete(h.items, key)
+	return nil
+}
+
+func TestJoin_ShowsAWarningWhileTheHostRefusesTheChainAndClearsItAfterAJoin(t *testing.T) {
+	pending := &restore{isPending: true, completeErr: session.ErrInvalidChain}
+	shown := &shownHealth{}
+	use := join.NewJoin(join.Deps{Identity: pending, Server: &server{chain: []byte("older chain"), isFound: true}, Health: shown})
+
+	if isJoined, err := use.Execute(t.Context()); isJoined || !errors.Is(err, session.ErrInvalidChain) {
+		t.Fatalf("isJoined = %v, error = %v, want no join and ErrInvalidChain", isJoined, err)
+	}
+	if len(shown.items) != 1 {
+		t.Fatalf("health shows %v, want one warning about the refused join", shown.items)
+	}
+	for _, item := range shown.items {
+		if item.Severity != health.Warning || item.Text == "" {
+			t.Errorf("item = %+v, want a warning with a text", item)
+		}
+	}
+
+	pending.completeErr = nil
+	if isJoined, err := use.Execute(t.Context()); !isJoined || err != nil {
+		t.Fatalf("isJoined = %v, error = %v, want the join", isJoined, err)
+	}
+	if len(shown.items) != 0 {
+		t.Errorf("health shows %v after the join, want nothing", shown.items)
+	}
+}
+
+func TestJoin_ShowsNothingWhileTheServerIsAway(t *testing.T) {
+	shown := &shownHealth{}
+	use := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{err: session.ErrUnreachable}, Health: shown})
+
+	if _, err := use.Execute(t.Context()); !errors.Is(err, session.ErrUnreachable) {
+		t.Fatalf("error = %v, want ErrUnreachable", err)
+	}
+	if len(shown.items) != 0 {
+		t.Errorf("health shows %v, want nothing while the server is away", shown.items)
 	}
 }

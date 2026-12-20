@@ -245,32 +245,29 @@ func TestSaveRecoveryKit_AnswersInvalidArgumentForEmptySheets(t *testing.T) {
 	}
 }
 
-func TestStartRestoreFromKit_KeepsTheRestorePendingAfterADeleteUntilTheServerAnswers(t *testing.T) {
+func TestStartRestoreFromKit_RestoresAtOnceAfterADeleteAndNoTimerChangesIt(t *testing.T) {
 	t.Parallel()
 	keys := newKeys()
 	saver := &kitSaver{}
 	clock := testsupport.NewClockAt(time.Date(2026, time.November, 22, 12, 0, 0, 0, time.UTC))
 	h := newHandlerOf(keys, saver, clock)
 	words := makeWords(t, h)
-	create(t, h, words)
+	created := create(t, h, words)
 	saveKit(t, h, wordsProof(words))
 	made := saver.getLast(t)
 	if _, err := h.DeleteIdentity(t.Context(), connect.NewRequest(&v1.DeleteIdentityRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	answer := restoreKit(t, h, pickSheets(t, made, 2, 3))
-	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || len(keys.keys) != 1 {
-		t.Fatalf("answer = %v, keys = %v, want no error and only the pending restore kept", answer, keys.keys)
+	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("answer = %v, want no error", answer)
 	}
 
 	clock.Advance(72 * time.Hour)
 
-	if _, hasIdentity := keys.keys["identity"]; hasIdentity || len(keys.keys) != 1 {
-		t.Errorf("keys = %v after 72 hours, want only the pending restore and no identity", keys.keys)
-	}
 	got, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
-	if err != nil || got.Msg.GetIdentity() != nil {
-		t.Errorf("GetIdentity() = %v, %v, want no identity while the server has not answered", got, err)
+	if err != nil || got.Msg.GetIdentity().GetAccountFingerprint() != created.GetIdentity().GetAccountFingerprint() {
+		t.Errorf("GetIdentity() = %v, %v, want the identity of the sheets with no server", got, err)
 	}
 }
 

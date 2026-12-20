@@ -7,6 +7,7 @@ import (
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -306,6 +307,27 @@ func TestStartLink_ADeviceWithoutAnIdentityCannotHostALink(t *testing.T) {
 	device := newLinkDevice("Phone", testsupport.NewClockAt(getNow()))
 	if _, err := device.start().Execute(t.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, ""); !errors.Is(err, identitydomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
+	}
+}
+
+func TestStartLink_ARestoredDeviceHostsNoLinkUntilItJoinsTheOtherDevices(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(getNow())
+	first := newLinkDevice("Laptop", clock)
+	first.createAccount(t)
+	device := newLinkDevice("Phone", clock)
+	if err := identity.NewStartRestore(device.deps).Execute(t.Context(), first.words, "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := device.start().Execute(t.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, ""); !errors.Is(err, identitydomain.ErrRestorePending) {
+		t.Errorf("error = %v, want ErrRestorePending", err)
+	}
+	if err := identity.NewCompleteRestore(device.deps).Execute(t.Context(), "md.numen.tools.sync", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := device.start().Execute(t.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, ""); err != nil {
+		t.Errorf("StartLink() after the join: %v", err)
 	}
 }
 

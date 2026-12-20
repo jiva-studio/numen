@@ -304,22 +304,35 @@ func TestCompleteRestore_RefusesAChainOfAnotherRootAndABrokenChain(t *testing.T)
 		"bytes that are no chain": []byte("not a chain"),
 	} {
 		client, _ := newRestoringClient(t, first.words)
+		restored, err := client.GetPublicIdentity(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := client.CompleteRestore(t.Context(), chain); !errors.Is(err, account.ErrInvalidChain) {
 			t.Errorf("%s: error = %v, want ErrInvalidChain", name, err)
 		}
-		if _, err := client.GetPublicIdentity(t.Context()); !errors.Is(err, account.ErrNoIdentity) {
-			t.Errorf("%s: GetPublicIdentity() error = %v, want ErrNoIdentity: the refusal wrote nothing", name, err)
+		if got, err := client.GetPublicIdentity(t.Context()); err != nil || !bytes.Equal(got.Chain, restored.Chain) {
+			t.Errorf("%s: GetPublicIdentity() = %+v, %v, want the restored identity as it was", name, got, err)
+		}
+		if pending, err := client.GetPendingRestore(t.Context()); err != nil || !pending.IsPending {
+			t.Errorf("%s: pending = %+v, %v, want the join still pending", name, pending, err)
 		}
 	}
 }
 
-func TestRestoreCalls_AnswerErrNoIdentityNeverForAPendingRestore(t *testing.T) {
+func TestRestoreCalls_ReadTheRestoredIdentityAndRefuseTheDeviceKeysUntilTheJoin(t *testing.T) {
 	client, _ := newRestoringClient(t, newFirstDevice(t).words)
 
-	if _, err := client.GetPublicIdentity(t.Context()); !errors.Is(err, account.ErrNoIdentity) {
-		t.Errorf("GetPublicIdentity() error = %v, want ErrNoIdentity while the restore is pending", err)
+	if public, err := client.GetPublicIdentity(t.Context()); err != nil || len(public.DeviceSignKey) != 32 {
+		t.Errorf("GetPublicIdentity() = %+v, %v, want the restored identity at once", public, err)
 	}
-	if _, err := client.SignAsRecovery(t.Context(), []byte("m")); errors.Is(err, account.ErrNoIdentity) {
-		t.Errorf("SignAsRecovery() error = %v, want the call to work while the restore is pending", err)
+	if _, err := client.SignAsRecovery(t.Context(), []byte("m")); err != nil {
+		t.Errorf("SignAsRecovery() error = %v, want the call to work while the join is pending", err)
+	}
+	if _, err := client.SignAsDevice(t.Context(), []byte("m")); !errors.Is(err, account.ErrRestorePending) {
+		t.Errorf("SignAsDevice() error = %v, want ErrRestorePending until the join", err)
+	}
+	if _, err := client.SealData(t.Context(), []byte(dataContext), []byte("m")); !errors.Is(err, account.ErrRestorePending) {
+		t.Errorf("SealData() error = %v, want ErrRestorePending until the join", err)
 	}
 }
