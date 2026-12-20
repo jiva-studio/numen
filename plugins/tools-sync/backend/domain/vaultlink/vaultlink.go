@@ -55,6 +55,14 @@ type Link struct {
 // IsOnServer reports whether the link was made with the sync server at the normalized address.
 func (l *Link) IsOnServer(address string) bool { return l.Server == address }
 
+// GetNewestKeyEpoch returns the epoch of the newest key the link keeps: 0 while it keeps only the first key.
+func (l *Link) GetNewestKeyEpoch() uint32 {
+	if len(l.LaterKeys) == 0 {
+		return 0
+	}
+	return l.LaterKeys[len(l.LaterKeys)-1].Epoch
+}
+
 // RemoteVault is a synced vault of the account, with its last name.
 type RemoteVault struct {
 	RemoteID    string

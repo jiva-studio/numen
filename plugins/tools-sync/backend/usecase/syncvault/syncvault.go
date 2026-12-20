@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -41,6 +42,12 @@ type ShareKeys interface {
 	Rotate(ctx context.Context, id domain.VaultID, shares []share.Root) ([]share.Root, error)
 }
 
+// VaultKey gives a vault the key of the epoch of the account keys in the chain when that is due, and reports whether the
+// newest key of the vault changed and whether it is still of an earlier epoch.
+type VaultKey interface {
+	RotateVault(ctx context.Context, id domain.VaultID) (ports.VaultKeyState, error)
+}
+
 // Pusher sends the changes of a vault and returns what the pushes learned, or reports whether it has changes to send.
 type Pusher interface {
 	Execute(ctx context.Context, in ports.PushInput) (ports.PushResult, error)
@@ -69,12 +76,13 @@ type Deps struct {
 }
 
 // Steps are the use cases a pass runs. Received alone runs the pass over a vault that receives a share; the others run
-// in the order Open, Prepare, Keys, Push, Pull, and Reports warns of what they found.
+// in the order Open, Prepare, Keys, VaultKey, Push, Pull, and Reports warns of what they found.
 type Steps struct {
 	Received ReceivedSyncer
 	Open     Opener
 	Prepare  Preparer
 	Keys     ShareKeys
+	VaultKey VaultKey
 	Push     Pusher
 	Pull     Puller
 	Reports  Reporter
@@ -91,15 +99,16 @@ func NewSyncVault(deps Deps) *SyncVault {
 }
 
 // pass is one pass over one vault: the authors whose revisions it trusts, the shares of the vault, what the pulls
-// found, and the pushes once they start.
+// found, the pushes once they start, and whether it held the changes for a pending vault key.
 type pass struct {
-	id         domain.VaultID
-	authors    trust.Authors
-	shares     []share.Root
-	conflicts  []string
-	resolved   int
-	unverified int
-	sent       *ports.PushResult
+	id           domain.VaultID
+	authors      trust.Authors
+	shares       []share.Root
+	conflicts    []string
+	resolved     int
+	unverified   int
+	sent         *ports.PushResult
+	isKeyPending bool
 }
 
 func (p *pass) getPullInput() ports.PullInput {
@@ -118,7 +127,8 @@ func (p *pass) addPulled(result restore.PullResult) {
 
 // Execute pulls, then pushes, and keeps the warnings of the vault. It returns ErrNotConnected for a vault that is
 // not connected, and subscription.ErrWritesRefused when the server refused the changes; such a pass keeps the time of
-// the last pass whose changes were sent.
+// the last pass whose changes were sent. A pass whose vault waits for the key of the epoch of the chain sends nothing,
+// says so in its status and returns nil.
 func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
 	return u.execute(ctx, id, true)
 }
@@ -154,7 +164,7 @@ func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSend
 	if err != nil || !isOpen {
 		return err
 	}
-	p := &pass{id: id, authors: opened.Authors, shares: opened.Shares, conflicts: nil, resolved: 0, unverified: 0, sent: nil}
+	p := &pass{id: id, authors: opened.Authors, shares: opened.Shares, conflicts: nil, resolved: 0, unverified: 0, sent: nil, isKeyPending: false}
 	if !isSending {
 		return u.pullOnly(ctx, p)
 	}
@@ -173,12 +183,22 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 		return u.settle(ctx, p, err)
 	}
 	p.shares = shares
-	sent, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
+	key, err := u.deps.Steps.VaultKey.RotateVault(ctx, p.id)
+	if err != nil {
+		return u.settle(ctx, p, err)
+	}
+	if key.IsPending {
+		return u.holdForKey(ctx, p)
+	}
+	sent, err := u.push(ctx, p)
 	p.sent, p.shares = &sent, sent.Shares
 	if sent.IsAccepted {
 		if err := u.deps.Steps.Reports.ClearRefused(ctx); err != nil {
 			return err
 		}
+	}
+	if p.isKeyPending {
+		return u.holdForKey(ctx, p)
 	}
 	if err != nil {
 		return u.settle(ctx, p, err)
@@ -189,6 +209,40 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 		}
 	}
 	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
+}
+
+// push sends the changes of the vault. When the server refuses a batch as invalid, it reads the key of the vault again
+// with the chain from the server: a newer key sends the changes once more, and a key still pending holds them.
+func (u *SyncVault) push(ctx context.Context, p *pass) (ports.PushResult, error) {
+	sent, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
+	if !errors.Is(err, transfer.ErrInvalidRevision) {
+		return sent, err
+	}
+	key, keyErr := u.deps.Steps.VaultKey.RotateVault(ports.WithFreshReads(ctx), p.id)
+	switch {
+	case keyErr != nil:
+		return sent, errors.Join(err, keyErr)
+	case key.IsPending:
+		p.isKeyPending = true
+		return sent, nil
+	case !key.IsChanged:
+		return sent, err
+	}
+	p.shares = sent.Shares
+	again, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
+	again.IsSent, again.IsAccepted, again.IsRetry = again.IsSent || sent.IsSent, again.IsAccepted || sent.IsAccepted, again.IsRetry || sent.IsRetry
+	return again, err
+}
+
+// holdForKey ends a pass whose changes wait for the key of the vault: the status keeps the time of the last pass whose
+// changes were sent and says the key is pending.
+func (u *SyncVault) holdForKey(ctx context.Context, p *pass) error {
+	p.isKeyPending = true
+	status, err := u.deps.Progress.ReadStatus(ctx, p.id)
+	if err != nil {
+		return err
+	}
+	return u.writeStatus(ctx, p, status.LastSyncedAt, false)
 }
 
 func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
@@ -252,5 +306,5 @@ func (u *SyncVault) writeStatus(ctx context.Context, p *pass, syncedAt time.Time
 	if err := u.deps.Steps.Reports.Report(ctx, p.id, found); err != nil {
 		return err
 	}
-	return u.deps.Progress.WriteStatus(ctx, p.id, ports.Status{LastSyncedAt: syncedAt, ConflictCount: conflicts})
+	return u.deps.Progress.WriteStatus(ctx, p.id, ports.Status{LastSyncedAt: syncedAt, ConflictCount: conflicts, IsKeyPending: p.isKeyPending})
 }

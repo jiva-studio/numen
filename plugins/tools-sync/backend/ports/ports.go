@@ -120,10 +120,12 @@ type Records interface {
 	WriteRecords(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) error
 }
 
-// Status is how the last pass over a vault ended.
+// Status is how the last pass over a vault ended. IsKeyPending is true when the pass held the changes of the vault
+// because its newest key is of an earlier epoch than the account keys of the chain.
 type Status struct {
 	LastSyncedAt  time.Time
 	ConflictCount int
+	IsKeyPending  bool
 }
 
 // Statuses keeps the status of each vault.

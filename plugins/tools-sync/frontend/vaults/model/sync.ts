@@ -6,9 +6,17 @@ import type { StatusStore } from './statusStore'
 import { getVaultRows, type VaultRow } from './vaultRow'
 
 export type SyncPhase =
-  'hidden' | 'syncing' | 'synced' | 'waiting' | 'notSyncing' | 'conflict' | 'paused'
+  | 'hidden'
+  | 'syncing'
+  | 'synced'
+  | 'waiting'
+  | 'notSyncing'
+  | 'updatingKey'
+  | 'conflict'
+  | 'paused'
 
 const NOT_SYNCING_KEY = 'not-syncing'
+const UPDATING_KEY_KEY = 'updating-key'
 
 /**
  * The vault the window shows. `unsynced` is that vault while Numen Sync is chosen on this device and the vault does
@@ -33,14 +41,21 @@ export interface SyncState {
   resolveDeletions(vaultId: string, pauseId: string, choice: DeletionsChoice): void
 }
 
+/** What the status of the device says, before the vaults are looked at. */
+interface DeviceFlags {
+  readonly isStopped: boolean
+  readonly isReachable: boolean
+  readonly isUpdatingKey: boolean
+}
+
 function getPhase(
-  isStopped: boolean,
-  isReachable: boolean,
+  { isStopped, isReachable, isUpdatingKey }: DeviceFlags,
   connected: readonly Vault[],
   isSyncing: boolean,
 ): SyncPhase {
   if (isStopped) return 'notSyncing'
   if (!isReachable) return 'waiting'
+  if (isUpdatingKey) return 'updatingKey'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
   if (connected.some((vault) => vault.conflictCount > 0 || vault.problem !== '')) return 'conflict'
   return isSyncing ? 'syncing' : 'synced'
@@ -60,6 +75,9 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
   const isReachable = computed(() => store.change.value?.status.isReachable === true)
   const reason = computed(
     () => store.change.value?.status.items.find((item) => item.key === NOT_SYNCING_KEY)?.text ?? '',
+  )
+  const isUpdatingKey = computed(
+    () => store.change.value?.status.items.some((item) => item.key === UPDATING_KEY_KEY) === true,
   )
   const isSyncing = computed(
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),
@@ -81,7 +99,15 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     phase: computed(() =>
       connected.value === undefined
         ? 'hidden'
-        : getPhase(reason.value !== '', isReachable.value, connected.value, isSyncing.value),
+        : getPhase(
+            {
+              isStopped: reason.value !== '',
+              isReachable: isReachable.value,
+              isUpdatingKey: isUpdatingKey.value,
+            },
+            connected.value,
+            isSyncing.value,
+          ),
     ),
     reason,
     rows,

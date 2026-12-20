@@ -81,3 +81,10 @@ type PassOutcome struct {
 	RetryAfter  time.Duration
 	Limited     *LimitedPass
 }
+
+// VaultKeyState is how the newest key of a vault stands to the epoch of the account keys in the chain: IsChanged when
+// the rotation gave the vault a newer key, IsPending while its newest key is still of an earlier epoch.
+type VaultKeyState struct {
+	IsChanged bool
+	IsPending bool
+}
