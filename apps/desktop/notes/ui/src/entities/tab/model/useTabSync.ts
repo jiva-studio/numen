@@ -7,6 +7,7 @@
  * sync to it.
  */
 import type { LinkableTab, TabId, TabLinkGroup, TabPathSync } from '../lib/links'
+import { getExtension } from './openers'
 import type { WindowTabs } from './windowTabs'
 export interface TabSyncDeps {
   windowTabs: Pick<WindowTabs, 'tabs' | 'kinds'>
@@ -17,6 +18,8 @@ export interface TabSyncDeps {
   }
   sendSync: (sync: { sourceTabId: string; path: string; title: string }) => Promise<void>
   onError: (error: unknown) => void
+  /** The file extensions the readers of a tab kind open, each with or without its dot. */
+  getReaderExtensions: (kind: string) => readonly string[]
 }
 
 function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' | 'onError'>) {
@@ -102,17 +105,38 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
   return { getShownPath, isShownPath, takeEcho, moveTab, setShownPath }
 }
 
-export function createTabSync({ windowTabs, tabLinks, sendSync, onError }: TabSyncDeps) {
-  const mover = createTabMover({ windowTabs, onError })
-  /** The kind of a tab of this window, else the kind of the name another window reports for it. */
-  const findKindOf = (tabId: TabId) => {
+/**
+ * Whether a tab can show a path: by its kind in this window, else by the extensions of the reader
+ * of the kind another window reports for it, whose plugin may not run in this window.
+ */
+function createPathTest({
+  windowTabs,
+  tabLinks,
+  getReaderExtensions,
+}: Pick<TabSyncDeps, 'windowTabs' | 'tabLinks' | 'getReaderExtensions'>) {
+  return (tabId: TabId, path: string): boolean => {
     const own = windowTabs.tabs.getTab(tabId)
-    if (own) return own.kind
+    if (own) return own.kind.address?.canShow?.(path) === true
     const reported = tabLinks.tabs.find((tab) => tab.id === tabId)?.kind
-    return reported ? windowTabs.kinds.findKind((kind) => kind.kind === reported) : undefined
+    if (!reported) return false
+    const kind = windowTabs.kinds.findKind((one) => one.kind === reported)
+    if (kind) return kind.address?.canShow?.(path) === true
+    const extension = getExtension(path)
+    return getReaderExtensions(reported).some(
+      (one) => extension !== '' && one.replace(/^\./, '').toLowerCase() === extension,
+    )
   }
-  const isAccepting = (tabId: TabId, path: string): boolean =>
-    findKindOf(tabId)?.address?.canShow?.(path) === true
+}
+
+export function createTabSync({
+  windowTabs,
+  tabLinks,
+  sendSync,
+  onError,
+  getReaderExtensions,
+}: TabSyncDeps) {
+  const mover = createTabMover({ windowTabs, onError })
+  const isAccepting = createPathTest({ windowTabs, tabLinks, getReaderExtensions })
   let isSyncing = false
   /**
    * Path each moved tab reported that differs from its target path. Each one is

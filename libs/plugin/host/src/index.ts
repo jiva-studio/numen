@@ -134,6 +134,7 @@ export {
 export { requireMountAccess } from './plugin-context'
 export {
   createCustomTabKind,
+  getReaderKindId,
   pickCustomTabParts,
   useCapturedError,
   type AnyTabKind,

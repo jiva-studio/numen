@@ -80,7 +80,13 @@ const createWindow = () => {
     tabs: [],
   }
   const sendSync = vi.fn((_sync: unknown) => Promise.resolve())
-  const tabSync = createTabSync({ windowTabs, tabLinks, sendSync, onError: vi.fn() })
+  const tabSync = createTabSync({
+    windowTabs,
+    tabLinks,
+    sendSync,
+    onError: vi.fn(),
+    getReaderExtensions: () => [],
+  })
   const link = (...tabs: string[]) => {
     groups.value = new Map([
       ['group-1', { id: 'group-1', colorIndex: 0, tabs, path: '', title: '' }],
