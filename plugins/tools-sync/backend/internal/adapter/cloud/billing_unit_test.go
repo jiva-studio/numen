@@ -9,7 +9,6 @@ import (
 )
 
 type answeringServer struct {
-	subscriptionClient
 	answer accountprotocol.Subscription
 }
 
