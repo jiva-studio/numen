@@ -42,3 +42,8 @@ export function getBarWords(vault: string): FloatingBarWords {
     },
   }
 }
+
+/** The notice of a file that no app of the phone shows. */
+export function getNoAppWords(title: string): string {
+  return `No app on this phone opens ${title}.`
+}
