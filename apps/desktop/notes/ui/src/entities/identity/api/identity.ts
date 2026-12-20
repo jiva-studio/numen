@@ -24,7 +24,6 @@ import { IDENTITY_WORDS } from '../words'
 /** The core ended the restore because the server holds an older chain than the kit names, or none. */
 export class RestoreChainOutdatedError extends ReportedError {}
 
-/** The calls that keep the identity of this device. */
 const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
@@ -79,13 +78,11 @@ const createAccountApi = (identity: AccountClient) => ({
     identity.startRestoreFromKit(sheets, isUnmarkedConfirmed, isUnsavedReplaced),
 })
 
-/** The changes of the identity of this device that the core reports. */
 const createIdentityChangesApi = (identity: Pick<AccountClient, 'watch'>) => ({
   /** Yields when the identity of this device may have changed, until `signal` aborts. */
   watchIdentity: (signal: AbortSignal): AsyncGenerator<void> => identity.watch(signal),
 })
 
-/** The calls of a link of this device to an account. */
 const createDeviceLinkApi = (identity: LinkClient) => ({
   /** Starts a link of this device: the host that has the account, or the joiner that has none. */
   startLink: (role: LinkRole, mode: LinkMode, scannedText: string) =>
@@ -104,7 +101,6 @@ const createDeviceLinkApi = (identity: LinkClient) => ({
   cancelLink: () => identity.cancelLink(),
 })
 
-/** The calls of the devices of the identity. */
 const createDevicesApi = (identity: DevicesClient) => ({
   /** The devices of the identity. */
   listDevices: () => identity.listDevices(),
@@ -113,7 +109,6 @@ const createDevicesApi = (identity: DevicesClient) => ({
   revokeDevice: (fingerprint: string) => identity.revokeDevice(fingerprint),
 })
 
-/** The calls of the backup of the recovery words this device keeps until then. */
 const createBackupApi = (identity: BackupClient) => ({
   /** The kept words, once the check of the system passed. */
   getWords: () => identity.getWords(),
