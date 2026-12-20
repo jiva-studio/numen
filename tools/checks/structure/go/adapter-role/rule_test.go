@@ -2,6 +2,8 @@ package adapterrole
 
 import (
 	"go/types"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
@@ -171,6 +173,36 @@ func describeRole(role load.AdapterRole) []string {
 	return kinds
 }
 
+// getDrivenImports lists the imports of a use case package or of the composition root in the non-test files of the
+// driven adapters.
 func getDrivenImports(adapters []*packages.Package, roles []load.AdapterRole, root string) []load.Finding {
-	return nil
+	driven := map[string]bool{}
+	for _, role := range roles {
+		driven[role.PkgPath] = role.IsDriven()
+	}
+	var found []load.Finding
+	for _, pkg := range adapters {
+		if !driven[pkg.PkgPath] {
+			continue
+		}
+		for _, file := range pkg.Syntax {
+			if strings.HasSuffix(pkg.Fset.Position(file.Pos()).Filename, "_test.go") {
+				continue
+			}
+			for _, imp := range file.Imports {
+				to, err := strconv.Unquote(imp.Path.Value)
+				if err == nil && (load.IsInLayer(to, root, "usecase") || load.IsInLayer(to, root, "container")) {
+					found = append(found, load.NewFinding(pkg.Fset, imp.Pos(), to))
+				}
+			}
+		}
+	}
+	return load.SortFindings(found)
+}
+
+func checkDrivenAdapterImportsNoUseCase(t *testing.T, adapters []*packages.Package, roles []load.AdapterRole) {
+	t.Helper()
+	for _, one := range getDrivenImports(adapters, roles, load.CoreImportPath) {
+		t.Errorf("%s imports %s: a driven adapter stands behind a port, runs no scenario and assembles nothing", one.Position, one.Name)
+	}
 }

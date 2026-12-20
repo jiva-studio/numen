@@ -124,39 +124,6 @@ func read(a *API, queries noteport.NoteRefs) {
 	}
 }
 
-// Every driving adapter is on the lint rule that keeps it off the ports, with zero ! file exemptions.
-func TestEveryDrivingAdapterIsOnTheLintRule(t *testing.T) {
-	patterns := depguardFiles(t)
-	if len(patterns) == 0 {
-		t.Fatal("the driving-adapter rule lists no file: the config is not being read")
-	}
-	for _, p := range patterns {
-		if strings.HasPrefix(p, "!") && p != "!$test" {
-			t.Errorf("driving-adapter depguard rule contains file exemption %s: all driving adapters must go through use cases", p)
-		}
-	}
-	for _, one := range getUncoveredPatterns(load.GetDriving(t), patterns) {
-		t.Errorf("%s is a driving adapter and the depguard driving-adapter rule does not list it", one)
-	}
-}
-
-func TestLintCoverageRule_ReportsUncoveredAdapters(t *testing.T) {
-	got := getUncoveredPatterns(load.GetDriving(t), append(getCoveringPatterns(), "!**/adapter/cli/deps.go"))
-	if want := []string{"adapter/cli"}; !slices.Equal(got, want) {
-		t.Errorf("the rule refuses %v, want %v", got, want)
-	}
-	if got := getUncoveredPatterns(load.GetDriving(t), append(getCoveringPatterns(), "**/adapter/cli/**")); len(got) != 0 {
-		t.Errorf("the rule refuses %v, want none", got)
-	}
-}
-
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
-}
-
-func getCoveringPatterns() []string {
-	return []string{
-		"**/adapter/window/**", "**/adapter/plugin/**", "**/adapter/settingshook/**", "**/adapter/audioinput/**",
-		"**/adapter/sourcehealth/**", "**/internal/adapterlib/wire/**", "**/internal/adapterlib/connectioncall/**",
-	}
 }

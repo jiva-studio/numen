@@ -12,7 +12,8 @@ import (
 )
 
 // An adapter is driving when it calls a use case and driven when it implements a port. A driving adapter
-// reaches the core only through use cases. Both rules read the role from the type-checked code.
+// reaches the core only through use cases, and a driven adapter imports no use case package and no composition
+// root. The rules read the role from the type-checked code.
 func TestEveryAdapterHasOneRoleAndADrivingOneReachesNoPort(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks libs/core/kernel, apps/desktop and apps/cli")
@@ -24,6 +25,9 @@ func TestEveryAdapterHasOneRoleAndADrivingOneReachesNoPort(t *testing.T) {
 	})
 	t.Run("ADrivingAdapterReferencesNoPort", func(t *testing.T) {
 		checkDrivingAdapterReferencesNoPort(t, adapters, core, roles)
+	})
+	t.Run("ADrivenAdapterImportsNoUseCase", func(t *testing.T) {
+		checkDrivenAdapterImportsNoUseCase(t, adapters, roles)
 	})
 }
 
