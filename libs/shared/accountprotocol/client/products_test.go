@@ -147,7 +147,7 @@ func TestUnlinkSubscriptionReadsTheRemainingRoleAndActions(t *testing.T) {
 	}
 }
 
-func TestUnlinkSubscription_ReportsARefusedSignIn(t *testing.T) {
+func TestUnlinkSubscription_ReportsAFailedSignIn(t *testing.T) {
 	t.Parallel()
 	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
 	stub.fail = connect.NewError(connect.CodeUnauthenticated, errors.New("the session ended"))

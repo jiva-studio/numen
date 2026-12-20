@@ -36,7 +36,7 @@ func TestCheckPaymentAddress_WrapsPaymentAddressError(t *testing.T) {
 	}
 }
 
-func TestCheckServerAddress_RefusesAnAddressWithAUserAsNoAddress(t *testing.T) {
+func TestCheckServerAddress_RejectsAnAddressWithAUser(t *testing.T) {
 	t.Parallel()
 	err := CheckServerAddress("https://person@account.example.org")
 

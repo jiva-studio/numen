@@ -29,7 +29,7 @@ func TestGetChallengeReturnsTheExpiryOfTheServer(t *testing.T) {
 	}
 }
 
-func TestGetChallengeRefusesAChallengeThatNamesAnotherServer(t *testing.T) {
+func TestGetChallenge_RejectsAChallengeThatNamesAnotherServer(t *testing.T) {
 	t.Parallel()
 	server := signintest.NewServer(t, getNoon, acceptEverySignature, "session-1")
 	dialed := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)

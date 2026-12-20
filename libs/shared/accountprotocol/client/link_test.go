@@ -148,7 +148,7 @@ func TestLinkClient_ReadsAClosedChannelAndABusyWait(t *testing.T) {
 		"a busy wait":    {code: connect.CodeAborted, want: accountprotocol.ErrLinkBusy},
 	} {
 		stub, relay := serveRelayStub(t)
-		stub.fail = connect.NewError(one.code, errors.New("refused"))
+		stub.fail = connect.NewError(one.code, errors.New("the relay does not take the message"))
 
 		seq, sendErr := relay.SendMessage(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, []byte("sealed offer"))
 		_, waitErr := relay.WaitMessages(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, 0, time.Second)
@@ -157,7 +157,7 @@ func TestLinkClient_ReadsAClosedChannelAndABusyWait(t *testing.T) {
 			t.Errorf("%s: SendMessage = %v, WaitMessages = %v, want %v", name, sendErr, waitErr, one.want)
 		}
 		if seq != 0 {
-			t.Errorf("%s: a refused message got the number %d, want none", name, seq)
+			t.Errorf("%s: a failed message got the number %d, want none", name, seq)
 		}
 	}
 }

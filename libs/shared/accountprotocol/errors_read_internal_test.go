@@ -144,7 +144,7 @@ func TestReadErrorMapsAnAccountDeletedDetailToErrAccountDeleted(t *testing.T) {
 		t.Errorf("ReadError = %v, want ErrAccountDeleted", err)
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		t.Errorf("ReadError = %v, want no ErrUnauthenticated: the refusal says why", err)
+		t.Errorf("ReadError = %v, want no ErrUnauthenticated: the error detail says why", err)
 	}
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("code = %v, want Unauthenticated", connect.CodeOf(err))
@@ -178,7 +178,7 @@ func TestReadErrorMapsADeviceRevokedDetailToTheChainOfTheServer(t *testing.T) {
 		t.Errorf("ReadError = %v, want DeviceRevokedError with the chain of the server", err)
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		t.Errorf("ReadError = %v, want no ErrUnauthenticated: the refusal says why", err)
+		t.Errorf("ReadError = %v, want no ErrUnauthenticated: the error detail says why", err)
 	}
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("code = %v, want Unauthenticated", connect.CodeOf(err))
@@ -203,10 +203,10 @@ func TestEveryReaderReturnsAFailureThatDidNotComeFromTheServerUnchanged(t *testi
 }
 
 func TestServiceReaders_ReturnAGeneralErrorForAnyCode(t *testing.T) {
-	for name, refusal := range map[string]error{
+	for name, cause := range map[string]error{
 		"a limit of the server": RateLimitedError{RetryAfter: 5 * time.Second},
 		"another version":       ErrUpdateRequired,
-		"a refused sign-in":     ErrUnauthenticated,
+		"a failed sign-in":      ErrUnauthenticated,
 		"no server":             ErrUnreachable,
 	} {
 		for reader, call := range map[string]struct {
@@ -218,17 +218,17 @@ func TestServiceReaders_ReturnAGeneralErrorForAnyCode(t *testing.T) {
 			"ReadEndDeviceSessionsError": {read: ReadEndDeviceSessionsError, code: connect.CodeNotFound, wrong: ErrNoDevice},
 			"ReadLinkError":              {read: ReadLinkError, code: connect.CodeNotFound, wrong: ErrKeyNotFound},
 		} {
-			err := call.read(connect.NewError(call.code, refusal))
+			err := call.read(connect.NewError(call.code, cause))
 
 			if errors.Is(err, call.wrong) {
 				t.Errorf("%s of %s = %v, want no %v", reader, name, err, call.wrong)
 			}
-			if _, isLimited := errors.AsType[RateLimitedError](refusal); isLimited {
+			if _, isLimited := errors.AsType[RateLimitedError](cause); isLimited {
 				if _, keeps := errors.AsType[RateLimitedError](err); !keeps {
 					t.Errorf("%s of %s = %v, want the RateLimitedError kept", reader, name, err)
 				}
-			} else if !errors.Is(err, refusal) {
-				t.Errorf("%s of %s = %v, want %v kept", reader, name, err, refusal)
+			} else if !errors.Is(err, cause) {
+				t.Errorf("%s of %s = %v, want %v kept", reader, name, err, cause)
 			}
 		}
 	}
@@ -284,8 +284,8 @@ func TestReadBusyAnswer_ReadsAWaitOf32BitsOfSeconds(t *testing.T) {
 	}
 }
 
-func TestReadErrorMapsAnAccountDeletedDetailOnlyOnARefusedSignIn(t *testing.T) {
-	failure := connect.NewError(connect.CodePermissionDenied, errors.New("refused"))
+func TestReadErrorMapsAnAccountDeletedDetailOnlyOnAFailedSignIn(t *testing.T) {
+	failure := connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	detail, err := connect.NewErrorDetail(&accountv1.AccountDeleted{})
 	if err != nil {
 		t.Fatal(err)

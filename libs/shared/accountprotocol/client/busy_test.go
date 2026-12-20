@@ -59,12 +59,12 @@ func TestBusyTransport_SendsThroughTheDefaultTransportWhenItHasNone(t *testing.T
 }
 
 func TestBusyTransport_ReturnsTheFailureOfTheNextTransport(t *testing.T) {
-	refused := &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
-	busy := &http.Client{Transport: accountclient.BusyTransport{Next: failingTransport{err: refused}}}
+	connectionFailure := &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+	busy := &http.Client{Transport: accountclient.BusyTransport{Next: failingTransport{err: connectionFailure}}}
 
 	_, err := accountclient.NewAccountClient("http://127.0.0.1", busy, func() string { return "token" }).GetAccountChain(t.Context())
 
 	if !errors.Is(err, syscall.ECONNREFUSED) || !errors.Is(err, accountprotocol.ErrUnreachable) {
-		t.Errorf("GetAccountChain over a refused connection = %v, want ErrUnreachable with the refusal", err)
+		t.Errorf("GetAccountChain over a failed connection = %v, want ErrUnreachable with the connection error", err)
 	}
 }
