@@ -14,7 +14,6 @@ interface Recognition {
 
 function getChangedWordStart(previous: string, draft: string, start: number): number {
   let offset = start
-  // Stryker disable next-line ConditionalExpression,EqualityOperator: past the end of the previous text the two characters match only when the texts are equal, which returns before this
   while (offset < previous.length && previous[offset] === draft[offset]) offset++
   while (offset > start && !/\s/u.test(draft.slice(offset - 1, offset + 1))) offset--
   return offset

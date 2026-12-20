@@ -21,6 +21,5 @@ export function isDismissSwipe(dy: number): boolean {
  */
 export function getSwipeStep(dx: number, dy: number): -1 | 0 | 1 {
   if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dy) > Math.abs(dx)) return 0
-  // Stryker disable next-line EqualityOperator: a swipe shorter than the swipe distance has returned above, so dx is never 0 here
   return dx < 0 ? 1 : -1
 }
