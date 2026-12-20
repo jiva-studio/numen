@@ -79,6 +79,7 @@ export function useRecoveryWords(
   }
 
   function hide(): void {
+    // Stryker disable next-line AssignmentOperator: any step of the count tells an open that a hide came after it, down as well as up
     hides += 1
     step.value = 'hidden'
     shown.value = []

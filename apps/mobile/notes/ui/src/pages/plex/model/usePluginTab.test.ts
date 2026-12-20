@@ -1,7 +1,7 @@
 /**
  * One tab of a kind a plugin registered, opened on the note last opened on the phone and moved with it.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, watch, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AnyTabKind } from '@numen/plugin-host'
@@ -78,6 +78,27 @@ describe('usePluginTab', () => {
     expect(plex.opened).toStrictEqual(['Cooking.md'])
     expect(plex.moved).toStrictEqual(['Bread.md'])
     expect(getState()).toStrictEqual({ path: 'Bread.md' })
+    wrapper.unmount()
+  })
+
+  it('reports as an error of the page a move the plugin fails', async () => {
+    const plex = createPlexKind()
+    const failing: AnyTabKind = {
+      ...plex.kind,
+      address: { navigate: () => Promise.reject(new Error('the plex lost the note')) },
+    }
+    const reports: (() => void)[] = []
+    vi.stubGlobal('queueMicrotask', (report: () => void) => reports.push(report))
+    const { wrapper, path } = showTab(failing, 'Cooking.md')
+    await flushPromises()
+
+    path.value = 'Bread.md'
+    await nextTick()
+    await flushPromises()
+    vi.unstubAllGlobals()
+
+    expect(reports).toHaveLength(1)
+    expect(() => reports[0]?.()).toThrow('the plex lost the note')
     wrapper.unmount()
   })
 

@@ -90,3 +90,17 @@ describe('createDevNumenCore start of a line that is not JSON', () => {
     expect((failure as Error).cause).toBeInstanceOf(SyntaxError)
   })
 })
+
+describe('createDevNumenCore microphone', () => {
+  it('says that the development browser has no native microphone', async () => {
+    const { core } = createCore(DEV_CORE_LINE)
+
+    await expect(core.openAudio()).rejects.toThrow('The development browser has no native microphone.')
+  })
+
+  it('closes no audio, since none was opened', async () => {
+    const { core } = createCore(DEV_CORE_LINE)
+
+    await expect(core.closeAudio({ sourceId: 'microphone-1', shouldDiscard: true })).resolves.toBeUndefined()
+  })
+})
