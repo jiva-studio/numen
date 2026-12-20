@@ -307,7 +307,6 @@ func (r *chatReader) readMessage(message *streamedMessage) error {
 		}
 	}
 	for _, call := range message.ToolCalls {
-		// gomutants:disable-next-line EXPRESSION_REMOVE,ARITHMETIC_BASE,CONDITIONALS_BOUNDARY reason="a reply sent whole is at most maxResponseBytes long with its JSON around the arguments, so the arguments never reach the limit"
 		if len(r.calls) >= maxStreamedCalls || r.countArguments()+len(call.Function.Arguments) > maxResponseBytes {
 			return &streamError{err: errInvalidStream}
 		}
