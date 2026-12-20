@@ -63,10 +63,19 @@ type Sessions interface {
 	Refresh(ctx context.Context, failed string) error
 }
 
+// AccessSessions gives the token of a live session of this device with the server addresses it was opened for.
+type AccessSessions interface {
+	// GetAccess returns what GetToken of Sessions returns, with the server addresses the session was opened for.
+	GetAccess(ctx context.Context) (session.Access, error)
+	// Refresh signs in again after the server refused the failed token, unless the session changed since.
+	Refresh(ctx context.Context, failed string) error
+}
+
 // Embedder is the embedding service of the Compute server. Its errors are session.ErrUnauthenticated,
 // session.ErrUnreachable, session.ErrInsecureAddress and session.LimitReachedError.
 type Embedder interface {
-	EmbedTexts(ctx context.Context, token string, batch embedding.Batch) (embedding.Vectors, error)
+	// EmbedTexts sends the batch with the session of token to the Compute server at address.
+	EmbedTexts(ctx context.Context, address, token string, batch embedding.Batch) (embedding.Vectors, error)
 }
 
 // Chatter is the chat service of the Compute server. Its errors are those of Embedder.
