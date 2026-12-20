@@ -141,9 +141,6 @@ func TestSuspend_SendsTheNoteCreatedOnThePhoneBeforeItStops(t *testing.T) {
 	}
 }
 
-// newDiskPhone returns a computer of the account of a new world and a phone whose vault is a folder on the disk,
-// connected to the synced vault of the computer. The files of the disk carry the time of the machine, so a note written
-// on the phone settles only ten seconds after the phone first sees it, as on a real phone.
 func newDiskPhone(t *testing.T) (*synctest.Clock, *synctest.Computer, *synctest.Computer) {
 	t.Helper()
 	clock := synctest.NewClock(synctest.GetStart())
@@ -164,7 +161,8 @@ func newDiskPhone(t *testing.T) (*synctest.Clock, *synctest.Computer, *synctest.
 	return clock, computer, phone
 }
 
-func TestSuspend_SendsTheNoteWrittenOnThePhoneJustBeforeItLeaves(t *testing.T) {
+func TestSuspend_SendsANoteWrittenOneSecondBeforeTheSuspend(t *testing.T) {
+	// The files on the disk carry the time of the machine, so the note settles only ten seconds after the phone first sees it.
 	clock, computer, phone := newDiskPhone(t)
 	life := lifecycle.NewLifecycle(phone.GetLifecycleDeps(interval, hintLoop{stream: &synctest.Stream{}, pass: phone.NewSyncVault()}, phone.NewWakes()))
 	if err := life.Resume(t.Context()); err != nil {
