@@ -85,9 +85,9 @@ type mobilePlugins struct {
 	resources         *container.Resources
 }
 
-// stop ends the delivery of setting changes before it stops the plugins: a change delivered later reads the
-// settings file, and a read that finds the file gone writes the defaults into its folder.
 func (p mobilePlugins) stop(ctx context.Context) error {
+	// A change delivered after the stop reads the settings file, and a read that finds the file gone writes the
+	// defaults into its folder.
 	container.StopFollowingSettings(p.preferences, p.resources)
 	return container.StopPlugins(p.execution.Watch, ctx)
 }

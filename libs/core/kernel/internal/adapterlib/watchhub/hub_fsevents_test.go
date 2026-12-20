@@ -43,9 +43,9 @@ func TestAFollowerReceivesNoEventNumberedBeforeItJoined(t *testing.T) {
 	expectNoEvent(t, second)
 }
 
-// A follower of a folder followed alone moves to the watch of the tree when a folder inside is followed. The watch it
-// leaves has read it for the last event by then, and the move changes it only after that watch has stopped.
-func TestAFollowerMovesToTheWatchOfTheTreeAfterTheWatchItLeavesHasStopped(t *testing.T) {
+// A follower of a folder followed alone moves to the watch of the tree when a folder inside is followed. Its former
+// watch has read it for the last event by then, and the move changes it only after that watch has ended.
+func TestAFollowerMovesToTheWatchOfTheTreeOnlyAfterItsFormerWatchHasStopped(t *testing.T) {
 	dirs := makeTree(t, "vault")
 	system := newFakeSystem(t)
 	h := newHub(system)
