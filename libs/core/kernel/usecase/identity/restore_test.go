@@ -115,7 +115,7 @@ func TestStartRestore_WritesTheIdentityOfTheWordsAtOnceWithNoPlugin(t *testing.T
 	}
 }
 
-func TestStartRestore_GivesAnIdentityThatSignsSealsAndOpensWithNoPlugin(t *testing.T) {
+func TestStartRestore_WritesAnIdentityThatSignsSealsAndOpensWithNoPlugin(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {

@@ -320,7 +320,7 @@ func TestCompleteRestore_RefusesAChainOfAnotherRootAndABrokenChain(t *testing.T)
 	}
 }
 
-func TestRestoreCalls_GiveAFullIdentityBeforeTheJoin(t *testing.T) {
+func TestRestoreCalls_ServeAFullIdentityBeforeTheJoin(t *testing.T) {
 	client, _ := newRestoringClient(t, newFirstDevice(t).words)
 
 	if public, err := client.GetPublicIdentity(t.Context()); err != nil || len(public.DeviceSignKey) != 32 {
