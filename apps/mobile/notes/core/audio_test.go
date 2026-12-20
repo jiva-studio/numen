@@ -59,3 +59,24 @@ func TestACoreThatIsNotRunningOpensNoAudioSession(t *testing.T) {
 		t.Fatal("a stopped core opened a session")
 	}
 }
+
+func TestACoreThatIsNotRunningTakesNoSound(t *testing.T) {
+	stopped := core.NewCore().GetAudio()
+
+	if isWritten, err := stopped.Write("audio-1", []byte{0x10, 0x00}); isWritten || err == nil {
+		t.Errorf("writing into a stopped core = %t, %v, want false with an error", isWritten, err)
+	}
+	stopped.Close("audio-1")
+	stopped.Discard("audio-1")
+}
+
+func TestADiscardedSessionTakesNoMoreSound(t *testing.T) {
+	started := startCoreWithAGraph(t)
+	id := openAudio(t, started)
+
+	started.GetAudio().Discard(id)
+
+	if isWritten, err := started.GetAudio().Write(id, []byte{0x10, 0x00}); isWritten || err != nil {
+		t.Errorf("writing a discarded session = %t, %v, want false without error", isWritten, err)
+	}
+}
