@@ -2,7 +2,7 @@
 # Makes an identity with numen on one installation, shows it and its devices, and starts the restore of its recovery words
 # on a second one, with the keys in the plaintext key file of each installation and no network.
 #
-# The run refuses a machine with a keychain the core would reach, a macOS one or a secret service on the session bus:
+# The run stops on a machine with a keychain the core would reach, a macOS one or a secret service on the session bus:
 # the keys would go to the keychain of the person running it, not to the files of the run.
 #
 #   tests/e2e/cli/identity.sh

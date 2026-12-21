@@ -21,7 +21,7 @@ const identityUsage = `usage:
   numen identity show
   numen identity devices`
 
-// ErrNoKeyStore is the refusal of an identity command on an installation that keeps no keys.
+// ErrNoKeyStore is the error of an identity command on an installation that keeps no keys.
 var ErrNoKeyStore = errors.New("this installation keeps no keys")
 
 // Identity is the use cases the identity commands call, over the keys this installation keeps.

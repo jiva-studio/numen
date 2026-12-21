@@ -24,7 +24,7 @@ func NewCreateIdentityOfNewWords(d Deps) *CreateIdentityOfNewWords {
 	return &CreateIdentityOfNewWords{words: NewGenerateRecoveryWords(d), create: NewCreateIdentity(d)}
 }
 
-// Execute makes the words and creates the identity as CreateIdentity does: ErrIdentityExists refuses it on a device
+// Execute makes the words and creates the identity as CreateIdentity does: it returns ErrIdentityExists on a device
 // that has one. The record keeps the words until the backup is made.
 func (u *CreateIdentityOfNewWords) Execute(ctx context.Context) (NewIdentity, error) {
 	words, err := u.words.Execute(ctx)
