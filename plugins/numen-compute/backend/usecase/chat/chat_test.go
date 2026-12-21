@@ -46,11 +46,11 @@ func TestListModelsAsksTheServerTheLiveSessionWasOpenedForAlsoForThePublicList(t
 	remote := &server{}
 	chats := chat.New(chat.Deps{Sessions: nil, Live: live{token: "session-1"}, Server: remote, IsChosen: isNotChosen})
 
-	models, err := chats.ListModels(t.Context())
+	listed, err := chats.ListModels(t.Context())
 
 	want := []listing{{address: openedServer, token: "session-1"}, {address: openedServer, token: ""}}
-	if err != nil || len(models) != 2 || !slices.Equal(remote.listings, want) {
-		t.Errorf("models %+v, %v after the requests %+v, want the public list after %+v", models, err, remote.listings, want)
+	if err != nil || len(listed.Models) != 2 || listed.IsBundled || !slices.Equal(remote.listings, want) {
+		t.Errorf("models %+v, %v after the requests %+v, want the public list after %+v", listed, err, remote.listings, want)
 	}
 }
 
@@ -58,10 +58,10 @@ func TestListModelsBeforeTheChoiceAnswersTheBundledListWithoutARequest(t *testin
 	remote := &server{}
 	chats := chat.New(chat.Deps{Sessions: nil, Live: live{token: ""}, Server: remote, IsChosen: isNotChosen})
 
-	models, err := chats.ListModels(t.Context())
+	listed, err := chats.ListModels(t.Context())
 
-	if err != nil || !slices.Equal(models, chatmodel.ListBundled()) || len(remote.listings) != 0 {
-		t.Errorf("models %+v, %v after the requests %+v, want the bundled list and no request", models, err, remote.listings)
+	if err != nil || !slices.Equal(listed.Models, chatmodel.ListBundled()) || !listed.IsBundled || len(remote.listings) != 0 {
+		t.Errorf("models %+v, %v after the requests %+v, want the bundled list and no request", listed, err, remote.listings)
 	}
 }
 
@@ -69,10 +69,10 @@ func TestListModelsAfterTheChoiceAsksForThePublicListWithoutASession(t *testing.
 	remote := &server{}
 	chats := chat.New(chat.Deps{Sessions: nil, Live: live{token: ""}, Server: remote, IsChosen: isChosen})
 
-	models, err := chats.ListModels(t.Context())
+	listed, err := chats.ListModels(t.Context())
 
 	want := []listing{{address: openedServer, token: ""}}
-	if err != nil || len(models) != 2 || !slices.Equal(remote.listings, want) {
-		t.Errorf("models %+v, %v after the requests %+v, want the public list after %+v", models, err, remote.listings, want)
+	if err != nil || len(listed.Models) != 2 || listed.IsBundled || !slices.Equal(remote.listings, want) {
+		t.Errorf("models %+v, %v after the requests %+v, want the public list after %+v", listed, err, remote.listings, want)
 	}
 }

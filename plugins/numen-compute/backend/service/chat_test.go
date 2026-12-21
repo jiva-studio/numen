@@ -141,7 +141,7 @@ func TestTheModelsOfTheServerAreListedWithTheDefaultFirst(t *testing.T) {
 		{Value: "example/heron-small", Title: "Heron Small"},
 		{Value: "example/wren", Title: "example/wren"},
 	}
-	if err != nil || len(listed.Options) != len(want) {
+	if err != nil || len(listed.Options) != len(want) || listed.IsPartial {
 		t.Fatalf("models = %v, %v, want %v", listed, err, want)
 	}
 	for i, one := range want {
@@ -175,10 +175,11 @@ func TestTheModelsBeforeComputeWasChosenAreBundledAndAskNoServer(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false})
 
-	ids := listModelIDs(t, w)
+	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
 
-	if !slices.Equal(ids, []string{chatmodel.DefaultID}) {
-		t.Errorf("models = %v, want the default model alone", ids)
+	want := []connection.Option{{Value: chatmodel.DefaultID, Title: chatmodel.DefaultID}}
+	if err != nil || !slices.Equal(listed.Options, want) || !listed.IsPartial {
+		t.Errorf("models = %v, %v, want the default model alone, partial", listed, err)
 	}
 	if w.stand.CountModelLists() != 0 || w.signIn.CountSignIns() != 0 {
 		t.Errorf("the list asked the Compute server %d times and signed in %d times, want neither", w.stand.CountModelLists(), w.signIn.CountSignIns())

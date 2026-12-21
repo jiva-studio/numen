@@ -13,6 +13,12 @@ type Model struct {
 	Title string
 }
 
+// List is the chat models offered. IsBundled marks the list of ListBundled, which misses the models of the server.
+type List struct {
+	Models    []Model
+	IsBundled bool
+}
+
 // ListBundled returns the models offered before the person chose Numen Compute, when the server is not asked: the
 // default model alone, named by its id.
 func ListBundled() []Model {

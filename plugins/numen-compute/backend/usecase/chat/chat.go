@@ -46,23 +46,23 @@ func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest,
 
 // ListModels returns the chat models of the server, chatmodel.DefaultID first, and never signs in or creates an identity:
 // those the account may use while a session lives, the public list without one or when the server ended it. Before the
-// person chose Numen Compute the server is not asked: the list is chatmodel.ListBundled.
-func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
+// person chose Numen Compute the server is not asked: the list is chatmodel.ListBundled, marked bundled.
+func (u *Chat) ListModels(ctx context.Context) (chatmodel.List, error) {
 	access, err := u.deps.Live.GetLiveAccess(ctx)
 	if err != nil {
-		return nil, err
+		return chatmodel.List{}, err
 	}
 	if access.Token == "" && !u.deps.IsChosen() {
-		return chatmodel.ListBundled(), nil
+		return chatmodel.List{Models: chatmodel.ListBundled(), IsBundled: true}, nil
 	}
 	models, err := u.deps.Server.ListModels(ctx, access.Addresses.Server, access.Token)
 	if access.Token != "" && errors.Is(err, session.ErrUnauthenticated) {
 		models, err = u.deps.Server.ListModels(ctx, access.Addresses.Server, "")
 	}
 	if err != nil {
-		return nil, err
+		return chatmodel.List{}, err
 	}
-	return chatmodel.PutDefaultFirst(models), nil
+	return chatmodel.List{Models: chatmodel.PutDefaultFirst(models), IsBundled: false}, nil
 }
 
 func (u *Chat) callWithSession(ctx context.Context, call func(access session.Access) error) error {
