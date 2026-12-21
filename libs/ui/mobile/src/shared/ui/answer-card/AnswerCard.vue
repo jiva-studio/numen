@@ -124,6 +124,10 @@ function getOpenLabel(): string {
   cursor: pointer;
 }
 
+.answer-card__open:has(~ .answer-card__action) {
+  padding-block-end: 0.3125rem;
+}
+
 .answer-card__step {
   display: flex;
   align-items: center;
@@ -152,7 +156,6 @@ function getOpenLabel(): string {
   grid-column: 1;
   justify-self: start;
   min-block-size: 2.75rem;
-  margin-block-start: -0.5rem;
   padding: 0 1.125rem;
   border: 0;
   background: transparent;
