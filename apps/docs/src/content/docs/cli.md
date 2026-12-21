@@ -27,6 +27,8 @@ numen search Research "entropy"
 | `numen vault erase <vault> [--yes]` | remove it and move its folder to the trash |
 | `numen vault open <vault>` | set the vault the next window opens |
 | `numen serve <vault>` | keep the vault open with its plugins, without a window, until stopped |
+| `numen plugin call <plugin-id> <service> <method> [json]` | ask a service of a plugin of the running serve and print the answer |
+| `numen chat [--row <connection>] <text>` | ask the running serve one question through the connections of the application |
 | `numen scan <vault> [--rebuild-index]` | update the index of a vault --rebuild-index reads every file again and deletes the vectors of every model except the one in use |
 | `numen search <vault> <query>` | full-text search within one vault |
 | `numen query [--limit N] <vault> <query>` | run a search query within one vault |

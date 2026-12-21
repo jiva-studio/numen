@@ -26,8 +26,8 @@ type pluginCallCommand struct {
 func (pluginCallCommand) Name() string { return "plugin" }
 
 func (pluginCallCommand) Synopsis() string {
-	return "  numen plugin call <plugin-id> <service> <method> [json]\n" +
-		"                                           ask a service of a plugin of the running serve and print the answer"
+	return `  numen plugin call <plugin-id> <service> <method> [json]
+                                           ask a service of a plugin of the running serve and print the answer`
 }
 
 func (c pluginCallCommand) Run(ctx context.Context, term terminal, args []string) error {
