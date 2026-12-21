@@ -213,7 +213,14 @@ func TestABuiltInPluginIsConfiguredWithItsSettings(t *testing.T) {
 // A built-in plugin registered without a backend is known, with its settings, and never activated.
 func TestABuiltInPluginWithoutABackendIsNotActivated(t *testing.T) {
 	host := newBuiltInHost(t)
-	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), nil)
+	registerBuiltIn(t, host.Management, []byte(`{
+		"id": "md.example.first",
+		"name": "Example View",
+		"version": "1.0.0",
+		"targets": ["desktop.notes"],
+		"settings": [{"key": "grid", "type": "boolean", "title": "Grid", "default": true}],
+		"frontend": {}
+	}`), nil)
 
 	_, err := host.Management.Activation.EnsureActive(t.Context(), firstBuiltInID, getTestHolder())
 	var unavailable *plugindomain.UnavailableError
