@@ -14,7 +14,7 @@
     "test:stories": "node ../../../../tools/ci-stories/run.mjs apps/mobile/notes/ui apps/mobile/notes/ui/src",
     "typecheck": "vue-tsc --build . scripts",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
-    "assets": "capacitor-assets generate --android --androidProject ../android"
+    "assets": "capacitor-assets generate --android --androidProject ../android && node scripts/fillLauncherBackground.mjs"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
