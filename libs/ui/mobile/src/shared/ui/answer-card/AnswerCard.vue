@@ -93,7 +93,6 @@ function getOpenLabel(): string {
 </template>
 
 <style scoped>
-/* The text takes the width beside Close; an action sits in a row of its own under the text. */
 .answer-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
