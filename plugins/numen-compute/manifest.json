@@ -109,7 +109,7 @@
       "type": "boolean",
       "title": "Offer transcription to the agent",
       "description": "Let the agent transcribe recordings with Numen Compute",
-      "default": false
+      "default": true
     }
   ],
   "legal": [

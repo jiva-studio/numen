@@ -295,3 +295,45 @@ func createIdentity(t *testing.T, p *phone) {
 		t.Fatalf("CreateIdentity answered %v", created)
 	}
 }
+
+// With nothing set, the phone agent is offered transcript_create of Numen Compute: the setting that offers it is on by
+// default.
+func TestThePhoneAgentIsOfferedTheTranscriptionOfComputeByDefault(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetReplies(fakecompute.Reply{Text: "The lecture has no transcript yet."})
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0]
+	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Transcribe the lecture", Conversation: "lecture-1", VaultId: getOpenVaultID(t, p)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": model.GetValue()}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stream.Receive() {
+		if failure := stream.Msg().GetFailure(); failure != nil {
+			t.Fatalf("the task failed: %v", failure)
+		}
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := stand.compute.ListChatRequests()
+	if len(sent) == 0 || !strings.Contains(string(sent[0].Body), `"transcript_create"`) {
+		t.Errorf("the first request of the agent to Numen Compute does not offer transcript_create")
+	}
+}
