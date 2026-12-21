@@ -78,7 +78,7 @@ func TestReadChangesPassesScanSightingsToDetect(t *testing.T) {
 		Detect: detector,
 	})
 
-	if _, err := uc.Execute(t.Context(), "v1", false); err != nil {
+	if _, err := uc.Execute(t.Context(), "v1", transfer.ScanMode{IsSettlingListed: false, IsUnreadableRefused: false}); err != nil {
 		t.Fatalf("Execute() err = %v", err)
 	}
 	if !maps.Equal(detector.seen, wantSightings) {

@@ -89,13 +89,24 @@ type RemoveInput struct {
 }
 
 // ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, the records, and
-// whether the scan lists notes written less than ten seconds ago and removals waiting out their delay too.
+// how the scan lists them.
 type ScanInput struct {
-	VaultID          domain.VaultID
-	Bases            map[string]string
-	Records          []FileRecord
-	IsSettlingListed bool
+	VaultID domain.VaultID
+	Bases   map[string]string
+	Records []FileRecord
+	ScanMode
 }
+
+// ScanMode is how a scan lists the files of a vault. IsSettlingListed lists notes written less than ten seconds ago and
+// removals waiting out their delay too. IsUnreadableRefused fails the scan with ErrUnreadable at a file it cannot read,
+// where a scan otherwise skips the file and reads it at a later scan.
+type ScanMode struct {
+	IsSettlingListed    bool
+	IsUnreadableRefused bool
+}
+
+// ErrUnreadable means a file of the vault could not be read, so whether it changed is not known.
+var ErrUnreadable = errors.New("a file of the vault could not be read")
 
 // Change is a file that differs from its base.
 type Change struct {

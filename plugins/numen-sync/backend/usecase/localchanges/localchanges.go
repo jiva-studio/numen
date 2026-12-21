@@ -4,6 +4,7 @@ package localchanges
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -113,6 +114,9 @@ func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map
 	var found []transfer.Change
 	for _, path := range paths {
 		change, err := u.scanFile(ctx, files, path, seen, in)
+		if errors.Is(err, errUnreadable) && in.IsUnreadableRefused {
+			return nil, fmt.Errorf("%s: %w", path, transfer.ErrUnreadable)
+		}
 		if errors.Is(err, errUnreadable) {
 			wakeAt(u.deps.Settle, in.VaultID, u.deps.Clock.Now().Add(unreadableRetry))
 			continue

@@ -281,6 +281,19 @@ describe('useVaultSwitch', () => {
     expect(vaults.listing.synced.value.syncingIds).toStrictEqual([])
   })
 
+  it('keeps the open vault open when its removal is refused and says why', async () => {
+    const core = createVaultsCore([FIRST, GARDEN])
+    const { vaults, opened } = await loadVaults(core, { isLinked: true })
+    await vaults.choose(GARDEN.id)
+
+    await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+
+    expect(vaults.problem.value).toBe('the vault is not connected to a synced vault')
+    expect(core.getOpenId()).toBe(GARDEN.id)
+    expect(opened).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
+    expect(vaults.listing.vaults.value).toHaveLength(2)
+  })
+
   it('keeps a vault that does not sync and says why', async () => {
     const core = createVaultsCore([FIRST, GARDEN])
     const { vaults } = await loadVaults(core, { isLinked: true })

@@ -218,7 +218,7 @@ func TestScanLocalChanges_ListsANoteYoungerThanTenSecondsWhenTheInputAsksForIt(t
 	}
 	c.Clock.Set(stat.ModTime.Add(3 * time.Second))
 
-	in := transfer.ScanInput{VaultID: vault, Bases: nil, Records: nil, IsSettlingListed: true}
+	in := transfer.ScanInput{VaultID: vault, Bases: nil, Records: nil, ScanMode: transfer.ScanMode{IsSettlingListed: true, IsUnreadableRefused: false}}
 	changes, _, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in)
 	if err != nil {
 		t.Fatal(err)

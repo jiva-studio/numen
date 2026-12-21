@@ -11,7 +11,8 @@ import { useVaultListing } from './useVaultListing'
  * and `isLinked`: whether the phone has an identity, so Numen Sync runs, and null until the identity is read.
  * Choosing one opens it, or makes it on the phone first when it is a synced vault, and making a new one opens it;
  * each ends with the vault the core opened passed to `onOpen`. Removing a vault of the phone that syncs from the phone
- * opens another vault of the phone first when it is the open one, and passes that to `onOpen`. One runs at a time; a
+ * opens another vault of the phone in the core first when it is the open one, and passes that to `onOpen` once the
+ * removal is done; a refused removal opens the vault again and leaves the window on it. One runs at a time; a
  * failure is `problem`.
  */
 export function useVaultSwitch(
@@ -48,34 +49,39 @@ export function useVaultSwitch(
     return openMade(() => api.createSyncedVault(choice.vault))
   }
 
-  async function openAnotherVault(id: string): Promise<boolean> {
-    const other = listing.vaults.value.find((vault) => vault.id !== id)
-    if (other === undefined) return true
-    const opened = await api.openVault(other.id)
-    const shown = opened.ok ? await api.getOpenVault() : opened
-    if (!shown.ok) {
-      problem.value = shown.error
-      return false
-    }
-    onOpen(shown.value)
-    return true
-  }
-
   async function removeFromPhone(id: string, openId: string): Promise<void> {
     if (isBusy.value) return
     isBusy.value = true
     problem.value = ''
     try {
-      if (id === openId && !(await openAnotherVault(id))) return
-      const removed = await api.removeVaultCopy(id)
-      if (!removed.ok) {
-        problem.value = removed.error
-        return
-      }
-      await listing.load()
+      problem.value = id === openId ? await removeOpen(id) : await removeOther(id)
     } finally {
       isBusy.value = false
     }
+  }
+
+  async function removeOther(id: string): Promise<string> {
+    const removed = await api.removeVaultCopy(id)
+    if (!removed.ok) return removed.error
+    await listing.load()
+    return ''
+  }
+
+  async function removeOpen(id: string): Promise<string> {
+    const other = listing.vaults.value.find((vault) => vault.id !== id)
+    if (other === undefined) return ''
+    const opened = await api.openVault(other.id)
+    if (!opened.ok) return opened.error
+    const removed = await api.removeVaultCopy(id)
+    if (!removed.ok) {
+      await api.openVault(id)
+      return removed.error
+    }
+    await listing.load()
+    const shown = await api.getOpenVault()
+    if (!shown.ok) return shown.error
+    onOpen(shown.value)
+    return ''
   }
 
   return {

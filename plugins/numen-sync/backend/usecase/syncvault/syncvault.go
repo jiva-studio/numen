@@ -117,7 +117,7 @@ func (p *pass) getPullInput() ports.PullInput {
 }
 
 func (p *pass) getPushInput() ports.PushInput {
-	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts, IsSettlingListed: p.isSettlingListed}
+	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts, IsSettlingListed: p.isSettlingListed, IsUnreadableRefused: false}
 }
 
 func (p *pass) addPulled(result restore.PullResult) {
@@ -155,7 +155,7 @@ func NewUnsent(pass *SyncVault) *Unsent { return &Unsent{push: pass.deps.Steps.P
 // HasUnsent reports whether the vault has changes that did not reach the server: a note or a removal still to send, or
 // a file the storage rejected. It reads the vault only and sends nothing; the caller holds the lock of the vault.
 func (u *Unsent) HasUnsent(ctx context.Context, id domain.VaultID) (bool, error) {
-	input := ports.PushInput{VaultID: id, Shares: nil, Conflicts: nil, IsSettlingListed: true}
+	input := ports.PushInput{VaultID: id, Shares: nil, Conflicts: nil, IsSettlingListed: true, IsUnreadableRefused: true}
 	left, isUnsent, err := u.push.HasUnsent(ctx, input)
 	if err != nil {
 		return false, err
