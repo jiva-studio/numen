@@ -276,6 +276,34 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(screen.find('[data-testid="remote-vault"][data-vault-name="Reading"]').exists()).toBe(false)
   })
 
+  it('removes a synced vault from the phone after the sheet asks, and offers it again in the cloud', async () => {
+    const { screen } = await openSync()
+
+    await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
+    await flushPromises()
+    await tap('Remove from this phone')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.find('[data-testid="phone-vault"][data-vault-name="Recipes"]').exists()).toBe(false)
+    })
+    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Recipes"]').exists()).toBe(true)
+  })
+
+  it('opens another vault of the phone before it removes the open one', async () => {
+    const { screen, shown } = await openSync()
+
+    await screen.get('[data-testid="phone-vault"][data-vault-name="Garden"]').trigger('click')
+    await flushPromises()
+    await tap('Remove from this phone')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(shown.map((one) => one.name)).toEqual(['Recipes'])
+    })
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Garden"]').exists()).toBe(false)
+  })
+
   it('makes a new synced vault under the name given at the foot of the page', async () => {
     const { screen, plugin } = await openSync()
 

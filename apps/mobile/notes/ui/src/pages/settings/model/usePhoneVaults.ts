@@ -1,13 +1,16 @@
 /**
  * The vaults of the Sync page: every vault of the phone, each with how it syncs, and the synced vaults of the identity
  * not on the phone. A vault of the phone that is not synced becomes a new synced vault; a vault in the cloud is made on
- * the phone; a new vault is made on the phone under the name given and becomes a new synced vault. One runs at a time;
- * a failure is `problem`.
+ * the phone; a new vault is made on the phone under the name given and becomes a new synced vault; a synced vault is
+ * removed from the phone, and the vault the core opens in place of the open one goes to `onVaultOpen`. One runs at a
+ * time; a failure is `problem`, and a refused removal is `removal`.
  */
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { Result } from '@numen/result'
 import { getSyncLabel, type RemoteVault, type SyncApi } from '@/entities/synced-vault'
+import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
+import { useVaultSwitch } from '@/features/vault-switch'
 import type { SyncState } from './useSyncPage'
 import { WORDS } from '../words'
 
@@ -19,7 +22,12 @@ export interface PhoneVaultRow {
   readonly isSynced: boolean
 }
 
-export function usePhoneVaults(apis: { vaults: VaultApi; sync: SyncApi }, sync: SyncState) {
+export function usePhoneVaults(
+  apis: { vaults: VaultApi; sync: SyncApi; identity: IdentityApi; onVaultOpen: (vault: Vault) => void },
+  sync: SyncState,
+) {
+  const switcher = useVaultSwitch(apis.vaults, apis.identity, apis.onVaultOpen)
+  const removal = ref('')
   const vaults = shallowRef<readonly Vault[]>([])
   const problem = ref('')
   const isBusy = ref(false)
@@ -61,10 +69,20 @@ export function usePhoneVaults(apis: { vaults: VaultApi; sync: SyncApi }, sync: 
     }
   }
 
+  async function removeFromPhone(id: string): Promise<void> {
+    removal.value = ''
+    const open = await apis.vaults.getOpenVault()
+    if (open.ok) await switcher.removeFromPhone(id, open.value.id)
+    removal.value = open.ok ? switcher.problem.value : open.error
+    await Promise.all([load(), sync.connection.connect.load()])
+  }
+
   return {
     phone,
     cloud,
     problem,
+    removal,
+    removeFromPhone,
     isNaming,
     load,
     turnOnSync: (id: string): Promise<void> => run(() => apis.sync.connectVault({ vaultId: id, mode: 'new' })),

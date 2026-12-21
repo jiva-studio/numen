@@ -3,7 +3,7 @@ import type { ScannerCamera } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
 import type { SyncApi } from '@/entities/synced-vault'
-import type { VaultApi } from '@/entities/vault'
+import type { Vault, VaultApi } from '@/entities/vault'
 import type { useDictationLanguage } from '@/features/dictation'
 import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -12,9 +12,9 @@ import type { SubscriptionApi } from '@/entities/subscription'
 import type { ThemeChoice } from './themeChoice'
 
 /**
- * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the addresses
- * of the terms and the privacy policy of Numen Account, and the camera that reads the QR code of another device, the
- * one of the phone when none is given.
+ * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the window
+ * that shows the vault the core opened, the addresses of the terms and the privacy policy of Numen Account, and the
+ * camera that reads the QR code of another device, the one of the phone when none is given.
  */
 export interface SettingsApis {
   readonly identity: IdentityApi
@@ -29,6 +29,7 @@ export interface SettingsApis {
   readonly tabTransition: ReturnType<typeof useTabTransition>
   readonly themes: ThemeChoice
   readonly openLink: (url: string) => void
+  readonly onVaultOpen: (vault: Vault) => void
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly camera?: ScannerCamera
 }

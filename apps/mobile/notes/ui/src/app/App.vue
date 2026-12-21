@@ -38,6 +38,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         tabTransition,
         themes,
         openLink,
+        onVaultOpen: onVaultOpened,
         legal: services.value.account.legal,
       }
     : undefined,

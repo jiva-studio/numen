@@ -28,7 +28,7 @@ import {
   createWireVault,
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
-import { asValue, type Result } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
@@ -148,7 +148,7 @@ const RECIPES_ID = 'vault-recipes'
 
 /**
  * The vaults of the phone held in memory: Garden, the one it shows, Recipes and Journal. A vault made or got from the
- * cloud is added under its name.
+ * cloud is added under its name; a vault removed from the phone leaves the list, and the open one is refused.
  */
 function createPhoneVaults() {
   const vaults: Vault[] = [
@@ -161,11 +161,24 @@ function createPhoneVaults() {
     vaults.push({ id, name })
     return Promise.resolve(asValue(id))
   }
+  let openId = PHONE_VAULT_ID
   const api: VaultApi = {
-    getOpenVault: () => Promise.resolve(asValue(vaults[0] ?? { id: PHONE_VAULT_ID, name: 'Garden' })),
+    getOpenVault: () => {
+      const open = vaults.find((one) => one.id === openId)
+      return Promise.resolve(open ? asValue(open) : asFailure('no vault is open'))
+    },
     listVaults: () => Promise.resolve(asValue([...vaults])),
-    listSyncedVaults: () => Promise.resolve(asValue([])),
-    openVault: () => Promise.resolve(asValue(undefined)),
+    listSyncedVaults: () => Promise.resolve(asValue({ away: [], syncingIds: [] })),
+    openVault: (id) => {
+      openId = id
+      return Promise.resolve(asValue(undefined))
+    },
+    removeVaultCopy: (id) => {
+      const index = vaults.findIndex((one) => one.id === id)
+      if (id === openId) return Promise.resolve(asFailure(`${vaults[index]?.name ?? id} is the vault the window shows`))
+      vaults.splice(index, 1)
+      return Promise.resolve(asValue(undefined))
+    },
     createVault: add,
     createSyncedVault: (vault) => add(vault.name),
   }
@@ -185,9 +198,8 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const plugin = createPluginFetch({
     ListRemoteVaults: () => ({
       vaults: [
-        createRemoteVault('Garden', setup.isConnected !== false),
-        createRemoteVault('Recipes', true),
-        ...['Work', 'Reading'].map((name) => createRemoteVault(name, vaults.vaults.some((one) => one.name === name))),
+        createRemoteVault('Garden', setup.isConnected !== false && vaults.vaults.some((one) => one.name === 'Garden')),
+        ...['Recipes', 'Work', 'Reading'].map((name) => createRemoteVault(name, vaults.vaults.some((one) => one.name === name))),
       ],
     }),
     PreviewConnect: { differCount: 0 },
@@ -199,6 +211,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   const storage = createMemoryStorage()
   const opened: string[] = []
+  const shown: Vault[] = []
   const apis: SettingsApis = {
     identity: identityApi,
     sync: createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID),
@@ -216,6 +229,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     tabTransition: useTabTransition(storage),
     themes: setup.themes ?? createThemeChoice([]),
     openLink: (url) => opened.push(url),
+    onVaultOpen: (vault) => shown.push(vault),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
@@ -228,5 +242,5 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   waitForStream(plugin)
     .then((stream) => stream.send(createStatusChange({ vaults: [synced, recipes] })))
     .catch(() => undefined)
-  return { apis, opened, plugin, core: identity }
+  return { apis, opened, shown, plugin, core: identity }
 }

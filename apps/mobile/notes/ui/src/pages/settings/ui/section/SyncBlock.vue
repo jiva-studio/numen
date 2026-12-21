@@ -3,8 +3,8 @@
  * The vaults of Numen Sync: every vault of this phone with how it syncs, and the synced vaults of the identity in the
  * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
  * vault in the cloud gets it onto the phone; each asks first in a sheet. New vault, at the foot of the page, asks for a
- * name and makes a synced vault of it. Removing a synced vault from the phone is offered in its sheet and not connected
- * yet.
+ * name and makes a synced vault of it. A synced vault of the phone is removed from it after
+ * its sheet asks; a refusal of the core opens the sheet again with the reason.
  */
 import { ref, shallowRef } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, TextField, ValueRow } from '@numen/mobile-ui'
@@ -21,12 +21,22 @@ const props = defineProps<{ sync: SyncState; vaults: PhoneVaults }>()
 const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
 const cloudAsked = shallowRef<RemoteVault | null>(null)
 const newName = ref(WORDS.vaultName)
-const { isNaming } = props.vaults
+const { isNaming, removal } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
+function onPhoneOpen(vault: PhoneVaultRow): void {
+  removal.value = ''
+  phoneAsked.value = vault
+}
+
 function onPhoneDone(vault: PhoneVaultRow): void {
   phoneAsked.value = null
-  if (!vault.isSynced) runInBackground(props.vaults.turnOnSync(vault.id), reportFailure)
+  runInBackground(vault.isSynced ? removeFromPhone(vault) : props.vaults.turnOnSync(vault.id), reportFailure)
+}
+
+async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
+  await props.vaults.removeFromPhone(vault.id)
+  if (props.vaults.removal.value) phoneAsked.value = vault
 }
 
 function onCloudDone(vault: RemoteVault): void {
@@ -57,7 +67,7 @@ function onCreate(): void {
         :detail="vault.detail"
         data-testid="phone-vault"
         :data-vault-name="vault.name"
-        @open="phoneAsked = vault"
+        @open="onPhoneOpen(vault)"
       />
     </SettingsGroup>
     <SettingsGroup v-if="vaults.cloud.value.length > 0" :title="WORDS.inTheCloud">
@@ -85,7 +95,9 @@ function onCreate(): void {
     :done-tone="phoneAsked.isSynced ? 'alarm' : undefined"
     @update:open="phoneAsked = null"
     @done="onPhoneDone(phoneAsked)"
-  />
+  >
+    <PageNote v-if="vaults.removal.value" tone="alarm" role="alert">{{ vaults.removal.value }}</PageNote>
+  </ActionSheet>
   <ActionSheet
     v-if="cloudAsked"
     open
