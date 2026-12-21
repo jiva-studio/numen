@@ -28,6 +28,7 @@ type Plugins struct {
 	Detection        *providerbridge.Detection
 	RowOptions       *connection.Lists
 	RunningProviders *providerbridge.RunningSource
+	Background       *providerbridge.Background
 	Lender           *hostendpoint.Lender
 	Audio            *audiosession.Sessions
 }
@@ -71,7 +72,7 @@ func openDetection(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 	detection := plugins.Detection
 	if detection == nil {
 		source := providerbridge.NewQuestionSource(plugins.Activator)
-		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock)
+		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock, providerbridge.NewBackground())
 	}
 	detection.SetErrorHandler(settingsDeps.HandleError)
 	return detection
@@ -143,14 +144,14 @@ func OpenRowLists(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps 
 }
 
 func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
-	if plugins.RowOptions == nil || plugins.RunningProviders == nil {
+	if plugins.RowOptions == nil || plugins.RunningProviders == nil || plugins.Background == nil {
 		return nil
 	}
 	return connection.NewOptions(connection.OptionsDeps{
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: providerbridge.RunRefresh,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.Background.RunRefresh,
 	})
 }
 

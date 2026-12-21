@@ -86,6 +86,7 @@ type PluginWatch struct {
 	pluginLifecycle
 	dependencyReporter
 	contenttypeport.ContentTypeTable
+	background *providerbridge.Background
 }
 
 // pluginInfos lists the plugins with the values of their settings as the host applied them, or as a state of the
@@ -129,6 +130,7 @@ type PluginPreferences struct {
 // pluginProviders connects plugin providers to search and model clients.
 type pluginProviders struct {
 	detection          *providerbridge.Detection
+	background         *providerbridge.Background
 	rowOptions         *connection.Lists
 	runningProviders   *providerbridge.RunningSource
 	sourceDescriptions *sourcebridge.Descriptions
@@ -149,7 +151,8 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	lender.Update(func(l *hostendpoint.Lent) { l.Audio = audiousecase.NewReadAudio(audio) })
 	lendHostEndpoint(management, roles, lender)
 	types := plugin.NewConnectionTypes(management.Registry)
-	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock)
+	background := providerbridge.NewBackground()
+	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock, background)
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	var stopPresence func()
 	if roles.presence != nil {
@@ -172,6 +175,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper, stopPresence),
 			dependencyReporter: roles.Services,
 			ContentTypeTable:   management.ContentTypes,
+			background:         background,
 		},
 		Health:    roles.Health,
 		Processes: roles.RunningProcesses,
@@ -208,6 +212,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		audio:  audio,
 		pluginProviders: pluginProviders{
 			detection:          detection,
+			background:         background,
 			rowOptions:         connection.NewLists(roles.Storage, management.Config),
 			runningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup()),
 			sourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),

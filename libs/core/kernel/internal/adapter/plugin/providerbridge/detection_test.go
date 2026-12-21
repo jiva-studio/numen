@@ -119,7 +119,7 @@ func newDetectionFixture() *detectionFixture {
 		{PluginID: agentsPluginID, IsAvailable: true, Declaration: manifest.ConnectionType{ID: "heron", Title: "Heron", Operations: []string{"acp.task"}}},
 	}
 	f.types, f.clock = types, &standingClock{now: time.Date(2026, time.March, 2, 12, 0, 0, 0, time.UTC)}
-	f.detection = providerbridge.NewDetection(types, f.source, f.clock)
+	f.detection = providerbridge.NewDetection(types, f.source, f.clock, providerbridge.NewBackground())
 	f.changes, _ = f.detection.WatchChanges()
 	return f
 }
