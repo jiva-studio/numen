@@ -243,10 +243,18 @@ describe('SettingsScreen with the devices of the identity', () => {
   it('shows the first and the last group of the fingerprint of each device, this phone marked', async () => {
     const { screen } = await openAccount()
 
-    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
-      'Pixel 8This device1234 … DEF0',
-      'MacBook AirLinked 12 March09B4 E71A',
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.get('.value-row__value').text())).toEqual([
+      '1234 … DEF0',
+      '09B4 … F863',
     ])
+  })
+
+  it('shows the whole fingerprint of this phone under its name, in lines of four groups', async () => {
+    const { screen } = await openAccount()
+
+    expect(
+      screen.findAll('[data-testid="device"]').map((row) => row.find('.value-row__code').exists() && row.text()),
+    ).toEqual(['Pixel 8This device1234 5678 9ABC DEF0\n1234 5678 9ABC DEF01234 … DEF0', false])
   })
 
   it('removes the other device after the sheet asks', async () => {

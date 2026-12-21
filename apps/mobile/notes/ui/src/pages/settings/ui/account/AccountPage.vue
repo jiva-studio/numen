@@ -5,7 +5,7 @@
  * lines of four groups; that the recovery words were checked once the backup is done (until then it is a problem of
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
  * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
- * marked, with the link of a new one; and the deletion of the identity from this phone.
+ * marked with its whole fingerprint under its name, with the link of a new one; and the deletion of the identity from this phone.
  * Removing a device and deleting the identity ask first.
  */
 import { computed, shallowRef } from 'vue'
@@ -84,6 +84,7 @@ function onDelete(): void {
         :key="device.fingerprint"
         :title="device.name"
         :detail="device.detail"
+        :code="device.fingerprint === identity.deviceFingerprint ? breakFingerprint(device.fingerprint) : ''"
         :value="shortenFingerprint(device.fingerprint)"
         is-mono
         :is-static="!device.isRemovable"
