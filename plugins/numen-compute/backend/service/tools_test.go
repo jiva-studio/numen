@@ -53,7 +53,7 @@ func newAgentTools(t *testing.T) *agentTools {
 	}
 	a := &agentTools{transcription: w, registry: registry, gateURL: gate.URL + "/", release: release}
 	a.setOffered(false)
-	a.built.offer.Check(t.Context())
+	a.useCompute(t)
 	return a
 }
 
