@@ -165,3 +165,20 @@ func TestHasChangeAfterCountsAWriteToThePathAndAMoveFromIt(t *testing.T) {
 		t.Errorf("a change of Heat.md in another vault: %v, %v", got, err)
 	}
 }
+
+func TestHasChangeAfterCountsAMoveOfAFolderAboveThePath(t *testing.T) {
+	f := openHistoryFixture(t, map[string]string{"Lab/Cold.md": coldNote, "Laboratory/Ice.md": coldNote})
+	f.write(t.Context(), t, "Lab/Cold.md", coldNote+"Below freezing.\n")
+	f.write(t.Context(), t, "Laboratory/Ice.md", coldNote+"Below freezing.\n")
+	f.clock.Advance(time.Minute)
+	f.move(t.Context(), t, "Lab", "Archive")
+	cold, ice := f.fileEntries(t, "Lab/Cold.md"), f.fileEntries(t, "Laboratory/Ice.md")
+	history := f.db.Vaults().History()
+
+	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Lab/Cold.md", cold[0].ID); err != nil || !got {
+		t.Errorf("a move of the folder Lab after the write of Lab/Cold.md: %v, %v", got, err)
+	}
+	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Laboratory/Ice.md", ice[0].ID); err != nil || got {
+		t.Errorf("a move of the folder Lab counts for Laboratory/Ice.md: %v, %v", got, err)
+	}
+}

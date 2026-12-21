@@ -15,7 +15,7 @@ import (
 type ChangeEntries interface {
 	// FindEntry returns the entry of the vault with the id, or history.ErrEntryNotFound.
 	FindEntry(ctx context.Context, vaultID domain.VaultID, id historydomain.EntryID) (historydomain.Entry, error)
-	// HasChangeAfter reports whether an entry after id wrote the path, or moved or removed a file from it.
+	// HasChangeAfter reports whether an entry after id wrote the path, or moved or removed the file or a folder above it.
 	HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, id historydomain.EntryID) (bool, error)
 }
 

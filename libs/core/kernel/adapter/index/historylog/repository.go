@@ -65,7 +65,8 @@ func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id h
 	return entry, nil
 }
 
-// HasChangeAfter reports whether an entry of the vault after id wrote the path, or moved or removed a file from it.
+// HasChangeAfter reports whether an entry of the vault after id wrote the path, or moved or removed the file or a
+// folder above it.
 func (r *Repository) HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, id history.EntryID) (bool, error) {
 	var isChanged bool
 	if err := r.read.QueryRowContext(ctx, hasChangeAfterSQL, string(vaultID), id, path).Scan(&isChanged); err != nil {
