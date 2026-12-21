@@ -182,7 +182,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	sessions := recordedSessions{sessions: signIn, offer: offer}
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
 	streams := compute.New(streamClient)
-	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams})
+	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
 	return services{
