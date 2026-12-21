@@ -295,3 +295,58 @@ func createIdentity(t *testing.T, p *phone) {
 		t.Fatalf("CreateIdentity answered %v", created)
 	}
 }
+
+// With nothing set, the agent of a phone that holds an identity and signed in to Numen Compute is offered
+// transcript_create of Numen Compute: Compute signs in once it starts and tells the core its tools changed.
+func TestThePhoneAgentIsOfferedTheTranscriptionOfComputeOnceSignedIn(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0]
+
+	for task := 1; !isTranscriptionOffered(stand); task++ {
+		runAgentTask(ctx, t, client, row, model.GetValue(), &acp.TaskRequest{
+			Prompt: "Transcribe the lecture", Conversation: fmt.Sprintf("lecture-%d", task), VaultId: getOpenVaultID(t, p),
+		})
+		select {
+		case <-ctx.Done():
+			t.Fatal("no request of the agent to Numen Compute offered transcript_create")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+func isTranscriptionOffered(stand computeStandIn) bool {
+	sent := stand.compute.ListChatRequests()
+	return len(sent) > 0 && strings.Contains(string(sent[len(sent)-1].Body), `"transcript_create"`)
+}
+
+func runAgentTask(ctx context.Context, t *testing.T, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, model string, task *acp.TaskRequest) {
+	t.Helper()
+	payload, err := proto.Marshal(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": model}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stream.Receive() {
+		if failure := stream.Msg().GetFailure(); failure != nil {
+			t.Fatalf("the task failed: %v", failure)
+		}
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+}

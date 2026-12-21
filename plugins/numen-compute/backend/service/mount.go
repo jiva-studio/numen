@@ -17,17 +17,20 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/compute"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/signinserver"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/stderr"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/agentoffer"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/chat"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/dictate"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/embed"
@@ -38,8 +41,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
 
-// requestTimeout bounds one call of a server that sends and answers little.
-const requestTimeout = time.Minute
+const (
+	// requestTimeout bounds one call of a server that sends and answers little.
+	requestTimeout = time.Minute
+	// identityReadInterval is how often the identity of this device is read for a change that decides the offer of
+	// transcription to the agent; the host sends no event for it.
+	identityReadInterval = time.Minute
+)
 
 // App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
 // file change feed names on each onFilesChanged event while Transcribe automatically is on.
@@ -72,15 +80,27 @@ func (a *App) Mount(s *server.Server) error {
 		audio:    hostaudio.New(audio.NewClient(endpoint)),
 		clock:    clock.System{},
 		health:   health.NewClient(endpoint),
+		offers:   offerfile.New(s.GetDataDir),
+		tools:    tools.NewHostClient(endpoint),
 		report:   stderr.ReportError,
 		location: time.Local,
 	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
 	transcriber, auto := buildTranscription(built.sessions, built.speech, openHost(endpoint))
 	a.auto = auto
 	lifetime := context.Background()
+	watch, stopWatch := context.WithCancel(lifetime)
+	identityTicks := time.NewTicker(identityReadInterval)
+	s.AddCloser(func() error {
+		stopWatch()
+		identityTicks.Stop()
+		return nil
+	})
 	s.SetUpdateConfig(func(values map[string]string) {
 		settings.Apply(values)
 		auto.UpdateSettings(lifetime, values)
+		if settings.IsTranscriptionOffered() {
+			built.offer.StartWatch(watch, identityTicks.C)
+		}
 	})
 	commands, err := newCommands(transcriber)
 	// gomutants:disable-next-line BRANCH_IF reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and the branch never runs"
@@ -88,7 +108,7 @@ func (a *App) Mount(s *server.Server) error {
 		// gomutants:disable-next-line RETURN_ERROR_NIL reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and this return never runs"
 		return err
 	}
-	agentTools, err := newTools(transcriber, settings)
+	agentTools, err := newTools(transcriber, settings, built.offer)
 	// gomutants:disable-next-line BRANCH_IF reason="the tool spec is constant and valid, so newTools never fails and the branch never runs"
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the tool spec is constant and valid, so newTools never fails and this return never runs"
@@ -134,25 +154,32 @@ type machine struct {
 	audio    ports.AudioSource
 	clock    ports.Clock
 	health   ports.Health
+	offers   agentoffer.Store
+	tools    agentoffer.Tools
 	report   limitnotice.ReportFault
 	location *time.Location
 }
 
-// services is what build makes: the provider of the connection type, the sessions of this device and the
-// transcription service of the Compute server.
+// services is what build makes: the provider of the connection type, the sessions of this device, the transcription
+// service of the Compute server and the offer of its transcription to the agent.
 type services struct {
 	provider *provider
 	sessions ports.AccessSessions
 	speech   ports.SpeechServer
+	offer    *agentoffer.Offer
 }
 
 func build(machine machine, settings *hostsettings.Store, httpClient, streamClient, fileClient *http.Client) services {
-	sessions := signin.New(signin.Deps{
+	signIn := signin.New(signin.Deps{
 		Identity: machine.identity,
 		Server:   signinserver.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
 		Servers:  settings,
 	})
+	offer := agentoffer.New(agentoffer.Deps{
+		Sessions: signIn, Identity: machine.identity, Store: machine.offers, Tools: machine.tools, Report: agentoffer.ReportFault(machine.report),
+	})
+	sessions := recordedSessions{sessions: signIn, offer: offer}
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
 	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams})
@@ -162,6 +189,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
 		sessions: sessions,
 		speech:   limitedSpeech{server: compute.New(fileClient), limits: limits},
+		offer:    offer,
 	}
 }
 
