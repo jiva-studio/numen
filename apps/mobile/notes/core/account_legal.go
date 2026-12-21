@@ -15,9 +15,9 @@ func (c *Core) GetLegalURL(id string) string {
 			URL string `json:"url"`
 		} `json:"legal"`
 	}
-	// The manifest is linked into the binary and read by the plugin host at every start, which refuses one that is
-	// not JSON.
-	_ = json.Unmarshal(account.Manifest, &fields)
+	if err := json.Unmarshal(account.Manifest, &fields); err != nil {
+		return ""
+	}
 	for _, one := range fields.Legal {
 		if one.ID == id {
 			return one.URL
