@@ -301,7 +301,7 @@ func TestRemovingTheCopyOfTheShownVaultIsRefusedWithItsCode(t *testing.T) {
 	}
 }
 
-func TestARefusalOfTheProviderIsAnsweredWithItsMessageAndKeepsTheVault(t *testing.T) {
+func TestARefusedDisconnectionIsAnsweredWithItsMessageAndTheVaultStaysListed(t *testing.T) {
 	f := newFixture(t)
 	_, other := f.openTwoVaults(t)
 	f.provider.disconnectError = connect.NewError(connect.CodeFailedPrecondition, errors.New("Changes of this vault have not reached the cloud yet."))

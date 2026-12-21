@@ -118,7 +118,7 @@ func TestRemoveVaultCopyRefusesTheShownVaultAndTheLastVaultBeforeAskingTheProvid
 	}
 }
 
-func TestRemoveVaultCopyLeavesAFolderThatCarriesAnotherVault(t *testing.T) {
+func TestRemoveVaultCopyRefusesAFolderWithoutTheIdentityOfTheVault(t *testing.T) {
 	t.Parallel()
 	showing, removed, registry := twoVaults(t)
 	note := writeNote(t, removed, "Soup.md")
@@ -140,7 +140,7 @@ func TestRemoveVaultCopyLeavesAFolderThatCarriesAnotherVault(t *testing.T) {
 	}
 }
 
-func TestRemoveVaultCopyForgetsAVaultWhoseFolderIsGone(t *testing.T) {
+func TestRemoveVaultCopyForgetsAVaultWhoseFolderIsMissing(t *testing.T) {
 	t.Parallel()
 	showing, removed, registry := twoVaults(t)
 	if err := os.RemoveAll(removed.Path); err != nil {

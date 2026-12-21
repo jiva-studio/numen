@@ -12,9 +12,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// FolderDeleter deletes the folder of a vault from this device.
+// FolderDeleter is the file system of this device, where a vault that leaves it loses its folder for good: no trash.
 type FolderDeleter interface {
-	// DeleteFolder deletes the folder and everything it holds. A folder that is not there is no error.
+	// DeleteFolder deletes the folder with its contents. A folder that is not there is no error.
 	DeleteFolder(path string) error
 }
 
@@ -65,7 +65,6 @@ func (u *RemoveVaultCopy) Execute(ctx context.Context, id string, showing domain
 	return u.unregister.Execute(ctx, v)
 }
 
-// checkFolder reports whether the folder of the vault is there, and refuses a folder that no longer carries the vault.
 func (u *RemoveVaultCopy) checkFolder(v domain.Vault) (bool, error) {
 	err := u.identity.CheckReadable(v.Path)
 	if errors.Is(err, edit.ErrNotExist) {

@@ -114,7 +114,7 @@ func (Folders) RemoveEmptyFolder(path string) error {
 	return nil
 }
 
-// DeleteFolder deletes the folder and everything it holds. A folder that is not there is no error.
+// DeleteFolder deletes the folder with its contents. A folder that is not there is no error.
 func (Folders) DeleteFolder(path string) error {
 	if err := os.RemoveAll(path); err != nil {
 		return fmt.Errorf("delete the folder %s: %w", path, err)

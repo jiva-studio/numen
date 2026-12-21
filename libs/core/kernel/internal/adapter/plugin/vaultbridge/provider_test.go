@@ -168,7 +168,7 @@ func TestRemoteVaultsCannotBeListedWhenNoPluginProvidesThem(t *testing.T) {
 	}
 }
 
-func TestDisconnectRemoteVault_PassesTheVaultAndReturnsTheRefusalOfThePlugin(t *testing.T) {
+func TestDisconnectRemoteVault_PluginFailure_ReturnsTheErrorForTheVault(t *testing.T) {
 	plugin := &cloud{err: connect.NewError(connect.CodeFailedPrecondition, errors.New("Changes of this vault have not reached the cloud yet."))}
 	host := startHost(t, providerManifest, func(mux *http.ServeMux) {
 		mux.Handle(numenv1connect.NewVaultProviderServiceHandler(plugin))

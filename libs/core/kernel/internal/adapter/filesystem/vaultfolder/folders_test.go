@@ -172,17 +172,17 @@ func TestTheRealPathResolvesLinksAndKeepsThePartThatDoesNotExistYet(t *testing.T
 	}
 }
 
-func TestDeleteFolderTakesTheFolderWithWhatItHoldsAndLeavesItsNeighbor(t *testing.T) {
+func TestDeleteFolderDeletesTheFolderWithItsContentsAndKeepsTheNextFolder(t *testing.T) {
 	clock := testsupport.NewClock()
 	root := t.TempDir()
-	vault, neighbor := filepath.Join(root, "Garden"), filepath.Join(root, "Kitchen")
-	for _, folder := range []string{filepath.Join(vault, "Beds"), neighbor} {
+	vault, next := filepath.Join(root, "Garden"), filepath.Join(root, "Kitchen")
+	for _, folder := range []string{filepath.Join(vault, "Beds"), next} {
 		if err := os.MkdirAll(folder, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	writeFile(t, filepath.Join(vault, "Beds", "Tomatoes.md"), clock.Now())
-	writeFile(t, filepath.Join(neighbor, "Soup.md"), clock.Now())
+	writeFile(t, filepath.Join(next, "Soup.md"), clock.Now())
 	var folders vaultfolder.Folders
 
 	err := folders.DeleteFolder(vault)
@@ -194,7 +194,7 @@ func TestDeleteFolderTakesTheFolderWithWhatItHoldsAndLeavesItsNeighbor(t *testin
 	if _, err := os.Stat(vault); !os.IsNotExist(err) {
 		t.Errorf("the folder is still there: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(neighbor, "Soup.md")); err != nil {
-		t.Errorf("the neighbor lost its note: %v", err)
+	if _, err := os.Stat(filepath.Join(next, "Soup.md")); err != nil {
+		t.Errorf("the next folder lost its note: %v", err)
 	}
 }

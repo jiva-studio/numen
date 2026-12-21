@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
 )
 
-// unsentChanges answers whether a vault has unsent changes and counts the questions.
+// unsentChanges returns whether a vault has unsent changes and counts the calls.
 type unsentChanges struct {
 	isUnsent bool
 	asked    int

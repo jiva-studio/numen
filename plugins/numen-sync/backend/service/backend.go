@@ -69,8 +69,7 @@ func (b *Backend) WithTransfers(downloads ports.DownloadEntries, uploads ports.U
 	return b
 }
 
-// WithUnsent gives the backend what tells whether a vault has changes that did not reach the server, which the
-// disconnection of a vault reads before its files go.
+// WithUnsent sets the check of unsent changes that the disconnection of a vault runs before its files are deleted.
 func (b *Backend) WithUnsent(unsent unlink.UnsentChanges) *Backend {
 	b.Vaults.SetDisconnect(b.catalogs.NewDisconnect(unsent))
 	return b
