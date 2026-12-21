@@ -41,7 +41,7 @@ type Parts struct {
 	ChunkPolicy   ChunkPolicy
 	RecordLog     index.QueryLogFunc
 	AbsentFiles   vaultport.AbsentFiles
-	HistoryLimits *history.FollowLimits
+	HistoryLimits history.Limits
 }
 
 // Locations are the files and folders the vaults of an installation are opened with.

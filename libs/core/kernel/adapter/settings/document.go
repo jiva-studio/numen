@@ -18,13 +18,12 @@ import (
 // id of a plugin with the settings of that plugin below it.
 type File struct {
 	Header      settings.Header
-	Appearance  Appearance  `json:"appearance"`
-	Titles      Titles      `json:"naming"`
-	Editor      Editor      `json:"editor"`
+	Appearance  Appearance `json:"appearance"`
+	Titles      Titles     `json:"naming"`
+	Sections    Sections
 	Performance Performance `json:"performance"`
 	Compute     Compute     `json:"compute"`
 	Search      Search      `json:"search"`
-	History     History     `json:"history"`
 	Texts       Texts
 	Plugins     map[string]map[string]any
 	Connections []connection.Connection
@@ -34,11 +33,11 @@ type File struct {
 type appObject struct {
 	Appearance  Appearance       `json:"appearance"`
 	Titles      Titles           `json:"naming"`
-	Editor      Editor           `json:"editor"`
+	Editor      map[string]any   `json:"editor"`
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
 	Search      *Search          `json:"search"`
-	History     History          `json:"history"`
+	History     map[string]any   `json:"history"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -50,11 +49,11 @@ type appObject struct {
 type appSections struct {
 	Appearance  *Appearance      `json:"appearance"`
 	Titles      *Titles          `json:"naming"`
-	Editor      *Editor          `json:"editor"`
+	Editor      *map[string]any  `json:"editor"`
 	Performance *Performance     `json:"performance"`
 	Compute     *Compute         `json:"compute"`
 	Search      *Search          `json:"search"`
-	History     *History         `json:"history"`
+	History     *map[string]any  `json:"history"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -94,7 +93,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appObject{
-			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search, f.History,
+			f.Appearance, f.Titles, f.Sections[editorSection], f.Performance, f.Compute, &f.Search, f.Sections[historySection],
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}},
 	}
@@ -192,8 +191,10 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
 	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &f.History, &logging, &keys, &vaults, &launch}
+	editor, history := f.Sections[editorSection], f.Sections[historySection]
+	sections := appSections{&f.Appearance, &f.Titles, &editor, &f.Performance, &f.Compute, &f.Search, &history, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
+	f.Sections = Sections{editorSection: editor, historySection: history}
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
@@ -292,11 +293,10 @@ func DefaultFile() File {
 		Header:      settings.Header{Version: DefaultVersion},
 		Appearance:  DefaultAppearance(),
 		Titles:      DefaultTitles(),
-		Editor:      DefaultEditor(),
+		Sections:    DefaultSections(),
 		Performance: DefaultPerformance(),
 		Compute:     DefaultCompute(),
 		Search:      DefaultSearch(),
-		History:     DefaultHistory(),
 		Texts:       DefaultTexts(),
 		Plugins:     map[string]map[string]any{},
 	}
