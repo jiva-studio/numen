@@ -3,9 +3,11 @@
 package depguardpatterns
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/OpenPeeDeeP/depguard/v2"
@@ -79,6 +81,75 @@ func TestCatalogFormatRuleDeniesTheServiceAndEveryAdapter(t *testing.T) {
 	assertNotRefused(t, settings, "plugin-catalog-format", file, []string{
 		catalogModule + "/manifest", catalogModule + "/semver", catalogModule + "/searchfunction",
 	})
+}
+
+// Every library but the SDK, a new one included, is denied the plugin SDK; the SDK, a plugin and an application
+// are not.
+func TestPluginSDKRuleCoversEveryLibrary(t *testing.T) {
+	settings := readRootSettings(t)
+	sdk := []string{load.SdkModule, load.SdkModule + "/contracts/acp"}
+	libraries := append(listLibraryDirs(t), "libs/shared/newlibrary", "libs/core/newlibrary/adapter/one")
+	for _, dir := range libraries {
+		if dir == "libs/plugin/sdk-go" || strings.HasPrefix(dir, "libs/plugin/sdk-go/") {
+			continue
+		}
+		assertRefused(t, settings, "plugin-sdk", "/repo/"+dir+"/probe.go", sdk)
+	}
+	for _, dir := range []string{"libs/plugin/sdk-go/host", "plugins/todos/backend/service", "apps/desktop/shell", "apps/newapp/app"} {
+		assertNotRefused(t, settings, "plugin-sdk", "/repo/"+dir+"/probe.go", sdk)
+	}
+}
+
+// Every application, a new one included, is driving: it imports no port.
+func TestDrivingAdapterRuleCoversEveryApplication(t *testing.T) {
+	settings := readRootSettings(t)
+	for _, dir := range []string{"apps/desktop/shell", "apps/cli/cmd/numen", "apps/mobile/notes/core", "apps/newapp/app"} {
+		assertRefused(t, settings, "driving-adapter", "/repo/"+dir+"/probe.go", []string{load.CoreImportPath + "/port/vaultport"})
+		assertNotRefused(t, settings, "driving-adapter", "/repo/"+dir+"/probe.go", []string{load.CoreImportPath + "/usecase/vault"})
+	}
+}
+
+// A domain package reaches nothing of the core but the domain, a new folder of the core included.
+func TestDomainRuleDeniesEveryPackageOfTheCoreButTheDomain(t *testing.T) {
+	settings := readRootSettings(t)
+	for _, file := range []string{"/repo/libs/core/kernel/domain/vault/probe.go", "/repo/libs/shared/note/domain/probe.go"} {
+		assertRefused(t, settings, "domain", file, []string{
+			load.CoreImportPath + "/adapter/window", load.CoreImportPath + "/internal/adapterlib/wire",
+			load.CoreImportPath + "/internal/commandrun", load.CoreImportPath + "/usecase/vault",
+			load.CoreImportPath + "/port/vaultport", load.CoreImportPath + "/container",
+			load.CoreImportPath + "/newlayer/one",
+		})
+		assertNotRefused(t, settings, "domain", file, []string{
+			load.CoreImportPath + "/domain/vector", load.CoreImportPath + "/domain/newvalue", "net/url",
+		})
+	}
+}
+
+// listLibraryDirs returns the folder of every Go module under libs/, read from the tree.
+func listLibraryDirs(t *testing.T) []string {
+	t.Helper()
+	var dirs []string
+	err := filepath.WalkDir(filepath.Join(load.RepoRootDir, "libs"), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() && entry.Name() == "node_modules" {
+			return fs.SkipDir
+		}
+		if entry.Name() != "go.mod" {
+			return nil
+		}
+		rel, err := filepath.Rel(load.RepoRootDir, filepath.Dir(path))
+		dirs = append(dirs, filepath.ToSlash(rel))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dirs) < 10 {
+		t.Fatalf("%d modules under libs: the rule is checked against nothing", len(dirs))
+	}
+	return dirs
 }
 
 func readRootSettings(t *testing.T) depguard.LinterSettings {

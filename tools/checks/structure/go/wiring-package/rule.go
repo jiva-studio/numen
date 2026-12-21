@@ -2,6 +2,7 @@
 package wiringpackage
 
 import (
+	"path/filepath"
 	"regexp"
 	"testing"
 
@@ -56,10 +57,34 @@ func isCompositionRoot(path string) bool {
 	return load.IsWithin(path, load.CoreImportPath+"/container") || compositionRoot.MatchString(path)
 }
 
+// listCheckedModules returns the kernel and every module of the workspace under apps/, by path from the repository
+// root.
+func listCheckedModules(root string, dirs []string) ([]string, error) {
+	modules := []string{"libs/core/kernel"}
+	for _, dir := range dirs {
+		rel, err := filepath.Rel(root, dir)
+		if err != nil {
+			return nil, err
+		}
+		if rel = filepath.ToSlash(rel); load.IsWithin(rel, "apps") {
+			modules = append(modules, rel)
+		}
+	}
+	return modules, nil
+}
+
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
+	root, err := filepath.Abs(load.RepoRootDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules, err := listCheckedModules(root, load.ListWorkspaceModules(t))
+	if err != nil {
+		t.Fatal(err)
+	}
 	var pkgs []*packages.Package
-	for _, rel := range []string{"libs/core/kernel", "apps/desktop", "apps/cli", "apps/mobile/notes"} {
+	for _, rel := range modules {
 		pkgs = append(pkgs, load.GetModulePackages(t, workspace, rel)...)
 	}
 	found, exempted := getWiringPackages(pkgs, load.CoreImportPath, isCompositionRoot)

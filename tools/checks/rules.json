@@ -39,6 +39,7 @@
       "name": "go/adapter-role",
       "paths": [
         "libs/core/kernel/**",
+        "apps/**",
         "go.work"
       ],
       "tags": [
@@ -295,7 +296,8 @@
       "paths": [
         ".golangci.yml",
         "libs/core/kernel/**",
-        "libs/plugin/catalog/**"
+        "libs/plugin/catalog/**",
+        "libs/**/go.mod"
       ],
       "tags": [
         "structure",
@@ -349,7 +351,7 @@
       "name": "go/driven-no-usecase",
       "paths": [
         "libs/core/kernel/**",
-        "apps/desktop/**",
+        "apps/**",
         "go.work"
       ],
       "tags": [

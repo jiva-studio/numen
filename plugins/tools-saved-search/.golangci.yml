@@ -112,34 +112,25 @@ linters:
           allow:
             - "net/url"
             - "net/netip"
+            - "github.com/jiva-studio/numen/libs/core/kernel/domain/"
           deny:
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter"
-              desc: "the domain does not reach adapters"
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter"
-              desc: "the domain does not reach adapters"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel"
+              desc: "the domain reaches nothing of the core but the domain"
             - pkg: "github.com/jiva-studio/numen/apps"
               desc: "the domain does not reach applications"
             - pkg: "github.com/jiva-studio/numen/plugins"
               desc: "the domain does not reach plugins"
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/usecase"
-              desc: "the domain does not reach use cases"
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/port"
-              desc: "the domain does not reach ports"
-            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/container"
-              desc: "the domain does not reach the composition root"
             - pkg: "os"
               desc: "the domain performs no I/O"
             - pkg: "net"
               desc: "the domain performs no I/O"
 
-        # Every module of the plugin SDK, the base and each feature module under it.
-        # Only plugins and applications may import the plugin SDK.
+        # Only plugins and applications may import the plugin SDK: every library but the SDK is denied it.
         plugin-sdk:
           list-mode: lax
           files:
-            - "**/libs/core/kernel/**"
-            - "**/libs/shared/note/**"
-            - "**/libs/shared/protocol/**"
+            - "**/libs/**"
+            - "!**/libs/plugin/sdk-go/**"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs/plugin/sdk-go"
               desc: "only plugins and applications may import the plugin SDK"
@@ -203,8 +194,7 @@ linters:
             - "**/libs/core/kernel/adapter/window/**"
             - "**/libs/core/kernel/adapter/plugin/**"
             - "**/libs/core/kernel/internal/adapterlib/wire/**"
-            - "**/apps/desktop/**"
-            - "**/apps/cli/**"
+            - "**/apps/**"
             - "!$test"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/port"
