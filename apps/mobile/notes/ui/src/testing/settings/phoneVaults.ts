@@ -3,7 +3,6 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { PHONE_VAULT_ID, createStatusChange, createWireVault, type WireVault } from '@/shared/testing/syncWire'
 
-/** The id of Recipes, a synced vault of the phone. */
 export const RECIPES_ID = 'vault-recipes'
 
 /**

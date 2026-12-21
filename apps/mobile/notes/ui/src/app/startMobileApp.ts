@@ -114,7 +114,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
-  const settingValues = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
+  const pluginSettings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -128,14 +128,14 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
-    settings: settingValues,
+    settings: pluginSettings,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
   const shipped = JSON.parse(
     String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
   ) as readonly string[]
   runInBackground(
-    settingValues.api.read().then(() => startPhonePlugins(phone, shipped)),
+    pluginSettings.api.read().then(() => startPhonePlugins(phone, shipped)),
     reportFailure,
   )
   return {
@@ -164,7 +164,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       vault: clients.vault,
     }),
     account: {
-      settings: settingValues.api,
+      settings: pluginSettings.api,
       subscription: createSubscriptionApi(plugins, accountService),
       legal,
     },

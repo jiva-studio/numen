@@ -24,7 +24,7 @@ import RootPage from './root/RootPage.vue'
 import SectionPage from './section/SectionPage.vue'
 import SubscriptionPlans from './subscription/SubscriptionPlans.vue'
 import ThemePage from './appearance/ThemePage.vue'
-import { getThemeName } from '../model/themeChoice'
+import { getThemeName, useThemeChoice } from '../model/themeChoice'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -37,6 +37,7 @@ const emit = defineEmits<{ close: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const screen = useSettingsScreen(props.apis, props.start)
+const themes = useThemeChoice(props.apis.themes)
 const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
 const { link } = screen.account
 const account = useAccountSteps(sync, nav)
@@ -53,7 +54,7 @@ const details = computed(() =>
   getRootDetails({
     identity: sync.phoneIdentity.value,
     plan: subscription.plan.value,
-    themeName: getThemeName(props.apis.themes),
+    themeName: getThemeName(themes),
     syncLabel: sync.connection.label.value,
     isSearchOn: search.isOn.value,
     languageName: getLanguageName(props.apis.language.language.value),
@@ -148,7 +149,7 @@ function getLanguageName(code: string): string {
         :sync="sync"
       />
       <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
-      <ThemePage v-else-if="page === 'theme'" :themes="apis.themes" />
+      <ThemePage v-else-if="page === 'theme'" :themes="themes" />
       <SectionPage
         v-else-if="section"
         :key="section.id"

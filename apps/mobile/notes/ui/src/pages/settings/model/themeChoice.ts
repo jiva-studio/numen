@@ -2,9 +2,15 @@ import { ref, type Ref } from 'vue'
 import { WORDS } from '../words'
 
 /** A theme the phone can draw in. */
-export interface PhoneTheme {
+interface PhoneTheme {
   readonly id: string
   readonly name: string
+}
+
+/** The themes the phone can draw in, and what draws the one chosen; none when the phone has no source of themes. */
+export interface ThemeSource {
+  readonly list: readonly PhoneTheme[]
+  readonly apply: (id: string) => void
 }
 
 /** The themes the phone can draw in, the one chosen (empty for the theme of Numen) and the choice of another. */
@@ -14,15 +20,15 @@ export interface ThemeChoice {
   readonly choose: (id: string) => void
 }
 
-/** The choice among the themes given; each choice is handed to apply. */
-export function createThemeChoice(list: readonly PhoneTheme[], apply: (id: string) => void = () => undefined): ThemeChoice {
+/** The choice among the themes of the source; each choice is handed to its apply. */
+export function useThemeChoice(source: ThemeSource | undefined): ThemeChoice {
   const current = ref('')
   return {
-    list,
+    list: source?.list ?? [],
     current,
     choose: (id) => {
       current.value = id
-      apply(id)
+      source?.apply(id)
     },
   }
 }

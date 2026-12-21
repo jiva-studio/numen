@@ -12,7 +12,8 @@ export type ListedOption =
 
 /**
  * A setting a section shows, named `<plugin id>/<key>`. What it does not give comes from the manifest: the title,
- * the default, the options, and the editor its type implies.
+ * the default, the options, and the editor its type implies. A `preview` names the preview the sheet draws above the
+ * options, among those the screen is given.
  */
 export interface ListedSetting {
   readonly setting: string
@@ -22,7 +23,6 @@ export interface ListedSetting {
   readonly editor?: SettingEditor
   readonly options?: readonly ListedOption[]
   readonly unit?: string
-  /** The name of the preview drawn above the options of the sheet, among those the screen is given. */
   readonly preview?: string
 }
 

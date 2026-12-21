@@ -33,7 +33,6 @@ interface SearchCoreOptions {
   readonly isScanReady?: boolean
   readonly chunks?: ChunkCounts
   readonly settings?: Readonly<Record<string, unknown>>
-  /** The name of the recipe not in use; none by default. */
   readonly oldRecipeName?: string
 }
 

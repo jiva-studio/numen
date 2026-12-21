@@ -5,7 +5,7 @@ export interface RemoteVault {
   readonly isConnected: boolean
 }
 
-/** The vault of the phone and how it syncs. */
+/** The vault of the phone and how it syncs; `lastSyncedAt` is an RFC 3339 time, empty before the first sync. */
 export interface PhoneVault {
   readonly id: string
   readonly state: 'notConnected' | 'connected' | 'copy' | 'received'
@@ -13,7 +13,6 @@ export interface PhoneVault {
   readonly conflictCount: number
   readonly isPaused: boolean
   readonly problem: string
-  /** When the vault last finished a sync, as an RFC 3339 time; empty before its first. */
   readonly lastSyncedAt: string
 }
 

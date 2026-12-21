@@ -6,19 +6,9 @@ import (
 	account "github.com/jiva-studio/numen/plugins/numen-account"
 )
 
-// TermsURL returns the address of the terms of Numen Account, as its manifest lists them, so the frontend names no
-// host.
-func (c *Core) TermsURL() string {
-	return readAccountLegalURL("terms")
-}
-
-// PrivacyURL returns the address of the privacy policy of Numen Account, as its manifest lists it, so the frontend
-// names no host.
-func (c *Core) PrivacyURL() string {
-	return readAccountLegalURL("privacy")
-}
-
-func readAccountLegalURL(id string) string {
+// LegalURL returns the address of the legal page of Numen Account with the id, "terms" or "privacy", as its manifest
+// lists it, so the frontend names no host. An unknown id gives "".
+func (c *Core) LegalURL(id string) string {
 	var fields struct {
 		Legal []struct {
 			ID  string `json:"id"`

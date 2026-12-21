@@ -87,7 +87,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	line, err := json.Marshal(servingLine{
 		Port: port, Token: core.Token(), Dir: opts.dir, SyncService: core.SyncService(), AccountService: core.AccountService(),
-		TermsURL: core.TermsURL(), PrivacyURL: core.PrivacyURL(),
+		TermsURL: core.LegalURL("terms"), PrivacyURL: core.LegalURL("privacy"),
 	})
 	if err == nil {
 		_, err = fmt.Fprintf(stdout, "%s\n", line)

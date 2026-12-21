@@ -2,7 +2,7 @@
  * The themes of the themes plugin for the stories of the settings, as the plugin declares them: each swatch is drawn
  * in the tokens of its theme, and a theme chosen is applied to the page.
  */
-import { createThemeChoice, type ThemeChoice } from '@/pages/settings'
+import type { SettingsApis } from '@/pages/settings'
 
 interface ThemesManifest {
   readonly contributes?: { readonly themes?: readonly { id: string; name: string; file: string }[] }
@@ -42,8 +42,8 @@ function writeStyle(id: string, css: string): void {
   style.textContent = css
 }
 
-/** Draws the swatch of every theme, and gives the choice that applies the theme chosen to the page. */
-export function createStoryThemes(): ThemeChoice {
+/** Draws the swatch of every theme, and gives the themes with what applies the one chosen to the page. */
+export function createStoryThemes(): SettingsApis['themes'] {
   writeStyle(
     'settings-theme-swatches',
     [
@@ -52,8 +52,8 @@ export function createStoryThemes(): ThemeChoice {
     ].join('\n'),
   )
   writeStyle('settings-theme', '')
-  return createThemeChoice(
-    THEMES.map(({ id, name }) => ({ id, name })),
-    (id) => writeStyle('settings-theme', THEMES.find((one) => one.id === id)?.css ?? ''),
-  )
+  return {
+    list: THEMES.map(({ id, name }) => ({ id, name })),
+    apply: (id) => writeStyle('settings-theme', THEMES.find((one) => one.id === id)?.css ?? ''),
+  }
 }

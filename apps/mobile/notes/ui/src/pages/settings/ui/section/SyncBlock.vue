@@ -18,10 +18,9 @@ import { WORDS } from '../../words'
 const props = defineProps<{ sync: SyncState; vaults: PhoneVaults }>()
 
 /* --------------------------------- State ---------------------------------- */
-const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
 const cloudAsked = shallowRef<RemoteVault | null>(null)
 const newName = ref(WORDS.vaultName)
-const { isNaming, removal } = props.vaults
+const { isNaming, removal, asked: phoneAsked } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
 function onPhoneOpen(vault: PhoneVaultRow): void {
@@ -31,7 +30,8 @@ function onPhoneOpen(vault: PhoneVaultRow): void {
 
 function onPhoneDone(vault: PhoneVaultRow): void {
   phoneAsked.value = null
-  runInBackground(vault.isSynced ? removeFromPhone(vault) : props.vaults.act.turnOnSync(vault.id), reportFailure)
+  const { act } = props.vaults
+  runInBackground(vault.isSynced ? act.removeFromPhone(vault) : act.turnOnSync(vault.id), reportFailure)
 }
 
 function onCloudDone(vault: RemoteVault): void {
@@ -48,12 +48,6 @@ function onCreate(): void {
   const name = newName.value.trim()
   isNaming.value = false
   if (name) runInBackground(props.vaults.act.create(name), reportFailure)
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
-  await props.vaults.act.removeFromPhone(vault.id)
-  if (props.vaults.removal.value) phoneAsked.value = vault
 }
 </script>
 

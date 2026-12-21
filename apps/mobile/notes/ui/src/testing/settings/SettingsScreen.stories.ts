@@ -164,7 +164,6 @@ export const SyncNewVault: Story = {
   },
 }
 
-/** The settings of the plex. */
 export const Plex: Story = { args: { start: ['plex'] } }
 
 /** Line thickness draws the plex in small above its options; a choice redraws it, Done keeps it. */
@@ -174,7 +173,7 @@ export const PlexLineThickness: Story = {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Line thickness/ }))
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Heavy' }))
-    await expect(within(document.body).getByRole('button', { name: 'Done' })).toBeVisible()
+    await waitFor(() => expect(within(document.body).getByRole('button', { name: 'Done' })).toBeVisible())
   },
 }
 

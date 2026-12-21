@@ -3,7 +3,8 @@
  * not on the phone. A vault of the phone that is not synced becomes a new synced vault; a vault in the cloud is made on
  * the phone; a new vault is made on the phone under the name given and becomes a new synced vault; a synced vault is
  * removed from the phone, and the vault the core opens in place of the open one goes to `onVaultOpen`. One runs at a
- * time; a failure is `problem`, and a refused removal is `removal`.
+ * time; a failure is `problem`. `asked` is the vault of the phone whose sheet is open; a refused removal opens it
+ * again with the refusal in `removal`.
  */
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { Result } from '@numen/result'
@@ -28,6 +29,7 @@ export function usePhoneVaults(
 ) {
   const switcher = useVaultSwitch(apis.vaults, apis.identity, apis.onVaultOpen)
   const removal = ref('')
+  const asked = shallowRef<PhoneVaultRow | null>(null)
   const vaults = shallowRef<readonly Vault[]>([])
   const problem = ref('')
   const isBusy = ref(false)
@@ -69,12 +71,13 @@ export function usePhoneVaults(
     }
   }
 
-  async function removeFromPhone(id: string): Promise<void> {
+  async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
     removal.value = ''
     await switcher.listing.load()
     const open = await apis.vaults.getOpenVault()
-    if (open.ok) await switcher.removeFromPhone(id, open.value.id)
+    if (open.ok) await switcher.removeFromPhone(vault.id, open.value.id)
     removal.value = open.ok ? switcher.problem.value : open.error
+    if (removal.value) asked.value = vault
     await Promise.all([load(), sync.connection.connect.load()])
   }
 
@@ -83,6 +86,7 @@ export function usePhoneVaults(
     cloud,
     problem,
     removal,
+    asked,
     isNaming,
     load,
     act: {

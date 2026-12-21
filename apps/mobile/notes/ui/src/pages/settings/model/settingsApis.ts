@@ -10,12 +10,13 @@ import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
 import type { SubscriptionApi } from '@/entities/subscription'
-import type { ThemeChoice } from './themeChoice'
+import type { ThemeSource } from './themeChoice'
 
 /**
  * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the window
- * that shows the vault the core opened, the addresses of the terms and the privacy policy of Numen Account, and the
- * camera that reads the QR code of another device, the one of the phone when none is given.
+ * that shows the vault the core opened, the addresses of the terms and the privacy policy of Numen Account, the
+ * camera that reads the QR code of another device, the one of the phone when none is given, and the previews a setting
+ * may name, drawn above the options of its sheet.
  */
 export interface SettingsApis {
   readonly identity: IdentityApi
@@ -28,11 +29,10 @@ export interface SettingsApis {
   readonly timer: Timer
   readonly language: ReturnType<typeof useDictationLanguage>
   readonly tabTransition: ReturnType<typeof useTabTransition>
-  readonly themes: ThemeChoice
+  readonly themes?: ThemeSource
   readonly openLink: (url: string) => void
   readonly onVaultOpen: (vault: Vault) => void
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly camera?: ScannerCamera
-  /** The previews a setting may name, drawn above the options of its sheet. */
   readonly previews?: Readonly<Partial<Record<string, Component>>>
 }
