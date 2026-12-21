@@ -217,3 +217,22 @@ func (c *rpcClient) InvokeTool(ctx context.Context, call Call) (*CallResponse, e
 	}
 	return readCallResponse(res.Msg), nil
 }
+
+// HostClient tells the host about the tools of this plugin.
+type HostClient struct {
+	rpc numenv1connect.HostToolServiceClient
+}
+
+// NewHostClient returns the client of the host at endpoint.
+func NewHostClient(endpoint hostcall.Endpoint) *HostClient {
+	return &HostClient{
+		rpc: numenv1connect.NewHostToolServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...),
+	}
+}
+
+// ReportChanged tells the host that the tools this plugin offers changed while its settings did not, so the host asks
+// the plugin for them again at the next listing.
+func (c *HostClient) ReportChanged(ctx context.Context) error {
+	_, err := c.rpc.ReportToolsChanged(ctx, connect.NewRequest(&v1.ReportToolsChangedRequest{}))
+	return err
+}

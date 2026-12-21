@@ -8,15 +8,22 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/plugintest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
@@ -32,7 +39,13 @@ type mounted struct {
 
 func mountBackend(t *testing.T) mounted {
 	t.Helper()
-	silentHost := httptest.NewServer(http.NotFoundHandler())
+	return mountBackendOn(t, http.NotFoundHandler())
+}
+
+// mountBackendOn mounts the backend over a host that answers as host does.
+func mountBackendOn(t *testing.T, host http.Handler) mounted {
+	t.Helper()
+	silentHost := httptest.NewServer(host)
 	t.Cleanup(silentHost.Close)
 	port := silentHost.URL[strings.LastIndex(silentHost.URL, ":")+1:]
 	app := NewApp()
@@ -104,10 +117,17 @@ func TestTheBackendIsNotMountedWithoutAHost(t *testing.T) {
 }
 
 func TestTheMountedBackendServesTheConnectionTheCommandAndTheToolWithTheSettingsOfTheHost(t *testing.T) {
-	m := mountBackend(t)
+	plugintest.GrantStorage(t)
+	identityHost := accounttest.NewFake(t, pluginID)
+	toolsHost := toolstest.NewHost(t)
+	signIn := signintest.NewServer(t, time.Now, isSignedForCompute, "session-1")
+	m := mountBackendOn(t, newHostOf(t, map[string]map[string]string{
+		"numen.v1.HostAccountService": identityHost.BuildVars(mountedToken),
+		"numen.v1.HostToolService":    toolsHost.BuildVars(mountedToken),
+	}))
 
 	m.configure(t, map[string]string{
-		hostsettings.SettingServer: "https://compute.example.org/", hostsettings.SettingSignInServer: "https://account.example.org",
+		hostsettings.SettingServer: "https://compute.example.org/", hostsettings.SettingSignInServer: signIn.URL,
 		hostsettings.SettingOfferTranscriptionToAgent: "true", feed.SettingAutomatic: "true",
 	})
 
@@ -121,12 +141,13 @@ func TestTheMountedBackendServesTheConnectionTheCommandAndTheToolWithTheSettings
 	if !bytes.Contains(items, []byte(`"title":"Numen Compute"`)) {
 		t.Errorf("the command lists %q, want Numen Compute", items)
 	}
+	waitForReport(t, toolsHost)
 	listing, err := tools.NewClient(hostcall.Endpoint{BaseURL: m.url, Token: mountedToken}).ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if names := listToolNames(listing); !slices.Equal(names, []string{"transcript_create"}) {
-		t.Errorf("the tools are %q, want transcript_create as the settings offer it", names)
+		t.Errorf("the tools are %q, want transcript_create as the settings and the sign-in offer it", names)
 	}
 	if err := m.app.HandleEvent(t.Context(), "onFilesChanged:lectures"); err == nil {
 		t.Error("an event read the file changes of a host that answers no call")
@@ -139,4 +160,32 @@ func listToolNames(listing tools.ToolList) []string {
 		names = append(names, tool.GetName())
 	}
 	return names
+}
+
+// newHostOf is a host that hands each service named to the stand-in at the vars of a linked plugin, and answers any
+// other call as not found.
+func newHostOf(t *testing.T, services map[string]map[string]string) http.Handler {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.Handle("/", http.NotFoundHandler())
+	for name, vars := range services {
+		target, err := url.Parse("http://127.0.0.1:" + vars[hostcall.HostPortEnv])
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux.Handle("/"+name+"/", httputil.NewSingleHostReverseProxy(target))
+	}
+	return mux
+}
+
+func waitForReport(t *testing.T, host *toolstest.Host) {
+	t.Helper()
+	deadline := time.After(workDeadline)
+	for host.CountReports() == 0 {
+		select {
+		case <-deadline:
+			t.Fatalf("the plugin did not tell the host its tools changed within %v", workDeadline)
+		case <-time.After(time.Millisecond):
+		}
+	}
 }

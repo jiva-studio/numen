@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -13,12 +14,16 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/audio/audiotest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/plugintest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -26,6 +31,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
@@ -50,6 +56,7 @@ type world struct {
 	now      time.Time
 	audio    *audiotest.Host
 	identity *accounttest.Fake
+	tools    *toolstest.Host
 }
 
 func isSignedForCompute(deviceSignKey, message, signature []byte) bool {
@@ -63,6 +70,15 @@ func newWorld(t *testing.T, tokens ...string) world {
 
 func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...string) world {
 	t.Helper()
+	return newWorldSignedBy(t, httpClient, isSignedForCompute, tokens...)
+}
+
+// newWorldSignedBy is a world whose sign-in server opens a session for the signatures verify accepts.
+func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.Verify, tokens ...string) world {
+	t.Helper()
+	if os.Getenv(cache.EnvDataDir) == "" {
+		plugintest.GrantStorage(t)
+	}
 	identityHost := accounttest.NewFake(t, pluginID)
 	endpoint, err := hostcall.ReadVars(identityHost.BuildVars("plugin-token"))
 	if err != nil {
@@ -70,7 +86,7 @@ func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...str
 	}
 	now := time.Date(2026, time.December, 18, 9, 0, 0, 0, time.UTC)
 	clock := fixedClock{now: now}
-	signIn := signintest.NewServer(t, clock.Now, isSignedForCompute, tokens...)
+	signIn := signintest.NewServer(t, clock.Now, verify, tokens...)
 	stand := fakecompute.New(tokens[0])
 	listener := httptest.NewServer(stand)
 	t.Cleanup(listener.Close)
@@ -83,8 +99,14 @@ func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...str
 		t.Fatal(err)
 	}
 	reportFault := func(what string, err error) { t.Errorf("%s: %v", what, err) }
+	toolsHost := toolstest.NewHost(t)
+	toolsEndpoint, err := hostcall.ReadVars(toolsHost.BuildVars("plugin-token"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	host := machine{
 		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault,
+		offers: offerfile.New(cache.GetDataDir), tools: tools.NewHostClient(toolsEndpoint),
 		location: time.FixedZone("UTC-5", -5*60*60),
 	}
 	audioHost := audiotest.NewHost(t)
@@ -93,7 +115,7 @@ func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...str
 	return world{
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
 		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,
-		identity: identityHost,
+		identity: identityHost, tools: toolsHost,
 	}
 }
 

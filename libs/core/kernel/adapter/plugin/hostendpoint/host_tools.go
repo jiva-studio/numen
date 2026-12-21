@@ -25,6 +25,8 @@ type PluginTools interface {
 	// CallTool runs a call of a tool the caller is offered, with the context and in the vault the
 	// call carries. Any other tool is answered as unknown.
 	CallTool(ctx context.Context, callerID string, call *v1.CallToolRequest) (*v1.CallToolResponse, error)
+	// DropListing drops the listing kept of the tools of the plugin, so the next listing asks the plugin again.
+	DropListing(pluginID string)
 }
 
 // toolEndpoint answers PluginToolService for a plugin that reaches the tools of the others.
@@ -102,4 +104,28 @@ func (e *Endpoint) getVaultID(header http.Header) (domain.VaultID, error) {
 		return "", nil
 	}
 	return v.ID, nil
+}
+
+// hostToolEndpoint answers HostToolService for a plugin that tells the host about its own tools. The plugin is the
+// one the token names.
+type hostToolEndpoint struct {
+	endpoint *Endpoint
+}
+
+var _ numenv1connect.HostToolServiceHandler = (*hostToolEndpoint)(nil)
+
+// ReportToolsChanged drops the listing the host keeps of the tools of the caller, so the next listing asks it again.
+func (e *hostToolEndpoint) ReportToolsChanged(
+	_ context.Context, req *connect.Request[v1.ReportToolsChangedRequest],
+) (*connect.Response[v1.ReportToolsChangedResponse], error) {
+	pluginID, err := e.endpoint.Authenticate(req.Header().Get("Authorization"))
+	if err != nil {
+		return nil, err
+	}
+	tools := e.endpoint.callers.GetTools()
+	if tools == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errNoTools)
+	}
+	tools.DropListing(pluginID)
+	return connect.NewResponse(&v1.ReportToolsChangedResponse{}), nil
 }

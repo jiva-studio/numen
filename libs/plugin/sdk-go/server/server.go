@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
@@ -66,6 +67,7 @@ const readHeaderTimeout = 5 * time.Second
 type Server struct {
 	token           string
 	getHostEndpoint func() (hostcall.Endpoint, error)
+	getDataDir      func() (string, error)
 	shutdownTimeout time.Duration
 	onEvent         EventHandler
 	lifecycle       *LifecycleServer
@@ -96,6 +98,13 @@ func NewLinkedHandlerWithOptions(vars map[string]string, mount func(*Server) err
 	s := newServer(0, token, opts, true)
 	endpoint, endpointErr := hostcall.ReadVars(vars)
 	s.getHostEndpoint = func() (hostcall.Endpoint, error) { return endpoint, endpointErr }
+	dataDir := vars[cache.EnvDataDir]
+	s.getDataDir = func() (string, error) {
+		if dataDir == "" {
+			return "", fmt.Errorf("the host granted no directory: %s is not set", cache.EnvDataDir)
+		}
+		return dataDir, nil
+	}
 	if err := mount(s); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
@@ -139,6 +148,7 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s := &Server{
 		token:           token,
 		getHostEndpoint: hostcall.ReadEnv,
+		getDataDir:      cache.GetDataDir,
 		process: &processio.Process{
 			Port:    port,
 			Stdout:  os.Stdout,
@@ -170,6 +180,12 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 // A linked server receives them at registration. A plugin process reads its launch environment.
 func (s *Server) GetHostEndpoint() (hostcall.Endpoint, error) {
 	return s.getHostEndpoint()
+}
+
+// GetDataDir returns the data directory the host granted the plugin, as cache.GetDataDir does for a plugin process. A
+// linked server reads it from the variables of its registration, so plugins linked into one binary keep apart.
+func (s *Server) GetDataDir() (string, error) {
+	return s.getDataDir()
 }
 
 // AddCloser adds what Close runs. A server that serves on a port runs it when Serve returns; a linked

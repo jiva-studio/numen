@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/recording"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/agentoffer"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
@@ -18,7 +19,7 @@ const (
 	transcriptOnceSentence       = "Call transcript_create once per recording: a second call while the first runs starts nothing and reports the state running, and a call on a recording already transcribed starts nothing and reports the state done with the version that is read."
 )
 
-func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store) (*tools.Registry, error) {
+func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store, offer *agentoffer.Offer) (*tools.Registry, error) {
 	formats := recording.JoinFormatNames()
 	useSentence := "Use transcript_create on a " + formats + " recording of the vault that has no transcript, when its words are needed now."
 	registry := tools.New()
@@ -33,7 +34,7 @@ func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store)
 			"recording that cannot be read or sent is reported as a failed task in the list of tasks.",
 		Effect:       tools.ReadWrite,
 		Instructions: []string{useSentence, transcriptSlowSentence, transcriptBackgroundSentence, transcriptOnceSentence},
-		IsOffered:    func(context.Context) bool { return settings.IsTranscriptionOffered() },
+		IsOffered:    func(context.Context) bool { return settings.IsTranscriptionOffered() && offer.IsAvailable() },
 	}, func(ctx context.Context, in api.TranscriptCreateInput) (api.TranscriptCreateOutput, error) {
 		return createTranscript(ctx, transcriber, in)
 	})

@@ -29,10 +29,16 @@ type toolCall struct {
 	caller   plugin.Caller
 }
 
-// recordedTools lists one tool and answers every call with the vault it was run in.
+// recordedTools lists one tool, answers every call with the vault it was run in and records the plugins whose listing
+// was dropped.
 type recordedTools struct {
 	listedFor []string
 	calls     []toolCall
+	dropped   []string
+}
+
+func (r *recordedTools) DropListing(pluginID string) {
+	r.dropped = append(r.dropped, pluginID)
 }
 
 func (r *recordedTools) ListTools(_ context.Context, callerID string) []*v1.PluginTool {
@@ -182,5 +188,41 @@ func TestAToolCallForAConnectionRunsInTheNameOfTheConnection(t *testing.T) {
 	want := plugin.Caller{PluginID: "md.numen.a", ConnectionID: "conn-keeper"}
 	if len(tools.calls) != 1 || tools.calls[0].caller != want {
 		t.Errorf("the tools ran %+v, want the caller %+v", tools.calls, want)
+	}
+}
+
+func newHostToolClient(t *testing.T, fakeCallers *callers, token string) numenv1connect.HostToolServiceClient {
+	t.Helper()
+	mux := http.NewServeMux()
+	endpoint := &Endpoint{callers: fakeCallers.asCallers()}
+	mux.Handle(numenv1connect.NewHostToolServiceHandler(&hostToolEndpoint{endpoint: endpoint}, endpoint.newPermissionOption()))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return numenv1connect.NewHostToolServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
+}
+
+// A plugin that reports its tools changed has the listing of its own tools dropped, and of no other plugin.
+func TestAPluginThatReportsItsToolsChangedHasItsOwnListingDropped(t *testing.T) {
+	tools := &recordedTools{}
+	fakeCallers := newCallers()
+	fakeCallers.tools = tools
+
+	_, err := newHostToolClient(t, fakeCallers, "token-b").ReportToolsChanged(t.Context(), connect.NewRequest(&v1.ReportToolsChangedRequest{}))
+
+	if err != nil || len(tools.dropped) != 1 || tools.dropped[0] != "md.numen.b" {
+		t.Errorf("the report answered %v and dropped the listings of %v, want md.numen.b", err, tools.dropped)
+	}
+}
+
+// A token the host did not issue drops no listing.
+func TestAReportOfChangedToolsWithAnUnknownTokenDropsNothing(t *testing.T) {
+	tools := &recordedTools{}
+	fakeCallers := newCallers()
+	fakeCallers.tools = tools
+
+	_, err := newHostToolClient(t, fakeCallers, "token-z").ReportToolsChanged(t.Context(), connect.NewRequest(&v1.ReportToolsChangedRequest{}))
+
+	if readCode(t, err) != connect.CodeUnauthenticated || len(tools.dropped) != 0 {
+		t.Errorf("the report answered %v and dropped the listings of %v, want unauthenticated and none", err, tools.dropped)
 	}
 }
