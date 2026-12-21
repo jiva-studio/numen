@@ -39,17 +39,18 @@ interface WireLink {
   deviceFingerprint: string
 }
 
-/** What the link of the core reads and changes of the identity of the phone. */
+/** What the link of the core reads and changes of the identity of the phone: `join` gives the phone the identity of the other device. */
 export interface LinkIdentity {
   readonly getAccountFingerprint: () => string | undefined
-  /** Gives the phone the identity of the other device once the person joined it. */
   readonly join: (accountFingerprint: string) => void
 }
 
+/**
+ * How many reads of the link pass before the account server gives it a channel (never when Infinity), and the identity
+ * the other device offers to the phone that read its code.
+ */
 export interface LinkCoreOptions {
-  /** How many reads of the link pass before the account server gives it a channel; never when Infinity. */
   readonly readsUntilChannel?: number
-  /** The identity the other device offers to the phone that read its code. */
   readonly offeredAccount?: string
 }
 

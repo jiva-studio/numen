@@ -45,4 +45,3 @@ export function useSyncLink(api: LinkApi, onJoined: () => Promise<void>) {
   }
 }
 
-export type SyncLink = ReturnType<typeof useSyncLink>

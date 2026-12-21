@@ -24,7 +24,6 @@ export interface IdentityApi {
   getWords(): Promise<Result<readonly string[], string>>
   /** Makes the backup when the three words are right; the core then deletes the words. */
   confirmWords(answers: readonly WordAnswer[]): Promise<Result<undefined, string>>
-  /** The link of a device to the identity by a QR code. */
   readonly link: LinkApi
 }
 

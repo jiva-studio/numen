@@ -4,7 +4,7 @@
  */
 
 /** Where the link stands. */
-export type LinkPhase =
+type LinkPhase =
   | 'waitingForChannel'
   | 'waitingForPeer'
   | 'confirmPeer'
@@ -18,15 +18,16 @@ export type LinkPhase =
 export type LinkReason =
   'declined' | 'deviceHasIdentity' | 'staleChain' | 'cancelled' | 'expired' | 'invalid'
 
-/** What the phone shows of the link in progress. It holds no key. */
+/**
+ * What the phone shows of the link in progress. It holds no key. `qrText` is the code on the phone that shows it, empty
+ * until the account server gave the link a channel; `peerName` and `peerFingerprint` name the other device;
+ * `accountFingerprint` is the identity the new device joins.
+ */
 export interface PhoneLink {
   readonly phase: LinkPhase
-  /** The text of the QR code on the phone that shows it; empty until the account server gave the link a channel. */
   readonly qrText: string
-  /** The name and fingerprint of the other device. */
   readonly peerName: string
   readonly peerFingerprint: string
-  /** The fingerprint of the identity the new device joins. */
   readonly accountFingerprint: string
   readonly reason: LinkReason | undefined
 }

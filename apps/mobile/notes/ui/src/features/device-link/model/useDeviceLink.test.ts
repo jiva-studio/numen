@@ -19,7 +19,6 @@ const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-/** A wait between two reads of the link that ends when the test lets it. */
 function createReads() {
   const waiting: (() => void)[] = []
   let waited = 0
@@ -29,7 +28,6 @@ function createReads() {
       waiting.push(resolve)
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     })
-  /** Lets the next reads of the link happen. */
   const read = async (count = 1): Promise<void> => {
     for (let done = 0; done < count; done++) {
       await settle()

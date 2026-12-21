@@ -1,6 +1,6 @@
 export { createIdentityApi, type IdentityApi } from './api/identity'
 export type { LinkApi } from './api/link'
 export { formatRecoveryWords, type PhoneIdentity, type WordAnswer } from './lib/identity'
-export { isLinkEnded, type LinkPhase, type LinkReason, type PhoneLink } from './lib/link'
+export { isLinkEnded, type LinkReason, type PhoneLink } from './lib/link'
 export { default as RecoveryWordsSheet } from './ui/RecoveryWordsSheet.vue'
 export { WORDS as IDENTITY_WORDS } from './words'

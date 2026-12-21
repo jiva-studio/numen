@@ -59,7 +59,6 @@ async function tap(page: VueWrapper, id: string): Promise<void> {
   await flushPromises()
 }
 
-/** Lets the phone read the link once more. */
 async function readLink(): Promise<void> {
   await vi.advanceTimersByTimeAsync(500)
   await flushPromises()

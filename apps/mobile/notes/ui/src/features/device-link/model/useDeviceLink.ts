@@ -31,10 +31,6 @@ interface LinkReads {
   readonly problem: Ref<string>
 }
 
-/**
- * Reads the link every half second until it is linked or failed. A link that waits for its channel longer than the
- * limit is cancelled and forgotten; a failed link, or reads that keep failing, leave the reason in `problem`.
- */
 async function readUntilEnded(reads: LinkReads, signal: AbortSignal): Promise<void> {
   const { api, link, problem } = reads
   let waitedForChannel = 0
@@ -68,7 +64,8 @@ async function readUntilEnded(reads: LinkReads, signal: AbortSignal): Promise<vo
  * (`link.peerName`, `link.peerFingerprint`). `readCode` starts to join the identity of the device whose code the camera
  * read: the phase `confirmAccount` asks the person about the identity (`link.accountFingerprint`). `answer` passes the
  * answer of the person to the question of the phase. The link is read every half second until it is `linked` or
- * `failed`; `problem` says why it did not start, failed, or waited for the account server longer than 15 seconds.
+ * `failed`; `problem` says why it did not start, failed, could not be read six times in a row, or waited for the account
+ * server longer than 15 seconds, after which it is cancelled.
  * `stop`, and the end of the scope that called it, cancel the link in the core.
  */
 export function useDeviceLink(
@@ -141,4 +138,3 @@ export function useDeviceLink(
   }
 }
 
-export type DeviceLink = ReturnType<typeof useDeviceLink>

@@ -347,8 +347,8 @@ func TestAPhoneWithAnIdentityStartsTheLinkOfANewDevice(t *testing.T) {
 			t.Errorf("%s answered %v, want the link of the host for the identity of the phone", name, answer)
 		}
 	}
-	if cancelled := p.ask(t, numenv1connect.IdentityServiceCancelLinkProcedure, map[string]any{}); cancelled["error"] != nil {
-		t.Errorf("CancelLink answered %v", cancelled)
+	if answer := p.ask(t, numenv1connect.IdentityServiceCancelLinkProcedure, map[string]any{}); answer["error"] != nil {
+		t.Errorf("CancelLink answered %v", answer)
 	}
 }
 
