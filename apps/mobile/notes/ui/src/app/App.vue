@@ -13,7 +13,7 @@ import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SettingsScreen, type SettingsApis } from '@/pages/settings'
-import { openLink } from '@/shared/api/links'
+import { openLink } from './links'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */

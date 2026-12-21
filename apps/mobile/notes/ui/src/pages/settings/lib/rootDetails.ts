@@ -13,13 +13,15 @@ export interface RootState {
   readonly languageName: string
 }
 
-/** The first and the last group of a fingerprint, such as "K7Q2 … 9XMD". */
 function shortenFingerprint(fingerprint: string): string {
   const groups = fingerprint.split(/\s+/).filter(Boolean)
   return groups.length > 2 ? `${groups[0] ?? ''} … ${groups.at(-1) ?? ''}` : fingerprint
 }
 
-/** The line of each section that has one of its own; another section keeps the line of sections.json. */
+/**
+ * The line of each section that has one of its own; another section keeps the line of sections.json. The account shows
+ * the first and the last group of the fingerprint, such as "K7Q2 … 9XMD".
+ */
 export function getRootDetails(state: RootState): Readonly<Record<string, string>> {
   const details: Record<string, string> = {
     account: state.identity
