@@ -17,6 +17,7 @@ func getWalkedMessages() map[protoreflect.FullName]string {
 		"numen.v1.ErrorCode":              "unified error code across all services; walked by wire and adapter tests",
 		"numen.v1.FlushResult":            "internal/adapterlib/wire: read by left",
 		"numen.v1.HealthSeverity":         "internal/adapterlib/wire: walked by TestEverySeverityOfAnItemRoundTripsTheWire",
+		"numen.v1.HistorySource":          "adapter/window/history: walked by TestListChangesReadsEverySourceOfTheWire",
 		"numen.v1.HostIndexState":         "plugin/sdk-go/host: read by EnsureIndexed",
 		"numen.v1.LinkDirection":          "adapter/window/editor: written by convertDirectionToWire",
 		"numen.v1.LinkMode":               "adapter/window/identity: written by writeLinkMode",

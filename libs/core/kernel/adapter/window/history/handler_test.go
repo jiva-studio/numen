@@ -161,3 +161,28 @@ func TestRestoreChangeAnswersChangedForAChangeWithALaterOne(t *testing.T) {
 		t.Errorf("the note reads %q (%v), want its content before the latest change", raw, err)
 	}
 }
+
+func TestListChangesReadsEverySourceOfTheWire(t *testing.T) {
+	client, v, _ := openGarden(t)
+	for value, name := range v1.HistorySource_name {
+		answer, err := client.ListChanges(t.Context(), connect.NewRequest(&v1.ListChangesRequest{
+			VaultId: string(v.ID), Source: v1.HistorySource(value),
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+			t.Errorf("source %s answered %v", name, answer.Msg.GetError())
+		}
+	}
+
+	answer, err := client.ListChanges(t.Context(), connect.NewRequest(&v1.ListChangesRequest{
+		VaultId: string(v.ID), Source: v1.HistorySource(len(v1.HistorySource_name)),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID {
+		t.Errorf("a source past the schema answered %v, want ERROR_CODE_INVALID", answer.Msg.GetError())
+	}
+}
