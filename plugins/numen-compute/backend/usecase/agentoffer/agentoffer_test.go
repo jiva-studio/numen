@@ -63,7 +63,7 @@ func TestACheckWithALiveSessionOffersTheTool(t *testing.T) {
 	}
 }
 
-func TestACheckWithoutALiveSessionEndsTheKeptOffer(t *testing.T) {
+func TestACheckWithoutALiveSessionWithdrawsTheKeptOffer(t *testing.T) {
 	kept := &store{isAvailable: true, isKept: true}
 	offer, tools := newOffer(t, liveSessions{token: "", err: nil}, kept)
 

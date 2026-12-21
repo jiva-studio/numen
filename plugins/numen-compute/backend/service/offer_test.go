@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
-// useCompute signs the device in the way a use of Numen Compute does.
 func (w world) useCompute(t *testing.T) {
 	t.Helper()
 	if _, err := w.built.sessions.GetAccess(t.Context()); err != nil {
@@ -102,7 +101,7 @@ func TestTheOfferEndsWhenTheSignInServerStopsGivingSessions(t *testing.T) {
 	}
 }
 
-func TestTheOfferEndsWhenTheIdentityGoesAndDoesNotSignInWhenAnotherAppears(t *testing.T) {
+func TestTheOfferIsWithdrawnWhenTheIdentityIsRemovedAndNoSignInFollowsANewIdentity(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.useCompute(t)
 
