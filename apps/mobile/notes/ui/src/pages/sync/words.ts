@@ -13,4 +13,7 @@ export const WORDS = {
   replace: 'Replace',
   cancel: 'Cancel',
   phoneVault: 'Vault on this phone',
+  close: 'Close',
+  done: 'Done',
+  tryAgain: 'Try again',
 } as const

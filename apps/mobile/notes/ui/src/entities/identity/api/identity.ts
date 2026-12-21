@@ -1,18 +1,14 @@
 /**
  * The calls of the identity the phone makes: reading it, making recovery words, creating the identity from them,
  * starting a restore from the words of another device, and the backup: the words the core keeps until then and the
- * check of three of them.
+ * check of three of them; and the link of a device to the identity by a QR code (`link`).
  */
-import {
-  createIdentityClient,
-  type IdentityFailure,
-  type IdentityInfo,
-} from '@numen/core-client'
+import { createIdentityClient, type IdentityInfo } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
 import type { MobileClients } from '@/shared/api/clients'
 import type { PhoneIdentity, WordAnswer } from '../lib/identity'
-import { WORDS } from '../words'
+import { describeFailure, runCall } from './failure'
+import { createLinkApi, type LinkApi } from './link'
 
 export interface IdentityApi {
   /** The identity of the phone, or undefined while it has none. */
@@ -28,33 +24,14 @@ export interface IdentityApi {
   getWords(): Promise<Result<readonly string[], string>>
   /** Makes the backup when the three words are right; the core then deletes the words. */
   confirmWords(answers: readonly WordAnswer[]): Promise<Result<undefined, string>>
+  readonly link: LinkApi
 }
-
-const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>> = {
-  invalidWords: WORDS.invalidWords,
-  identityExists: WORDS.identityExists,
-  keyStoreFailed: WORDS.keyStoreFailed,
-  chainOutdated: WORDS.chainOutdated,
-  noKeptWords: WORDS.noKeptWords,
-  restorePending: WORDS.restorePending,
-}
-
-const describeFailure = (failure: IdentityFailure): string =>
-  FAILURE_TEXTS[failure.error] ?? failure.message
 
 const readIdentity = (info: IdentityInfo): PhoneIdentity => ({
   accountFingerprint: info.accountFingerprint,
   deviceFingerprint: info.deviceFingerprint,
   isBackedUp: info.isBackedUp,
 })
-
-async function runCall<T>(call: () => Promise<Result<T, string>>): Promise<Result<T, string>> {
-  try {
-    return await call()
-  } catch (error) {
-    return asFailure(formatError(error))
-  }
-}
 
 export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
   const { account, backup } = createIdentityClient(rpc)
@@ -88,5 +65,6 @@ export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
         const confirmed = await backup.confirmWords(answers)
         return confirmed.ok ? asValue(undefined) : asFailure(describeFailure(confirmed.error))
       }),
+    link: createLinkApi(rpc),
   }
 }
