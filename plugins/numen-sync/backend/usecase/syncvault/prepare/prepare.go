@@ -103,7 +103,8 @@ type attempt struct {
 
 // Execute readies the pass over the vault of in and reports whether it goes on. The result is that of the last pull,
 // with the files every pull resolved. A pass whose removals wait for an answer, or whose server went back or holds
-// another history, does not go on.
+// another history, does not go on. A pull that held revisions it could not open reads the keys of
+// the vault from the server again and pulls once more when a key of this device changed.
 func (u *Prepare) Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, bool, error) {
 	a := &attempt{in: in, pulled: restore.PullResult{Verdict: 0, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil}, resolved: nil}
 	if err := u.deps.Sweep.Sweep(ctx, in.VaultID); err != nil {
@@ -148,8 +149,6 @@ func (u *Prepare) pullOrRecover(ctx context.Context, a *attempt) (bool, error) {
 	return true, u.pullWithFreshKeys(ctx, a)
 }
 
-// pullWithFreshKeys reads the keys of the vault from the server again after a pull that held revisions it could not
-// open, and pulls again when a key of this device changed.
 func (u *Prepare) pullWithFreshKeys(ctx context.Context, a *attempt) error {
 	if a.pulled.Unverified == 0 {
 		return nil

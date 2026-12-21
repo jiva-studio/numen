@@ -246,7 +246,6 @@ func addFreshKey(random io.Reader, keys []vaultlink.VaultKey, epoch uint32) ([]v
 	return append(append([]vaultlink.VaultKey(nil), keys...), vaultlink.VaultKey{Epoch: epoch, Key: fresh}), nil
 }
 
-// withKeys returns the body of a live vault with keys in place of its keys.
 func withKeys(body vaultlink.CatalogBody, keys []vaultlink.VaultKey) vaultlink.CatalogBody {
 	return vaultlink.CatalogBody{LocalID: body.LocalID, Name: body.Name, Key: body.Key, Keys: keys, Removed: false}
 }
@@ -268,8 +267,6 @@ func (u *RotateVaultKeys) openBody(ctx context.Context, entry *vaultlink.Catalog
 	return u.deps.Bodies.ParseCatalogBody(plain)
 }
 
-// append appends an entry of the vault with the body next, and returns the keys of next once the entry is committed, or nil
-// when another device appended first.
 func (u *RotateVaultKeys) append(ctx context.Context, entries []*vaultlink.CatalogEntry, vaultID []byte, next vaultlink.CatalogBody, own session.Identity) ([]vaultlink.VaultKey, error) {
 	entry, err := u.newEntry(ctx, entries, vaultID, next, own)
 	if err != nil {

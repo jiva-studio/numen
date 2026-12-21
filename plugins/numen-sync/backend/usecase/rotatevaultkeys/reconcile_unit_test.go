@@ -8,8 +8,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 )
 
-// rotateThenRestore gives the vault of f its key of epoch 1 and then drops the entry of that key from the catalog, as a
-// server restored from a backup made before the rotation does. It returns the keys of the vault on this device.
+// rotateThenRestore is a vault that got its key of epoch 1, on a server restored from a backup made before that key.
+type rotateThenRestore struct{ *rotateFixture }
+
 func (f *rotateThenRestore) run(t *testing.T) []vaultlink.VaultKey {
 	t.Helper()
 	if rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context()); err != nil || rotated != 1 {
@@ -18,8 +19,6 @@ func (f *rotateThenRestore) run(t *testing.T) []vaultlink.VaultKey {
 	f.catalog.entries = f.catalog.entries[:1]
 	return f.readLocalKeys(t)
 }
-
-type rotateThenRestore struct{ *rotateFixture }
 
 func (f *rotateFixture) readLocalKeys(t *testing.T) []vaultlink.VaultKey {
 	t.Helper()
@@ -59,7 +58,7 @@ func TestReconcileVaultKeys_AppendsAgainTheKeyARestoredServerLost(t *testing.T) 
 	}
 }
 
-func TestReconcileVaultKeys_TakesTheKeyOfTheCatalogOfAnEpochAnotherDeviceRotated(t *testing.T) {
+func TestReconcileVaultKeys_ReplacesTheKeyOfAnEpochWithTheKeyOfTheCatalog(t *testing.T) {
 	t.Parallel()
 	f := rotateThenRestore{newRotateFixture(t, 1)}
 	f.run(t)
@@ -76,7 +75,7 @@ func TestReconcileVaultKeys_TakesTheKeyOfTheCatalogOfAnEpochAnotherDeviceRotated
 	}
 }
 
-func TestReconcileVaultKeys_LeavesKeysTheCatalogHolds(t *testing.T) {
+func TestReconcileVaultKeys_ChangesNothingWhenTheKeysMatchTheCatalog(t *testing.T) {
 	t.Parallel()
 	f := newRotateFixture(t, 1)
 	if _, err := NewRotateVaultKeys(f.deps()).Execute(t.Context()); err != nil {
