@@ -47,19 +47,21 @@ function readPhoneVault(value: unknown): PhoneVault {
     conflictCount: readNumber(vault.conflictCount),
     isPaused: typeof vault.pausedDeletions === 'object' && vault.pausedDeletions !== null,
     problem: readText(vault.problem),
+    lastSyncedAt: readText(vault.lastSyncedAt),
   }
 }
 
-/** A message of WatchStatus, with the vault of the phone whose id is `vaultId`: the vault the phone shows. */
+/** A message of WatchStatus, with every vault of the phone and the one whose id is `vaultId`: the vault the phone shows. */
 export function readStatusChange(change: unknown, vaultId: string): SyncStatus {
   const fields = readFields(change)
   const status = readFields(fields.status)
-  const vault = readList(fields.vaults).find((value) => readFields(value).id === vaultId)
+  const vaults = readList(fields.vaults).map(readPhoneVault)
   return {
     hasIdentity: status.hasIdentity === true,
     isSyncChosen: status.isSyncChosen === true,
     isReachable: status.isReachable === true,
     items: readList(status.items).map((item) => readText(readFields(item).key)),
-    vault: vault === undefined ? undefined : readPhoneVault(vault),
+    vault: vaults.find((one) => one.id === vaultId),
+    vaults,
   }
 }

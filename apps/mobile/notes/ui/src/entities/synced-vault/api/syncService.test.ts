@@ -117,6 +117,7 @@ describe('createSyncApi.watchStatus', () => {
             conflictCount: 1,
             pausedDeletions: { id: 'pause-1' },
             problem: 'the folder is gone',
+            lastSyncedAt: '2026-12-21T09:40:00Z',
           }),
         ],
       }),
@@ -135,6 +136,7 @@ describe('createSyncApi.watchStatus', () => {
       conflictCount: 1,
       isPaused: true,
       problem: 'the folder is gone',
+      lastSyncedAt: '2026-12-21T09:40:00Z',
     })
     abort.abort()
     expect((await watching.next()).done).toBe(true)
@@ -238,7 +240,8 @@ describe('createSyncApi reading the answers of another version of the plugin', (
       isSyncChosen: false,
       isReachable: false,
       items: [],
-      vault: { id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '' },
+      vaults: [{ id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '', lastSyncedAt: '' }],
+      vault: { id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '', lastSyncedAt: '' },
     })
   })
 })

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
@@ -64,10 +65,13 @@ func (b *lockedBuffer) String() string {
 // devCore is a run of the command: the line it wrote once serving, its input, its exit code and the rest of its
 // output.
 type devCore struct {
-	Port        int    `json:"port"`
-	Token       string `json:"token"`
-	Dir         string `json:"dir"`
-	SyncService string `json:"syncService"`
+	Port           int    `json:"port"`
+	Token          string `json:"token"`
+	Dir            string `json:"dir"`
+	SyncService    string `json:"syncService"`
+	AccountService string `json:"accountService"`
+	TermsURL       string `json:"termsUrl"`
+	PrivacyURL     string `json:"privacyUrl"`
 
 	input  *io.PipeWriter
 	exit   chan int
@@ -308,9 +312,10 @@ func TestDevCoreAnswersOnlyARequestWithTheToken(t *testing.T) {
 	const otherPage = "http://localhost:4173"
 	core := startDev(t, "-dir", dir, "-settings", settings, "-origin", otherPage)
 
-	if core.Port <= 0 || core.Token == "" || core.Dir != dir || core.SyncService != syncapi.Service {
-		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q; want a port, a token, %q and %q",
-			core.Port, core.Token, core.Dir, core.SyncService, dir, syncapi.Service)
+	if core.Port <= 0 || core.Token == "" || core.Dir != dir || core.SyncService != syncapi.Service ||
+		core.AccountService != accountapi.Service || core.TermsURL == "" || core.PrivacyURL == "" {
+		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q, account service %q; want a port, a token, %q, %q and %q",
+			core.Port, core.Token, core.Dir, core.SyncService, core.AccountService, dir, syncapi.Service, accountapi.Service)
 	}
 	refused := core.send(t, http.MethodPost, numenv1connect.NoteServiceCreateNoteProcedure, otherPage, []byte(`{"title":"Anemone"}`), false)
 	if refused.status != http.StatusUnauthorized {

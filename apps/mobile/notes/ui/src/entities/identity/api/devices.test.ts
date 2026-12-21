@@ -22,7 +22,7 @@ describe('createIdentityApi devices', () => {
       ok: true,
       value: [
         {
-          name: 'Pixel',
+          name: 'Pixel 8',
           fingerprint: phone,
           addedAt: '2026-12-15T10:00:00Z',
           isThis: true,
@@ -33,7 +33,7 @@ describe('createIdentityApi devices', () => {
         {
           name: OTHER_DEVICE.name,
           fingerprint: OTHER_DEVICE.fingerprint,
-          addedAt: '2026-12-01T09:00:00Z',
+          addedAt: '2026-03-12T09:00:00Z',
           isThis: false,
           isRevoked: false,
           removal: 'none',

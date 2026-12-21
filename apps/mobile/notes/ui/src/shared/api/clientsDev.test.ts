@@ -10,6 +10,9 @@ const DEV_CORE = {
   token: 't0ken',
   dir: '/home/dev/.cache/numen/mobile-dev',
   syncService: 'test.sync.service',
+  accountService: 'test.account.service',
+  termsUrl: 'https://example.com/terms',
+  privacyUrl: 'https://example.com/privacy',
 }
 
 afterEach(() => {
@@ -28,14 +31,16 @@ describe('startCore in a desktop browser', () => {
       return new Response('{}', { headers: { 'content-type': 'application/json' } })
     })
 
-    const { port, dir, transport, plugins, syncService } = await startCore()
+    const { port, dir, transport, plugins, syncService, accountService, legal } = await startCore()
     await createMobileClients(transport).identity.getIdentity({})
     await plugins.call(syncService, 'ListRemoteVaults', {})
 
-    expect({ port, dir, syncService }).toStrictEqual({
+    expect({ port, dir, syncService, accountService, legal }).toStrictEqual({
       port: DEV_CORE.port,
       dir: DEV_CORE.dir,
       syncService: DEV_CORE.syncService,
+      accountService: DEV_CORE.accountService,
+      legal: { terms: DEV_CORE.termsUrl, privacy: DEV_CORE.privacyUrl },
     })
     expect(request).toEqual([
       `http://127.0.0.1:${DEV_CORE.port}/numen.v1.IdentityService/GetIdentity`,

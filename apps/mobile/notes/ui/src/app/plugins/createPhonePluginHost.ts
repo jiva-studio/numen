@@ -1,7 +1,7 @@
 /**
  * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
- * the phone and the notes and relationships of the vault, places the slot entries their manifests declare, keeps the
- * tab kinds they register, names the core their calls go to, and offers nothing else.
+ * the phone, the notes and relationships of the vault and the values of their settings, places the slot entries their
+ * manifests declare, keeps the tab kinds they register, names the core their calls go to, and offers nothing else.
  */
 import { shallowRef } from 'vue'
 import {
@@ -18,13 +18,15 @@ import {
   NO_WORK,
   type AnyTabKind,
   type CommandsHost,
+  type JsonValue,
   type VaultChangeEvent,
   type VaultNotes,
   type VaultRelations,
   type WorkspaceHost,
   type Wire,
 } from '@numen/plugin-host'
-import { createNamedIcon } from '@numen/ui'
+import { createNamedIcon, reportFailure, runInBackground } from '@numen/ui'
+import type { PluginSettingValues } from '@/entities/plugin-settings'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.notes'
@@ -41,6 +43,7 @@ interface PhonePluginHostDeps {
   readonly commands: CommandsHost
   readonly notes: VaultNotes
   readonly relations: VaultRelations
+  readonly settings: PluginSettingValues
   readonly wire: Wire
   readonly onError: (pluginId: string, error: unknown) => void
 }
@@ -62,7 +65,15 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       getWorkspace: () => deps.workspace,
       getCommands: () => deps.commands,
     },
-    plugins: NO_PLUGINS,
+    plugins: {
+      ...NO_PLUGINS,
+      getSetting: (pluginId, key) => deps.settings.getSetting(pluginId, key) as JsonValue | undefined,
+      watchSetting: (pluginId, key, handler) => ({
+        dispose: deps.settings.watchSetting(pluginId, key, (value) => {
+          runInBackground(Promise.resolve(handler(value as JsonValue | undefined)), reportFailure)
+        }),
+      }),
+    },
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind },
     tabs: NO_TABS,

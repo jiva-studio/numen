@@ -43,7 +43,7 @@ export const TheVaultsInSync: Story = {
   },
 }
 
-/** Settings from the vaults opens the Numen Sync screen; Link a new device shows the QR code of the phone. */
+/** Settings from the vaults, then Account; Link a new device shows the QR code of the phone. */
 export const ALinkCode: Story = {
   parameters: { trouble: { health: [] } },
   play: async ({ canvasElement }) => {
@@ -52,7 +52,8 @@ export const ALinkCode: Story = {
     await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
     await userEvent.click(within(sheet).getByTestId('open-settings'))
-    await userEvent.click(await canvas.findByRole('button', { name: 'Link a new device' }))
+    await userEvent.click(await canvas.findByTestId('settings-account'))
+    await userEvent.click(await canvas.findByRole('button', { name: /Link a new device/ }))
     const link = await canvas.findByTestId('device-link')
     await waitFor(() =>
       expect(within(link).getByText(/choose Use existing and scan this code/)).toBeVisible(),

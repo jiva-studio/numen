@@ -16,8 +16,9 @@ import {
   type VaultChangeEvent,
 } from '@numen/plugin-host'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
+import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
-import { createMobileClients } from '@/shared/api/clients'
+import { createMobileClients, createSettingsClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
@@ -42,6 +43,7 @@ interface Seen {
   hasRelations?: boolean
   graphs?: readonly NoteGraph[]
   changes: VaultChangeEvent[]
+  thickness: unknown[]
 }
 
 function createPlexModule(seen: Seen) {
@@ -51,6 +53,10 @@ function createPlexModule(seen: Seen) {
       seen.hasWorkspace = host.ui.workspace !== undefined
       seen.hasRelations = host.vault.relations !== undefined
       seen.graphs = await host.vault.notes?.listRelatedNotes(['Cooking.md'])
+      seen.thickness.push(plugin.settings.get('lineThickness'))
+      plugin.settings.onChange('lineThickness', (value) => {
+        seen.thickness.push(value)
+      })
       host.events.onVaultChange((event) => {
         seen.changes.push(event)
       })
@@ -85,12 +91,26 @@ async function startPlex(
         })),
       }),
     },
+    settingsService: {
+      getSettings: () => ({
+        plugins: [
+          {
+            id: PLEX_PLUGIN,
+            name: 'Plex',
+            settings: [{ key: 'lineThickness', type: 'range', title: 'Line thickness', valueJson: '3' }],
+          },
+        ],
+      }),
+      writeSettings: () => ({}),
+    },
   })
   const clients = createMobileClients(transport)
   const opened: string[] = []
   const errors: unknown[] = []
-  const seen: Seen = { changes: [] }
+  const seen: Seen = { changes: [], thickness: [] }
   const asked = { newNotes: 0 }
+  const settings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
+  await settings.api.read()
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: ref('Cooking.md'),
@@ -104,6 +124,7 @@ async function startPlex(
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
     relations: createRelations(clients.notes, async () => []),
+    settings,
     wire: { origin: 'http://127.0.0.1:41000', token: 'phone-token' },
     onError: (_pluginId, error) => errors.push(error),
   })
@@ -111,7 +132,7 @@ async function startPlex(
     fetch: servePageFiles(manifest),
     importModule: async () => createModule(seen),
   })
-  return { phone, seen, opened, errors, asked }
+  return { phone, seen, opened, errors, settings, asked }
 }
 
 describe('a plugin frontend on the phone', () => {
@@ -145,6 +166,15 @@ describe('a plugin frontend on the phone', () => {
     await flushPromises()
 
     expect(seen.changes).toStrictEqual([{ paths: ['Soup.md'] }])
+  })
+
+  it('gives the plugin the stored value of its setting and each value written after', async () => {
+    const { seen, settings } = await startPlex()
+
+    await settings.api.write(`${PLEX_PLUGIN}/lineThickness`, 4)
+    await flushPromises()
+
+    expect(seen.thickness).toStrictEqual([3, 4])
   })
 
   it('asks for the title of a new note when the plugin runs Create note, and answers no note made yet', async () => {

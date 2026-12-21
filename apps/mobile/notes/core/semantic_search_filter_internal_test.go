@@ -18,7 +18,7 @@ import (
 const searchPluginID = "md.example.search"
 
 // allSettings holds the settings of semantic search and of another plugin, whose server the phone does not show.
-const allSettings = `{"md.example.search":{"enabled":true},"md.example.sync":{"server":"https://sync.example.test"}}`
+const allSettings = `{"md.example.compute":{"server":"https://compute.example.test"},"md.example.search":{"enabled":true}}`
 
 // turnOnRequest is the request of the window that turns semantic search on.
 const turnOnRequest = `{"settings":[{"keyPath":["md.example.search","enabled"],"value":"true"}]}`
@@ -35,7 +35,7 @@ func newSettingsAnswer(t *testing.T, message proto.Message) []byte {
 func serveSettingsCall(t *testing.T, core *coreBehindFilter, request *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
 	answer := httptest.NewRecorder()
-	limitSettingsCalls(searchPluginID, filterToken, core).ServeHTTP(answer, request)
+	limitSettingsCalls(newPhoneSettingKeys(phonePlugins{sync: "md.example.sync", agent: "md.example.agent", search: searchPluginID}), filterToken, core).ServeHTTP(answer, request)
 	return answer
 }
 
@@ -97,7 +97,7 @@ func TestThePhoneWritesASettingsRequestOfTheLargestSizeAndRefusesALargerOne(t *t
 	}
 }
 
-func TestThePhoneWritesOnlyTheThreeSettingsOfSemanticSearch(t *testing.T) {
+func TestThePhoneWritesOnlyTheSwitchOfSemanticSearchAndTheListedSettings(t *testing.T) {
 	for _, test := range []struct {
 		path      []string
 		isWritten bool
@@ -105,6 +105,9 @@ func TestThePhoneWritesOnlyTheThreeSettingsOfSemanticSearch(t *testing.T) {
 		{[]string{searchPluginID, "enabled"}, true},
 		{[]string{searchPluginID, "source"}, true},
 		{[]string{searchPluginID, "connections"}, true},
+		{[]string{"md.example.sync", "syncIntervalSeconds"}, true},
+		{[]string{"md.example.agent", "temperature"}, true},
+		{[]string{"md.example.sync", "server"}, false},
 		{[]string{searchPluginID, "model"}, false},
 		{[]string{"md.example.sync", "enabled"}, false},
 		{[]string{searchPluginID, "enabled", "inner"}, false},

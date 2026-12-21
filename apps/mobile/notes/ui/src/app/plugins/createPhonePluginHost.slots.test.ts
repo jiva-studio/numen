@@ -13,7 +13,9 @@ import {
   type PluginContext,
   type SlotItem,
 } from '@numen/plugin-host'
+import { asValue } from '@numen/result'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
+import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
 import { createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
@@ -73,6 +75,10 @@ async function startTwoPlugins() {
     commands: createNoteCommands(() => undefined),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
     relations: createRelations(clients.notes, async () => []),
+    settings: createPluginSettingValues({
+      read: () => Promise.resolve(asValue([])),
+      write: () => Promise.resolve(asValue(undefined)),
+    }),
     wire: { origin: 'http://127.0.0.1:41000', token: 'phone-token' },
     onError: (_pluginId, error) => errors.push(error),
   })

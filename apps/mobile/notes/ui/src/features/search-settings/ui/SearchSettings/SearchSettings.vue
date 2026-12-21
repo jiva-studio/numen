@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The search settings of the phone: the switch "Semantic search", how far indexing the notes and indexing them by
- * meaning are, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
+ * The search settings of the phone: the switch "Semantic search" with how far indexing the notes and indexing them
+ * by meaning are under it, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
  */
 import { SettingsGroup, SwitchRow, type Timer } from '@numen/mobile-ui'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
@@ -23,14 +23,14 @@ const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove }
       <SwitchRow
         :model-value="search?.isOn ?? false"
         :title="WORDS.semanticSearch"
-        :detail="WORDS.computeDescription"
+        :detail="statusLines[0] ?? WORDS.computeDescription"
         :is-disabled="!search"
         :is-busy="isBusy"
         data-testid="semantic-search"
         @update:model-value="setOn"
       />
     </SettingsGroup>
-    <p v-for="line in statusLines" :key="line" class="search-settings__note" role="status">
+    <p v-for="line in statusLines.slice(1)" :key="line" class="search-settings__note" role="status">
       {{ line }}
     </p>
     <VectorRecipeList :recipes="recipes" :deleting="deleting" @delete="remove" />
@@ -42,15 +42,12 @@ const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove }
 
 <style scoped>
 .search-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
   max-inline-size: 36rem;
-  margin: 0 auto 1.5rem;
+  margin: 0 auto;
 }
 
 .search-settings__note {
-  margin: -1rem var(--numen-sheet-row-pad) 0;
+  margin: -1rem var(--numen-sheet-row-pad) 1.5rem;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
   line-height: var(--numen-line-height-relaxed);
