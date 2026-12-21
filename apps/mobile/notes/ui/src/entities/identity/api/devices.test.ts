@@ -2,7 +2,8 @@
  * What the calls of the devices of the identity send to the core and what they make of its answers.
  */
 import { describe, expect, it } from 'vitest'
-import { OTHER_DEVICE, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import { OTHER_DEVICE } from '@/shared/testing/devicesCore'
+import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createIdentityApi } from '@/entities/identity'
 
 const createPhoneWithIdentity = async () => {
