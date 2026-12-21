@@ -35,7 +35,7 @@ With **Transcribe automatically** on, the plugin declares `onFilesChanged:audio/
 - **Compute server**: The address of the Numen Compute server, `https://compute.numen.md` by default.
 - **Sign-in server**: The address of the account server this device signs in to for Compute, `https://account.numen.md` by default.
 - **Transcribe automatically**: Transcribe every recording in the vault that has no transcript of Numen Compute. Off by default.
-- **Transcribe with Numen Compute**: The agent transcribes recordings in Numen Compute instead of on this device: it is offered the tool `transcript_create` of this plugin in place of the one of Audio Transcription. On by default. The tool is offered only while this device holds an identity and the sign-in server gives it a session; otherwise the agent keeps the tool of Audio Transcription.
+- **Transcribe with Numen Compute**: The agent transcribes recordings in Numen Compute instead of on this device: it is offered the tool `transcript_create` of this plugin in place of the one of Audio Transcription. On by default. The tool is offered only while this device holds an identity and a session opened by using Numen Compute; the plugin never signs in to offer it. Otherwise the agent keeps the tool of Audio Transcription.
 
 Both addresses must be `https`, or `http` on this computer, and the plugin follows no redirect: the session never goes to another host in clear text. A session is used only for the addresses it was opened for; after a change of either, the plugin signs in again.
 
