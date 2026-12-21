@@ -1,12 +1,15 @@
 package service
 
 import (
+	"errors"
+	"net/http"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
 func TestTheToolIsOfferedOnceTheDeviceWithAnIdentityIsSignedIn(t *testing.T) {
@@ -42,8 +45,8 @@ func TestTheToolIsNotOfferedWithoutAnIdentityAndNoIdentityIsCreated(t *testing.T
 	if w.identity.CreateCount() != created || w.signIn.CountSignIns() != 0 {
 		t.Errorf("the check created %d identities and signed in %d times, want none", w.identity.CreateCount()-created, w.signIn.CountSignIns())
 	}
-	if w.tools.CountReports() != 1 {
-		t.Errorf("the host received %d tool change reports, want once for the first answer", w.tools.CountReports())
+	if w.tools.CountReports() != 0 {
+		t.Errorf("the host received %d tool change reports, want none: it lists no tool of Compute already", w.tools.CountReports())
 	}
 }
 
@@ -89,8 +92,8 @@ func TestTheOfferFollowsTheIdentityAppearingAndGoing(t *testing.T) {
 	if !isAfterCreate || w.built.offer.IsAvailable() {
 		t.Errorf("the offer was %v after the identity appeared and %v after it went, want true then false", isAfterCreate, w.built.offer.IsAvailable())
 	}
-	if w.tools.CountReports() != 3 {
-		t.Errorf("the host received %d tool change reports, want three", w.tools.CountReports())
+	if w.tools.CountReports() != 2 {
+		t.Errorf("the host received %d tool change reports, want two", w.tools.CountReports())
 	}
 }
 
@@ -116,7 +119,7 @@ func TestAServerThatDoesNotAnswerKeepsTheLastAnswer(t *testing.T) {
 	}
 }
 
-func TestTheNextProcessStartsFromTheStoredAnswerAndReportsIt(t *testing.T) {
+func TestTheNextProcessStartsFromTheStoredAnswer(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.built.offer.Check(t.Context())
 	reports := w.tools.CountReports()
@@ -128,10 +131,60 @@ func TestTheNextProcessStartsFromTheStoredAnswerAndReportsIt(t *testing.T) {
 	if !isKept {
 		t.Error("the next process did not start from the kept answer")
 	}
-	if reports != 1 || next.tools.CountReports() != 1 {
-		t.Errorf("the processes told the host %d and %d times, want once each", reports, next.tools.CountReports())
+	if reports != 1 || next.tools.CountReports() != 0 {
+		t.Errorf("the processes sent %d and %d tool change reports, want one and none", reports, next.tools.CountReports())
 	}
 	if isAvailable, _ := offerfile.New(cache.GetDataDir).Read(); !isAvailable {
 		t.Error("the file does not keep the answer")
 	}
+}
+
+func TestAListingInAProcessJustStartedListsTheFirstAnswer(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.settings.Apply(map[string]string{
+		hostsettings.SettingServer: w.standURL + "/", hostsettings.SettingSignInServer: w.signIn.URL,
+		hostsettings.SettingOfferTranscriptionToAgent: "true",
+	})
+	registry, err := newTools(nil, w.settings, w.built.offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.built.offer.StartWatch(t.Context(), nil)
+
+	listing, err := registry.ListTools(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.GetTools()) != 1 || listing.GetTools()[0].GetName() != "transcript_create" {
+		t.Errorf("the first listing gave %v, want transcript_create once the sign-in server gave a session", listing.GetTools())
+	}
+}
+
+func TestACheckWithoutAnAnswerIsRepeatedAtTheNextTick(t *testing.T) {
+	var isOffline atomic.Bool
+	isOffline.Store(true)
+	client := newHTTPClient()
+	client.Transport = offlineTransport{isOffline: &isOffline, next: http.DefaultTransport}
+	w := newWorldWithHTTPClient(t, client, "session-1")
+	w.built.offer.Check(t.Context())
+	isOffline.Store(false)
+
+	w.built.offer.CheckIdentity(t.Context())
+
+	if !w.built.offer.IsAvailable() || w.tools.CountReports() != 1 {
+		t.Errorf("after the server answered again the offer is %v with %d tool change reports, want true and one", w.built.offer.IsAvailable(), w.tools.CountReports())
+	}
+}
+
+type offlineTransport struct {
+	isOffline *atomic.Bool
+	next      http.RoundTripper
+}
+
+func (o offlineTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if o.isOffline.Load() {
+		return nil, errors.New("the network is down")
+	}
+	return o.next.RoundTrip(request)
 }

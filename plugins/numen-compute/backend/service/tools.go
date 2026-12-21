@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -19,6 +20,10 @@ const (
 	transcriptOnceSentence       = "Call transcript_create once per recording: a second call while the first runs starts nothing and reports the state running, and a call on a recording already transcribed starts nothing and reports the state done with the version that is read."
 )
 
+// firstAnswerWait bounds how long a listing in a process that was just started waits for the first answer of the offer,
+// so the host keeps a listing of what the sign-in server answers rather than of what the last process kept.
+const firstAnswerWait = 5 * time.Second
+
 func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store, offer *agentoffer.Offer) (*tools.Registry, error) {
 	formats := recording.JoinFormatNames()
 	useSentence := "Use transcript_create on a " + formats + " recording of the vault that has no transcript, when its words are needed now."
@@ -34,7 +39,15 @@ func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store,
 			"recording that cannot be read or sent is reported as a failed task in the list of tasks.",
 		Effect:       tools.ReadWrite,
 		Instructions: []string{useSentence, transcriptSlowSentence, transcriptBackgroundSentence, transcriptOnceSentence},
-		IsOffered:    func(context.Context) bool { return settings.IsTranscriptionOffered() && offer.IsAvailable() },
+		IsOffered: func(ctx context.Context) bool {
+			if !settings.IsTranscriptionOffered() {
+				return false
+			}
+			wait, cancel := context.WithTimeout(ctx, firstAnswerWait)
+			defer cancel()
+			offer.WaitFirstAnswer(wait)
+			return offer.IsAvailable()
+		},
 	}, func(ctx context.Context, in api.TranscriptCreateInput) (api.TranscriptCreateOutput, error) {
 		return createTranscript(ctx, transcriber, in)
 	})

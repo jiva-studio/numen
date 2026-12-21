@@ -49,17 +49,17 @@ type Deps struct {
 	Report   ReportFault
 }
 
-// Offer is whether transcript_create of Numen Compute can be offered. It starts from the answer the store keeps, and
-// the first answer this process finds is reported to the host even when it is the kept one, as the host may keep a
-// listing of another process.
+// Offer is whether transcript_create of Numen Compute can be offered. It starts from the answer the store keeps, which
+// is the last answer the host was notified of, so the host lists what the plugin offers until an answer differs.
 type Offer struct {
 	deps Deps
 
 	mu          sync.Mutex
 	isAvailable bool
-	isReported  bool
+	isDelivered bool
 	account     string
-	isRead      bool
+	isSettled   bool
+	answered    chan struct{}
 
 	watch sync.Once
 }
@@ -68,7 +68,8 @@ type Offer struct {
 func New(deps Deps) *Offer {
 	isAvailable, _ := deps.Store.Read()
 	return &Offer{
-		deps: deps, mu: sync.Mutex{}, isAvailable: isAvailable, isReported: false, account: "", isRead: false, watch: sync.Once{},
+		deps: deps, mu: sync.Mutex{}, isAvailable: isAvailable, isDelivered: true, account: "", isSettled: false,
+		answered: make(chan struct{}), watch: sync.Once{},
 	}
 }
 
@@ -79,27 +80,41 @@ func (o *Offer) IsAvailable() bool {
 	return o.isAvailable
 }
 
+// WaitFirstAnswer returns once this process has an answer or has ended its first check, or when ctx ends.
+func (o *Offer) WaitFirstAnswer(ctx context.Context) {
+	select {
+	case <-o.answered:
+	case <-ctx.Done():
+	}
+}
+
 // Check reads the identity of this device, signs in where it has one and no session lives, and takes the answer.
 func (o *Offer) Check(ctx context.Context) {
+	defer o.closeAnswered()
 	account, err := o.readAccount(ctx)
 	if err != nil {
 		return
 	}
 	o.mu.Lock()
-	o.account, o.isRead = account, true
+	o.account, o.isSettled = account, false
 	o.mu.Unlock()
-	o.Record(ctx, o.deps.Sessions.Refresh(ctx, ""))
+	outcome := o.deps.Sessions.Refresh(ctx, "")
+	o.Record(ctx, outcome)
+	_, isAnswer := readAnswer(outcome)
+	o.mu.Lock()
+	o.isSettled = isAnswer && o.account == account
+	o.mu.Unlock()
 }
 
-// CheckIdentity reads the identity of this device and checks again where it appeared, went or moved to another account
-// since it was last read.
+// CheckIdentity checks again where the identity of this device appeared, went or moved to another account since the
+// last check, where the last check got no answer, or where the host was not notified of the last answer.
 func (o *Offer) CheckIdentity(ctx context.Context) {
 	account, err := o.readAccount(ctx)
 	if err != nil {
 		return
 	}
 	o.mu.Lock()
-	isSame := o.isRead && o.account == account
+	isSame := o.isSettled && o.isDelivered && o.account == account
 	o.mu.Unlock()
 	if !isSame {
 		o.Check(ctx)
@@ -107,26 +122,44 @@ func (o *Offer) CheckIdentity(ctx context.Context) {
 }
 
 // Record takes the outcome of a sign-in: a session makes the tool available, and a missing identity or a refusal makes
-// it unavailable. A server that did not answer changes nothing.
+// it unavailable. A server that did not answer changes nothing. The store keeps an answer once the host is notified of
+// it.
 func (o *Offer) Record(ctx context.Context, outcome error) {
 	isAvailable, isAnswer := readAnswer(outcome)
 	if !isAnswer {
 		return
 	}
 	o.mu.Lock()
-	isChanged := !o.isReported || o.isAvailable != isAvailable
-	o.isAvailable, o.isReported = isAvailable, true
-	if isChanged {
-		if err := o.deps.Store.Write(isAvailable); err != nil {
-			o.deps.Report("keep the offer of transcription to the agent", err)
-		}
-	}
+	isChanged := !o.isDelivered || o.isAvailable != isAvailable
+	o.isAvailable = isAvailable
+	o.isDelivered = !isChanged
 	o.mu.Unlock()
+	o.closeAnswered()
 	if !isChanged {
 		return
 	}
 	if err := o.deps.Tools.ReportChanged(ctx); err != nil {
-		o.deps.Report("tell the host the tools changed", err)
+		o.deps.Report("notify the host that the tools changed", err)
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.isAvailable != isAvailable {
+		return
+	}
+	o.isDelivered = true
+	if err := o.deps.Store.Write(isAvailable); err != nil {
+		o.deps.Report("keep the offer of transcription to the agent", err)
+	}
+}
+
+func (o *Offer) closeAnswered() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	select {
+	case <-o.answered:
+	default:
+		close(o.answered)
 	}
 }
 
