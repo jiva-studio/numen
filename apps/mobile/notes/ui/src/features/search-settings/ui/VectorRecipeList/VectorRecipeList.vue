@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
  * The recipes the index keeps vectors of, one row each: the name of the search source, the width of its vectors and
- * the space they take. The recipe search uses now is first and says so; every other row has a button that deletes its
- * vectors, emitted as `delete`. `deleting` is the recipe being deleted, empty while none is.
+ * the space they take. The recipe search uses now is first and says so; a tap on any other row opens a sheet that
+ * deletes its vectors, emitted as `delete`. `deleting` is the recipe being deleted, empty while none is.
  */
-import { computed } from 'vue'
-import { Button } from '@numen/ui'
+import { computed, ref } from 'vue'
+import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { getRecipeRows } from '../../lib/getRecipeRows'
+import type { VectorRecipeRow } from '../../lib/searchSettings'
 import type { VectorRecipe } from '@/entities/semantic-search'
 import { WORDS } from '../../words'
 
@@ -18,74 +19,32 @@ const emit = defineEmits<{ delete: [recipe: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const rows = computed(() => getRecipeRows(props.recipes))
+const asked = ref<VectorRecipeRow | null>(null)
 </script>
 
 <template>
-  <section v-if="rows.length > 0" class="vector-recipes">
-    <h2 class="vector-recipes__title">{{ WORDS.vectors }}</h2>
-    <ul class="vector-recipes__list">
-      <li
-        v-for="row in rows"
-        :key="row.recipe"
-        class="vector-recipes__row"
-        data-testid="vector-recipe"
-      >
-        <span class="vector-recipes__name">{{ row.name }}</span>
-        <span class="vector-recipes__detail">{{ row.detail }}</span>
-        <span v-if="row.isCurrent" class="vector-recipes__action vector-recipes__detail">
-          {{ WORDS.current }}
-        </span>
-        <Button
-          v-else
-          class="vector-recipes__action"
-          variant="outline"
-          :disabled="props.deleting !== ''"
-          :aria-label="WORDS.deleteLabel(row.name)"
-          data-testid="delete-recipe"
-          @click="emit('delete', row.recipe)"
-        >
-          {{ props.deleting === row.recipe ? WORDS.deleting : WORDS.delete }}
-        </Button>
-      </li>
-    </ul>
-  </section>
+  <SettingsGroup v-if="rows.length > 0" :title="WORDS.vectors">
+    <ValueRow
+      v-for="row in rows"
+      :key="row.recipe"
+      :title="row.name"
+      :detail="row.detail"
+      :value="row.isCurrent ? WORDS.current : props.deleting === row.recipe ? WORDS.deleting : ''"
+      :is-static="row.isCurrent || props.deleting !== ''"
+      data-testid="vector-recipe"
+      @open="asked = row"
+    />
+  </SettingsGroup>
+  <ActionSheet
+    v-if="asked"
+    open
+    :title="asked.name"
+    :detail="asked.detail"
+    :items="[]"
+    :cancel-label="WORDS.cancel"
+    :done-label="WORDS.delete"
+    done-tone="alarm"
+    @update:open="asked = null"
+    @done="emit('delete', asked.recipe)"
+  />
 </template>
-
-<style scoped>
-.vector-recipes__title {
-  margin: 0 0.25rem 0.5rem;
-  color: var(--numen-hushed);
-  font-size: 0.8125rem;
-  font-weight: normal;
-}
-
-.vector-recipes__list {
-  margin: 0;
-  padding: 0;
-  border-radius: var(--numen-radius);
-  background: var(--numen-field-bg);
-  list-style: none;
-}
-
-.vector-recipes__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-  padding: 1rem;
-}
-
-.vector-recipes__name {
-  font-weight: var(--numen-weight-semibold);
-}
-
-.vector-recipes__detail {
-  color: var(--numen-hushed);
-  font-size: 0.8125rem;
-}
-
-.vector-recipes__action {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-}
-</style>

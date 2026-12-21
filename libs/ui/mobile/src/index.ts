@@ -8,11 +8,31 @@ import './styles.css'
 export { FloatingButton, type FloatingTone } from './shared/ui/floating-button'
 export { InitialAvatar, type AvatarSize, type Hue } from './shared/ui/initial-avatar'
 export { ListRow, type RowKind } from './shared/ui/list-row'
+export { SettingsGroup } from './shared/ui/settings-group'
+export { ValueRow } from './shared/ui/value-row'
+export { SwitchRow } from './shared/ui/switch-row'
+export { ChoiceRow } from './shared/ui/choice-row'
+export { SettingsPage } from './shared/ui/settings-page'
+export { ThemeSwatch } from './shared/ui/theme-swatch'
+export { PageStack } from './shared/ui/page-stack'
+export { PageFoot, type FootAction } from './shared/ui/page-foot'
+export { PageNote } from './shared/ui/page-note'
+export { SegmentedControl, type Segment } from './shared/ui/segmented-control'
+export { TextField } from './shared/ui/text-field'
+export { TextArea } from './shared/ui/text-area'
+export { StatusCard, StatusStack, type StackedStatus } from './shared/ui/status-stack'
+export { CodeHeading } from './shared/ui/code-heading'
+export { SearchableChoices } from './shared/ui/searchable-choices'
+export {
+  ActionSheet,
+  type SheetAction,
+  type SheetChoice,
+  type SheetFootAction,
+  type SheetSection,
+} from './shared/ui/action-sheet'
 export { MessageBubble } from './shared/ui/message-bubble'
 export { ReplyText } from './shared/ui/reply-text'
 export { AnswerCard } from './shared/ui/answer-card'
-export { ChoiceSheet, type SheetChoice, type SheetSection } from './shared/ui/choice-sheet'
-export { SheetButton } from './shared/ui/sheet-button'
 export { SheetStatus } from './shared/ui/sheet-status'
 export { RiseTransition } from './shared/ui/rise-transition'
 export { ReminderCard } from './shared/ui/reminder-card'

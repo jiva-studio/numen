@@ -26,6 +26,7 @@ export { SegmentedControl } from './shared/ui/segmented'
 export { Select, type SelectChoice } from './shared/ui/select'
 
 export { SearchableList, SearchableListPopup } from './shared/ui/searchable-list'
+export { filterItems } from './shared/ui/searchable-list'
 export type { ListItem, SearchableListWords } from './shared/ui/searchable-list'
 
 export { isTyping } from './shared/lib/dom/typing'

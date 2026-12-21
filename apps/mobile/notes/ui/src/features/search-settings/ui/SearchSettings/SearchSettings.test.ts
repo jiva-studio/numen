@@ -33,20 +33,20 @@ describe('SearchSettings', () => {
     const { page } = await openPage()
 
     expect(page.text()).toContain('Semantic search')
-    expect(page.get('[data-testid="semantic-search"]').attributes('aria-checked')).toBe('false')
+    expect(page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked')).toBe('false')
   })
 
   it('turns semantic search on through Numen Compute with the switch', async () => {
     const { core, page } = await openPage()
 
-    await page.get('[data-testid="semantic-search"]').trigger('click')
+    await page.get('[data-testid="semantic-search"] [role="switch"]').trigger('click')
     await flushPromises()
 
     expect(core.getSettings()).toMatchObject({
       enabled: true,
       connections: [{ connection: COMPUTE_CONNECTION }],
     })
-    expect(page.get('[data-testid="semantic-search"]').attributes('aria-checked')).toBe('true')
+    expect(page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked')).toBe('true')
   })
 
   it('lists the stored vectors with the one in use first and deletes another', async () => {
@@ -59,9 +59,14 @@ describe('SearchSettings', () => {
     ])
     expect(rows[0]?.text()).toContain('dimensions')
     expect(rows[0]?.text()).toContain('In use')
-    expect(rows[0]?.find('[data-testid="delete-recipe"]').exists()).toBe(false)
+    expect(rows[0]?.element.tagName).not.toBe('BUTTON')
 
-    await page.get('[aria-label="Delete the vectors of Unnamed source"]').trigger('click')
+    await rows[1]?.trigger('click')
+    await flushPromises()
+    const remove = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (one) => one.textContent?.trim() === 'Delete',
+    )
+    remove?.click()
     await flushPromises()
 
     expect(core.listRecipes()).toHaveLength(1)
