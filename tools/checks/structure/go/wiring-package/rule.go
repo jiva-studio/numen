@@ -57,8 +57,6 @@ func isCompositionRoot(path string) bool {
 	return load.IsWithin(path, load.CoreImportPath+"/container") || compositionRoot.MatchString(path)
 }
 
-// listCheckedModules returns the kernel and every module of the workspace under apps/, by path from the repository
-// root.
 func listCheckedModules(root string, dirs []string) ([]string, error) {
 	modules := []string{"libs/core/kernel"}
 	for _, dir := range dirs {

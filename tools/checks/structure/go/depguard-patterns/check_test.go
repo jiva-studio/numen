@@ -125,7 +125,6 @@ func TestDomainRuleDeniesEveryPackageOfTheCoreButTheDomain(t *testing.T) {
 	}
 }
 
-// listLibraryDirs returns the folder of every Go module under libs/, read from the tree.
 func listLibraryDirs(t *testing.T) []string {
 	t.Helper()
 	var dirs []string
