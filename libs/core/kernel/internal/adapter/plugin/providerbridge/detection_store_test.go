@@ -48,7 +48,7 @@ func cacheIn(t *testing.T, root string) *storage.Storage {
 }
 
 func (f *detectionFixture) restart(types detectingTypes, files providerbridge.DetectionFiles) *providerbridge.Detection {
-	detection := providerbridge.NewDetection(types, f.source, f.clock, providerbridge.NewBackground())
+	detection := providerbridge.NewDetection(types, f.source, f.clock, providerbridge.NewBackground().RunDetection)
 	detection.SetFiles(files)
 	return detection
 }

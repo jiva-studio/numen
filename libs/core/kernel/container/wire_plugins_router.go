@@ -82,7 +82,7 @@ func initializePluginRoles(indexPath string, res *Resources, management *PluginM
 // processes and presence updates.
 func StopPlugins(watch PluginWatch, ctx context.Context) error {
 	watch.CancelDependencies()
-	watch.background.Stop()
+	watch.stopBackground()
 	return watch.TeardownAll(ctx, pluginGracePeriod)
 }
 

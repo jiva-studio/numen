@@ -3,6 +3,7 @@ package connectionwiring
 
 import (
 	"cmp"
+	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
@@ -28,7 +29,7 @@ type Plugins struct {
 	Detection        *providerbridge.Detection
 	RowOptions       *connection.Lists
 	RunningProviders *providerbridge.RunningSource
-	Background       *providerbridge.Background
+	RunRefresh       func(work func(ctx context.Context))
 	Lender           *hostendpoint.Lender
 	Audio            *audiosession.Sessions
 }
@@ -72,7 +73,7 @@ func openDetection(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 	detection := plugins.Detection
 	if detection == nil {
 		source := providerbridge.NewQuestionSource(plugins.Activator)
-		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock, providerbridge.NewBackground())
+		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock, providerbridge.NewBackground().RunDetection)
 	}
 	detection.SetErrorHandler(settingsDeps.HandleError)
 	return detection
@@ -144,14 +145,14 @@ func OpenRowLists(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps 
 }
 
 func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
-	if plugins.RowOptions == nil || plugins.RunningProviders == nil || plugins.Background == nil {
+	if plugins.RowOptions == nil || plugins.RunningProviders == nil {
 		return nil
 	}
 	return connection.NewOptions(connection.OptionsDeps{
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.Background.RunRefresh,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.RunRefresh,
 	})
 }
 

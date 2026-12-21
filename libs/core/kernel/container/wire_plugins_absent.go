@@ -11,6 +11,7 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/absent"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
@@ -24,7 +25,9 @@ func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *Plu
 			Manifests: pluginmanifest.Open(runtime, runtime, runtime), pluginEventEmitter: absent.Events{}, pluginBinding: runtime,
 			PluginFailures: runtime, ConfigWatcher: runtime, ClientLookup: transport.NewClientLookup(nil),
 		},
-		Watch:     PluginWatch{pluginLifecycle: settings, dependencyReporter: settings, ContentTypeTable: contenttype.Open()},
+		Watch: PluginWatch{
+			pluginLifecycle: settings, dependencyReporter: settings, ContentTypeTable: contenttype.Open(), stopBackground: providerbridge.NewBackground().Stop,
+		},
 		Health:    plugin.NewHealthList(),
 		Processes: absent.Processes{},
 	}

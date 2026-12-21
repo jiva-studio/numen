@@ -1,6 +1,8 @@
 package container
 
 import (
+	"context"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
@@ -86,7 +88,7 @@ type PluginWatch struct {
 	pluginLifecycle
 	dependencyReporter
 	contenttypeport.ContentTypeTable
-	background *providerbridge.Background
+	stopBackground func()
 }
 
 // pluginInfos lists the plugins with the values of their settings as the host applied them, or as a state of the
@@ -130,7 +132,7 @@ type PluginPreferences struct {
 // pluginProviders connects plugin providers to search and model clients.
 type pluginProviders struct {
 	detection          *providerbridge.Detection
-	background         *providerbridge.Background
+	runRefresh         func(work func(ctx context.Context))
 	rowOptions         *connection.Lists
 	runningProviders   *providerbridge.RunningSource
 	sourceDescriptions *sourcebridge.Descriptions
@@ -152,7 +154,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	lendHostEndpoint(management, roles, lender)
 	types := plugin.NewConnectionTypes(management.Registry)
 	background := providerbridge.NewBackground()
-	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock, background)
+	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock, background.RunDetection)
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	var stopPresence func()
 	if roles.presence != nil {
@@ -175,7 +177,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper, stopPresence),
 			dependencyReporter: roles.Services,
 			ContentTypeTable:   management.ContentTypes,
-			background:         background,
+			stopBackground:     background.Stop,
 		},
 		Health:    roles.Health,
 		Processes: roles.RunningProcesses,
@@ -212,7 +214,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		audio:  audio,
 		pluginProviders: pluginProviders{
 			detection:          detection,
-			background:         background,
+			runRefresh:         background.RunRefresh,
 			rowOptions:         connection.NewLists(roles.Storage, management.Config),
 			runningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup()),
 			sourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),

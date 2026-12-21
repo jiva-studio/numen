@@ -31,11 +31,13 @@ func (b *Background) RunRefresh(work func(ctx context.Context)) {
 	b.run(plugin.WhoConnections, RefreshLimit, work)
 }
 
+// RunDetection runs work on a goroutine of its own, within DetectLimit.
+func (b *Background) RunDetection(work func(ctx context.Context)) {
+	b.run(plugin.WhoDetection, DetectLimit, work)
+}
+
 // Stop cancels the work that runs and waits for it to end. Work started after it does not run.
 func (b *Background) Stop() {
-	if b == nil {
-		return
-	}
 	b.mu.Lock()
 	b.isStopped = true
 	for cancel := range b.cancels {
