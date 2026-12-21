@@ -354,7 +354,7 @@ docs:
   - *docs_sources
   - .github/actions/deploy-bunny/**
   - .github/workflows/docs.yml
-# The manual's generated pages, and the screenshots the stories declare with the files they write.
+# The manual's generated pages, the screenshots the stories declare with the files they write, and the scenes of the Play listing.
 references:
   - *ci_router
   - *node_lock
@@ -368,6 +368,7 @@ references:
   - plugins/themes-presets/themes/**
   - tools/ci-stories/**
   - tools/shoot/**
+  - tools/store-shots/**
 
 # ---------------------------------------------------------------- Repository
 

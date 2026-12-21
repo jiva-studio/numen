@@ -1,0 +1,14 @@
+Numen Notes keeps your notes as plain Markdown files in a folder on your phone. Nothing is locked in a database: the same files open in Numen on your computer or in any text editor.
+
+What you can do:
+• Ask the agent about your notes. It answers with links to the notes it read, and it adds to a note when you ask; Undo takes the change back.
+• See how your notes connect in Plex: the note you are on with its parents, its children and the notes it links to, and the labels you gave the links.
+• Hold the agent button and speak; your words are written into the message as you talk.
+• Read and edit any note, and follow its links to other notes.
+• Find notes by their title or by what they say.
+• Keep several vaults, such as one for work and one for the family, and switch between them.
+• Keep PDFs, photos and voice memos next to your notes.
+
+Numen Sync keeps your vaults the same on your phone and your computers. It is end-to-end encrypted: your files are encrypted on the device before they are uploaded, and you sign in with the identity of your device, without an email or a password. Numen Sync is a paid subscription; Numen itself is free.
+
+Numen is open source under the AGPL-3.0 licence and also runs on macOS, Windows and Linux.
