@@ -7,6 +7,7 @@
   "dependencies": {
     "@vue/compiler-sfc": "^3.5.47",
     "dependency-cruiser": "^18.9.1",
+    "mdast-util-from-markdown": "^2.1.0",
     "postcss": "^8.5.33",
     "postcss-html": "^2.0.1",
     "postcss-value-parser": "^4.2.0",

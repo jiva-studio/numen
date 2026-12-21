@@ -234,7 +234,11 @@ export function parsePackageJson(text) {
 
 /** Reads a tracked source file as literals and code, by its extension; null for any other file. */
 export function readSource(file) {
-  const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+  return readSourceText(file, fs.readFileSync(path.join(REPO_ROOT, file), "utf8"));
+}
+
+/** Reads the text of a source file as literals and code, by the extension of its name; null for any other file. */
+export function readSourceText(file, text) {
   if (/\.(go|proto)$/.test(file)) {
     const { imports, literals, comments, code } = readGo(text);
     return { literals: [...imports, ...literals], comments, code };
