@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
 import type * as Capacitor from '@capacitor/core'
+import type * as Ui from '@numen/ui'
 import { CapacitorException } from '@capacitor/core'
 import { formatErrorMessage } from '@numen/result'
 import { PlexTab } from '@/pages/plex'
@@ -34,7 +35,14 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   registerPlugin: () => plugin,
 }))
 
-type Answer = object | ((body: Record<string, unknown>) => object)
+const reported = vi.hoisted((): unknown[] => [])
+
+vi.mock('@numen/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof Ui>()),
+  reportFailure: (error: unknown) => reported.push(error),
+}))
+
+type Answer = object | ((body: Record<string, unknown>) => object | Promise<object>)
 
 function answerWith(answers: Record<string, Answer>) {
   const requests: { method: string; body: Record<string, unknown> }[] = []
@@ -48,7 +56,7 @@ function answerWith(answers: Record<string, Answer>) {
     const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>
     requests.push({ method, body })
     const handler = answers[method]
-    const payload = typeof handler === 'function' ? handler(body) : (handler ?? {})
+    const payload = typeof handler === 'function' ? await handler(body) : (handler ?? {})
     return new Response(JSON.stringify(payload), {
       headers: { 'content-type': 'application/json' },
     })
@@ -97,6 +105,40 @@ async function tap(app: Mounted, selector: string): Promise<void> {
   await flushPromises()
 }
 
+const THEMES_CORE: Record<string, Answer> = {
+  GetVaultState: { id: 'vault-1', name: 'numen' },
+  ListThemes: {
+    themes: [
+      { name: 'preset:numen', title: 'numen', origin: 'ORIGIN_PRESET' },
+      {
+        name: DRACULA,
+        title: 'Dracula',
+        origin: 'ORIGIN_PLUGIN',
+        pluginId: 'md.numen.themes.presets',
+      },
+      { name: NORD, title: 'Nord', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' },
+    ],
+    appliedTheme: 'preset:numen',
+    mode: 'MODE_SYSTEM',
+  },
+  ReadTheme: (body) => ({ css: THEME_CSS[String(body.name)] ?? '' }),
+}
+
+async function openSettings(app: Mounted): Promise<void> {
+  await getButton(app, 'numen, switch vault').trigger('click')
+  await flushPromises()
+  document
+    .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+    ?.click()
+  await flushPromises()
+}
+
+async function openThemes(app: Mounted): Promise<void> {
+  await openSettings(app)
+  await tap(app, '[data-testid="settings-appearance"]')
+  await tap(app, '[data-testid="theme"]')
+}
+
 beforeEach(() => {
   plugin.openFile.mockReset()
   plugin.openFile.mockResolvedValue(undefined)
@@ -114,6 +156,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
   for (const style of document.head.querySelectorAll('style[id^="numen-theme"]')) style.remove()
+  expect(reported.splice(0)).toEqual([])
 })
 
 describe('App startup and page wiring', () => {
@@ -350,7 +393,9 @@ describe('App and Numen Sync', () => {
       ?.click()
     await flushPromises()
     await tap(app, '[data-testid="settings-search"]')
-    const toggle = app.get('[data-testid="settings-screen"] [data-testid="semantic-search"] [role="switch"]')
+    const toggle = app.get(
+      '[data-testid="settings-screen"] [data-testid="semantic-search"] [role="switch"]',
+    )
     expect(toggle.attributes('aria-checked')).toBe('false')
     await tap(app, '[data-testid="semantic-search"] [role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('true')
@@ -425,8 +470,18 @@ describe('App and Numen Sync', () => {
       ListThemes: {
         themes: [
           { name: 'preset:numen', title: 'numen', origin: 'ORIGIN_PRESET' },
-          { name: DRACULA, title: 'Dracula', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' },
-          { name: NORD, title: 'Nord', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' },
+          {
+            name: DRACULA,
+            title: 'Dracula',
+            origin: 'ORIGIN_PLUGIN',
+            pluginId: 'md.numen.themes.presets',
+          },
+          {
+            name: NORD,
+            title: 'Nord',
+            origin: 'ORIGIN_PLUGIN',
+            pluginId: 'md.numen.themes.presets',
+          },
         ],
         appliedTheme: 'preset:numen',
         mode: 'MODE_SYSTEM',
@@ -445,7 +500,11 @@ describe('App and Numen Sync', () => {
     await tap(app, '[data-testid="settings-appearance"]')
     expect(app.get('[data-testid="theme"]').text()).toContain('Numen')
     await tap(app, '[data-testid="theme"]')
-    expect(app.findAll('.choice-row').map((row) => row.text())).toEqual(['Numen', 'Dracula', 'Nord'])
+    expect(app.findAll('.choice-row').map((row) => row.text())).toEqual([
+      'Numen',
+      'Dracula',
+      'Nord',
+    ])
     await getButton(app, 'Dracula').trigger('click')
     await flushPromises()
 
@@ -458,7 +517,14 @@ describe('App and Numen Sync', () => {
     answerWith({
       GetVaultState: { id: 'vault-1', name: 'numen' },
       ListThemes: {
-        themes: [{ name: NORD, title: 'Nord', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' }],
+        themes: [
+          {
+            name: NORD,
+            title: 'Nord',
+            origin: 'ORIGIN_PLUGIN',
+            pluginId: 'md.numen.themes.presets',
+          },
+        ],
         appliedTheme: NORD,
         mode: 'MODE_SYSTEM',
       },
@@ -476,6 +542,80 @@ describe('App and Numen Sync', () => {
     await flushPromises()
     await tap(app, '[data-testid="settings-appearance"]')
     expect(app.get('[data-testid="theme"]').text()).toContain('Nord')
+    app.unmount()
+  })
+
+  it('writes only the theme chosen last when it is chosen while the one before is still read', async () => {
+    let releaseDracula = (): void => undefined
+    const draculaRead = new Promise<void>((resolve) => {
+      releaseDracula = resolve
+    })
+    const core = answerWith({
+      ...THEMES_CORE,
+      ReadTheme: async (body) => {
+        if (body.name === DRACULA) await draculaRead
+        return { css: THEME_CSS[String(body.name)] ?? '' }
+      },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await openThemes(app)
+
+    await getButton(app, 'Dracula').trigger('click')
+    await flushPromises()
+    await getButton(app, 'Nord').trigger('click')
+    await flushPromises()
+    releaseDracula()
+    await flushPromises()
+
+    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[NORD])
+    expect(core.getBodies('WriteAppearance')).toEqual([{ name: NORD, mode: 'MODE_SYSTEM' }])
+    app.unmount()
+  })
+
+  it('goes back to the theme applied when the core does not write the theme chosen', async () => {
+    answerWith({
+      ...THEMES_CORE,
+      WriteAppearance: {
+        error: 'ERROR_CODE_BODY_UNWRITABLE',
+        detail: 'the settings file is read-only',
+      },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await openThemes(app)
+
+    await getButton(app, 'Dracula').trigger('click')
+    await flushPromises()
+
+    expect(document.getElementById('numen-theme')?.textContent).toBe('')
+    expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    expect(app.get('[data-testid="theme"]').text()).toContain('Numen')
+    app.unmount()
+  })
+
+  it('shows the theme chosen when Settings opens again', async () => {
+    answerWith(THEMES_CORE)
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await openThemes(app)
+    await getButton(app, 'Dracula').trigger('click')
+    await flushPromises()
+
+    for (
+      let step = 0;
+      step < 4 && app.find('[data-testid="settings-screen"]').exists();
+      step += 1
+    ) {
+      await getButton(app, 'Back').trigger('click')
+      await flushPromises()
+    }
+    await openSettings(app)
+    await tap(app, '[data-testid="settings-appearance"]')
+
+    expect(app.get('[data-testid="theme"]').text()).toContain('Dracula')
     app.unmount()
   })
 

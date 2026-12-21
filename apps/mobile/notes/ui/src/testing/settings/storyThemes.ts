@@ -15,19 +15,25 @@ const MANIFEST = Object.values(
   }),
 )[0]
 
-const THEME_FILES = import.meta.glob<string>('../../../../../../../plugins/themes-presets/themes/*.css', {
-  eager: true,
-  query: '?raw',
-  import: 'default',
-})
+const THEME_FILES = import.meta.glob<string>(
+  '../../../../../../../plugins/themes-presets/themes/*.css',
+  {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  },
+)
 
 const DEFAULT_TOKENS =
   Object.values(
-    import.meta.glob<string>('../../../../../../../libs/ui/components/src/shared/tokens/tokens.css', {
-      eager: true,
-      query: '?raw',
-      import: 'default',
-    }),
+    import.meta.glob<string>(
+      '../../../../../../../libs/ui/components/src/shared/tokens/tokens.css',
+      {
+        eager: true,
+        query: '?raw',
+        import: 'default',
+      },
+    ),
   )[0] ?? ''
 
 const THEMES = (MANIFEST.contributes?.themes ?? []).map((one) => ({
@@ -37,7 +43,8 @@ const THEMES = (MANIFEST.contributes?.themes ?? []).map((one) => ({
 }))
 
 function writeStyle(id: string, css: string): void {
-  const style = document.getElementById(id) ?? document.head.appendChild(document.createElement('style'))
+  const style =
+    document.getElementById(id) ?? document.head.appendChild(document.createElement('style'))
   style.id = id
   style.textContent = css
 }
@@ -55,6 +62,9 @@ export function createStoryThemes(): SettingsApis['themes'] {
   return {
     list: THEMES.map(({ id, name }) => ({ id, name })),
     applied: '',
-    apply: (id) => writeStyle('settings-theme', THEMES.find((one) => one.id === id)?.css ?? ''),
+    apply: (id) => {
+      writeStyle('settings-theme', THEMES.find((one) => one.id === id)?.css ?? '')
+      return Promise.resolve({ ok: true } as const)
+    },
   }
 }

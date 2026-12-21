@@ -61,5 +61,5 @@ func registerBuiltIn(management *PluginManagement, builtIn func(BuiltInRegistrar
 	if builtIn == nil {
 		return nil
 	}
-	return builtIn(themefiles.LinkedRegistrar[plugin.BuiltInServer]{Register: management.Discovery.RegisterBuiltIn, Files: management.LinkedFiles})
+	return builtIn(themefiles.LinkedRegistrar[plugin.BuiltInServer]{Register: management.Discovery.RegisterBuiltIn, Files: management.linkedFiles})
 }

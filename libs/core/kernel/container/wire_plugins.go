@@ -167,7 +167,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		Runtime: pluginRuntime{
 			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
-			Listing:            linkedPlugins{installedPlugins: management.Registry, LinkedFiles: management.LinkedFiles},
+			Listing:            linkedPlugins{installedPlugins: management.Registry, LinkedFiles: management.linkedFiles},
 			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),
 			Manifests:          pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), roles.Failures),
 			pluginEventEmitter: management.Events,

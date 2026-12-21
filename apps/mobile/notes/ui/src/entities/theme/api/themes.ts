@@ -23,55 +23,100 @@ export interface PhoneTheme {
   readonly name: string
 }
 
+/** What became of a theme chosen: applied, or not, with the theme still applied (empty for the theme of Numen). */
+type ThemeApplied = { readonly ok: true } | { readonly ok: false; readonly applied: string }
+
 /** The themes the phone can draw in, the one applied (empty for the theme of Numen) and what applies another. */
 export interface ThemeSource {
   readonly list: readonly PhoneTheme[]
   readonly applied: string
-  readonly apply: (id: string) => void
+  readonly apply: (id: string) => Promise<ThemeApplied>
 }
 
 function writeStyle(id: string, css: string): void {
-  const style = document.getElementById(id) ?? document.head.appendChild(document.createElement('style'))
+  const style =
+    document.getElementById(id) ?? document.head.appendChild(document.createElement('style'))
   style.id = id
   style.textContent = css
 }
 
-/** Reads the themes from the core, draws the theme applied and, once read, the swatch of every theme. */
+function getShownId(name: string): string {
+  return name === NUMEN_THEME ? '' : name
+}
+
+/**
+ * Reads the themes from the core, draws the theme applied and, once read, the swatch of every theme. The themes chosen
+ * are applied one after another, and a theme a later choice replaces before its turn is skipped, so the settings end at
+ * the last one chosen.
+ */
 export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource> {
   const client = createThemeClient(rpc)
   const appearance = await client.getAppearance()
-  let chosen = appearance.applied
+  let applied = appearance.applied
+  let appliedCss = ''
+  let chosen = applied
 
-  async function draw(name: string): Promise<void> {
-    const css = name === NUMEN_THEME ? '' : await client.readTheme(name)
-    if (name === chosen) writeStyle(THEME_STYLE, css)
+  async function readCss(name: string): Promise<string> {
+    return name === NUMEN_THEME ? '' : client.readTheme(name)
+  }
+
+  async function drawApplied(): Promise<void> {
+    const css = await readCss(applied)
+    if (chosen !== applied) return
+    appliedCss = css
+    writeStyle(THEME_STYLE, css)
   }
 
   async function drawSwatches(): Promise<void> {
     const sheets = await Promise.all(
       appearance.themes
         .filter((one) => one.name !== NUMEN_THEME)
-        .map(async ({ name }) => (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`)),
+        .map(async ({ name }) =>
+          (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`),
+        ),
     )
     // The theme of Numen is the tokens the page is built with, so its swatch is drawn in them.
     const numen = numenTokens.replaceAll(':root', '[data-numen-theme="numen"]')
     writeStyle(SWATCH_STYLE, [numen, ...sheets].join('\n'))
   }
 
-  async function choose(name: string): Promise<void> {
-    chosen = name
-    await draw(name)
-    const written = await client.writeAppearance(name, appearance.mode)
-    if (!written.ok) throw new Error(written.error.message)
+  function fail(error: unknown): ThemeApplied {
+    reportFailure(error)
+    writeStyle(THEME_STYLE, appliedCss)
+    return { ok: false, applied: getShownId(applied) }
   }
 
-  runInBackground(draw(chosen), reportFailure)
+  async function saveTheme(name: string): Promise<ThemeApplied> {
+    if (name !== chosen) return { ok: true }
+    try {
+      const css = await readCss(name)
+      if (name !== chosen) return { ok: true }
+      writeStyle(THEME_STYLE, css)
+      const written = await client.writeAppearance(name, appearance.mode)
+      if (!written.ok) return fail(new Error(written.error.message))
+      applied = name
+      appliedCss = css
+      return { ok: true }
+    } catch (error) {
+      return fail(error)
+    }
+  }
+
+  let turn: Promise<unknown> = drawApplied().catch(reportFailure)
   runInBackground(drawSwatches(), reportFailure)
   return {
     list: appearance.themes
       .filter((one) => one.name !== NUMEN_THEME)
       .map((one) => ({ id: one.name, name: one.title })),
-    applied: chosen === NUMEN_THEME ? '' : chosen,
-    apply: (id) => runInBackground(choose(id || NUMEN_THEME), reportFailure),
+    get applied() {
+      return getShownId(applied)
+    },
+    apply: (id) => {
+      const name = id || NUMEN_THEME
+      chosen = name
+      const result = turn.then(() => saveTheme(name))
+      turn = result
+      return result
+    },
   }
 }
