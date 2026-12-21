@@ -83,6 +83,7 @@ require (
 	github.com/jiva-studio/numen/plugins/numen-account v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-compute v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-sync v0.0.0
+	github.com/jiva-studio/numen/plugins/themes-presets v0.0.0
 	github.com/jiva-studio/numen/plugins/tools-taxonomy v0.0.0
 	github.com/jiva-studio/numen/plugins/views-plex-graph v0.0.0
 	golang.org/x/sys v0.50.0
@@ -124,3 +125,5 @@ replace github.com/jiva-studio/numen/libs/shared/accountprotocol => ../../../lib
 replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../../libs/shared/syncprotocol
 
 replace github.com/jiva-studio/numen/plugins/tools-taxonomy => ../../../plugins/tools-taxonomy
+
+replace github.com/jiva-studio/numen/plugins/themes-presets => ../../../plugins/themes-presets
