@@ -123,10 +123,16 @@ type Watch struct {
 func NewWatch(join *Join, clock ports.Clock) *Watch { return &Watch{join: join, clock: clock} }
 
 // Execute looks for a restored identity to join every fifteen seconds until ctx ends, and returns its error. A join that cannot be
-// done now is tried again.
+// done now is tried again. A join whose chain the host refused is not tried again until the work starts over, after a restart of the
+// plugin or a change of the server: the server would give the same chain.
 func (u *Watch) Execute(ctx context.Context) error {
 	for {
-		if _, err := u.join.Execute(ctx); err != nil && ctx.Err() != nil {
+		_, err := u.join.Execute(ctx)
+		if err != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if errors.Is(err, session.ErrInvalidChain) {
+			<-ctx.Done()
 			return ctx.Err()
 		}
 		if err := u.clock.Wait(ctx, watchInterval); err != nil {
