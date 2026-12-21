@@ -134,18 +134,19 @@ const maxErrorBytes = 64 << 10
 
 type refusalAnswer struct {
 	ResetAt time.Time `json:"reset_at"`
-	Error   struct {
-		Code string `json:"code"`
+	// Error.Code is raw: a refusal of the Compute server names a string, an error passed on from OpenRouter a number.
+	Error struct {
+		Code json.RawMessage `json:"code"`
 	} `json:"error"`
 }
 
-// modelNotInPlan is the code of the refusal of a chat model the account may not use without a plan.
-const modelNotInPlan = "MODEL_NOT_IN_PLAN"
+// modelNotInPlan is the code, as JSON, of the refusal of a chat model the account may not use without a plan.
+const modelNotInPlan = `"MODEL_NOT_IN_PLAN"`
 
 func readStatus(response *http.Response) error {
 	status := fmt.Errorf("the Compute server answered %s", response.Status)
 	switch code := response.StatusCode; {
-	case code == http.StatusForbidden && readRefusal(response).Error.Code == modelNotInPlan:
+	case code == http.StatusForbidden && string(readRefusal(response).Error.Code) == modelNotInPlan:
 		return errors.Join(session.ErrModelNotInPlan, status)
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return errors.Join(session.ErrUnauthenticated, status)
