@@ -67,7 +67,7 @@ function getMeta(file: VaultFile): string {
 </script>
 
 <template>
-  <div class="notes-view">
+  <div class="notes-view" :class="{ 'notes-view--empty': isVaultEmpty }">
     <EmptyState
       v-if="isVaultEmpty"
       :title="WORDS.emptyTitle"
@@ -137,6 +137,11 @@ function getMeta(file: VaultFile): string {
   block-size: 100%;
   overflow-y: auto;
   padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
+}
+
+/* Plex draws its empty state in the middle of the whole screen, so the notes draw theirs there too. */
+.notes-view--empty {
+  padding-block: 0;
 }
 
 .notes-view__section {

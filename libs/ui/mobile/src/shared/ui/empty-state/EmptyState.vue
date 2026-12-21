@@ -84,7 +84,6 @@ function onAct(): void {
 /* The plus has room inside its own box, so the side before it takes less padding to look even with the side after
    the text. */
 .empty-state__action {
-  min-block-size: 2.75rem;
   margin-block-start: 0.75rem;
   padding-inline-start: 0.625rem;
 }
