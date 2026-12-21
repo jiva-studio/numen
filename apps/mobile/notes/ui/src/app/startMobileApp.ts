@@ -24,7 +24,9 @@ import {
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
+import { createNoteCommands } from '@/features/note-create'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
+import type { HomeRequest } from '@/pages/home'
 import {
   createAgentClients,
   createFileTextClients,
@@ -36,7 +38,6 @@ import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { createPhoneCommands } from './plugins/createPhoneCommands'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
@@ -51,8 +52,6 @@ interface MobileServices {
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
-  /** Set anew each time a plugin runs Create note, which the home screen asks the title of. */
-  readonly newNoteRequest: ShallowRef<object | null>
   readonly identity: IdentityApi
   readonly agent: Agent
   readonly dictation: DictationApi
@@ -71,7 +70,7 @@ interface MobileServices {
 function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
-  const requested = shallowRef<{ readonly path: string } | null>(null)
+  const requested = shallowRef<HomeRequest | null>(null)
   const errorMessage = ref('')
   return {
     lastPath,
@@ -106,11 +105,10 @@ export async function startMobileApp(): Promise<MobileServices> {
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
-  const newNoteRequest = shallowRef<object | null>(null)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
-      readOpeningPath: createOpeningPathReader(notes),
+      readOpeningPath: createOpeningPathReader(notes, focus.lastPath),
       open: focus.open,
       select: (path) => {
         focus.plexPath.value = path
@@ -118,8 +116,8 @@ export async function startMobileApp(): Promise<MobileServices> {
       },
       showError: focus.showError,
     }),
-    commands: createPhoneCommands(() => {
-      newNoteRequest.value = {}
+    commands: createNoteCommands(() => {
+      focus.requested.value = { isNewNote: true }
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
@@ -138,7 +136,6 @@ export async function startMobileApp(): Promise<MobileServices> {
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,
-    newNoteRequest,
     identity,
     agent: createAgentApi(createAgentClients(transport), async () => {
       const lines = await health.readHealthLines()

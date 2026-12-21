@@ -263,7 +263,7 @@ describe('the home screen', () => {
   it('asks the title of a new note in the search when Plex asks for one', async () => {
     const home = await mountHome({}, createStoryPhone({}, EMPTY_VAULTS))
 
-    await home.setProps({ newNoteRequest: {} })
+    await home.setProps({ requested: { isNewNote: true } })
     await flushPromises()
 
     expect(home.get('button[aria-label="Close search"]').attributes('aria-expanded')).toBe('true')

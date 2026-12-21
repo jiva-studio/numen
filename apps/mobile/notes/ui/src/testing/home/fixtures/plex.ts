@@ -6,8 +6,8 @@
 import { ref, type Ref } from 'vue'
 import { createRelations } from '@numen/plugin-host'
 import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
+import { createNoteCommands } from '@/features/note-create'
 import type { MobileClients } from '@/shared/api/clients'
-import { createPhoneCommands } from '@/app/plugins/createPhoneCommands'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
@@ -52,7 +52,7 @@ export async function startPlex(deps: PlexDeps) {
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: deps.lastPath,
-      readOpeningPath: createOpeningPathReader(notes),
+      readOpeningPath: createOpeningPathReader(notes, deps.lastPath),
       open: deps.open,
       select: (path) => {
         deps.plexPath.value = path
@@ -60,7 +60,7 @@ export async function startPlex(deps: PlexDeps) {
       },
       showError,
     }),
-    commands: createPhoneCommands(deps.askNewNote),
+    commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
     onError: (_pluginId, error) => showError(String(error)),

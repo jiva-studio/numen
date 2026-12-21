@@ -9,7 +9,7 @@ import { ref, shallowRef } from 'vue'
 import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Vault } from '@/entities/vault'
-import { HomeScreen } from '@/pages/home'
+import { HomeScreen, type HomeRequest } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { CHATS, agent } from './fixtures/chats'
@@ -24,8 +24,7 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
-  const requested = shallowRef<{ readonly path: string } | null>(null)
-  const newNoteRequest = shallowRef<object | null>(null)
+  const requested = shallowRef<HomeRequest | null>(null)
   const plex = await startPlex({
     clients: phone.clients,
     lastPath,
@@ -34,11 +33,11 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
       requested.value = { path }
     },
     askNewNote: () => {
-      newNoteRequest.value = {}
+      requested.value = { isNewNote: true }
     },
   })
   const device = { timer: browserTimer, keyboard: browserKeyboard, storage: createMemoryStorage() }
-  return { ...phone, vault, lastPath, plexPath, requested, newNoteRequest, device, ...plex }
+  return { ...phone, vault, lastPath, plexPath, requested, device, ...plex }
 }
 
 type Phone = Awaited<ReturnType<typeof loadPhone>>
@@ -67,7 +66,7 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
       return {
         ...phone,
         message,
-        chats: CHATS,
+        CHATS,
         agent,
         listen: useListeningStandIn(message),
         onVaultOpened,
@@ -76,8 +75,7 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health }" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :agent="agent" :requested="requested" :plex-path="plexPath"
-          :new-note-request="newNoteRequest"
+          :menu="{ vaults, health }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
@@ -89,7 +87,6 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
   }),
 }
 
-/** The button of the phone named so. */
 export const getButton = (canvas: HTMLElement, name: string | RegExp) =>
   within(canvas).getByRole('button', { name })
 

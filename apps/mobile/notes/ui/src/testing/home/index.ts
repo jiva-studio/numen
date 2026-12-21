@@ -20,7 +20,6 @@ export { useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
 export { EMPTY_VAULTS, type StoryVault } from './fixtures/vaults'
 
-/** Hands on each change the core tells of, until the page stops following the vault. */
 function watchCore(listen: (handler: (event: VaultChangeEvent) => void) => () => void) {
   const watch: WatchVaultChanges = async function* (signal) {
     const waiting: VaultChangeEvent[] = []

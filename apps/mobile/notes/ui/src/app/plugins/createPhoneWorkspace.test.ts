@@ -56,23 +56,6 @@ describe('createPhoneWorkspace', () => {
     expect(await workspace.window.readOpeningPath()).toBe('Cooking.md')
   })
 
-  it('takes the note the vault opens with as the focus while it has none, as the first note of an empty vault', async () => {
-    const { workspace, lastPath } = createWorkspace('')
-
-    await workspace.window.readOpeningPath()
-
-    expect(lastPath.value).toBe('Cooking.md')
-    expect(workspace.window.openingPath.value).toBe('Cooking.md')
-  })
-
-  it('keeps the note in focus when it reads the note the vault opens with', async () => {
-    const { workspace, lastPath } = createWorkspace('Bread.md')
-
-    await workspace.window.readOpeningPath()
-
-    expect(lastPath.value).toBe('Bread.md')
-  })
-
   it('records the note the plex moved to as its focus, and links no tab, since the phone draws one plex', () => {
     const { workspace, selected } = createWorkspace('Cooking.md')
 

@@ -65,7 +65,6 @@ const newNote = useNewNote({
   files: () => items.files.value,
   search,
   focus: () => props.plexPath || items.openingPath.value,
-  request: () => props.newNoteRequest,
   onCreated: recent.add,
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
@@ -92,7 +91,7 @@ const footPage = computed<FootPage>(() => ({
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
   () => props.requested,
-  (asked) => asked && onOpenItem(asked.path),
+  (asked) => asked && ('path' in asked ? onOpenItem(asked.path) : newNote.ask()),
 )
 
 /* -------------------------------- Handlers -------------------------------- */

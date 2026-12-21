@@ -22,6 +22,9 @@ interface VaultMenu {
   readonly health: PluginHealthApi
 }
 
+/** What another part of the app asks of the home screen: to open a note, or to ask the title of a new one. */
+export type HomeRequest = { readonly path: string } | { readonly isNewNote: true }
+
 /** What the home screen is drawn from: the vault the core opened and the calls that read and change it. */
 export interface HomeScreenProps {
   readonly vault: Vault
@@ -33,7 +36,6 @@ export interface HomeScreenProps {
   readonly device: HomeDevice
   readonly agent: Agent
   readonly chats?: readonly Chat[]
-  readonly requested?: { readonly path: string } | null
+  readonly requested?: HomeRequest | null
   readonly plexPath?: string | null
-  readonly newNoteRequest?: object | null
 }

@@ -16,9 +16,9 @@ import {
   type VaultChangeEvent,
 } from '@numen/plugin-host'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
+import { createNoteCommands } from '@/features/note-create'
 import { createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
-import { createPhoneCommands } from './createPhoneCommands'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
 
@@ -99,7 +99,7 @@ async function startPlex(
       select: () => undefined,
       showError: (text) => errors.push(text),
     }),
-    commands: createPhoneCommands(() => {
+    commands: createNoteCommands(() => {
       asked.newNotes += 1
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
