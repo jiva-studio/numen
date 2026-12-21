@@ -61,7 +61,9 @@ async function mountHome(
     },
     slots: {
       plex: '<p>the plex</p>',
-      sync: '<p data-testid="sync-screen">Numen Sync</p>',
+      sync: `<template #sync="{ start, close }">
+        <button type="button" data-testid="sync-screen" :data-start="start.join(' ')" @click="close">Settings</button>
+      </template>`,
     },
   })
   await flushPromises()
@@ -341,7 +343,7 @@ describe('the home screen', () => {
     expect(home.get('[data-testid="note-page"] h1').text()).toBe('Compost')
   })
 
-  it('opens Numen Sync from the sheet of vaults as a page with Back', async () => {
+  it('opens the settings from the sheet of vaults as a page that closes itself', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Garden, switch vault"]')
     document
@@ -350,8 +352,9 @@ describe('the home screen', () => {
     await flushPromises()
 
     expect(isCurrent(home, 'Page')).toBe(true)
-    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
-    await tap(home, '[data-testid="back"]')
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('')
+    expect(home.find('[data-testid="back"]').exists()).toBe(false)
+    await tap(home, '[data-testid="sync-screen"]')
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
   })
 

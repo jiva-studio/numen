@@ -47,8 +47,8 @@ export function createSubscriptionApi(
       return answer.ok ? asValue(readSubscription(answer.value)) : answer
     },
     listPlans: async () => {
-      const answer = await call<{ plans: readonly ServedPlan[] }>('ListPlans', {})
-      return answer.ok ? asValue(readPlans(answer.value.plans)) : answer
+      const answer = await call<{ plans?: readonly ServedPlan[] }>('ListPlans', {})
+      return answer.ok ? asValue(readPlans(answer.value.plans ?? [])) : answer
     },
     createCheckout: async (plan) => {
       const answer = await call<{ checkoutUrl: string }>('CreateCheckout', { plan, requestId: createId() })
