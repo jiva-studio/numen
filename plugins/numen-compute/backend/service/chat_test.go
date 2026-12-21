@@ -164,8 +164,6 @@ func TestEveryDeviceDetectsOneConnectionOfNumenCompute(t *testing.T) {
 	}
 }
 
-// chooseComputeEarlier stands for a use of Numen Compute in an earlier process: the offer keeps the session it gave,
-// and no session lives in this one.
 func chooseComputeEarlier(t *testing.T, w world) {
 	t.Helper()
 	w.built.offer.Record(t.Context(), nil)

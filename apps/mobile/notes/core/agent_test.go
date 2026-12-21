@@ -84,7 +84,6 @@ func listAgentModels(ctx context.Context, t *testing.T, client numenv1connect.Co
 	}
 }
 
-// waitAgentModel lists the models of the agent until one reads title at its end.
 func waitAgentModel(ctx context.Context, t *testing.T, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, title string) {
 	t.Helper()
 	for {

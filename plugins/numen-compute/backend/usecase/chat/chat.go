@@ -11,13 +11,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 )
 
-// Deps are what the chat needs.
+// Deps are what the chat needs. IsChosen reports whether the person chose Numen Compute on this device: the last
+// sign-in, which only a use of Compute by the person makes, gave a session.
 type Deps struct {
 	Sessions ports.AccessSessions
 	Live     ports.LiveSession
 	Server   ports.Chatter
-	// IsChosen reports whether the person chose Numen Compute on this device: the last sign-in, which only a use of
-	// Compute by the person makes, gave a session.
 	IsChosen func() bool
 }
 
