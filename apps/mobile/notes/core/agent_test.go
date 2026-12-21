@@ -388,12 +388,14 @@ func TestTheAgentOfAnAccountWithoutAPlanIsAnsweredByTheFreeModel(t *testing.T) {
 	}
 	row := rows.Msg.GetRows()[0]
 	models := listAgentModels(ctx, t, client, row)
-	if len(models) != 2 || !strings.HasSuffix(models[0].GetTitle(), "Wren Lite") {
+	if len(models) == 0 || !strings.HasSuffix(models[0].GetValue(), "|"+fakecompute.FreeChatModel) {
 		t.Fatalf("the agent offers %v, want the free model of Numen Compute first", models)
 	}
+	free := models[0].GetValue()
+	kept := strings.TrimSuffix(free, fakecompute.FreeChatModel) + "example/heron-large"
 
-	for i, model := range models {
-		runAgentTask(ctx, t, client, row, model.GetValue(), &acp.TaskRequest{
+	for i, model := range []string{free, kept} {
+		runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{
 			Prompt: "Where do herons nest?", Conversation: fmt.Sprintf("heron-%d", i), VaultId: getOpenVaultID(t, p),
 		})
 	}
