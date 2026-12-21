@@ -42,7 +42,7 @@ export function useVaultSwitch(
   }
 
   async function choose(id: string): Promise<void> {
-    const choice = findVaultChoice(id, listing.synced.value)
+    const choice = findVaultChoice(id, listing.synced.value.away)
     if (choice === null) return
     if (choice.kind === 'phone') return openMade(() => Promise.resolve(asValue(choice.id)))
     return openMade(() => api.createSyncedVault(choice.vault))
