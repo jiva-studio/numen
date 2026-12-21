@@ -63,7 +63,7 @@ func TestTheHistoryLimitsFollowAnEditOfTheFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"app": {"history": {"mergeSeconds": 5, "days": 7}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	later := time.Now().Add(time.Minute)
+	later := time.Date(2040, time.January, 1, 0, 0, 0, 0, time.UTC)
 	if err := os.Chtimes(path, later, later); err != nil {
 		t.Fatal(err)
 	}
