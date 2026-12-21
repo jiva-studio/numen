@@ -42,13 +42,15 @@ func (s *StoredIdentity) ReadIdentity(ctx context.Context) (identitydomain.Ident
 	return toIdentity(state)
 }
 
-// CheckAbsent returns nil when this device holds no identity that can be used, and identity.ErrIdentityExists when it holds one.
-func (s *StoredIdentity) CheckAbsent(ctx context.Context) error {
+// CheckReplaceable returns nil when this device holds no identity that can be used or one whose backup is not made, and
+// identity.ErrIdentityExists when it holds a backed up one.
+func (s *StoredIdentity) CheckReplaceable(ctx context.Context) error {
 	d, err := s.open()
 	if err != nil {
 		return err
 	}
-	return d.records.checkAbsent(ctx)
+	_, err = d.records.isUnsavedPresent(ctx, d.backup)
+	return err
 }
 
 // AdoptChain keeps chain in place of the chain of state when it extends it, and returns the state it makes
@@ -67,11 +69,19 @@ func (s *StoredIdentity) AdoptChain(ctx context.Context, state identitylib.State
 	return d.records.adoptState(ctx, state, chain)
 }
 
-// WriteJoined keeps the record and the chain of this device once it joined an account. A chain shorter than one of
-// the account this device has held is identity.ErrChainOutdated.
+// WriteJoined keeps the record and the chain of this device once it joined an account, in place of an identity whose
+// backup is not made (identity.ErrIdentityExists for a backed up one). It writes under the creation gate. A chain shorter than one of the account this device has held is identity.ErrChainOutdated.
 func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Record, chain identitylib.Chain) error {
 	d, err := s.open()
 	if err != nil {
+		return err
+	}
+	release, err := d.records.gate.acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("wait for the write of the identity: %w", err)
+	}
+	defer release()
+	if _, err := d.records.isUnsavedPresent(ctx, d.backup); err != nil {
 		return err
 	}
 	if err := checkHighWater(ctx, d.records.keys, chain.Root().Fingerprint().String(), chain.Len()); err != nil {

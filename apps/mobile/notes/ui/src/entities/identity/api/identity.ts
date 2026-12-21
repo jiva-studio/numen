@@ -1,12 +1,14 @@
 /**
  * The calls of the identity the phone makes: reading it, making recovery words, creating the identity from them,
  * starting a restore from the words of another device, and the backup: the words the core keeps until then and the
- * check of three of them; and the link of a device to the identity by a QR code (`link`).
+ * check of three of them; the deletion of the identity from the phone; the link of a device to the identity by a QR code
+ * (`link`) and the devices of the identity (`devices`).
  */
 import { createIdentityClient, type IdentityInfo } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import type { PhoneIdentity, WordAnswer } from '../lib/identity'
+import { createDevicesApi, type DevicesApi } from './devices'
 import { describeFailure, runCall } from './failure'
 import { createLinkApi, type LinkApi } from './link'
 
@@ -24,7 +26,10 @@ export interface IdentityApi {
   getWords(): Promise<Result<readonly string[], string>>
   /** Makes the backup when the three words are right; the core then deletes the words. */
   confirmWords(answers: readonly WordAnswer[]): Promise<Result<undefined, string>>
+  /** Deletes the identity from the phone: its keys and its chain. */
+  delete(): Promise<Result<undefined, string>>
   readonly link: LinkApi
+  readonly devices: DevicesApi
 }
 
 const readIdentity = (info: IdentityInfo): PhoneIdentity => ({
@@ -65,6 +70,12 @@ export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
         const confirmed = await backup.confirmWords(answers)
         return confirmed.ok ? asValue(undefined) : asFailure(describeFailure(confirmed.error))
       }),
+    delete: () =>
+      runCall(async () => {
+        await account.delete()
+        return asValue(undefined)
+      }),
     link: createLinkApi(rpc),
+    devices: createDevicesApi(rpc),
   }
 }

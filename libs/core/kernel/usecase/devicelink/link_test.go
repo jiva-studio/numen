@@ -287,11 +287,70 @@ func TestLink_TheHostScansTheQRCodeOfTheNewDeviceAndApprovesIt(t *testing.T) {
 	}
 }
 
-func TestStartLink_ADeviceWithAnIdentityDoesNotJoin(t *testing.T) {
+// offerAccount runs a link from the QR code of the host until the joiner is asked to join the account of the host.
+func offerAccount(tb testing.TB, host, joiner *linkDevice) *relay {
+	tb.Helper()
+	r := newRelay(tb, host)
+	if _, err := host.start().Execute(tb.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, ""); err != nil {
+		tb.Fatalf("host StartLink() = %v", err)
+	}
+	r.settle(tb, host, joiner)
+	if _, err := joiner.start().Execute(tb.Context(), identitydomain.LinkRoleJoiner, identitydomain.LinkModeScan, host.getLink(tb).QRText); err != nil {
+		tb.Fatalf("joiner StartLink() = %v", err)
+	}
+	r.settle(tb, host, joiner)
+	approvePeer(tb, r, host, joiner)
+	if phase := joiner.getLink(tb).Phase; phase != identitydomain.LinkPhaseConfirmAccount {
+		tb.Fatalf("joiner phase = %s, want CONFIRM_ACCOUNT", phase)
+	}
+	return r
+}
+
+func TestLink_ADeviceWithAnIdentityWithoutBackupJoinsTheAccountInItsPlace(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(getNow())
+	host, joiner := newLinkDevice("Laptop", clock), newLinkDevice("Phone", clock)
+	account := host.createAccount(t).AccountFingerprint
+	own := joiner.createAccount(t).AccountFingerprint
+	r := offerAccount(t, host, joiner)
+
+	if err := joiner.confirm().Execute(t.Context(), true); err != nil {
+		t.Fatalf("ConfirmJoin() = %v", err)
+	}
+	r.settle(t, host, joiner)
+
+	joined, err := joiner.get().Execute(t.Context())
+	if err != nil || joined.AccountFingerprint != account || joined.AccountFingerprint == own {
+		t.Errorf("the phone has the identity %+v (error %v), want the account %s of the laptop in place of its own %s", joined, err, account, own)
+	}
+	if got := len(host.readChain(t).GetRoster().ListActive()); got != 2 {
+		t.Errorf("the chain of the laptop lists %d devices, want 2", got)
+	}
+}
+
+func TestConfirmJoin_ABackupMadeDuringTheLinkKeepsTheIdentityOfTheDevice(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(getNow())
+	host, joiner := newLinkDevice("Laptop", clock), newLinkDevice("Phone", clock)
+	host.createAccount(t)
+	own := joiner.createAccount(t).AccountFingerprint
+	offerAccount(t, host, joiner)
+	joiner.backUp(t)
+
+	if err := joiner.confirm().Execute(t.Context(), true); !errors.Is(err, identitydomain.ErrIdentityExists) {
+		t.Errorf("ConfirmJoin() = %v, want ErrIdentityExists", err)
+	}
+	if kept, err := joiner.get().Execute(t.Context()); err != nil || kept.AccountFingerprint != own {
+		t.Errorf("the phone has the identity %+v (error %v), want its own account %s", kept, err, own)
+	}
+}
+
+func TestStartLink_ADeviceWithABackedUpIdentityDoesNotJoin(t *testing.T) {
 	t.Parallel()
 	clock := testsupport.NewClockAt(getNow())
 	device := newLinkDevice("Desktop", clock)
 	device.createAccount(t)
+	device.backUp(t)
 	_, err := device.start().Execute(t.Context(), identitydomain.LinkRoleJoiner, identitydomain.LinkModeShow, "")
 	if !errors.Is(err, identitydomain.ErrIdentityExists) {
 		t.Errorf("error = %v, want ErrIdentityExists", err)

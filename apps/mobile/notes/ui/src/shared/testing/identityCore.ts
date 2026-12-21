@@ -1,7 +1,8 @@
 /**
  * The IdentityService of the core, in memory, behind the real identity client: the words it makes, the identity it
  * keeps with its words until the check of three of them makes the backup, and a restore that completes once the sync
- * server answered, and the link of a device by a QR code (`linkCore.ts`). A restore takes the place of an identity
+ * server answered, the devices of the identity and the revoke of one, the deletion of the identity, and the link of a
+ * device by a QR code (`linkCore.ts`). A restore takes the place of an identity
  * without backup only when it is asked to. It counts every call it gets.
  */
 import { WIRE_ERROR_CODE, createIdentityRpc } from '@numen/core-client'
@@ -50,6 +51,12 @@ export const COMPUTER_WORDS = [
   'access',
   'accident',
 ] as const
+
+/** The other device of the identity of the phone. */
+export const OTHER_DEVICE = { name: 'Studio desktop', fingerprint: '9D9D 8C8C 7B7B 6A6A' } as const
+
+const REMOVAL_PENDING = 1
+
 interface IdentityCoreOptions {
   readonly readsUntilRestored?: number
   readonly isChainOutdated?: boolean
@@ -74,13 +81,15 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     startRestore: 0,
     getRecoveryWords: 0,
     confirmRecoveryWords: 0,
+    deleteIdentity: 0,
   }
   const sent = {
     created: [] as string[][],
     restored: [] as { words: string[]; confirmUnmarked: boolean; replaceUnsavedIdentity: boolean }[],
     confirmed: [] as { position: number; word: string }[][],
   }
-  let identity: Fingerprints | undefined
+  let identity: Fingerprints |  let pendingReads: number | undefined
+  let isOtherRevoking = false
   let keptWords: readonly string[] | undefined
   let pendingReads: number | undefined
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
@@ -182,6 +191,37 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         if (wrong !== undefined) {
           return { error: WIRE_ERROR_CODE.INVALID_WORDS, detail: `word ${wrong.position}` }
         }
+        keptWords = undefined
+        return {}
+      },
+      listDevices: () => {
+        if (identity === undefined) {
+          return { error: WIRE_ERROR_CODE.NO_IDENTITY, detail: 'this device has no identity' }
+        }
+        return {
+          devices: [
+            { name: 'Pixel', fingerprint: identity.deviceFingerprint, addedAt: '2026-12-15T10:00:00Z', isThis: true },
+            {
+              ...OTHER_DEVICE,
+              addedAt: '2026-12-01T09:00:00Z',
+              removal: isOtherRevoking ? REMOVAL_PENDING : 0,
+            },
+          ],
+        }
+      },
+      revokeDevice: (request) => {
+        if (request.fingerprint === identity?.deviceFingerprint) {
+          return { error: WIRE_ERROR_CODE.NOT_ALLOWED_THIS_DEVICE, detail: 'this device cannot revoke itself' }
+        }
+        if (request.fingerprint !== OTHER_DEVICE.fingerprint) {
+          return { error: WIRE_ERROR_CODE.NOT_FOUND, detail: 'no active device has this fingerprint' }
+        }
+        isOtherRevoking = true
+        return {}
+      },
+      deleteIdentity: () => {
+        calls.deleteIdentity += 1
+        identity = undefined
         keptWords = undefined
         return {}
       },

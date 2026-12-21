@@ -13,6 +13,9 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>>
   restorePending: WORDS.restorePending,
   linkTextInvalid: WORDS.linkTextInvalid,
   linkActive: WORDS.linkActive,
+  lastDevice: WORDS.lastDevice,
+  revokeRaced: WORDS.revokeRaced,
+  notAllowedThisDevice: WORDS.notAllowedThisDevice,
 }
 
 export const describeFailure = (failure: IdentityFailure): string =>

@@ -8,8 +8,10 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-func (c restoreCompletion) isUnsavedPresent(ctx context.Context, backup BackupSource) (bool, error) {
-	state, err := c.records.readState(ctx)
+// isUnsavedPresent reports whether this device holds an identity whose backup is not made, which a restore or a join may
+// replace; a backed up identity is identity.ErrIdentityExists.
+func (r records) isUnsavedPresent(ctx context.Context, backup BackupSource) (bool, error) {
+	state, err := r.readState(ctx)
 	if errors.Is(err, identitydomain.ErrNoIdentity) {
 		return false, nil
 	}
@@ -27,7 +29,7 @@ func (c restoreCompletion) isUnsavedPresent(ctx context.Context, backup BackupSo
 }
 
 func (c restoreCompletion) startOverUnsaved(ctx context.Context, store *pendingStore, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
-	isPresent, err := c.isUnsavedPresent(ctx, replaced)
+	isPresent, err := c.records.isUnsavedPresent(ctx, replaced)
 	if err != nil {
 		return err
 	}
