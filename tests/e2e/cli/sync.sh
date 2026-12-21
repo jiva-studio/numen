@@ -46,17 +46,21 @@ computer() {
 	EOF
 }
 
-# on runs numen as one computer.
-on() {
+# become replaces the shell it runs in with numen run as one computer.
+become() {
 	home="$work/$1"
 	shift
-	HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" \
-		"$work/bin/numen" --registry "$home/vaults.json" --index "$home/index.db" --socket "$home/serve.sock" "$@"
+	export HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache"
+	exec "$work/bin/numen" --index "$home/index.db" --socket "$home/serve.sock" "$@"
 }
 
-# serve keeps the vault of one computer open in the background.
+# on runs numen as one computer.
+on() { (become "$@"); }
+
+# serve keeps the vault of one computer open in the background. The process it starts is numen itself, so a SIGTERM
+# sent to it reaches numen.
 serve() {
-	on "$1" serve meadow >"$work/$1/serve.out" 2>"$work/$1/serve.err" &
+	(become "$1" serve meadow >"$work/$1/serve.out" 2>"$work/$1/serve.err") &
 	pids="$pids $!"
 	wait_for "socket" cat "$work/$1/serve.out"
 }
@@ -93,23 +97,37 @@ wait_for() {
 
 fail() { echo "FAIL: $*" && exit 1; }
 
+# now_ms prints the time in milliseconds, or in whole seconds where date has no %N.
+now_ms() {
+	t=$(date +%s%N)
+	case $t in *N) echo $(($(date +%s) * 1000)) ;; *) echo $((t / 1000000)) ;; esac
+}
+
+# step prints how long the step before took and names the next one.
+started=
+step() {
+	[ -z "$started" ] || echo "  took $(($(now_ms) - started)) ms"
+	[ $# -eq 0 ] || echo "\$ $*"
+	started=$(now_ms)
+}
+
 computer first
 computer second
 printf '# Meadow\n\nThe bees forage on clover.\n' >"$work/first/vault/Meadow.md"
 on first vault add "$work/first/vault" --name meadow >/dev/null
 on second vault add "$work/second/vault" --name meadow >/dev/null
 
-echo "\$ numen identity create (first computer)"
+step "numen identity create (first computer)"
 created=$(on first identity create)
 words=$(echo "$created" | sed -n 's/^words *//p')
 account=$(echo "$created" | sed -n 's/^account *//p')
 [ "$(echo "$words" | wc -w)" -eq 12 ] || fail "identity create printed no 12 words: $created"
 echo "account $account"
 
-echo "\$ numen serve meadow (first computer)"
+step "numen serve meadow (first computer)"
 serve first
 
-echo "\$ md.numen.account CreateCheckout, paid at the payment stand-in"
+step "md.numen.account CreateCheckout, paid at the payment stand-in"
 plan=$(account_call first ListPlans | jq -r '.plans[0].id')
 [ -n "$plan" ] && [ "$plan" != null ] || fail "the account server sells no plan"
 checkout=$(account_call first CreateCheckout "{\"plan\":\"$plan\",\"requestId\":\"cli-checkout-1\"}" | jq -r '.checkoutUrl' | sed -n 's/.*[?&]_ptxn=\([^&]*\).*/\1/p')
@@ -117,34 +135,36 @@ checkout=$(account_call first CreateCheckout "{\"plan\":\"$plan\",\"requestId\":
 curl --silent --show-error --fail -X POST "$NUMEN_SYNC_TEST_PAYMENT_URL/pay?checkout=$checkout&period_end=$(($(date +%s) + 30 * 24 * 3600))" >/dev/null
 wait_for '"phase":"active"' account_call first GetSubscription
 
-echo "\$ md.numen.sync ConnectVault (first computer, new)"
+step "md.numen.sync ConnectVault (first computer, new)"
 vault=$(sync_call first ListVaults | jq -r '.vaults[] | select(.name == "meadow") | .id')
 # The first ConnectVault chooses Numen Sync and wakes its sign-in; it answers that the plan does not allow syncing until
 # the sign-in has read the paid plan.
 wait_for "{}" sync_call first ConnectVault "{\"vaultId\":\"$vault\",\"mode\":\"new\"}"
 wait_for '"state":"connected"' sync_call first ListVaults
 
-echo "\$ numen identity restore (second computer)"
+step "numen identity restore (second computer)"
 echo "$words" | on second identity restore
 serve second
 wait_for "account $account" on second identity show
 
-echo "\$ md.numen.sync ConnectVault (second computer, existing)"
+step "md.numen.sync ConnectVault (second computer, existing)"
 remote=$(wait_for meadow sync_call second ListRemoteVaults | tail -n 1 | jq -r '.vaults[] | select(.name == "meadow") | .remoteId')
 [ -n "$remote" ] || fail "the second computer does not see the synced vault"
 local_vault=$(sync_call second ListVaults | jq -r '.vaults[] | select(.name == "meadow") | .id')
 wait_for "{}" sync_call second ConnectVault "{\"vaultId\":\"$local_vault\",\"mode\":\"existing\",\"remoteId\":\"$remote\"}"
 wait_for "clover" cat "$work/second/vault/Meadow.md"
 
-echo "\$ Hives.md written on the first computer"
+step "Hives.md written on the first computer"
 stamp="hives-$(date +%s)"
 printf '# Hives\n\n%s\n' "$stamp" >"$work/first/vault/Hives.md"
 wait_for "$stamp" cat "$work/second/vault/Hives.md"
 
-echo "\$ numen chat (first computer)"
+step "numen chat (first computer)"
 wait_for "heard: How are the bees?" on first chat "How are the bees?"
 
+step "SIGTERM to both serves"
 for pid in $pids; do kill -TERM "$pid"; done
 for pid in $pids; do wait "$pid" || fail "a process did not end cleanly on SIGTERM"; done
 pids=
+step
 echo "ok"
