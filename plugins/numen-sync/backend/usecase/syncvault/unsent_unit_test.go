@@ -10,9 +10,9 @@ func TestHasUnsentTellsAVaultWithAChangeAndSendsNothing(t *testing.T) {
 	f := newPassFixture(t)
 	f.addSmallFile("Groceries.md", []byte("milk"))
 
-	isEmptyUnsent, emptyErr := f.use.HasUnsent(t.Context(), "vault-1")
+	isEmptyUnsent, emptyErr := NewUnsent(f.use).HasUnsent(t.Context(), "vault-1")
 	f.scan.Changes = []transfer.Change{{Path: "Groceries.md", Hash: "milk", Size: 4}}
-	isChangedUnsent, changedErr := f.use.HasUnsent(t.Context(), "vault-1")
+	isChangedUnsent, changedErr := NewUnsent(f.use).HasUnsent(t.Context(), "vault-1")
 
 	if emptyErr != nil || changedErr != nil {
 		t.Fatalf("HasUnsent failed: %v, %v", emptyErr, changedErr)
@@ -32,7 +32,7 @@ func TestHasUnsentTellsAFileTheStorageRejected(t *testing.T) {
 	f.scan.Changes = []transfer.Change{{Path: "Scan.pdf", Hash: "scan-v1", Size: 8}}
 	f.runAgain(t)
 
-	isUnsent, err := f.use.HasUnsent(t.Context(), "vault-1")
+	isUnsent, err := NewUnsent(f.use).HasUnsent(t.Context(), "vault-1")
 
 	if err != nil {
 		t.Fatal(err)
