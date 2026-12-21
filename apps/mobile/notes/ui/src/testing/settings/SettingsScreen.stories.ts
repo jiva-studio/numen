@@ -93,6 +93,47 @@ export const AccountRestore: Story = {
   },
 }
 
+/** Link a new device shows the QR code of the phone, whole on the screen, for the camera of the other device. */
+export const AccountLink: Story = {
+  args: { start: ['account'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /Link a new device/ }))
+    const code = await canvas.findByRole('img', { name: 'QR code' }, { timeout: 3000 })
+    await waitFor(() => expect(code).toBeVisible())
+    const box = code.getBoundingClientRect()
+    await expect(box.top >= 0 && box.bottom <= window.innerHeight).toBe(true)
+  },
+}
+
+/** The computer that scanned the code is asked about, with its fingerprint to compare. */
+export const AccountLinkAsks: Story = {
+  args: { start: ['account'] },
+  play: async (context) => {
+    await AccountLink.play?.(context)
+    const phone = context.loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>>
+    phone.core.link.scanByNewDevice()
+    const body = within(document.body)
+    await waitFor(() => expect(body.getByRole('button', { name: 'Link device' })).toBeVisible(), { timeout: 3000 })
+  },
+}
+
+/** Use existing opens the camera; one that is not allowed says so, with Try again beside Back. */
+export const AccountScanRefused: Story = {
+  args: {
+    setup: {
+      hasIdentity: false,
+      camera: () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
+    },
+    start: ['account'],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /Use existing/ }))
+    await expect(await canvas.findByText('The camera is not allowed.')).toBeVisible()
+  },
+}
+
 /** The tab transition. */
 export const Appearance: Story = { args: { start: ['appearance'] } }
 
