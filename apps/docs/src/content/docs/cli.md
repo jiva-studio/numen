@@ -26,6 +26,7 @@ numen search Research "entropy"
 | `numen vault remove <vault>` | take a vault off the list, leaving its folder |
 | `numen vault erase <vault> [--yes]` | remove it and move its folder to the trash |
 | `numen vault open <vault>` | set the vault the next window opens |
+| `numen serve <vault>` | keep the vault open with its plugins, without a window, until stopped |
 | `numen scan <vault> [--rebuild-index]` | update the index of a vault --rebuild-index reads every file again and deletes the vectors of every model except the one in use |
 | `numen search <vault> <query>` | full-text search within one vault |
 | `numen query [--limit N] <vault> <query>` | run a search query within one vault |
@@ -40,6 +41,7 @@ numen search Research "entropy"
 | `--index <path>` | where the index lives (default: platform cache directory) |
 | `--registry <path>` | where the vault list lives (default: platform config directory) |
 | `--service-dir <name>` | the folder a vault keeps its identity in (default: .numen) |
+| `--socket <path>` | where serve answers and plugin call asks (default: beside the settings) |
 <!-- END AUTOGEN -->
 
 ## The commands, one at a time
