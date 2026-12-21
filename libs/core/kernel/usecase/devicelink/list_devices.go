@@ -3,6 +3,7 @@ package devicelink
 import (
 	"bytes"
 	"context"
+	"slices"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
@@ -18,15 +19,17 @@ func NewListDevices(d Deps) *ListDevices {
 	return &ListDevices{record: d.record, revokes: d.revokes}
 }
 
-// Execute returns the active devices of the chain of this device in the order they were added; the revoked ones are left out. A device
-// stays until the server took its revoke: one whose revoke waits shows where the removal stands, and one whose revoke failed shows the
-// reason. It returns ErrNoIdentity when this device holds none.
+// Execute returns the active devices of the chain of this device in the order they were added, then the revoked ones in the order they
+// were revoked, each with the device that removed it and when. A device stays active until the server took its revoke: one whose revoke
+// waits shows where the removal stands, and one whose revoke failed shows the reason. It returns ErrNoIdentity when this device holds
+// none.
 func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, error) {
 	state, err := u.record.ReadState(ctx)
 	if err != nil {
 		return nil, err
 	}
-	active := state.Chain.GetRoster().ListActive()
+	roster := state.Chain.GetRoster()
+	active := roster.ListActive()
 	listed := listDevices(active, state.Record.Device.SignerKey())
 	store, release := u.revokes.hold()
 	defer release()
@@ -39,7 +42,27 @@ func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, err
 			listed[at].Removal, listed[at].RemovalDetail = identitydomain.RemovalFailed, reason
 		}
 	}
-	return listed, nil
+	return append(listed, listRemovedDevices(roster)...), nil
+}
+
+func listRemovedDevices(roster identitylib.Roster) []identitydomain.Device {
+	names := map[string]string{}
+	for _, device := range slices.Concat(roster.ListActive(), roster.ListRevoked()) {
+		names[string(device.Public.Sign)] = device.Name
+	}
+	removed := make([]identitydomain.Device, 0, len(roster.ListRevoked()))
+	for _, device := range roster.ListRevoked() {
+		by, at, _ := roster.GetRemoval(device.Public.Sign)
+		removed = append(removed, identitydomain.Device{
+			Name:        device.Name,
+			Fingerprint: device.Public.Fingerprint().String(),
+			AddedAt:     device.AddedAt,
+			IsRevoked:   true,
+			RemovedBy:   names[string(by)],
+			RemovedAt:   at,
+		})
+	}
+	return removed
 }
 
 func listDevices(devices []identitylib.Device, own []byte) []identitydomain.Device {

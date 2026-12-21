@@ -146,7 +146,7 @@ func (u *Publish) report(ctx context.Context, appended error) (bool, error) {
 }
 
 // Adopt gives the core the chain of the server when the server holds a longer one than the core, or one that outranks it
-// at a fork, and tells the person when another device added or removed devices lately.
+// at a fork, and tells the person when the recovery words undid changes of the devices lately.
 type Adopt struct {
 	deps      Deps
 	mu        sync.Mutex
@@ -193,7 +193,7 @@ func (u *Adopt) Execute(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if parsed.Len() <= ownChain.Len() && !parsed.IsPreferredOver(ownChain) {
-		return false, u.notify(ctx, ownChain, own.DeviceSignKey)
+		return false, u.notify(ctx)
 	}
 	if err := u.deps.Core.AdoptChain(ctx, stored); err != nil {
 		return false, err
@@ -202,15 +202,15 @@ func (u *Adopt) Execute(ctx context.Context) (bool, error) {
 	if fork, isFork := parsed.FindFork(ownChain); isFork {
 		forks = append(forks, fork)
 	}
-	return true, u.notify(ctx, parsed, own.DeviceSignKey, forks...)
+	return true, u.notify(ctx, forks...)
 }
 
-func (u *Adopt) notify(ctx context.Context, chain identity.Chain, own []byte, forks ...identity.Fork) error {
+func (u *Adopt) notify(ctx context.Context, forks ...identity.Fork) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	now := u.deps.Clock.Now()
-	u.recordSightings(ctx, chain, now, forks)
-	text := u.sightings.GetLatestNotice(chain, own, now)
+	u.recordSightings(ctx, now, forks)
+	text := u.sightings.GetLatestNotice(now)
 	switch {
 	case text != "":
 		if u.deps.Health.Report(ctx, health.Item{Key: noticeKey, Severity: health.Warning, Text: text}) == nil {
@@ -222,11 +222,12 @@ func (u *Adopt) notify(ctx context.Context, chain identity.Chain, own []byte, fo
 	return nil
 }
 
-func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now time.Time, forks []identity.Fork) {
+func (u *Adopt) recordSightings(ctx context.Context, now time.Time, forks []identity.Fork) {
 	if !u.sightings.IsLoaded() {
-		u.sightings.Load(u.deps.Sightings.ReadEntrySightings(ctx))
+		stored, _ := u.deps.Sightings.ReadEntrySightings(ctx)
+		u.sightings.Load(stored)
 	}
-	if seen, isChanged := u.sightings.Record(chain, now, forks); isChanged {
+	if seen, isChanged := u.sightings.Record(now, forks); isChanged {
 		u.sightings.MarkStored(u.deps.Sightings.WriteEntrySightings(ctx, seen))
 	}
 }

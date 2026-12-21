@@ -150,6 +150,17 @@ func (r Roster) IsKnown(sign ed25519.PublicKey) bool {
 	return ok
 }
 
+// GetRemoval returns the key that signed the revoke of the device, a device key or the recovery key, and the time the
+// signer gave it, and false where the chain does not revoke the device.
+func (r Roster) GetRemoval(device ed25519.PublicKey) (by ed25519.PublicKey, at time.Time, isRemoved bool) {
+	for _, entry := range r.chain.entries[min(1, len(r.chain.entries)):] {
+		if entry.Kind == KindRevokeDevice && entry.Revoke != nil && bytes.Equal(entry.Revoke.Device, device) {
+			return bytes.Clone(entry.Signer), entry.Time, true
+		}
+	}
+	return nil, time.Time{}, false
+}
+
 // GetRevokedSince returns the signing keys revoked by the entries after the prefix.
 func (r Roster) GetRevokedSince(prefix Chain) []ed25519.PublicKey {
 	entries := r.chain.entries

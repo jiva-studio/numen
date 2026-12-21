@@ -60,10 +60,11 @@ func TestRevokeDevice_TheNewKeysReplaceTheRecordOnlyAfterTheServerAcceptedTheCha
 	}
 }
 
-func TestRevokeDevice_RemovesDeviceFromListAndNextSealUsesNewEpoch(t *testing.T) {
+func TestRevokeDevice_ListsTheDeviceAsRemovedByThisOneAndNextSealUsesNewEpoch(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)
-	if err := l.host.revoke().Execute(t.Context(), l.fingerprintOf(t, l.joiner)); err != nil {
+	phone := l.fingerprintOf(t, l.joiner)
+	if err := l.host.revoke().Execute(t.Context(), phone); err != nil {
 		t.Fatal(err)
 	}
 	l.relay.settle(t, l.host, l.joiner)
@@ -72,8 +73,11 @@ func TestRevokeDevice_RemovesDeviceFromListAndNextSealUsesNewEpoch(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(devices) != 1 || !devices[0].IsThis || devices[0].IsRevoked {
-		t.Errorf("devices = %+v, want this device alone", devices)
+	if len(devices) != 2 || !devices[0].IsThis || devices[0].IsRevoked || !devices[0].RemovedAt.IsZero() {
+		t.Fatalf("devices = %+v, want this device first and active", devices)
+	}
+	if removed := devices[1]; removed.Fingerprint != phone || !removed.IsRevoked || removed.RemovedBy != "Laptop" || removed.RemovedAt.IsZero() {
+		t.Errorf("removed device = %+v, want the phone removed by the laptop with the time of the revoke", removed)
 	}
 	sealed, err := l.host.seal().Execute(t.Context(), "md.numen.sync", []byte("c"), []byte("milk"))
 	if err != nil || binary.BigEndian.Uint32(sealed[1:5]) != 1 {

@@ -29,6 +29,8 @@ describe('createIdentityApi devices', () => {
           isRevoked: false,
           removal: 'none',
           removalDetail: '',
+          removedBy: '',
+          removedAt: '',
         },
         {
           name: OTHER_DEVICE.name,
@@ -38,6 +40,8 @@ describe('createIdentityApi devices', () => {
           isRevoked: false,
           removal: 'none',
           removalDetail: '',
+          removedBy: '',
+          removedAt: '',
         },
       ],
     })

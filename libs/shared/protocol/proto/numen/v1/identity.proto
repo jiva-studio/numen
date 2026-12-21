@@ -314,6 +314,10 @@ message DeviceInfo {
   DeviceRemoval removal = 6;
   // removal_detail is the reason a removal failed, set with DEVICE_REMOVAL_FAILED.
   string removal_detail = 7;
+  // removed_by is the name of the device that removed a revoked one, empty where the recovery words removed it.
+  string removed_by = 8;
+  // removed_at is when a revoked device was removed, RFC 3339 in UTC; empty for an active one.
+  string removed_at = 9;
 }
 
 // DeviceRemoval is where the removal of a device stands until the account server took its revoke.

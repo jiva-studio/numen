@@ -220,4 +220,33 @@ describe('devices with the same name', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1]?.html()).toContain(OTHER.fingerprint)
   })
+
+  it('notes a device linked after this one until the list was left once', async () => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-25T12:00:00Z'))
+    try {
+      const linked = { ...OTHER, addedAt: '2026-11-23T10:00:00Z' }
+      const first = await mountSection([THIS, linked])
+      expect(first.get('[role="status"]').text()).toBe(
+        'Phone joined the identity November 23, 2026. If it was not you, restore with the recovery words.',
+      )
+      dispose(first)
+      wrapper = undefined
+
+      const again = await mountSection([THIS, linked])
+      expect(again.find('[role="status"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+      localStorage.clear()
+    }
+  })
+
+  it('shows which device removed another and when, and offers no Remove for it', async () => {
+    const removed = { ...OTHER, isRevoked: true, removedBy: 'Laptop', removedAt: '2026-11-24T09:00:00Z' }
+    const section = await mountSection([THIS, removed])
+    expect(section.findAll('li')[1]?.text()).toContain('Removed by Laptop November 24, 2026')
+    await openMenu(1)
+    expect(findMenuItem(/^Remove$/)).toBeNull()
+  })
 })

@@ -44,7 +44,7 @@ func New(getDir func() (string, error)) *File {
 	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir}
 }
 
-// ReadEntrySightings returns when this device first saw each entry of the chain, nil when nothing was written yet.
+// ReadEntrySightings returns when this device first saw each fork of the chain, nil when nothing was written yet.
 func (f *File) ReadEntrySightings(_ context.Context) (map[string]int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

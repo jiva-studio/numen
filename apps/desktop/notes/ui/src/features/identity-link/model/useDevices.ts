@@ -1,15 +1,28 @@
-/** The device list kept fresh while it is on the screen, and the question before a revoke. */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+/**
+ * The device list kept fresh while it is on the screen, the question before a revoke, and the notes of the devices linked
+ * since the list was last on the screen, which leaving it records in the storage of this window.
+ */
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
+import { formatLongDate } from '@/shared/lib/dates'
+import { getLatestLink, listJoinedDevices } from '../lib/joined'
+import { WORDS } from '../words'
 import type { DeviceCalls } from './types'
 
 const REFRESH_MS = 2000
+const SEEN_KEY = 'numen.devices.seenAt'
 
 export function useDevices(getCalls: () => DeviceCalls) {
   const asked = ref<DeviceInfo | undefined>(undefined)
   const problem = ref('')
   let timer: ReturnType<typeof setInterval> | undefined
+  const seenAt = localStorage.getItem(SEEN_KEY) ?? ''
+  const joined = computed(() =>
+    listJoinedDevices(getCalls().list.value, seenAt, Date.now()).map((device) =>
+      WORDS.deviceJoined(device.name, formatLongDate(device.addedAt, 'en')),
+    ),
+  )
 
   const refresh = (): void => {
     runInBackground(getCalls().load(), () => undefined)
@@ -30,7 +43,9 @@ export function useDevices(getCalls: () => DeviceCalls) {
 
   onBeforeUnmount(() => {
     if (timer !== undefined) clearInterval(timer)
+    const latest = getLatestLink(getCalls().list.value, seenAt)
+    if (latest !== '') localStorage.setItem(SEEN_KEY, latest)
   })
 
-  return { asked, problem, refresh, confirmRevoke }
+  return { asked, problem, joined, refresh, confirmRevoke }
 }

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"maps"
 	"testing"
@@ -393,14 +392,13 @@ func TestAdopt_SkipsAdoptWhenEqualOrShorterAndNotPreferred(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			core := &fakeChainCore{}
 			h := &fakeHealth{}
-			sightings := &fakeSightings{}
 			uc := NewAdopt(Deps{
 				Identity:  &fakeIdentity{pub: session.Identity{Chain: ownBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
 				Chain:     &fakeChain{stored: serverBytes},
 				Core:      core,
 				Health:    h,
 				Clock:     &fakeClock{now: at.Add(time.Hour)},
-				Sightings: sightings,
+				Sightings: &fakeSightings{},
 			})
 			adopted, err := uc.Execute(ctx)
 			if err != nil || adopted {
@@ -412,108 +410,82 @@ func TestAdopt_SkipsAdoptWhenEqualOrShorterAndNotPreferred(t *testing.T) {
 			if len(h.cleared) != 1 || h.cleared[0] != noticeKey {
 				t.Fatalf("cleared = %v, want [%s]", h.cleared, noticeKey)
 			}
-			if sightings.writeCalls != 1 {
-				t.Fatalf("sightings writeCalls = %d, want 1 on fresh sighting store", sightings.writeCalls)
-			}
 		})
 	}
 }
 
-func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
+func TestAdopt_AdoptsALongerChainAndRaisesNoNoticeOfTheDevicesAnotherDeviceChanged(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-	fx := newTestChainFixture(t, at, "A", "B", "C")
+	fx := newTestChainFixture(t, at, "A", "B", "C", "D")
 	fx.addAt(t, fx.recovery, "A", at)
 	fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
 	fx.addAt(t, fx.recovery, "C", at.Add(2*time.Minute))
 	ownBytes := fx.chain.Bytes()
-
 	fx.revokeAt(t, fx.devices["B"], "C", at.Add(3*time.Minute))
+	fx.addAt(t, fx.devices["B"], "D", at.Add(4*time.Minute))
 	serverBytes := fx.chain.Bytes()
-
 	core := &fakeChainCore{}
 	h := &fakeHealth{}
-	sightings := &fakeSightings{stored: map[string]int64{}}
-	clock := &fakeClock{now: at.Add(time.Hour)}
-
 	uc := NewAdopt(Deps{
 		Identity:  &fakeIdentity{pub: session.Identity{Chain: ownBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
 		Chain:     &fakeChain{stored: serverBytes},
 		Core:      core,
 		Health:    h,
-		Clock:     clock,
-		Sightings: sightings,
+		Clock:     &fakeClock{now: at.Add(time.Hour)},
+		Sightings: &fakeSightings{stored: map[string]int64{}},
 	})
 
 	adopted, err := uc.Execute(ctx)
-	if err != nil || !adopted {
-		t.Fatalf("got (%v, %v), want (true, nil)", adopted, err)
-	}
-	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], serverBytes) {
-		t.Fatalf("expected AdoptChain with serverBytes")
-	}
-	if len(h.reported) != 1 || h.reported[0].Key != noticeKey || h.reported[0].Severity != health.Warning {
-		t.Fatalf("reported = %+v, want single warning under %s", h.reported, noticeKey)
-	}
-	wantText := devicenotice.GetRevokedNotice(clock.now)
-	if h.reported[0].Text != wantText {
-		t.Fatalf("notice text = %q, want %q", h.reported[0].Text, wantText)
-	}
-	if sightings.writeCalls != 1 {
-		t.Fatalf("sightings writeCalls = %d, want 1", sightings.writeCalls)
-	}
 
-	// Device B (the revoker) receives no revocation notice.
-	hRevoker := &fakeHealth{}
-	ucRevoker := NewAdopt(Deps{
-		Identity:  &fakeIdentity{pub: session.Identity{Chain: serverBytes, DeviceSignKey: fx.devices["B"].Public().Sign}},
-		Chain:     &fakeChain{stored: serverBytes},
-		Core:      &fakeChainCore{},
-		Health:    hRevoker,
-		Clock:     clock,
-		Sightings: &fakeSightings{stored: map[string]int64{}},
-	})
-	if _, err := ucRevoker.Execute(ctx); err != nil {
+	if err != nil || !adopted || len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], serverBytes) {
+		t.Fatalf("got (%v, %v), want the chain of the server adopted", adopted, err)
+	}
+	if len(h.reported) != 0 || len(h.cleared) != 1 {
+		t.Errorf("reported %+v, cleared %v; want no notice and the old one cleared", h.reported, h.cleared)
+	}
+}
+
+type forkFixture struct {
+	testChainFixture
+	own  identity.Chain
+	fork identity.Chain
+	at   time.Time
+}
+
+func newForkFixture(t *testing.T) forkFixture {
+	t.Helper()
+	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+	fx := newTestChainFixture(t, at, "A", "B", "C", "D")
+	fx.addAt(t, fx.recovery, "A", at)
+	base := fx.chain
+	// Device A adds B and C; the recovery words fork from before them by adding D, a shorter chain that is preferred.
+	fx.addAt(t, fx.devices["A"], "B", at.Add(time.Minute))
+	fx.addAt(t, fx.devices["A"], "C", at.Add(2*time.Minute))
+	fork, err := base.AppendDevice(fx.recovery, fx.devices["D"].Public(), "D", at.Add(3*time.Minute))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(hRevoker.reported) != 0 {
-		t.Fatalf("revoker got notices %+v, want none", hRevoker.reported)
-	}
+	return forkFixture{testChainFixture: fx, own: fx.chain, fork: fork, at: at}
 }
 
 func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-
-	fx := newTestChainFixture(t, at, "A", "B", "C", "D")
-	fx.addAt(t, fx.recovery, "A", at)
-	baseChain := fx.chain
-
-	// Device A adds B and C -> length 4.
-	fx.addAt(t, fx.devices["A"], "B", at.Add(time.Minute))
-	fx.addAt(t, fx.devices["A"], "C", at.Add(2*time.Minute))
-	ownChain := fx.chain
-
-	// Recovery forks from baseChain by adding D -> length 3, shorter than ownChain but preferred.
-	forkChain, err := baseChain.AppendDevice(fx.recovery, fx.devices["D"].Public(), "D", at.Add(3*time.Minute))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fork, isFork := forkChain.FindFork(ownChain)
+	fx := newForkFixture(t)
+	fork, isFork := fx.fork.FindFork(fx.own)
 	if !isFork {
-		t.Fatal("expected forkChain to be a fork of ownChain")
+		t.Fatal("expected the chain of the recovery words to be a fork of the own chain")
 	}
-
 	core := &fakeChainCore{}
 	h := &fakeHealth{}
 	sightings := &fakeSightings{stored: map[string]int64{}}
-	clock := &fakeClock{now: at.Add(2 * time.Hour)}
-
+	seenAt := fx.at.Add(2 * time.Hour)
+	clock := &fakeClock{now: seenAt}
 	uc := NewAdopt(Deps{
-		Identity:  &fakeIdentity{pub: session.Identity{Chain: ownChain.Bytes(), DeviceSignKey: fx.devices["A"].Public().Sign}},
-		Chain:     &fakeChain{stored: forkChain.Bytes()},
+		Identity:  &fakeIdentity{pub: session.Identity{Chain: fx.own.Bytes(), DeviceSignKey: fx.devices["A"].Public().Sign}},
+		Chain:     &fakeChain{stored: fx.fork.Bytes()},
 		Core:      core,
 		Health:    h,
 		Clock:     clock,
@@ -524,24 +496,23 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	if err != nil || !adopted {
 		t.Fatalf("got (%v, %v), want (true, nil)", adopted, err)
 	}
-	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], forkChain.Bytes()) {
-		t.Fatalf("expected AdoptChain with forkChain")
+	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], fx.fork.Bytes()) {
+		t.Fatalf("expected AdoptChain with the fork")
 	}
 	forkKey := devicenotice.GetForkKey(fork)
-	if sightings.stored[forkKey] != clock.now.Unix() {
-		t.Fatalf("fork sighting = %d, want %d", sightings.stored[forkKey], clock.now.Unix())
+	if sightings.stored[forkKey] != seenAt.Unix() {
+		t.Fatalf("fork sighting = %d, want %d", sightings.stored[forkKey], seenAt.Unix())
 	}
-	if len(h.reported) != 1 || h.reported[0].Text != devicenotice.GetForkNotice(clock.now) {
-		t.Fatalf("reported = %+v, want fork notice %q", h.reported, devicenotice.GetForkNotice(clock.now))
+	if len(h.reported) != 1 || h.reported[0].Key != noticeKey || h.reported[0].Severity != health.Warning || h.reported[0].Text != devicenotice.GetForkNotice(seenAt) {
+		t.Fatalf("reported = %+v, want the fork notice %q", h.reported, devicenotice.GetForkNotice(seenAt))
 	}
 
-	// Re-adopting the same fork later does not overwrite the sighting timestamp.
-	later := clock.now.Add(identity.CoolingOff - time.Second)
-	clock.now = later
+	// Adopting the same fork later keeps the first sighting.
+	clock.now = seenAt.Add(identity.CoolingOff - time.Second)
 	if _, err := uc.Execute(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if sightings.stored[forkKey] != at.Add(2*time.Hour).Unix() {
+	if sightings.stored[forkKey] != seenAt.Unix() {
 		t.Fatalf("fork sighting overwritten to %d", sightings.stored[forkKey])
 	}
 	if len(h.reported) != 2 {
@@ -549,7 +520,7 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	}
 
 	// Exactly at CoolingOff boundary, fork notice is cleared.
-	clock.now = at.Add(2 * time.Hour).Add(identity.CoolingOff)
+	clock.now = seenAt.Add(identity.CoolingOff)
 	if _, err := uc.Execute(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -558,172 +529,44 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	}
 }
 
-func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
+func TestAdopt_WritesTheSightingsAgainAfterAFailedWrite(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-
-	t.Run("fresh sightings use signer time when older than now", func(t *testing.T) {
-		fx := newTestChainFixture(t, at, "A", "B", "C")
-		fx.addAt(t, fx.recovery, "A", at)
-		fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
-		fx.addAt(t, fx.devices["B"], "C", at.Add(2*time.Minute))
-		chainBytes := fx.chain.Bytes()
-
-		// Now is past CoolingOff from signer time -> fresh sightings record signer time, so no notice.
-		h := &fakeHealth{}
-		sightings := &fakeSightings{stored: nil}
-		clock := &fakeClock{now: at.Add(2*time.Minute + identity.CoolingOff)}
-		uc := NewAdopt(Deps{
-			Identity:  &fakeIdentity{pub: session.Identity{Chain: chainBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
-			Chain:     &fakeChain{stored: chainBytes},
-			Core:      &fakeChainCore{},
-			Health:    h,
-			Clock:     clock,
-			Sightings: sightings,
-		})
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if len(h.reported) != 0 {
-			t.Fatalf("expected no notice for old entry on fresh sightings, got %+v", h.reported)
-		}
-		additions := fx.chain.GetRoster().ListDeviceAdditions()
-		idHex := hex.EncodeToString(additions[0].ID[:])
-		if sightings.stored[idHex] != additions[0].At.Unix() {
-			t.Fatalf("stored sighting = %d, want signer time %d", sightings.stored[idHex], additions[0].At.Unix())
-		}
-		if sightings.readCalls != 1 || sightings.writeCalls != 1 {
-			t.Fatalf("readCalls=%d writeCalls=%d, want 1 and 1", sightings.readCalls, sightings.writeCalls)
-		}
-		// Second run with no changes does not read or write again.
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if sightings.readCalls != 1 || sightings.writeCalls != 1 {
-			t.Fatalf("after second run readCalls=%d writeCalls=%d, want 1 and 1", sightings.readCalls, sightings.writeCalls)
-		}
+	fx := newForkFixture(t)
+	sightings := &fakeSightings{readErr: errFakeSightings, writeErr: errFakeSightings}
+	uc := NewAdopt(Deps{
+		Identity:  &fakeIdentity{pub: session.Identity{Chain: fx.own.Bytes(), DeviceSignKey: fx.devices["A"].Public().Sign}},
+		Chain:     &fakeChain{stored: fx.fork.Bytes()},
+		Core:      &fakeChainCore{},
+		Health:    &fakeHealth{},
+		Clock:     &fakeClock{now: fx.at.Add(time.Hour)},
+		Sightings: sightings,
 	})
+	if _, err := uc.Execute(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sightings.writeErr = nil
+	if _, err := uc.Execute(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uc.Execute(ctx); err != nil {
+		t.Fatal(err)
+	}
 
-	t.Run("fresh sightings clamp future signer time to now", func(t *testing.T) {
-		fx := newTestChainFixture(t, at, "A", "B", "C")
-		fx.addAt(t, fx.recovery, "A", at)
-		fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
-		futureAt := at.Add(10 * time.Hour)
-		fx.addAt(t, fx.devices["B"], "C", futureAt)
-		chainBytes := fx.chain.Bytes()
-
-		h := &fakeHealth{}
-		sightings := &fakeSightings{stored: nil}
-		clock := &fakeClock{now: at.Add(2 * time.Hour)}
-		uc := NewAdopt(Deps{
-			Identity:  &fakeIdentity{pub: session.Identity{Chain: chainBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
-			Chain:     &fakeChain{stored: chainBytes},
-			Core:      &fakeChainCore{},
-			Health:    h,
-			Clock:     clock,
-			Sightings: sightings,
-		})
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		additions := fx.chain.GetRoster().ListDeviceAdditions()
-		idHex := hex.EncodeToString(additions[0].ID[:])
-		if sightings.stored[idHex] != clock.now.Unix() {
-			t.Fatalf("stored sighting = %d, want clamped now %d", sightings.stored[idHex], clock.now.Unix())
-		}
-		if len(h.reported) != 1 {
-			t.Fatalf("expected notice for clamped entry, got %+v", h.reported)
-		}
-	})
-
-	t.Run("read error treats sightings as non-fresh and records at now", func(t *testing.T) {
-		fx := newTestChainFixture(t, at, "A", "B", "C")
-		fx.addAt(t, fx.recovery, "A", at)
-		fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
-		fx.addAt(t, fx.devices["B"], "C", at.Add(2*time.Minute))
-		chainBytes := fx.chain.Bytes()
-
-		h := &fakeHealth{}
-		sightings := &fakeSightings{readErr: errFakeSightings}
-		clock := &fakeClock{now: at.Add(100 * time.Hour)}
-		uc := NewAdopt(Deps{
-			Identity:  &fakeIdentity{pub: session.Identity{Chain: chainBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
-			Chain:     &fakeChain{stored: chainBytes},
-			Core:      &fakeChainCore{},
-			Health:    h,
-			Clock:     clock,
-			Sightings: sightings,
-		})
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		additions := fx.chain.GetRoster().ListDeviceAdditions()
-		idHex := hex.EncodeToString(additions[0].ID[:])
-		if sightings.stored[idHex] != clock.now.Unix() {
-			t.Fatalf("stored sighting = %d, want now %d when read failed", sightings.stored[idHex], clock.now.Unix())
-		}
-		if len(h.reported) != 1 {
-			t.Fatalf("expected notice when sighting read failed, got %+v", h.reported)
-		}
-	})
-
-	t.Run("write failure sets unsaved and retries on next call", func(t *testing.T) {
-		fx := newTestChainFixture(t, at, "A")
-		fx.addAt(t, fx.recovery, "A", at)
-		chainBytes := fx.chain.Bytes()
-
-		sightings := &fakeSightings{stored: nil, writeErr: errFakeSightings}
-		uc := NewAdopt(Deps{
-			Identity:  &fakeIdentity{pub: session.Identity{Chain: chainBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
-			Chain:     &fakeChain{stored: chainBytes},
-			Core:      &fakeChainCore{},
-			Health:    &fakeHealth{},
-			Clock:     &fakeClock{now: at.Add(time.Hour)},
-			Sightings: sightings,
-		})
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if sightings.writeCalls != 1 {
-			t.Fatalf("writeCalls = %d, want 1", sightings.writeCalls)
-		}
-		// Now allow writes; the second call writes the sightings the first could not.
-		sightings.writeErr = nil
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if sightings.writeCalls != 2 {
-			t.Fatalf("writeCalls = %d, want 2 after retry", sightings.writeCalls)
-		}
-		// The third call has nothing new and writes nothing.
-		if _, err := uc.Execute(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if sightings.writeCalls != 2 {
-			t.Fatalf("writeCalls = %d, want 2 after saved", sightings.writeCalls)
-		}
-	})
+	if sightings.readCalls != 1 || sightings.writeCalls != 2 {
+		t.Errorf("readCalls=%d writeCalls=%d, want one read, the failed write and its retry", sightings.readCalls, sightings.writeCalls)
+	}
 }
 
 func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-	fx := newTestChainFixture(t, at, "A", "B", "C")
-	fx.addAt(t, fx.recovery, "A", at)
-	fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
-	baseBytes := fx.chain.Bytes()
-
-	fx.addAt(t, fx.devices["B"], "C", at.Add(2*time.Minute))
-	addedBytes := fx.chain.Bytes()
-
+	fx := newForkFixture(t)
 	h := &fakeHealth{clearErr: errFakeHealth}
-	clock := &fakeClock{now: at.Add(time.Hour)}
-	chain := &fakeChain{stored: baseBytes}
-	ident := &fakeIdentity{pub: session.Identity{Chain: baseBytes, DeviceSignKey: fx.devices["A"].Public().Sign}}
+	clock := &fakeClock{now: fx.at.Add(time.Hour)}
+	chain := &fakeChain{stored: fx.own.Bytes()}
 	uc := NewAdopt(Deps{
-		Identity:  ident,
+		Identity:  &fakeIdentity{pub: session.Identity{Chain: fx.own.Bytes(), DeviceSignKey: fx.devices["A"].Public().Sign}},
 		Chain:     chain,
 		Core:      &fakeChainCore{},
 		Health:    h,
@@ -731,7 +574,7 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 		Sightings: &fakeSightings{stored: map[string]int64{}},
 	})
 
-	// Clear fails on first run -> isClean stays false, so second run retries Clear.
+	// Clear fails on first run, so the second run retries Clear.
 	if _, err := uc.Execute(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -742,7 +585,7 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 	if len(h.cleared) != 2 {
 		t.Fatalf("cleared = %d, want 2 (initial failed + retry)", len(h.cleared))
 	}
-	// Third clean run skips Clear because isClean is now true.
+	// A third clean run skips Clear.
 	if _, err := uc.Execute(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -750,8 +593,8 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 		t.Fatalf("cleared = %d, want 2 when already clean", len(h.cleared))
 	}
 
-	// Report fails -> isRaised stays false, so when notice expires Clear is NOT called.
-	chain.stored = addedBytes
+	// Report fails, so when the notice expires Clear is not called.
+	chain.stored = fx.fork.Bytes()
 	h.reportErr = errFakeHealth
 	if _, err := uc.Execute(ctx); err != nil {
 		t.Fatal(err)
@@ -765,44 +608,5 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 	}
 	if len(h.cleared) != 2 {
 		t.Fatalf("cleared = %d, want 2 when Report had failed", len(h.cleared))
-	}
-}
-
-func TestAdopt_ClearsTheNoticeOfAnotherDeviceOnceItIsOld(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-	fx := newTestChainFixture(t, at, "A", "B", "C")
-	fx.addAt(t, fx.recovery, "A", at)
-	fx.addAt(t, fx.recovery, "B", at.Add(time.Minute))
-	baseBytes := fx.chain.Bytes()
-	fx.addAt(t, fx.devices["B"], "C", at.Add(2*time.Minute))
-	addedBytes := fx.chain.Bytes()
-	h := &fakeHealth{}
-	clock := &fakeClock{now: at.Add(time.Hour)}
-	chain := &fakeChain{stored: baseBytes}
-	uc := NewAdopt(Deps{
-		Identity:  &fakeIdentity{pub: session.Identity{Chain: baseBytes, DeviceSignKey: fx.devices["A"].Public().Sign}},
-		Chain:     chain,
-		Core:      &fakeChainCore{},
-		Health:    h,
-		Clock:     clock,
-		Sightings: &fakeSightings{stored: map[string]int64{}},
-	})
-	if _, err := uc.Execute(ctx); err != nil {
-		t.Fatal(err)
-	}
-	chain.stored = addedBytes
-	if _, err := uc.Execute(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	clock.now = clock.now.Add(identity.CoolingOff)
-	if _, err := uc.Execute(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	if len(h.reported) != 1 || len(h.cleared) != 2 {
-		t.Errorf("reported %d, cleared %d; want the notice raised once and cleared again once it is old", len(h.reported), len(h.cleared))
 	}
 }

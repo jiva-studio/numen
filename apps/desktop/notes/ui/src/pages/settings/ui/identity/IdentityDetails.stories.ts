@@ -35,6 +35,8 @@ const THIS_DEVICE: DeviceInfo = {
   isRevoked: false,
   removal: 'none',
   removalDetail: '',
+  removedBy: '',
+  removedAt: '',
 }
 
 const PHONE: DeviceInfo = {
@@ -45,6 +47,8 @@ const PHONE: DeviceInfo = {
   isRevoked: false,
   removal: 'none',
   removalDetail: '',
+  removedBy: '',
+  removedAt: '',
 }
 
 const createCalls = (devices: readonly DeviceInfo[]): DeviceCalls => ({

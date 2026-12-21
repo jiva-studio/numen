@@ -2,7 +2,8 @@
 /**
  * The devices of the identity: a list with the fingerprint of each (this device alone until the list arrives), the
  * dialog that links a new device by a QR code when `isLinking` is set, and the revoke of a device after a question.
- * A right-click on a device that is not this one opens a menu with Remove; a hint says so.
+ * A right-click on a device that is not this one opens a menu with Remove; a hint says so. Above the list stands a note
+ * of each device linked since the list was last on the screen.
  */
 import { computed } from 'vue'
 import { ConfirmDialog } from '@numen/ui'
@@ -25,7 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'update:is-linking', value: boolean): void }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { asked, problem, refresh, confirmRevoke } = useDevices(() => props.calls)
+const { asked, problem, joined, refresh, confirmRevoke } = useDevices(() => props.calls)
 const host = useHostLink(
   () => props.calls.link,
   () => props.isLinking,
@@ -46,6 +47,7 @@ function onClose(): void {
 
 <template>
   <section class="devices" :aria-label="words.devices">
+    <p v-for="text in joined" :key="text" role="status" class="devices__joined">{{ text }}</p>
     <ul class="devices__list" :aria-label="words.devices">
       <DeviceRow
         v-for="device in shown"
@@ -92,6 +94,12 @@ function onClose(): void {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.devices__joined {
+  margin: 0;
+  font-size: var(--numen-text-2);
+  color: var(--numen-hushed);
 }
 
 .devices__problem {

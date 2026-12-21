@@ -2010,6 +2010,10 @@ type DeviceInfo struct {
 	Removal DeviceRemoval `protobuf:"varint,6,opt,name=removal,proto3,enum=numen.v1.DeviceRemoval" json:"removal,omitempty"`
 	// removal_detail is the reason a removal failed, set with DEVICE_REMOVAL_FAILED.
 	RemovalDetail string `protobuf:"bytes,7,opt,name=removal_detail,json=removalDetail,proto3" json:"removal_detail,omitempty"`
+	// removed_by is the name of the device that removed a revoked one, empty where the recovery words removed it.
+	RemovedBy string `protobuf:"bytes,8,opt,name=removed_by,json=removedBy,proto3" json:"removed_by,omitempty"`
+	// removed_at is when a revoked device was removed, RFC 3339 in UTC; empty for an active one.
+	RemovedAt     string `protobuf:"bytes,9,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2089,6 +2093,20 @@ func (x *DeviceInfo) GetRemoval() DeviceRemoval {
 func (x *DeviceInfo) GetRemovalDetail() string {
 	if x != nil {
 		return x.RemovalDetail
+	}
+	return ""
+}
+
+func (x *DeviceInfo) GetRemovedBy() string {
+	if x != nil {
+		return x.RemovedBy
+	}
+	return ""
+}
+
+func (x *DeviceInfo) GetRemovedAt() string {
+	if x != nil {
+		return x.RemovedAt
 	}
 	return ""
 }
@@ -2641,7 +2659,7 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x11CancelLinkRequest\"W\n" +
 	"\x12CancelLinkResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xef\x01\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xad\x02\n" +
 	"\n" +
 	"DeviceInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -2651,7 +2669,11 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"is_revoked\x18\x05 \x01(\bR\tisRevoked\x121\n" +
 	"\aremoval\x18\x06 \x01(\x0e2\x17.numen.v1.DeviceRemovalR\aremoval\x12%\n" +
-	"\x0eremoval_detail\x18\a \x01(\tR\rremovalDetail\"\x14\n" +
+	"\x0eremoval_detail\x18\a \x01(\tR\rremovalDetail\x12\x1d\n" +
+	"\n" +
+	"removed_by\x18\b \x01(\tR\tremovedBy\x12\x1d\n" +
+	"\n" +
+	"removed_at\x18\t \x01(\tR\tremovedAt\"\x14\n" +
 	"\x12ListDevicesRequest\"\x88\x01\n" +
 	"\x13ListDevicesResponse\x12.\n" +
 	"\adevices\x18\x01 \x03(\v2\x14.numen.v1.DeviceInfoR\adevices\x12)\n" +

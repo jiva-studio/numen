@@ -209,6 +209,8 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     getKeptWords: () => keptWords,
     /** The link calls the core got, and the other device of a link. */
     link,
+    /** Adds a device to the identity, as a link from another device does. */
+    addDevice: devices.addDevice,
     /** Makes the next call of `name` fail as a lost connection. */
     failNext: (name: keyof typeof failing): void => {
       failing[name] = calls[name] + 1

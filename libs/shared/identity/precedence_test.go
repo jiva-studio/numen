@@ -130,3 +130,22 @@ func TestListDeviceRevocations_ListsOnlyTheRevokesSignedByADevice(t *testing.T) 
 		t.Errorf("at = %v, by words = %+v, want the time of the entry and no revoke by the words", byDevice[0].At, byWords)
 	}
 }
+
+func TestGetRemoval_NamesTheSignerAndTheTimeOfTheRevoke(t *testing.T) {
+	t.Parallel()
+	x := newTakeover(t)
+
+	by, at, isRemoved := x.stolen.GetRoster().GetRemoval(x.second.Public().Sign)
+	byWords, _, isRemovedByWords := x.recovery.GetRoster().GetRemoval(x.first.Public().Sign)
+	_, _, isActiveRemoved := x.stolen.GetRoster().GetRemoval(x.first.Public().Sign)
+
+	if !isRemoved || string(by) != string(x.first.Public().Sign) || !at.Equal(epoch().Add(2*time.Hour)) {
+		t.Errorf("removal = %x at %v, %t, want the first device at the time of the entry", by, at, isRemoved)
+	}
+	if !isRemovedByWords || string(byWords) != string(x.recovery.Root().Sign) {
+		t.Errorf("removal by the words = %x, %t, want the recovery key", byWords, isRemovedByWords)
+	}
+	if isActiveRemoved {
+		t.Error("an active device has a removal")
+	}
+}

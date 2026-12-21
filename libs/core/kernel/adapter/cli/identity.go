@@ -183,8 +183,11 @@ func (c listDevicesCommand) Run(ctx context.Context, term terminal, args []strin
 	r := newReporter(term.out)
 	for _, device := range devices {
 		this := ""
-		if device.IsThis {
+		switch {
+		case device.IsThis:
 			this = "  (this device)"
+		case device.IsRevoked:
+			this = "  removed " + device.RemovedAt.UTC().Format(time.RFC3339)
 		}
 		r.WriteFormat("%s  %s  added %s%s\n", device.Fingerprint, device.Name, device.AddedAt.UTC().Format(time.RFC3339), this)
 	}

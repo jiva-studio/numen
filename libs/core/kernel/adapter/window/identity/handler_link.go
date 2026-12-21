@@ -107,6 +107,10 @@ func (h *Handler) ListDevices(
 	}
 	listed := make([]*v1.DeviceInfo, 0, len(devices))
 	for _, device := range devices {
+		removedAt := ""
+		if device.IsRevoked {
+			removedAt = device.RemovedAt.UTC().Format(time.RFC3339)
+		}
 		listed = append(listed, &v1.DeviceInfo{
 			Name:          device.Name,
 			Fingerprint:   device.Fingerprint,
@@ -115,6 +119,8 @@ func (h *Handler) ListDevices(
 			IsRevoked:     device.IsRevoked,
 			Removal:       getRemovalCode(device.Removal),
 			RemovalDetail: device.RemovalDetail,
+			RemovedBy:     device.RemovedBy,
+			RemovedAt:     removedAt,
 		})
 	}
 	return connect.NewResponse(&v1.ListDevicesResponse{Devices: listed}), nil

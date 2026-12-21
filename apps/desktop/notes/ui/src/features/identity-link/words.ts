@@ -6,6 +6,10 @@ export const WORDS = {
   deviceThis: 'This device',
   deviceMenu: (name: string) => `Actions for ${name}`,
   deviceLinked: (date: string) => (date === '' ? 'Linked' : `Linked ${date}`),
+  deviceRemoved: (by: string, date: string) =>
+    by === '' ? `Removed with the recovery words ${date}` : `Removed by ${by} ${date}`,
+  deviceJoined: (name: string, date: string) =>
+    `${name} joined the identity ${date}. If it was not you, restore with the recovery words.`,
   deviceRevoke: 'Remove',
   deviceRevokeTitle: 'Remove this device?',
   deviceRevokeWarning: (name: string, fingerprint: string) =>

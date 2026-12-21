@@ -195,7 +195,7 @@ func TestListDevices_AnswersThisDeviceWithItsFingerprintAndDate(t *testing.T) {
 		t.Fatalf("ListDevices() = %v, %v, want one device", answer, err)
 	}
 	if !devices[0].GetIsThis() || devices[0].GetIsRevoked() || devices[0].GetName() != "Laptop" ||
-		devices[0].GetFingerprint() != created.GetIdentity().GetDeviceFingerprint() || devices[0].GetAddedAt() != "2026-11-22T12:00:00Z" {
+		devices[0].GetFingerprint() != created.GetIdentity().GetDeviceFingerprint() || devices[0].GetAddedAt() != "2026-11-22T12:00:00Z" || devices[0].GetRemovedAt() != "" {
 		t.Errorf("device = %v", devices[0])
 	}
 }

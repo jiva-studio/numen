@@ -7,7 +7,10 @@
  */
 type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
 
-/** One device of the identity. `isThis` marks the phone; `removalDetail` is the reason of a failed removal. */
+/**
+ * One device of the identity. `isThis` marks the phone; `removalDetail` is the reason of a failed removal; `removedBy`
+ * names the device that removed a revoked one, empty where the recovery words removed it, and `removedAt` is when.
+ */
 export interface PhoneDevice {
   readonly name: string
   readonly fingerprint: string
@@ -16,4 +19,6 @@ export interface PhoneDevice {
   readonly isRevoked: boolean
   readonly removal: DeviceRemoval
   readonly removalDetail: string
+  readonly removedBy: string
+  readonly removedAt: string
 }

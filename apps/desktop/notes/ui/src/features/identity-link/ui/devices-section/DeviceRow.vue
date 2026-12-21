@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * One device of the identity: its name, when it was linked, its fingerprint and whether it is this
- * one. A right-click (or the Menu key) on another device opens a menu with Remove; this one has none, and
- * neither has a device whose removal waits for the account server. Under the row stands where a removal is,
- * or why it failed.
+ * One device of the identity: its name, when it was linked or, for a removed one, by which device and when it was
+ * removed, its fingerprint and whether it is this one. A right-click (or the Menu key) on another device opens a menu
+ * with Remove; this one has none, and neither has a removed device or one whose removal waits for the account server.
+ * Under the row stands where a removal is, or why it failed.
  */
 import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
@@ -20,7 +20,11 @@ const props = defineProps<{ device: DeviceInfo; account?: AccountPlugin }>()
 const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 
 /* --------------------------------- State ---------------------------------- */
-const date = computed(() => formatLongDate(props.device.addedAt, 'en'))
+const detail = computed(() =>
+  props.device.isRevoked
+    ? words.deviceRemoved(props.device.removedBy, formatLongDate(props.device.removedAt, 'en'))
+    : words.deviceLinked(formatLongDate(props.device.addedAt, 'en')),
+)
 
 const hasMenu = computed(
   () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),
@@ -54,7 +58,7 @@ function onChoose(): void {
     :aria-haspopup="hasMenu ? 'menu' : undefined"
     @contextmenu="onContextMenu"
   >
-    <NavigationRow is-static :name="device.name" :detail="words.deviceLinked(date)">
+    <NavigationRow is-static :name="device.name" :detail="detail">
       <template #name-suffix>
         <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
       </template>
