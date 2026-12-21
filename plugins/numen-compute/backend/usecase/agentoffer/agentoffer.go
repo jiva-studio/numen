@@ -67,7 +67,9 @@ type Offer struct {
 // New returns the offer with the answer the store keeps, or none.
 func New(deps Deps) *Offer {
 	isAvailable, _ := deps.Store.Read()
-	return &Offer{deps: deps, isAvailable: isAvailable}
+	return &Offer{
+		deps: deps, mu: sync.Mutex{}, isAvailable: isAvailable, isReported: false, account: "", isRead: false, watch: sync.Once{},
+	}
 }
 
 // IsAvailable reports whether the device holds an identity and was given a session at the last answer.
@@ -153,21 +155,19 @@ func readAnswer(outcome error) (isAvailable bool, isAnswer bool) {
 	return false, false
 }
 
-// StartWatch checks at once and then each time the identity of this device changes, read every interval, until ctx
-// ends. Only the first call starts it.
-func (o *Offer) StartWatch(ctx context.Context, interval time.Duration) {
-	o.watch.Do(func() { go o.runWatch(ctx, interval) })
+// StartWatch checks at once and then at each tick, where the identity of this device changed, until ctx ends. Only the
+// first call starts it.
+func (o *Offer) StartWatch(ctx context.Context, ticks <-chan time.Time) {
+	o.watch.Do(func() { go o.runWatch(ctx, ticks) })
 }
 
-func (o *Offer) runWatch(ctx context.Context, interval time.Duration) {
+func (o *Offer) runWatch(ctx context.Context, ticks <-chan time.Time) {
 	o.Check(ctx)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-ticks:
 			o.CheckIdentity(ctx)
 		}
 	}

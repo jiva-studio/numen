@@ -89,15 +89,17 @@ func (a *App) Mount(s *server.Server) error {
 	a.auto = auto
 	lifetime := context.Background()
 	watch, stopWatch := context.WithCancel(lifetime)
+	identityTicks := time.NewTicker(identityReadInterval)
 	s.AddCloser(func() error {
 		stopWatch()
+		identityTicks.Stop()
 		return nil
 	})
 	s.SetUpdateConfig(func(values map[string]string) {
 		settings.Apply(values)
 		auto.UpdateSettings(lifetime, values)
 		if settings.IsTranscriptionOffered() {
-			built.offer.StartWatch(watch, identityReadInterval)
+			built.offer.StartWatch(watch, identityTicks.C)
 		}
 	})
 	commands, err := newCommands(transcriber)
