@@ -3,8 +3,8 @@
  * The tags of a file as colored dots that overlap like avatars, four at most and the count of the rest,
  * with a tooltip that names every tag.
  */
-import { computed, ref, useTemplateRef } from 'vue'
-import { measureRect, Tooltip, type Box } from '@numen/ui'
+import { computed, ref } from 'vue'
+import { Tooltip, type Position } from '@numen/ui'
 import { getTagColor } from '../../lib/color'
 import { getRestText } from '../../words'
 
@@ -14,8 +14,7 @@ const props = defineProps<{ tags: readonly string[] }>()
 /* --------------------------------- State ---------------------------------- */
 const DOT_LIMIT = 4
 
-const root = useTemplateRef<HTMLElement>('root')
-const at = ref<Box | null>(null)
+const at = ref<Position | null>(null)
 
 const dots = computed(() =>
   props.tags.slice(0, DOT_LIMIT).map((tag) => ({
@@ -28,9 +27,8 @@ const label = computed(() => props.tags.join(', '))
 const data = computed(() => JSON.stringify(props.tags))
 
 /* -------------------------------- Handlers -------------------------------- */
-function onEnter() {
-  const rect = measureRect(root.value)
-  at.value = rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
+function onEnter(event: MouseEvent) {
+  at.value = { x: event.clientX, y: event.clientY }
 }
 
 function onLeave() {
@@ -41,7 +39,6 @@ function onLeave() {
 <template>
   <template v-if="tags.length > 0">
     <span
-      ref="root"
       class="file-tags"
       data-tag-dots
       :data-tags="data"
