@@ -106,6 +106,8 @@ checkout=$(account_call first CreateCheckout "{\"plan\":\"$plan\",\"requestId\":
 [ -n "$checkout" ] || fail "CreateCheckout gave no payment page"
 curl --silent --show-error --fail -X POST "$NUMEN_SYNC_TEST_PAYMENT_URL/pay?checkout=$checkout&period_end=$(($(date +%s) + 30 * 24 * 3600))" >/dev/null
 wait_for '"phase":"active"' account_call first GetSubscription
+# The sync server learns of the payment from the webhook of the payment stand-in, after the account server.
+wait_for '"phase":"active"' sync_call first GetSubscription
 
 echo "\$ md.numen.sync ConnectVault (first computer, new)"
 vault=$(sync_call first ListVaults | jq -r '.vaults[] | select(.name == "meadow") | .id')
