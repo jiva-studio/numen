@@ -24,9 +24,9 @@ func GetID(chosen string) string {
 	return chosen
 }
 
-// Order returns the models with DefaultID first, then the other free ones, then the rest, each in its order: the
+// SortModels returns the models with DefaultID first, then the other free ones, then the rest, each in its order: the
 // first model offered is one every account may use.
-func Order(models []Model) []Model {
+func SortModels(models []Model) []Model {
 	ordered := slices.Clone(models)
 	slices.SortStableFunc(ordered, func(a, b Model) int { return getRank(a) - getRank(b) })
 	return ordered

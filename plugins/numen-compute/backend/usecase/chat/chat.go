@@ -67,7 +67,7 @@ func (u *Chat) findFreeModel(ctx context.Context, refused string) (string, bool)
 	if err != nil {
 		return "", false
 	}
-	for _, one := range chatmodel.Order(models) {
+	for _, one := range chatmodel.SortModels(models) {
 		if one.IsFree && one.ID != refused {
 			return one.ID, true
 		}
@@ -75,7 +75,7 @@ func (u *Chat) findFreeModel(ctx context.Context, refused string) (string, bool)
 	return "", false
 }
 
-// ListModels returns the chat models of the server in the order of chatmodel.Order, and never signs in or creates an identity:
+// ListModels returns the chat models of the server in the order of chatmodel.SortModels, and never signs in or creates an identity:
 // those the account may use while a session lives, the public list without one or when the server ended it.
 func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	access, err := u.deps.Live.GetLiveAccess(ctx)
@@ -89,7 +89,7 @@ func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return chatmodel.Order(models), nil
+	return chatmodel.SortModels(models), nil
 }
 
 func (u *Chat) callWithSession(ctx context.Context, call func(access session.Access) error) error {

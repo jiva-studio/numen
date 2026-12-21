@@ -22,7 +22,7 @@ func TestTheDefaultModelIsOfferedFirstThenTheFreeOnesThenTheRestInTheirOrder(t *
 		{ID: "example/kite"}, {ID: "example/finch", IsFree: true},
 	}
 
-	got := chatmodel.Order(models)
+	got := chatmodel.SortModels(models)
 
 	want := []chatmodel.Model{
 		{ID: chatmodel.DefaultID, IsFree: true}, {ID: "example/wren-large", IsFree: true}, {ID: "example/finch", IsFree: true},
@@ -38,7 +38,7 @@ func TestTheDefaultModelIsOfferedFirstThenTheFreeOnesThenTheRestInTheirOrder(t *
 
 func TestAListWithoutTheDefaultOrFreeModelsKeepsItsOrder(t *testing.T) {
 	models := []chatmodel.Model{{ID: "example/wren-large"}, {ID: "example/heron-small"}}
-	if got := chatmodel.Order(models); !slices.Equal(got, models) {
+	if got := chatmodel.SortModels(models); !slices.Equal(got, models) {
 		t.Errorf("order = %v, want %v", got, models)
 	}
 }

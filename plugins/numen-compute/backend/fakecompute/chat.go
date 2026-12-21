@@ -159,7 +159,7 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 	s.chats = append(s.chats, request)
 	if s.isWithoutPlan && !s.isFreeLocked(request.Model) {
 		writeJSON(w, http.StatusForbidden, map[string]any{
-			"error": map[string]any{codeField: "MODEL_NOT_IN_PLAN", "message": "the model is not in the plan of the account"},
+			errorField: newError("MODEL_NOT_IN_PLAN", "the model is not in the plan of the account"),
 		})
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
 		return Reply{Text: "", ToolCalls: nil}, false
