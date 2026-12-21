@@ -73,6 +73,12 @@ describe('the words a dictation fades in', () => {
     expect(dictation.preview.value).toBeNull()
   })
 
+  it('fades nothing when the dictation starts at the end of a text that has just arrived', async () => {
+    const { dictation, hear } = createPreview('')
+    await hear('Buy peas', 8)
+    expect(dictation.preview.value).toBeNull()
+  })
+
   it('fades nothing when the words heard are taken back to where the dictation started', async () => {
     const { dictation, hear } = createPreview('Buy')
     await hear('Buy peas', 3)
