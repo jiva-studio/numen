@@ -19,7 +19,9 @@
      line set under the rows starts at the name. */
   --numen-sheet-row-pad: 0.75rem;
   --numen-sheet-text-start: calc(2 * var(--numen-sheet-row-pad) + var(--numen-sheet-lead));
-  /* A sheet keeps its rows this far from its edge and rounds them to match its own corners. */
+  /* The one rule of corners: a card, a group, a sheet and a card of its own on a page round by
+     --numen-radius-sheet; a row inside one of them stands --numen-sheet-inset in from its edge and rounds by the
+     rest, --numen-radius-sheet-row, so the two curves run alongside. */
   --numen-sheet-inset: 0.5rem;
   --numen-radius-sheet-row: calc(var(--numen-radius-sheet) - var(--numen-sheet-inset));
   --numen-radius-sheet: 1.375rem;
@@ -34,6 +36,18 @@
   --numen-line-height-phone-search-excerpt: 1.12rem;
   --numen-line-height-phone-search-action: 1.3rem;
   --numen-phone-search-action-ink: light-dark(#6a4d2e, #dcc19d);
+  /* Mixed from what every theme sets, so they follow the theme: the tint of a row that tells of a failure, and the
+     ground of a button in a sheet. */
+  --numen-phone-alarm-tint: color-mix(in srgb, var(--numen-alarm) 16%, var(--numen-surface));
+  --numen-phone-sheet-button: color-mix(in srgb, var(--numen-ink) 7%, var(--numen-raised));
+  /* A pressed button that has a fill of its own: its text colour laid over the fill at a tenth, the state layer of
+     Material 3 and the dimmed highlight of a filled iOS button. A row is lit with the selection instead. */
+  --numen-press-layer: linear-gradient(
+    color-mix(in srgb, currentColor 10%, transparent),
+    color-mix(in srgb, currentColor 10%, transparent)
+  );
+  /* A card that tells of a failure: a title and a quieter line, each one line. */
+  --numen-phone-status-card: 4.5rem;
 }
 
 /* Times, which no multiplier reaches. */
@@ -42,6 +56,8 @@
      slides in the second. */
   --numen-motion-float: 500ms;
   --numen-motion-marker: 350ms;
+  /* A page of settings slides over the one it leaves in this, and back. */
+  --numen-motion-page: 320ms;
   /* A phone screen changes in this: the screen leaving shrinks, both slide,
      the one arriving grows, each step eased in the second. */
   --numen-motion-screen: 620ms;

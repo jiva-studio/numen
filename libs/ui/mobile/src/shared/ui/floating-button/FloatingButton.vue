@@ -62,10 +62,16 @@ const root = useTemplateRef<HTMLButtonElement>('root')
   gap: 0.5rem;
   align-items: center;
   padding-inline: 1.125rem 1.375rem;
+  white-space: nowrap;
+}
+
+.floating-button--pill:not(:has(> svg)) {
+  padding-inline: 1.125rem;
 }
 
 .floating-button--accent,
-.floating-button--alarm {
+.floating-button--alarm,
+.floating-button--positive {
   border: 1px solid transparent;
   box-shadow: none;
   color: var(--numen-accent-ink);
@@ -77,6 +83,15 @@ const root = useTemplateRef<HTMLButtonElement>('root')
 
 .floating-button--alarm {
   background: var(--numen-alarm);
+}
+
+.floating-button--positive {
+  background: var(--numen-positive);
+  color: var(--numen-surface);
+}
+
+.floating-button:active {
+  background-image: var(--numen-press-layer);
 }
 
 .floating-button:focus-visible {

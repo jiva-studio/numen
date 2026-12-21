@@ -331,9 +331,9 @@ describe('App and Numen Sync', () => {
       .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
       ?.click()
     await flushPromises()
-    const toggle = app.get('[data-testid="sync-screen"] [data-testid="semantic-search"]')
+    const toggle = app.get('[data-testid="sync-screen"] [data-testid="semantic-search"] [role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('false')
-    await tap(app, '[data-testid="semantic-search"]')
+    await tap(app, '[data-testid="semantic-search"] [role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('true')
     expect(core.getBodies('WriteSettings')).toEqual([
       {

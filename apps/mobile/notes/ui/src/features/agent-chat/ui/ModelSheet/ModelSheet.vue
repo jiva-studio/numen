@@ -4,7 +4,12 @@
  * reads the list again each time the sheet opens.
  */
 import { computed } from 'vue'
-import { ChoiceSheet } from '@numen/mobile-ui'
+import {
+  ActionSheet,
+  InitialAvatar,
+  type SheetAction,
+  type SheetChoice,
+} from '@numen/mobile-ui'
 import type { AgentModel } from '../../lib/chat'
 import { getModelId, getModelSections } from '../../lib/models'
 import { WORDS } from '../../words'
@@ -26,6 +31,11 @@ const emit = defineEmits<{ choose: [model: AgentModel] }>()
 const sections = computed(() =>
   props.models.length ? getModelSections(props.models, props.inUse, WORDS.model) : [],
 )
+const choices = computed(() => sections.value.flatMap((section) => section.choices))
+const items = computed<readonly SheetAction[]>(() =>
+  choices.value.map((one) => ({ id: one.id, text: one.name })),
+)
+const current = computed(() => choices.value.find((one) => one.isCurrent)?.id ?? '')
 const status = computed(() =>
   props.isLoading ? WORDS.loadingModels : props.problem || WORDS.noModels,
 )
@@ -35,21 +45,33 @@ function onChoose(id: string): void {
   const model = props.models.find((one) => getModelId(one) === id)
   if (model) emit('choose', model)
 }
+
+/* -------------------------------- Helpers --------------------------------- */
+function getChoice(id: string): SheetChoice | undefined {
+  return choices.value.find((one) => one.id === id)
+}
 </script>
 
 <template>
-  <ChoiceSheet
+  <ActionSheet
     v-model:open="isOpen"
     :title="WORDS.model"
-    :sections="sections"
+    :items="items"
+    :current="current"
     :current-label="WORDS.current"
     :away-label="WORDS.absent"
-    @choose="onChoose"
+    is-menu
+    @act="onChoose"
   >
-    <template #empty>
-      <p class="model-sheet__status" role="status">{{ status }}</p>
+    <template #lead="{ item }">
+      <InitialAvatar
+        :initial="getChoice(item.id)?.initial ?? ''"
+        :hue="getChoice(item.id)?.hue ?? 1"
+        size="row"
+      />
     </template>
-  </ChoiceSheet>
+    <p v-if="items.length === 0" class="model-sheet__status" role="status">{{ status }}</p>
+  </ActionSheet>
 </template>
 
 <style scoped>

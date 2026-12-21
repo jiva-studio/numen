@@ -70,6 +70,43 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 
+  &:active {
+    background-image: var(--numen-press-layer);
+  }
+
+  &:focus-visible {
+    outline: var(--numen-ring-width) solid var(--numen-ring);
+    outline-offset: calc(-1 * var(--numen-ring-width));
+  }
+}
+
+/* A row of a settings group: a name, a quieter line under it, and what it holds at its end. */
+@utility settings-row-numen {
+  display: flex;
+  gap: var(--numen-sheet-row-pad);
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--numen-sheet-row);
+  padding: 0.5rem var(--numen-sheet-row-pad);
+  border: 0;
+  border-radius: var(--numen-radius-sheet-row);
+  background: transparent;
+  color: var(--numen-ink);
+  font: inherit;
+  font-size: var(--numen-phone-text);
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+
+  &:is(button, label) {
+    cursor: pointer;
+  }
+
+  /* A press lights the whole row, whatever part of it is touched. */
+  &:is(button, label):active {
+    background: var(--numen-selection-match);
+  }
+
   &:focus-visible {
     outline: var(--numen-ring-width) solid var(--numen-ring);
     outline-offset: calc(-1 * var(--numen-ring-width));
