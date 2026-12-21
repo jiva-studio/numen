@@ -108,21 +108,19 @@ func writeLinkSide(side LinkSide) accountv1.LinkSide {
 }
 
 func readLinkError(err error) error {
-	failure, ok := errors.AsType[*connect.Error](err)
-	if !ok {
-		return accountprotocol.ReadError(err)
-	}
-	switch failure.Code() {
-	case connect.CodeNotFound:
+	failure, isFailure := errors.AsType[*connect.Error](err)
+	if isFailure && failure.Code() == connect.CodeNotFound {
 		return accountprotocol.NewLinkRefusal(accountprotocol.ErrChannelGone, failure)
-	case connect.CodeAborted:
-		return accountprotocol.NewLinkRefusal(accountprotocol.ErrLinkBusy, failure)
-	case connect.CodeResourceExhausted:
-		if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](accountprotocol.ReadError(err)); isLimited {
-			return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, limited)
-		}
-		return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, failure)
-	default:
-		return accountprotocol.ReadError(err)
 	}
+	if isFailure && failure.Code() == connect.CodeAborted {
+		return accountprotocol.NewLinkRefusal(accountprotocol.ErrLinkBusy, failure)
+	}
+	read := accountprotocol.ReadError(err)
+	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](read); isLimited {
+		return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, limited)
+	}
+	if isFailure && failure.Code() == connect.CodeResourceExhausted {
+		return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, failure)
+	}
+	return read
 }

@@ -279,7 +279,8 @@ func readLinkRefusal(failure *connect.Error) error {
 
 // ReadBusyAnswer returns the RateLimitedError of an answer of the server that takes no call for now: 429 or 503 with a
 // Retry-After in seconds, such as the answer of its limit of calls of one account at once. Such an answer has no
-// Connect body, so the wait would be lost on the way to the caller. The answer of a deletion that is pending names a wait too, and is not busy.
+// Connect body, so the wait and the X-Request-ID would be lost on the way to the caller; the error keeps both. The answer
+// of a deletion that is pending names a wait too, and is not busy.
 func ReadBusyAnswer(status int, header http.Header) (RateLimitedError, bool) {
 	if (status != http.StatusServiceUnavailable && status != http.StatusTooManyRequests) || header.Get(HeaderDeletionState) != "" {
 		return RateLimitedError{}, false
@@ -288,5 +289,7 @@ func ReadBusyAnswer(status int, header http.Header) (RateLimitedError, bool) {
 	if !isNamed {
 		return RateLimitedError{}, false
 	}
-	return RateLimitedError{RetryAfter: wait, cause: fmt.Errorf("the server answered %d", status)}, true
+	answer := connect.NewError(connect.CodeUnavailable, fmt.Errorf("the server answered %d", status))
+	answer.Meta().Set(HeaderRequestID, header.Get(HeaderRequestID))
+	return RateLimitedError{RetryAfter: wait, cause: answer}, true
 }

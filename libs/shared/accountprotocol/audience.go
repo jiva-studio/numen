@@ -31,10 +31,10 @@ func NormalizeAddress(address string) (string, error) {
 		host = "[" + host + "]"
 	}
 	port := parsed.Port()
-	if isDefaultPort(scheme, port) {
-		return scheme + "://" + host, nil
+	if !isDefaultPort(scheme, port) {
+		host += ":" + port
 	}
-	return scheme + "://" + host + ":" + port, nil
+	return (&url.URL{Scheme: scheme, Host: host}).String(), nil
 }
 
 func hasExtraAddressParts(parsed *url.URL) bool {
