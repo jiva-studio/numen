@@ -15,7 +15,7 @@ import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
-import { CHATS, COMPUTE_LIMIT, agent, createStoryPhone } from '@/testing/home'
+import { CHATS, COMPUTE_LIMIT, SYNC_FAILURE, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -359,8 +359,39 @@ describe('the home screen', () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Garden, switch vault"]')
 
-    const lines = [...document.querySelectorAll('[role="dialog"] [data-testid="health-line"]')]
-    expect(lines.map((line) => line.textContent?.trim())).toStrictEqual([COMPUTE_LIMIT.text])
+    const status = document.querySelector('[role="dialog"] [data-testid="plugin-health"]')
+    expect(status?.textContent?.trim()).toBe(COMPUTE_LIMIT.text)
+  })
+
+  it('shows a stopped sync in one row, the sign-in first, with no Retry button', async () => {
+    const home = await mountHome({}, createStoryPhone(SYNC_FAILURE))
+    await tap(home, 'button[aria-label="Garden, switch vault"]')
+
+    const sheet = document.querySelector('[role="dialog"]')
+    const rows = [...(sheet?.querySelectorAll('[role="status"]') ?? [])]
+    expect(rows).toHaveLength(1)
+    const lines = [...(rows[0]?.querySelectorAll('span > span') ?? [])]
+    expect(lines.map((line) => line.textContent)).toStrictEqual([
+      'Could not sign in',
+      'Could not sync the vault «Garden»',
+    ])
+    expect(sheet?.textContent).not.toContain(SYNC_FAILURE.listing)
+    expect(
+      [...(sheet?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
+    ).not.toContain('Retry')
+  })
+
+  it('says the synced vaults could not be listed when no plugin names a problem', async () => {
+    const home = await mountHome(
+      {},
+      createStoryPhone({ health: [], listing: SYNC_FAILURE.listing }),
+    )
+    await tap(home, 'button[aria-label="Garden, switch vault"]')
+
+    const rows = [...document.querySelectorAll('[role="dialog"] [role="status"]')]
+    expect(rows.map((row) => row.textContent?.trim())).toStrictEqual([
+      'Could not list the synced vaults',
+    ])
   })
 
   it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {

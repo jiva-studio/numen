@@ -6,9 +6,9 @@
  * `open-settings` too) heads the list. The vault the core opened from a choice is emitted as `opened`; a vault that
  * does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on the
  * screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
- * sync".
+ * sync"; while it is given, a failed listing of the synced vaults is not shown, as it follows from the same failure.
  */
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, useSlots, watch } from 'vue'
 import { Cloud, Settings } from '@lucide/vue'
 import { ChoiceSheet, SheetButton } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -33,6 +33,7 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{ health?: () => unknown }>()
+const slots = useSlots()
 
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
@@ -45,8 +46,6 @@ const isEmpty = computed(
   () => listing.vaults.value.length === 0 && listing.synced.value.length === 0,
 )
 const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
-const listingProblem = computed(() => listing.localProblem.value || listing.syncProblem.value)
-const hasStatus = computed(() => isEmpty.value || listingProblem.value !== '')
 
 /* --------------------------------- Hooks ---------------------------------- */
 onMounted(onLoad)
@@ -75,6 +74,12 @@ function onOpenSettings(close: () => void): void {
   close()
   emit('open-settings')
 }
+
+/* -------------------------------- Helpers --------------------------------- */
+function getListingProblem(): string {
+  if (listing.localProblem.value) return listing.localProblem.value
+  return listing.syncProblem.value && !slots.health ? WORDS.syncedNotListed : ''
+}
 </script>
 
 <template>
@@ -89,7 +94,7 @@ function onOpenSettings(close: () => void): void {
     @act="onCreate"
   >
     <template
-      v-if="listing.isLinked.value === false || $slots.health || hasStatus"
+      v-if="listing.isLinked.value === false || $slots.health || isEmpty || getListingProblem()"
       #head="{ close }"
     >
       <slot name="health" />
@@ -104,11 +109,10 @@ function onOpenSettings(close: () => void): void {
         {{ WORDS.turnOnSync }}
       </button>
       <VaultListStatus
-        v-if="hasStatus"
-        :is-loading="isEmpty && isLoading && !listingProblem"
-        :problem="listingProblem"
+        v-if="isEmpty || getListingProblem()"
+        :is-loading="isEmpty && isLoading && !getListingProblem()"
+        :problem="getListingProblem()"
         :is-empty="isEmpty"
-        @retry="onLoad"
       />
     </template>
     <template #end="{ close }">

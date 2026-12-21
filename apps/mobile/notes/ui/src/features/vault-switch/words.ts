@@ -8,6 +8,6 @@ export const WORDS = {
   turnOnSync: 'Turn on sync',
   empty: 'No vaults yet',
   loading: 'Loading vaults',
-  retry: 'Retry',
+  syncedNotListed: 'Could not list the synced vaults',
   settings: 'Settings',
 } as const

@@ -8,7 +8,11 @@ export const createPluginHealthApi = (transport: Transport) => {
   /** The items of every plugin as lines until the signal aborts: at once and again on every change. */
   async function* watchHealthLines(signal: AbortSignal): AsyncGenerator<readonly HealthLine[]> {
     for await (const items of health.watchHealth(signal)) {
-      yield items.map((item) => ({ id: `${item.pluginId}/${item.key}`, text: item.text }))
+      yield items.map((item) => ({
+        id: `${item.pluginId}/${item.key}`,
+        text: item.text,
+        severity: item.severity,
+      }))
     }
   }
   return {

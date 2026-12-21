@@ -11,10 +11,10 @@ import { createFileTextClients } from '@/shared/api/clients'
 import { createPluginHealthApi } from '@/features/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { createStoryCore } from './fixtures/core'
+import { createStoryCore, type StoryTrouble } from './fixtures/core'
 
 export { CHATS, agent } from './fixtures/chats'
-export { COMPUTE_LIMIT } from './fixtures/core'
+export { COMPUTE_LIMIT, SYNC_FAILURE, type StoryTrouble } from './fixtures/core'
 export { useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
 
@@ -43,9 +43,9 @@ const IDENTITY: IdentityApi = {
   confirmWords: () => Promise.resolve(asFailure('not in the story')),
 }
 
-/** The calls the home screen makes, answered by a core in memory that opens with the garden. */
-export function createStoryPhone() {
-  const core = createStoryCore()
+/** The calls the home screen makes, answered by a core in memory that opens with the garden and has the trouble. */
+export function createStoryPhone(trouble: StoryTrouble = {}) {
+  const core = createStoryCore(trouble)
   return {
     clients: core.clients,
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
