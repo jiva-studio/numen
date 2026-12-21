@@ -90,7 +90,7 @@ func (o *Offer) WaitFirstAnswer(ctx context.Context) {
 
 // Check reads the identity of this device, signs in where it has one and no session lives, and takes the answer.
 func (o *Offer) Check(ctx context.Context) {
-	defer o.closeAnswered()
+	defer o.signalFirstAnswer()
 	account, err := o.readAccount(ctx)
 	if err != nil {
 		return
@@ -129,7 +129,7 @@ func (o *Offer) Record(ctx context.Context, outcome error) {
 	if !isAnswer {
 		return
 	}
-	defer o.closeAnswered()
+	defer o.signalFirstAnswer()
 	o.mu.Lock()
 	isChanged := !o.isDelivered || o.isAvailable != isAvailable
 	o.isAvailable = isAvailable
@@ -153,7 +153,7 @@ func (o *Offer) Record(ctx context.Context, outcome error) {
 	}
 }
 
-func (o *Offer) closeAnswered() {
+func (o *Offer) signalFirstAnswer() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	select {
