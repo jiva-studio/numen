@@ -200,7 +200,12 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         }
         return {
           devices: [
-            { name: 'Pixel', fingerprint: identity.deviceFingerprint, addedAt: '2026-12-15T10:00:00Z', isThis: true },
+            {
+              name: 'Pixel',
+              fingerprint: identity.deviceFingerprint,
+              addedAt: '2026-12-15T10:00:00Z',
+              isThis: true,
+            },
             {
               ...OTHER_DEVICE,
               addedAt: '2026-12-01T09:00:00Z',
@@ -211,10 +216,16 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
       },
       revokeDevice: (request) => {
         if (request.fingerprint === identity?.deviceFingerprint) {
-          return { error: WIRE_ERROR_CODE.NOT_ALLOWED_THIS_DEVICE, detail: 'this device cannot revoke itself' }
+          return {
+            error: WIRE_ERROR_CODE.NOT_ALLOWED_THIS_DEVICE,
+            detail: 'this device cannot revoke itself',
+          }
         }
         if (request.fingerprint !== OTHER_DEVICE.fingerprint) {
-          return { error: WIRE_ERROR_CODE.NOT_FOUND, detail: 'no active device has this fingerprint' }
+          return {
+            error: WIRE_ERROR_CODE.NOT_FOUND,
+            detail: 'no active device has this fingerprint',
+          }
         }
         isOtherRevoking = true
         return {}

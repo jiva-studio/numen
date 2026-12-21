@@ -20,17 +20,15 @@ export function createDevicesApi(rpc: MobileClients['identity']): DevicesApi {
         const listed = await devices.listDevices()
         if (!listed.ok) return asFailure(describeFailure(listed.error))
         return asValue(
-          listed.value.map(
-            (device): PhoneDevice => ({
-              name: device.name,
-              fingerprint: device.fingerprint,
-              addedAt: device.addedAt,
-              isThis: device.isThis,
-              isRevoked: device.isRevoked,
-              removal: device.removal,
-              removalDetail: device.removalDetail,
-            }),
-          ),
+          listed.value.map((device): PhoneDevice => ({
+            name: device.name,
+            fingerprint: device.fingerprint,
+            addedAt: device.addedAt,
+            isThis: device.isThis,
+            isRevoked: device.isRevoked,
+            removal: device.removal,
+            removalDetail: device.removalDetail,
+          })),
         )
       }),
     revoke: (fingerprint) =>
