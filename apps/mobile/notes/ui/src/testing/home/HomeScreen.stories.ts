@@ -15,12 +15,12 @@ const meta: Meta = { title: 'Phone/Home screen', ...PHONE_STORY }
 export default meta
 type Story = StoryObj
 
-/** Plex around the garden: the real plugin draws the note in focus with its children and its jump. */
+/** Plex around the garden: the real Plex draws the focus, its children and its jump; the real Taxonomy their tags. */
 export const APhone: Story = {
   play: async ({ canvasElement }) => {
     const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
-    for (const title of ['Garden', 'Tomatoes', 'Compost', 'Recipes']) {
-      await waitFor(() => expect(plex.getAllByText(title).length).toBeGreaterThan(0))
+    for (const text of ['Garden', 'Tomatoes', 'Compost', 'Recipes', 'vegetable', 'kitchen']) {
+      await waitFor(() => expect(plex.getAllByText(text).length).toBeGreaterThan(0))
     }
   },
 }
@@ -97,8 +97,14 @@ export const AnAnswer: Story = {
       'Add buy tomato seeds',
     )
     await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
-    const answer = await canvas.findByRole('status')
-    await expect(answer).toHaveTextContent('Added “Buy tomato seeds” to Seeds 2027')
+    // Plex says in a status of its own how many notes it has no room for.
+    const answer = await waitFor(() => {
+      const [found] = canvas
+        .getAllByRole('status')
+        .filter((one) => one.textContent.includes('Added “Buy tomato seeds” to Seeds 2027'))
+      if (!found) throw new Error('no answer yet')
+      return found
+    })
     await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
     const page = await canvas.findByRole('region', { name: 'Page' })
     await waitFor(() => expect(within(page).getAllByText('Add buy tomato seeds')).toHaveLength(2))

@@ -104,6 +104,7 @@ async function startPlex(
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
     relations: createRelations(clients.notes, async () => []),
+    wire: { origin: 'http://127.0.0.1:41000', token: 'phone-token' },
     onError: (_pluginId, error) => errors.push(error),
   })
   await startPhonePlugins(phone, [PLEX_PLUGIN], {
