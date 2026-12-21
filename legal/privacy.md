@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 19 December 2026
+updated: 21 December 2026
 ---
 
 ## Summary
@@ -22,6 +22,14 @@ updated: 19 December 2026
 **2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute.
 
 **2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
+
+**2.5** Numen Notes for Android comes with the features of these services built in. Each sends data only when you use it:
+
+- **Numen Compute**: the audio of dictation, the messages to the Numen agent with the text of the notes it reads, and, once you turn on search by meaning, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
+- **Numen Sync**: the files of the vaults you choose to sync, encrypted on your device so that we cannot read them. See the [Privacy Policy of Numen Sync](/sync/privacy).
+- **The account server**: the public key of your Identity and the keys of your devices, as clause 3 describes.
+
+Search by meaning is off on the phone until you turn it on. Dictation and the Numen agent use Numen Compute unless you choose another connection.
 
 ## 3. The Identity and the account server
 
