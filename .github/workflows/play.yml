@@ -1,0 +1,139 @@
+name: Google Play
+run-name: Numen Notes for Android to Google Play internal testing
+
+# Numen Notes for Android as a bundle signed with the upload key, kept as an
+# artifact of the run and uploaded to the internal testing track of Google
+# Play with fastlane (apps/mobile/notes/fastlane). Play refuses an upload
+# through its API until the first bundle of an app was uploaded in the
+# console, so that one is taken from the artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload the bundle to the internal testing track
+        type: boolean
+        default: true
+  push:
+    tags: ['notes-android-v*']
+
+# Two runs at once would race for the same track.
+concurrency:
+  group: play
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  bundle:
+    name: Signed bundle
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 28.2.13676358
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Play takes a version code only once and only above every code it holds; the run number of this workflow
+      # rises with every run, on every branch and tag.
+      - id: version
+        env:
+          RUN: ${{ github.run_number }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then
+            name="${REF_NAME#notes-android-v}"
+          else
+            name="$(date -u +%Y.%-m).$RUN"
+          fi
+          {
+            echo "code=$RUN"
+            echo "name=$name"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/mobile/notes/go.mod
+          # A release builds from no cache.
+          cache: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: ./.github/actions/install-node-modules
+
+      - name: Install the Android NDK and build tools
+        run: |
+          set -euo pipefail
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "build-tools;35.0.0" "platforms;android-36" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      # gomobile and gobind of the golang.org/x/mobile the module requires.
+      - name: Install gomobile
+        working-directory: apps/mobile/notes
+        run: |
+          set -euo pipefail
+          version=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
+          go install "golang.org/x/mobile/cmd/gomobile@$version" "golang.org/x/mobile/cmd/gobind@$version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Bind the core
+        working-directory: apps/mobile/notes
+        run: make core
+
+      - name: Build the page
+        working-directory: apps/mobile/notes
+        run: make interface
+
+      - name: Build the signed bundle
+        id: bundle
+        working-directory: apps/mobile/notes/android
+        env:
+          NUMEN_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          NUMEN_ANDROID_VERSION_NAME: ${{ steps.version.outputs.name }}
+          KEYSTORE_BASE64: ${{ secrets.GOOGLE_PLAY_KEYSTORE_BASE64 }}
+          NUMEN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.GOOGLE_PLAY_KEYSTORE_PASSWORD }}
+          NUMEN_ANDROID_KEY_ALIAS: ${{ secrets.GOOGLE_PLAY_KEY_ALIAS }}
+          NUMEN_ANDROID_KEY_PASSWORD: ${{ secrets.GOOGLE_PLAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "GOOGLE_PLAY_KEYSTORE_BASE64 is not set" >&2; exit 1; fi
+          export NUMEN_ANDROID_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          base64 -d <<< "$KEYSTORE_BASE64" > "$NUMEN_ANDROID_KEYSTORE"
+          ./gradlew --no-daemon bundleRelease
+          rm -f "$NUMEN_ANDROID_KEYSTORE"
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          "$JAVA_HOME/bin/jarsigner" -verify "$bundle" | grep -x "jar verified."
+          signed="$RUNNER_TEMP/numen-notes-$NUMEN_ANDROID_VERSION_NAME-$NUMEN_ANDROID_VERSION_CODE.aab"
+          mv "$bundle" "$signed"
+          echo "path=$signed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: numen-notes-android-${{ steps.version.outputs.code }}
+          path: ${{ steps.bundle.outputs.path }}
+          if-no-files-found: error
+
+      - if: github.event_name == 'push' || inputs.upload
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: apps/mobile/notes/fastlane
+          bundler-cache: true
+
+      - name: Upload the bundle to the internal testing track
+        if: github.event_name == 'push' || inputs.upload
+        working-directory: apps/mobile/notes/fastlane
+        env:
+          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          NUMEN_ANDROID_BUNDLE: ${{ steps.bundle.outputs.path }}
+        run: bundle exec fastlane android internal
