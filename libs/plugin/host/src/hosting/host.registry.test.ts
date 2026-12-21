@@ -276,7 +276,10 @@ describe('the settings views of a plugin', () => {
 
   it('are drawn with the stylesheet of their plugin, until they are taken away', () => {
     const host = createTestPluginHost(createDeps())
-    host.slotViews.styles.register('org.example.ledger', '/plugins/org.example.ledger/dist/styles.css')
+    host.slotViews.styles.register(
+      'org.example.ledger',
+      '/plugins/org.example.ledger/dist/styles.css',
+    )
     host.lifecycle
       .createContext('org.example.ledger', declaring('org.example.ledger'))
       .plugin.register.addSettingsView({ id: 'floor', component: COMPONENT_A })
