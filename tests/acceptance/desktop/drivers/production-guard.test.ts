@@ -11,7 +11,6 @@ interface Manifest {
   readonly settings?: readonly { readonly key: string; readonly default?: unknown }[]
 }
 
-/** Each setting of a plugin of the repository whose default is the address of a public server of Numen, as plugin id and key. */
 const readPublicDefaults = (): string[] =>
   fs
     .readdirSync(PLUGINS)

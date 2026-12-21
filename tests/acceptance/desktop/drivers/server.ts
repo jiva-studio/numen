@@ -61,7 +61,6 @@ const getTargets = (state: string, updateUrl: string): EnvironmentTargets => ({
 
 const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** The one way out of the machine: the article of numen.dev over http; every other address, http or https, is refused and a public one recorded. */
 const startPageProxy = async (readPageText: (address: string) => string | undefined): Promise<http.Server> => {
   const proxy = http.createServer((request, response) => {
     const host = (request.headers.host ?? '').replace(/:\d+$/, '')
