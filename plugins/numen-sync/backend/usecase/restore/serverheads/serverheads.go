@@ -73,11 +73,11 @@ func addHeads(found domain.ServerHeads, vault transfer.Vault, authors trust.Auth
 		rev := stored.Revision
 		head := domain.Head{
 			FileID: rev.FileID, Rev: stored.ID, ParentRev: rev.ParentID, Version: rev.FileVersion, Hash: "", Path: "",
-			IsDeleted: rev.IsDeleted, IsBlobMissing: false,
+			IsDeleted: rev.IsDeleted, IsBlobMissing: false, IsUnreadable: !rev.IsDeleted,
 		}
 		if key, isKnown := vault.GetKey(rev.Epoch); isKnown && !rev.IsDeleted {
 			if meta, err := note.OpenStoredRevision(key, stored, vault.ID, authors.IsTrusted, format, metas); err == nil {
-				head.Hash, head.Path = meta.Hash, meta.Path
+				head.Hash, head.Path, head.IsUnreadable = meta.Hash, meta.Path, false
 			}
 		}
 		found.ByFile[string(rev.FileID)] = head

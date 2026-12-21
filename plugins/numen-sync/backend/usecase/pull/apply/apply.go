@@ -182,7 +182,7 @@ func (a *Applier) getFetchedMeta(ctx context.Context, stored *note.StoredRevisio
 
 func (a *Applier) verify(stored *note.StoredRevision) (note.Meta, bool) {
 	meta, err := a.parts.Verifier.Check(stored)
-	if errors.Is(err, note.ErrUnknownShare) || errors.Is(err, note.ErrUnknownEpoch) {
+	if errors.Is(err, note.ErrUnknownShare) || errors.Is(err, note.ErrUnknownEpoch) || errors.Is(err, note.ErrCannotOpenMeta) {
 		a.parts.Progress.Hold(stored.Seq)
 	}
 	if err != nil {

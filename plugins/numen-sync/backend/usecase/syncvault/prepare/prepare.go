@@ -42,6 +42,12 @@ type AccountRecoverer interface {
 	Execute(ctx context.Context) error
 }
 
+// VaultKeys leaves a vault the keys the catalog of the server holds, one of each epoch, and reports whether a key of
+// this device changed.
+type VaultKeys interface {
+	Execute(ctx context.Context, id domain.VaultID) (bool, error)
+}
+
 // VaultRecoverer recovers the notes of one vault after the server was restored.
 type VaultRecoverer interface {
 	Execute(ctx context.Context, id domain.VaultID) error
@@ -69,6 +75,7 @@ type Deps struct {
 	Pull           Puller
 	Epochs         ports.Epochs
 	RecoverAccount AccountRecoverer
+	Keys           VaultKeys
 	RecoverVault   VaultRecoverer
 	Forget         ports.Forgetter
 	Register       Registrar
@@ -135,7 +142,23 @@ func (u *Prepare) pullOrRecover(ctx context.Context, a *attempt) (bool, error) {
 	case a.pulled.Verdict == restore.Changed:
 		return u.recoverIfAnnounced(ctx, a)
 	}
-	return true, u.clearRestore(ctx, a.in.VaultID)
+	if err := u.clearRestore(ctx, a.in.VaultID); err != nil {
+		return false, err
+	}
+	return true, u.pullWithFreshKeys(ctx, a)
+}
+
+// pullWithFreshKeys reads the keys of the vault from the server again after a pull that held revisions it could not
+// open, and pulls again when a key of this device changed.
+func (u *Prepare) pullWithFreshKeys(ctx context.Context, a *attempt) error {
+	if a.pulled.Unverified == 0 {
+		return nil
+	}
+	isChanged, err := u.deps.Keys.Execute(ports.WithFreshReads(ctx), a.in.VaultID)
+	if err != nil || !isChanged {
+		return err
+	}
+	return u.pull(ctx, a)
 }
 
 func (u *Prepare) recoverIfAnnounced(ctx context.Context, a *attempt) (bool, error) {
@@ -149,6 +172,9 @@ func (u *Prepare) recoverIfAnnounced(ctx context.Context, a *attempt) (bool, err
 func (u *Prepare) recover(ctx context.Context, a *attempt) (bool, error) {
 	ctx, id := ports.WithFreshReads(ctx), a.in.VaultID
 	err := u.deps.RecoverAccount.Execute(ctx)
+	if err == nil {
+		_, err = u.deps.Keys.Execute(ctx, id)
+	}
 	if err == nil {
 		err = u.deps.RecoverVault.Execute(ctx, id)
 	}
