@@ -267,6 +267,7 @@ func TestShares_GetSharePage(t *testing.T) {
 			},
 			NextSeq: 15,
 			HasMore: true,
+			Reset_:  true,
 		},
 	}
 	shares := NewShares(client, &stubShareBlobReader{})
@@ -278,7 +279,7 @@ func TestShares_GetSharePage(t *testing.T) {
 	if !bytes.Equal(client.changesID, shareID) || client.changesSince != 9 || client.changesLimit != 50 {
 		t.Errorf("GetShareChanges args = (%x, %d, %d)", client.changesID, client.changesSince, client.changesLimit)
 	}
-	if page.NextSeq != 15 || !page.HasMore || len(page.Changes) != 2 || page.Changes[0] != nil {
+	if page.NextSeq != 15 || !page.HasMore || !page.IsReset || len(page.Changes) != 2 || page.Changes[0] != nil {
 		t.Fatalf("page = %+v", page)
 	}
 	change := page.Changes[1]
