@@ -98,6 +98,7 @@ function onClose(): void {
 
 .devices__joined {
   margin: 0;
+  padding: var(--settings-row-pad) var(--settings-card-pad) 0;
   font-size: var(--numen-text-2);
   color: var(--numen-hushed);
 }
