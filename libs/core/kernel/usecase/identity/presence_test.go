@@ -16,6 +16,7 @@ type presenceKit struct {
 	start    *identity.StartRestore
 	changes  *atomic.Int32
 	progress *identity.Progress
+	keys     pluginport.KeyStore
 }
 
 func newPresenceKit() presenceKit {
@@ -27,7 +28,7 @@ func newPresenceKit() presenceKit {
 	account.OnChange(func() { changes.Add(1) })
 	return presenceKit{
 		account: account, create: identity.NewSeededCreate(deps), delete: identity.NewDeleteIdentity(deps),
-		start: identity.NewStartRestore(deps), changes: changes, progress: progress,
+		start: identity.NewStartRestore(deps), changes: changes, progress: progress, keys: keys,
 	}
 }
 
@@ -70,5 +71,21 @@ func TestIsPresent_TrueWhileRestoreAwaitsServerChain(t *testing.T) {
 
 	if !k.account.IsPresent(t.Context()) || k.changes.Load() == 0 {
 		t.Errorf("during the restore present = %v and %d changes told, want present and some", k.account.IsPresent(t.Context()), k.changes.Load())
+	}
+}
+
+func TestIsPresent_TrueAtTheStartOfAnotherRunWhileItsRestoreAwaitsServerChain(t *testing.T) {
+	t.Parallel()
+	k := newPresenceKit()
+	keys := k.keys
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	next := identity.NewAccount(func() pluginport.KeyStore { return keys }, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()),
+		testsupport.GetMachineEntropy(), identity.NewProgress(), &fakeChainStore{})
+
+	if !next.IsPresent(t.Context()) {
+		t.Error("at the start of the next run the device whose restore waits is absent")
 	}
 }
