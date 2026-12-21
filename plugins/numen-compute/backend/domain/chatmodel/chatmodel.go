@@ -13,6 +13,12 @@ type Model struct {
 	Title string
 }
 
+// ListBundled returns the models offered before the person chose Numen Compute, when the server is not asked: the
+// default model alone, named by its id.
+func ListBundled() []Model {
+	return []Model{{ID: DefaultID, Title: DefaultID}}
+}
+
 // GetID returns the model the row names, or DefaultID where it names none.
 func GetID(chosen string) string {
 	if chosen == "" {

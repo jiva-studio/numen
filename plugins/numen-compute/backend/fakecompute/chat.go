@@ -82,9 +82,17 @@ func (s *Server) ListChatRequests() []ChatRequest {
 	return slices.Clone(s.chats)
 }
 
+// CountModelLists returns how many requests for the list of models the fake received, with or without a bearer.
+func (s *Server) CountModelLists() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.modelLists
+}
+
 func (s *Server) serveModels(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.modelLists++
 	bearer := r.Header.Get("Authorization")
 	if bearer != "" && bearer != "Bearer "+s.token {
 		writeError(w, http.StatusUnauthorized, "no live session")
