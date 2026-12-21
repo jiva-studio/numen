@@ -1,6 +1,7 @@
 /**
- * The view of a slot drawn with the stylesheet of the plugin that registered it. The owner of a slot
- * draws the views of other plugins inside its own bar or menu, where nothing else adds their styles.
+ * The view of a slot or of a settings page drawn with the stylesheet of the plugin that registered it.
+ * The owner of a slot or the settings page draws the views of other plugins inside its own bar, menu or
+ * page, where nothing else adds their styles.
  */
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import type { PluginStyles, StyleRoot } from '../styles'
@@ -19,7 +20,7 @@ function addStyle(styles: PluginStyles, pluginId: string, element: HTMLElement):
 }
 
 /**
- * The component of a slot view behind the stylesheet of its plugin, the same component for the same
+ * The component of a view behind the stylesheet of its plugin, the same component for the same
  * view on every read.
  */
 export function createStyledViews(styles: PluginStyles) {
@@ -28,7 +29,7 @@ export function createStyledViews(styles: PluginStyles) {
     const existing = styled.get(component)
     if (existing) return existing
     const view = defineComponent({
-      name: 'StyledSlotView',
+      name: 'StyledPluginView',
       inheritAttrs: false,
       setup(_, { attrs, slots }) {
         const element = ref<HTMLElement>()
