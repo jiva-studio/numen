@@ -9,6 +9,7 @@ import {
   createOpeningPathReader,
   createPhoneVaultNotes,
   type NoteApi,
+  type NoteRequest,
   type RecentStorage,
 } from '@/entities/note'
 import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
@@ -26,7 +27,6 @@ import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
-import type { HomeRequest } from '@/pages/home'
 import {
   createAgentClients,
   createFileTextClients,
@@ -70,7 +70,7 @@ interface MobileServices {
 function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
-  const requested = shallowRef<HomeRequest | null>(null)
+  const requested = shallowRef<NoteRequest | null>(null)
   const errorMessage = ref('')
   return {
     lastPath,

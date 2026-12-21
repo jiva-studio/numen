@@ -8,8 +8,9 @@ import type { Meta } from '@storybook/vue3-vite'
 import { ref, shallowRef } from 'vue'
 import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import type { NoteRequest } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { HomeScreen, type HomeRequest } from '@/pages/home'
+import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { CHATS, agent } from './fixtures/chats'
@@ -24,7 +25,7 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
-  const requested = shallowRef<HomeRequest | null>(null)
+  const requested = shallowRef<NoteRequest | null>(null)
   const plex = await startPlex({
     clients: phone.clients,
     lastPath,
