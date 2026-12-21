@@ -11,14 +11,14 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/numen-e2e.XXXXXX")
 serve=
 trap '[ -z "$serve" ] || kill "$serve" 2>/dev/null; rm -rf "$work"' EXIT
 
-mkdir -p "$work/bin" "$work/plugins/todos/bin" "$work/vault" "$work/config" "$work/cache"
+mkdir -p "$work/bin" "$work/stand-plugins/todos/bin" "$work/vault" "$work/config" "$work/cache"
 (cd "$repo/apps/cli" && CGO_ENABLED=0 go build -o "$work/bin/numen" ./cmd/numen)
-(cd "$repo/plugins/todos" && go build -o "$work/plugins/todos/bin/todos" ./backend)
-cp "$repo/plugins/todos/manifest.json" "$work/plugins/todos/"
+(cd "$repo/plugins/todos" && go build -o "$work/stand-plugins/todos/bin/todos" ./backend)
+cp "$repo/plugins/todos/manifest.json" "$work/stand-plugins/todos/"
 
 printf '# Hives\n\n- [ ] Check the hives\n' >"$work/vault/Hives.md"
 
-export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" NUMEN_PLUGINS_PATH="$work/plugins"
+export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache" NUMEN_PLUGINS_PATH="$work/stand-plugins"
 socket="$work/serve.sock"
 
 cli() { "$work/bin/numen" --registry "$work/vaults.json" --index "$work/index.db" --socket "$socket" "$@"; }
