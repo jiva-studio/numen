@@ -75,6 +75,12 @@ const PermissionPluginsRead = "plugins:read"
 // PermissionLogsRead allows reading and watching the structured log entries of the application, the database, the windows and the plugins.
 const PermissionLogsRead = "logs:read"
 
+// PermissionHistoryRead allows reading the history of the vaults: which file each write through the core changed, when, and which plugin or agent run made it.
+const PermissionHistoryRead = "history:read"
+
+// PermissionHistoryWrite allows restoring the state of a file before one change of the history and undoing the writes of an agent run, as writes of the person.
+const PermissionHistoryWrite = "history:write"
+
 // PermissionIdentity allows asking the host to sign with the key of this device, under the id of the plugin, and reading what is public of the identity of this device. The plugin never holds a secret key.
 const PermissionIdentity = "identity"
 
@@ -103,6 +109,8 @@ func ListPluginPermissions() []string {
 		PermissionWindowFocus,
 		PermissionPluginsRead,
 		PermissionLogsRead,
+		PermissionHistoryRead,
+		PermissionHistoryWrite,
 		PermissionIdentity,
 		PermissionIdentityLink,
 		PermissionIdentityRevoke,
