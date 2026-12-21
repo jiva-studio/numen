@@ -271,7 +271,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     )
   })
 
-  it('refuses an agent run in which a tool call was denied', async () => {
+  it('refuses an agent run in which a tool call was denied and names the call', async () => {
     const provider = createLlmProvider(
       { CLAUDE_CODE_OAUTH_TOKEN: 'token' },
       {
@@ -286,7 +286,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     )
     await assert.rejects(
       provider.reviewFiles({ system: 's', user: 'u', files: [] }),
-      /denied a tool call/,
+      /denied a tool call; the audit is incomplete: Read \{"file_path":"\/proc\/self\/environ"\}/,
     )
   })
 
