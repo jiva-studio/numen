@@ -18,6 +18,7 @@ import {
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
+import { createPhoneCommands } from './createPhoneCommands'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
 
@@ -89,6 +90,7 @@ async function startPlex(
   const opened: string[] = []
   const errors: unknown[] = []
   const seen: Seen = { changes: [] }
+  const asked = { newNotes: 0 }
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: ref('Cooking.md'),
@@ -96,6 +98,9 @@ async function startPlex(
       open: (path) => opened.push(path),
       select: () => undefined,
       showError: (text) => errors.push(text),
+    }),
+    commands: createPhoneCommands(() => {
+      asked.newNotes += 1
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
     relations: createRelations(clients.notes, async () => []),
@@ -105,7 +110,7 @@ async function startPlex(
     fetch: servePageFiles(manifest),
     importModule: async () => createModule(seen),
   })
-  return { phone, seen, opened, errors }
+  return { phone, seen, opened, errors, asked }
 }
 
 describe('a plugin frontend on the phone', () => {
@@ -139,6 +144,19 @@ describe('a plugin frontend on the phone', () => {
     await flushPromises()
 
     expect(seen.changes).toStrictEqual([{ paths: ['Soup.md'] }])
+  })
+
+  it('asks for the title of a new note when the plugin runs Create note, and answers no note made yet', async () => {
+    let made: string | undefined
+    const { asked, errors } = await startPlex(() => ({
+      activate: async (_plugin: PluginContext, host: HostServices) => {
+        made = await host.ui.commands?.run('app:note.create')
+      },
+    }))
+
+    expect(errors).toStrictEqual([])
+    expect(asked.newNotes).toBe(1)
+    expect(made).toBe('')
   })
 
   it('drops the plex once the plugin is stopped', async () => {

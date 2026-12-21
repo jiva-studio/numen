@@ -35,4 +35,5 @@ export interface HomeScreenProps {
   readonly chats?: readonly Chat[]
   readonly requested?: { readonly path: string } | null
   readonly plexPath?: string | null
+  readonly newNoteRequest?: object | null
 }

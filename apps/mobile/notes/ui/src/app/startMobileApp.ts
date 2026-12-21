@@ -36,6 +36,7 @@ import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import { createPhoneCommands } from './plugins/createPhoneCommands'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
@@ -50,6 +51,8 @@ interface MobileServices {
   readonly watchVault: WatchVaultChanges
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
+  /** Set anew each time a plugin runs Create note, which the home screen asks the title of. */
+  readonly newNoteRequest: ShallowRef<object | null>
   readonly identity: IdentityApi
   readonly agent: Agent
   readonly dictation: DictationApi
@@ -103,6 +106,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
+  const newNoteRequest = shallowRef<object | null>(null)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -113,6 +117,9 @@ export async function startMobileApp(): Promise<MobileServices> {
         focus.setLastPath(path)
       },
       showError: focus.showError,
+    }),
+    commands: createPhoneCommands(() => {
+      newNoteRequest.value = {}
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
@@ -131,6 +138,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     phone,
     focus,
+    newNoteRequest,
     identity,
     agent: createAgentApi(createAgentClients(transport), async () => {
       const lines = await health.readHealthLines()

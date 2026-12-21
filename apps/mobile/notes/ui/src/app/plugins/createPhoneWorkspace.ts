@@ -1,7 +1,8 @@
 /**
  * The window a plugin's tab is drawn in on the phone. A note the plugin opens goes to the note sheet, the note opened
  * last or the one the tab moved to is the one in focus, and no tab is linked to another, since the phone draws one
- * plugin tab.
+ * plugin tab. The note the vault opens with, read again while no note is in focus, becomes the focus: the first note of
+ * a vault that had none.
  */
 import { computed, ref, type Ref } from 'vue'
 import type { WorkspaceHost } from '@numen/plugin-host'
@@ -10,7 +11,7 @@ import { getNoteRef } from '@/entities/note'
 import { getEntryIcon } from '@/entities/file'
 
 interface PhoneWorkspaceDeps {
-  readonly lastPath: Readonly<Ref<string | null>>
+  readonly lastPath: Ref<string | null>
   readonly readOpeningPath: () => Promise<string>
   readonly open: (path: string) => void
   readonly select: (path: string) => void
@@ -30,7 +31,11 @@ export function createPhoneWorkspace(deps: PhoneWorkspaceDeps): WorkspaceHost {
     window: {
       isReady: computed(() => true),
       openingPath: computed(() => getNoteRef(deps.lastPath.value).path),
-      readOpeningPath: deps.readOpeningPath,
+      readOpeningPath: async () => {
+        const path = await deps.readOpeningPath()
+        if (path && !deps.lastPath.value) deps.lastPath.value = path
+        return path
+      },
       getToday,
     },
     dragged: {

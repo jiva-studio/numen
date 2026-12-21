@@ -1,6 +1,6 @@
 /**
- * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace of the phone and the
- * notes and relationships of the vault, keeps the tab kinds they register, and offers nothing else.
+ * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
+ * the phone and the notes and relationships of the vault, keeps the tab kinds they register, and offers nothing else.
  */
 import { shallowRef } from 'vue'
 import {
@@ -14,6 +14,7 @@ import {
   NO_WINDOW,
   NO_WORK,
   type AnyTabKind,
+  type CommandsHost,
   type VaultChangeEvent,
   type VaultNotes,
   type VaultRelations,
@@ -25,6 +26,7 @@ const PHONE_TARGET = 'mobile.notes'
 
 interface PhonePluginHostDeps {
   readonly workspace: WorkspaceHost
+  readonly commands: CommandsHost
   readonly notes: VaultNotes
   readonly relations: VaultRelations
   readonly onError: (pluginId: string, error: unknown) => void
@@ -44,6 +46,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       target: PHONE_TARGET,
       onError: deps.onError,
       getWorkspace: () => deps.workspace,
+      getCommands: () => deps.commands,
     },
     plugins: NO_PLUGINS,
     commands: NO_COMMANDS,

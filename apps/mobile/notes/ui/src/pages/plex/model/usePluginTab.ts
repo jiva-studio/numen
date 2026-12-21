@@ -19,8 +19,9 @@ interface OpenTab {
 }
 
 /**
- * One tab of `kind`, opened on `path` once there is one and moved to every next path but the one it says it shows,
- * `shownPath`. The tab is closed when the kind changes and when the component is unmounted.
+ * One tab of `kind`, opened on `path` once it is known and moved to every next path but the one it says it shows,
+ * `shownPath`. A path known to be empty, in a vault with no note, opens the tab on no note, which then says the vault
+ * is empty. The tab is closed when the kind changes and when the component is unmounted.
  */
 export function usePluginTab(
   kind: MaybeRefOrGetter<AnyTabKind | null>,
@@ -64,10 +65,10 @@ export function usePluginTab(
     () => [toValue(kind), toValue(path)] as const,
     ([nextKind, nextPath]) => {
       if (tab.value !== null && tab.value.kind !== nextKind) closeTab()
-      if (nextKind === null || !nextPath) return
+      if (nextKind === null || nextPath === null) return
       const open = tab.value
       if (open === null) openTab(nextKind, nextPath)
-      else if (nextPath !== toValue(shownPath)) moveTab(open, nextPath)
+      else if (nextPath && nextPath !== toValue(shownPath)) moveTab(open, nextPath)
     },
     { immediate: true },
   )

@@ -2,7 +2,8 @@
 /**
  * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
  * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
- * When the phone has no identity, sending a message opens Sync and keeps the draft.
+ * When the phone has no identity, sending a message opens Sync and keeps the draft. A `newNoteRequest`, Create note of
+ * the plex of an empty vault, opens the search for the title of the note.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
@@ -34,6 +35,7 @@ const props = withDefaults(defineProps<HomeScreenProps>(), {
   chats: () => [],
   requested: null,
   plexPath: null,
+  newNoteRequest: null,
 })
 
 const message = defineModel<string>('message', { default: '' })
@@ -97,6 +99,10 @@ watch(
   () => props.requested,
   (asked) => asked && onOpenItem(asked.path),
 )
+watch(
+  () => props.newNoteRequest,
+  (asked) => asked && newNote.ask(),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenItem(path: string): void {
@@ -128,6 +134,7 @@ function onBack(): void {
       <HomeViews
         v-model="view"
         :files="items.files.value"
+        :is-listing="items.isListing.value"
         :recent="recent.recent.value"
         :fresh="recent.fresh.value"
         :query="search.query.value"
@@ -140,6 +147,7 @@ function onBack(): void {
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
+        @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
       >
         <slot name="plex" />
