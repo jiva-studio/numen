@@ -25,7 +25,6 @@ func newIdentityDeps(install pluginInstall, vaultDeps vaultwiring.Parts, res *Re
 	return deps, devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
 }
 
-// openCLIIdentity returns the identity use cases of the command line, or cli.ErrNoKeyStore when this installation keeps no keys.
 func openCLIIdentity(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources) (cli.Identity, error) {
 	if !hasIdentityStores(install, res) {
 		return cli.Identity{}, cli.ErrNoKeyStore

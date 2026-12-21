@@ -72,7 +72,7 @@ func (d stubSession) session() cli.Session {
 		tasks.Set(task)
 	}
 	return cli.NewSession(cli.Openers{
-		Vaults: d.OpenVaults, Indexed: d.OpenIndexed, PluginCommands: d.GetPluginCommands, Identity: d.OpenIdentity,
+		OpenVaults: d.OpenVaults, OpenIndexed: d.OpenIndexed, GetPluginCommands: d.GetPluginCommands, OpenIdentity: d.OpenIdentity,
 	}, tasks, d.Close)
 }
 

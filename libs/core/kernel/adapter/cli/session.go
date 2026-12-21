@@ -40,10 +40,10 @@ type Session struct {
 
 // Openers are what the commands of one run open, each when a command first needs it.
 type Openers struct {
-	Vaults         func() (Vaults, error)
-	Indexed        func(ctx context.Context, options IndexOptions) (IndexRun, error)
-	PluginCommands func() PluginCommands
-	Identity       func() (Identity, error)
+	OpenVaults        func() (Vaults, error)
+	OpenIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
+	GetPluginCommands func() PluginCommands
+	OpenIdentity      func() (Identity, error)
 }
 
 // NewSession takes openers with no nil function and no nil tasks, the list the background work of the run reports into: the
@@ -52,15 +52,15 @@ func NewSession(open Openers, tasks *run.Tasks, closeRun func() error) Session {
 	return Session{open: open, tasks: tasks, close: closeRun}
 }
 
-func (s Session) OpenVaults() (Vaults, error) { return s.open.Vaults() }
+func (s Session) OpenVaults() (Vaults, error) { return s.open.OpenVaults() }
 
 func (s Session) OpenIndexed(ctx context.Context, options IndexOptions) (IndexRun, error) {
-	return s.open.Indexed(ctx, options)
+	return s.open.OpenIndexed(ctx, options)
 }
 
-func (s Session) GetPluginCommands() PluginCommands { return s.open.PluginCommands() }
+func (s Session) GetPluginCommands() PluginCommands { return s.open.GetPluginCommands() }
 
-func (s Session) OpenIdentity() (Identity, error) { return s.open.Identity() }
+func (s Session) OpenIdentity() (Identity, error) { return s.open.OpenIdentity() }
 
 func (s Session) Close() (failures []string, err error) {
 	err = s.close()

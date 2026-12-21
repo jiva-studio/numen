@@ -43,11 +43,11 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 	endpoints = getPluginEndpoints(endpoints)
 	r := &cliRun{tasks: run.NewTasks()}
 	return cli.NewSession(cli.Openers{
-		Vaults: func() (cli.Vaults, error) {
+		OpenVaults: func() (cli.Vaults, error) {
 			_, _, v := buildVaultSearch(c, exec, prefs, res, nil)
 			return openCLIVaults(v)
 		},
-		Indexed: func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
+		OpenIndexed: func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error) {
 			config := c
 			config.ShouldRebuildIndex = options.Rebuild
 			install := newPluginInstall(config, prefs, endpoints, res)
@@ -62,14 +62,14 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
 			return newCLIIndexed(ports, db, vaultDeps, prepare, run.NewConnectionNoticeTasks(r.tasks).Execute), nil
 		},
-		PluginCommands: func() cli.PluginCommands {
+		GetPluginCommands: func() cli.PluginCommands {
 			install := newPluginInstall(c, prefs, endpoints, res)
 			settingsDeps, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			commands := newPluginCommands(settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, nil)
 			plugins := getRunningExecution(exec, c.SafeMode).Runtime.Listing
 			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, vaultDeps, settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize))
 		},
-		Identity: func() (cli.Identity, error) {
+		OpenIdentity: func() (cli.Identity, error) {
 			_, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			return openCLIIdentity(newPluginInstall(c, prefs, endpoints, res), vaultDeps, res)
 		},

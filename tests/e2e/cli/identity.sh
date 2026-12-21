@@ -2,15 +2,21 @@
 # Makes an identity with numen on one installation, shows it and its devices, and starts the restore of its recovery words
 # on a second one, with the keys in the plaintext key file of each installation and no network.
 #
-# The run refuses a machine whose session bus is reachable: the keys would go to the keychain of the person
-# running it, not to the files of the run.
+# The run refuses a machine with a keychain the core would reach, a macOS one or a secret service on the session bus:
+# the keys would go to the keychain of the person running it, not to the files of the run.
 #
 #   tests/e2e/cli/identity.sh
 set -eu
 
-if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "/run/user/$(id -u)/bus" ]; then
-	echo "FAIL: a session bus is reachable; run this where none is, as CI does"
+if [ "$(uname)" != Linux ]; then
+	echo "FAIL: the keys would go to the keychain of this machine; run this on Linux"
 	exit 1
+fi
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "/run/user/$(id -u)/bus" ]; then
+	if ! command -v busctl >/dev/null || busctl --user list 2>/dev/null | grep -q org.freedesktop.secrets; then
+		echo "FAIL: a secret service may answer on the session bus; run this where none does, as CI does"
+		exit 1
+	fi
 fi
 
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
