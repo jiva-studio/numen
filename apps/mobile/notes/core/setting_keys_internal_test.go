@@ -10,10 +10,6 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-// searchSwitchKeys are the settings of semantic search the window writes by its switch, which sections.json does not
-// list.
-var searchSwitchKeys = []string{"enabled", "source", "connections"}
-
 func readListedSettings(t *testing.T) []string {
 	t.Helper()
 	text, err := os.ReadFile("../ui/src/pages/settings/sections.json")
@@ -50,6 +46,8 @@ func TestThePhoneAllowsTheSettingsTheSettingsScreenListsOfItsPlugins(t *testing.
 	}
 	keys := newPhoneSettingKeys(ids)
 	listed := readListedSettings(t)
+	// The switch of semantic search writes these settings, which sections.json does not list.
+	searchSwitchKeys := []string{"enabled", "source", "connections"}
 
 	for _, setting := range listed {
 		cut := strings.LastIndex(setting, "/")

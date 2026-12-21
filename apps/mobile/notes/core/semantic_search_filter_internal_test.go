@@ -17,9 +17,6 @@ import (
 // searchPluginID is the plugin of semantic search in the tests of the settings filter.
 const searchPluginID = "md.example.search"
 
-// examplePlugins are the plugins whose settings the settings screen shows in the tests of the settings filter.
-var examplePlugins = phonePlugins{sync: "md.example.sync", agent: "md.example.agent", search: searchPluginID}
-
 // allSettings holds the settings of semantic search and of another plugin, whose server the phone does not show.
 const allSettings = `{"md.example.compute":{"server":"https://compute.example.test"},"md.example.search":{"enabled":true}}`
 
@@ -38,7 +35,7 @@ func newSettingsAnswer(t *testing.T, message proto.Message) []byte {
 func serveSettingsCall(t *testing.T, core *coreBehindFilter, request *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
 	answer := httptest.NewRecorder()
-	limitSettingsCalls(newPhoneSettingKeys(examplePlugins), filterToken, core).ServeHTTP(answer, request)
+	limitSettingsCalls(newPhoneSettingKeys(phonePlugins{sync: "md.example.sync", agent: "md.example.agent", search: searchPluginID}), filterToken, core).ServeHTTP(answer, request)
 	return answer
 }
 
