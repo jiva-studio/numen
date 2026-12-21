@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
@@ -55,7 +56,7 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			if err != nil {
 				return cli.IndexRun{}, err
 			}
-			plan, vaultDeps = recordHistory(plan, vaultDeps, db)
+			plan, vaultDeps = recordHistory(plan, vaultDeps, db, settingswiring.NewHistoryLimits(settingsDeps, config.HistorySize))
 			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
@@ -63,10 +64,10 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 		},
 		func() cli.PluginCommands {
 			install := newPluginInstall(c, prefs, endpoints, res)
-			settingsDeps, plan, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
+			settingsDeps, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			commands := newPluginCommands(settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, nil)
 			plugins := getRunningExecution(exec, c.SafeMode).Runtime.Listing
-			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, plan.ChunkPolicy, vaultDeps)
+			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, vaultDeps, settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize))
 		},
 		r.tasks,
 		func() error { return closeCLI(r) },
@@ -214,7 +215,9 @@ func openCLIEmbedder(closers *[]func() error, openSource vaultwiring.SourceOpene
 	return vaultwiring.GetSourceAccess(embedder), why
 }
 
-func getCLIPluginCommands(commands pluginCommandUseCases, openWork cliPluginWork, plugins textversion.TextPlugins, chunks vaultwiring.ChunkPolicy, vaultDeps vaultwiring.Parts) cli.PluginCommands {
+func getCLIPluginCommands(
+	commands pluginCommandUseCases, openWork cliPluginWork, plugins textversion.TextPlugins, vaultDeps vaultwiring.Parts, limits history.Limits,
+) cli.PluginCommands {
 	ports, err := vaultwiring.OpenRegistry(vaultDeps.RegistryPath)
 	find := ports.Lookup
 	if err != nil {
@@ -224,7 +227,7 @@ func getCLIPluginCommands(commands pluginCommandUseCases, openWork cliPluginWork
 		List:   commands.List,
 		ByName: plugincommand.NewRunByName(find),
 		Open: func(ctx context.Context, v domain.Vault) (plugincommand.Runner, func() error, error) {
-			closeWork, err := openCLIPluginWork(openWork, ctx, v, plugins, chunks, vaultDeps)
+			closeWork, err := openCLIPluginWork(openWork, ctx, v, plugins, vaultDeps, limits)
 			if err != nil {
 				return plugincommand.Runner{}, nil, err
 			}
@@ -234,14 +237,14 @@ func getCLIPluginCommands(commands pluginCommandUseCases, openWork cliPluginWork
 }
 
 func openCLIPluginWork(
-	openWork cliPluginWork, ctx context.Context, v domain.Vault, plugins textversion.TextPlugins, chunks vaultwiring.ChunkPolicy, vaultDeps vaultwiring.Parts,
+	openWork cliPluginWork, ctx context.Context, v domain.Vault, plugins textversion.TextPlugins, vaultDeps vaultwiring.Parts, limits history.Limits,
 ) (func() error, error) {
 	db, err := vaultwiring.OpenIndex(vaultDeps, ctx)
 	if err != nil {
 		return nil, err
 	}
-	vaultDeps = vaultwiring.RecordHistory(vaultDeps, db)
-	storage := openVaultTextVersions(vaultDeps, db, plugins, chunks)
+	vaultDeps = vaultwiring.RecordHistory(vaultDeps, db, limits)
+	storage := openVaultTextVersions(vaultDeps, db, plugins, vaultDeps.ChunkPolicy)
 	pluginWork, err := openWork(storage, db, v)
 	if err != nil {
 		return nil, errors.Join(err, db.Close())

@@ -15,16 +15,16 @@ func openHistoryContents(indexPath string) *historyobjects.Objects {
 }
 
 // RecordHistory returns c with writers that record every write into the history of db within the limits in force.
-func RecordHistory(c Parts, db *Index) Parts {
-	c.Writers.History = historylog.NewRecorder(db.Vaults().History(), openHistoryContents(c.IndexPath), c.Clock, c.HistoryLimits)
+func RecordHistory(c Parts, db *Index, limits history.Limits) Parts {
+	c.Writers.History = historylog.NewRecorder(db.Vaults().History(), openHistoryContents(c.IndexPath), c.Clock, limits)
 	return c
 }
 
 // NewKeepHistoryTrimmed returns the trims that keep the history within the limits in force.
-func NewKeepHistoryTrimmed(c Parts, db *Index) *history.KeepContentTrimmed {
+func NewKeepHistoryTrimmed(c Parts, db *Index, limits history.Limits) *history.KeepContentTrimmed {
 	trim := history.NewTrimContent(history.TrimContentDeps{
 		References: db.Vaults().History(), Entries: db.Vaults().History(), Contents: openHistoryContents(c.IndexPath),
-		Clock: c.Clock, Limits: c.HistoryLimits,
+		Clock: c.Clock, Limits: limits,
 	})
 	return history.NewKeepContentTrimmed(trim, c.Clock)
 }

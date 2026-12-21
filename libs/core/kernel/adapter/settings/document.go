@@ -29,15 +29,13 @@ type File struct {
 	Connections []connection.Connection
 }
 
-// appObject is the object of the owner app as the file lays it out.
+// appObject is the object of the owner app as the file lays it out, without the listed sections.
 type appObject struct {
 	Appearance  Appearance       `json:"appearance"`
 	Titles      Titles           `json:"naming"`
-	Editor      map[string]any   `json:"editor"`
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
 	Search      *Search          `json:"search"`
-	History     map[string]any   `json:"history"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -49,11 +47,9 @@ type appObject struct {
 type appSections struct {
 	Appearance  *Appearance      `json:"appearance"`
 	Titles      *Titles          `json:"naming"`
-	Editor      *map[string]any  `json:"editor"`
 	Performance *Performance     `json:"performance"`
 	Compute     *Compute         `json:"compute"`
 	Search      *Search          `json:"search"`
-	History     *map[string]any  `json:"history"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -92,10 +88,10 @@ func (f *File) MarshalJSON() ([]byte, error) {
 		value any
 	}{
 		{keyVersion, f.Header.Version},
-		{settings.AppOwner, appObject{
-			f.Appearance, f.Titles, f.Sections[editorSection], f.Performance, f.Compute, &f.Search, f.Sections[historySection],
+		{settings.AppOwner, appValue{object: appObject{
+			f.Appearance, f.Titles, f.Performance, f.Compute, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
-		}},
+		}, sections: f.Sections}},
 	}
 	if len(f.Connections) > 0 {
 		members = append(members, struct {
@@ -191,10 +187,9 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
 	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	editor, history := f.Sections[editorSection], f.Sections[historySection]
-	sections := appSections{&f.Appearance, &f.Titles, &editor, &f.Performance, &f.Compute, &f.Search, &history, &logging, &keys, &vaults, &launch}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
-	f.Sections = Sections{editorSection: editor, historySection: history}
+	f.Sections.merge(valid)
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)

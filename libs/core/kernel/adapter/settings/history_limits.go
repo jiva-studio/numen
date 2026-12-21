@@ -60,7 +60,8 @@ func (h *HistoryLimits) readStamp() fileStamp {
 }
 
 func (h *HistoryLimits) readLimits() historydomain.Limits {
-	limits := DefaultSections().GetHistoryLimits()
+	defaults := DefaultSections()
+	limits := defaults.GetHistoryLimits()
 	file, err := h.store.ReadCheckedFile()
 	if err != nil {
 		h.report(fmt.Errorf("read the history settings: %w", err))

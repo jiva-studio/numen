@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
@@ -219,20 +220,19 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
 	base.FollowSetting = settingswiring.FollowSetting(settings)
-	base.HistoryLimits = settingswiring.NewHistoryLimits(settings, c.HistorySize)
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
 	return settings, plan, base
 }
 
-func recordHistory(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index) (vaultwiring.IndexPlan, vaultwiring.Parts) {
-	v = vaultwiring.RecordHistory(v, db)
+func recordHistory(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index, limits history.Limits) (vaultwiring.IndexPlan, vaultwiring.Parts) {
+	v = vaultwiring.RecordHistory(v, db, limits)
 	plan.Writers = v.Writers
 	return plan, v
 }
 
-func newHistoryTrims(c Config, res *Resources, v vaultwiring.Parts, db *vaultwiring.Index) *windowhistory.Trims {
-	return windowhistory.NewTrims(vaultwiring.NewKeepHistoryTrimmed(v, db), getErrorHandler(c.IndexPath, res))
+func newHistoryTrims(c Config, res *Resources, v vaultwiring.Parts, db *vaultwiring.Index, limits history.Limits) *windowhistory.Trims {
+	return windowhistory.NewTrims(vaultwiring.NewKeepHistoryTrimmed(v, db, limits), getErrorHandler(c.IndexPath, res))
 }
 
 func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {
