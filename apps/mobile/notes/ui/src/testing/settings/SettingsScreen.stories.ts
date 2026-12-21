@@ -35,6 +35,9 @@ export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start
 /** An identity whose recovery words were checked, and its devices, each with the first and the last group of its fingerprint. */
 export const Account: Story = { args: { start: ['account'] } }
 
+/** The devices with one linked today, noted above the list, and one the other device removed. */
+export const AccountDeviceHistory: Story = { args: { setup: { hasDeviceHistory: true }, start: ['account'] } }
+
 /** Delete identity asks first, in the alarm colour. */
 export const AccountDeleteIdentity: Story = {
   args: { start: ['account'] },

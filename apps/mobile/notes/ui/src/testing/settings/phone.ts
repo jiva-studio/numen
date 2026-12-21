@@ -104,7 +104,8 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 }
 
 /**
- * What a story starts the phone with; `answers` replace the answers of the plugin service, by method. The computer the
+ * What a story starts the phone with; `answers` replace the answers of the plugin service, by method. `hasDeviceHistory`
+ * adds a device linked today and one the other device removed. The computer the
  * phone links with offers the identity of the computer.
  */
 export interface PhoneSetup {
@@ -116,6 +117,7 @@ export interface PhoneSetup {
   readonly words?: RecoveryWordsApi
   readonly camera?: ScannerCamera
   readonly themes?: SettingsApis['themes']
+  readonly hasDeviceHistory?: boolean
 }
 
 function createPluginSettings() {
@@ -151,6 +153,10 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   if (setup.hasIdentity !== false) await identityApi.createIdentity(RECOVERY_WORDS)
   if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
     await identityApi.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
+  }
+  if (setup.hasDeviceHistory === true) {
+    identity.addDevice({ name: 'Studio iMac', fingerprint: '7C21 0A9F' })
+    identity.addRemovedDevice({ name: 'Redmi Note 12', fingerprint: '41D7 C2E0' })
   }
   const subscription = setup.subscription ?? createSubscription('active')
   const vaults = createPhoneVaults()

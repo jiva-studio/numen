@@ -128,6 +128,29 @@ export const Loaded: Story = {
   },
 }
 
+/** A device linked yesterday, noted above the list, and one the phone removed. */
+export const History: Story = {
+  args: {
+    devices: [
+      THIS_DEVICE,
+      { ...PHONE, addedAt: '2026-12-20T09:30:00Z' },
+      {
+        ...PHONE,
+        name: 'Old laptop',
+        fingerprint: '9999 AAAA BBBB CCCC DDDD EEEE FFFF 0000',
+        addedAt: '2026-06-02T08:00:00Z',
+        isRevoked: true,
+        removedBy: 'Phone',
+        removedAt: '2026-12-20T18:40:00Z',
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await expect(canvas.getByText(/Removed by Phone/)).toBeVisible()
+  },
+}
+
 /** Numen Account is off: Link a new device stays off, its tooltip says why, and a press opens nothing. */
 export const AccountOff: Story = {
   args: { isAccountOn: false },
