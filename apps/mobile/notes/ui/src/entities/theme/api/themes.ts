@@ -5,6 +5,7 @@
  */
 import { createThemeClient } from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
+import numenTokens from '@numen/ui/tokens.css?raw'
 import type { ThemeClients } from '@/shared/api/clients'
 
 /** The theme of Numen, applied while none other is chosen. */
@@ -35,8 +36,6 @@ function writeStyle(id: string, css: string): void {
   style.textContent = css
 }
 
-const getSwatchId = (name: string): string => (name === NUMEN_THEME ? 'numen' : name)
-
 /** Reads the themes from the core, draws the theme applied and, once read, the swatch of every theme. */
 export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource> {
   const client = createThemeClient(rpc)
@@ -50,11 +49,13 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
 
   async function drawSwatches(): Promise<void> {
     const sheets = await Promise.all(
-      appearance.themes.map(async ({ name }) =>
-        (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${getSwatchId(name)}"]`),
-      ),
+      appearance.themes
+        .filter((one) => one.name !== NUMEN_THEME)
+        .map(async ({ name }) => (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`)),
     )
-    writeStyle(SWATCH_STYLE, sheets.join('\n'))
+    // The theme of Numen is the tokens the page is built with, so its swatch is drawn in them.
+    const numen = numenTokens.replaceAll(':root', '[data-numen-theme="numen"]')
+    writeStyle(SWATCH_STYLE, [numen, ...sheets].join('\n'))
   }
 
   async function choose(name: string): Promise<void> {
