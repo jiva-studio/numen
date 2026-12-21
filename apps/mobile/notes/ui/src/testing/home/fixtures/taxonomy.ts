@@ -3,7 +3,7 @@
  * view, answered on the wire the phone names for its plugins. The real backend is the Go plugin the core links in;
  * the stories run without a core, so this one call is stood in for at the edge, in the shape the plugin's API gives.
  */
-import type { Wire } from '@numen/plugin-sdk/wire'
+import type { Wire } from '@numen/plugin-host'
 import type { Entry } from './vaults'
 
 /** The address of the core of the stories; nothing listens there, the wire's fetch answers. */

@@ -7,6 +7,7 @@ import { shallowRef } from 'vue'
 import {
   createPluginHost,
   readManifestSlotEntries,
+  setWire,
   NO_COMMANDS,
   NO_KINDS,
   NO_PLUGINS,
@@ -21,8 +22,8 @@ import {
   type VaultNotes,
   type VaultRelations,
   type WorkspaceHost,
+  type Wire,
 } from '@numen/plugin-host'
-import { setWire, type Wire } from '@numen/plugin-sdk/wire'
 import { createNamedIcon } from '@numen/ui'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
@@ -40,7 +41,6 @@ interface PhonePluginHostDeps {
   readonly commands: CommandsHost
   readonly notes: VaultNotes
   readonly relations: VaultRelations
-  /** The core the calls of the plugins to their backends go to: the page is served apart from it. */
   readonly wire: Wire
   readonly onError: (pluginId: string, error: unknown) => void
 }
