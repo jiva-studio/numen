@@ -28,6 +28,11 @@ ask() {
 	curl --silent --show-error --fail --unix-socket "$socket" -H 'Content-Type: application/json' -d "$2" "http://numen/$1"
 }
 
+# list_tasks has the todos plugin read the vault again and answers its tasks.
+list_tasks() {
+	ask md.numen.todos/RefreshIndex '{}' >/dev/null && ask md.numen.todos/ListTasks '{"filter":{}}'
+}
+
 # wait_for runs a command until its output holds the text given, for up to 30 seconds.
 wait_for() {
 	want=$1
@@ -52,7 +57,7 @@ serve=$!
 wait_for "socket $socket" cat "$work/serve.out"
 
 echo "\$ md.numen.todos/ListTasks"
-wait_for "Check the hives" ask md.numen.todos/ListTasks '{"filter":{}}'
+wait_for "Check the hives" list_tasks
 
 printf '# Honey\n\n- [ ] Extract the honey\n' >"$work/vault/Honey.md"
 echo "\$ numen.v1.SearchService/SearchNames after Honey.md is written"
