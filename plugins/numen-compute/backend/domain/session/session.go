@@ -19,6 +19,8 @@ var (
 	ErrUpdateRequired = errors.New("the server needs another version of Numen")
 	// ErrInsecureAddress means a server address would send the session in clear text.
 	ErrInsecureAddress = errors.New("the server address must be https, or http on this computer")
+	// ErrNotSignedIn means work that serves no person's action found no live session; it never signs in.
+	ErrNotSignedIn = errors.New("no live session on this device")
 )
 
 // LimitReachedError means the Compute server refused a call over a limit of the account until a time.

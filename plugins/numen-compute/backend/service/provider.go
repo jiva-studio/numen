@@ -23,11 +23,14 @@ const pluginID = "md.numen.compute"
 // provider answers llm.embed, llm.profile, llm.chat, llm.models, speech.dictate and connections.detected for a
 // connection of Numen Compute. Only the texts and the messages of a call and the sound of a dictation leave this device.
 type provider struct {
-	embed   *embed.Embed
-	chat    *chat.Chat
-	dictate *dictate.Dictate
-	limits  *limitnotice.Notice
-	server  func() string
+	embed *embed.Embed
+	chat  *chat.Chat
+	// backgroundEmbed and backgroundChat serve calls that serve no person's action: they never sign in.
+	backgroundEmbed *embed.Embed
+	backgroundChat  *chat.Chat
+	dictate         *dictate.Dictate
+	limits          *limitnotice.Notice
+	server          func() string
 }
 
 func (p *provider) roles() connection.Provider {
@@ -45,9 +48,10 @@ func detectConnections(context.Context, connection.Call) ([]connection.DetectedC
 	return []connection.DetectedConnection{{Name: detectedName, Fields: map[string]string{}, Path: ""}}, nil
 }
 
-// Chat asks the model the row names, or the default model where it names none, for the next turn.
+// Chat asks the model the row names, or the default model where it names none, for the next turn. A call that serves no
+// person's action uses a live session only and never signs in.
 func (p *provider) Chat(ctx context.Context, call connection.Call, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
-	finish, err := p.chat.Chat(ctx, call.Options[llm.OptionModel], request, send)
+	finish, err := p.getChat(call).Chat(ctx, call.Options[llm.OptionModel], request, send)
 	p.limits.Update(ctx, limitnotice.Chat, err)
 	if err != nil {
 		return nil, p.getFailure(ctx, err)
@@ -68,9 +72,10 @@ func (p *provider) ListModels(ctx context.Context, _ connection.Call, _ connecti
 	return connection.ListedOptions{Options: options, IsPartial: false}, nil
 }
 
-// Embed asks the Compute server for one vector for each text.
-func (p *provider) Embed(ctx context.Context, _ connection.Call, request *llm.EmbedRequest) (*llm.EmbedResult, error) {
-	vectors, err := p.embed.EmbedTexts(ctx, request.GetTexts())
+// Embed asks the Compute server for one vector for each text. A call that serves no person's action, such as indexing,
+// uses a live session only and never signs in.
+func (p *provider) Embed(ctx context.Context, call connection.Call, request *llm.EmbedRequest) (*llm.EmbedResult, error) {
+	vectors, err := p.getEmbed(call).EmbedTexts(ctx, request.GetTexts())
 	if len(request.GetTexts()) > 0 {
 		p.limits.Update(ctx, limitnotice.Search, err)
 	}
@@ -107,10 +112,24 @@ func (p *provider) getFailure(ctx context.Context, err error) error {
 			return connection.NewStopError(connection.ReasonInvalidRequest)
 		}
 	}
-	for _, unavailable := range []error{session.ErrUnreachable, session.ErrUnauthenticated, session.ErrNoIdentity} {
+	for _, unavailable := range []error{session.ErrUnreachable, session.ErrUnauthenticated, session.ErrNoIdentity, session.ErrNotSignedIn} {
 		if errors.Is(err, unavailable) {
 			return connection.NewTryNextError(connection.ReasonUnavailable, 0)
 		}
 	}
 	return connection.NewStopError(connection.ReasonUnavailable)
+}
+
+func (p *provider) getEmbed(call connection.Call) *embed.Embed {
+	if call.Priority == connection.PriorityInteractive {
+		return p.embed
+	}
+	return p.backgroundEmbed
+}
+
+func (p *provider) getChat(call connection.Call) *chat.Chat {
+	if call.Priority == connection.PriorityInteractive {
+		return p.chat
+	}
+	return p.backgroundChat
 }

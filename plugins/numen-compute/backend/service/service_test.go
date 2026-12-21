@@ -41,7 +41,7 @@ type fixedClock struct{ now time.Time }
 func (c fixedClock) Now() time.Time { return c.now }
 
 func newComputeCall() connection.Call {
-	return connection.Call{ConnectionID: "compute-1", Type: "numen-compute"}
+	return connection.Call{ConnectionID: "compute-1", Type: "numen-compute", Priority: connection.PriorityInteractive}
 }
 
 type world struct {
@@ -144,7 +144,7 @@ func TestEmbedSendsOnlyTheTextsAndReturnsAVectorForEach(t *testing.T) {
 	w := newWorld(t, "session-1")
 	texts := []string{"passage: The spring tide came early", "passage: The moon pulls the sea"}
 
-	result, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: texts}, connection.PriorityBackground)
+	result, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: texts}, connection.PriorityInteractive)
 
 	if err != nil || len(result.GetVectors()) != 2 || len(result.GetVectors()[0].GetValues()) != embedding.GetComputeModel().Dimensions {
 		t.Fatalf("result = %v, %v", result, err)
@@ -194,7 +194,7 @@ func newWorldWhereTheServerChangesDuringTheSignIn(t *testing.T) (world, *fakecom
 func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
 	w, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
 
-	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}, connection.PriorityBackground)
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}, connection.PriorityInteractive)
 
 	if sent := elsewhere.ListEmbedRequests(); len(sent) != 0 {
 		t.Errorf("the session opened for %s went to %s with %d requests, want none", w.standURL, elsewhereURL, len(sent))
@@ -207,12 +207,12 @@ func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDur
 func TestThePluginSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	w := newWorld(t, "session-1", "session-2")
 	request := &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}
-	if _, err := llm.Embed(t.Context(), w.caller, request, connection.PriorityBackground); err != nil {
+	if _, err := llm.Embed(t.Context(), w.caller, request, connection.PriorityInteractive); err != nil {
 		t.Fatal(err)
 	}
 
 	w.stand.SetToken("session-2")
-	_, err := llm.Embed(t.Context(), w.caller, request, connection.PriorityBackground)
+	_, err := llm.Embed(t.Context(), w.caller, request, connection.PriorityInteractive)
 
 	if err != nil || w.signIn.CountSignIns() != 2 {
 		t.Errorf("err = %v after %d sign-ins, want an answer after a second sign-in", err, w.signIn.CountSignIns())
@@ -225,7 +225,7 @@ func TestAReachedLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *testing.
 	request := &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}
 
 	_, err := w.provider.Embed(t.Context(), newComputeCall(), request)
-	_, callerErr := llm.Embed(t.Context(), w.caller, request, connection.PriorityBackground)
+	_, callerErr := llm.Embed(t.Context(), w.caller, request, connection.PriorityInteractive)
 
 	retryAfter, isTryNext := connection.IsTryNext(err)
 	if want := time.Unix(fakecompute.LimitEnd, 0).Sub(w.now); !isTryNext || retryAfter != want {
@@ -241,7 +241,7 @@ func TestVectorsOfAnotherModelStopTheCall(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetModel("another-model", embedding.GetComputeModel().Dimensions)
 
-	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityBackground)
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityInteractive)
 
 	if stopped, isStopped := errors.AsType[*connection.StoppedError](err); !isStopped || stopped.Code != connection.ReasonInvalidRequest {
 		t.Errorf("err = %v, want the call stopped as an invalid request", err)
@@ -254,7 +254,7 @@ func TestAServerThatDoesNotAnswerSetsTheConnectionAside(t *testing.T) {
 	gone.Close()
 	w.settings.Apply(map[string]string{hostsettings.SettingServer: gone.URL, hostsettings.SettingSignInServer: w.signIn.URL})
 
-	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityBackground)
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityInteractive)
 
 	if failed, isAllFailed := errors.AsType[*connection.AllFailedError](err); !isAllFailed || failed.Failures[0].Code != connection.ReasonUnavailable {
 		t.Errorf("err = %v, want the connection unavailable", err)
@@ -267,7 +267,7 @@ func TestTheSessionDoesNotFollowARedirectOfTheServer(t *testing.T) {
 	t.Cleanup(redirect.Close)
 	w.settings.Apply(map[string]string{hostsettings.SettingServer: redirect.URL, hostsettings.SettingSignInServer: w.signIn.URL})
 
-	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityBackground)
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Neap tide"}}, connection.PriorityInteractive)
 
 	if err == nil || len(w.stand.ListEmbedRequests()) != 0 {
 		t.Errorf("err = %v with %d requests at the target of the redirect, want a failure and none", err, len(w.stand.ListEmbedRequests()))

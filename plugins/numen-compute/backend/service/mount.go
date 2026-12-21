@@ -180,13 +180,19 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 		Sessions: signIn, Identity: machine.identity, Store: machine.offers, Tools: machine.tools, Report: agentoffer.ReportFault(machine.report),
 	})
 	sessions := recordedSessions{sessions: signIn, offer: offer}
-	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
+	background := backgroundSessions{live: signIn}
+	embedder := compute.New(httpClient)
+	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: embedder, Clock: machine.clock})
 	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams})
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
 	return services{
-		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
+		provider: &provider{
+			embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer,
+			backgroundEmbed: embed.New(embed.Deps{Sessions: background, Server: embedder, Clock: machine.clock}),
+			backgroundChat:  chat.New(chat.Deps{Sessions: background, Live: sessions, Server: streams}),
+		},
 		sessions: sessions,
 		speech:   limitedSpeech{server: compute.New(fileClient), limits: limits},
 		offer:    offer,

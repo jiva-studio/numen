@@ -10,7 +10,7 @@ import (
 
 func embedTide(t *testing.T, w world) error {
 	t.Helper()
-	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}, connection.PriorityBackground)
+	_, err := llm.Embed(t.Context(), w.caller, &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}, connection.PriorityInteractive)
 	return err
 }
 
