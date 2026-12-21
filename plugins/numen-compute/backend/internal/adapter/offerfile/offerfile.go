@@ -25,7 +25,7 @@ type File struct {
 	getDir func() (string, error)
 }
 
-// New returns the file in the folder getDir returns.
+// New opens nothing: getDir is called at each Read and Write.
 func New(getDir func() (string, error)) File {
 	return File{getDir: getDir}
 }

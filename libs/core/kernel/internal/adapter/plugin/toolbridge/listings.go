@@ -88,19 +88,18 @@ func (l *listingCache) getDrops(pluginID string) int {
 	return l.drops[pluginID]
 }
 
-// drop forgets the listing of the plugin. The file keeps the tools under a key no configuration has, so the tools stay
-// readable as the last listed and the next listing, in this process or another, asks the plugin again.
 func (l *listingCache) drop(pluginID string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.drops[pluginID]++
 	delete(l.byPlugin, pluginID)
+	// The file keeps the tools under a key no configuration has, so the tools stay readable as the last listed and the
+	// next listing, in this process or another, asks the plugin again.
 	if read, isRead := readListing(l.files, pluginID); isRead {
 		l.write(pluginID, toolList{key: "", tools: read.tools})
 	}
 }
 
-// put keeps the listing the plugin gave under key, unless the plugin dropped a listing since drops was read.
 func (l *listingCache) put(pluginID, key string, drops int, tools *v1.ListToolsResponse) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

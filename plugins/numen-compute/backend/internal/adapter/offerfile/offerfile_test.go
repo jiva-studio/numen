@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 )
 
-func TestTheFileGivesBackTheAnswerWrittenLast(t *testing.T) {
+func TestReadReturnsTheLastAnswer(t *testing.T) {
 	dir := t.TempDir()
 	file := offerfile.New(func() (string, error) { return dir, nil })
 
@@ -25,7 +25,7 @@ func TestTheFileGivesBackTheAnswerWrittenLast(t *testing.T) {
 	}
 }
 
-func TestWithoutADataFolderNothingIsKept(t *testing.T) {
+func TestWithoutADataFolderNothingIsStored(t *testing.T) {
 	file := offerfile.New(func() (string, error) { return "", errors.New("the host granted no directory") })
 
 	if err := file.Write(true); err != nil {

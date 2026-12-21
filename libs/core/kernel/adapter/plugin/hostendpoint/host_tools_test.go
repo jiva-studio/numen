@@ -201,7 +201,6 @@ func newHostToolClient(t *testing.T, fakeCallers *callers, token string) numenv1
 	return numenv1connect.NewHostToolServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
 }
 
-// A plugin that reports its tools changed has the listing of its own tools dropped, and of no other plugin.
 func TestAPluginThatReportsItsToolsChangedHasItsOwnListingDropped(t *testing.T) {
 	tools := &recordedTools{}
 	fakeCallers := newCallers()

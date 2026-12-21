@@ -6,7 +6,6 @@ package service
 import (
 	"context"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
@@ -94,12 +93,11 @@ func (a *App) Mount(s *server.Server) error {
 		stopWatch()
 		return nil
 	})
-	var startWatch sync.Once
 	s.SetUpdateConfig(func(values map[string]string) {
 		settings.Apply(values)
 		auto.UpdateSettings(lifetime, values)
 		if settings.IsTranscriptionOffered() {
-			startWatch.Do(func() { go watchOffer(watch, built.offer) })
+			built.offer.StartWatch(watch, identityReadInterval)
 		}
 	})
 	commands, err := newCommands(transcriber)

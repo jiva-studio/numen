@@ -53,7 +53,6 @@ func (h *Host) CountReports() int {
 	return h.service.reports
 }
 
-// ReportToolsChanged counts the report.
 func (s *hostService) ReportToolsChanged(
 	context.Context, *connect.Request[v1.ReportToolsChangedRequest],
 ) (*connect.Response[v1.ReportToolsChangedResponse], error) {

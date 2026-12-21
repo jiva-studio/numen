@@ -73,7 +73,6 @@ func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...str
 	return newWorldSignedBy(t, httpClient, isSignedForCompute, tokens...)
 }
 
-// newWorldSignedBy is a world whose sign-in server opens a session for the signatures verify accepts.
 func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.Verify, tokens ...string) world {
 	t.Helper()
 	if os.Getenv(cache.EnvDataDir) == "" {

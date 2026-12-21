@@ -25,25 +25,20 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
 const mountedToken = "plugin-token"
 
-// mounted is the backend mounted on a server of the test, over a host that answers no call.
+// mounted is the backend mounted on a server of the test.
 type mounted struct {
 	app *App
 	url string
 }
 
-func mountBackend(t *testing.T) mounted {
-	t.Helper()
-	return mountBackendOn(t, http.NotFoundHandler())
-}
-
-// mountBackendOn mounts the backend over a host that answers as host does.
-func mountBackendOn(t *testing.T, host http.Handler) mounted {
+func mountBackend(t *testing.T, host http.Handler) mounted {
 	t.Helper()
 	silentHost := httptest.NewServer(host)
 	t.Cleanup(silentHost.Close)
@@ -120,8 +115,8 @@ func TestTheMountedBackendServesTheConnectionTheCommandAndTheToolWithTheSettings
 	plugintest.GrantStorage(t)
 	identityHost := accounttest.NewFake(t, pluginID)
 	toolsHost := toolstest.NewHost(t)
-	signIn := signintest.NewServer(t, time.Now, isSignedForCompute, "session-1")
-	m := mountBackendOn(t, newHostOf(t, map[string]map[string]string{
+	signIn := signintest.NewServer(t, clock.System{}.Now, isSignedForCompute, "session-1")
+	m := mountBackend(t, newHostOf(t, map[string]map[string]string{
 		"numen.v1.HostAccountService": identityHost.BuildVars(mountedToken),
 		"numen.v1.HostToolService":    toolsHost.BuildVars(mountedToken),
 	}))
@@ -162,8 +157,6 @@ func listToolNames(listing tools.ToolList) []string {
 	return names
 }
 
-// newHostOf is a host that hands each service named to the stand-in at the vars of a linked plugin, and answers any
-// other call as not found.
 func newHostOf(t *testing.T, services map[string]map[string]string) http.Handler {
 	t.Helper()
 	mux := http.NewServeMux()

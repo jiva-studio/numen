@@ -223,7 +223,7 @@ type HostClient struct {
 	rpc numenv1connect.HostToolServiceClient
 }
 
-// NewHostClient returns the client of the host at endpoint.
+// NewHostClient needs no permission in the manifest: any plugin may report its own tools.
 func NewHostClient(endpoint hostcall.Endpoint) *HostClient {
 	return &HostClient{
 		rpc: numenv1connect.NewHostToolServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...),

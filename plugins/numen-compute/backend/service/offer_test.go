@@ -17,7 +17,7 @@ func TestTheToolIsOfferedOnceTheDeviceWithAnIdentityIsSignedIn(t *testing.T) {
 		t.Error("transcript_create is not listed for a device with an identity that is signed in")
 	}
 	if a.tools.CountReports() != 1 {
-		t.Errorf("the host was told %d times that the tools changed, want once", a.tools.CountReports())
+		t.Errorf("the host received %d tool change reports, want once", a.tools.CountReports())
 	}
 }
 
@@ -43,7 +43,7 @@ func TestTheToolIsNotOfferedWithoutAnIdentityAndNoIdentityIsCreated(t *testing.T
 		t.Errorf("the check created %d identities and signed in %d times, want none", w.identity.CreateCount()-created, w.signIn.CountSignIns())
 	}
 	if w.tools.CountReports() != 1 {
-		t.Errorf("the host was told %d times that the tools changed, want once for the first answer", w.tools.CountReports())
+		t.Errorf("the host received %d tool change reports, want once for the first answer", w.tools.CountReports())
 	}
 }
 
@@ -71,7 +71,7 @@ func TestTheOfferEndsWhenTheSignInServerStopsGivingSessions(t *testing.T) {
 		t.Errorf("after a refused sign-in (%v) the offer is available: %v, want not", err, w.built.offer.IsAvailable())
 	}
 	if w.tools.CountReports() != 2 {
-		t.Errorf("the host was told %d times that the tools changed, want twice", w.tools.CountReports())
+		t.Errorf("the host received %d tool change reports, want twice", w.tools.CountReports())
 	}
 }
 
@@ -90,7 +90,7 @@ func TestTheOfferFollowsTheIdentityAppearingAndGoing(t *testing.T) {
 		t.Errorf("the offer was %v after the identity appeared and %v after it went, want true then false", isAfterCreate, w.built.offer.IsAvailable())
 	}
 	if w.tools.CountReports() != 3 {
-		t.Errorf("the host was told %d times that the tools changed, want three", w.tools.CountReports())
+		t.Errorf("the host received %d tool change reports, want three", w.tools.CountReports())
 	}
 }
 
@@ -112,11 +112,11 @@ func TestAServerThatDoesNotAnswerKeepsTheLastAnswer(t *testing.T) {
 	w.built.offer.Record(t.Context(), session.ErrUnreachable)
 
 	if !w.built.offer.IsAvailable() || w.tools.CountReports() != 1 {
-		t.Errorf("after a server that did not answer the offer is %v and the host was told %d times, want true and once", w.built.offer.IsAvailable(), w.tools.CountReports())
+		t.Errorf("after a server that did not answer the offer is %v and the host received %d tool change reports, want true and once", w.built.offer.IsAvailable(), w.tools.CountReports())
 	}
 }
 
-func TestTheNextProcessStartsFromTheKeptAnswerAndTellsTheHostItsFirstAnswer(t *testing.T) {
+func TestTheNextProcessStartsFromTheStoredAnswerAndReportsIt(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.built.offer.Check(t.Context())
 	reports := w.tools.CountReports()

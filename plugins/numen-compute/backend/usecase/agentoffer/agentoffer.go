@@ -1,12 +1,13 @@
 // Package agentoffer keeps whether this device can offer the agent transcript_create of Numen Compute: while it holds
-// an identity and the sign-in server gives it a session. The answer is kept across restarts, and the host is told each
-// time it changes, so the host lists the tools of the plugin again.
+// an identity and the sign-in server gives it a session. The answer is kept across restarts, and the host is notified
+// each time it changes, so the host lists the tools of the plugin again.
 package agentoffer
 
 import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 )
@@ -31,7 +32,7 @@ type Store interface {
 	Write(isAvailable bool) error
 }
 
-// Tools is the host, told that the tools of the plugin changed.
+// Tools is the host that receives the report that the tools of the plugin changed.
 type Tools interface {
 	ReportChanged(ctx context.Context) error
 }
@@ -49,8 +50,8 @@ type Deps struct {
 }
 
 // Offer is whether transcript_create of Numen Compute can be offered. It starts from the answer the store keeps, and
-// the first answer this process finds is told to the host even when it is the kept one, as the host may keep a listing
-// of another process.
+// the first answer this process finds is reported to the host even when it is the kept one, as the host may keep a
+// listing of another process.
 type Offer struct {
 	deps Deps
 
@@ -59,6 +60,8 @@ type Offer struct {
 	isReported  bool
 	account     string
 	isRead      bool
+
+	watch sync.Once
 }
 
 // New returns the offer with the answer the store keeps, or none.
@@ -148,4 +151,24 @@ func readAnswer(outcome error) (isAvailable bool, isAnswer bool) {
 		}
 	}
 	return false, false
+}
+
+// StartWatch checks at once and then each time the identity of this device changes, read every interval, until ctx
+// ends. Only the first call starts it.
+func (o *Offer) StartWatch(ctx context.Context, interval time.Duration) {
+	o.watch.Do(func() { go o.runWatch(ctx, interval) })
+}
+
+func (o *Offer) runWatch(ctx context.Context, interval time.Duration) {
+	o.Check(ctx)
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			o.CheckIdentity(ctx)
+		}
+	}
 }
