@@ -65,6 +65,7 @@ type Server struct {
 	embedded      []EmbedRequest
 	chatModels    []ChatModelInfo
 	accountModels []ChatModelInfo
+	isWithoutPlan bool
 	modelLists    int
 	replies       []Reply
 	chats         []ChatRequest
@@ -78,7 +79,7 @@ type Server struct {
 // caller.
 func New(token string) *Server {
 	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, embedded: nil,
-		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, modelLists: 0, replies: nil, chats: nil,
+		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, isWithoutPlan: false, modelLists: 0, replies: nil, chats: nil,
 		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil,
 	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
@@ -161,13 +162,20 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, answer)
 }
 
+// errorField is the field of a refusal that holds its error.
+const errorField = "error"
+
+func newError(code any, message string) map[string]any {
+	return map[string]any{"code": code, "message": message}
+}
+
 func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]any{"error": map[string]any{"message": message, "code": status}})
+	writeJSON(w, status, map[string]any{errorField: newError(status, message)})
 }
 
 func writeLimit(w http.ResponseWriter) {
 	writeJSON(w, http.StatusTooManyRequests, map[string]any{
-		"error":    map[string]any{"message": "the limit is reached", "code": http.StatusTooManyRequests},
+		errorField: newError(http.StatusTooManyRequests, "the limit is reached"),
 		"reset_at": time.Unix(LimitEnd, 0).UTC(),
 	})
 }

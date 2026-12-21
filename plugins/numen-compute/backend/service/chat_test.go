@@ -84,6 +84,61 @@ func TestChatAsksTheDefaultModelForARowThatNamesNone(t *testing.T) {
 	}
 }
 
+// The model a row that names none is answered with is the free one of the server, so an account without a plan gets an
+// answer.
+func TestChatAsksTheFreeModelOfTheServerForARowThatNamesNone(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large"}, fakecompute.ChatModelInfo{ID: fakecompute.FreeChatModel, Free: true})
+	w.stand.SetAccountWithoutPlan()
+
+	answer, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello"))
+
+	if sent := w.stand.ListChatRequests(); err != nil || answer.text == "" || len(sent) != 1 || sent[0].Model != fakecompute.FreeChatModel {
+		t.Errorf("answer %+v, err %v after %+v, want one answer of the free model", answer, err, sent)
+	}
+}
+
+// A model outside the plan of the account is asked again as the free model the account may use, once, with no new
+// sign-in.
+func TestChatOfAModelOutsideThePlanIsAnsweredByTheFreeModel(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large"}, fakecompute.ChatModelInfo{ID: "example/wren-lite", Free: true})
+	w.stand.SetAccountWithoutPlan()
+	w.stand.SetReplies(fakecompute.Reply{Text: "By the reeds."})
+
+	answer, err := chatWith(t, w, map[string]string{llm.OptionModel: "example/heron-large"}, newChatRequest("Where does the heron nest?"))
+
+	if err != nil || answer.text != "By the reeds." {
+		t.Fatalf("answer %+v, err %v, want the answer of the free model", answer, err)
+	}
+	var models []string
+	for _, one := range w.stand.ListChatRequests() {
+		models = append(models, one.Model)
+	}
+	if !slices.Equal(models, []string{"example/heron-large", "example/wren-lite"}) {
+		t.Errorf("the server got chats for %v, want the refused model, then the free one", models)
+	}
+}
+
+// Where the server lists no free model, a model outside the plan stops the call as needing payment.
+func TestChatOfAModelOutsideThePlanStopsWhereNoModelIsFree(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large"})
+	w.stand.SetAccountWithoutPlan()
+
+	call := newComputeCall()
+	call.Options = map[string]string{llm.OptionModel: "example/heron-large"}
+
+	_, err := w.provider.Chat(t.Context(), call, newChatRequest("Hello"), func(*llm.ChatFrame) error { return nil })
+
+	if !connection.IsStop(err) || err.Error() != connection.ReasonPaymentRequired.String() {
+		t.Errorf("err = %v, want a stop for payment", err)
+	}
+	if sent := w.stand.ListChatRequests(); len(sent) != 1 {
+		t.Errorf("the server got %d chats, want the one refused", len(sent))
+	}
+}
+
 func TestChatStreamsTheToolCallsOfTheModel(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetReplies(fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron"}`}}})

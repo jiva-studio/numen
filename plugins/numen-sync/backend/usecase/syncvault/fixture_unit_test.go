@@ -2,6 +2,7 @@ package syncvault
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"testing"
 	"time"
@@ -71,7 +72,8 @@ func (f *passFixture) newSyncVault() *SyncVault {
 	files := &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}}
 	steps := Steps{
 		Prepare: prepare.NewPrepare(prepare.Deps{
-			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, RecoverVault: f.recoverVlt, Settle: reports, Health: f.health,
+			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, Keys: sameKeys{}, RecoverVault: f.recoverVlt,
+			Settle: reports, Health: f.health,
 			Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: &syncvaulttest.UnrestoredStore{}, Records: f.state, Health: f.health, Clock: f.clock}),
 		}),
 		Keys:     keys,
@@ -93,3 +95,8 @@ func (f *passFixture) newPass() *pass {
 func (f *passFixture) addSmallFile(filePath string, content []byte) {
 	f.transfers.Ranges[filePath] = host.ByteRange{Content: content, Stat: domain.FileStat{Path: filePath, Size: int64(len(content)), Hash: note.Hash(content)}}
 }
+
+// sameKeys is a vault whose keys match the catalog of the server.
+type sameKeys struct{}
+
+func (sameKeys) Execute(context.Context, domain.VaultID) (bool, error) { return false, nil }

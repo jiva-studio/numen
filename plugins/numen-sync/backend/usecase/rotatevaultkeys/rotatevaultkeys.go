@@ -178,7 +178,11 @@ func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault,
 	if vaultlink.GetNewestEpoch(body.GetKeys()) >= own.KeyEpoch {
 		return false, true, nil
 	}
-	keys, err := u.append(ctx, entries, last, body, own)
+	next, err := addFreshKey(u.deps.Random, body.GetKeys(), own.KeyEpoch)
+	if err != nil {
+		return false, true, err
+	}
+	keys, err := u.append(ctx, entries, last.VaultID, withKeys(body, next), own)
 	if err != nil {
 		return false, true, err
 	}
@@ -234,6 +238,18 @@ func (u *RotateVaultKeys) store(ctx context.Context, target *connectedVault, key
 	})
 }
 
+func addFreshKey(random io.Reader, keys []vaultlink.VaultKey, epoch uint32) ([]vaultlink.VaultKey, error) {
+	fresh := make([]byte, keySize)
+	if _, err := io.ReadFull(random, fresh); err != nil {
+		return nil, fmt.Errorf("make a vault key: %w", err)
+	}
+	return append(append([]vaultlink.VaultKey(nil), keys...), vaultlink.VaultKey{Epoch: epoch, Key: fresh}), nil
+}
+
+func withKeys(body vaultlink.CatalogBody, keys []vaultlink.VaultKey) vaultlink.CatalogBody {
+	return vaultlink.CatalogBody{LocalID: body.LocalID, Name: body.Name, Key: body.Key, Keys: keys, Removed: false}
+}
+
 func getLastEntry(entries []*vaultlink.CatalogEntry, vaultID []byte) *vaultlink.CatalogEntry {
 	for _, entry := range slices.Backward(entries) {
 		if bytes.Equal(entry.VaultID, vaultID) {
@@ -251,16 +267,8 @@ func (u *RotateVaultKeys) openBody(ctx context.Context, entry *vaultlink.Catalog
 	return u.deps.Bodies.ParseCatalogBody(plain)
 }
 
-func (u *RotateVaultKeys) append(ctx context.Context, entries []*vaultlink.CatalogEntry, last *vaultlink.CatalogEntry, body vaultlink.CatalogBody, own session.Identity) ([]vaultlink.VaultKey, error) {
-	fresh := make([]byte, keySize)
-	if _, err := io.ReadFull(u.deps.Random, fresh); err != nil {
-		return nil, fmt.Errorf("make a vault key: %w", err)
-	}
-	next := vaultlink.CatalogBody{
-		LocalID: body.LocalID, Name: body.Name, Key: body.Key,
-		Keys: append(append([]vaultlink.VaultKey(nil), body.GetKeys()...), vaultlink.VaultKey{Epoch: own.KeyEpoch, Key: fresh}), Removed: false,
-	}
-	entry, err := u.newEntry(ctx, entries, last.VaultID, next, own)
+func (u *RotateVaultKeys) append(ctx context.Context, entries []*vaultlink.CatalogEntry, vaultID []byte, next vaultlink.CatalogBody, own session.Identity) ([]vaultlink.VaultKey, error) {
+	entry, err := u.newEntry(ctx, entries, vaultID, next, own)
 	if err != nil {
 		return nil, err
 	}

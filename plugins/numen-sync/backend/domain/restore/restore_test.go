@@ -315,3 +315,31 @@ func TestPlanRecovery_HasNoActionThatWritesAPlainServerContentOverALocalNote(t *
 		}
 	}
 }
+
+func unreadableHead(file byte, rev byte) restore.Head {
+	one := head(file, "", rev)
+	one.IsUnreadable = true
+	return one
+}
+
+func TestPlanRecovery_SendsAgainANoteWhoseHeadNoLongerOpensWithTheKeysOfThisDevice(t *testing.T) {
+	t.Parallel()
+	eggs := note.Hash([]byte("eggs"))
+	records := []restore.SyncedFile{record(1, "Shopping list.md", eggs, 7)}
+	local := map[string]string{"Shopping list.md": eggs}
+
+	got := restore.PlanRecovery(records, heads(unreadableHead(1, 7)), local)
+
+	action := wantAction(t, got, restore.Send, 1)
+	if !bytes.Equal(action.ParentRev, bytes.Repeat([]byte{7}, 32)) {
+		t.Errorf("parent = %x, want the head the server holds", action.ParentRev)
+	}
+}
+
+func TestPlanRecovery_ReadsNoUnknownNoteWhoseHeadDoesNotOpen(t *testing.T) {
+	t.Parallel()
+
+	got := restore.PlanRecovery(nil, heads(unreadableHead(2, 9)), map[string]string{})
+
+	wantAction(t, got, restore.Keep, 2)
+}

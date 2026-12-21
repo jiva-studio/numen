@@ -16,6 +16,9 @@ const (
 	ModelsPath = "/v1/models"
 	// ChatModel is the one chat model the fake offers until SetChatModels changes the list.
 	ChatModel = "fakecompute-chat"
+	// FreeChatModel is the chat model the Compute server lets an account without a plan use by default, as its
+	// NUMEN_COMPUTE_FREE_CHAT_MODELS sets it.
+	FreeChatModel = "google/gemini-3.1-flash-lite"
 )
 
 // ChatModelInfo is a chat model the fake offers: its id, its name and whether an account without a plan may use it.
@@ -65,6 +68,14 @@ func (s *Server) SetAccountModels(models ...ChatModelInfo) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.accountModels = slices.Clone(models)
+}
+
+// SetAccountWithoutPlan makes the account of the session one without a plan: as the Compute server does, a chat request
+// that names a model the public list does not mark free is refused with 403 MODEL_NOT_IN_PLAN.
+func (s *Server) SetAccountWithoutPlan() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.isWithoutPlan = true
 }
 
 // SetReplies sets the turns the fake answers the next chat requests with, one for each request in order. Once they
@@ -154,6 +165,13 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 	}
 	request.Body = body
 	s.chats = append(s.chats, request)
+	if s.isWithoutPlan && !s.isFreeLocked(request.Model) {
+		writeJSON(w, http.StatusForbidden, map[string]any{
+			errorField: newError("MODEL_NOT_IN_PLAN", "the model is not in the plan of the account"),
+		})
+		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
+		return Reply{Text: "", ToolCalls: nil}, false
+	}
 	if s.used >= s.limit {
 		writeLimit(w)
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
@@ -171,6 +189,10 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 		text = *last
 	}
 	return Reply{Text: request.Model + " heard: " + text, ToolCalls: nil}, true
+}
+
+func (s *Server) isFreeLocked(model string) bool {
+	return slices.ContainsFunc(s.chatModels, func(one ChatModelInfo) bool { return one.ID == model && one.Free })
 }
 
 func writeDelta(w http.ResponseWriter, delta map[string]any, finish string) {

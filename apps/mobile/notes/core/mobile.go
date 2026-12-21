@@ -295,7 +295,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin),
 				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin),
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
-				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
+				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked),
@@ -334,10 +334,8 @@ func serveAgentPlugin(vars map[string]string) (http.Handler, error) {
 	return server.NewLinkedHandler(vars, agentsservice.Mount)
 }
 
-func newVaultToolsServer(report func(error)) func(map[string]string) (http.Handler, error) {
-	return func(vars map[string]string) (http.Handler, error) {
-		return server.NewLinkedHandler(vars, func(s *server.Server) error { return vaulttoolsservice.Mount(s, report) })
-	}
+func serveVaultToolsPlugin(vars map[string]string) (http.Handler, error) {
+	return server.NewLinkedHandler(vars, vaulttoolsservice.Mount)
 }
 
 func serveComputePlugin(vars map[string]string) (http.Handler, error) {

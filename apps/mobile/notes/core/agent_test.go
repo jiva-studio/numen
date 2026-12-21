@@ -369,3 +369,43 @@ func runAgentTask(ctx context.Context, t *testing.T, client numenv1connect.Conne
 		t.Fatal(err)
 	}
 }
+
+// An account without a plan may chat only with the free models of Numen Compute. The agent offers the free model first,
+// and a task with a model outside the plan, as a choice kept from before, is answered by the free model too.
+func TestTheAgentOfAnAccountWithoutAPlanIsAnsweredByTheFreeModel(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(
+		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large"},
+		fakecompute.ChatModelInfo{ID: fakecompute.FreeChatModel, Name: "Wren Lite", Free: true},
+	)
+	stand.compute.SetAccountWithoutPlan()
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	models := listAgentModels(ctx, t, client, row)
+	if len(models) == 0 || !strings.HasSuffix(models[0].GetValue(), "|"+fakecompute.FreeChatModel) {
+		t.Fatalf("the agent offers %v, want the free model of Numen Compute first", models)
+	}
+	free := models[0].GetValue()
+	kept := strings.TrimSuffix(free, fakecompute.FreeChatModel) + "example/heron-large"
+
+	for i, model := range []string{free, kept} {
+		runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{
+			Prompt: "Where do herons nest?", Conversation: fmt.Sprintf("heron-%d", i), VaultId: getOpenVaultID(t, p),
+		})
+	}
+
+	var asked []string
+	for _, one := range stand.compute.ListChatRequests() {
+		asked = append(asked, one.Model)
+	}
+	want := []string{fakecompute.FreeChatModel, "example/heron-large", fakecompute.FreeChatModel}
+	if !slices.Equal(asked, want) {
+		t.Errorf("Numen Compute got chats for %v, want %v", asked, want)
+	}
+}

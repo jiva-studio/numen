@@ -152,13 +152,47 @@ func TestRunInvalidSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(settingsPath, []byte("{invalid json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeInvalidSettings(t, settingsPath)
 
+	code, stderr := runWithStderr(t, "help")
+
+	if code != 1 {
+		t.Errorf("run() with invalid settings = %d, want 1", code)
+	}
+	if !strings.Contains(stderr, "numen: "+settingsPath+": ") {
+		t.Errorf("stderr = %q, want the error of the settings file %s", stderr, settingsPath)
+	}
+}
+
+func TestRunInvalidSettingsNextToRegistry(t *testing.T) {
+	isolateConfigEnv(t)
+
+	dir := t.TempDir()
+	besideRegistry := filepath.Join(dir, "numen.json")
+	writeInvalidSettings(t, besideRegistry)
+
+	code, stderr := runWithStderr(t, "--registry", filepath.Join(dir, "vaults.json"), "help")
+
+	if code != 1 {
+		t.Errorf("run() with invalid settings beside the vault list = %d, want 1", code)
+	}
+	if !strings.Contains(stderr, "numen: "+besideRegistry+": ") {
+		t.Errorf("stderr = %q, want the error of the settings file %s", stderr, besideRegistry)
+	}
+}
+
+func writeInvalidSettings(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{invalid json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runWithStderr(t *testing.T, args ...string) (int, string) {
+	t.Helper()
 	origArgs := os.Args
 	origStderr := os.Stderr
 	t.Cleanup(func() {
@@ -177,7 +211,7 @@ func TestRunInvalidSettings(t *testing.T) {
 	}()
 
 	os.Stderr = errW
-	os.Args = []string{"numen", "help"}
+	os.Args = append([]string{"numen"}, args...)
 
 	code := run()
 
@@ -188,34 +222,33 @@ func TestRunInvalidSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	if code != 1 {
-		t.Errorf("run() with invalid settings = %d, want 1", code)
-	}
-	if !strings.Contains(string(stderr), "numen: "+settingsPath+": ") {
-		t.Errorf("stderr = %q, want the error of the settings file %s", stderr, settingsPath)
-	}
+	return code, string(stderr)
 }
 
-func TestResolveIndexPath(t *testing.T) {
+func TestResolveLocations(t *testing.T) {
 	const fallback = "/default/index.db"
 	cases := []struct {
-		name string
-		args []string
-		want string
+		name         string
+		args         []string
+		wantIndex    string
+		wantRegistry string
 	}{
-		{name: "no flags", args: []string{"help"}, want: fallback},
-		{name: "double dash index", args: []string{"--index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
-		{name: "single dash index", args: []string{"-index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
-		{name: "equals syntax", args: []string{"--index=/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
-		{name: "after other flags", args: []string{"--registry", "/tmp/x/vaults.json", "--index", "/tmp/x/index.db", "help"}, want: "/tmp/x/index.db"},
-		{name: "invalid flag", args: []string{"--no-such-flag"}, want: fallback},
-		{name: "index before an invalid flag", args: []string{"--index", "/tmp/x/index.db", "--no-such-flag"}, want: fallback},
+		{name: "no flags", args: []string{"help"}, wantIndex: fallback, wantRegistry: ""},
+		{name: "double dash index", args: []string{"--index", "/tmp/x/index.db", "help"}, wantIndex: "/tmp/x/index.db", wantRegistry: ""},
+		{name: "single dash index", args: []string{"-index", "/tmp/x/index.db", "help"}, wantIndex: "/tmp/x/index.db", wantRegistry: ""},
+		{name: "equals syntax", args: []string{"--index=/tmp/x/index.db", "help"}, wantIndex: "/tmp/x/index.db", wantRegistry: ""},
+		{
+			name: "registry and index", args: []string{"--registry", "/tmp/x/vaults.json", "--index", "/tmp/x/index.db", "help"},
+			wantIndex: "/tmp/x/index.db", wantRegistry: "/tmp/x/vaults.json",
+		},
+		{name: "invalid flag", args: []string{"--no-such-flag"}, wantIndex: fallback, wantRegistry: ""},
+		{name: "index before an invalid flag", args: []string{"--index", "/tmp/x/index.db", "--no-such-flag"}, wantIndex: fallback, wantRegistry: ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := resolveIndexPath(tc.args, fallback); got != tc.want {
-				t.Errorf("resolveIndexPath(%v) = %q, want %q", tc.args, got, tc.want)
+			got := resolveLocations(tc.args, container.Config{Paths: container.Paths{IndexPath: fallback}})
+			if got.IndexPath != tc.wantIndex || got.RegistryPath != tc.wantRegistry {
+				t.Errorf("resolveLocations(%v) = index %q, registry %q, want %q, %q", tc.args, got.IndexPath, got.RegistryPath, tc.wantIndex, tc.wantRegistry)
 			}
 		})
 	}
