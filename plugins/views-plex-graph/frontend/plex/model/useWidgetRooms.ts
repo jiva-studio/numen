@@ -41,15 +41,20 @@ export function useWidgetRooms(
       (side !== 'below' && getWidgets()?.above?.length) ||
       (side !== 'above' && getWidgets()?.below?.length)
     )
-  const heights = shallowRef<ReadonlyMap<string, number>>(new Map())
+  // Each side reports from an effect of its own. The writers read the plain maps, so a report does not make that
+  // effect depend on the other sides, whose reports would run it again in the same flush.
+  let knownHeights: ReadonlyMap<string, number> = new Map()
+  const heights = shallowRef(knownHeights)
   const measured = new Map<string, Measured>()
-  const loaded = shallowRef<ReadonlyMap<string, boolean>>(new Map())
+  let knownLoaded: ReadonlyMap<string, boolean> = new Map()
+  const loaded = shallowRef(knownLoaded)
 
   const setHeight = (key: string, height: number | undefined) => {
-    if (heights.value.get(key) === (height || undefined)) return
-    const next = new Map(heights.value)
+    if (knownHeights.get(key) === (height || undefined)) return
+    const next = new Map(knownHeights)
     if (!height) next.delete(key)
     else next.set(key, height)
+    knownHeights = next
     heights.value = next
   }
 
@@ -75,10 +80,11 @@ export function useWidgetRooms(
 
   const setReady = (id: string, side: WidgetSide, isReady: boolean | null) => {
     const key = getKey(id, side)
-    if ((loaded.value.get(key) ?? null) === isReady) return
-    const next = new Map(loaded.value)
+    if ((knownLoaded.get(key) ?? null) === isReady) return
+    const next = new Map(knownLoaded)
     if (isReady === null) next.delete(key)
     else next.set(key, isReady)
+    knownLoaded = next
     loaded.value = next
   }
 

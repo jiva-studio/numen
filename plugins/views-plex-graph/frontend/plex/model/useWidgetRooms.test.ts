@@ -1,5 +1,5 @@
 /** The room a node keeps for the widgets of plugins is as tall as they measure, and follows them when they change. */
-import { effectScope, ref } from 'vue'
+import { effectScope, nextTick, ref, watchPostEffect } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWidgetRooms } from './useWidgetRooms'
 import { DEFAULT_OPTIONS, NO_ROOM } from '../../lib/layout/arrange'
@@ -153,5 +153,55 @@ describe('the room of the widgets of a node', () => {
     rooms.setWidgets('a', 'below', group)
 
     expect(rooms.getNodeRoom.value?.(node('a'))).toMatchObject({ top: 0, bottom: 64 })
+  })
+})
+
+describe('the sides of the nodes reporting their widgets', () => {
+  // Each side reports from an effect of its own, as the widgets of a node do after every render. A group measured
+  // while it moves, as under a transform the screen animates, measures another height at each read.
+  const createMovingWidgets = () => {
+    const element = document.createElement('div')
+    let height = 30
+    element.getBoundingClientRect = () => ({ height: (height += 1) }) as DOMRect
+    return element
+  }
+
+  it('re-runs no side when another side reports a new height', async () => {
+    const rooms = setUp()
+    const runs = { above: 0, below: 0 }
+    const scope = effectScope()
+    scope.run(() => {
+      for (const side of ['above', 'below'] as const) {
+        const element = createMovingWidgets()
+        watchPostEffect(() => {
+          runs[side] += 1
+          rooms.setWidgets('a', side, element)
+        })
+      }
+    })
+
+    await nextTick()
+    scope.stop()
+
+    expect(runs).toStrictEqual({ above: 1, below: 1 })
+  })
+
+  it('re-runs no side when another side reports that it has loaded', async () => {
+    const rooms = setUp()
+    let runs = 0
+    const scope = effectScope()
+    scope.run(() => {
+      watchPostEffect(() => {
+        runs += 1
+        rooms.setReady('a', 'above', true)
+      })
+    })
+    await nextTick()
+
+    rooms.setReady('a', 'below', true)
+    await nextTick()
+    scope.stop()
+
+    expect(runs).toBe(1)
   })
 })
