@@ -17,6 +17,8 @@ func TestCheckServerAddress_AcceptsHTTPSAndLoopbackHTTPOnly(t *testing.T) {
 		"http://[::1]:8080":                true,
 		"http://localhost.:8080":           true,
 		"http://[::ffff:127.0.0.1]:8080":   true,
+		"https://[fe80::1%25eth0]":         true,
+		"https://[fe80::1%25eth0]:8443":    true,
 		"http://account.example.org":       false,
 		"http://192.168.1.20:8080":         false,
 		"http://localhost.example.org":     false,
