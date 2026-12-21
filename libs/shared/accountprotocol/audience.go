@@ -48,6 +48,7 @@ func isDefaultPort(scheme, port string) bool {
 // IsSameAddress reports whether both are addresses of a server and name the same scheme, host and port.
 func IsSameAddress(a, b string) bool {
 	left, err := NormalizeAddress(a)
+	// gomutants:disable-next-line BRANCH_IF reason="an empty left address equals no address that NormalizeAddress returns"
 	if err != nil {
 		return false
 	}
