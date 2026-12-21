@@ -84,7 +84,7 @@ describe('SettingsScreen', () => {
   it('names the identity and the plan of the subscription on its first page', async () => {
     const { screen } = await openSettings()
 
-    expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 7C1D … BBBB')
+    expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 3F2A … 84D1')
     expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('100 GB yearly')
   })
 })
@@ -160,7 +160,7 @@ describe('SettingsScreen making an identity', () => {
     )
 
     expect(core.sent.restored.map((one) => one.words)).toEqual([[...COMPUTER_WORDS]])
-    expect(screen.text()).toContain('3F2A 91C0')
+    expect(screen.text()).toContain('5B8E 20D4')
   })
 
   it('replaces an identity without backup by the one of the computer once the person agrees', async () => {
@@ -181,7 +181,7 @@ describe('SettingsScreen making an identity', () => {
     )
 
     expect(core.sent.restored.map((one) => one.replaceUnsavedIdentity)).toEqual([true])
-    expect(screen.text()).toContain('3F2A 91C0')
+    expect(screen.text()).toContain('5B8E 20D4')
   })
 
   it('keeps the identity without backup when the person cancels the replace', async () => {

@@ -140,7 +140,7 @@ describe('SettingsScreen using an existing identity', () => {
 
     expect(core.link.sent.joined).toStrictEqual([true])
     expect(getTitle(screen)).toBe('Account')
-    expect(screen.text()).toContain(COMPUTER_IDENTITY.accountFingerprint)
+    expect(screen.get('.code-heading__code').text().replace('\n', ' ')).toBe(COMPUTER_IDENTITY.accountFingerprint)
   })
 
   it('reads the subscription of the identity it joined', async () => {
