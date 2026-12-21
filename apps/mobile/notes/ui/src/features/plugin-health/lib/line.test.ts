@@ -21,7 +21,7 @@ describe('the health lines told as one', () => {
     })
   })
 
-  it('tells a text two plugins report once', () => {
+  it('merges a text two plugins report into one', () => {
     const again = { ...ROUND, id: 'org.example.other/round-failed' }
     expect(getHealthSummary([ROUND, again])).toStrictEqual({
       title: ROUND.text,
@@ -30,7 +30,7 @@ describe('the health lines told as one', () => {
     })
   })
 
-  it('tells nothing when every plugin works', () => {
+  it('returns null when every plugin works', () => {
     expect(getHealthSummary([])).toBeNull()
   })
 })

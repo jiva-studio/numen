@@ -363,7 +363,7 @@ describe('the home screen', () => {
     expect(status?.textContent?.trim()).toBe(COMPUTE_LIMIT.text)
   })
 
-  it('tells a stopped sync in one row, the sign-in first, with no button to retry', async () => {
+  it('shows a stopped sync in one row, the sign-in first, with no Retry button', async () => {
     const home = await mountHome({}, createStoryPhone(SYNC_FAILURE))
     await tap(home, 'button[aria-label="Garden, switch vault"]')
 

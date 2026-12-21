@@ -6,7 +6,7 @@
  * `open-settings` too) heads the list. The vault the core opened from a choice is emitted as `opened`; a vault that
  * does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on the
  * screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
- * sync".
+ * sync"; while it is given, a failed listing of the synced vaults is not shown, as it follows from the same failure.
  */
 import { computed, onMounted, useSlots, watch } from 'vue'
 import { Cloud, Settings } from '@lucide/vue'
@@ -76,8 +76,6 @@ function onOpenSettings(close: () => void): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-// A failed listing of the synced vaults follows from the failure the health of Sync already names. Read on each
-// render: the health slot comes and goes after the listing.
 function getListingProblem(): string {
   if (listing.localProblem.value) return listing.localProblem.value
   return listing.syncProblem.value && !slots.health ? WORDS.syncedNotListed : ''
