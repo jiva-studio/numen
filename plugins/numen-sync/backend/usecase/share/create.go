@@ -18,6 +18,7 @@ type CreateShare struct {
 	writer LogWriter
 	format domainshare.LogFormat
 	states ports.ShareStates
+	locker ports.VaultLocker
 	random io.Reader
 	rewrap *RewrapFolder
 }
@@ -25,14 +26,22 @@ type CreateShare struct {
 // NewCreateShare returns the use case over the dependencies.
 func NewCreateShare(deps Deps) *CreateShare {
 	return &CreateShare{
-		read: deps.Reader, writer: deps.Writer, format: deps.Format, states: deps.States, random: deps.Random, rewrap: NewRewrapFolder(deps),
+		read: deps.Reader, writer: deps.Writer, format: deps.Format, states: deps.States, locker: deps.Locker, random: deps.Random,
+		rewrap: NewRewrapFolder(deps),
 	}
 }
 
 // Execute shares the folder of the vault with no reader yet; an empty folder is the whole vault. It refuses a folder
 // inside a share or holding one, a vault that is received and a vault that is not synced. It returns after the files are
-// rewrapped; a rewrap that ends early is resumed by the next pass over the vault.
+// rewrapped; a rewrap that ends early is resumed by the next pass over the vault. It holds the vault while it works, so
+// a pass that is sending files of the folder ends before the rewrap reads them, and the next pass sends them into the
+// share.
 func (u *CreateShare) Execute(ctx context.Context, id domain.VaultID, folder string) error {
+	unlock, err := u.locker.LockVault(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	normalized := domainshare.NormalizeFolder(folder)
 	remote, err := u.read.GetRemote(ctx, id)
 	if err != nil {

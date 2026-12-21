@@ -28,6 +28,7 @@ type Shares struct {
 	Entries        ports.ShareEntries
 	Health         ports.Health
 	Clock          ports.Clock
+	Locker         ports.VaultLocker
 }
 
 // NewShareDeps returns the dependencies of the use cases of sharing: the reader of the shares, the writer of their logs,
@@ -46,7 +47,7 @@ func (sources Shares) NewShareDeps() share.Deps {
 	})
 	return share.Deps{
 		Reader: reader, Writer: writer, Rotation: rotation, Rewrap: rewrapping, Format: read.ShareFormat, States: read.States, Identity: read.Identity,
-		Random: read.Random,
+		Locker: sources.Locker, Random: read.Random,
 	}
 }
 

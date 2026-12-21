@@ -187,6 +187,7 @@ func TestTheModelsOfTheServerAreListedWithTheDefaultFirst(t *testing.T) {
 		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash"},
 		fakecompute.ChatModelInfo{ID: "example/wren", Name: ""},
 	)
+	chooseComputeEarlier(t, w)
 
 	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
 
@@ -195,7 +196,7 @@ func TestTheModelsOfTheServerAreListedWithTheDefaultFirst(t *testing.T) {
 		{Value: "example/heron-small", Title: "Heron Small"},
 		{Value: "example/wren", Title: "example/wren"},
 	}
-	if err != nil || len(listed.Options) != len(want) {
+	if err != nil || len(listed.Options) != len(want) || listed.IsPartial {
 		t.Fatalf("models = %v, %v, want %v", listed, err, want)
 	}
 	for i, one := range want {
@@ -218,6 +219,45 @@ func TestEveryDeviceDetectsOneConnectionOfNumenCompute(t *testing.T) {
 	}
 }
 
+func chooseComputeEarlier(t *testing.T, w world) {
+	t.Helper()
+	w.built.offer.Record(t.Context(), nil)
+}
+
+func TestTheModelsBeforeComputeWasChosenAreBundledAndAskNoServer(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false})
+
+	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
+
+	want := []connection.Option{{Value: chatmodel.DefaultID, Title: chatmodel.DefaultID}}
+	if err != nil || !slices.Equal(listed.Options, want) || !listed.IsPartial {
+		t.Errorf("models = %v, %v, want the default model alone, partial", listed, err)
+	}
+	if w.stand.CountModelLists() != 0 || w.signIn.CountSignIns() != 0 {
+		t.Errorf("the list asked the Compute server %d times and signed in %d times, want neither", w.stand.CountModelLists(), w.signIn.CountSignIns())
+	}
+}
+
+func TestTheNextProcessAsksTheServerForTheModelsOnceComputeWasChosen(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.useCompute(t)
+	next := newWorld(t, "session-2")
+	next.stand.SetChatModels(
+		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
+		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
+	)
+
+	ids := listModelIDs(t, next)
+
+	if !slices.Equal(ids, []string{chatmodel.DefaultID, "example/heron-large"}) || next.stand.CountModelLists() != 1 {
+		t.Errorf("models = %v after %d requests, want the public list of the server", ids, next.stand.CountModelLists())
+	}
+	if next.signIn.CountSignIns() != 0 {
+		t.Errorf("the list signed in %d times, want none", next.signIn.CountSignIns())
+	}
+}
+
 func listModelIDs(t *testing.T, w world) []string {
 	t.Helper()
 	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
@@ -231,13 +271,14 @@ func listModelIDs(t *testing.T, w world) []string {
 	return ids
 }
 
-func TestTheModelsAreListedFromThePublicListWithoutASignIn(t *testing.T) {
+func TestTheModelsOfAnEarlierChoiceAreListedFromThePublicListWithoutASignIn(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(
 		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
 		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
 	)
 	w.stand.SetAccountModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
+	chooseComputeEarlier(t, w)
 
 	ids := listModelIDs(t, w)
 
@@ -311,7 +352,7 @@ func TestListingTheModelsOfADeviceWithoutIdentityCreatesNone(t *testing.T) {
 	ids := listModelIDs(t, w)
 
 	if !slices.Equal(ids, []string{chatmodel.DefaultID}) || w.signIn.CountSignIns() != 0 {
-		t.Errorf("models = %v after %d sign-ins, want the public list without a sign-in", ids, w.signIn.CountSignIns())
+		t.Errorf("models = %v after %d sign-ins, want the bundled list without a sign-in", ids, w.signIn.CountSignIns())
 	}
 	if w.identity.CreateCount() != 0 || w.identity.Public().AccountFingerprint != "" {
 		t.Errorf("identities made = %d, want none", w.identity.CreateCount())

@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/chatmodel"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
@@ -83,9 +84,25 @@ func listAgentModels(ctx context.Context, t *testing.T, client numenv1connect.Co
 	}
 }
 
+func waitAgentModel(ctx context.Context, t *testing.T, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, title string) {
+	t.Helper()
+	for {
+		models := listAgentModels(ctx, t, client, row)
+		if slices.ContainsFunc(models, func(one *v1.Option) bool { return strings.HasSuffix(one.GetTitle(), title) }) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the agent offers %v, want a model %q", models, title)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
 // The window of the phone runs the agent through the connection calls of the core: the agent built into the core is
-// the one row of acp.task, its models are those of Numen Compute, and a task reaches the model through Compute, calls
-// a tool of the vault and streams the reply.
+// the one row of acp.task, and a task reaches the model through Compute, calls a tool of the vault and streams the
+// reply. Before that task the agent offers the default model of Numen Compute without asking Compute; after it, the
+// models Compute lists.
 func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
@@ -115,8 +132,8 @@ func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 	}
 	row := rows.Msg.GetRows()[0]
 	models := listAgentModels(ctx, t, client, row)
-	if !strings.HasSuffix(models[0].GetTitle(), "Heron Small") {
-		t.Fatalf("the agent offers %v, want the model of Numen Compute", models)
+	if !strings.HasSuffix(models[0].GetTitle(), chatmodel.DefaultID) || stand.compute.CountModelLists() != 0 {
+		t.Fatalf("the agent offers %v after %d requests to Compute, want the default model and none", models, stand.compute.CountModelLists())
 	}
 
 	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "started-1", VaultId: getOpenVaultID(t, p)})
@@ -161,9 +178,10 @@ func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 	if text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Heron.md")); err != nil || !strings.Contains(string(text), "The heron nests by the reeds.") {
 		t.Errorf("the vault holds %q, %v, want the note the agent wrote", text, err)
 	}
-	if sent := stand.compute.ListChatRequests(); len(sent) != 2 || sent[0].Model != "example/heron-small" {
+	if sent := stand.compute.ListChatRequests(); len(sent) != 2 || sent[0].Model != chatmodel.DefaultID {
 		t.Errorf("Numen Compute got %d chat requests, want two for the model chosen", len(sent))
 	}
+	waitAgentModel(ctx, t, client, row, "Heron Small")
 }
 
 func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T) {

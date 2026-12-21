@@ -66,6 +66,7 @@ type Server struct {
 	chatModels    []ChatModelInfo
 	accountModels []ChatModelInfo
 	isWithoutPlan bool
+	modelLists    int
 	replies       []Reply
 	chats         []ChatRequest
 	utterances    []Utterance
@@ -78,7 +79,7 @@ type Server struct {
 // caller.
 func New(token string) *Server {
 	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, embedded: nil,
-		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, isWithoutPlan: false, replies: nil, chats: nil,
+		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, isWithoutPlan: false, modelLists: 0, replies: nil, chats: nil,
 		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil,
 	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)

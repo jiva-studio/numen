@@ -33,6 +33,7 @@ func TestAServerThatDoesNotAnswerAsksForTheNextConnectionAtOnce(t *testing.T) {
 
 func TestTheModelsOfAServerThatDoesNotAnswerAreAFailure(t *testing.T) {
 	w := newWorld(t, "session-1")
+	chooseComputeEarlier(t, w)
 	goAway(t, w)
 
 	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})

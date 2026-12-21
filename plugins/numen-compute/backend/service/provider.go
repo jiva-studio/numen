@@ -55,17 +55,18 @@ func (p *provider) Chat(ctx context.Context, call connection.Call, request *llm.
 	return finish, nil
 }
 
-// ListModels lists the chat models of the Compute server, the default model first.
+// ListModels lists the chat models of the Compute server, the default model first. The bundled list, given before
+// the person chose Numen Compute, is partial, so the host keeps none of it and asks again.
 func (p *provider) ListModels(ctx context.Context, _ connection.Call, _ connection.OptionsQuery) (connection.ListedOptions, error) {
-	models, err := p.chat.ListModels(ctx)
+	listed, err := p.chat.ListModels(ctx)
 	if err != nil {
 		return connection.ListedOptions{}, p.getFailure(ctx, err)
 	}
-	options := make([]connection.Option, len(models))
-	for i, one := range models {
+	options := make([]connection.Option, len(listed.Models))
+	for i, one := range listed.Models {
 		options[i] = connection.Option{Value: one.ID, Title: one.Title, Group: ""}
 	}
-	return connection.ListedOptions{Options: options, IsPartial: false}, nil
+	return connection.ListedOptions{Options: options, IsPartial: listed.IsBundled}, nil
 }
 
 // Embed asks the Compute server for one vector for each text.

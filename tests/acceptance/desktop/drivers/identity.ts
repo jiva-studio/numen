@@ -34,6 +34,7 @@ const LOADING = 'Loading…'
 const PLAIN_FILE = 'Keep in a plain file'
 const ACCOUNT_FINGERPRINT = 'Identity fingerprint'
 const NO_IDENTITY = 'Your identity lives on this computer'
+const BACKUP_REMINDER = 'Back up your identity'
 const PROOF_FIELD = 'Recovery words or sheets'
 /** The editor gives the core one minute to finish recovering the identity. */
 const RESTORE_RESULT_MS = 65_000
@@ -165,7 +166,9 @@ export class IdentityDriver {
     await this.start()
     await this.writeWordsDown()
     await this.confirm()
-    this.account = await this.readAccount(await this.showPage())
+    const panel = await this.showPage()
+    await expect(panel.getByRole('region', { name: BACKUP_REMINDER, exact: true })).toHaveCount(0)
+    this.account = await this.readAccount(panel)
   }
 
   private prepareDownload(): string {
