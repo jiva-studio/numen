@@ -140,7 +140,7 @@ func TestTheContentOfANotePastOneMegabyteIsNotStored(t *testing.T) {
 	}
 }
 
-func TestTheContentOfANoteIsKeptUpToTheSizeGiven(t *testing.T) {
+func TestIsContentKeptUsesTheMaxSizeGiven(t *testing.T) {
 	if !history.IsContentKept("Heat.md", 3<<20, 4<<20) {
 		t.Error("a note of 3 MB is not kept with a limit of 4 MB")
 	}

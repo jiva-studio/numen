@@ -40,7 +40,8 @@ func (h *History) reset(key string) {
 	(*h)[name] = getAppDefault(key)
 }
 
-// GetLimits returns the limits of the history the settings set.
+// GetLimits converts the megabytes, days and seconds of the section; a value the section lacks is the default of
+// the declaration.
 func (h *History) GetLimits() historydomain.Limits {
 	return historydomain.Limits{
 		Size:           int64(h.getNumber("size") * megabyte),

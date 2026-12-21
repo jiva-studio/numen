@@ -20,5 +20,4 @@ func NewHistoryLimits() *HistoryLimits {
 	}}
 }
 
-// GetLimits returns the limits in force.
 func (l *HistoryLimits) GetLimits() historydomain.Limits { return l.Limits }
