@@ -59,4 +59,4 @@ A license key or a subscription is not part of the identity. Entering your key o
 
 ## An identity you no longer use
 
-An identity that holds nothing paid and is not used is deleted from the account server at most 12 months after its last use, with no warning. The [Privacy Policy](https://numen.md/privacy) has the details.
+An identity that holds nothing but its sign-ins is deleted from the account server 30 days after its last use; any other identity 12 months after its last use or after the end of its last paid period, whichever is later. There is no warning, and the next use opens a new, empty account. The vaults of a subscription that ended are deleted 60 days after the paid period ends. The [Privacy Policy](https://numen.md/privacy) has the details.

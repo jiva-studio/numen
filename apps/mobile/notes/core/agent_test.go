@@ -296,8 +296,8 @@ func createIdentity(t *testing.T, p *phone) {
 	}
 }
 
-// With nothing set, the agent of a phone that holds an identity and signed in to Numen Compute is offered
-// transcript_create of Numen Compute: Compute signs in once it starts and tells the core its tools changed.
+// With nothing set, the agent of a phone that holds an identity is offered transcript_create of Numen Compute once a
+// chat of the agent through Compute signed in: Compute tells the core its tools changed.
 func TestThePhoneAgentIsOfferedTheTranscriptionOfComputeOnceSignedIn(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})

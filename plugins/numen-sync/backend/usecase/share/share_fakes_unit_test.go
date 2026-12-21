@@ -409,6 +409,7 @@ type shareEnv struct {
 	states    *stubShareStates
 	owned     *stubOwnedShares
 	health    *stubHealth
+	locker    *passLocker
 	deps      unitSources
 }
 
@@ -447,6 +448,7 @@ func newShareEnv(t *testing.T) *shareEnv {
 	states := &stubShareStates{}
 	owned := &stubOwnedShares{}
 	reported := &stubHealth{items: map[string]health.Item{}}
+	locker := &passLocker{}
 	deps := unitSources{
 		Read: readshares.Deps{
 			OwnedShares: owned,
@@ -466,11 +468,12 @@ func newShareEnv(t *testing.T) *shareEnv {
 		Chain:          chain,
 		Health:         reported,
 		Clock:          fixedClock{now: time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)},
+		Locker:         locker,
 	}
 	return &shareEnv{
 		acc: acc, remote: remote, vaultKey0: vk0, vaultKey1: vk1,
 		shares: shares, shareFmt: shareFmt, revFmt: revFmt, revs: revs,
-		chain: chain, crypto: crypto, id: id, links: links, states: states, owned: owned, health: reported, deps: deps,
+		chain: chain, crypto: crypto, id: id, links: links, states: states, owned: owned, health: reported, locker: locker, deps: deps,
 	}
 }
 
@@ -536,3 +539,30 @@ func (e *shareEnv) makeStoredRevision(t *testing.T, fileID []byte, path string, 
 	revID := e.revFmt.GetRevisionID(rev)
 	return &note.StoredRevision{Revision: rev, ID: revID[:], Seq: fileVersion}
 }
+
+// passLocker stands for the vault lock a pass holds: LockVault runs finish, the end of the pass that had the vault, then
+// hands the vault over.
+type passLocker struct {
+	finish func()
+	isHeld bool
+}
+
+func (l *passLocker) LockVault(context.Context, domain.VaultID) (func(), error) {
+	if l.finish != nil {
+		l.finish()
+		l.finish = nil
+	}
+	l.isHeld = true
+	return func() { l.isHeld = false }, nil
+}
+
+func (l *passLocker) LockPass(ctx context.Context, id domain.VaultID) (context.Context, func(), error) {
+	unlock, err := l.LockVault(ctx, id)
+	return ctx, unlock, err
+}
+
+func (l *passLocker) CancelAndLock(ctx context.Context, id domain.VaultID) (func(), error) {
+	return l.LockVault(ctx, id)
+}
+
+func (l *passLocker) IsLocked(domain.VaultID) bool { return l.isHeld }

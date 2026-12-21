@@ -51,6 +51,7 @@ type Deps struct {
 	Format   domainshare.LogFormat
 	States   ports.ShareStates
 	Identity ports.Identity
+	Locker   ports.VaultLocker
 	Random   io.Reader
 }
 
