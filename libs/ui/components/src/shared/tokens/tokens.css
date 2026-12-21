@@ -223,6 +223,9 @@
   --numen-panel-padding: 0.75rem;
   --numen-panel-gap: 0.625rem;
 
+  /* The widest a tooltip grows before its text wraps, as wide as a tooltip of the system. */
+  --numen-tooltip-width: 17.5rem;
+
   /* What floats over the window, in the order it stands. Everything that
      floats takes one of these, and nothing takes a number of its own. */
   --numen-lift-sheet: 20;

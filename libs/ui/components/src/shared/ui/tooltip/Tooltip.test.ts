@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vitest'
 import Tooltip from './Tooltip.vue'
 import { useTooltip } from './useTooltip'
 
+const wholeWindow = {
+  watch: () => () => undefined,
+  watchWhole: () => () => undefined,
+  watchFreeSpace: (took: (size: { width: number; height: number }) => void) => {
+    took({ width: 1000, height: 800 })
+    return () => undefined
+  },
+}
+
 const mountTooltip = (slot: string) => {
   return mount(Tooltip, {
     props: { at: { x: 100, y: 200, width: 20, height: 20 } },
@@ -19,24 +28,47 @@ describe('the tooltip of the library', () => {
     expect(tooltip.text()).toBe('What this is')
   })
 
-  it('is centred under the item when placed below', async () => {
-    const viewport = {
-      watch: () => () => undefined,
-      watchWhole: () => () => undefined,
-      watchFreeSpace: (took: (size: { width: number; height: number }) => void) => {
-        took({ width: 1000, height: 800 })
-        return () => undefined
-      },
-    }
+  it('follows the pointer until it shows, and then stays where it showed', async () => {
     const tooltip = mount(Tooltip, {
-      props: { at: { x: 100, y: 200, width: 20, height: 20 }, side: 'below', viewport },
+      props: { at: { x: 100, y: 200 }, viewport: wholeWindow },
       slots: { default: 'Whole value' },
+      attachTo: document.body,
     })
+    const getPlace = () => {
+      const style = tooltip.get('[role="tooltip"]').attributes('style') ?? ''
+      return [/inset-inline-start: (\d+)px/, /inset-block-start: (\d+)px/].map((pattern) =>
+        Number(pattern.exec(style)?.[1]),
+      )
+    }
     await flushPromises()
-    const style = tooltip.get('[role="tooltip"]').attributes('style')
+    expect(getPlace()).toEqual([100, 216])
 
-    expect(style).toContain('inset-inline-start: 110px')
-    expect(style).toContain('inset-block-start: 228px')
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 140, clientY: 210 }))
+    await flushPromises()
+    expect(getPlace()).toEqual([140, 226])
+
+    await tooltip.get('[role="tooltip"]').trigger('animationstart')
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 300, clientY: 300 }))
+    await flushPromises()
+    expect(getPlace()).toEqual([140, 226])
+    tooltip.unmount()
+  })
+
+  it('is raised at the pointer by a hover and at the element by focus', async () => {
+    const Harness = defineComponent({
+      setup: () => ({ tip: useTooltip() }),
+      template: `<button class="one" @mouseenter="tip.open($event, 'Label')" @focus="tip.open($event, 'Label')" />`,
+    })
+    const wrapper = mount(Harness, { attachTo: document.body })
+    const tip = (wrapper.vm as unknown as { tip: ReturnType<typeof useTooltip> }).tip
+
+    await wrapper.find('.one').trigger('mouseenter', { clientX: 30, clientY: 40 })
+    expect(tip.at.value).toEqual({ x: 30, y: 40 })
+
+    tip.close()
+    await wrapper.find('.one').trigger('focus')
+    expect(tip.at.value).toEqual({ x: 0, y: 0, width: 0, height: 0 })
+    wrapper.unmount()
   })
 
   it('says the tags it was given, in the order it was given them', () => {

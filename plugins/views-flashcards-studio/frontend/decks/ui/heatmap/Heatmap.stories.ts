@@ -4,7 +4,7 @@
  * The stories are the behaviour test: this library runs them in a browser, so a
  * state with no story is a state nothing draws.
  */
-import { getVisibleFraction, isBefore } from '@numen/ui/testing'
+import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor } from 'storybook/test'
 import { h } from 'vue'
@@ -244,7 +244,7 @@ const CORNERS = [
 
 /**
  * The grid pinned against each edge of the window in turn, pointed at in the corner nearest that
- * edge. A summary prefers a side that is off the screen in two of the four, so this story checks
+ * edge. A summary goes below the pointer, and above it at the bottom edge, so this story checks
  * that the whole summary stays readable.
  */
 export const AtEveryEdge: Story = {
@@ -272,16 +272,16 @@ export const AtEveryEdge: Story = {
       pinned.style.insetInlineEnd = corner.pin.insetInlineEnd ?? ''
 
       const cell = viewElement[corner.cell(viewElement.length)] as Element
-      await userEvent.hover(cell)
+      await userEvent.pointer({ target: cell, coords: getPointerPosition(cell) })
 
       await waitFor(async () => {
         const response = canvasElement.querySelector('[role="tooltip"]')
         await expect(response, corner.name).not.toBeNull()
 
         await expect(await getVisibleFraction(response!), corner.name).toBe(1)
-        const isBeside =
-          isBefore(response!, cell, 'horizontal') || isBefore(cell, response!, 'horizontal')
-        await expect(isBeside, corner.name).toBe(true)
+        const isClear =
+          isBefore(response!, cell, 'vertical') || isBefore(cell, response!, 'vertical')
+        await expect(isClear, corner.name).toBe(true)
       })
     }
   },

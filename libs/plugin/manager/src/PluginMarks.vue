@@ -80,7 +80,6 @@ const alertTitle = computed(() =>
       v-if="officialTip.at.value && props.isOfficial"
       :id="officialTip.id"
       :at="officialTip.at.value"
-      side="below"
     >
       <span class="plugin-marks__tip">
         <strong>{{ words.pluginBadgeOfficial }}</strong>
@@ -91,19 +90,13 @@ const alertTitle = computed(() =>
       v-if="verifiedTip.at.value && props.provenance?.commitUrl"
       :id="verifiedTip.id"
       :at="verifiedTip.at.value"
-      side="below"
     >
       <span class="plugin-marks__tip">
         <strong>{{ words.pluginBadgeVerified }}</strong>
         <span>{{ words.pluginBadgeVerifiedTitle(props.provenance.commit) }}</span>
       </span>
     </Tooltip>
-    <Tooltip
-      v-if="alertTip.at.value && hasAlert"
-      :id="alertTip.id"
-      :at="alertTip.at.value"
-      side="below"
-    >
+    <Tooltip v-if="alertTip.at.value && hasAlert" :id="alertTip.id" :at="alertTip.at.value">
       <span class="plugin-marks__tip">
         <strong>{{ words.pluginBadgeAuditAlert }}</strong>
         <span>{{ alertTitle }}</span>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getCurrentDate, measureRect, Tooltip } from '@numen/ui'
+import { getCurrentDate, Tooltip } from '@numen/ui'
 /**
  * Per-day review activity and the cards due on coming days, as a grid of weeks.
  *
@@ -11,7 +11,7 @@ import { getCurrentDate, measureRect, Tooltip } from '@numen/ui'
  */
 import { computed, ref, useTemplateRef } from 'vue'
 
-import type { Box } from '@numen/ui'
+import type { Position } from '@numen/ui'
 import { DaySummary } from './day-summary'
 import { measureGrid } from '../../lib/heatmap/grid'
 import { getCells, getDays, getGridHeight } from '../../lib/heatmap/heatmap'
@@ -47,16 +47,12 @@ const height = computed(() => getGridHeight(grid.value))
 
 const cells = computed(() => getCells(grid.value, visibleDays.value))
 
-/** The day under the pointer, and the box of the cell it is drawn in. */
-const pointed = ref<{ day: Day; at: Box } | null>(null)
+/** The day under the pointer, and where the pointer came onto its cell. */
+const pointed = ref<{ day: Day; at: Position } | null>(null)
 
 /* -------------------------------- Handlers -------------------------------- */
 const onSetPointed = (day: Day, press: MouseEvent) => {
-  const cell = measureRect(press.target as SVGRectElement)
-  pointed.value = {
-    day,
-    at: { x: cell.x, y: cell.y, width: cell.width, height: cell.height },
-  }
+  pointed.value = { day, at: { x: press.clientX, y: press.clientY } }
 }
 </script>
 
