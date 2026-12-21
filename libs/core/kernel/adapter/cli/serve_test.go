@@ -44,9 +44,9 @@ func (o *openedVault) open(_ context.Context, v domain.Vault, _ io.Writer) (cli.
 	}, nil
 }
 
-// getSocketPath is a socket path short enough for every system: a socket path is limited to about 100 bytes.
 func getSocketPath(t *testing.T) string {
 	t.Helper()
+	// A socket path is limited to about 100 bytes, which a test folder can pass.
 	dir, err := os.MkdirTemp("", "ns")
 	if err != nil {
 		t.Fatal(err)

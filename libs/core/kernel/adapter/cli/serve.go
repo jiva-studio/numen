@@ -61,12 +61,11 @@ func (c serveCommand) Run(ctx context.Context, term terminal, args []string) err
 	return serveUntilDone(ctx, listener, served)
 }
 
-// listenSocket listens on a socket only this user can reach. A socket file that no process answers on is left by
-// a serve that did not end, and is replaced.
 func listenSocket(ctx context.Context, path string) (net.Listener, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the socket: %w", err)
 	}
+	// A socket file no process answers on is left by a serve that did not end.
 	var dialer net.Dialer
 	if conn, err := dialer.DialContext(ctx, "unix", path); err == nil {
 		return nil, errors.Join(fmt.Errorf("%w: %s", errServing, path), conn.Close())
@@ -85,7 +84,6 @@ func listenSocket(ctx context.Context, path string) (net.Listener, error) {
 	return listener, nil
 }
 
-// serveUntilDone answers on the socket until ctx ends or the server fails, then closes the server and the vault.
 func serveUntilDone(ctx context.Context, listener net.Listener, served Served) error {
 	server := &http.Server{Handler: served.NewHandler(http.NotFoundHandler()), ReadHeaderTimeout: readHeaderTimeout}
 	failed := make(chan error, 1)
