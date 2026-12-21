@@ -1452,3 +1452,61 @@ test('an internal plugin of a release whose feed cannot be read shows the failed
     })
   })
 })
+
+test('an internal plugin no release ships yet is listed at its version on main, without provenance', async () => {
+  await withRepository(async (root) => {
+    const git = (args) =>
+      execTool('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      }).trim()
+    const releaseCommit = git(['rev-parse', 'HEAD'])
+    mkdirSync(join(root, 'plugins', 'todos'), { recursive: true })
+    writeFileSync(
+      join(root, 'plugins', 'todos', 'manifest.json'),
+      JSON.stringify(manifest('0.0.0', { id: 'org.example.todos', name: 'Example Todos' })),
+    )
+    git(['add', 'plugins/todos'])
+    git(['commit', '--quiet', '-m', 'feat(todos): add todos'])
+    const signer = 'https://github.com/jiva-studio/numen/.github/workflows/release.yml@refs/heads/main'
+    writeFileSync(
+      join(root, 'tools', 'plugin-registry', 'registry.json'),
+      JSON.stringify({ external: [], attestation: { trustedSigners: [signer] } }),
+    )
+    const installer = 'https://dl.numen.md/releases/v2026.11.0/numen-linux-amd64.tar.gz'
+    const routes = {
+      [`https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`]: {
+        json: { tag_name: 'v2026.11.0' },
+      },
+      [`https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v2026.11.0`]: {
+        json: { object: { type: 'commit', sha: releaseCommit } },
+      },
+      [RELEASE_FEED]: { json: { version: '2026.11.0', files: [{ url: installer }] } },
+      [installer]: { body: Buffer.from('installer') },
+    }
+    const registry = await collectRegistry({
+      root,
+      outDir: join(root, 'out'),
+      previous: null,
+      quality: null,
+      sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
+      isOffline: false,
+      fetcher: createFetcher(routes, []),
+      verifiers: {
+        ...VERIFIERS,
+        verifyAttestation: async () => ({
+          check: createCheck('attestation', 'pass', 'verified'),
+          provenance: { commit: releaseCommit, commitUrl: 'u', runUrl: null, signerUri: signer },
+        }),
+      },
+      readers: createSourceReaders({ root, isOffline: true }),
+      generatedAt: '2026-11-26T00:00:00.000Z',
+    })
+    const todos = registry.plugins.find((one) => one.id === 'org.example.todos')
+    assert.match(todos.version, /^\d{4}\.\d+\.1$/)
+    assert.equal(todos.provenance, null)
+    assert.equal(todos.checks.find((one) => one.id === 'attestation'), undefined)
+    const notes = registry.plugins.find((one) => one.id === 'org.example.notes')
+    assert.equal(notes.provenance.commit, releaseCommit)
+  })
+})
