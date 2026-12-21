@@ -20,16 +20,22 @@ type RunningHost interface {
 }
 
 // RunningSource opens the provider of a plugin only while its process runs, for a question the core asks
-// it for itself.
+// it for itself, and runs the refreshes that ask them in the background.
 type RunningSource struct {
-	host    RunningHost
-	clients transport.ClientSource
+	host       RunningHost
+	clients    transport.ClientSource
+	background *Background
 }
 
 // NewRunningSource returns the source over the running plugins of host, which reaches each through the
-// client clients keeps for its endpoint.
-func NewRunningSource(host RunningHost, clients transport.ClientSource) *RunningSource {
-	return &RunningSource{host: host, clients: clients}
+// client clients keeps for its endpoint, and runs its refreshes in background.
+func NewRunningSource(host RunningHost, clients transport.ClientSource, background *Background) *RunningSource {
+	return &RunningSource{host: host, clients: clients, background: background}
+}
+
+// RunRefresh runs work on a goroutine of the background work of the host, within RefreshLimit.
+func (s *RunningSource) RunRefresh(work func(ctx context.Context)) {
+	s.background.RunRefresh(work)
 }
 
 // OpenRunningProvider returns the provider of the plugin with the function that releases the plugin, and
