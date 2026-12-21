@@ -594,7 +594,10 @@ describe('the identity store and the recovery kit', () => {
             Promise.resolve(asFailure({ error, message: 'sheet 2 is not valid' })),
         }),
       )
-      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({ ok: false, error: text })
+      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({
+        ok: false,
+        error: text,
+      })
     }
   })
 
