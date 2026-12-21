@@ -1,6 +1,7 @@
 package container
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	windowidentity "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -12,15 +13,36 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 )
 
-func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {
-	if install.Keys.Store == nil || res.Stores.Chains == nil {
-		return nil
-	}
+func hasIdentityStores(install pluginInstall, res *Resources) bool {
+	return install.Keys.Store != nil && res.Stores.Chains != nil
+}
+
+func newIdentityDeps(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources) (identity.Deps, devicelink.Deps) {
 	entropy := vaultwiring.GetEntropy()
 	deps := identity.NewDeps(install.Keys.Store, getDeviceName(res), vaultDeps.Clock, entropy).
 		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock).
 		WithUserCheck(getUserCheck())
-	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
+	return deps, devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
+}
+
+func openCLIIdentity(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources) (cli.Identity, error) {
+	if !hasIdentityStores(install, res) {
+		return cli.Identity{}, cli.ErrNoKeyStore
+	}
+	deps, links := newIdentityDeps(install, vaultDeps, res)
+	return cli.Identity{
+		Get:     identity.NewGetIdentity(deps),
+		Create:  identity.NewCreateIdentityOfNewWords(deps),
+		Restore: identity.NewStartRestore(deps),
+		Devices: devicelink.NewListDevices(links),
+	}, nil
+}
+
+func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {
+	if !hasIdentityStores(install, res) {
+		return nil
+	}
+	deps, links := newIdentityDeps(install, vaultDeps, res)
 	return &windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
 			Get:           identity.NewGetIdentity(deps),

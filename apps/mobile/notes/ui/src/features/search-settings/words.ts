@@ -12,6 +12,6 @@ export const WORDS = {
   current: 'In use',
   detail: (width: string, size: string) => `${width} dimensions · ${size}`,
   delete: 'Delete',
+  cancel: 'Cancel',
   deleting: 'Deleting…',
-  deleteLabel: (name: string) => `Delete the vectors of ${name}`,
 } as const
