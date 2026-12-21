@@ -16,7 +16,7 @@ type sameKeys struct{}
 
 func (sameKeys) Execute(context.Context, domain.VaultID) (bool, error) { return false, nil }
 
-var restoreID = []byte("restore-1")
+const restoreID = "restore-1"
 
 // keyServer is a server whose pulls answer in turn from results, and notes the steps a preparation took.
 type keyServer struct {
@@ -29,7 +29,7 @@ type keyServer struct {
 
 func (s *keyServer) Sweep(context.Context, domain.VaultID) error              { return nil }
 func (s *keyServer) HasPending(context.Context, domain.VaultID) (bool, error) { return false, nil }
-func (s *keyServer) GetRestoreID(context.Context) ([]byte, error)             { return restoreID, nil }
+func (s *keyServer) GetRestoreID(context.Context) ([]byte, error)             { return []byte(restoreID), nil }
 func (s *keyServer) ForgetVault(context.Context, domain.VaultID) error        { return nil }
 func (s *keyServer) Settle(_ context.Context, _ domain.VaultID, err error) error {
 	return err
@@ -110,7 +110,7 @@ func TestPrepare_ReadsNoKeysAfterAPullThatOpenedEveryRevision(t *testing.T) {
 
 func TestPrepare_SettlesTheKeysOfTheVaultBeforeItSendsItsNotesAgain(t *testing.T) {
 	t.Parallel()
-	server := &keyServer{results: []restore.PullResult{{Verdict: restore.Changed, EpochID: restoreID}, {Verdict: restore.Same}}}
+	server := &keyServer{results: []restore.PullResult{{Verdict: restore.Changed, EpochID: []byte(restoreID)}, {Verdict: restore.Same}}}
 
 	_, isReady, err := newKeyPrepare(server).Execute(t.Context(), ports.PullInput{VaultID: "vault"})
 
