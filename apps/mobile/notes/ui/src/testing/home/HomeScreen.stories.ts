@@ -14,6 +14,8 @@ import { PlexTab } from '@/pages/plex'
 import {
   CHATS,
   COMPUTE_LIMIT,
+  SYNC_FAILURE,
+  type StoryTrouble,
   agent,
   createStoryPhone,
   startPlex,
@@ -22,8 +24,8 @@ import {
 import { HomeScreen } from '@/pages/home'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 
-const loadPhone = async () => {
-  const phone = createStoryPhone()
+const loadPhone = async (trouble: StoryTrouble = {}) => {
+  const phone = createStoryPhone(trouble)
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
@@ -44,7 +46,11 @@ type Phone = Awaited<ReturnType<typeof loadPhone>>
 
 const meta: Meta = {
   title: 'Phone/Home screen',
-  loaders: [async () => ({ phone: await loadPhone() })],
+  loaders: [
+    async ({ parameters }) => ({
+      phone: await loadPhone(parameters['trouble'] as StoryTrouble | undefined),
+    }),
+  ],
   render: (_args, { loaded }) => ({
     components: { HomeScreen, PlexTab },
     setup: () => {
@@ -212,6 +218,20 @@ export const TheVaults: Story = {
     await waitFor(() => expect(within(sheet).getByText(COMPUTE_LIMIT.text)).toBeVisible())
     await userEvent.click(within(sheet).getByRole('button', { name: /^Work/ }))
     await waitFor(() => expect(getButton(canvasElement, 'Work, switch vault')).toBeVisible())
+  },
+}
+
+/** Sync stopped: one row on a tinted ground names what does not work, above the vaults. */
+export const TheVaultsWhenSyncStops: Story = {
+  parameters: { trouble: SYNC_FAILURE },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(getButton(canvasElement, 'Garden, switch vault'))
+    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    const status = await within(sheet).findByTestId('plugin-health')
+    await expect(status).toHaveTextContent('Could not sign in')
+    await expect(status).toHaveTextContent('Could not sync the vault «Garden»')
+    await expect(within(sheet).queryByText(/look at the log/)).toBeNull()
   },
 }
 

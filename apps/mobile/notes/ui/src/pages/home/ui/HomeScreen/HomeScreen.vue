@@ -11,7 +11,7 @@ import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
 import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
-import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
+import { PluginHealthStatus, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile, getAgentScreen } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
@@ -213,7 +213,7 @@ function onBack(): void {
     @open-settings="pages.open({ kind: 'sync' })"
   >
     <template v-if="health.lines.value.length > 0" #health>
-      <PluginHealthLines :lines="health.lines.value" />
+      <PluginHealthStatus :lines="health.lines.value" />
     </template>
   </VaultSheet>
   <ModelSheet

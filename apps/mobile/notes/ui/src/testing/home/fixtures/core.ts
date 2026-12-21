@@ -6,7 +6,7 @@
  */
 import { NOTE_ERROR_CODE, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { asValue } from '@numen/result'
+import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import { READING, VAULTS, type Entry } from './vaults'
 
@@ -15,6 +15,45 @@ export const COMPUTE_LIMIT = {
   pluginId: 'org.example.compute',
   key: 'chat-limit',
   text: 'Numen Compute chat limit reached until 1 January 2027',
+}
+
+/** A health item of the core in memory; with no severity it reads as an error. */
+interface StoryHealthItem {
+  readonly pluginId: string
+  readonly key: string
+  readonly text: string
+  readonly severity?: number
+}
+
+// The values of HealthSeverity of numen.v1.
+const SEVERITY_WARNING = 2
+const SEVERITY_ERROR = 3
+
+/** Numen Sync stopped: the phone could not sign in, so the round of the garden failed and the synced vaults are not
+ * listed. */
+export const SYNC_FAILURE = {
+  health: [
+    {
+      pluginId: 'org.example.sync',
+      key: 'round-failed',
+      severity: SEVERITY_WARNING,
+      text: 'Could not sync the vault «Garden»',
+    },
+    {
+      pluginId: 'org.example.sync',
+      key: 'sign-in-failed',
+      severity: SEVERITY_ERROR,
+      text: 'Could not sign in',
+    },
+  ],
+  listing:
+    'Something went wrong in sync. Try again; if it fails again, look at the log of the plugin.',
+}
+
+/** What the core of the phone says does not work, and why the synced vaults are not listed; nothing by default. */
+export interface StoryTrouble {
+  readonly health?: readonly StoryHealthItem[]
+  readonly listing?: string
 }
 
 const getName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
@@ -95,7 +134,7 @@ const SIDES: Partial<Record<NoteRoleCode, 'parents' | 'children' | 'jumps'>> = {
 }
 
 /** The core of the phone screen and the clients the page reaches it through. */
-export function createStoryCore() {
+export function createStoryCore(trouble: StoryTrouble = {}) {
   const vaults: { id: string; name: string; home: string; entries: readonly Entry[] }[] =
     VAULTS.map((vault) => ({
       ...vault,
@@ -149,7 +188,7 @@ export function createStoryCore() {
     },
     pluginHealth: {
       watchHealth: async function* (_request, context) {
-        yield { items: [COMPUTE_LIMIT] }
+        yield { items: [...(trouble.health ?? [COMPUTE_LIMIT])] }
         await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
       },
     },
@@ -173,7 +212,12 @@ export function createStoryCore() {
     },
   })
   const remoteVaults: MobileClients['remoteVaults'] = {
-    listRemoteVaults: () => Promise.resolve(asValue([{ ...READING, sizeBytes: 0, vaultId: '' }])),
+    listRemoteVaults: () =>
+      Promise.resolve(
+        trouble.listing
+          ? asFailure({ error: 'failed' as const, message: trouble.listing })
+          : asValue([{ ...READING, sizeBytes: 0, vaultId: '' }]),
+      ),
     suggestVaultPath: (name) =>
       Promise.resolve(asValue({ folder: '/phone', path: `/phone/${name}`, isTaken: false })),
     openRemoteVault: () => {
