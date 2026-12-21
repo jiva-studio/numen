@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -17,6 +18,7 @@ import (
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Locations are the paths a user may set for this installation, as typed. An
@@ -26,6 +28,7 @@ type Locations struct {
 	Registry   string
 	ServiceDir string
 	SafeMode   bool
+	Socket     string
 }
 
 // Session is the installation one run of the terminal works with. A command opens only its own machinery
@@ -38,12 +41,15 @@ type Session struct {
 	close func() error
 }
 
-// Openers are what the commands of one run open, each when a command first needs it.
+// Openers are what the commands of one run open, each when a command first needs it. Serve opens a vault as the
+// window opens it, with no window, and Socket is where serve answers.
 type Openers struct {
 	OpenVaults        func() (Vaults, error)
 	OpenIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
 	GetPluginCommands func() PluginCommands
 	OpenIdentity      func() (Identity, error)
+	Serve             func(ctx context.Context, v domain.Vault, out io.Writer) (Served, error)
+	Socket            string
 }
 
 // NewSession takes openers with no nil function and no nil tasks, the list the background work of the run reports into: the
@@ -61,6 +67,12 @@ func (s Session) OpenIndexed(ctx context.Context, options IndexOptions) (IndexRu
 func (s Session) GetPluginCommands() PluginCommands { return s.open.GetPluginCommands() }
 
 func (s Session) OpenIdentity() (Identity, error) { return s.open.OpenIdentity() }
+
+func (s Session) Serve(ctx context.Context, v domain.Vault, out io.Writer) (Served, error) {
+	return s.open.Serve(ctx, v, out)
+}
+
+func (s Session) GetSocket() string { return s.open.Socket }
 
 func (s Session) Close() (failures []string, err error) {
 	err = s.close()
@@ -98,6 +110,7 @@ type Vaults struct {
 	Add        vault.Add
 	Known      registry.GetKnownVaults
 	RecordOpen vault.RecordOpenByName
+	Show       registry.GetVaultToShow
 }
 
 func formatVaultError(err error) error {
