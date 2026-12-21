@@ -2,8 +2,8 @@
  * The IdentityService of the core, in memory, behind the real identity client: the words it makes, the identity it
  * keeps with its words until the check of three of them makes the backup, and a restore that completes once the sync
  * server answered, the devices of the identity and the revoke of one, the deletion of the identity, and the link of a
- * device by a QR code (`linkCore.ts`). A restore takes the place of an identity
- * without backup only when it is asked to. It counts every call it gets.
+ * device by a QR code (`linkCore.ts`). A restore takes the place of an identity without backup only when it is asked
+ * to. It counts every call it gets.
  */
 import { WIRE_ERROR_CODE, createIdentityRpc } from '@numen/core-client'
 import { createCoreTransport, createLostConnection } from '@numen/core-client/testing'
@@ -88,10 +88,10 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     restored: [] as { words: string[]; confirmUnmarked: boolean; replaceUnsavedIdentity: boolean }[],
     confirmed: [] as { position: number; word: string }[][],
   }
-  let identity: Fingerprints |  let pendingReads: number | undefined
-  let isOtherRevoking = false
+  let identity: Fingerprints | undefined
   let keptWords: readonly string[] | undefined
   let pendingReads: number | undefined
+  let isOtherRevoking = false
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
   const link = createLinkCore(
     {
