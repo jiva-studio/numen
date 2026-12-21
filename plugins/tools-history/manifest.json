@@ -12,14 +12,14 @@
       {
         "kind": "history",
         "title": "History",
-        "icon": "history"
+        "icon": "rotate-ccw-clock"
       }
     ],
     "commands": [
       {
         "id": "history.open",
         "title": "Open history",
-        "icon": "history"
+        "icon": "rotate-ccw-clock"
       }
     ]
   },
