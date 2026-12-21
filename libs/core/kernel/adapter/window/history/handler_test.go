@@ -177,7 +177,7 @@ func TestListChangesReadsEverySourceOfTheWire(t *testing.T) {
 	}
 
 	answer, err := client.ListChanges(t.Context(), connect.NewRequest(&v1.ListChangesRequest{
-		VaultId: string(v.ID), Source: v1.HistorySource(len(v1.HistorySource_name)),
+		VaultId: string(v.ID), Source: v1.HistorySource(1 << 10),
 	}))
 	if err != nil {
 		t.Fatal(err)
