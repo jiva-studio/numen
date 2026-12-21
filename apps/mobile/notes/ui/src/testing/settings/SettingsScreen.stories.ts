@@ -66,7 +66,7 @@ export const AccountCreate: Story = {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Create identity/ }))
     await expect(await canvas.findByTestId('recovery-words')).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Written down' })).toBeVisible()
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Written down' })).toBeVisible())
   },
 }
 
@@ -116,7 +116,8 @@ export const SyncNotConnected: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Reading/ }))
-    await expect(await within(document.body).findByRole('button', { name: 'Turn on sync' })).toBeVisible()
+    const turnOn = await within(document.body).findByRole('button', { name: 'Turn on sync' })
+    await waitFor(() => expect(turnOn).toBeVisible())
   },
 }
 
@@ -166,7 +167,8 @@ export const SubscriptionChoose: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /100 GB/ }))
-    await expect(await within(document.body).findByRole('button', { name: 'Subscribe' })).toBeVisible()
+    const subscribe = await within(document.body).findByRole('button', { name: 'Subscribe' })
+    await waitFor(() => expect(subscribe).toBeVisible())
   },
 }
 
