@@ -90,15 +90,6 @@ Section "Numen"
   ; person on it and not to whoever answered the elevation prompt.
   SetShellVarContext all
 
-  ; A build from before the windows were named Numen Notes and Numen Cards
-  ; installed them under other names, and its shortcuts would keep starting it.
-  Delete "$INSTDIR\numen.exe"
-  Delete "$INSTDIR\numen-flashcards.exe"
-  Delete "$INSTDIR\numen.ico"
-  Delete "$INSTDIR\numen-flashcards.ico"
-  Delete "$SMPROGRAMS\Numen.lnk"
-  Delete "$SMPROGRAMS\Numen Flashcards.lnk"
-
   SetOutPath "$INSTDIR"
   File "/oname=numen-notes.exe" "${NOTES}"
   File "/oname=numen-cards.exe" "${CARDS}"
