@@ -1,6 +1,7 @@
 package datafile_test
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"maps"
@@ -259,5 +260,40 @@ func TestFile_KeepsTheChoiceOfEachServerAcrossARestart(t *testing.T) {
 	}
 	if isChosen, err := after.GetChoices("https://account.example").IsChosen(t.Context(), "acct-2"); err != nil || isChosen {
 		t.Errorf("IsChosen of another account = %v, %v; want false", isChosen, err)
+	}
+}
+
+func TestFile_ReportsAChoiceItCannotReadWithTheCause(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "account.json"), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	isChosen, err := datafile.New().GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
+
+	if _, isSyntax := errors.AsType[*json.SyntaxError](err); !isSyntax || isChosen {
+		t.Errorf("IsChosen = %v, %v; want the syntax error of the data file", isChosen, err)
+	}
+}
+
+func TestFile_RecordsInADataFileWhoseListsAreNull(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "account.json"), []byte(`{"chosen":null,"deletions":null}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := datafile.New()
+
+	chooseErr := file.GetChoices("https://account.example").Choose(t.Context(), "acct-1")
+	markErr := file.GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1")
+
+	if chooseErr != nil || markErr != nil {
+		t.Fatalf("Choose = %v, MarkDeletion = %v; want both recorded", chooseErr, markErr)
+	}
+	isChosen, chosenErr := file.GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
+	isPending, pendingErr := file.GetDeletions("https://account.example").IsDeletionPending(t.Context(), "acct-1")
+	if !isChosen || chosenErr != nil || !isPending || pendingErr != nil {
+		t.Errorf("IsChosen = %v, %v, IsDeletionPending = %v, %v; want the choice and the deletion kept", isChosen, chosenErr, isPending, pendingErr)
 	}
 }

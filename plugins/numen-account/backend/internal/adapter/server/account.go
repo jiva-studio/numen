@@ -32,6 +32,7 @@ func call[T any](ctx context.Context, a *Account, do func(token func() string, a
 	}
 	token, err := a.sessions.GetToken(ctx)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="zero is the zero value of T, as *new(T) is"
 		return zero, err
 	}
 	result, err := do(func() string { return token }, address)

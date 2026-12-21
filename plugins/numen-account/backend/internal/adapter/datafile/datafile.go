@@ -131,6 +131,7 @@ func (d *Deletions) ClearDeletion(_ context.Context, account string) error {
 		if !slices.Contains(accounts, account) {
 			return false
 		}
+		// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="an empty list of deletions at a server reads as no deletion there"
 		if left := slices.DeleteFunc(slices.Clone(accounts), func(one string) bool { return one == account }); len(left) > 0 {
 			stored.Deletions[d.server] = left
 		} else {
@@ -164,9 +165,11 @@ func (f *File) read() (document, error) {
 		return stored, nil
 	}
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="every caller drops the document that comes with a read error"
 		return stored, fmt.Errorf("read the data of Numen Account: %w", err)
 	}
 	if err := json.Unmarshal(content, &stored); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="every caller drops the document that comes with a read error"
 		return newDocument(), fmt.Errorf("read the data of Numen Account: %w", err)
 	}
 	if stored.Chosen == nil {
@@ -185,6 +188,7 @@ func (f *File) write(stored document) error {
 		return nil
 	}
 	content, err := json.Marshal(stored)
+	// gomutants:disable-next-line BRANCH_IF reason="json.Marshal never fails on maps of strings, numbers and string lists"
 	if err != nil {
 		return err
 	}

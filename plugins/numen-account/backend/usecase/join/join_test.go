@@ -129,3 +129,14 @@ func TestJoin_ChoosesTheServerOnlyForAKnownAccount(t *testing.T) {
 		t.Errorf("choices %d for a held account and %d for an unknown one (%v, %v); want 1 and 0", held.count, unknown.count, heldErr, unknownErr)
 	}
 }
+
+func TestJoin_ReportsTheRestoreOfAnAccountTheServerDoesNotHoldAsJoined(t *testing.T) {
+	t.Parallel()
+	pending := &restore{isPending: true}
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{}}).Execute(t.Context())
+
+	if err != nil || !isJoined || len(pending.completed) != 1 {
+		t.Errorf("Execute = %v, %v with %d restores completed; want the restore completed and reported", isJoined, err, len(pending.completed))
+	}
+}
