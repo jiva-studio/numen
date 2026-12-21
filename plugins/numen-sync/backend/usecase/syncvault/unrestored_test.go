@@ -49,6 +49,8 @@ func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
 	}
 	own.RollBack(t, kept)
 	own.CreateRestoreEpoch(t)
+	// The rollback ends the session of the phone, and the server refuses a sign-in challenge more than 120 s from its clock.
+	phoneClock.Advance(synctest.GetNow().Sub(phoneClock.Now()))
 	return &restoredPhone{phoneClock: phoneClock, a: a, phone: phone}
 }
 
