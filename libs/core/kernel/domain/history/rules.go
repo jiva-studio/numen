@@ -24,10 +24,11 @@ func IsRecorded(isVaultProvider bool, path string) bool {
 }
 
 // CanMerge reports whether next replaces the after of last instead of being an entry of its own: both are saves of
-// one file by the person, at most mergeWindow apart.
+// one file by the person, at most mergeWindow apart. A save that brings the file back to its state before last, such
+// as the restore of last, is an entry of its own, so the content last wrote stays in the history.
 func CanMerge(last, next Entry) bool {
 	return isSaveOfThePerson(last) && isSaveOfThePerson(next) && last.Path == next.Path &&
-		next.Time.Sub(last.Time) <= mergeWindow
+		next.Time.Sub(last.Time) <= mergeWindow && next.HashAfter != last.HashBefore
 }
 
 func isSaveOfThePerson(e Entry) bool {

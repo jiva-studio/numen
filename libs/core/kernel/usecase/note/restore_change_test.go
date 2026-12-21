@@ -55,6 +55,23 @@ func TestRestoreOfAWriteRestoresTheContentBefore(t *testing.T) {
 	}
 }
 
+func TestARestoreRightAfterASaveKeepsTheSaveInTheHistory(t *testing.T) {
+	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
+	f.write(t.Context(), t, "Heat.md", heatAfter)
+	save := f.lastEntry(t, "Heat.md")
+	f.clock.Advance(2 * time.Second)
+
+	f.restore(t, save.ID)
+
+	entries := f.fileEntries(t, "Heat.md")
+	if len(entries) != 2 {
+		t.Fatalf("a save and its restore 2 s later made %d entries: %+v", len(entries), entries)
+	}
+	if entries[0].HashAfter != domain.HashContent([]byte(heatAfter)) {
+		t.Errorf("the save goes to %s, want the content it wrote", entries[0].HashAfter)
+	}
+}
+
 func TestRestoreOfAPluginWriteRestoresTheContentBefore(t *testing.T) {
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(vaultdomain.WithCaller(t.Context(), "md.numen.importers.clip"), t, "Cold.md", coldAfter)

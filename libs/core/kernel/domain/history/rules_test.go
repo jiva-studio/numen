@@ -71,6 +71,15 @@ func TestASaveOfThePersonElevenSecondsLaterDoesNotMerge(t *testing.T) {
 	}
 }
 
+func TestASaveBackToTheStateBeforeTheLastDoesNotMerge(t *testing.T) {
+	back := getSave("Heat.md", getNoon().Add(2*time.Second))
+	back.HashBefore, back.HashAfter = "b", "a"
+
+	if history.CanMerge(getSave("Heat.md", getNoon()), back) {
+		t.Error("a save back to the content before the last save merges into it")
+	}
+}
+
 func TestSavesOfTwoNotesDoNotMerge(t *testing.T) {
 	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Cold.md", getNoon().Add(time.Second))) {
 		t.Error("saves of two notes merge")
