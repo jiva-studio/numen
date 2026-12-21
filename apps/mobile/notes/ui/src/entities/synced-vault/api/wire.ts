@@ -47,6 +47,7 @@ function readPhoneVault(value: unknown): PhoneVault {
     conflictCount: readNumber(vault.conflictCount),
     isPaused: typeof vault.pausedDeletions === 'object' && vault.pausedDeletions !== null,
     problem: readText(vault.problem),
+    lastSyncedAt: readText(vault.lastSyncedAt),
   }
 }
 

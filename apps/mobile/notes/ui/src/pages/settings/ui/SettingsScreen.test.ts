@@ -87,6 +87,16 @@ describe('SettingsScreen', () => {
     expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 3F2A … 84D1')
     expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('100 GB yearly')
   })
+
+  it('lists the sections of the plugins on its first page once their settings are read', async () => {
+    const { screen } = await openSettings()
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.find('[data-testid="settings-plex"]').exists()).toBe(true)
+      expect(screen.find('[data-testid="settings-agent"]').exists()).toBe(true)
+    })
+  })
 })
 
 describe('SettingsScreen making an identity', () => {
@@ -379,9 +389,9 @@ describe('SettingsScreen with the subscription', () => {
     screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
 
-    expect(screen.text()).toContain('$48 / year')
+    expect(screen.text()).toContain('$50 / year')
     expect(screen.text()).not.toContain('$5 / month')
-    expect(screen.text()).toContain('Save 20%')
+    expect(screen.text()).toContain('Save 17%')
   })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {

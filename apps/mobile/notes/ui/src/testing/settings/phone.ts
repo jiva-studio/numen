@@ -10,7 +10,7 @@ import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi } from '@/entities/synced-vault'
-import type { Vault, VaultApi } from '@/entities/vault'
+import type { Vault } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createSubscriptionApi } from '@/entities/subscription'
 import { createThemeChoice, type SettingsApis, type ThemeChoice } from '@/pages/settings'
@@ -25,12 +25,11 @@ import {
   SYNC_SERVICE,
   createRemoteVault,
   createStatusChange,
-  createWireVault,
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
-import { asFailure, asValue, type Result } from '@numen/result'
+import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import type { ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
@@ -82,10 +81,10 @@ const DECLARING = [
 export const PLANS = [
   { id: 'basic-month', quotaBytes: 10 * GB, priceCents: 200, currency: 'USD', period: 'month' },
   { id: 'plus-month', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'pro-month', quotaBytes: 250 * GB, priceCents: 1000, currency: 'USD', period: 'month' },
-  { id: 'basic-year', quotaBytes: 10 * GB, priceCents: 1900, currency: 'USD', period: 'year' },
-  { id: 'plus-year', quotaBytes: 100 * GB, priceCents: 4800, currency: 'USD', period: 'year' },
-  { id: 'pro-year', quotaBytes: 250 * GB, priceCents: 9600, currency: 'USD', period: 'year' },
+  { id: 'pro-month', quotaBytes: 250 * GB, priceCents: 900, currency: 'USD', period: 'month' },
+  { id: 'basic-year', quotaBytes: 10 * GB, priceCents: 2000, currency: 'USD', period: 'year' },
+  { id: 'plus-year', quotaBytes: 100 * GB, priceCents: 5000, currency: 'USD', period: 'year' },
+  { id: 'pro-year', quotaBytes: 250 * GB, priceCents: 9000, currency: 'USD', period: 'year' },
 ] as const
 
 /** The subscription of the identity as the account server answers it. */
@@ -145,48 +144,6 @@ function createPluginSettings() {
   return createPluginSettingsApi({ settings: createSettingsRpc(transport) })
 }
 
-/** The id of the second synced vault of the phone. */
-const RECIPES_ID = 'vault-recipes'
-
-/**
- * The vaults of the phone held in memory: Garden, the one it shows, Recipes and Journal. A vault made or got from the
- * cloud is added under its name; a vault removed from the phone leaves the list, and the open one is refused.
- */
-function createPhoneVaults() {
-  const vaults: Vault[] = [
-    { id: PHONE_VAULT_ID, name: 'Garden' },
-    { id: RECIPES_ID, name: 'Recipes' },
-    { id: 'vault-journal', name: 'Journal' },
-  ]
-  const add = (name: string): Promise<Result<string, string>> => {
-    const id = `vault-${name.toLowerCase()}`
-    vaults.push({ id, name })
-    return Promise.resolve(asValue(id))
-  }
-  let openId = PHONE_VAULT_ID
-  const api: VaultApi = {
-    getOpenVault: () => {
-      const open = vaults.find((one) => one.id === openId)
-      return Promise.resolve(open ? asValue(open) : asFailure('no vault is open'))
-    },
-    listVaults: () => Promise.resolve(asValue([...vaults])),
-    listSyncedVaults: () => Promise.resolve(asValue({ away: [], syncingIds: [] })),
-    openVault: (id) => {
-      openId = id
-      return Promise.resolve(asValue(undefined))
-    },
-    removeVaultCopy: (id) => {
-      const index = vaults.findIndex((one) => one.id === id)
-      if (id === openId) return Promise.resolve(asFailure(`${vaults[index]?.name ?? id} is the vault the window shows`))
-      vaults.splice(index, 1)
-      return Promise.resolve(asValue(undefined))
-    },
-    createVault: add,
-    createSyncedVault: (vault) => add(vault.name),
-  }
-  return { api, vaults }
-}
-
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
 export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const identity = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
@@ -197,6 +154,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   }
   const subscription = setup.subscription ?? createSubscription('active')
   const vaults = createPhoneVaults()
+  const status = createWiredStatus(setup.isConnected !== false)
   const plugin = createPluginFetch({
     ListRemoteVaults: () => ({
       vaults: [
@@ -205,7 +163,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       ],
     }),
     PreviewConnect: { differCount: 0 },
-    ConnectVault: {},
+    ConnectVault: (body: unknown) => status.connect(body),
     GetSubscription: () => subscription,
     ListPlans: { plans: PLANS },
     ...setup.answers,
@@ -225,7 +183,9 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings: createPluginSettings(),
     subscription: createSubscriptionApi(plugins, 'test.account.service'),
-    search: createSearchSettingsApi(createSearchCore({ settings: { enabled: true } }).clients),
+    search: createSearchSettingsApi(
+      createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
+    ),
     timer: browserTimer,
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
@@ -236,14 +196,11 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
-  const synced = createWireVault({
-    name: 'Garden',
-    state: setup.isConnected === false ? 'notConnected' : 'connected',
-    lastSyncedAt: '2026-12-21T09:40:00Z',
-  })
-  const recipes = createWireVault({ id: RECIPES_ID, name: 'Recipes', state: 'connected', lastSyncedAt: '2026-12-21T09:38:00Z' })
   waitForStream(plugin)
-    .then((stream) => stream.send(createStatusChange({ vaults: [synced, recipes] })))
+    .then((stream) => {
+      status.stream = stream
+      stream.send(createStatusChange({ vaults: status.vaults }))
+    })
     .catch(() => undefined)
   return { apis, opened, shown, plugin, core: identity }
 }

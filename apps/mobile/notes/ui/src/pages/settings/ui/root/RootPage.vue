@@ -3,7 +3,7 @@
  * The first page of the settings: what does not work, stacked, then a group with the identity and the subscription
  * and a group with the other sections, each a row with its current value.
  */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { SettingsGroup, StatusStack, ValueRow } from '@numen/mobile-ui'
 import type { Section, SettingsProblem } from '../../lib/settings'
 import { WORDS } from '../../words'
@@ -20,10 +20,10 @@ const emit = defineEmits<{ open: [section: string]; 'open-problem': [id: string]
 
 /* --------------------------------- State ---------------------------------- */
 const PERSONAL = ['account', 'subscription']
-const parts = [
+const parts = computed(() => [
   props.sections.filter((one) => PERSONAL.includes(one.id)),
   props.sections.filter((one) => !PERSONAL.includes(one.id)),
-]
+])
 const isSpread = ref(false)
 </script>
 
@@ -43,7 +43,6 @@ const isSpread = ref(false)
       :key="one.id"
       :title="one.title"
       :detail="details[one.id] ?? one.detail"
-      is-page
       :data-testid="`settings-${one.id}`"
       @open="emit('open', one.id)"
     />

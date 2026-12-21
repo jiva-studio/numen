@@ -43,7 +43,7 @@ export function usePhoneVaults(
       return {
         id: vault.id,
         name: vault.name,
-        detail: isSynced ? getSyncLabel(current, synced) : WORDS.onlyOnPhone,
+        detail: isSynced ? getSyncLabel(current, synced, true) : WORDS.onlyOnPhone,
         isSynced,
       }
     }),

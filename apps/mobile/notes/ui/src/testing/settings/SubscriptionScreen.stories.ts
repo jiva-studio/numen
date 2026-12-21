@@ -23,7 +23,7 @@ export const SubscriptionYearly: Story = {
     const canvas = getCanvas(canvasElement)
     await expect(await canvas.findByText('$5 / month')).toBeVisible()
     await userEvent.click(canvas.getByRole('radio', { name: /Yearly/ }))
-    await expect(await canvas.findByText('$48 / year')).toBeVisible()
+    await expect(await canvas.findByText('$50 / year')).toBeVisible()
     await expect(canvas.queryByText('$5 / month')).toBeNull()
   },
 }
@@ -40,7 +40,15 @@ export const SubscriptionChoose: Story = {
 }
 
 /** Another plan of a subscription: the current one is marked, and a switch asks first. */
-export const SubscriptionChangePlan: Story = { args: { start: ['subscription', 'plans'] } }
+export const SubscriptionChangePlan: Story = {
+  args: { start: ['subscription', 'plans'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /250 GB/ }))
+    const sheet = within(document.body)
+    await waitFor(() => expect(sheet.getByRole('button', { name: /Switch to 250 GB yearly/ })).toBeVisible())
+  },
+}
 
 /** Cancel subscription asks first, in the alarm colour. */
 export const SubscriptionCancel: Story = {

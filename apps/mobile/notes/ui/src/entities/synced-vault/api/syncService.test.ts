@@ -238,8 +238,8 @@ describe('createSyncApi reading the answers of another version of the plugin', (
       isSyncChosen: false,
       isReachable: false,
       items: [],
-      vaults: [{ id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '' }],
-      vault: { id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '' },
+      vaults: [{ id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '', lastSyncedAt: '' }],
+      vault: { id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '', lastSyncedAt: '' },
     })
   })
 })

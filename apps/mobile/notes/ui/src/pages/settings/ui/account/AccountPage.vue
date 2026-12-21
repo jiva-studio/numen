@@ -46,21 +46,18 @@ function onDelete(): void {
       <ValueRow
         :title="WORDS.createIdentity"
         :detail="WORDS.createIdentityDetail"
-        is-page
         data-testid="create-identity"
         @open="emit('create')"
       />
       <ValueRow
         :title="WORDS.restoreFromWords"
         :detail="WORDS.restoreFromWordsDetail"
-        is-page
         data-testid="restore-from-words"
         @open="emit('restore')"
       />
       <ValueRow
         :title="DEVICE_LINK_WORDS.useExisting"
         :detail="DEVICE_LINK_WORDS.joinHint"
-        is-page
         data-testid="use-existing"
         @open="emit('scan')"
       />
@@ -76,7 +73,6 @@ function onDelete(): void {
       <ValueRow
         :title="WORDS.restoreFromWords"
         :detail="WORDS.restoreFromWordsDetail"
-        is-page
         data-testid="restore-from-words"
         @open="emit('restore')"
       />
@@ -94,7 +90,6 @@ function onDelete(): void {
       <ValueRow
         :title="DEVICE_LINK_WORDS.linkNewDevice"
         :detail="DEVICE_LINK_WORDS.hostStep"
-        is-page
         data-testid="link-device"
         @open="emit('link')"
       />

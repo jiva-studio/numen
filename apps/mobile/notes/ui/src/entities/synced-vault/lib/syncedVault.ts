@@ -13,6 +13,8 @@ export interface PhoneVault {
   readonly conflictCount: number
   readonly isPaused: boolean
   readonly problem: string
+  /** When the vault last finished a sync, as an RFC 3339 time; empty before its first. */
+  readonly lastSyncedAt: string
 }
 
 /**
