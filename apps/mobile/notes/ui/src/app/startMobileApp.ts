@@ -9,6 +9,7 @@ import {
   createOpeningPathReader,
   createPhoneVaultNotes,
   type NoteApi,
+  type NoteRequest,
   type RecentStorage,
 } from '@/entities/note'
 import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
@@ -24,6 +25,7 @@ import {
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
+import { createNoteCommands } from '@/features/note-create'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import {
   createAgentClients,
@@ -68,7 +70,7 @@ interface MobileServices {
 function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
-  const requested = shallowRef<{ readonly path: string } | null>(null)
+  const requested = shallowRef<NoteRequest | null>(null)
   const errorMessage = ref('')
   return {
     lastPath,
@@ -106,13 +108,16 @@ export async function startMobileApp(): Promise<MobileServices> {
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
-      readOpeningPath: createOpeningPathReader(notes),
+      readOpeningPath: createOpeningPathReader(notes, focus.lastPath),
       open: focus.open,
       select: (path) => {
         focus.plexPath.value = path
         focus.setLastPath(path)
       },
       showError: focus.showError,
+    }),
+    commands: createNoteCommands(() => {
+      focus.requested.value = { isNewNote: true }
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),

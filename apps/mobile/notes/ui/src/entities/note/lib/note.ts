@@ -22,6 +22,9 @@ interface NoteRead {
 /** What a new note is to the note it is made from. */
 export type NoteRole = 'parent' | 'child' | 'jump'
 
+/** What a part of the app asks of the screen of the vault: to open a note, or to ask the title of a new one. */
+export type NoteRequest = { readonly path: string } | { readonly isNewNote: true }
+
 /** The note a new one is made from, and what the new one is to it. */
 export interface NoteLink {
   readonly from: string

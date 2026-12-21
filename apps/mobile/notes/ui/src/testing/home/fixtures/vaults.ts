@@ -194,3 +194,8 @@ export const VAULTS: readonly StoryVault[] = [GARDEN, WORK]
 
 /** A vault in Numen Sync that is not on the phone. */
 export const READING = { remoteId: 'reading', name: 'Reading' } as const
+
+/** A phone whose one vault was just made and holds nothing yet. */
+export const EMPTY_VAULTS: readonly StoryVault[] = [
+  { id: 'notebook', name: 'Notebook', home: '', entries: [] },
+]

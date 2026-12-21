@@ -4,7 +4,7 @@
  */
 import { computed } from 'vue'
 import { Inbox, Plus } from '@lucide/vue'
-import { Button, Menu, LoadingIndicator } from '@numen/ui'
+import { Menu, LoadingIndicator } from '@numen/ui'
 import { getInputStrategies, hasTouchPointer, useTypeSize } from '../plex'
 import Plex from './Plex.vue'
 import type { MenuTrigger } from '@numen/ui'
@@ -153,10 +153,10 @@ function onDismissLinkInspector() {
       <Inbox class="plex__empty-icon" aria-hidden="true" />
       <p class="plex__empty-title">{{ words.emptyTitle }}</p>
       <p class="plex__empty-hint">{{ words.emptyHint }}</p>
-      <Button class="plex__empty-create" @click="onCreateFirstNote">
+      <button type="button" class="plex__empty-create" @click="onCreateFirstNote">
         <Plus class="plex__icon" aria-hidden="true" />
         {{ words.emptyCreate }}
-      </Button>
+      </button>
     </div>
 
     <LoadingIndicator v-else-if="props.state.canvas.view.isLoading.value" :label="words.loading" />
@@ -267,18 +267,35 @@ function onDismissLinkInspector() {
 }
 
 .plex__empty-icon {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 4rem;
+  block-size: 4rem;
   margin-block-end: 0.5rem;
   color: var(--numen-hushed);
   stroke-width: 1.5;
 }
 
-/* The plus has room inside its own box, so the side before it takes less padding to look even with the
-   side after the text. */
+/* Create note reads as a link: accent text and no box. The padding keeps a hit area a finger can take. */
 .plex__empty-create {
-  margin-block-start: 0.75rem;
-  padding-inline-start: 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--numen-radius-field);
+  background: none;
+  color: var(--numen-accent);
+  font: inherit;
+  font-weight: var(--numen-weight-medium);
+  cursor: pointer;
+}
+
+.plex__empty-create:hover {
+  text-decoration: underline;
+}
+
+.plex__empty-create:focus-visible {
+  outline: var(--numen-ring-width) solid var(--numen-ring);
 }
 
 .plex__empty-title {

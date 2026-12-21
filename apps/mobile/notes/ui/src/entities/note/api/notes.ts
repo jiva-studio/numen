@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import { NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
@@ -56,6 +57,13 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
   }
 }
 
-/** Reads the note the vault opens with; a vault with none answers the empty path. */
-export const createOpeningPathReader = (notes: NoteApi) => async (): Promise<string> =>
-  (await notes.getOpeningPath()) ?? ''
+/**
+ * Reads the note the vault opens with; a vault with none answers the empty path. With a `focus` that names no note,
+ * the note read becomes the focus: the first note of a vault that had none.
+ */
+export const createOpeningPathReader =
+  (notes: NoteApi, focus?: Ref<string | null>) => async (): Promise<string> => {
+    const path = (await notes.getOpeningPath()) ?? ''
+    if (focus && path && !focus.value) focus.value = path
+    return path
+  }

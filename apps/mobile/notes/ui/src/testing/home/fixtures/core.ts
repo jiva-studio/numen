@@ -1,14 +1,16 @@
 /**
  * A core held in memory for the phone screen: the two made-up vaults of the phone with their files, notes and
  * relations, the vault it shows, and one vault in Numen Sync. It finds a note by the words of its prose, makes a note
- * at the top of the vault, joined to the note it is made from, and refuses a name a file already has. The vaults of
- * Numen Sync are the Sync plugin's, so that one call is stood in for at the edge, in the window's own types.
+ * at the top of the vault, joined to the note it is made from, tells who listens that the vault changed, and refuses
+ * a name a file already has. The vaults of Numen Sync are the Sync plugin's, so that one call is stood in for at the
+ * edge, in the window's own types.
  */
 import { NOTE_ERROR_CODE, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
-import { READING, VAULTS, type Entry } from './vaults'
+import type { VaultChangeEvent } from '@numen/plugin-host'
+import { READING, VAULTS, type Entry, type StoryVault } from './vaults'
 
 /** The one health item of the phone: the chat limit of Numen Compute is reached. */
 export const COMPUTE_LIMIT = {
@@ -134,9 +136,13 @@ const SIDES: Partial<Record<NoteRoleCode, 'parents' | 'children' | 'jumps'>> = {
 }
 
 /** The core of the phone screen and the clients the page reaches it through. */
-export function createStoryCore(trouble: StoryTrouble = {}) {
+export function createStoryCore(
+  trouble: StoryTrouble = {},
+  onPhone: readonly StoryVault[] = VAULTS,
+) {
+  const listeners = new Set<(event: VaultChangeEvent) => void>()
   const vaults: { id: string; name: string; home: string; entries: readonly Entry[] }[] =
-    VAULTS.map((vault) => ({
+    onPhone.map((vault) => ({
       ...vault,
     }))
   const addVault = (name: string): string => {
@@ -158,6 +164,7 @@ export function createStoryCore(trouble: StoryTrouble = {}) {
     if (vault.entries.some((entry) => entry.path === path))
       return { error: NOTE_ERROR_CODE.ALREADY_EXISTS }
     vault.entries = [...vault.entries, { path, title, folder: '', kind: 'text', body: '', ...link }]
+    for (const listen of listeners) listen({ paths: [path] })
     return { path }
   }
   const transport = createCoreTransport({
@@ -226,5 +233,14 @@ export function createStoryCore(trouble: StoryTrouble = {}) {
     },
     removeVaultCopy: () => Promise.resolve(asValue(undefined)),
   }
-  return { clients: { ...createMobileClients(transport), remoteVaults }, transport, getVault }
+  const listen = (handler: (event: VaultChangeEvent) => void): (() => void) => {
+    listeners.add(handler)
+    return () => listeners.delete(handler)
+  }
+  return {
+    clients: { ...createMobileClients(transport), remoteVaults },
+    transport,
+    getVault,
+    listen,
+  }
 }

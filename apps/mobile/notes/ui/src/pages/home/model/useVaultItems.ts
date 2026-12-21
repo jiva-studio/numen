@@ -28,7 +28,8 @@ interface VaultItemsDeps {
 /**
  * The files of the vault and the opening of one: the listing, the download of a file that is not on the phone, the
  * note open on the page, a file opened in an app of the phone, and the removal of a download. Each note opened is passed to `onOpenNote`. The note the
- * vault opens with, `openingPath`, becomes the focus once the screen is drawn.
+ * vault opens with, `openingPath`, becomes the focus once the screen is drawn; a vault with no note gives an empty
+ * focus, so Plex can say the vault is empty. `isListing` holds until the files are first listed.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
   const listing = useVaultFiles(deps.files, deps.watch, deps.onError)
@@ -58,9 +59,8 @@ export function useVaultItems(deps: VaultItemsDeps) {
   async function focusOpeningNote(): Promise<void> {
     try {
       const path = await deps.notes.getOpeningPath()
-      if (!path) return
-      openingPath.value = path
-      deps.onFocus(path)
+      openingPath.value = path ?? ''
+      deps.onFocus(path ?? '')
     } catch (why) {
       deps.onError(formatError(why))
     }
@@ -74,6 +74,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
 
   return {
     files: listing.files,
+    isListing: listing.isLoading,
     openingPath,
     downloading: downloads.downloading,
     note,
