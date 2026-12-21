@@ -31,7 +31,7 @@ func TestRunningSourceOpensTheProviderOfARunningPluginForAQuestionAndReleasesIt(
 	service := &scriptedService{frames: []*v1.ProviderServiceCallResponse{done([]byte("finished"))}}
 	host := &runningHost{activator: newActivator(t, service), isRunning: true}
 
-	provider, release, isRunning := providerbridge.NewRunningSource(host, host).OpenRunningProvider(t.Context(), pluginID)
+	provider, release, isRunning := providerbridge.NewRunningSource(host, host, providerbridge.NewBackground()).OpenRunningProvider(t.Context(), pluginID)
 	if !isRunning {
 		t.Fatal("the running plugin was not opened")
 	}
@@ -50,7 +50,7 @@ func TestRunningSourceOpensTheProviderOfARunningPluginForAQuestionAndReleasesIt(
 func TestRunningSourceDoesNotOpenAPluginThatDoesNotRun(t *testing.T) {
 	host := &runningHost{activator: newActivator(t, &scriptedService{})}
 
-	_, _, isRunning := providerbridge.NewRunningSource(host, host).OpenRunningProvider(t.Context(), pluginID)
+	_, _, isRunning := providerbridge.NewRunningSource(host, host, providerbridge.NewBackground()).OpenRunningProvider(t.Context(), pluginID)
 
 	if isRunning || len(host.questionsReleased) != 0 {
 		t.Errorf("running = %v, released = %v, want neither", isRunning, host.questionsReleased)

@@ -3,7 +3,6 @@ package connectionwiring
 
 import (
 	"cmp"
-	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
@@ -29,7 +28,6 @@ type Plugins struct {
 	Detection        *providerbridge.Detection
 	RowOptions       *connection.Lists
 	RunningProviders *providerbridge.RunningSource
-	RunRefresh       func(work func(ctx context.Context))
 	Lender           *hostendpoint.Lender
 	Audio            *audiosession.Sessions
 }
@@ -152,7 +150,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.RunRefresh,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.RunningProviders.RunRefresh,
 	})
 }
 
