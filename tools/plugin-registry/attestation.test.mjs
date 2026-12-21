@@ -334,6 +334,9 @@ test('verifyInternalRelease skips when the release feed names another version th
     [`https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`]: {
       json: { tag_name: 'v0.10.1' },
     },
+    [`https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v0.10.1`]: {
+      json: { object: { type: 'commit', sha: COMMIT } },
+    },
     [RELEASE_FEED]: { json: { version: '0.10.0', files: [] } },
   }
   const github = createGitHub({
@@ -352,4 +355,5 @@ test('verifyInternalRelease skips when the release feed names another version th
   })
   assert.equal(result.check.status, 'skipped')
   assert.equal(result.provenance, null)
+  assert.equal(result.commit, COMMIT)
 })

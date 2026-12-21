@@ -203,18 +203,16 @@ export const collectRegistry = async ({
   const revoked = readRevokedEntries(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
   const github = createGitHub({ token, fetcher })
-  let internalRelease = null
-  if (!isOffline && attestationPolicy.trustedSigners.length > 0) {
-    try {
-      internalRelease = await verifyInternalRelease({
-        github,
-        ...attestationPolicy,
-        ...(verifiers ? { verifiers } : {}),
-      })
-    } catch (error) {
-      console.warn(`::warning::${INTERNAL_REPO}: ${error.message}`)
-    }
-  }
+  // Without the release, every internal plugin would be listed at a version no build ships, with
+  // neither provenance nor audit, so a failure to read it fails the collection.
+  const internalRelease =
+    !isOffline && attestationPolicy.trustedSigners.length > 0
+      ? await verifyInternalRelease({
+          github,
+          ...attestationPolicy,
+          ...(verifiers ? { verifiers } : {}),
+        })
+      : null
   const context = {
     root,
     outDir,
