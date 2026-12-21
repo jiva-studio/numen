@@ -257,6 +257,11 @@ func TestTheIdentityCallsOfThePageAnswerOnlyWithTheToken(t *testing.T) {
 		numenv1connect.IdentityServiceStartRestoreProcedure,
 		numenv1connect.IdentityServiceGetRecoveryWordsProcedure,
 		numenv1connect.IdentityServiceConfirmRecoveryWordsProcedure,
+		numenv1connect.IdentityServiceStartLinkProcedure,
+		numenv1connect.IdentityServiceGetLinkProcedure,
+		numenv1connect.IdentityServiceDecideLinkProcedure,
+		numenv1connect.IdentityServiceConfirmJoinProcedure,
+		numenv1connect.IdentityServiceCancelLinkProcedure,
 	}
 
 	for _, path := range phoneIdentityCalls {
@@ -271,8 +276,8 @@ func TestTheIdentityCallsOfThePageAnswerOnlyWithTheToken(t *testing.T) {
 	}
 }
 
-// The kit, the link, the devices and the deletion of the identity are not served on the phone: every process on the
-// phone can reach the socket, and the page of the phone makes none of these calls.
+// The kit, the devices and the deletion of the identity are not served on the phone: every process on the phone can
+// reach the socket, and the page of the phone makes none of these calls.
 func TestTheOtherIdentityCallsAreNotServedToThePhone(t *testing.T) {
 	keys := newMemoryKeyVault()
 	p := startPhone(t, t.TempDir(), keys)
@@ -285,11 +290,6 @@ func TestTheOtherIdentityCallsAreNotServedToThePhone(t *testing.T) {
 		numenv1connect.IdentityServiceDeleteIdentityProcedure,
 		numenv1connect.IdentityServiceSaveRecoveryKitProcedure,
 		numenv1connect.IdentityServiceStartRestoreFromKitProcedure,
-		numenv1connect.IdentityServiceStartLinkProcedure,
-		numenv1connect.IdentityServiceGetLinkProcedure,
-		numenv1connect.IdentityServiceDecideLinkProcedure,
-		numenv1connect.IdentityServiceConfirmJoinProcedure,
-		numenv1connect.IdentityServiceCancelLinkProcedure,
 		numenv1connect.IdentityServiceListDevicesProcedure,
 		numenv1connect.IdentityServiceRevokeDeviceProcedure,
 	} {
@@ -331,5 +331,37 @@ func TestThePreflightOfThePageAllowsTheHeaderThatKeepsAPluginStopped(t *testing.
 	}
 	if !allowed["numen-start-plugin"] {
 		t.Errorf("the preflight allows the headers %q, want Numen-Start-Plugin among them", res.Header.Get("Access-Control-Allow-Headers"))
+	}
+}
+
+func TestAPhoneWithAnIdentityStartsTheLinkOfANewDevice(t *testing.T) {
+	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
+	p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
+
+	started := p.ask(t, numenv1connect.IdentityServiceStartLinkProcedure, map[string]any{"role": "LINK_ROLE_HOST", "mode": "LINK_MODE_SHOW"})
+	read := p.ask(t, numenv1connect.IdentityServiceGetLinkProcedure, map[string]any{})
+
+	for name, answer := range map[string]map[string]any{"StartLink": started, "GetLink": read} {
+		link, isLink := answer["link"].(map[string]any)
+		if !isLink || link["role"] != "LINK_ROLE_HOST" || link["accountFingerprint"] != p.getAccountFingerprint(t) {
+			t.Errorf("%s answered %v, want the link of the host for the identity of the phone", name, answer)
+		}
+	}
+	if cancelled := p.ask(t, numenv1connect.IdentityServiceCancelLinkProcedure, map[string]any{}); cancelled["error"] != nil {
+		t.Errorf("CancelLink answered %v", cancelled)
+	}
+}
+
+func TestAPhoneWithoutAnIdentityRefusesATextThatIsNotALink(t *testing.T) {
+	keys := newMemoryKeyVault()
+	p := startPhone(t, t.TempDir(), keys)
+
+	answer := p.ask(t, numenv1connect.IdentityServiceStartLinkProcedure, map[string]any{"role": "LINK_ROLE_JOINER", "mode": "LINK_MODE_SCAN", "scannedText": "Shopping list"})
+
+	if answer["error"] != "ERROR_CODE_LINK_TEXT_INVALID" {
+		t.Errorf("StartLink with a text that is not a link answered %v, want ERROR_CODE_LINK_TEXT_INVALID", answer)
+	}
+	if keys.Has("identity") {
+		t.Errorf("a refused link left an identity: the key store holds %v", keys.getNames())
 	}
 }

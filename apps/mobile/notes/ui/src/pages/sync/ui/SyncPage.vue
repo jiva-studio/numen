@@ -3,27 +3,38 @@
  * The Numen Sync screen of the phone. With no identity it offers "Create identity" and "Restore from words"; with one
  * it shows the identity fingerprint, the backup of the identity while it is not made, and the vault of the phone: the
  * synced vaults to connect it to, or its status once it is connected. An identity without backup also offers "Restore
- * from words", which asks first whether to replace it.
+ * from words", which asks first whether to replace it. With no identity "Use existing" reads the QR code of another
+ * device with the camera; with one "Link a new device" shows the QR code of the phone.
  */
 import { computed } from 'vue'
-import { Button, Spinner } from '@numen/ui'
+import { Button, Spinner, type ScannerCamera } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { SyncApi } from '@/entities/synced-vault'
+import { DEVICE_LINK_WORDS } from '@/features/device-link'
 import { IdentityCreate } from '@/features/identity-create'
 import { RestoreWords } from '@/features/identity-restore'
 import { RecoveryWordsPanel } from '@/features/recovery-words'
 import { SyncedVaultList } from '@/features/vault-connect'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { useSyncPage } from '../model/useSyncPage'
+import { useSyncLink } from '../model/useSyncLink'
+import SyncLink from './SyncLink.vue'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ identity: IdentityApi; sync: SyncApi; words: RecoveryWordsApi }>()
+const props = defineProps<{
+  identity: IdentityApi
+  sync: SyncApi
+  words: RecoveryWordsApi
+  camera?: ScannerCamera
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const { stage, phoneIdentity, problem, recoveryWords, create, restore, connection, steps } =
   useSyncPage(props)
 const { connect } = connection
+const link = useSyncLink(props.identity.link, steps.reload)
+const { mode: linkMode, device } = link
 const noticeClass = computed(() =>
   recoveryWords.notice.value.isProblem ? 'sync__problem' : 'sync__note',
 )
@@ -37,6 +48,21 @@ const noticeClass = computed(() =>
       {{ WORDS.title }}
     </component>
     <Spinner v-if="stage === 'loading'" class="sync__block" />
+    <SyncLink
+      v-if="linkMode !== 'none'"
+      class="sync__block"
+      :mode="linkMode"
+      :link="device.link.value"
+      :problem="device.problem.value"
+      :is-busy="device.isBusy.value"
+      :attempt="link.attempt.value"
+      v-bind="camera === undefined ? {} : { camera }"
+      @scanned="device.readCode"
+      @answer="device.answer"
+      @retry="link.scan"
+      @close="link.close"
+    />
+    <template v-else>
     <section v-if="stage === 'noIdentity'" class="sync__block sync__choice">
       <p class="sync__lead">{{ WORDS.noIdentity }}</p>
       <Button class="sync__action" data-testid="create-identity" @click="steps.startCreate">
@@ -49,6 +75,14 @@ const noticeClass = computed(() =>
         @click="steps.startRestore"
       >
         {{ WORDS.restoreFromWords }}
+      </Button>
+      <Button
+        class="sync__action"
+        variant="outline"
+        data-testid="use-existing"
+        @click="link.scan"
+      >
+        {{ DEVICE_LINK_WORDS.useExisting }}
       </Button>
     </section>
     <IdentityCreate
@@ -89,6 +123,15 @@ const noticeClass = computed(() =>
       <span class="sync__label">{{ WORDS.identityFingerprint }}</span>
       <span class="sync__fingerprint">{{ phoneIdentity.accountFingerprint }}</span>
     </section>
+    <Button
+      v-if="stage === 'identity' && phoneIdentity"
+      class="sync__block sync__restore"
+      variant="outline"
+      data-testid="link-device"
+      @click="link.showCode"
+    >
+      {{ DEVICE_LINK_WORDS.linkNewDevice }}
+    </Button>
     <RecoveryWordsPanel
       v-if="stage === 'identity' && phoneIdentity"
       class="sync__block"
@@ -145,6 +188,7 @@ const noticeClass = computed(() =>
       {{ recoveryWords.notice.value.text }}
     </p>
     <p v-if="problem" class="sync__block sync__problem" role="alert">{{ problem }}</p>
+    </template>
   </div>
 </template>
 
