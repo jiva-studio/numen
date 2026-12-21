@@ -38,7 +38,7 @@ defineProps<{ icon: Component; title: string; code: string }>()
   color: var(--numen-hushed);
   font-family: var(--numen-font-mono);
   font-size: 1.0625rem;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--numen-tracking-code);
   white-space: pre;
 }
 </style>

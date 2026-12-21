@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A small picture of a theme: its ground, a line of its text and a dot of its accent, drawn with the tokens in force
- * where it stands. A caller shows another theme by giving the swatch that theme's tokens, scoped to it.
+ * on its element. A caller shows another theme by giving the swatch that theme's tokens, scoped to it.
  */
 </script>
 
@@ -31,7 +31,7 @@
 .theme-swatch__ink {
   flex: 1;
   block-size: 0.1875rem;
-  border-radius: 999px;
+  border-radius: var(--numen-radius-pill);
   background: var(--numen-ink);
 }
 

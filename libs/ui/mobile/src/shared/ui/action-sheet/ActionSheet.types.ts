@@ -59,3 +59,9 @@ export interface SheetSection {
 
 /** What the caller draws at the start of an item, given the item. */
 export type SheetLead = FunctionalComponent<{ item: SheetAction }>
+
+/** What the caller draws in an action sheet: under the title (a preview, a field), and at the start of each item. */
+export interface ActionSheetSlots {
+  default?(): unknown
+  lead?(props: { item: SheetAction }): unknown
+}

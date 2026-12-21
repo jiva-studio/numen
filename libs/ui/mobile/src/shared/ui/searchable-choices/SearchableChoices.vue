@@ -49,7 +49,7 @@ const found = computed(() => filterItems(props.items, words.value))
 </template>
 
 <style scoped>
-/* The field stands on the page on its own, so it rounds like a card. */
+/* The field is alone on the page, so it rounds like a card. */
 .searchable-choices__find {
   margin-block-end: 1rem;
   border-radius: var(--numen-radius-sheet);

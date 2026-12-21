@@ -48,6 +48,8 @@
   );
   /* A card that tells of a failure: a title and a quieter line, each one line. */
   --numen-phone-status-card: 4.5rem;
+  /* The groups of a code, such as a fingerprint, set apart. */
+  --numen-tracking-code: 0.04em;
 }
 
 /* Times, which no multiplier reaches. */

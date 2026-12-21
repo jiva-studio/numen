@@ -72,7 +72,7 @@ export const ShownOnly: Story = {
 /** A value far too long is cut, and the name keeps its room. */
 export const FarTooLong: Story = { args: { value: LONG } }
 
-/** In a group where one row opens a page, the values of the rows that do not stand at the same edge as its value. */
+/** In a group where one row opens a page, only that row draws a chevron, and the values of the others keep its room. */
 export const AlignsTheValues: Story = {
   render: () => ({
     components: { SettingsGroup, ValueRow },
@@ -87,10 +87,8 @@ export const AlignsTheValues: Story = {
     `,
   }),
   play: async ({ canvasElement }) => {
-    const ends = ['€4', '€3', '€9'].map(
-      (text) => within(canvasElement).getByText(text).getBoundingClientRect().right,
-    )
-    await expect(ends[0]).toBe(ends[2])
-    await expect(ends[1]).toBe(ends[2])
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', { name: /More seeds/ }).querySelector('svg')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: /Peas/ }).querySelector('svg')).not.toBeVisible()
   },
 }

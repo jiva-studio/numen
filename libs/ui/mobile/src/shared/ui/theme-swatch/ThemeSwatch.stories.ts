@@ -1,4 +1,4 @@
-/** A small picture of a theme, drawn with the tokens in force where it stands. */
+/** A small picture of a theme, drawn with the tokens in force on its element. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import ThemeSwatch from './ThemeSwatch.vue'
 

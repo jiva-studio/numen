@@ -80,7 +80,7 @@
   }
 }
 
-/* A row of a settings group: a name, a quieter line under it, and what it holds at its end. */
+/* A row of a settings group: a name, a quieter line under it, and its value or control at its end. */
 @utility settings-row-numen {
   display: flex;
   gap: var(--numen-sheet-row-pad);

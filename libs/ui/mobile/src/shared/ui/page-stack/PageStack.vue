@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Pages of a phone screen, one over another: a page opened slides in from the trailing edge over the one it leaves,
- * and Back slides it out again. The default slot is the page in front; `page` names it and `depth` is how deep it
- * stands, which tells whether a change goes forward or back. The `chrome` slot is drawn over every page and outside
- * them, so what it holds, such as a floating Back, stays in place while the pages slide. With reduced motion the page
+ * and Back slides it out again. The default slot is the page in front; `page` names it and `depth` is its depth in
+ * the stack; a greater depth slides forward, a smaller one back. The `chrome` slot is drawn over every page and outside
+ * them, so its contents, such as a floating Back, keep their place while the pages slide. With reduced motion the page
  * changes at once.
  */
 import { ref, watch } from 'vue'

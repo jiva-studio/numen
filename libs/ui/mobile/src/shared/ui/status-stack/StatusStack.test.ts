@@ -16,7 +16,7 @@ const mountStack = (items: readonly StackedStatus[], spread = false) =>
       spread,
       closeLabel: 'Dismiss',
       lessLabel: 'Show less',
-      moreLabel: (count: number) => `+${count} more`,
+      getMoreLabel: (count: number) => `+${count} more`,
     },
   })
 

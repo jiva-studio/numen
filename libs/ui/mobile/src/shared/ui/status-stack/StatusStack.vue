@@ -16,7 +16,7 @@ const props = defineProps<{
   items: readonly StackedStatus[]
   closeLabel: string
   lessLabel: string
-  moreLabel: (count: number) => string
+  getMoreLabel: (count: number) => string
 }>()
 
 const isSpread = defineModel<boolean>('spread', { default: false })
@@ -61,7 +61,7 @@ watch(hasMore, (more) => {
       :aria-expanded="isOpen"
       @click="isSpread = !isSpread"
     >
-      {{ isOpen ? lessLabel : moreLabel(Math.max(items.length - 1, 1)) }}
+      {{ isOpen ? lessLabel : getMoreLabel(Math.max(items.length - 1, 1)) }}
     </button>
   </div>
 </template>
@@ -81,7 +81,7 @@ watch(hasMore, (more) => {
   margin-block-end: 0;
 }
 
-/* The control sits on the bottom edge of the stack, in the same place spread or not, and goes with that edge. */
+/* The control is on the bottom edge of the stack, spread or not, and moves with that edge. */
 .status-stack__more {
   position: absolute;
   z-index: 20;
@@ -90,7 +90,7 @@ watch(hasMore, (more) => {
   min-block-size: 1.75rem;
   padding: 0.125rem 0.75rem;
   border: var(--numen-stroke) solid var(--numen-rule);
-  border-radius: 999px;
+  border-radius: var(--numen-radius-pill);
   background: var(--numen-raised);
   color: var(--numen-ink);
   font: inherit;
@@ -114,7 +114,7 @@ watch(hasMore, (more) => {
 
 .status-stack__more:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: 2px;
+  outline-offset: 0.125rem;
 }
 
 /* Gathered, the stack is one card tall with room for two edges; spread, it holds every card and the same room under them. */

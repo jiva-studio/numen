@@ -1,7 +1,7 @@
 /** Choices of one setting side by side, the chosen one on a sliding thumb. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
 import SegmentedControl from './SegmentedControl.vue'
 import type { Segment } from './SegmentedControl.types'
@@ -9,6 +9,7 @@ import type { Segment } from './SegmentedControl.types'
 interface Knobs {
   segments: readonly Segment[]
   chosen: string
+  onChoose?: (id: string) => void
 }
 
 const PERIODS: readonly Segment[] = [
@@ -19,13 +20,14 @@ const PERIODS: readonly Segment[] = [
 const meta: Meta<Knobs> = {
   title: 'Phone/Segmented control',
   component: SegmentedControl,
-  args: { segments: PERIODS, chosen: 'weekly' },
+  args: { segments: PERIODS, chosen: 'weekly', onChoose: fn() },
   render: (args) => ({
     components: { SegmentedControl },
     setup: () => ({ args, chosen: ref(args.chosen) }),
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
-        <SegmentedControl v-model="chosen" :segments="args.segments" label="Watering" />
+        <SegmentedControl v-model="chosen" :segments="args.segments" label="Watering"
+          @update:model-value="args.onChoose?.($event)" />
         <p data-testid="chosen">{{ chosen }}</p>
       </div>
     `,
@@ -37,9 +39,10 @@ type Story = StoryObj<Knobs>
 
 /** A tap on the other segment chooses it. */
 export const ChoosesByTap: Story = {
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('radio', { name: /Seasonal/ }))
+    await expect(args.onChoose).toHaveBeenCalledWith('seasonal')
     await expect(canvas.getByRole('radio', { name: /Seasonal/ })).toBeChecked()
     await expect(canvas.getByTestId('chosen')).toHaveTextContent('seasonal')
   },
@@ -67,7 +70,7 @@ export const Three: Story = {
   },
 }
 
-/** Words far too long for a segment. */
+/** Words that do not fit a segment are cut, and the other segment keeps its half. */
 export const FarTooLong: Story = {
   args: {
     segments: [

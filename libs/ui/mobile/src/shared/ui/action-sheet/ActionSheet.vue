@@ -20,7 +20,7 @@
  */
 import { computed } from 'vue'
 import { DialogContent, DialogOverlay, DialogRoot } from 'reka-ui'
-import type { ActionSheetProps, SheetAction, SheetLead } from './ActionSheet.types'
+import type { ActionSheetProps, ActionSheetSlots, SheetLead } from './ActionSheet.types'
 import SheetFoot from './SheetFoot.vue'
 import SheetHead from './SheetHead.vue'
 import SheetItems from './SheetItems.vue'
@@ -43,10 +43,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ act: [id: string]; foot: [id: string]; done: []; cancel: [] }>()
 
-const slots = defineSlots<{
-  default?: () => unknown
-  lead?: (props: { item: SheetAction }) => unknown
-}>()
+const slots = defineSlots<ActionSheetSlots>()
 
 /* --------------------------------- State ---------------------------------- */
 const lead = computed(() => slots.lead as SheetLead | undefined)
@@ -180,7 +177,7 @@ function onCancel(): void {
   background: var(--numen-phone-sheet-button);
 }
 
-/* Cancel stands on the same surface as the card, in the ink colour, with no tint of its own. */
+/* Cancel has the surface of the card and the ink colour, with no tint of its own. */
 .action-sheet__cancel {
   flex: none;
   min-block-size: 3.5rem;

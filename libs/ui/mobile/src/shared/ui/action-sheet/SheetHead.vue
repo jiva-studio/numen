@@ -25,8 +25,8 @@ withDefaults(defineProps<{ title: string; detail: string; isHidden?: boolean }>(
 
 .sheet-head--hidden {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: 0.0625rem;
+  block-size: 0.0625rem;
   margin: 0;
   overflow: hidden;
   clip-path: inset(50%);

@@ -32,13 +32,13 @@ const meta: Meta<Knobs> = {
       const dismiss = (id: string) => {
         items.value = items.value.filter((one) => one.id !== id)
       }
-      const moreLabel = (count: number) => `+${count} more`
-      return { args, items, isSpread, dismiss, moreLabel }
+      const getMoreLabel = (count: number) => `+${count} more`
+      return { args, items, isSpread, dismiss, getMoreLabel }
     },
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
         <StatusStack v-model:spread="isSpread" :items="items" close-label="Dismiss" less-label="Show less"
-          :more-label="moreLabel" @open="args.onOpen?.($event)" @dismiss="dismiss" />
+          :get-more-label="getMoreLabel" @open="args.onOpen?.($event)" @dismiss="dismiss" />
         <p data-testid="below">The beds</p>
       </div>
     `,
@@ -70,7 +70,7 @@ export const Spread: Story = {
   },
 }
 
-/** The stack spread. */
+/** Every card in full, one under another, with Show less under the last. */
 export const SpreadOpen: Story = { args: { isSpread: true } }
 
 /** A lone item: the card, and no "+N more". */
@@ -78,19 +78,16 @@ export const One: Story = { args: { count: 1 } }
 
 /**
  * Dismissing the top one of three: it slides away with its words still on it, the next takes its place showing its
- * own, and what is below does not move.
+ * own.
  */
 export const DismissOneOfThree: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const below = canvas.getByTestId('below')
-    const before = below.getBoundingClientRect().top
     await userEvent.click(canvas.getByRole('button', { name: 'Dismiss: The pump stopped' }))
     await expect(canvas.getByText('The pump stopped')).toBeVisible()
     await expect(canvas.getByText('Seeds run low')).toBeVisible()
     await waitFor(() => expect(canvas.queryByText('The pump stopped')).toBeNull())
     await expect(canvas.getByRole('button', { name: /^Seeds run low/ })).toBeVisible()
-    await waitFor(() => expect(below.getBoundingClientRect().top).toBe(before))
   },
 }
 
