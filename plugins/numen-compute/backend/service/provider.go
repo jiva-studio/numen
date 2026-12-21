@@ -23,9 +23,8 @@ const pluginID = "md.numen.compute"
 // provider answers llm.embed, llm.profile, llm.chat, llm.models, speech.dictate and connections.detected for a
 // connection of Numen Compute. Only the texts and the messages of a call and the sound of a dictation leave this device.
 type provider struct {
-	embed *embed.Embed
-	chat  *chat.Chat
-	// backgroundEmbed and backgroundChat serve calls that serve no person's action: they never sign in.
+	embed           *embed.Embed
+	chat            *chat.Chat
 	backgroundEmbed *embed.Embed
 	backgroundChat  *chat.Chat
 	dictate         *dictate.Dictate

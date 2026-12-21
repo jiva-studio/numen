@@ -38,12 +38,12 @@ type caller struct {
 	call   connection.Call
 }
 
-func (c *caller) Call(ctx context.Context, operation string, payload []byte, _ connection.Priority) (connection.Frames, error) {
+func (c *caller) Call(ctx context.Context, operation string, payload []byte, priority connection.Priority) (connection.Frames, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	stream, err := c.client.Call(ctx, connect.NewRequest(&v1.ProviderServiceCallRequest{
-		Operation: operation, Call: writeCall(c.call), Payload: payload,
+		Operation: operation, Call: writeCall(c.call, priority), Payload: payload,
 	}))
 	if err != nil {
 		return nil, err
@@ -109,13 +109,18 @@ func readReason(reason v1.FailureReason) connection.Reason {
 	return connection.ReasonUnavailable
 }
 
-func writeCall(call connection.Call) *v1.ProviderCall {
+func writeCall(call connection.Call, priority connection.Priority) *v1.ProviderCall {
+	wirePriority := v1.Priority_PRIORITY_BACKGROUND
+	if priority == connection.PriorityInteractive {
+		wirePriority = v1.Priority_PRIORITY_INTERACTIVE
+	}
 	secrets := make([]*v1.ProviderSecret, 0, len(call.Secrets))
 	for key, secret := range call.Secrets {
 		secrets = append(secrets, &v1.ProviderSecret{Key: key, Value: secret.Value})
 	}
 	return &v1.ProviderCall{
 		ConnectionId: call.ConnectionID, Type: call.Type, Fields: call.Fields, Secrets: secrets, Options: call.Options,
+		Priority: wirePriority,
 	}
 }
 
