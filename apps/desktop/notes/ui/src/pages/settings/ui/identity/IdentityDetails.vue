@@ -67,6 +67,9 @@ const thisDevice = computed<DeviceInfo>(() => ({
   isRevoked: false,
   removal: 'none',
   removalDetail: '',
+  isAddedWithWords: false,
+  removedBy: '',
+  removedAt: '',
 }))
 
 /* -------------------------------- Handlers -------------------------------- */
