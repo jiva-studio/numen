@@ -16,7 +16,7 @@ import (
 // root. The rules read the role from the type-checked code.
 func TestEveryAdapterHasOneRoleAndADrivingOneReachesNoPort(t *testing.T) {
 	if testing.Short() {
-		t.Skip("loads and type-checks libs/core/kernel, apps/desktop and apps/cli")
+		t.Skip("loads and type-checks libs/core/kernel and the applications")
 	}
 	adapters, core := load.LoadAdapterUniverse(t)
 	roles := load.ListAdapterRoles(adapters, core, load.CoreImportPath)

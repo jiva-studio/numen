@@ -19,26 +19,41 @@ const SUPPORT = ['testing', 'fixtures', 'testdata']
 /** What a shared UI library keeps in `shared` besides segments: the design tokens and the fixtures its stories draw. */
 const LIBRARY_SHARED = ['tokens', 'fixtures']
 
-/** The roots whose top level is cut into layers, and the layers each has. */
-export const LAYERED_ROOTS = [
-  { root: 'apps/desktop/notes/ui/src', layers: [...WINDOW_LAYERS, 'testing'], scope: 'apps' },
-  { root: 'apps/desktop/cards/ui/src', layers: WINDOW_LAYERS, scope: 'apps' },
-  { root: 'apps/mobile/notes/ui/src', layers: [...WINDOW_LAYERS, 'testing'], scope: 'apps' },
-  { root: 'libs/ui/components/src', layers: LIBRARY_LAYERS, shared: LIBRARY_SHARED, scope: 'libs' },
-  { root: 'libs/ui/workbench/src', layers: LIBRARY_LAYERS, shared: LIBRARY_SHARED, scope: 'libs' },
-  { root: 'libs/ui/mobile/src', layers: LIBRARY_LAYERS, shared: LIBRARY_SHARED, scope: 'libs' },
-]
+const WINDOW_ROOT = /^(apps\/[^/]+\/[^/]+\/ui\/src)\//
+const UI_LIBRARY_ROOT = /^(libs\/ui\/[^/]+\/src)\//
+const LIBRARY_ENTRY = /^(libs\/.+\/src)\/index\.ts$/
+
+const listMatches = (files, pattern) => [...new Set(files.map((file) => pattern.exec(file)?.[1]).filter(Boolean))].sort()
+
+/** The roots whose top level is cut into layers, each window and each shared UI library, from the tracked paths. */
+export function listLayeredRoots(files) {
+  return [
+    ...listMatches(files, WINDOW_ROOT).map((root) => ({ root, layers: [...WINDOW_LAYERS, 'testing'], scope: 'apps' })),
+    ...listMatches(files, UI_LIBRARY_ROOT).map((root) => ({ root, layers: LIBRARY_LAYERS, shared: LIBRARY_SHARED, scope: 'libs' })),
+  ]
+}
 
 /**
- * The roots without layers, whose top-level folders are slices or segments: a plugin's `frontend` and the other
- * libraries. A folder of a library is an area when it has an `index.ts`, the entry the rest of the library imports it by.
+ * The roots without layers, whose top-level folders are slices or segments: a plugin's `frontend` and every other
+ * library whose entry is `src/index.ts`, from the tracked paths. A folder of a library is an area when it has an
+ * `index.ts`, the entry the rest of the library imports it by.
  */
-export const FLAT_ROOTS = [
-  { root: 'libs/core/client/src', scope: 'libs' },
-  { root: 'libs/plugin/host/src', scope: 'libs' },
-  { root: 'libs/plugin/manager/src', scope: 'libs' },
-  { root: 'libs/plugin/sdk-ts/src', scope: 'libs' },
-]
+export function listFlatRoots(files) {
+  return listMatches(files, LIBRARY_ENTRY)
+    .filter((root) => !UI_LIBRARY_ROOT.test(`${root}/`))
+    .map((root) => ({ root, scope: 'libs' }))
+}
+
+let trackedRoots
+
+/** The layered and flat roots of the repository, read once. */
+export function getFrontendRoots() {
+  if (!trackedRoots) {
+    const files = listTrackedFiles(['apps', 'libs'])
+    trackedRoots = { layered: listLayeredRoots(files), flat: listFlatRoots(files) }
+  }
+  return trackedRoots
+}
 
 /** The folder and file names directly below a directory, from the tracked paths. */
 function listChildren(files, dir) {
@@ -152,7 +167,7 @@ function listPluginRoots(files) {
 
 export function verifyLayeredFrontendRoots(scope) {
   const files = listTrackedFiles(['apps', 'libs'])
-  const roots = LAYERED_ROOTS.filter((one) => one.scope === scope)
+  const roots = listLayeredRoots(files).filter((one) => one.scope === scope)
   requireMatches('Layered frontend roots', roots.length)
   failOnFindings(
     'A frontend folder belongs to no layer, slice or segment',
@@ -162,9 +177,11 @@ export function verifyLayeredFrontendRoots(scope) {
 
 export function verifyFlatFrontendRoots() {
   const files = listTrackedFiles(['libs'])
+  const roots = listFlatRoots(files)
+  requireMatches('Library roots without layers', roots.length)
   failOnFindings(
     'A library folder is neither a slice nor a segment',
-    FLAT_ROOTS.flatMap((one) => findUnplacedFolders(files, one)),
+    roots.flatMap((one) => findUnplacedFolders(files, one)),
   )
 }
 

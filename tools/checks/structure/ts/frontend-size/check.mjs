@@ -4,7 +4,7 @@ import path from 'node:path'
 import postcss from 'postcss'
 import ts from 'typescript'
 import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../../../lib/graph.mjs'
-import { FLAT_ROOTS, LAYERED_ROOTS } from '../frontend-layout/check.mjs'
+import { getFrontendRoots } from '../frontend-layout/check.mjs'
 
 /**
  * The lines of code one slice may hold, and the props one component may take. A slice is the frontend's package:
@@ -23,12 +23,12 @@ const isSourceFile = (file) => /\.(ts|vue)$/.test(file) && !/\.d\.ts$/.test(file
 
 /** The flat root a file belongs to, or undefined. */
 function getFlatRoot(file) {
-  return /^(plugins\/[^/.][^/]*\/frontend)\//.exec(file)?.[1] ?? FLAT_ROOTS.map((one) => one.root).find((root) => file.startsWith(`${root}/`))
+  return /^(plugins\/[^/.][^/]*\/frontend)\//.exec(file)?.[1] ?? getFrontendRoots().flat.map((one) => one.root).find((root) => file.startsWith(`${root}/`))
 }
 
 /** The slice a file belongs to, as the folder of the slice, or undefined for a file outside any slice. */
 export function getSlice(file, slicedFlatRoots = new Set()) {
-  for (const { root } of LAYERED_ROOTS) {
+  for (const { root } of getFrontendRoots().layered) {
     if (!file.startsWith(`${root}/`)) continue
     const [layer, slice, ...rest] = file.slice(root.length + 1).split('/')
     if (SLICED_LAYERS.includes(layer) && rest.length > 0 && !SUPPORT.includes(slice)) return `${root}/${layer}/${slice}`
@@ -146,7 +146,7 @@ class TypeIndex {
     let base
     if (specifier.startsWith('.')) base = path.posix.join(path.posix.dirname(from), specifier)
     else if (specifier.startsWith('@/')) {
-      const root = LAYERED_ROOTS.find((one) => from.startsWith(`${one.root}/`))
+      const root = getFrontendRoots().layered.find((one) => from.startsWith(`${one.root}/`))
       if (!root) return null
       base = path.posix.join(root.root, specifier.slice(2))
     } else return null
