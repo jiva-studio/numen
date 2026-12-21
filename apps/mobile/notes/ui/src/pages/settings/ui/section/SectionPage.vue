@@ -10,7 +10,6 @@ import { DICTATION_LANGUAGES, readDictationLanguage } from '@/features/dictation
 import { SearchSettings } from '@/features/search-settings'
 import type { SettingsApis } from '../../model/settingsApis'
 import type { SettingsScreenState } from '../../model/useSettingsScreen'
-import { getThemeName } from '../../model/themeChoice'
 import type { Section } from '../../lib/settings'
 import { WORDS } from '../../words'
 import AccountPage from '../account/AccountPage.vue'
@@ -23,6 +22,7 @@ const props = defineProps<{
   section: Section
   screen: SettingsScreenState
   apis: SettingsApis
+  themeName: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -95,7 +95,7 @@ function onChooseTransition(id: string): void {
       @open-link="apis.openLink"
     />
     <SettingsGroup v-else-if="block === 'theme'">
-      <ValueRow :title="WORDS.theme" :value="getThemeName(apis.themes)" data-testid="theme" @open="emit('open', 'theme')" />
+      <ValueRow :title="WORDS.theme" :value="themeName" data-testid="theme" @open="emit('open', 'theme')" />
     </SettingsGroup>
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>

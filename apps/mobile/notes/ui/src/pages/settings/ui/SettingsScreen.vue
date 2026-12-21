@@ -156,6 +156,7 @@ function getLanguageName(code: string): string {
         :section="section"
         :screen="screen"
         :apis="apis"
+        :theme-name="getThemeName(themes)"
         @open="nav.open"
         @create="account.startCreate"
         @restore="account.startRestore()"
