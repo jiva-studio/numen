@@ -470,6 +470,47 @@ func TestEveryPluginHasAReadme(t *testing.T) {
 	}
 }
 
+func listEntrypointIssues(folder, entrypoint string) []string {
+	want := "bin/" + folder
+	if entrypoint == want {
+		return nil
+	}
+	return []string{fmt.Sprintf("entrypoint %q, want %q", entrypoint, want)}
+}
+
+// The Makefile every plugin shares builds the backend into bin/<folder of the plugin>.
+func TestEveryBackendEntrypointIsTheBinaryTheMakefileBuilds(t *testing.T) {
+	checked := 0
+	for _, one := range getPluginManifests(t) {
+		if _, err := os.Stat(filepath.Join(one.Dir, "backend")); err != nil {
+			continue
+		}
+		checked++
+		for _, issue := range listEntrypointIssues(filepath.Base(one.Dir), one.Backend.Entrypoint) {
+			t.Errorf("%s: %s", one.Dir, issue)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no plugin with a backend found: the rule checked nothing")
+	}
+}
+
+func TestEntrypointRule_ReportsEntrypointIssues(t *testing.T) {
+	for name, one := range map[string]struct {
+		folder     string
+		entrypoint string
+		issues     int
+	}{
+		"binary named after the folder": {"numen-account", "bin/numen-account", 0},
+		"binary of the old folder":      {"numen-account", "bin/account", 1},
+		"binary outside bin":            {"numen-account", "numen-account", 1},
+	} {
+		if got := listEntrypointIssues(one.folder, one.entrypoint); len(got) != one.issues {
+			t.Errorf("%s: issues = %v, want %d", name, got, one.issues)
+		}
+	}
+}
+
 func listValidPluginKinds() []string {
 	return []string{
 		"agents",
