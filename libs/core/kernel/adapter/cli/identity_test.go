@@ -72,8 +72,7 @@ func (d device) open() (cli.Identity, error) {
 	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), deviceName{}, testsupport.NewClock(), testsupport.GetMachineEntropy(), devicelink.NewLinks())
 	return cli.Identity{
 		Get:     identity.NewGetIdentity(deps),
-		Words:   identity.NewGenerateRecoveryWords(deps),
-		Create:  identity.NewCreateIdentity(deps),
+		Create:  identity.NewCreateIdentityOfNewWords(deps),
 		Restore: identity.NewStartRestore(deps),
 		Devices: devicelink.NewListDevices(links),
 	}, nil
@@ -98,7 +97,7 @@ func getField(t *testing.T, output, name string) string {
 	return ""
 }
 
-func TestIdentityCreate_PrintsTheWordsAndShowListsThisDevice(t *testing.T) {
+func TestIdentityCreate_PrintsTheWordsAndShowAndDevicesNameThisDevice(t *testing.T) {
 	t.Parallel()
 	d := newDevice(t)
 
@@ -116,8 +115,12 @@ func TestIdentityCreate_PrintsTheWordsAndShowListsThisDevice(t *testing.T) {
 	if account := getField(t, created, "account"); account == "" || getField(t, shown, "account") != account {
 		t.Errorf("identity show does not name the account identity create made:\n%s\n%s", created, shown)
 	}
-	if !strings.Contains(shown, "Build server  added ") || !strings.Contains(shown, "(this device)") {
-		t.Errorf("identity show does not list this device:\n%s", shown)
+	devices, err := d.run(t, "identity", "devices")
+	if err != nil {
+		t.Fatalf("identity devices: %v\n%s", err, devices)
+	}
+	if device := getField(t, created, "device"); !strings.HasPrefix(devices, device+"  added ") || !strings.Contains(devices, "(this device)") {
+		t.Errorf("identity devices does not list this device %q:\n%s", device, devices)
 	}
 }
 

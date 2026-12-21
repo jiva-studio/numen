@@ -33,8 +33,7 @@ func openCLIIdentity(install pluginInstall, vaultDeps vaultwiring.Parts, res *Re
 	deps, links := newIdentityDeps(install, vaultDeps, res)
 	return cli.Identity{
 		Get:     identity.NewGetIdentity(deps),
-		Words:   identity.NewGenerateRecoveryWords(deps),
-		Create:  identity.NewCreateIdentity(deps),
+		Create:  identity.NewCreateIdentityOfNewWords(deps),
 		Restore: identity.NewStartRestore(deps),
 		Devices: devicelink.NewListDevices(links),
 	}, nil

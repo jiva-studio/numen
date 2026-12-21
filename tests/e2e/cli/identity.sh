@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes an identity with numen on one installation, shows it, and starts the restore of its recovery words
+# Makes an identity with numen on one installation, shows it and its devices, and starts the restore of its recovery words
 # on a second one, with the keys in the plaintext key file of each installation and no network.
 #
 # The run refuses a machine whose session bus is reachable: the keys would go to the keychain of the person
@@ -54,7 +54,11 @@ echo "\$ numen identity show"
 shown=$(on first identity show)
 echo "$shown"
 expect "account $account" "$shown"
-expect "(this device)" "$shown"
+
+echo "\$ numen identity devices"
+devices=$(on first identity devices)
+echo "$devices"
+expect "(this device)" "$devices"
 
 echo "\$ numen identity create (again)"
 if again=$(on first identity create 2>&1); then

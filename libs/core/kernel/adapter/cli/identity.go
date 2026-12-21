@@ -18,7 +18,8 @@ import (
 const identityUsage = `usage:
   numen identity create
   numen identity restore [--mark <chain mark>]
-  numen identity show`
+  numen identity show
+  numen identity devices`
 
 // ErrNoKeyStore is the refusal of an identity command on an installation that keeps no keys.
 var ErrNoKeyStore = errors.New("this installation keeps no keys")
@@ -26,8 +27,7 @@ var ErrNoKeyStore = errors.New("this installation keeps no keys")
 // Identity is the use cases the identity commands call, over the keys this installation keeps.
 type Identity struct {
 	Get     *identity.GetIdentity
-	Words   *identity.GenerateRecoveryWords
-	Create  *identity.CreateIdentity
+	Create  *identity.CreateIdentityOfNewWords
 	Restore *identity.StartRestore
 	Devices *devicelink.ListDevices
 }
@@ -42,6 +42,7 @@ func newIdentityCommand(session Session) identityCommand {
 		createIdentityCommand{session: session},
 		restoreIdentityCommand{session: session},
 		showIdentityCommand{session: session},
+		listDevicesCommand{session: session},
 	}}
 }
 
@@ -85,17 +86,13 @@ func (c createIdentityCommand) Run(ctx context.Context, term terminal, args []st
 	if err != nil {
 		return err
 	}
-	words, err := use.Words.Execute(ctx)
-	if err != nil {
-		return err
-	}
-	created, err := use.Create.Execute(ctx, words)
+	created, err := use.Create.Execute(ctx)
 	if err != nil {
 		return err
 	}
 	r := newReporter(term.out)
-	r.WriteFormat("words   %s\n", strings.Join(words, " "))
-	writeIdentity(r, created)
+	r.WriteFormat("words   %s\n", strings.Join(created.Words, " "))
+	writeIdentity(r, created.Identity)
 	return r.Err()
 }
 
@@ -141,7 +138,7 @@ type showIdentityCommand struct {
 func (showIdentityCommand) Name() string { return "show" }
 
 func (showIdentityCommand) Synopsis() string {
-	return "  numen identity show                      show the identity of this device and the devices of its account"
+	return "  numen identity show                      show the account and the device of this identity"
 }
 
 func (c showIdentityCommand) Run(ctx context.Context, term terminal, args []string) error {
@@ -156,19 +153,40 @@ func (c showIdentityCommand) Run(ctx context.Context, term terminal, args []stri
 	if err != nil {
 		return err
 	}
+	r := newReporter(term.out)
+	writeIdentity(r, found)
+	return r.Err()
+}
+
+type listDevicesCommand struct {
+	session Session
+}
+
+func (listDevicesCommand) Name() string { return "devices" }
+
+func (listDevicesCommand) Synopsis() string {
+	return "  numen identity devices                   list the devices of the account of this identity"
+}
+
+func (c listDevicesCommand) Run(ctx context.Context, term terminal, args []string) error {
+	if len(args) != 0 {
+		return errors.New("usage: numen identity devices")
+	}
+	use, err := c.session.OpenIdentity()
+	if err != nil {
+		return err
+	}
 	devices, err := use.Devices.Execute(ctx)
 	if err != nil {
 		return err
 	}
 	r := newReporter(term.out)
-	writeIdentity(r, found)
-	r.WriteLine("devices")
 	for _, device := range devices {
 		this := ""
 		if device.IsThis {
 			this = "  (this device)"
 		}
-		r.WriteFormat("  %s  %s  added %s%s\n", device.Fingerprint, device.Name, device.AddedAt.UTC().Format(time.RFC3339), this)
+		r.WriteFormat("%s  %s  added %s%s\n", device.Fingerprint, device.Name, device.AddedAt.UTC().Format(time.RFC3339), this)
 	}
 	return r.Err()
 }
