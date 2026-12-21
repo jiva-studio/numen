@@ -144,7 +144,7 @@ export const SyncCloudVault: Story = {
   args: { start: ['sync'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /Reading/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: /Work/ }))
     const turnOn = await within(document.body).findByRole('button', { name: 'Turn on sync' })
     await waitFor(() => expect(turnOn).toBeVisible())
   },
