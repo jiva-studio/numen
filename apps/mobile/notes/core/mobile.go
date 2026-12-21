@@ -165,7 +165,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	listener, err := listenLocal(ctx)
 	if err != nil {
 		stop()
-		return 0, errors.Join(err, opened.Close(), plugins.stop(context.Background()))
+		return 0, errors.Join(err, plugins.stop(context.Background()), opened.Close())
 	}
 
 	return c.startLocalServer(listener, stop, opened, plugins, res, filepath.Join(dir, vaultsFolder))
@@ -356,11 +356,11 @@ func (c *Core) closeServer() error {
 	err := shutdownServer(ctx, current.server)
 	current.inFlight.Wait()
 	current.stop()
-	err = errors.Join(err, current.opened.Close())
+	// The plugins take the changes still queued for them as they stop, and read them from the vault.
 	if current.stopPlugins != nil {
 		err = errors.Join(err, current.stopPlugins(context.Background()))
 	}
-	return err
+	return errors.Join(err, current.opened.Close())
 }
 
 func shutdownServer(ctx context.Context, httpServer *http.Server) error {
