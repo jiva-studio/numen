@@ -203,7 +203,7 @@ func TestRestoreRefusesAWriteOfANoteMovedAfterIt(t *testing.T) {
 }
 
 func TestRestoreRefusesAWriteWithoutContentBefore(t *testing.T) {
-	large := "# Atlas\n" + strings.Repeat("Mountains and rivers.\n", historydomain.MaxContentSize/20)
+	large := "# Atlas\n" + strings.Repeat("Mountains and rivers.\n", 1<<20/20)
 	f := openUndoFixture(t, map[string]string{"Atlas.md": large})
 	f.write(t.Context(), t, "Atlas.md", large+"The last page.\n")
 

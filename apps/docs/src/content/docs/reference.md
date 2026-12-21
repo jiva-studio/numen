@@ -97,6 +97,15 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `credentialsFile` | text | without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files.. One of `unset`, `passphrase`, `plaintext`. |
 
+### `app.history`
+
+| | | |
+| --- | --- | --- |
+| `size` | a number | most megabytes the kept versions of notes take. From 10 to 100000. |
+| `days` | a number | days a change stays in the history, 0 for no limit. From 0 to 3650. |
+| `mergeSeconds` | a number | seconds within which saves of one note make one version. From 0 to 3600. |
+| `maxNoteSize` | a number | most megabytes of a note whose versions are kept. From 1 to 100. |
+
 ### `md.numen.account`
 
 The settings of the plugin Numen Account.

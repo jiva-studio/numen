@@ -18,9 +18,9 @@ import (
 // id of a plugin with the settings of that plugin below it.
 type File struct {
 	Header      settings.Header
-	Appearance  Appearance  `json:"appearance"`
-	Titles      Titles      `json:"naming"`
-	Editor      Editor      `json:"editor"`
+	Appearance  Appearance `json:"appearance"`
+	Titles      Titles     `json:"naming"`
+	Sections    Sections
 	Performance Performance `json:"performance"`
 	Compute     Compute     `json:"compute"`
 	Search      Search      `json:"search"`
@@ -29,11 +29,10 @@ type File struct {
 	Connections []connection.Connection
 }
 
-// appObject is the object of the owner app as the file lays it out.
+// appObject is the object of the owner app as the file lays it out, without the listed sections.
 type appObject struct {
 	Appearance  Appearance       `json:"appearance"`
 	Titles      Titles           `json:"naming"`
-	Editor      Editor           `json:"editor"`
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
 	Search      *Search          `json:"search"`
@@ -48,7 +47,6 @@ type appObject struct {
 type appSections struct {
 	Appearance  *Appearance      `json:"appearance"`
 	Titles      *Titles          `json:"naming"`
-	Editor      *Editor          `json:"editor"`
 	Performance *Performance     `json:"performance"`
 	Compute     *Compute         `json:"compute"`
 	Search      *Search          `json:"search"`
@@ -90,10 +88,10 @@ func (f *File) MarshalJSON() ([]byte, error) {
 		value any
 	}{
 		{keyVersion, f.Header.Version},
-		{settings.AppOwner, appObject{
-			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search,
+		{settings.AppOwner, appValue{object: appObject{
+			f.Appearance, f.Titles, f.Performance, f.Compute, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
-		}},
+		}, sections: f.Sections}},
 	}
 	if len(f.Connections) > 0 {
 		members = append(members, struct {
@@ -189,8 +187,9 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
 	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
+	f.Sections.merge(valid)
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
@@ -289,7 +288,7 @@ func DefaultFile() File {
 		Header:      settings.Header{Version: DefaultVersion},
 		Appearance:  DefaultAppearance(),
 		Titles:      DefaultTitles(),
-		Editor:      DefaultEditor(),
+		Sections:    DefaultSections(),
 		Performance: DefaultPerformance(),
 		Compute:     DefaultCompute(),
 		Search:      DefaultSearch(),

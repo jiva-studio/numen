@@ -19,6 +19,8 @@ import (
 // version before a write is the content the write replaced.
 type History interface {
 	Record(ctx context.Context, change history.Change) error
+	// IsContentKept reports whether the content of the file at the path with size bytes is kept with its version.
+	IsContentKept(path string, size int64) bool
 }
 
 // recording is where the writes of one vault are recorded. A writer without a history records nothing.
@@ -58,7 +60,7 @@ func (r recording) recordWrite(ctx context.Context, path string, found before, c
 		kind = history.KindCreate
 	}
 	after := history.Version{Hash: hash}
-	if history.IsContentKept(path, int64(len(content))) {
+	if r.history.IsContentKept(path, int64(len(content))) {
 		after.Content, after.HasContent = content, true
 	}
 	r.record(ctx, history.Change{Kind: kind, Path: filepath.ToSlash(path), Before: found.version, After: after})
@@ -86,7 +88,7 @@ func isInTrash(path string) bool {
 	return strings.EqualFold(first, TrashDir)
 }
 
-func readVersion(root *os.Root, name, path string) (history.Version, bool, error) {
+func (r recording) readVersion(root *os.Root, name, path string) (history.Version, bool, error) {
 	info, err := root.Stat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return history.Version{}, false, nil
@@ -97,7 +99,7 @@ func readVersion(root *os.Root, name, path string) (history.Version, bool, error
 	if !info.Mode().IsRegular() {
 		return history.Version{}, false, nil
 	}
-	if !history.IsContentKept(path, info.Size()) {
+	if !r.history.IsContentKept(path, info.Size()) {
 		return history.Version{}, true, nil
 	}
 	content, err := root.ReadFile(name)
@@ -117,7 +119,7 @@ func (r recording) readPrior(ctx context.Context, root *os.Root, name string, pa
 	if !r.isRecorded(ctx, paths...) {
 		return before{}, false
 	}
-	version, existed, err := readVersion(root, name, paths[0])
+	version, existed, err := r.readVersion(root, name, paths[0])
 	if err != nil {
 		if r.report != nil {
 			r.report(err)
@@ -128,7 +130,7 @@ func (r recording) readPrior(ctx context.Context, root *os.Root, name string, pa
 }
 
 func (r recording) recordStreamed(ctx context.Context, root *os.Root, name, path string, found before) {
-	after, _, err := readVersion(root, name, path)
+	after, _, err := r.readVersion(root, name, path)
 	if err != nil {
 		if r.report != nil {
 			r.report(err)

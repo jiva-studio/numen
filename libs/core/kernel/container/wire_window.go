@@ -52,8 +52,9 @@ func (c Config) openWindow(
 	install := newPluginInstall(c, prefs, endpoints, res)
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
-	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db)
-	trims := newHistoryTrims(c, res, vaultDeps, db)
+	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
+	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
+	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
 	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)
 	if closeLicenses != nil {

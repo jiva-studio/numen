@@ -7,15 +7,18 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const (
-	// serviceFolder is the application's own folder of a vault.
-	serviceFolder = ".numen/"
-	// mergeWindow is how close two saves of the person are to be one version. The editor saves at least every
-	// 5 s while a person types.
-	mergeWindow = 10 * time.Second
-	// MaxContentSize is the largest file whose content is kept.
-	MaxContentSize = 1 << 20
-)
+// serviceFolder is the application's own folder of a vault.
+const serviceFolder = ".numen/"
+
+// Limits are what the history keeps. Size is the bytes the kept contents take at most, and Age how long an entry is
+// kept, without end when zero. MergeWindow is how close two saves of the person are to be one version: the editor
+// saves at least every 5 s while a person types. MaxContentSize is the largest note whose content is kept.
+type Limits struct {
+	Size           int64
+	Age            time.Duration
+	MergeWindow    time.Duration
+	MaxContentSize int64
+}
 
 // IsRecorded reports whether a write to the path is an entry of the history. A write of a vault provider is not: it
 // brings the writes of other devices, and the history across devices is the revision chain the provider keeps itself.
@@ -24,19 +27,18 @@ func IsRecorded(isVaultProvider bool, path string) bool {
 }
 
 // CanMerge reports whether next replaces the after of last instead of being an entry of its own: both are saves of
-// one file by the person, at most mergeWindow apart. A save that brings the file back to its state before last, such
+// one file by the person, at most window apart. A save that brings the file back to its state before last, such
 // as the restore of last, is an entry of its own, so the content last wrote stays in the history.
-func CanMerge(last, next Entry) bool {
+func CanMerge(last, next Entry, window time.Duration) bool {
 	return isSaveOfThePerson(last) && isSaveOfThePerson(next) && last.Path == next.Path &&
-		next.Time.Sub(last.Time) <= mergeWindow && next.HashAfter != last.HashBefore
+		next.Time.Sub(last.Time) <= window && next.HashAfter != last.HashBefore
 }
 
 func isSaveOfThePerson(e Entry) bool {
 	return e.Kind == KindWrite && e.Caller == "" && e.Run == ""
 }
 
-// IsContentKept reports whether the content of the file at the path with size bytes is kept: notes up to
-// MaxContentSize.
-func IsContentKept(path string, size int64) bool {
-	return domain.IsNoteFile(path) && size <= MaxContentSize
+// IsContentKept reports whether the content of the file at the path with size bytes is kept: notes up to maxSize.
+func IsContentKept(path string, size, maxSize int64) bool {
+	return domain.IsNoteFile(path) && size <= maxSize
 }

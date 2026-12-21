@@ -34,6 +34,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"logging":{"level":"debug"},
 		"keys":{"credentialsFile":"passphrase"},
 		"vaults":{"folder":"/srv/vaults"},
+		"history":{"size":200,"days":30,"mergeSeconds":60,"maxNoteSize":4},
 		"launch":{"rules":[{"id":"ubuntu-unprivileged-userns","enabled":false}]}}}`)
 	want := map[string]any{
 		"appearance.theme":                  "mine:sea",
@@ -63,6 +64,10 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"logging.level":                     "debug",
 		"keys.credentialsFile":              "passphrase",
 		"vaults.folder":                     "/srv/vaults",
+		"history.size":                      200.0,
+		"history.days":                      30.0,
+		"history.mergeSeconds":              60.0,
+		"history.maxNoteSize":               4.0,
 		"launch.rules":                      []any{map[string]any{"id": "ubuntu-unprivileged-userns", "enabled": false}},
 	}
 	for _, declared := range settings.GetAppDeclaration() {
