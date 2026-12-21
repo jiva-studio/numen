@@ -1,0 +1,127 @@
+<script setup lang="ts">
+/**
+ * The page of one section: what does not work in it, its own blocks, then the settings `sections.json` lists for it,
+ * each drawn from the declaration in its plugin's manifest.
+ */
+import { computed, ref } from 'vue'
+import { ActionSheet, PageNote, SearchableChoices, SettingsGroup, StatusCard, ValueRow } from '@numen/mobile-ui'
+import { reportFailure, runInBackground } from '@numen/ui'
+import { DICTATION_LANGUAGES, readDictationLanguage } from '@/features/dictation'
+import { SearchSettings } from '@/features/search-settings'
+import type { SettingsApis } from '../../model/settingsApis'
+import type { SettingsScreenState } from '../../model/useSettingsScreen'
+import type { Section } from '../../lib/settings'
+import { WORDS } from '../../words'
+import AccountPage from '../account/AccountPage.vue'
+import SubscriptionPage from '../subscription/SubscriptionPage.vue'
+import SettingGroups from './SettingGroups.vue'
+import SyncBlock from './SyncBlock.vue'
+
+/* --------------------------------- Props ---------------------------------- */
+const props = defineProps<{
+  section: Section
+  screen: SettingsScreenState
+  apis: SettingsApis
+  vaultName: string
+}>()
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ open: [page: string]; create: []; restore: []; 'open-problem': [id: string] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const { settings, sync, subscription, problems } = props.screen
+const { tabTransition, language } = props.apis
+const isTransitionOpen = ref(false)
+const shownProblems = computed(() => problems.shown.value.filter((one) => one.section === props.section.id))
+const languages = [
+  { id: 'auto', text: WORDS.automatic },
+  ...DICTATION_LANGUAGES.map(([id, text]) => ({ id, text })),
+]
+const transitions = [
+  { id: 'standard', text: WORDS.standard },
+  { id: 'simple', text: WORDS.simple },
+]
+
+/* -------------------------------- Handlers -------------------------------- */
+function onChooseLanguage(id: string): void {
+  runInBackground(language.save(readDictationLanguage(id)), reportFailure)
+}
+
+function onChooseTransition(id: string): void {
+  runInBackground(tabTransition.save(id === 'simple'), reportFailure)
+}
+</script>
+
+<template>
+  <StatusCard
+    v-for="problem in shownProblems"
+    :key="problem.id"
+    class="section-page__problem"
+    :item="problem"
+    :detail="problem.detail"
+    :close-label="WORDS.dismiss"
+    :is-static="!problem.page"
+    @open="emit('open-problem', problem.id)"
+    @dismiss="problems.dismiss(problem.id)"
+  />
+
+  <template v-for="block in section.blocks ?? []" :key="block">
+    <AccountPage
+      v-if="block === 'account'"
+      :identity="sync.phoneIdentity.value"
+      @create="emit('create')"
+      @restore="emit('restore')"
+    />
+    <SubscriptionPage
+      v-else-if="block === 'subscription'"
+      :sub="subscription"
+      @open="emit('open', $event)"
+      @link="apis.openLink"
+    />
+    <SettingsGroup v-else-if="block === 'tabTransition'">
+      <ValueRow
+        :title="WORDS.tabTransition"
+        :detail="WORDS.tabTransitionDetail"
+        :value="tabTransition.isSimple.value ? WORDS.simple : WORDS.standard"
+        data-testid="tab-transition"
+        @open="isTransitionOpen = true"
+      />
+    </SettingsGroup>
+    <SyncBlock v-else-if="block === 'sync'" :sync="sync" :vault-name="vaultName" />
+    <SearchSettings v-else-if="block === 'search'" :api="apis.search" :timer="apis.timer" />
+    <SearchableChoices
+      v-else-if="block === 'dictationLanguage'"
+      :model-value="language.language.value"
+      :label="WORDS.findLanguage"
+      :items="languages"
+      data-testid="dictation-settings"
+      @update:model-value="onChooseLanguage"
+    />
+  </template>
+
+  <SettingGroups
+    :groups="section.groups ?? []"
+    :plugins="settings.plugins.value"
+    :changed="settings.changed"
+    @write="settings.write"
+  />
+  <PageNote v-if="settings.problem.value && section.groups" tone="alarm" role="alert">
+    {{ settings.problem.value }}
+  </PageNote>
+
+  <ActionSheet
+    v-model:open="isTransitionOpen"
+    :title="WORDS.tabTransition"
+    :detail="WORDS.tabTransitionDetail"
+    :items="transitions"
+    :current="tabTransition.isSimple.value ? 'simple' : 'standard'"
+    :cancel-label="WORDS.cancel"
+    @act="onChooseTransition"
+  />
+</template>
+
+<style scoped>
+.section-page__problem {
+  margin-block-end: 1.5rem;
+}
+</style>

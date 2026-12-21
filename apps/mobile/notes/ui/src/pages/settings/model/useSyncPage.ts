@@ -138,3 +138,5 @@ export function useSyncPage(apis: {
     },
   }
 }
+
+export type SyncState = ReturnType<typeof useSyncPage>

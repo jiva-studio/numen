@@ -1,0 +1,152 @@
+{
+  "sections": [
+    {
+      "id": "account",
+      "title": "Account",
+      "detail": "Your identity",
+      "blocks": ["account"]
+    },
+    {
+      "id": "subscription",
+      "title": "Subscription",
+      "detail": "Your plan",
+      "blocks": ["subscription"]
+    },
+    {
+      "id": "appearance",
+      "title": "Appearance",
+      "detail": "Tab transition",
+      "blocks": ["tabTransition"]
+    },
+    {
+      "id": "plex",
+      "title": "Plex",
+      "detail": "How the graph shows notes",
+      "groups": [
+        {
+          "settings": [
+            {
+              "setting": "md.numen.views.plex.graph/references",
+              "options": [
+                { "value": "off", "title": "Off", "detail": "No linked notes" },
+                { "value": "outgoing", "title": "Outgoing", "detail": "Notes this note links to" },
+                { "value": "incoming", "title": "Incoming", "detail": "Notes that link to this note" },
+                { "value": "both", "title": "Both", "detail": "Both directions" }
+              ]
+            },
+            { "setting": "md.numen.views.plex.graph/activateCreated" },
+            { "setting": "md.numen.views.plex.graph/activateLinked" },
+            {
+              "setting": "md.numen.views.plex.graph/showPills",
+              "editor": "options",
+              "options": [
+                { "value": true, "title": "On" },
+                { "value": false, "title": "Off" }
+              ]
+            },
+            { "setting": "md.numen.views.plex.graph/alignToGrid" },
+            {
+              "setting": "md.numen.views.plex.graph/lineThickness",
+              "options": [
+                { "value": 1, "title": "Thin" },
+                { "value": 2, "title": "Medium" },
+                { "value": 3, "title": "Thick" },
+                { "value": 4, "title": "Heavy" }
+              ]
+            },
+            {
+              "setting": "md.numen.views.plex.graph/animationLength",
+              "options": [
+                { "value": 0, "title": "Off" },
+                { "value": 200, "title": "Fast" },
+                { "value": 420, "title": "Normal" },
+                { "value": 800, "title": "Slow" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sync",
+      "title": "Sync",
+      "detail": "Vaults in the cloud",
+      "blocks": ["sync"],
+      "groups": [
+        {
+          "settings": [
+            { "setting": "md.numen.sync/downloadOnDemand" },
+            {
+              "setting": "md.numen.sync/syncIntervalSeconds",
+              "unit": "s",
+              "editor": "options",
+              "options": [30, 60, 300, 900]
+            },
+            {
+              "setting": "md.numen.sync/removalDelaySeconds",
+              "unit": "s",
+              "editor": "options",
+              "options": [3600, 86400, 604800, 2592000]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search",
+      "detail": "Finding notes by meaning",
+      "blocks": ["search"],
+      "groups": [
+        {
+          "settings": [
+            {
+              "setting": "md.numen.engines.embeddings/minChunkLength",
+              "title": "Smallest piece",
+              "detail": "Shorter text is not indexed by meaning",
+              "unit": "characters",
+              "editor": "options",
+              "options": [20, 40, 80, 160]
+            },
+            {
+              "setting": "md.numen.engines.embeddings/chunkTokens",
+              "title": "Chunk size",
+              "detail": "The longest piece of a note with one vector",
+              "unit": "tokens",
+              "editor": "options",
+              "options": [128, 256, 512, 1024]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "Numen Agent",
+      "detail": "How the agent answers",
+      "groups": [
+        {
+          "settings": [
+            { "setting": "md.numen.agents.numen/temperature", "options": [0.2, 0.5, 0.7, 1] },
+            {
+              "setting": "md.numen.agents.numen/maxTokens",
+              "editor": "options",
+              "options": [1024, 4096, 16384, 65536]
+            },
+            {
+              "setting": "md.numen.agents.numen/maxSteps",
+              "editor": "options",
+              "options": [10, 25, 50, 100]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dictation",
+      "title": "Dictation",
+      "detail": "The language you speak",
+      "blocks": ["dictationLanguage"]
+    }
+  ]
+}

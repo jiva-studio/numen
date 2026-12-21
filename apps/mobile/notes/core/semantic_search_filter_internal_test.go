@@ -35,7 +35,7 @@ func newSettingsAnswer(t *testing.T, message proto.Message) []byte {
 func serveSettingsCall(t *testing.T, core *coreBehindFilter, request *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
 	answer := httptest.NewRecorder()
-	limitSettingsCalls(searchPluginID, filterToken, core).ServeHTTP(answer, request)
+	limitSettingsCalls(newPhoneSettingKeys(searchPluginID), filterToken, core).ServeHTTP(answer, request)
 	return answer
 }
 
@@ -97,7 +97,7 @@ func TestThePhoneWritesASettingsRequestOfTheLargestSizeAndRefusesALargerOne(t *t
 	}
 }
 
-func TestThePhoneWritesOnlyTheThreeSettingsOfSemanticSearch(t *testing.T) {
+func TestThePhoneWritesOnlyTheSwitchOfSemanticSearchAndTheListedSettings(t *testing.T) {
 	for _, test := range []struct {
 		path      []string
 		isWritten bool
@@ -105,6 +105,9 @@ func TestThePhoneWritesOnlyTheThreeSettingsOfSemanticSearch(t *testing.T) {
 		{[]string{searchPluginID, "enabled"}, true},
 		{[]string{searchPluginID, "source"}, true},
 		{[]string{searchPluginID, "connections"}, true},
+		{[]string{"md.numen.sync", "syncIntervalSeconds"}, true},
+		{[]string{"md.numen.agents.numen", "temperature"}, true},
+		{[]string{"md.numen.sync", "server"}, false},
 		{[]string{searchPluginID, "model"}, false},
 		{[]string{"md.example.sync", "enabled"}, false},
 		{[]string{searchPluginID, "enabled", "inner"}, false},

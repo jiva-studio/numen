@@ -76,6 +76,14 @@ const getButton = (app: Mounted, name: string) => {
   return found
 }
 
+const getSheetButton = (name: string): HTMLButtonElement => {
+  const found = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent?.trim() === name,
+  )
+  if (!found) throw new Error(`no button ${name} in a sheet`)
+  return found
+}
+
 async function tap(app: Mounted, selector: string): Promise<void> {
   await app.get(selector).trigger('click')
   await flushPromises()
@@ -331,7 +339,8 @@ describe('App and Numen Sync', () => {
       .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
       ?.click()
     await flushPromises()
-    const toggle = app.get('[data-testid="sync-screen"] [data-testid="semantic-search"] [role="switch"]')
+    await tap(app, '[data-testid="settings-search"]')
+    const toggle = app.get('[data-testid="settings-screen"] [data-testid="semantic-search"] [role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('false')
     await tap(app, '[data-testid="semantic-search"] [role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('true')
@@ -348,8 +357,11 @@ describe('App and Numen Sync', () => {
       },
     ])
     expect(app.get('[data-testid="vector-recipe"]').text()).toContain('Numen Compute')
-    await tap(app, '[data-testid="back"]')
-    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
 
     await getButton(app, 'Search numen').trigger('click')
     await app.get('.search-field__input').setValue('wetland wildlife')
@@ -379,11 +391,16 @@ describe('App and Numen Sync', () => {
       .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
       ?.click()
     await flushPromises()
-    const setting = app.get<HTMLSelectElement>('[data-testid="sync-screen"] select')
-    expect(setting.element.value).toBe('standard')
-    await setting.setValue('simple')
+    await tap(app, '[data-testid="settings-appearance"]')
+    expect(app.get('[data-testid="tab-transition"]').text()).toContain('Standard')
+    await tap(app, '[data-testid="tab-transition"]')
+    getSheetButton('Simple').click()
     await flushPromises()
-    await tap(app, '[data-testid="back"]')
+    expect(app.get('[data-testid="tab-transition"]').text()).toContain('Simple')
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
     await tap(app, 'button[aria-label="Notes"]')
 
     expect(app.find('.screen-switch--simple').exists()).toBe(true)
@@ -391,11 +408,11 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
-  it('opens dictation from Settings and returns through Settings to the views', async () => {
+  it('chooses the language of dictation in Settings and keeps it when the page opens again', async () => {
     answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
-    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
+    expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
 
     await getButton(app, 'numen, switch vault').trigger('click')
     await flushPromises()
@@ -403,31 +420,22 @@ describe('App and Numen Sync', () => {
       .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
       ?.click()
     await flushPromises()
-    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(true)
-    const settings = app.get('[data-testid="sync-screen"]')
+    const settings = app.get('[data-testid="settings-screen"]')
     expect(settings.get('h1').text()).toBe('Settings')
-    await tap(app, '[data-testid="open-dictation-settings"]')
-    const dictation = app.get('[data-testid="dictation-settings"]')
-    expect(dictation.get('h1').text()).toBe('Dictation')
-    expect(settings.isVisible()).toBe(false)
-    const language = dictation.get<HTMLSelectElement>('select')
-    expect(language.element.value).toBe('auto')
-    expect(language.find('option[value="sr"]').text()).toBe('Serbian')
-    expect(language.find('option[value="ja"]').text()).toBe('Japanese')
-    await language.setValue('pt-BR')
+    expect(app.get('[data-testid="settings-dictation"]').text()).toContain('Automatic')
+    await tap(app, '[data-testid="settings-dictation"]')
+    expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Dictation')
+    await app.get('[data-testid="settings-screen"] input').setValue('brazilian')
     await flushPromises()
-    expect(language.element.value).toBe('pt-BR')
+    await getButton(app, 'Brazilian Portuguese').trigger('click')
+    await flushPromises()
 
-    await tap(app, '[data-testid="back"]')
-    expect(settings.isVisible()).toBe(true)
-    expect(app.find('[data-testid="dictation-settings"]').exists()).toBe(false)
-    await tap(app, '[data-testid="open-dictation-settings"]')
-    expect(
-      app.get<HTMLSelectElement>('[data-testid="dictation-settings"] select').element.value,
-    ).toBe('pt-BR')
-    await tap(app, '[data-testid="back"]')
-    await tap(app, '[data-testid="back"]')
-    expect(app.find('[data-testid="sync-screen"]').exists()).toBe(false)
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    expect(app.get('[data-testid="settings-dictation"]').text()).toContain('Brazilian Portuguese')
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
 
     app.unmount()
   })

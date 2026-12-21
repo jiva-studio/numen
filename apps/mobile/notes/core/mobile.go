@@ -204,7 +204,7 @@ func (c *Core) startLocalServer(
 	// copy of a synced vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
-	limited := limitSettingsCalls(plugins.searchPluginID, token, limitVaultCalls(vaultsDir, token, handler))
+	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.searchPluginID), token, limitVaultCalls(vaultsDir, token, handler))
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,

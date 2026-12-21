@@ -36,6 +36,12 @@ import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import {
+  createPluginSettingsApi,
+  createSubscriptionApi,
+  type PluginSettingsApi,
+  type SubscriptionApi,
+} from '@/pages/settings'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
@@ -57,6 +63,7 @@ interface MobileServices {
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
   readonly searchSettings: SearchSettingsApi
+  readonly account: { readonly settings: PluginSettingsApi; readonly subscription: SubscriptionApi }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
@@ -147,6 +154,10 @@ export async function startMobileApp(): Promise<MobileServices> {
       search: clients.search,
       vault: clients.vault,
     }),
+    account: {
+      settings: createPluginSettingsApi(createSettingsClients(transport)),
+      subscription: createSubscriptionApi(plugins),
+    },
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
   }
 }

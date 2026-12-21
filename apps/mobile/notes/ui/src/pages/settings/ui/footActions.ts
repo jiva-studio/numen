@@ -1,0 +1,28 @@
+/** The actions each page of the settings floats beside Back; a page not named here has Back alone. */
+import { markRaw } from 'vue'
+import { Copy, Share } from '@lucide/vue'
+import type { FootAction } from '@numen/mobile-ui'
+import { WORDS } from '../words'
+
+const confirm = (text: string): FootAction => ({ id: 'confirm', label: text, text, tone: 'positive' })
+
+const WORDS_ACTIONS: readonly FootAction[] = [
+  { id: 'save', label: WORDS.save, icon: markRaw(Share) },
+  { id: 'copy', label: WORDS.copy, icon: markRaw(Copy) },
+  confirm(WORDS.written),
+]
+
+/** The titles of the pages of the identity under its own. */
+export const ACCOUNT_TITLES: Readonly<Partial<Record<string, string>>> = {
+  create: WORDS.yourWords,
+  words: WORDS.recoveryWords,
+  check: WORDS.checkWords,
+  restore: WORDS.restoreFromWords,
+}
+
+export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]>>> = {
+  create: WORDS_ACTIONS,
+  words: WORDS_ACTIONS,
+  check: [confirm(WORDS.continue)],
+  restore: [confirm(WORDS.restore)],
+}
