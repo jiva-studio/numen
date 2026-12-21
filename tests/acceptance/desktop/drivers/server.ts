@@ -18,6 +18,7 @@ import { freeFromRemoval, holdForRemoval } from './reaper.js'
 import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
 import * as platform from './platform.js'
+import { assertNoProductionServer, keepOffProduction, listProductionServers } from './production-servers.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 
@@ -28,6 +29,7 @@ const BINARIES = {
   flashcards: path.join(REPO_ROOT, `apps/desktop/numen-cards-debug${platform.EXECUTABLE_SUFFIX}`),
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
+const PLUGINS_FOLDER = path.join(REPO_ROOT, 'plugins')
 const HOST = '127.0.0.1'
 /** The connection of the Numen agent the chat answers through; its row names the stand-in model of the stand-in connection. */
 const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
@@ -318,7 +320,10 @@ export class Server {
         : {}),
     }
     const keyFile = this.options.hasPlaintextKeyFile || this.options.identity !== undefined ? KEY_FILE_SETTINGS : {}
-    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings }, null, 2))
+    const servers = listProductionServers(PLUGINS_FOLDER)
+    const written = { ...settings, ...keyFile, ...keepOffProduction(servers, this.options.pluginSettings) }
+    assertNoProductionServer(servers, written)
+    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify(written, null, 2))
   }
 
   private getLiveSettings() {
@@ -358,7 +363,7 @@ export class Server {
         ...(this.options.isLive
           ? { NUMEN_MODELS_DIR: process.env.NUMEN_MODELS_DIR ?? LIVE_MODELS_DIR }
           : { NUMEN_TEST_MOCK_EMBED_HOLD_FILE: path.join(this.state, 'embedding-hold') }),
-        NUMEN_PLUGINS_PATH: path.join(REPO_ROOT, 'plugins'),
+        NUMEN_PLUGINS_PATH: PLUGINS_FOLDER,
         ...(this.services.standIns === undefined ? {} : { NUMEN_PLUGIN_REGISTRY_URL: this.services.standIns.registryUrl }),
         NUMEN_DEBUG_TLS_CERT: certificate,
         NUMEN_DEBUG_TLS_KEY: path.join(this.state, 'key.pem'),
