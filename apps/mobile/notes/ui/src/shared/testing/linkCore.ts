@@ -43,6 +43,7 @@ interface WireLink {
 export interface LinkIdentity {
   readonly getAccountFingerprint: () => string | undefined
   readonly join: (accountFingerprint: string) => void
+  readonly addDevice: (device: { name: string; fingerprint: string }) => void
 }
 
 /**
@@ -126,6 +127,7 @@ export function createLinkCore(identity: LinkIdentity, options: LinkCoreOptions 
       if (link?.phase !== PHASE.confirmPeer)
         return { error: WIRE_ERROR_CODE.NO_LINK, detail: 'nothing to decide' }
       end(request.approve ? PHASE.linked : PHASE.failed, request.approve ? 0 : REASON.declined)
+      if (request.approve) identity.addDevice(NEW_DEVICE)
       return {}
     },
     confirmJoin: (request: { approve: boolean }) => {

@@ -96,7 +96,7 @@ describe('SettingsScreen linking a new device', () => {
     expect(screen.text()).toContain('On the other device, choose Use existing and scan this code.')
   })
 
-  it('links the computer the person approves and goes back to the identity', async () => {
+  it('links the computer the person approves and goes back to the identity, which lists it', async () => {
     const { screen, core } = await openAccount(true)
     await tapRow(screen, 'link-device')
     await readLink()
@@ -109,6 +109,10 @@ describe('SettingsScreen linking a new device', () => {
 
     expect(core.link.sent.decided).toStrictEqual([true])
     expect(getTitle(screen)).toBe('Account')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.text()).toContain(NEW_DEVICE.name)
+    })
   })
 
   it('cancels the link in the core when the person goes back', async () => {

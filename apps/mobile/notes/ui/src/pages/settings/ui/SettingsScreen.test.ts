@@ -252,7 +252,7 @@ describe('SettingsScreen with the devices of the identity', () => {
     })
   })
 
-  it('deletes the identity from the phone after the sheet asks', async () => {
+  it('deletes the identity from the phone after the sheet asks and forgets its subscription', async () => {
     const { screen, core } = await openAccount()
 
     await tap(/Delete identity/)
@@ -263,6 +263,9 @@ describe('SettingsScreen with the devices of the identity', () => {
       expect(core.calls.deleteIdentity).toBe(1)
       expect(screen.find('[data-testid="create-identity"]').exists()).toBe(true)
     })
+    await tap('Back')
+    await flushPromises()
+    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('100 GB yearly')
   })
 })
 

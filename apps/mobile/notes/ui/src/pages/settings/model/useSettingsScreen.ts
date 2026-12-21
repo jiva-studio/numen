@@ -21,8 +21,8 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   const sync = useSyncPage(apis)
   const phoneVaults = usePhoneVaults(apis, sync)
   const settings = usePluginSettings(apis.settings)
-  const link = useAccountLink(apis.identity.link, nav, sync.steps.reload)
   const devices = useDevices(apis.identity, sync.steps.reload)
+  const link = useAccountLink(apis.identity.link, nav, { identity: sync.steps.reload, devices: devices.load })
   const subscription = useSubscription(apis.subscription)
   const problems = useProblems(
     computed(() =>
@@ -45,7 +45,10 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   watch(
     () => sync.phoneIdentity.value?.accountFingerprint,
     (fingerprint) => {
-      if (fingerprint === undefined) return
+      if (fingerprint === undefined) {
+        subscription.state.subscription.value = null
+        return
+      }
       runInBackground(subscription.load(), reportFailure)
       runInBackground(devices.load(), reportFailure)
     },

@@ -95,6 +95,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
       join: (accountFingerprint) => {
         identity = { ...COMPUTER_IDENTITY, accountFingerprint }
       },
+      addDevice: devices.addDevice,
     },
     options.link,
   )
