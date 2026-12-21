@@ -23,12 +23,12 @@ func NewKeepContentTrimmed(trim *TrimContent, timer machineport.Timer) *KeepCont
 	return &KeepContentTrimmed{trim: trim, timer: timer}
 }
 
-// Execute trims now and every hour after, until ctx ends. A trim that fails goes to report.
+// Execute trims now and every hour after, until ctx ends. A trim that fails goes to report, and the next one runs
+// an hour later.
 func (u *KeepContentTrimmed) Execute(ctx context.Context, report window.ErrorHandler) {
 	for ctx.Err() == nil {
 		if err := u.trim.Execute(ctx); err != nil && ctx.Err() == nil {
 			report(err)
-			return
 		}
 		select {
 		case <-ctx.Done():
