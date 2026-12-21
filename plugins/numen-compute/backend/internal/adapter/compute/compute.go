@@ -163,7 +163,6 @@ func readStatus(response *http.Response) error {
 	return status
 }
 
-// readRefusal reads the body of a refusal, or nothing where it is longer than maxErrorBytes or no JSON.
 func readRefusal(response *http.Response) refusalAnswer {
 	var answer refusalAnswer
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))

@@ -56,8 +56,6 @@ func (u *Chat) chatWith(ctx context.Context, model string, request *llm.ChatRequ
 	return finish, err
 }
 
-// findFreeModel returns the first model other than refused that the account of the session may use and the server marks
-// free, and false where the server lists none.
 func (u *Chat) findFreeModel(ctx context.Context, refused string) (string, bool) {
 	access, err := u.deps.Sessions.GetAccess(ctx)
 	if err != nil {

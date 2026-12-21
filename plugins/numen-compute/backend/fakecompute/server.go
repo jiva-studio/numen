@@ -164,7 +164,6 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 // errorField is the field of a refusal that holds its error.
 const errorField = "error"
 
-// newError returns the error field of a refusal: its code, a number or a name, and its message.
 func newError(code any, message string) map[string]any {
 	return map[string]any{"code": code, "message": message}
 }
