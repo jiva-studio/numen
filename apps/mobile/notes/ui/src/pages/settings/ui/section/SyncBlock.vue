@@ -7,6 +7,7 @@
  */
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { RemoteVault } from '@/entities/synced-vault'
 import type { SyncState } from '../../model/useSyncPage'
 import { WORDS } from '../../words'
@@ -27,11 +28,11 @@ const isQuestionOpen = computed({
 })
 
 /* -------------------------------- Handlers -------------------------------- */
-async function onConnect(): Promise<void> {
+function onConnect(): void {
   const one = asked.value
   asked.value = null
-  if (one === 'phone') await connect.connectNew()
-  else if (one) await connect.connectExisting(one.remoteId)
+  if (one === 'phone') runInBackground(connect.connectNew(), reportFailure)
+  else if (one) runInBackground(connect.connectExisting(one.remoteId), reportFailure)
 }
 </script>
 

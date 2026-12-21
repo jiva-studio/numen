@@ -43,7 +43,7 @@ function getSubscriptionProblems(subscription: Subscription | null): readonly Se
   return []
 }
 
-/** What a dismissal remembers of a problem: the problem comes back when this changes. */
+/** What a dismissal remembers of a problem: the problem is shown again when this changes. */
 export function getProblemMark(problem: SettingsProblem): string {
   return `${problem.title}\n${problem.detail}`
 }

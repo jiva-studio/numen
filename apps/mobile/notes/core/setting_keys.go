@@ -7,41 +7,34 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-// listedSettingKeys are the settings the settings screen of the phone lists in ui/src/pages/settings/sections.json,
-// by plugin id; a test holds the two the same.
-var listedSettingKeys = settingKeys{
-	"md.numen.views.plex.graph": {
-		"references", "activateCreated", "activateLinked", "showPills", "alignToGrid", "lineThickness", "animationLength",
-	},
-	"md.numen.sync":               {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
-	"md.numen.engines.embeddings": {"minChunkLength", "chunkTokens"},
-	"md.numen.agents.numen":       {"temperature", "maxTokens", "maxSteps"},
+// phonePlugins are the ids, read from their manifests, of the built-in plugins whose settings the settings screen of
+// the phone shows: Numen Sync, Numen Agent, and the plugin of semantic search, whose switch the screen also writes.
+type phonePlugins struct {
+	sync   string
+	agent  string
+	search string
 }
 
-// searchSettingKeys are the settings of the search plugin the window writes to turn semantic search on and off: whether
-// it is on and the connection it embeds through.
-var searchSettingKeys = []string{"enabled", "source", "connections"}
-
-// settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id.
+// settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id. They
+// are the settings ui/src/pages/settings/sections.json lists for the built-in plugins, and the switch of semantic
+// search (whether it is on and the connection it embeds through); a test holds them and the file the same. A settings
+// JSON keeps of each plugin its allowed keys alone, and a plugin list keeps the plugins with allowed settings, each
+// with the declarations of those settings alone.
 type settingKeys map[string][]string
 
-// newPhoneSettingKeys is what the settings screen lists and the switch of semantic search of the plugin searchPluginID.
-func newPhoneSettingKeys(searchPluginID string) settingKeys {
-	keys := settingKeys{}
-	for plugin, listed := range listedSettingKeys {
-		keys[plugin] = slices.Clone(listed)
+func newPhoneSettingKeys(ids phonePlugins) settingKeys {
+	return settingKeys{
+		ids.sync:   {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
+		ids.agent:  {"temperature", "maxTokens", "maxSteps"},
+		ids.search: {"minChunkLength", "chunkTokens", "enabled", "source", "connections"},
 	}
-	keys[searchPluginID] = append(keys[searchPluginID], searchSettingKeys...)
-	return keys
 }
 
-// has reports whether the key path names one allowed setting of a plugin.
 func (k settingKeys) has(path []string) bool {
 	return len(path) == 2 && slices.Contains(k[path[0]], path[1])
 }
 
-// narrowSettings keeps of the settings JSON only the allowed settings of each plugin.
-func (k settingKeys) narrowSettings(settingsJSON string) (string, error) {
+func (k settingKeys) filterSettings(settingsJSON string) (string, error) {
 	var owners map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(settingsJSON), &owners); err != nil {
 		return "", err
@@ -64,13 +57,12 @@ func (k settingKeys) narrowSettings(settingsJSON string) (string, error) {
 		}
 		kept[plugin] = own
 	}
-	narrowed, err := json.Marshal(kept)
+	filtered, err := json.Marshal(kept)
 	// gomutants:disable-next-line RETURN_ERROR_NIL reason="the maps hold only values json.Unmarshal has just read, so Marshal of them never fails"
-	return string(narrowed), err
+	return string(filtered), err
 }
 
-// narrowPlugins keeps the plugins with allowed settings, each with the declarations of those settings alone.
-func (k settingKeys) narrowPlugins(plugins []*v1.PluginInfo) []*v1.PluginInfo {
+func (k settingKeys) filterPlugins(plugins []*v1.PluginInfo) []*v1.PluginInfo {
 	kept := slices.DeleteFunc(plugins, func(one *v1.PluginInfo) bool { return k[one.GetId()] == nil })
 	for _, one := range kept {
 		one.Settings = slices.DeleteFunc(one.GetSettings(), func(setting *v1.PluginSetting) bool {

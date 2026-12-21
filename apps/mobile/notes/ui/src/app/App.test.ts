@@ -24,6 +24,7 @@ const plugin = vi.hoisted(() => ({
     dir: '/data',
     token: 't0ken',
     syncService: 'test.sync.service',
+    accountService: 'test.account.service',
   })),
   openFile: vi.fn(async (_request: { path: string }) => undefined),
 }))
@@ -98,6 +99,7 @@ beforeEach(() => {
     dir: '/data',
     token: 't0ken',
     syncService: 'test.sync.service',
+    accountService: 'test.account.service',
   })
 })
 

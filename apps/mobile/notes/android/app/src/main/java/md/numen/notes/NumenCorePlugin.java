@@ -89,6 +89,7 @@ public class NumenCorePlugin extends Plugin {
                 said.put("token", core.token());
                 said.put("dir", dir);
                 said.put("syncService", core.syncService());
+                said.put("accountService", core.accountService());
                 call.resolve(said);
             } catch (Exception why) {
                 call.reject(why.getMessage(), why);

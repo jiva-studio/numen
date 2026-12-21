@@ -36,7 +36,7 @@ type Story = StoryObj<SettingsKnobs>
 
 const getCanvas = (canvasElement: HTMLElement) => within(canvasElement)
 
-/** The first page: the identity and the subscription, then the other sections, each with what it holds now. */
+/** The first page: the identity and the subscription, then the other sections, each with its current value. */
 export const Root: Story = {}
 
 /** Back on the first page closes the settings. */

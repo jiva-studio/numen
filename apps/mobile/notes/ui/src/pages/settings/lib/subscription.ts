@@ -36,13 +36,13 @@ const CURRENCY_SYMBOLS: Readonly<Partial<Record<string, string>>> = { USD: '$', 
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** The size in GB, where 1 GB is 2^30 bytes, such as "10 GB"; below 0.05 GB in MB. */
-export function formatSize(bytes: number): string {
+function formatSize(bytes: number): string {
   if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) return `${Number((bytes / BYTES_IN_MB).toFixed(1))} MB`
   return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
 }
 
 /** The price such as "$4" or "4.50 CHF". */
-export function formatPrice(cents: number, currency: string): string {
+function formatPrice(cents: number, currency: string): string {
   const units = cents / CENTS_IN_UNIT
   const amount = Number.isInteger(units) ? String(units) : units.toFixed(2)
   const symbol = CURRENCY_SYMBOLS[currency]
@@ -50,7 +50,7 @@ export function formatPrice(cents: number, currency: string): string {
 }
 
 /** The day of a time, such as "12 March 2027"; empty for a time that cannot be read. */
-export function formatDate(time: string): string {
+function formatDate(time: string): string {
   const at = Date.parse(time)
   return Number.isNaN(at) ? '' : LONG_DATE.format(at)
 }

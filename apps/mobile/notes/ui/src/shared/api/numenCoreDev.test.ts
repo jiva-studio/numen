@@ -10,6 +10,7 @@ const DEV_CORE = {
   token: 't0ken',
   dir: '/home/dev/.cache/numen/mobile-dev',
   syncService: 'test.sync.service',
+  accountService: 'test.account.service',
 }
 const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
@@ -41,12 +42,13 @@ describe('createDevNumenCore start', () => {
 
   it.each([
     ['the port is a text', { ...DEV_CORE, port: '41234' }],
-    ['the folder is missing', { port: 41234, token: 't0ken', syncService: 'test.sync.service' }],
+    ['the folder is missing', { ...DEV_CORE, dir: undefined }],
     ['the token is not a text', { ...DEV_CORE, token: null }],
     [
       'the sync service is missing',
       { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev' },
     ],
+    ['the account service is missing', { ...DEV_CORE, accountService: undefined }],
   ])('rejects when %s', async (_, line) => {
     const { core } = createCore(JSON.stringify(line))
 

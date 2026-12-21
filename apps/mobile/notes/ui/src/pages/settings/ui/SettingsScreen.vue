@@ -5,7 +5,7 @@
  * the file lists, each drawn from the declaration in its plugin's manifest; a setting the file does not list is not
  * shown. The pages of the identity float their actions beside Back; Back on the first page closes the settings.
  */
-import { computed, shallowRef, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
@@ -34,9 +34,8 @@ const emit = defineEmits<{ close: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const screen = useSettingsScreen(props.apis, props.start)
-const { nav, sync, settings, subscription, problems } = screen
+const { nav, sync, settings, subscription, problems, search } = screen
 const account = useAccountSteps(sync, nav)
-const isSearchOn = shallowRef<boolean | undefined>()
 const sections = computed(() =>
   (SECTIONS as { sections: readonly Section[] }).sections.filter((one) => hasContent(one)),
 )
@@ -52,7 +51,7 @@ const details = computed(() =>
     plan: subscription.plan.value,
     isSimpleTransition: props.apis.tabTransition.isSimple.value,
     syncLabel: sync.connection.label.value,
-    isSearchOn: isSearchOn.value,
+    isSearchOn: search.isOn.value,
     languageName: getLanguageName(props.apis.language.language.value),
   }),
 )
@@ -61,7 +60,7 @@ const details = computed(() =>
 watch(
   page,
   (shown) => {
-    if (shown === 'root') runInBackground(readSearch(), reportFailure)
+    if (shown === 'root') runInBackground(search.read(), reportFailure)
   },
   { immediate: true },
 )
@@ -98,15 +97,11 @@ function hasContent(one: Section): boolean {
 function getLanguageName(code: string): string {
   return DICTATION_LANGUAGES.find(([id]) => id === code)?.[1] ?? WORDS.automatic
 }
-
-async function readSearch(): Promise<void> {
-  isSearchOn.value = (await props.apis.search.read())?.isOn
-}
 </script>
 
 <template>
   <PageStack :page="page" :depth="nav.depth.value" data-testid="settings-screen">
-    <SettingsPage :title="title">
+    <SettingsPage :heading="title">
       <RootPage
         v-if="page === 'root'"
         :sections="sections"

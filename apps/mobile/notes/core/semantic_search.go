@@ -73,9 +73,9 @@ func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) ht
 		switch r.URL.Path {
 		case numenv1connect.SettingsServiceGetSettingsProcedure:
 			serveNarrowed(w, r, next, &v1.GetSettingsResponse{}, func(answer *v1.GetSettingsResponse) error {
-				narrowed, err := allowed.narrowSettings(answer.GetSettingsJson())
-				answer.SettingsJson, answer.Path, answer.App, answer.AppGroups = narrowed, "", nil, nil
-				answer.Plugins = allowed.narrowPlugins(answer.GetPlugins())
+				filtered, err := allowed.filterSettings(answer.GetSettingsJson())
+				answer.SettingsJson, answer.Path, answer.App, answer.AppGroups = filtered, "", nil, nil
+				answer.Plugins = allowed.filterPlugins(answer.GetPlugins())
 				return err
 			})
 		case numenv1connect.SettingsServiceWriteSettingsProcedure:
@@ -83,8 +83,8 @@ func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) ht
 				return
 			}
 			serveNarrowed(w, r, next, &v1.WriteSettingsResponse{}, func(answer *v1.WriteSettingsResponse) error {
-				narrowed, err := allowed.narrowSettings(answer.GetSettingsJson())
-				answer.SettingsJson = narrowed
+				filtered, err := allowed.filterSettings(answer.GetSettingsJson())
+				answer.SettingsJson = filtered
 				return err
 			})
 		default:

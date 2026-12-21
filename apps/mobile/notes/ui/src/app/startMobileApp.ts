@@ -102,7 +102,7 @@ function createFocus() {
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, syncService, dir } = await startCore()
+  const { transport, plugins, syncService, accountService, dir } = await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
   const vaults = createVaultApi(clients, dir)
@@ -156,7 +156,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     account: {
       settings: createPluginSettingsApi(createSettingsClients(transport)),
-      subscription: createSubscriptionApi(plugins),
+      subscription: createSubscriptionApi(plugins, accountService),
     },
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
   }

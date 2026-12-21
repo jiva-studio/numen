@@ -10,7 +10,13 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 export const NO_APP = 'no-app'
 
 export interface NumenCorePlugin {
-  start(): Promise<{ port: number; dir: string; token: string; syncService: string }>
+  start(): Promise<{
+    port: number
+    dir: string
+    token: string
+    syncService: string
+    accountService: string
+  }>
   /** Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass. */
   checkScreenLock(): Promise<void>
   shareText(request: { text: string }): Promise<void>

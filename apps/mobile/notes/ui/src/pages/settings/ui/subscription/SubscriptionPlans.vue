@@ -65,7 +65,7 @@ function isCurrent(plan: SubscriptionPlan): boolean {
     :cancel-label="WORDS.cancel"
     :done-label="isChange ? WORDS.switchTo(askedName) : WORDS.subscribe"
     @update:open="asked = null"
-    @done="sub.buy"
+    @done="sub.buyPlan"
   />
 </template>
 

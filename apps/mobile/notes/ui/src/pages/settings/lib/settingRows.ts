@@ -16,13 +16,13 @@ import type {
 } from './settings'
 
 /** One option of a setting, as its sheet lists it. */
-export interface RowOption {
+interface RowOption {
   readonly id: string
   readonly text: string
   readonly detail?: string
 }
 
-/** One drawn setting: its name, its quieter line, how it is changed, and what it holds. */
+/** One drawn setting: its name, its quieter line, how it is changed, and its declaration. */
 export interface SettingRow {
   readonly id: string
   readonly title: string
@@ -52,7 +52,6 @@ export function getSettingRows(
   })
 }
 
-/** The row of a listed setting its plugin declares, edited by the editor given. */
 function getRow(one: ListedSetting, declared: DeclaredSetting, editor: SettingEditor): SettingRow {
   const detail = one.detail ?? declared.description ?? ''
   if (!detail) throw new Error(`sections.json lists ${one.setting} with no second line`)
@@ -71,8 +70,7 @@ function getRow(one: ListedSetting, declared: DeclaredSetting, editor: SettingEd
   }
 }
 
-/** The declaration of the setting named `<plugin id>/<key>`. */
-export function findSetting(
+function findSetting(
   name: string,
   plugins: readonly DeclaringPlugin[],
 ): DeclaredSetting | undefined {

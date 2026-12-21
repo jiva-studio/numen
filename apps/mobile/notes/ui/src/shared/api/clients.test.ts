@@ -13,6 +13,7 @@ const plugin = vi.hoisted(() => ({
     dir: '/data/vault',
     token: 't0ken',
     syncService: 'test.sync.service',
+    accountService: 'test.account.service',
   })),
 }))
 

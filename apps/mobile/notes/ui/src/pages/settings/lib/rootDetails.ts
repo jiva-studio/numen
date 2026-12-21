@@ -14,7 +14,7 @@ export interface RootState {
 }
 
 /** The first and the last group of a fingerprint, such as "K7Q2 … 9XMD". */
-export function shortenFingerprint(fingerprint: string): string {
+function shortenFingerprint(fingerprint: string): string {
   const groups = fingerprint.split(/\s+/).filter(Boolean)
   return groups.length > 2 ? `${groups[0] ?? ''} … ${groups.at(-1) ?? ''}` : fingerprint
 }

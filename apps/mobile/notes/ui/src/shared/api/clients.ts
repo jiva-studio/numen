@@ -67,7 +67,7 @@ export type SettingsClients = ReturnType<typeof createSettingsClients>
 
 /**
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the
- * services of its plugins and the service name of the Sync plugin.
+ * services of its plugins and the service names of the Sync and the Account plugins.
  */
 export async function startCore(): Promise<{
   readonly port: number
@@ -75,8 +75,9 @@ export async function startCore(): Promise<{
   readonly transport: Transport
   readonly plugins: PluginCaller
   readonly syncService: string
+  readonly accountService: string
 }> {
-  const { port, dir, token, syncService } = await NumenCore.start()
+  const { port, dir, token, syncService, accountService } = await NumenCore.start()
   const origin = `http://127.0.0.1:${port}`
   return {
     port,
@@ -84,5 +85,6 @@ export async function startCore(): Promise<{
     transport: createBearerTransport(origin, token),
     plugins: createPluginCaller(origin, token),
     syncService,
+    accountService,
   }
 }

@@ -13,9 +13,6 @@ import {
 } from '../lib/subscription'
 import type { Subscription, SubscriptionPlan } from '../lib/settings'
 
-/** The service of Numen Account. */
-const ACCOUNT_SERVICE = 'md.numen.account'
-
 export interface SubscriptionApi {
   getSubscription(): Promise<Result<Subscription | null, string>>
   listPlans(): Promise<Result<readonly SubscriptionPlan[], string>>
@@ -29,10 +26,11 @@ export interface SubscriptionApi {
 
 export function createSubscriptionApi(
   plugins: PluginCaller,
+  service: string,
   createId: () => string = () => crypto.randomUUID(),
 ): SubscriptionApi {
   async function call<Res>(method: string, request: object): Promise<Result<Res, string>> {
-    const answer = await plugins.call<object, Res>(ACCOUNT_SERVICE, method, request)
+    const answer = await plugins.call<object, Res>(service, method, request)
     return answer.ok ? asValue(answer.value) : asFailure(answer.error.message)
   }
 

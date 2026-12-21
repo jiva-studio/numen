@@ -4,7 +4,7 @@
 export type SettingValue = string | number | boolean | null | readonly unknown[] | object
 
 /** One choice of a setting that holds one of its options. */
-export interface SettingOption {
+interface SettingOption {
   readonly value: string
   readonly title?: string
 }
@@ -60,7 +60,7 @@ export interface SectionGroup {
 }
 
 /** The blocks the app draws itself, by name. */
-export type SectionBlock = 'account' | 'subscription' | 'tabTransition' | 'sync' | 'search' | 'dictationLanguage'
+type SectionBlock = 'account' | 'subscription' | 'tabTransition' | 'sync' | 'search' | 'dictationLanguage'
 
 /** One section of the settings: its own blocks, then the listed settings; a setting not listed is not shown. */
 export interface Section {
@@ -71,14 +71,16 @@ export interface Section {
   readonly groups?: readonly SectionGroup[]
 }
 
-/** What does not work: its title, the section it is shown in, and a quieter line on that section's page. */
+/**
+ * What does not work: its title, the section it is shown in, a quieter line on that section's page, and the page under
+ * the section a tap on it opens, where its fix starts.
+ */
 export interface SettingsProblem {
   readonly id: string
   readonly title: string
   readonly tone: 'alarm' | 'caution'
   readonly section: string
   readonly detail: string
-  /** The page under the section a tap on the problem opens, where its fix starts. */
   readonly page?: string
 }
 

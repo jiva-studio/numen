@@ -76,7 +76,6 @@ function onChooseTransition(id: string): void {
       v-else-if="block === 'subscription'"
       :sub="subscription"
       @open="emit('open', $event)"
-      @link="apis.openLink"
     />
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>

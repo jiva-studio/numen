@@ -11,6 +11,7 @@ interface DevCore {
   readonly dir: string
   readonly token: string
   readonly syncService: string
+  readonly accountService: string
 }
 
 function createNotRunningError(cause?: unknown): Error {
@@ -26,18 +27,19 @@ function readDevCore(line: string | undefined): DevCore {
   } catch (error) {
     throw createNotRunningError(error)
   }
-  const { port, dir, token, syncService } = (parsed ?? {}) as Partial<
+  const { port, dir, token, syncService, accountService } = (parsed ?? {}) as Partial<
     Record<keyof DevCore, unknown>
   >
   if (
     typeof port !== 'number' ||
     typeof dir !== 'string' ||
     typeof token !== 'string' ||
-    typeof syncService !== 'string'
+    typeof syncService !== 'string' ||
+    typeof accountService !== 'string'
   ) {
     throw createNotRunningError()
   }
-  return { port, dir, token, syncService }
+  return { port, dir, token, syncService, accountService }
 }
 
 class DevMicrophone extends WebPlugin {

@@ -196,7 +196,7 @@ describe('SettingsScreen with an identity without backup', () => {
 })
 
 describe('SettingsScreen syncing the vault of the phone', () => {
-  it('syncs the vault of the phone with a vault in the cloud once asked', async () => {
+  it('connects the vault of the phone to a vault in the cloud after the sheet confirms it', async () => {
     const { screen, plugin } = await openSettings({ isConnected: false }, ['sync'])
     await vi.waitFor(async () => {
       await flushPromises()

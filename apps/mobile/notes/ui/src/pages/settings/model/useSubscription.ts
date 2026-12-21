@@ -32,7 +32,7 @@ export function useSubscription(api: SubscriptionApi, openLink: (url: string) =>
   }
 
   /** Buys the plan asked about, or switches the subscription to it. */
-  async function buy(): Promise<void> {
+  async function buyPlan(): Promise<void> {
     const one = asked.value
     asked.value = null
     if (!one) return
@@ -45,7 +45,7 @@ export function useSubscription(api: SubscriptionApi, openLink: (url: string) =>
     plan,
     saving,
     load,
-    buy,
+    buyPlan,
     renew: async (): Promise<void> => take(await api.resume(), (value) => (subscription.value = value)),
     manage: async (): Promise<void> => take(await api.createPortal(), openLink),
   }

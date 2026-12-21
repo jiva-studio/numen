@@ -3,7 +3,7 @@
  * The page of the subscription. Without one, or after it expired: what Numen Sync gives and the plans to buy. With one:
  * its plan, the date it renews or ends and the space used; then changing the plan (a page), or renewing a cancelled
  * one, and managing it on the page of the payment provider, where the payment method is updated and the subscription
- * is cancelled. Always: the terms and the privacy policy of Numen Sync, opened in the browser.
+ * is cancelled.
  */
 import { computed } from 'vue'
 import { PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -15,7 +15,7 @@ import SubscriptionPlans from './SubscriptionPlans.vue'
 const props = defineProps<{ sub: SubscriptionState }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; link: [url: string] }>()
+const emit = defineEmits<{ open: [page: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
@@ -60,8 +60,4 @@ const planName = computed(() => {
   </template>
 
   <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
-  <SettingsGroup>
-    <ValueRow :title="WORDS.termsOfUse" @open="emit('link', WORDS.termsLink)" />
-    <ValueRow :title="WORDS.privacyPolicy" @open="emit('link', WORDS.privacyLink)" />
-  </SettingsGroup>
 </template>

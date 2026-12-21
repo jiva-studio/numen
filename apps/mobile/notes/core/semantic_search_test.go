@@ -309,8 +309,6 @@ func TestThePhoneReadsAndWritesOnlyTheSettingsItShows(t *testing.T) {
 	}
 }
 
-// readShownSettings reads the settings the settings screen of the phone lists in sections.json, and adds the switch of
-// semantic search of the plugin searchID.
 func readShownSettings(t *testing.T, searchID string) func(owner, key string) bool {
 	t.Helper()
 	text, err := os.ReadFile("../ui/src/pages/settings/sections.json")

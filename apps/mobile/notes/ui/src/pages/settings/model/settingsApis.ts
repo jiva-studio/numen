@@ -8,7 +8,7 @@ import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '../api/pluginSettings'
 import type { SubscriptionApi } from '../api/subscription'
 
-/** What the settings of the phone read and change. */
+/** What the settings of the phone read and change, and the opener of a web page in the browser of the phone. */
 export interface SettingsApis {
   readonly identity: IdentityApi
   readonly sync: SyncApi
@@ -19,6 +19,5 @@ export interface SettingsApis {
   readonly timer: Timer
   readonly language: ReturnType<typeof useDictationLanguage>
   readonly tabTransition: ReturnType<typeof useTabTransition>
-  /** Opens a page of the web in the browser of the phone. */
   readonly openLink: (url: string) => void
 }

@@ -130,8 +130,4 @@ export const WORDS = {
   manageSubscription: 'Manage subscription',
   manageDetail: 'Payment method, invoices and cancellation',
   autoRenew: (price: string): string => `${price}, renewed automatically until you cancel it.`,
-  termsOfUse: 'Terms of Use',
-  privacyPolicy: 'Privacy Policy',
-  termsLink: 'https://numen.md/sync/terms/',
-  privacyLink: 'https://numen.md/sync/privacy/',
 } as const

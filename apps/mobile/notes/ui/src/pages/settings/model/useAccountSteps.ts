@@ -63,5 +63,3 @@ export function useAccountSteps(sync: SyncState, nav: SettingsNav) {
     copy: (): Promise<void> => recoveryWords.handOff.copy(words.value),
   }
 }
-
-export type AccountSteps = ReturnType<typeof useAccountSteps>

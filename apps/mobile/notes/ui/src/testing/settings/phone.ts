@@ -85,13 +85,12 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
   }
 }
 
-/** What a story starts the phone with. */
+/** What a story starts the phone with; `answers` replace the answers of the plugin service, by method. */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
   readonly isBackedUp?: boolean
   readonly subscription?: ReturnType<typeof createSubscription>
   readonly isConnected?: boolean
-  /** Answers of the plugin service in place of the ones of the phone, by method. */
   readonly answers?: Parameters<typeof createPluginFetch>[0]
   readonly words?: RecoveryWordsApi
 }
@@ -161,7 +160,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       copy: () => Promise.resolve({ ok: true, value: undefined }),
     },
     settings: createPluginSettings(),
-    subscription: createSubscriptionApi(plugins),
+    subscription: createSubscriptionApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(createSearchCore({ settings: { enabled: true } }).clients),
     timer: browserTimer,
     language: useDictationLanguage(storage),

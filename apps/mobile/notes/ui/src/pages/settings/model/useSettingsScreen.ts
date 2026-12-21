@@ -1,8 +1,8 @@
 /**
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the settings of the
- * plugins, the subscription, and the problems they make.
+ * plugins, the subscription, the problems they make, and whether semantic search is on.
  */
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
@@ -26,9 +26,22 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
       ),
     ),
   )
+  const isSearchOn = shallowRef<boolean | undefined>()
   runInBackground(settings.load(), reportFailure)
   runInBackground(subscription.load(), reportFailure)
-  return { nav, sync, settings, subscription, problems }
+  return {
+    nav,
+    sync,
+    settings,
+    subscription,
+    problems,
+    search: {
+      isOn: isSearchOn,
+      read: async (): Promise<void> => {
+        isSearchOn.value = (await apis.search.read())?.isOn
+      },
+    },
+  }
 }
 
 export type SettingsScreenState = ReturnType<typeof useSettingsScreen>

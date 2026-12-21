@@ -2,7 +2,6 @@ package core
 
 import (
 	"encoding/json"
-	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -11,7 +10,12 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-func TestThePhoneAllowsTheSettingsTheSettingsScreenLists(t *testing.T) {
+// searchSwitchKeys are the settings of semantic search the window writes by its switch, which sections.json does not
+// list.
+var searchSwitchKeys = []string{"enabled", "source", "connections"}
+
+func readListedSettings(t *testing.T) []string {
+	t.Helper()
 	text, err := os.ReadFile("../ui/src/pages/settings/sections.json")
 	if err != nil {
 		t.Fatal(err)
@@ -28,42 +32,71 @@ func TestThePhoneAllowsTheSettingsTheSettingsScreenLists(t *testing.T) {
 	if err := json.Unmarshal(text, &file); err != nil {
 		t.Fatal(err)
 	}
-	listed := settingKeys{}
+	var listed []string
 	for _, section := range file.Sections {
 		for _, group := range section.Groups {
 			for _, one := range group.Settings {
-				cut := strings.LastIndex(one.Setting, "/")
-				listed[one.Setting[:cut]] = append(listed[one.Setting[:cut]], one.Setting[cut+1:])
+				listed = append(listed, one.Setting)
 			}
 		}
 	}
-	if !maps.EqualFunc(listed, listedSettingKeys, slices.Equal) {
-		t.Errorf("sections.json lists %v, the phone allows %v", listed, listedSettingKeys)
+	return listed
+}
+
+func TestThePhoneAllowsTheSettingsTheSettingsScreenListsOfItsPlugins(t *testing.T) {
+	ids, err := readPhonePlugins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := newPhoneSettingKeys(ids)
+	listed := readListedSettings(t)
+
+	for _, setting := range listed {
+		cut := strings.LastIndex(setting, "/")
+		if keys[setting[:cut]] != nil && !keys.has([]string{setting[:cut], setting[cut+1:]}) {
+			t.Errorf("sections.json lists %s, which the phone does not allow", setting)
+		}
+	}
+	for plugin, allowed := range keys {
+		for _, key := range allowed {
+			isSwitch := plugin == ids.search && slices.Contains(searchSwitchKeys, key)
+			if !isSwitch && !slices.Contains(listed, plugin+"/"+key) {
+				t.Errorf("the phone allows %s/%s, which sections.json does not list", plugin, key)
+			}
+		}
 	}
 }
 
 func TestThePhoneReadsOnlyTheAllowedSettingsOfAPlugin(t *testing.T) {
-	keys := newPhoneSettingKeys("md.example.search")
+	keys := newPhoneSettingKeys(phonePlugins{sync: "md.example.sync", agent: "md.example.agent", search: "md.example.search"})
+	settings := `{"v":1,"app":{"theme":"dark"},` +
+		`"md.example.sync":{"server":"https://sync.example.test","syncIntervalSeconds":300},` +
+		`"md.example.search":{"enabled":true,"model":"small"}}`
 
-	narrowed, err := keys.narrowSettings(`{"v":1,"app":{"theme":"dark"},"md.numen.sync":{"server":"https://sync.example.test","syncIntervalSeconds":300},"md.example.search":{"enabled":true,"model":"small"}}`)
+	filtered, err := keys.filterSettings(settings)
 
-	if err != nil || narrowed != `{"md.example.search":{"enabled":true},"md.numen.sync":{"syncIntervalSeconds":300}}` {
-		t.Errorf("the phone read %s, %v", narrowed, err)
+	if err != nil || filtered != `{"md.example.search":{"enabled":true},"md.example.sync":{"syncIntervalSeconds":300}}` {
+		t.Errorf("the phone read %s, %v", filtered, err)
 	}
-	if _, err := keys.narrowSettings(`{"md.numen.sync":"https://sync.example.test"}`); err == nil {
+	if _, err := keys.filterSettings(`{"md.example.sync":"https://sync.example.test"}`); err == nil {
 		t.Error("the settings of a plugin that are no object were read")
 	}
 }
 
 func TestThePhoneReadsTheDeclarationsOfTheAllowedSettingsAlone(t *testing.T) {
 	plugins := []*v1.PluginInfo{
-		{Id: "md.numen.sync", Settings: []*v1.PluginSetting{{Key: "server"}, {Key: "downloadOnDemand"}}, SettingGroups: []*v1.PluginSettingGroup{{}}},
-		{Id: "md.numen.compute", Settings: []*v1.PluginSetting{{Key: "server"}}},
+		{
+			Id:            "md.example.sync",
+			Settings:      []*v1.PluginSetting{{Key: "server"}, {Key: "downloadOnDemand"}},
+			SettingGroups: []*v1.PluginSettingGroup{{}},
+		},
+		{Id: "md.example.compute", Settings: []*v1.PluginSetting{{Key: "server"}}},
 	}
 
-	kept := newPhoneSettingKeys("md.example.search").narrowPlugins(plugins)
+	kept := newPhoneSettingKeys(phonePlugins{sync: "md.example.sync", agent: "md.example.agent", search: "md.example.search"}).
+		filterPlugins(plugins)
 
-	if len(kept) != 1 || kept[0].GetId() != "md.numen.sync" || len(kept[0].GetSettings()) != 1 ||
+	if len(kept) != 1 || kept[0].GetId() != "md.example.sync" || len(kept[0].GetSettings()) != 1 ||
 		kept[0].GetSettings()[0].GetKey() != "downloadOnDemand" || kept[0].GetSettingGroups() != nil {
 		t.Errorf("the phone read the plugins %v", kept)
 	}
