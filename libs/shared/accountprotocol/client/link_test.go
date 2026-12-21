@@ -208,7 +208,7 @@ func TestCloseChannelEndsTheChannelItNames(t *testing.T) {
 	}
 }
 
-func TestLinkClient_ReadsARefusalOfTheRelay(t *testing.T) {
+func TestLinkClient_MapsTheErrorsOfCreateAndCloseChannel(t *testing.T) {
 	t.Parallel()
 	for name, one := range map[string]struct {
 		code connect.Code

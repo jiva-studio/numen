@@ -345,8 +345,9 @@ func TestAnAccountRestrictedErrorNamesTheReasonOfTheOperator(t *testing.T) {
 	}
 }
 
-func addDetails(t *testing.T, failure *connect.Error, messages ...proto.Message) *connect.Error {
+func newFailedPrecondition(t *testing.T, messages ...proto.Message) *connect.Error {
 	t.Helper()
+	failure := connect.NewError(connect.CodeFailedPrecondition, errors.New("the server refuses the call"))
 	for _, message := range messages {
 		detail, err := connect.NewErrorDetail(message)
 		if err != nil {
@@ -369,17 +370,17 @@ func TestEveryReaderReadsTheDetailThatFollowsADetailOfANewerServer(t *testing.T)
 	}{
 		"a stale chain": {
 			read:    ReadError,
-			failure: addDetails(t, connect.NewError(connect.CodeFailedPrecondition, errors.New("stale")), newUnknownDetail(), &accountv1.RevokeBoundaryStale{}),
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.RevokeBoundaryStale{}),
 			want:    ErrRevokeBoundaryStale,
 		},
 		"a refused link": {
 			read:    ReadLinkError,
-			failure: addDetails(t, connect.NewError(connect.CodeFailedPrecondition, errors.New("refused")), newUnknownDetail(), &accountv1.LinkRefused{Reason: accountv1.LinkRefusal_LINK_REFUSAL_PAYMENT_REVERSED}),
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.LinkRefused{Reason: accountv1.LinkRefusal_LINK_REFUSAL_PAYMENT_REVERSED}),
 			want:    ErrPaymentReversed,
 		},
 		"a server of another version": {
 			read:    readUpdateRequired,
-			failure: addDetails(t, connect.NewError(connect.CodeFailedPrecondition, errors.New("update")), newUnknownDetail(), &accountv1.UpdateRequired{ServerVersion: Version + 1}),
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.UpdateRequired{ServerVersion: Version + 1}),
 			want:    ErrUpdateRequired,
 		},
 	} {

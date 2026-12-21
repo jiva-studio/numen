@@ -400,7 +400,7 @@ func TestDeleteAccountSucceedsAndExportAccountReturnsTheDocument(t *testing.T) {
 	}
 }
 
-func TestDeleteAccountFailsWhenARefusalOfAnotherKindNamesThePendingDeletion(t *testing.T) {
+func TestDeleteAccountFailsOnAnotherCodeThatNamesThePendingDeletion(t *testing.T) {
 	t.Parallel()
 	stub, address := serveStub(t, accountprotocol.Version)
 	refusal := connect.NewError(connect.CodeInternal, errors.New("the account server failed"))
