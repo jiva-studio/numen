@@ -3,6 +3,7 @@
  * and what each undo answered.
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
+import { runInBackground } from '@numen/ui'
 import type {
   Disposable,
   HistoryChange,
@@ -50,14 +51,14 @@ interface ChangeList {
   readonly failure: Readonly<Ref<string>>
   readonly items: ComputedRef<readonly HistoryItem[]>
   readonly hasMore: Readonly<Ref<boolean>>
-  loadMore(): Promise<void>
+  loadMore(): void
 }
 
 /** The undo of a change and of an agent run, and what each answered, by the key of its item. */
 interface ChangeUndo {
   readonly results: Readonly<Ref<ReadonlyMap<string, string>>>
-  undoChange(id: number): Promise<void>
-  undoRun(run: string): Promise<void>
+  undoChange(id: number): void
+  undoRun(run: string): void
 }
 
 export interface HistoryView {
@@ -112,30 +113,48 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat,
     cancel: () => {
       request++
     },
+    fail: (error: unknown) => {
+      phase.value = 'failed'
+      failure.value = error instanceof Error ? error.message : String(error)
+    },
   }
 }
 
-function createUndo(history: HistoryHost | undefined, vaultId: Ref<string>, reload: () => Promise<void>): ChangeUndo {
+function createUndo(
+  history: HistoryHost | undefined,
+  vaultId: Ref<string>,
+  reload: () => Promise<void>,
+  run: (task: Promise<void>) => void,
+): ChangeUndo {
   const results = shallowRef<ReadonlyMap<string, string>>(new Map())
   const setResult = (key: string, text: string) => {
     results.value = new Map(results.value).set(key, text)
   }
   return {
     results,
-    undoChange: async (id) => {
+    undoChange: (id) => {
       if (!history) return
-      const answer = await history.restoreChange(vaultId.value, id)
-      setResult(
-        `change:${id}`,
-        answer.ok ? WORDS.restored : describeRestoreFailure(answer.error.error),
+      run(
+        history.restoreChange(vaultId.value, id).then(async (answer) => {
+          setResult(
+            `change:${id}`,
+            answer.ok ? WORDS.restored : describeRestoreFailure(answer.error.error),
+          )
+          await reload()
+        }),
       )
-      await reload()
     },
-    undoRun: async (run) => {
+    undoRun: (agentRun) => {
       if (!history) return
-      const answer = await history.undoRun(vaultId.value, run)
-      setResult(`run:${run}`, answer.ok ? describeRunOutcome(answer.value) : answer.error.message)
-      await reload()
+      run(
+        history.undoRun(vaultId.value, agentRun).then(async (answer) => {
+          setResult(
+            `run:${agentRun}`,
+            answer.ok ? describeRunOutcome(answer.value) : answer.error.message,
+          )
+          await reload()
+        }),
+      )
     },
   }
 }
@@ -157,13 +176,14 @@ export function createHistoryView(deps: {
     ...parseSourceChoice(source.value),
   })
   const reload = () => pages.load(getQuery(), true)
-  const undo = createUndo(deps.history, vaultId, reload)
+  const run = (task: Promise<void>) => runInBackground(task, pages.fail)
+  const undo = createUndo(deps.history, vaultId, reload, run)
   let watching: Disposable | undefined
 
   const selectVault = (id: string) => {
     if (id === vaultId.value) return
     vaultId.value = id
-    void reload()
+    run(reload())
   }
 
   return {
@@ -179,11 +199,11 @@ export function createHistoryView(deps: {
         search,
         setSource: (id) => {
           source.value = id
-          void reload()
+          run(reload())
         },
         setSearch: (text) => {
           search.value = text
-          void reload()
+          run(reload())
         },
       },
       changes: {
@@ -191,7 +211,7 @@ export function createHistoryView(deps: {
         failure: pages.failure,
         items: pages.items,
         hasMore: pages.hasMore,
-        loadMore: () => pages.load(getQuery(), false),
+        loadMore: () => run(pages.load(getQuery(), false)),
       },
       undo,
     },

@@ -10,8 +10,10 @@ import { createTestContextHost } from '../testing/contextHost'
 
 const PLUGIN = 'md.numen.tools.history'
 
+type Answer<M extends keyof HistoryClient> = Awaited<ReturnType<HistoryClient[M]>>
+
 const createContext = (permissions: readonly string[]) => {
-  const client = {
+  const client: HistoryClient = {
     listChanges: vi.fn(async () => ({
       error: WIRE_ERROR_CODE.UNSPECIFIED,
       changes: [
@@ -26,14 +28,17 @@ const createContext = (permissions: readonly string[]) => {
           run: '01JRUNTOMATO00000000000000',
         },
       ],
-    })),
-    restoreChange: vi.fn(async () => ({ error: WIRE_ERROR_CODE.CHANGED })),
-    undoRun: vi.fn(async () => ({
-      error: WIRE_ERROR_CODE.UNSPECIFIED,
-      undone: ['Garden/Tomatoes.md'],
-      kept: [],
-    })),
-  } as unknown as HistoryClient
+    }) as Answer<'listChanges'>),
+    restoreChange: vi.fn(async () => ({ error: WIRE_ERROR_CODE.CHANGED }) as Answer<'restoreChange'>),
+    undoRun: vi.fn(
+      async () =>
+        ({
+          error: WIRE_ERROR_CODE.UNSPECIFIED,
+          undone: ['Garden/Tomatoes.md'],
+          kept: [],
+        }) as Answer<'undoRun'>,
+    ),
+  }
   const host = createTestContextHost({ vault: { getHistory: () => createPluginHistory(client) } })
   const context = createPluginParts(PLUGIN, host, {
     id: PLUGIN,

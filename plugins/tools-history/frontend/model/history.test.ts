@@ -81,7 +81,8 @@ describe('the History tab', () => {
     const view = await open(host)
     expect(view.changes.hasMore.value).toBe(true)
 
-    await view.changes.loadMore()
+    view.changes.loadMore()
+    await settle()
 
     expect(view.changes.items.value).toHaveLength(PAGE + 1)
     expect(view.changes.hasMore.value).toBe(false)
@@ -107,7 +108,8 @@ describe('the History tab', () => {
     const { host } = createHost([change(2), change(1)])
     const view = await open(host)
 
-    await view.undo.undoChange(1)
+    view.undo.undoChange(1)
+    await settle()
 
     expect(host.restoreChange).toHaveBeenCalledWith('garden', 1)
     expect(view.undo.results.value.get('change:1')).toBe(
@@ -119,7 +121,8 @@ describe('the History tab', () => {
     const { host } = createHost([change(3, { run: RUN }), change(2, { run: RUN })])
     const view = await open(host)
 
-    await view.undo.undoRun(RUN)
+    view.undo.undoRun(RUN)
+    await settle()
 
     expect(host.undoRun).toHaveBeenCalledWith('garden', RUN)
     expect(view.undo.results.value.get(`run:${RUN}`)).toBe(

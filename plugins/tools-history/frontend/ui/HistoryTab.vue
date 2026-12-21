@@ -20,15 +20,15 @@ function onSearchInput(event: Event) {
 }
 
 function onLoadMore() {
-  void props.state.changes.loadMore()
+  props.state.changes.loadMore()
 }
 
 function onUndoChange(id: number) {
-  void props.state.undo.undoChange(id)
+  props.state.undo.undoChange(id)
 }
 
 function onUndoRun(run: string) {
-  void props.state.undo.undoRun(run)
+  props.state.undo.undoRun(run)
 }
 </script>
 
