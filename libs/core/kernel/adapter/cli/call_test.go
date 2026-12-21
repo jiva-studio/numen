@@ -84,7 +84,7 @@ func (s *runningServe) Call(
 	return stream.Send(&v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Done{Done: nil}})
 }
 
-func (s *runningServe) listAsked() []*v1.ConnectionCallServiceCallRequest {
+func (s *runningServe) listAskedCalls() []*v1.ConnectionCallServiceCallRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.asked
@@ -152,7 +152,7 @@ func TestPluginCall_Refuses(t *testing.T) {
 	}
 }
 
-func TestPluginCall_SaysNoServeAnswers(t *testing.T) {
+func TestPluginCall_ReportsThatNoServeAnswers(t *testing.T) {
 	s := newSession(t)
 	serve := &runningServe{socket: getSocketPath(t)}
 	err := s.ask(serve, io.Discard, "plugin", "call", beesPlugin, beesPlugin, "CountHives")
@@ -171,7 +171,7 @@ func TestChat_PrintsTheAnswerOfTheConnectionsOfTheApplication(t *testing.T) {
 	if out.String() != "The bees are calm.\n" {
 		t.Errorf("chat printed %q", out.String())
 	}
-	asked := serve.listAsked()
+	asked := serve.listAskedCalls()
 	if len(asked) != 1 {
 		t.Fatalf("the serve was asked %d times, want once", len(asked))
 	}
@@ -190,7 +190,7 @@ func TestChat_AsksTheNamedConnectionAlone(t *testing.T) {
 	if err := s.ask(serve, io.Discard, "chat", "--row", "meadow-model", "How are the bees?"); err != nil {
 		t.Fatal(err)
 	}
-	row := serve.listAsked()[0].GetPreferredRow()
+	row := serve.listAskedCalls()[0].GetPreferredRow()
 	if row.GetConnectionId() != "meadow-model" || !row.GetIsExclusive() {
 		t.Errorf("chat with a row asked %v", row)
 	}

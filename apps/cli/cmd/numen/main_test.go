@@ -164,7 +164,7 @@ func TestRunInvalidSettings(t *testing.T) {
 	}
 }
 
-func TestRunAppliesSettingsBesideRegistry(t *testing.T) {
+func TestRun_ReportsInvalidSettingsBesideRegistry(t *testing.T) {
 	isolateConfigEnv(t)
 
 	dir := t.TempDir()

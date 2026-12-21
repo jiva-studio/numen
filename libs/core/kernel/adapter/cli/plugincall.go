@@ -26,8 +26,7 @@ type pluginCallCommand struct {
 func (pluginCallCommand) Name() string { return "plugin" }
 
 func (pluginCallCommand) Synopsis() string {
-	return `  numen plugin call <plugin-id> <service> <method> [json]
-                                           ask a service of a plugin of the running serve and print the answer`
+	return "  numen plugin call <plugin-id> <service> <method> [json]  ask a service of a plugin of the running serve and print the answer"
 }
 
 func (c pluginCallCommand) Run(ctx context.Context, term terminal, args []string) error {
@@ -49,7 +48,7 @@ func (c pluginCallCommand) Run(ctx context.Context, term terminal, args []string
 	if serving != pluginID {
 		return fmt.Errorf("%s is served by %s, not %s", service, serving, pluginID)
 	}
-	answer, err := postJSON(ctx, c.session.GetSocket(), "/"+service+"/"+method, body)
+	answer, err := callServe(ctx, c.session.GetSocket(), "/"+service+"/"+method, body)
 	if err != nil {
 		return err
 	}
@@ -71,7 +70,7 @@ func newSocketClient(socket string) *http.Client {
 	}}
 }
 
-func postJSON(ctx context.Context, socket, path, body string) ([]byte, error) {
+func callServe(ctx context.Context, socket, path, body string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, socketBase+path, strings.NewReader(body))
 	if err != nil {
 		return nil, err

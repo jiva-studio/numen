@@ -26,9 +26,6 @@ func main() {
 	os.Exit(run())
 }
 
-// resolveLocations returns cfg with the index and the vault list the flags name. The vault list must be known before
-// the settings are first applied: its folder holds the settings file in force, and a run that applied the platform's
-// own file first would give the plugins the values of another file until a change to the right one replaced them.
 func resolveLocations(args []string, cfg container.Config) container.Config {
 	where, _, err := cli.ParseLocations(args)
 	if err != nil {
@@ -43,7 +40,8 @@ func resolveLocations(args []string, cfg container.Config) container.Config {
 
 func run() (code int) {
 	// The settings are read here only: nothing further down can access the
-	// machine's own settings file.
+	// machine's own settings file. The vault list of the flags is read first: the settings file beside it is the one in
+	// force, and applying another file first would give the plugins its values until a change replaced them.
 	cfg := resolveLocations(os.Args[1:], platform.GetConfig())
 	services := platform.NewPluginServices(platform.TargetNotes, cfg.IndexPath)
 	applyDebugRunMode(services.Preferences.SetRunMode)
