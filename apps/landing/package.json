@@ -16,22 +16,22 @@
     "shoot": "node ../../tools/shoot/shoot.mjs --app landing"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "^7.3.10",
-    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/nunito-sans": "^5.3.1",
-    "@lucide/vue": "^1.89.0",
+    "@lucide/vue": "^1.91.0",
     "@numen/ui": "*",
-    "astro": "^7.4.14",
+    "astro": "^7.5.1",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
     "globals": "^17.15.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
