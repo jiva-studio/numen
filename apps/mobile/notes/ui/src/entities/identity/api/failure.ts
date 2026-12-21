@@ -18,7 +18,9 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>>
 export const describeFailure = (failure: IdentityFailure): string =>
   FAILURE_TEXTS[failure.error] ?? failure.message
 
-export async function runCall<T>(call: () => Promise<Result<T, string>>): Promise<Result<T, string>> {
+export async function runCall<T>(
+  call: () => Promise<Result<T, string>>,
+): Promise<Result<T, string>> {
   try {
     return await call()
   } catch (error) {

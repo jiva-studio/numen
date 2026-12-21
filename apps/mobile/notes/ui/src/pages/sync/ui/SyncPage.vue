@@ -10,7 +10,6 @@ import { computed } from 'vue'
 import { Button, Spinner, type ScannerCamera } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { SyncApi } from '@/entities/synced-vault'
-import { DEVICE_LINK_WORDS } from '@/features/device-link'
 import { IdentityCreate } from '@/features/identity-create'
 import { RestoreWords } from '@/features/identity-restore'
 import { RecoveryWordsPanel } from '@/features/recovery-words'
@@ -18,6 +17,8 @@ import { SyncedVaultList } from '@/features/vault-connect'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { useSyncPage } from '../model/useSyncPage'
 import { useSyncLink } from '../model/useSyncLink'
+import IdentityCard from './IdentityCard.vue'
+import IdentityChoice from './IdentityChoice.vue'
 import SyncLink from './SyncLink.vue'
 import { WORDS } from '../words'
 
@@ -63,131 +64,109 @@ const noticeClass = computed(() =>
       @close="link.close"
     />
     <template v-else>
-    <section v-if="stage === 'noIdentity'" class="sync__block sync__choice">
-      <p class="sync__lead">{{ WORDS.noIdentity }}</p>
-      <Button class="sync__action" data-testid="create-identity" @click="steps.startCreate">
-        {{ WORDS.createIdentity }}
-      </Button>
+      <IdentityChoice
+        v-if="stage === 'noIdentity'"
+        class="sync__block"
+        @create="steps.startCreate"
+        @restore="steps.startRestore"
+        @use-existing="link.scan"
+      />
+      <IdentityCreate
+        v-if="stage === 'create'"
+        class="sync__block"
+        :words="create.words.value"
+        :problem="create.problem.value"
+        :is-busy="create.isBusy.value"
+        @share="recoveryWords.handOff.share(create.words.value)"
+        @copy="recoveryWords.handOff.copy(create.words.value)"
+        @finish="steps.finishCreate"
+      />
+      <section v-if="stage === 'replace'" class="sync__block sync__choice">
+        <h2 class="sync__question">{{ WORDS.replaceTitle }}</h2>
+        <p class="sync__lead">{{ WORDS.replaceText }}</p>
+        <Button class="sync__action" data-testid="replace-identity" @click="steps.confirmReplace">
+          {{ WORDS.replace }}
+        </Button>
+        <Button
+          class="sync__action"
+          variant="outline"
+          data-testid="keep-identity"
+          @click="steps.cancelRestore"
+        >
+          {{ WORDS.cancel }}
+        </Button>
+      </section>
+      <RestoreWords
+        v-if="stage === 'restore'"
+        v-model:text="restore.text.value"
+        class="sync__block"
+        :problem="restore.problem.value"
+        :is-busy="restore.isBusy.value"
+        @restore="steps.finishRestore"
+        @cancel="steps.cancelRestore"
+      />
+      <IdentityCard
+        v-if="stage === 'identity' && phoneIdentity"
+        class="sync__block"
+        :account-fingerprint="phoneIdentity.accountFingerprint"
+        @link="link.showCode"
+      />
+      <RecoveryWordsPanel
+        v-if="stage === 'identity' && phoneIdentity"
+        class="sync__block"
+        :is-backed-up="phoneIdentity.isBackedUp"
+        :step="recoveryWords.step.value"
+        :purpose="recoveryWords.purpose.value"
+        :shown="recoveryWords.shown.value"
+        :positions="recoveryWords.check.positions.value"
+        :entered="recoveryWords.check.entered.value"
+        :wrong="recoveryWords.check.wrong.value"
+        :is-busy="recoveryWords.isBusy.value"
+        @check="recoveryWords.actions.open('check')"
+        @show="recoveryWords.actions.open('show')"
+        @share="recoveryWords.handOff.share(recoveryWords.shown.value)"
+        @copy="recoveryWords.handOff.copy(recoveryWords.shown.value)"
+        @finish="recoveryWords.actions.finish"
+        @back="recoveryWords.actions.back"
+        @confirm="steps.confirmWords"
+        @set-entered="recoveryWords.check.setEntered"
+      />
       <Button
-        class="sync__action"
+        v-if="stage === 'identity' && phoneIdentity && !phoneIdentity.isBackedUp"
+        class="sync__block sync__restore"
         variant="outline"
         data-testid="restore-from-words"
         @click="steps.startRestore"
       >
         {{ WORDS.restoreFromWords }}
       </Button>
-      <Button
-        class="sync__action"
-        variant="outline"
-        data-testid="use-existing"
-        @click="link.scan"
+      <section v-if="stage === 'identity' && connection.label.value" class="sync__block sync__card">
+        <span class="sync__label">{{ WORDS.phoneVault }}</span>
+        <span class="sync__status" data-testid="vault-status">{{ connection.label.value }}</span>
+      </section>
+      <SyncedVaultList
+        v-if="stage === 'identity' && !connection.label.value"
+        class="sync__block"
+        :remote="connect.remote.value"
+        :question="connect.confirmation.question.value"
+        :problem="connect.problem.value"
+        :is-busy="connect.isBusy.value"
+        :can-connect="connection.isConnectable.value"
+        @connect="connect.connectExisting"
+        @connect-new="connect.connectNew"
+        @confirm="connect.confirmation.confirm"
+        @cancel="connect.confirmation.cancel"
+        @retry="connect.load"
+      />
+      <p
+        v-if="recoveryWords.notice.value.text"
+        class="sync__block"
+        :class="noticeClass"
+        role="status"
       >
-        {{ DEVICE_LINK_WORDS.useExisting }}
-      </Button>
-    </section>
-    <IdentityCreate
-      v-if="stage === 'create'"
-      class="sync__block"
-      :words="create.words.value"
-      :problem="create.problem.value"
-      :is-busy="create.isBusy.value"
-      @share="recoveryWords.handOff.share(create.words.value)"
-      @copy="recoveryWords.handOff.copy(create.words.value)"
-      @finish="steps.finishCreate"
-    />
-    <section v-if="stage === 'replace'" class="sync__block sync__choice">
-      <h2 class="sync__question">{{ WORDS.replaceTitle }}</h2>
-      <p class="sync__lead">{{ WORDS.replaceText }}</p>
-      <Button class="sync__action" data-testid="replace-identity" @click="steps.confirmReplace">
-        {{ WORDS.replace }}
-      </Button>
-      <Button
-        class="sync__action"
-        variant="outline"
-        data-testid="keep-identity"
-        @click="steps.cancelRestore"
-      >
-        {{ WORDS.cancel }}
-      </Button>
-    </section>
-    <RestoreWords
-      v-if="stage === 'restore'"
-      v-model:text="restore.text.value"
-      class="sync__block"
-      :problem="restore.problem.value"
-      :is-busy="restore.isBusy.value"
-      @restore="steps.finishRestore"
-      @cancel="steps.cancelRestore"
-    />
-    <section v-if="stage === 'identity' && phoneIdentity" class="sync__block sync__card">
-      <span class="sync__label">{{ WORDS.identityFingerprint }}</span>
-      <span class="sync__fingerprint">{{ phoneIdentity.accountFingerprint }}</span>
-    </section>
-    <Button
-      v-if="stage === 'identity' && phoneIdentity"
-      class="sync__block sync__restore"
-      variant="outline"
-      data-testid="link-device"
-      @click="link.showCode"
-    >
-      {{ DEVICE_LINK_WORDS.linkNewDevice }}
-    </Button>
-    <RecoveryWordsPanel
-      v-if="stage === 'identity' && phoneIdentity"
-      class="sync__block"
-      :is-backed-up="phoneIdentity.isBackedUp"
-      :step="recoveryWords.step.value"
-      :purpose="recoveryWords.purpose.value"
-      :shown="recoveryWords.shown.value"
-      :positions="recoveryWords.check.positions.value"
-      :entered="recoveryWords.check.entered.value"
-      :wrong="recoveryWords.check.wrong.value"
-      :is-busy="recoveryWords.isBusy.value"
-      @check="recoveryWords.actions.open('check')"
-      @show="recoveryWords.actions.open('show')"
-      @share="recoveryWords.handOff.share(recoveryWords.shown.value)"
-      @copy="recoveryWords.handOff.copy(recoveryWords.shown.value)"
-      @finish="recoveryWords.actions.finish"
-      @back="recoveryWords.actions.back"
-      @confirm="steps.confirmWords"
-      @set-entered="recoveryWords.check.setEntered"
-    />
-    <Button
-      v-if="stage === 'identity' && phoneIdentity && !phoneIdentity.isBackedUp"
-      class="sync__block sync__restore"
-      variant="outline"
-      data-testid="restore-from-words"
-      @click="steps.startRestore"
-    >
-      {{ WORDS.restoreFromWords }}
-    </Button>
-    <section v-if="stage === 'identity' && connection.label.value" class="sync__block sync__card">
-      <span class="sync__label">{{ WORDS.phoneVault }}</span>
-      <span class="sync__status" data-testid="vault-status">{{ connection.label.value }}</span>
-    </section>
-    <SyncedVaultList
-      v-if="stage === 'identity' && !connection.label.value"
-      class="sync__block"
-      :remote="connect.remote.value"
-      :question="connect.confirmation.question.value"
-      :problem="connect.problem.value"
-      :is-busy="connect.isBusy.value"
-      :can-connect="connection.isConnectable.value"
-      @connect="connect.connectExisting"
-      @connect-new="connect.connectNew"
-      @confirm="connect.confirmation.confirm"
-      @cancel="connect.confirmation.cancel"
-      @retry="connect.load"
-    />
-    <p
-      v-if="recoveryWords.notice.value.text"
-      class="sync__block"
-      :class="noticeClass"
-      role="status"
-    >
-      {{ recoveryWords.notice.value.text }}
-    </p>
-    <p v-if="problem" class="sync__block sync__problem" role="alert">{{ problem }}</p>
+        {{ recoveryWords.notice.value.text }}
+      </p>
+      <p v-if="problem" class="sync__block sync__problem" role="alert">{{ problem }}</p>
     </template>
   </div>
 </template>
@@ -246,12 +225,6 @@ const noticeClass = computed(() =>
 .sync__label {
   color: var(--numen-hushed);
   font-size: 0.8125rem;
-}
-
-.sync__fingerprint {
-  font-family: var(--numen-font-mono);
-  font-size: 0.9375rem;
-  word-break: break-word;
 }
 
 .sync__status {

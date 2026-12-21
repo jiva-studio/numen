@@ -6,7 +6,11 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope } from 'vue'
 import { createIdentityApi } from '@/entities/identity'
-import { COMPUTER_IDENTITY, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import {
+  COMPUTER_IDENTITY,
+  RECOVERY_WORDS,
+  createIdentityCore,
+} from '@/shared/testing/identityCore'
 import { LINK_TEXT, NEW_DEVICE } from '@/shared/testing/linkCore'
 import { WORDS } from '../words'
 import { useDeviceLink } from './useDeviceLink'
@@ -45,7 +49,9 @@ async function openHost(options: Parameters<typeof createIdentityCore>[0] = {}) 
 }
 
 function openJoiner() {
-  const core = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
+  const core = createIdentityCore({
+    link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint },
+  })
   const reads = createReads()
   return { core, reads, link: useDeviceLink(createIdentityApi(core.rpc).link, reads.wait) }
 }

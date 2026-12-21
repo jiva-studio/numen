@@ -42,11 +42,15 @@ export function createLinkApi(rpc: MobileClients['identity']): LinkApi {
     answer.ok ? asValue(read(answer.value)) : asFailure(describeFailure(answer.error))
   const done = (): undefined => undefined
   return {
-    showCode: () => runCall(async () => readAnswer(await link.startLink('host', 'show', ''), readLink)),
+    showCode: () =>
+      runCall(async () => readAnswer(await link.startLink('host', 'show', ''), readLink)),
     readCode: (text) =>
-      runCall(async () => readAnswer(await link.startLink('joiner', 'scan', text.trim()), readLink)),
+      runCall(async () =>
+        readAnswer(await link.startLink('joiner', 'scan', text.trim()), readLink),
+      ),
     getLink: () => runCall(async () => readAnswer(await link.getLink(), readLink)),
-    decide: (isApproved) => runCall(async () => readAnswer(await link.decideLink(isApproved), done)),
+    decide: (isApproved) =>
+      runCall(async () => readAnswer(await link.decideLink(isApproved), done)),
     confirmJoin: (isApproved) =>
       runCall(async () => readAnswer(await link.confirmJoin(isApproved), done)),
     cancel: () => runCall(async () => readAnswer(await link.cancelLink(), done)),

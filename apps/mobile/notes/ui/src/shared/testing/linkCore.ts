@@ -53,7 +53,8 @@ export interface LinkCoreOptions {
   readonly offeredAccount?: string
 }
 
-const isEnded = (link: WireLink): boolean => link.phase === PHASE.linked || link.phase === PHASE.failed
+const isEnded = (link: WireLink): boolean =>
+  link.phase === PHASE.linked || link.phase === PHASE.failed
 
 export function createLinkCore(identity: LinkIdentity, options: LinkCoreOptions = {}) {
   const calls = { startLink: 0, getLink: 0, decideLink: 0, confirmJoin: 0, cancelLink: 0 }
@@ -121,14 +122,16 @@ export function createLinkCore(identity: LinkIdentity, options: LinkCoreOptions 
     decideLink: (request: { approve: boolean }) => {
       calls.decideLink += 1
       sent.decided.push(request.approve)
-      if (link?.phase !== PHASE.confirmPeer) return { error: WIRE_ERROR_CODE.NO_LINK, detail: 'nothing to decide' }
+      if (link?.phase !== PHASE.confirmPeer)
+        return { error: WIRE_ERROR_CODE.NO_LINK, detail: 'nothing to decide' }
       end(request.approve ? PHASE.linked : PHASE.failed, request.approve ? 0 : REASON.declined)
       return {}
     },
     confirmJoin: (request: { approve: boolean }) => {
       calls.confirmJoin += 1
       sent.joined.push(request.approve)
-      if (link?.phase !== PHASE.confirmAccount) return { error: WIRE_ERROR_CODE.NO_LINK, detail: 'nothing to confirm' }
+      if (link?.phase !== PHASE.confirmAccount)
+        return { error: WIRE_ERROR_CODE.NO_LINK, detail: 'nothing to confirm' }
       if (request.approve) identity.join(link.accountFingerprint)
       end(request.approve ? PHASE.linked : PHASE.failed, request.approve ? 0 : REASON.declined)
       return {}

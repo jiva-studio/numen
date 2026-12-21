@@ -1,4 +1,4 @@
-import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
+import { getCurrentScope, onScopeDispose, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import type { Result } from '@numen/result'
 import { runInBackground } from '@numen/ui'
 import { isLinkEnded, type LinkApi, type PhoneLink } from '@/entities/identity'
@@ -23,6 +23,44 @@ const waitFor = (ms: number, signal: AbortSignal): Promise<void> =>
     })
   })
 
+/** What the reads of one link use and change. */
+interface LinkReads {
+  readonly api: LinkApi
+  readonly wait: (ms: number, signal: AbortSignal) => Promise<void>
+  readonly link: ShallowRef<PhoneLink | undefined>
+  readonly problem: Ref<string>
+}
+
+/**
+ * Reads the link every half second until it is linked or failed. A link that waits for its channel longer than the
+ * limit is cancelled and forgotten; a failed link, or reads that keep failing, leave the reason in `problem`.
+ */
+async function readUntilEnded(reads: LinkReads, signal: AbortSignal): Promise<void> {
+  const { api, link, problem } = reads
+  let waitedForChannel = 0
+  let failures = 0
+  while (link.value !== undefined && !isLinkEnded(link.value)) {
+    await reads.wait(READ_INTERVAL_MS, signal)
+    const read = await api.getLink()
+    if (signal.aborted) return
+    if (!read.ok) {
+      failures += 1
+      if (failures < READ_FAILURE_LIMIT) continue
+      problem.value = read.error
+      return
+    }
+    failures = 0
+    link.value = read.value
+    waitedForChannel = read.value.phase === 'waitingForChannel' ? waitedForChannel + READ_INTERVAL_MS : 0
+    if (waitedForChannel < CHANNEL_LIMIT_MS) continue
+    problem.value = WORDS.stalled
+    link.value = undefined
+    await api.cancel()
+    return
+  }
+  if (link.value?.phase === 'failed') problem.value = WORDS.reason(link.value.reason)
+}
+
 /**
  * The link of a device to the identity by a QR code. `showCode` starts the link of a new device on the phone that has
  * the identity: `link.qrText` is the code to draw, and the phase `confirmPeer` asks the person about the new device
@@ -41,33 +79,6 @@ export function useDeviceLink(
   const isBusy = ref(false)
   let reading: AbortController | undefined
 
-  async function cancelStalled(): Promise<void> {
-    problem.value = WORDS.stalled
-    link.value = undefined
-    await api.cancel()
-  }
-
-  async function readUntilEnded(signal: AbortSignal): Promise<void> {
-    let waitedForChannel = 0
-    let failures = 0
-    while (link.value !== undefined && !isLinkEnded(link.value)) {
-      await wait(READ_INTERVAL_MS, signal)
-      const read = await api.getLink()
-      if (signal.aborted) return
-      if (!read.ok) {
-        failures += 1
-        if (failures < READ_FAILURE_LIMIT) continue
-        problem.value = read.error
-        return
-      }
-      failures = 0
-      link.value = read.value
-      waitedForChannel = read.value.phase === 'waitingForChannel' ? waitedForChannel + READ_INTERVAL_MS : 0
-      if (waitedForChannel >= CHANNEL_LIMIT_MS) return cancelStalled()
-    }
-    if (link.value?.phase === 'failed') problem.value = WORDS.reason(link.value.reason)
-  }
-
   async function start(call: () => Promise<Result<PhoneLink, string>>): Promise<void> {
     await stop()
     const controller = new AbortController()
@@ -84,7 +95,7 @@ export function useDeviceLink(
       return
     }
     link.value = started.value
-    runInBackground(readUntilEnded(controller.signal), (error: unknown) => {
+    runInBackground(readUntilEnded({ api, wait, link, problem }, controller.signal), (error: unknown) => {
       if (!controller.signal.aborted) problem.value = formatError(error)
     })
   }

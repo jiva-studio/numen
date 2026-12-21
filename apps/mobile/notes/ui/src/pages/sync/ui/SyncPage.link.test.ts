@@ -10,7 +10,11 @@ import { createSyncApi } from '@/entities/synced-vault'
 import { LinkScanner } from '@/features/device-link'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { COMPUTER_IDENTITY, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import {
+  COMPUTER_IDENTITY,
+  RECOVERY_WORDS,
+  createIdentityCore,
+} from '@/shared/testing/identityCore'
 import { LINK_TEXT, NEW_DEVICE } from '@/shared/testing/linkCore'
 import { createPluginFetch, PluginRefusal } from '@/shared/testing/pluginFetch'
 import { PHONE_VAULT_ID, SYNC_SERVICE } from '@/shared/testing/syncWire'
@@ -22,7 +26,9 @@ const refuseCamera = (): Promise<MediaStream> =>
   Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
 
 async function openSync(hasIdentity: boolean) {
-  const core = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
+  const core = createIdentityCore({
+    link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint },
+  })
   if (hasIdentity) await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
   const plugin = createPluginFetch({
     ListRemoteVaults: { vaults: [] },
