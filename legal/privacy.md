@@ -1,12 +1,12 @@
 ---
 title: Privacy Policy
-updated: 19 December 2026
+updated: 21 December 2026
 ---
 
 ## Summary
 
 - The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service.
-- The first use of Numen Sync or Numen Compute creates an Identity on your device, which replaces an account with a name and a password. Our account server holds its public key and the list of its devices, and deletes an Identity that holds nothing paid at most 12 months after its last use.
+- The first use of Numen Sync or Numen Compute creates an Identity on your device, which replaces an account with a name and a password. Our account server holds its public key and the list of its devices. It deletes an Identity that holds nothing but its sign-ins 30 days after its last use, and any other Identity 12 months after its last use or after the end of its last paid period, whichever is later.
 - This website uses no analytics, no advertising and no cookies.
 
 ## 1. Controller
@@ -31,7 +31,7 @@ updated: 19 December 2026
 
 **3.3** To limit the number of new accounts opened from one network, the account server holds a keyed form of the network address of the device in memory for a short time. It never writes the address or its keyed form into its database or its logs. Basis: our legitimate interest in protecting the services from abuse.
 
-**3.4** An Identity that holds nothing paid and is not used is deleted, with its account, at most 12 months after its last use. We do not warn before this deletion: we hold no way to reach you. The data that Numen Sync and Numen Compute keep for the Identity are deleted with it, as their policies state. If you use the Identity again after the deletion, the account server opens a new, empty account for it. An Identity is not deleted for lack of use while it holds a Subscription.
+**3.4** An Identity that holds nothing but its sign-ins (no second device, no vault, no shared folder, no use of Numen Compute, no backup of clause 3.1 and no purchase, now or before) is deleted, with its account, 30 days after its last use. Any other Identity is deleted, with its account, 12 months after its last use or after the end of its last paid period, whichever is later. We do not warn before this deletion: we hold no way to reach you. The data that Numen Sync and Numen Compute keep for the Identity are deleted with it, as their policies state. If you use the Identity again after the deletion, the account server opens a new, empty account for it. An Identity is not deleted for lack of use while it holds a Subscription.
 
 **3.5** The account server uses the hosting, the database and the providers of Numen Sync, as clause 6 of the [Privacy Policy of Numen Sync](/sync/privacy) states.
 
