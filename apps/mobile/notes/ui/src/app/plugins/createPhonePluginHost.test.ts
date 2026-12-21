@@ -17,6 +17,7 @@ import {
 } from '@numen/plugin-host'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
+import { createNoteCommands } from '@/features/note-create'
 import { createMobileClients, createSettingsClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
@@ -107,6 +108,7 @@ async function startPlex(
   const opened: string[] = []
   const errors: unknown[] = []
   const seen: Seen = { changes: [], thickness: [] }
+  const asked = { newNotes: 0 }
   const settings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
   await settings.api.read()
   const phone = createPhonePluginHost({
@@ -117,16 +119,20 @@ async function startPlex(
       select: () => undefined,
       showError: (text) => errors.push(text),
     }),
+    commands: createNoteCommands(() => {
+      asked.newNotes += 1
+    }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
     relations: createRelations(clients.notes, async () => []),
     settings,
+    wire: { origin: 'http://127.0.0.1:41000', token: 'phone-token' },
     onError: (_pluginId, error) => errors.push(error),
   })
   await startPhonePlugins(phone, [PLEX_PLUGIN], {
     fetch: servePageFiles(manifest),
     importModule: async () => createModule(seen),
   })
-  return { phone, seen, opened, errors, settings }
+  return { phone, seen, opened, errors, settings, asked }
 }
 
 describe('a plugin frontend on the phone', () => {
@@ -169,6 +175,19 @@ describe('a plugin frontend on the phone', () => {
     await flushPromises()
 
     expect(seen.thickness).toStrictEqual([3, 4])
+  })
+
+  it('asks for the title of a new note when the plugin runs Create note, and answers no note made yet', async () => {
+    let made: string | undefined
+    const { asked, errors } = await startPlex(() => ({
+      activate: async (_plugin: PluginContext, host: HostServices) => {
+        made = await host.ui.commands?.run('app:note.create')
+      },
+    }))
+
+    expect(errors).toStrictEqual([])
+    expect(asked.newNotes).toBe(1)
+    expect(made).toBe('')
   })
 
   it('drops the plex once the plugin is stopped', async () => {

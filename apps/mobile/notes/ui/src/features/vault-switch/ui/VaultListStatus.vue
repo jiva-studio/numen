@@ -6,6 +6,7 @@ import { WORDS } from '../words'
 defineProps<{
   isLoading: boolean
   problem: string
+  detail: string
   isEmpty: boolean
 }>()
 </script>
@@ -23,7 +24,7 @@ defineProps<{
       <span class="vault-list-status__name" />
     </div>
   </div>
-  <SheetStatus v-else-if="problem" :title="problem" />
+  <SheetStatus v-else-if="problem" :title="problem" :detail="detail" />
   <p v-else-if="isEmpty" class="vault-list-status" role="status">{{ WORDS.empty }}</p>
 </template>
 

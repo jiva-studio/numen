@@ -4,7 +4,7 @@
  */
 import type { RowKind } from '@numen/mobile-ui'
 
-/** A file of a made-up vault, its prose when it is a note, and the notes it is joined to. */
+/** A file of a made-up vault, its prose when it is a note, the tags of its frontmatter, and the notes it is joined to. */
 export interface Entry {
   readonly path: string
   readonly title: string
@@ -12,6 +12,7 @@ export interface Entry {
   readonly kind: RowKind
   readonly isAbsent?: boolean
   readonly body?: string
+  readonly tags?: readonly string[]
   readonly parents?: readonly string[]
   readonly children?: readonly string[]
   readonly jumps?: readonly string[]
@@ -45,6 +46,7 @@ const GARDEN_ENTRIES: readonly Entry[] = [
     title: 'Tomatoes',
     folder: 'Beds',
     kind: 'text',
+    tags: ['vegetable', 'summer'],
     parents: ['Garden.md'],
     children: ['Kitchen/Tomato sauce.md', 'Beds/south-bed.jpg'],
     jumps: ['Plans/Watering schedule.md'],
@@ -63,6 +65,7 @@ const GARDEN_ENTRIES: readonly Entry[] = [
     title: 'Seeds 2027',
     folder: 'Plans',
     kind: 'text',
+    tags: ['shopping'],
     parents: ['Garden.md'],
     children: ['Plans/seed-catalog.pdf'],
     body: '# Seeds 2027\n- Black Krim tomato\n- Lacinato kale\n- Sugar snap peas\nPrices are in the catalog PDF.',
@@ -81,6 +84,7 @@ const GARDEN_ENTRIES: readonly Entry[] = [
     title: 'Recipes',
     folder: '',
     kind: 'text',
+    tags: ['kitchen'],
     children: ['Kitchen/Tomato sauce.md'],
     jumps: ['Garden.md'],
     body: '# Recipes\n- [[Tomato sauce]]',
@@ -194,3 +198,8 @@ export const VAULTS: readonly StoryVault[] = [GARDEN, WORK]
 
 /** A vault in Numen Sync that is not on the phone. */
 export const READING = { remoteId: 'reading', name: 'Reading' } as const
+
+/** A phone whose one vault was just made and holds nothing yet. */
+export const EMPTY_VAULTS: readonly StoryVault[] = [
+  { id: 'notebook', name: 'Notebook', home: '', entries: [] },
+]

@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/hostmodel"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
@@ -40,7 +41,7 @@ func newConnectionHandler(t *testing.T, service limitedService) handler {
 	open := func() (ports.Models, error) {
 		return hostmodel.New(llmtest.NewCaller(provider, connection.Call{ConnectionID: "Compute"}), clock.System{}), nil
 	}
-	srv := newServer(open, nil, hosttest.NewQueue().EnqueueWork)
+	srv := newServer(profilefiles.Directory{}, open, nil, hosttest.NewQueue().EnqueueWork)
 	srv.Update(map[string]string{"source": "connection", "connections": `[{"connection":"Compute"}]`})
 	return newHandler(srv, noPlaces, sourcehealth.New(noHealth, console.Report))
 }

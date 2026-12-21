@@ -28,11 +28,11 @@ func expectChosen(t *testing.T, choices *choicefile.Choices, account string, wan
 
 func TestChoices_KeepTheChoiceOfEachAccountAtEachServerAcrossARestart(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	if err := choicefile.New().GetChoices(server).Choose(t.Context(), "acct-1"); err != nil {
+	if err := choicefile.New(cache.GetDataDir).GetChoices(server).Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
 
-	again := choicefile.New()
+	again := choicefile.New(cache.GetDataDir)
 
 	expectChosen(t, again.GetChoices(server), "acct-1", true)
 	expectChosen(t, again.GetChoices(server), "acct-2", false)
@@ -41,7 +41,7 @@ func TestChoices_KeepTheChoiceOfEachAccountAtEachServerAcrossARestart(t *testing
 
 func TestChoices_ClearForgetsOnlyTheAccountAtTheServer(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	choices := choicefile.New()
+	choices := choicefile.New(cache.GetDataDir)
 	for _, one := range []struct{ server, account string }{{server, "acct-1"}, {server, "acct-2"}, {other, "acct-1"}} {
 		if err := choices.GetChoices(one.server).Choose(t.Context(), one.account); err != nil {
 			t.Fatal(err)
@@ -59,20 +59,20 @@ func TestChoices_ClearForgetsOnlyTheAccountAtTheServer(t *testing.T) {
 
 func TestChoices_LastWhileThePluginRunsWhereTheHostGrantsNoFolder(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, "")
-	choices := choicefile.New()
+	choices := choicefile.New(cache.GetDataDir)
 
 	if err := choices.GetChoices(server).Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
 
 	expectChosen(t, choices.GetChoices(server), "acct-1", true)
-	expectChosen(t, choicefile.New().GetChoices(server), "acct-1", false)
+	expectChosen(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", false)
 }
 
 func TestChoices_HandlesDuplicateChooseLastClearAndMissingClear(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(cache.EnvDataDir, dir)
-	choices := choicefile.New()
+	choices := choicefile.New(cache.GetDataDir)
 	c := choices.GetChoices(server)
 
 	if err := c.Clear(t.Context(), "missing"); err != nil {
@@ -116,7 +116,7 @@ func TestChoices_InvalidAddressAndCorruptOrNullJSON(t *testing.T) {
 
 	// Invalid URL falls back to raw server string.
 	rawServer := "://not-a-url"
-	choices := choicefile.New()
+	choices := choicefile.New(cache.GetDataDir)
 	if err := choices.GetChoices(rawServer).Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestChoices_WriteErrorWhenDataDirIsAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(cache.EnvDataDir, filepath.Join(fileAsDir, "sub"))
-	if err := choicefile.New().GetChoices(server).Choose(t.Context(), "acct-1"); err == nil {
+	if err := choicefile.New(cache.GetDataDir).GetChoices(server).Choose(t.Context(), "acct-1"); err == nil {
 		t.Error("expected write error when data dir parent is a file")
 	}
 }
@@ -179,7 +179,7 @@ func expectPending(t *testing.T, choices *choicefile.Choices, account string, wa
 
 func TestChoices_KeepADeletionThatWaitsAcrossARestartApartFromTheChoice(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	choices := choicefile.New().GetChoices(server)
+	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
 	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestChoices_KeepADeletionThatWaitsAcrossARestartApartFromTheChoice(t *testi
 		t.Fatal(err)
 	}
 
-	again := choicefile.New()
+	again := choicefile.New(cache.GetDataDir)
 
 	expectPending(t, again.GetChoices(server), "acct-1", true)
 	expectPending(t, again.GetChoices(other), "acct-1", false)
@@ -195,6 +195,6 @@ func TestChoices_KeepADeletionThatWaitsAcrossARestartApartFromTheChoice(t *testi
 	if err := again.GetChoices(server).ClearDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
-	expectPending(t, choicefile.New().GetChoices(server), "acct-1", false)
-	expectChosen(t, choicefile.New().GetChoices(server), "acct-1", true)
+	expectPending(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", false)
+	expectChosen(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", true)
 }

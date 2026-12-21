@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package numen.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// HostToolService is what a plugin that declares the tools capability tells the
+// host about its own tools. The host names the plugin by its token, and the
+// call needs no permission.
+service HostToolService {
+  // ReportToolsChanged tells the host that the tools the plugin offers changed
+  // while its configuration did not. The host drops the listing it keeps of the
+  // plugin and asks the plugin for its tools at the next listing.
+  rpc ReportToolsChanged(ReportToolsChangedRequest) returns (ReportToolsChangedResponse);
+}
+
+message ReportToolsChangedRequest {}
+
+message ReportToolsChangedResponse {}

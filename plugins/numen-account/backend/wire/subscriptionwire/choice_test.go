@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
@@ -55,7 +56,7 @@ func newAccountServer(t *testing.T) accountServer {
 	}, "session-1")
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: now})
 	own := device{public: public, key: key}
-	choices := datafile.New().GetChoices(remote.URL)
+	choices := datafile.New(cache.GetDataDir).GetChoices(remote.URL)
 	signIn := signin.New(signin.Deps{Identity: own, Server: address, Clock: fixedClock{now: now()}, Choices: choices})
 	access := server.NewSubscriptionAccess(server.NewSubscriptionAPI(address, signIn))
 	choose := choice.NewChoose(choice.Deps{Identity: own, Choices: choices, Wake: nil})

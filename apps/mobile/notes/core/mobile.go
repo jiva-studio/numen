@@ -43,6 +43,8 @@ import (
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
+	taxonomy "github.com/jiva-studio/numen/plugins/tools-taxonomy"
+	taxonomyservice "github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
 	plexgraph "github.com/jiva-studio/numen/plugins/views-plex-graph"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -165,7 +167,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	listener, err := listenLocal(ctx)
 	if err != nil {
 		stop()
-		return 0, errors.Join(err, opened.Close(), plugins.stop(context.Background()))
+		return 0, errors.Join(err, plugins.stop(context.Background()), opened.Close())
 	}
 
 	return c.startLocalServer(listener, stop, opened, plugins, res, filepath.Join(dir, vaultsFolder))
@@ -296,6 +298,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil),
+				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
 			)
 		},
@@ -356,11 +359,11 @@ func (c *Core) closeServer() error {
 	err := shutdownServer(ctx, current.server)
 	current.inFlight.Wait()
 	current.stop()
-	err = errors.Join(err, current.opened.Close())
+	// The plugins take the changes still queued for them as they stop, and read them from the vault.
 	if current.stopPlugins != nil {
 		err = errors.Join(err, current.stopPlugins(context.Background()))
 	}
-	return err
+	return errors.Join(err, current.opened.Close())
 }
 
 func shutdownServer(ctx context.Context, httpServer *http.Server) error {

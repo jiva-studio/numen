@@ -9,6 +9,7 @@ import {
   createOpeningPathReader,
   createPhoneVaultNotes,
   type NoteApi,
+  type NoteRequest,
   type RecentStorage,
 } from '@/entities/note'
 import {
@@ -30,6 +31,7 @@ import {
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
+import { createNoteCommands } from '@/features/note-create'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import {
   createAgentClients,
@@ -79,7 +81,7 @@ interface MobileServices {
 function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
-  const requested = shallowRef<{ readonly path: string } | null>(null)
+  const requested = shallowRef<NoteRequest | null>(null)
   const errorMessage = ref('')
   return {
     lastPath,
@@ -106,7 +108,7 @@ function createFocus() {
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, syncService, accountService, dir, legal } = await startCore()
+  const { transport, plugins, wire, syncService, accountService, dir, legal } = await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
   const vaults = createVaultApi(clients, dir)
@@ -118,7 +120,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
-      readOpeningPath: createOpeningPathReader(notes),
+      readOpeningPath: createOpeningPathReader(notes, focus.lastPath),
       open: focus.open,
       select: (path) => {
         focus.plexPath.value = path
@@ -126,9 +128,13 @@ export async function startMobileApp(): Promise<MobileServices> {
       },
       showError: focus.showError,
     }),
+    commands: createNoteCommands(() => {
+      focus.requested.value = { isNewNote: true }
+    }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     settings: pluginSettings,
+    wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
   const shipped = JSON.parse(

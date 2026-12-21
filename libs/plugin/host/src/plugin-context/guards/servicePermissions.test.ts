@@ -486,6 +486,15 @@ describe('running a command of the application', () => {
     expect(getReachedCommands()).toStrictEqual(['app:note.rename'])
   })
 
+  it('lets a plugin that may write make a note from its own button, with no slot listing it', async () => {
+    const { run, getReachedCommands } = setUp(['vault:read', 'vault:write'], false)
+
+    const refusal = await run('app:note.create', {})
+
+    expect(refusal).toBeUndefined()
+    expect(getReachedCommands()).toStrictEqual(['app:note.create'])
+  })
+
   it('refuses a plugin with no vault permission a command that only shows a note', async () => {
     const { run, getReachedCommands } = setUp([])
 

@@ -213,7 +213,7 @@ describe('createShellHost', () => {
       .addReader?.({ id: 'document', title: 'Document', component: {} })
       .dispose()
     context.plugin.register.addCommand?.({ id: 'open' } as never).dispose()
-    context.plugin.register.addSettingsView?.({ id: 'floor' } as never).dispose()
+    context.plugin.register.addSettingsView?.({ id: 'floor', component: {} }).dispose()
     expect(context.plugin.settings.get?.('key')).toBeUndefined()
     context.plugin.settings.onChange?.('key', () => undefined).dispose()
     context.host.events.onVaultChange?.(() => undefined).dispose()

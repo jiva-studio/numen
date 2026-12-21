@@ -123,7 +123,11 @@ func TestDescribe_ExplainsFirstSyncFailures(t *testing.T) {
 			err:  transfer.AccountRestrictedError{ReasonCode: "", Cause: nil},
 			want: "Sync is read-only for this account: writing is limited. Write to support@numen.md.",
 		},
-		"no vaults":           {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
+		"no vaults": {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
+		"catalog not verified": {
+			err:  fmt.Errorf("list: %w: entry 1: the signature is not valid", vaultlink.ErrInvalidCatalog),
+			want: "The list of synced vaults on the sync server did not pass its check.",
+		},
 		"no identity":         {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},
 		"key store":           {err: sessiondomain.ErrKeyStore, want: "Could not read this device's identity. Check the system keychain."},
 		"no server":           {err: sessiondomain.ErrNoServer, want: "No sync server is set. Enter the server address in the settings."},

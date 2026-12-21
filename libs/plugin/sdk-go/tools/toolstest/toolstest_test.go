@@ -74,3 +74,22 @@ func TestEachAnswerOfACallReachesTheClientWhole(t *testing.T) {
 		}
 	}
 }
+
+func TestTheHostCountsTheReportsThatTheToolsChanged(t *testing.T) {
+	host := toolstest.NewHost(t)
+	endpoint, err := hostcall.ReadVars(host.BuildVars("plugin-token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := tools.NewHostClient(endpoint)
+
+	for range 2 {
+		if err := client.ReportChanged(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if count := host.CountReports(); count != 2 {
+		t.Errorf("the host counted %d reports, want 2", count)
+	}
+}

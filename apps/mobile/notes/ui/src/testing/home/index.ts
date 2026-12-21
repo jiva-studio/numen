@@ -1,26 +1,50 @@
 /**
  * The phone screen over a core held in memory: two made-up vaults with their notes, files and relations, one vault
- * in Numen Sync, the chats with an agent that answers from a few rules, and the real Plex plugin.
+ * in Numen Sync, or one empty vault, the chats with an agent that answers from a few rules, and the real Plex plugin.
  */
 import { createFileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import { createNoteApi } from '@/entities/note'
-import { createVaultApi } from '@/entities/vault'
+import { createVaultApi, type WatchVaultChanges } from '@/entities/vault'
 import { createFileTextApi } from '@/features/file-text'
 import { createFileTextClients } from '@/shared/api/clients'
 import { createPluginHealthApi } from '@/features/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { createStoryCore, type StoryTrouble } from './fixtures/core'
+import { VAULTS, type StoryVault } from './fixtures/vaults'
 
 export { CHATS, agent } from './fixtures/chats'
 export { COMPUTE_LIMIT, SYNC_FAILURE, type StoryTrouble } from './fixtures/core'
 export { useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
+export { EMPTY_VAULTS, type StoryVault } from './fixtures/vaults'
 
-async function* watchNothing(signal: AbortSignal): AsyncGenerator<VaultChangeEvent> {
-  await new Promise((resolve) => signal.addEventListener('abort', resolve))
-  yield* []
+function watchCore(listen: (handler: (event: VaultChangeEvent) => void) => () => void) {
+  const watch: WatchVaultChanges = async function* (signal) {
+    const waiting: VaultChangeEvent[] = []
+    let wake: () => void = () => undefined
+    const stop = listen((event) => {
+      waiting.push(event)
+      wake()
+    })
+    signal.addEventListener('abort', () => wake())
+    try {
+      while (!signal.aborted) {
+        const next = waiting.shift()
+        if (next) {
+          yield next
+          continue
+        }
+        await new Promise<void>((resolve) => {
+          wake = resolve
+        })
+      }
+    } finally {
+      stop()
+    }
+  }
+  return watch
 }
 
 /**
@@ -58,9 +82,15 @@ const IDENTITY: IdentityApi = {
   },
 }
 
-/** The calls the home screen makes, answered by a core in memory that opens with the garden and has the trouble. */
-export function createStoryPhone(trouble: StoryTrouble = {}) {
-  const core = createStoryCore(trouble)
+/**
+ * The calls the home screen makes, answered by a core in memory that opens with the first vault on the phone, the
+ * garden by default, and has the trouble.
+ */
+export function createStoryPhone(
+  trouble: StoryTrouble = {},
+  onPhone: readonly StoryVault[] = VAULTS,
+) {
+  const core = createStoryCore(trouble, onPhone)
   return {
     clients: core.clients,
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
@@ -73,6 +103,6 @@ export function createStoryPhone(trouble: StoryTrouble = {}) {
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
     health: createPluginHealthApi(core.transport),
-    watch: watchNothing,
+    watch: watchCore(core.listen),
   }
 }

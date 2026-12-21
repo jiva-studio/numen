@@ -101,6 +101,10 @@ function getListingProblem(): string {
   return listing.syncProblem.value && !slots.health ? WORDS.syncedNotListed : ''
 }
 
+function getListingDetail(): string {
+  return listing.localProblem.value || !getListingProblem() ? '' : listing.syncProblem.value
+}
+
 function getChoice(id: string): SheetChoice | undefined {
   return choices.value.find((one) => one.id === id)
 }
@@ -143,6 +147,7 @@ function getChoice(id: string): SheetChoice | undefined {
         v-if="isEmpty || getListingProblem()"
         :is-loading="isEmpty && isLoading && !getListingProblem()"
         :problem="getListingProblem()"
+        :detail="getListingDetail()"
         :is-empty="isEmpty"
       />
       <div class="vault-sheet__rule" />

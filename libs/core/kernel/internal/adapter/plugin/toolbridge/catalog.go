@@ -79,3 +79,9 @@ func hasAll(permissions, required []string) bool {
 	}
 	return true
 }
+
+// DropListing forgets the tools the plugin listed, so the next listing asks the plugin again; a listing the plugin
+// answers meanwhile is not kept.
+func (c *Catalog) DropListing(pluginID string) {
+	c.plugins.listings.drop(pluginID)
+}

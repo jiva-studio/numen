@@ -187,7 +187,7 @@ func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.E
 		identity: fake, health: healthHost, process: processHost, clock: waits,
 		parts: parts{
 			identity: accountadapter.New(client), client: client, health: health.NewClient(healthEndpoint), clock: waits,
-			vaults: vaults, state: hoststore.New(vaults), process: processHost.NewClient(t),
+			vaults: vaults, state: hoststore.New(vaults), process: processHost.NewClient(t), getDataDir: cache.GetDataDir,
 		},
 	}
 }

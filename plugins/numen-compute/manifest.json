@@ -107,9 +107,10 @@
     {
       "key": "offerTranscriptionToAgent",
       "type": "boolean",
-      "title": "Offer transcription to the agent",
-      "description": "Let the agent transcribe recordings with Numen Compute",
-      "default": false
+      "title": "Transcribe with Numen Compute",
+      "description": "The agent transcribes recordings in Numen Compute",
+      "details": "The agent transcribes recordings in Numen Compute instead of on this device.",
+      "default": true
     }
   ],
   "legal": [

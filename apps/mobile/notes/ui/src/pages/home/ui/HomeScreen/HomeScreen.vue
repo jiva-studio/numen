@@ -30,11 +30,7 @@ import type { FootPage } from '../HomeFoot/HomeFoot.types'
 import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<HomeScreenProps>(), {
-  chats: () => [],
-  requested: null,
-  plexPath: null,
-})
+const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
 
 const message = defineModel<string>('message', { default: '' })
 
@@ -95,7 +91,7 @@ const footPage = computed<FootPage>(() => ({
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
   () => props.requested,
-  (asked) => asked && onOpenItem(asked.path),
+  (asked) => asked && ('path' in asked ? onOpenItem(asked.path) : newNote.ask()),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -128,6 +124,7 @@ function onBack(): void {
       <HomeViews
         v-model="view"
         :files="items.files.value"
+        :is-listing="items.isListing.value"
         :recent="recent.recent.value"
         :fresh="recent.fresh.value"
         :query="search.query.value"
@@ -140,6 +137,7 @@ function onBack(): void {
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
+        @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
       >
         <slot name="plex" />

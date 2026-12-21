@@ -16,7 +16,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 )
 
@@ -32,16 +31,17 @@ type document struct {
 	Deletions map[string][]string `json:"deletions,omitempty"`
 }
 
-// File is the data file of the plugin. It reads the data folder at each call, so the folder the host grants is the one in
-// force.
+// File is the data file of the plugin. It reads the data folder from getDir at each call, so the folder the host grants
+// is the one in force.
 type File struct {
 	mu     sync.Mutex
 	memory document
+	getDir func() (string, error)
 }
 
-// New returns the data file.
-func New() *File {
-	return &File{mu: sync.Mutex{}, memory: newDocument()}
+// New opens nothing: getDir is called at each read and write.
+func New(getDir func() (string, error)) *File {
+	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir}
 }
 
 // ReadEntrySightings returns when this device first saw each entry of the chain, nil when nothing was written yet.
@@ -155,7 +155,7 @@ func (f *File) change(apply func(stored *document) bool) error {
 }
 
 func (f *File) read() (document, error) {
-	path, isGranted := getPath()
+	path, isGranted := f.getPath()
 	if !isGranted {
 		return cloneDocument(f.memory), nil
 	}
@@ -182,7 +182,7 @@ func (f *File) read() (document, error) {
 }
 
 func (f *File) write(stored document) error {
-	path, isGranted := getPath()
+	path, isGranted := f.getPath()
 	if !isGranted {
 		f.memory = cloneDocument(stored)
 		return nil
@@ -205,8 +205,8 @@ func (f *File) write(stored document) error {
 	return nil
 }
 
-func getPath() (string, bool) {
-	dir, err := cache.GetDataDir()
+func (f *File) getPath() (string, bool) {
+	dir, err := f.getDir()
 	if err != nil {
 		return "", false
 	}

@@ -62,6 +62,7 @@ func (p plugins) listTools(ctx context.Context, except string) []tool {
 
 func (p plugins) getPluginTools(ctx context.Context, info plugin.Info) (*v1.ListToolsResponse, error) {
 	key, hasKey := p.listings.getKey(info.ID)
+	drops := p.listings.getDrops(info.ID)
 	if kept, isKept := p.listings.get(info.ID, key); hasKey && isKept {
 		return kept, nil
 	}
@@ -70,9 +71,9 @@ func (p plugins) getPluginTools(ctx context.Context, info plugin.Info) (*v1.List
 		return nil, err
 	}
 	// A configuration that changed while the plugin answered may have reached it after it listed; that
-	// listing is not kept, so the next listing asks again.
+	// listing is not kept, so the next listing asks again, and neither is a listing asked before the plugin dropped one.
 	if after, hasAfter := p.listings.getKey(info.ID); hasKey && hasAfter && after == key {
-		p.listings.put(info.ID, key, listed)
+		p.listings.put(info.ID, key, drops, listed)
 	}
 	return listed, nil
 }

@@ -161,6 +161,7 @@ func getEntries() []entry {
 		{transfer.ErrUnreadable, server.CodeFailedPrecondition, "A file of this vault could not be read, so it may not be in the cloud. Try again once it can be read."},
 		{vaultlink.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again."},
 		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
+		{vaultlink.ErrInvalidCatalog, server.CodeFailedPrecondition, "The list of synced vaults on the sync server did not pass its check."},
 	}
 }
 
