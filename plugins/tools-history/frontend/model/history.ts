@@ -100,14 +100,14 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat,
     phase.value = 'ready'
   }
 
-  const getBefore = (isReset: boolean): number => (isReset ? 0 : (loaded.value.at(-1)?.id ?? 0))
+  const getPageCursor = (isReset: boolean): number => (isReset ? 0 : (loaded.value.at(-1)?.id ?? 0))
 
   const load = async (query: PageQuery, isReset: boolean): Promise<void> => {
     if (!history || query.vaultId === '' || (!isReset && isResetting)) return
     const asked = isReset ? startReset() : ++request
     const answer = await history.listChanges({
       ...query,
-      before: getBefore(isReset),
+      before: getPageCursor(isReset),
       limit: pageSize,
     })
     if (asked !== request) return
