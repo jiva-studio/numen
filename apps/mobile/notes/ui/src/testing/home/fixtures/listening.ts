@@ -4,7 +4,11 @@
  */
 import { onBeforeUnmount, type Ref } from 'vue'
 
-const SAID = 'Add buy tomato seeds to my seeds list for next year'.split(' ')
+/** The sentence the stand-in writes into the message during a recording. */
+export const HEARD =
+  'Add to the launch checklist: Marco runs the load test on Thursday and Lena writes the guide'
+
+const SAID = HEARD.split(' ')
 
 export function useListeningStandIn(message: Ref<string>) {
   let ticker: ReturnType<typeof setInterval> | undefined

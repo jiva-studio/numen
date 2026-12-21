@@ -294,6 +294,19 @@ describe('useVaultSwitch', () => {
     expect(vaults.listing.vaults.value).toHaveLength(2)
   })
 
+  it('leaves the only vault of the phone to the core, which fails it, and says why', async () => {
+    const core = createVaultsCore([GARDEN], [{ remoteId: 'remote-Garden', name: 'Garden', vaultId: GARDEN.id }])
+    const { vaults } = await loadVaults(core, { isLinked: true })
+    await vaults.choose(GARDEN.id)
+
+    await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+
+    expect(core.calls.filter((call) => call.method === 'RemoveVaultCopy')).toHaveLength(1)
+    expect(vaults.problem.value).not.toBe('')
+    expect(core.getOpenId()).toBe(GARDEN.id)
+    expect(vaults.listing.vaults.value).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
+  })
+
   it('keeps a vault that does not sync and says why', async () => {
     const core = createVaultsCore([FIRST, GARDEN])
     const { vaults } = await loadVaults(core, { isLinked: true })

@@ -1,10 +1,11 @@
 /**
  * The client of the JSON methods a plugin's backend serves.
  *
- * A method is a POST of JSON to `/<service>/<method>`; the window forwards it to the plugin that
- * declares the service in its manifest. A stream is a method answered as Server-Sent Events.
+ * A method is a POST of JSON to `/<service>/<method>` on the wire of the window, which forwards it
+ * to the plugin that declares the service in its manifest. A stream is a method answered as
+ * Server-Sent Events.
  */
-import { getOrigin } from './transport'
+import { getOrigin, getWireFetch, getWireHeaders } from './transport'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { parseEvents } from './stream'
 import { BUSY_RETRY_DELAY_MS, MAX_BUSY_RETRIES } from './busy'
@@ -104,6 +105,7 @@ const createRequest = <Req>(
 ): RequestInit => ({
   method: 'POST',
   headers: {
+    ...getWireHeaders(),
     'Content-Type': 'application/json',
     Accept: accept,
     ...(options.startsPlugin === false ? { [START_PLUGIN_HEADER]: START_PLUGIN_NEVER } : {}),
@@ -134,7 +136,7 @@ async function* readEvents(
 export const createApi = (service: string, options: ApiOptions = {}): Api => {
   const getUrl = (method: string): string => `${options.origin ?? getOrigin()}/${service}/${method}`
   const send = (url: string, init: RequestInit): Promise<Response> =>
-    (options.fetch ?? fetch)(url, init)
+    (options.fetch ?? getWireFetch())(url, init)
 
   const callOnce = async <Req, Res>(
     method: string,

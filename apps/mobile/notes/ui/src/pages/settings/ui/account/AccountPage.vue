@@ -1,0 +1,135 @@
+<script setup lang="ts">
+/**
+ * The page of the identity. With none: what Numen Sync needs, and the three ways to get one, each a page (create it,
+ * restore it from the 12 words, or use the identity of another device by its QR code). With one: its fingerprint in
+ * lines of four groups; that the recovery words were checked once the backup is done (until then it is a problem of
+ * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
+ * asked); the devices of the identity with the link of a new one; and the deletion of the identity from this phone.
+ * Removing a device and deleting the identity ask first.
+ */
+import { computed, shallowRef } from 'vue'
+import { Fingerprint } from '@lucide/vue'
+import { ActionSheet, CodeHeading, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { reportFailure, runInBackground } from '@numen/ui'
+import type { PhoneIdentity } from '@/entities/identity'
+import { DEVICE_LINK_WORDS } from '@/features/device-link'
+import { breakFingerprint } from '../../lib/fingerprint'
+import type { DeviceRow, Devices } from '../../model/useDevices'
+import { WORDS } from '../../words'
+
+/* --------------------------------- Props ---------------------------------- */
+const props = defineProps<{ identity: PhoneIdentity | undefined; isReplaceAsked: boolean; devices: Devices }>()
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: [] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const removing = shallowRef<DeviceRow | null>(null)
+const isDeleting = shallowRef(false)
+const code = computed(() => breakFingerprint(props.identity?.accountFingerprint ?? ''))
+
+/* -------------------------------- Handlers -------------------------------- */
+function onRemove(device: DeviceRow): void {
+  removing.value = null
+  runInBackground(props.devices.remove(device.fingerprint), reportFailure)
+}
+
+function onDelete(): void {
+  runInBackground(props.devices.deleteIdentity(), reportFailure)
+}
+</script>
+
+<template>
+  <template v-if="identity === undefined">
+    <PageNote>{{ WORDS.noIdentity }}</PageNote>
+    <SettingsGroup>
+      <ValueRow
+        :title="WORDS.createIdentity"
+        :detail="WORDS.createIdentityDetail"
+        data-testid="create-identity"
+        @open="emit('create')"
+      />
+      <ValueRow
+        :title="WORDS.restoreFromWords"
+        :detail="WORDS.restoreFromWordsDetail"
+        data-testid="restore-from-words"
+        @open="emit('restore')"
+      />
+      <ValueRow
+        :title="DEVICE_LINK_WORDS.useExisting"
+        :detail="DEVICE_LINK_WORDS.joinHint"
+        data-testid="use-existing"
+        @open="emit('scan')"
+      />
+    </SettingsGroup>
+  </template>
+
+  <template v-else>
+    <CodeHeading :icon="Fingerprint" :title="WORDS.identity" :code="code" />
+    <SettingsGroup v-if="identity.isBackedUp" :title="WORDS.recoveryWords">
+      <ValueRow :title="WORDS.wordsChecked" :detail="WORDS.noKeptWords" is-static />
+    </SettingsGroup>
+    <SettingsGroup v-else>
+      <ValueRow
+        :title="WORDS.restoreFromWords"
+        :detail="WORDS.restoreFromWordsDetail"
+        data-testid="restore-from-words"
+        @open="emit('restore')"
+      />
+    </SettingsGroup>
+    <SettingsGroup :title="WORDS.devices">
+      <ValueRow
+        v-for="device in devices.rows.value"
+        :key="device.fingerprint"
+        :title="device.name"
+        :detail="device.detail"
+        :is-static="!device.isRemovable"
+        data-testid="device"
+        @open="removing = device"
+      />
+      <ValueRow
+        :title="DEVICE_LINK_WORDS.linkNewDevice"
+        :detail="DEVICE_LINK_WORDS.hostStep"
+        data-testid="link-device"
+        @open="emit('link')"
+      />
+    </SettingsGroup>
+    <PageNote v-if="devices.problem.value" tone="alarm" role="alert">{{ devices.problem.value }}</PageNote>
+    <SettingsGroup>
+      <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityTitle" @open="isDeleting = true" />
+    </SettingsGroup>
+    <ActionSheet
+      v-if="removing"
+      open
+      :title="WORDS.removeDeviceTitle"
+      :detail="WORDS.removeDeviceWarning(removing.name, removing.fingerprint)"
+      :items="[]"
+      :cancel-label="WORDS.cancel"
+      :done-label="WORDS.removeDevice"
+      done-tone="alarm"
+      @update:open="removing = null"
+      @done="onRemove(removing)"
+    />
+    <ActionSheet
+      v-model:open="isDeleting"
+      :title="WORDS.deleteIdentityTitle"
+      :detail="WORDS.deleteIdentityWarning"
+      :items="[]"
+      :cancel-label="WORDS.cancel"
+      :done-label="WORDS.delete"
+      done-tone="alarm"
+      @done="onDelete"
+    />
+    <ActionSheet
+      :open="isReplaceAsked"
+      :title="WORDS.replaceTitle"
+      :detail="WORDS.replaceText"
+      :items="[]"
+      :cancel-label="WORDS.cancel"
+      :done-label="WORDS.replace"
+      done-tone="alarm"
+      @done="emit('replace')"
+      @cancel="emit('keep')"
+    />
+  </template>
+</template>

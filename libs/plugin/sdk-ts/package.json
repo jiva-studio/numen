@@ -12,6 +12,7 @@
     "./contracts/testing": "./src/contracts/testing/index.ts",
     "./testing": "./src/testing/index.ts",
     "./host-modules": "./src/hostModules.ts",
+    "./wire": "./src/wire.ts",
     "./vite": "./src/vite.ts"
   },
   "scripts": {

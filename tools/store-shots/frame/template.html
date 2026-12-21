@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../apps/landing/src/styles/themes/landing.css" />
+    <link rel="stylesheet" href="theme/field.css" />
+    <link rel="stylesheet" href="template.css" />
+  </head>
+  <body>
+    <script>
+      if (location.search === '?feature') document.body.classList.add('is-feature')
+    </script>
+    <h1 id="caption"></h1>
+    <div class="phone"><img id="screen" alt="" /></div>
+    <div class="feature">
+      <img id="icon" src="../../../apps/landing/public/favicon.svg" alt="" />
+      <div>
+        <p id="title"></p>
+        <p id="tagline"></p>
+      </div>
+    </div>
+  </body>
+</html>

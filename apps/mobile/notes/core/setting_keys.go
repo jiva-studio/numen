@@ -1,0 +1,79 @@
+package core
+
+import (
+	"encoding/json"
+	"slices"
+
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+)
+
+// phonePlugins are the ids, read from their manifests, of the built-in plugins whose settings the settings screen of
+// the phone shows: Numen Sync, Numen Agent, the Plex graph, and the plugin of semantic search, whose switch the screen
+// also writes.
+type phonePlugins struct {
+	sync   string
+	agent  string
+	plex   string
+	search string
+}
+
+// settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id. They
+// are the settings ui/src/pages/settings/sections.json lists for the built-in plugins, and the switch of semantic
+// search (whether it is on and the connection it embeds through); a test holds them and the file the same. A settings
+// JSON keeps of each plugin its allowed keys alone, and a plugin list keeps the plugins with allowed settings, each
+// with the declarations of those settings alone.
+type settingKeys map[string][]string
+
+func newPhoneSettingKeys(ids phonePlugins) settingKeys {
+	return settingKeys{
+		ids.sync:  {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
+		ids.agent: {"temperature", "maxTokens", "maxSteps"},
+		ids.plex: {
+			"references", "activateCreated", "activateLinked", "showPills", "alignToGrid", "lineThickness", "animationLength",
+		},
+		ids.search: {"minChunkLength", "chunkTokens", "enabled", "source", "connections"},
+	}
+}
+
+func (k settingKeys) has(path []string) bool {
+	return len(path) == 2 && slices.Contains(k[path[0]], path[1])
+}
+
+func (k settingKeys) filterSettings(settingsJSON string) (string, error) {
+	var owners map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(settingsJSON), &owners); err != nil {
+		return "", err
+	}
+	kept := map[string]map[string]json.RawMessage{}
+	for plugin, keys := range k {
+		raw, isSet := owners[plugin]
+		if !isSet {
+			continue
+		}
+		var values map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &values); err != nil {
+			return "", err
+		}
+		own := map[string]json.RawMessage{}
+		for _, key := range keys {
+			if value, isSet := values[key]; isSet {
+				own[key] = value
+			}
+		}
+		kept[plugin] = own
+	}
+	filtered, err := json.Marshal(kept)
+	// gomutants:disable-next-line RETURN_ERROR_NIL reason="the maps hold only values json.Unmarshal has just read, so Marshal of them never fails"
+	return string(filtered), err
+}
+
+func (k settingKeys) filterPlugins(plugins []*v1.PluginInfo) []*v1.PluginInfo {
+	kept := slices.DeleteFunc(plugins, func(one *v1.PluginInfo) bool { return k[one.GetId()] == nil })
+	for _, one := range kept {
+		one.Settings = slices.DeleteFunc(one.GetSettings(), func(setting *v1.PluginSetting) bool {
+			return !slices.Contains(k[one.GetId()], setting.GetKey())
+		})
+		one.SettingGroups = nil
+	}
+	return kept
+}

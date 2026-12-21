@@ -1,26 +1,54 @@
 /**
- * The whole phone as one screen: Plex, the notes and the chats of a made-up garden vault side by side, a note or a
- * chat opened over them, and the floating bar. The notes, files and vaults come from a core held in memory through
- * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it.
- * Everything can be used: the capsule and a swipe switch the views, a row opens its note, the agent button opens the
- * message field (hold it to talk), an answer opens its chat, and the avatar opens the vaults.
+ * The whole phone as one screen: Plex, the notes and the chats of a made-up notebook vault side by side, a note or a
+ * chat opened over them, and the floating bar. The notes, files and vaults come from a core held in memory through the
+ * real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. Everything
+ * can be used: the capsule and a swipe switch the views, a row opens its note, the agent button opens the message
+ * field (hold it to talk), an answer opens its chat, and the avatar opens the vaults.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { COMPUTE_LIMIT, SYNC_FAILURE } from '@/testing/home'
-import { PHONE_STORY, getButton, openView } from '@/testing/home/phoneStory'
+import {
+  COMPUTE_LIMIT,
+  SYNC_FAILURE,
+  focusInPlex,
+  getButton,
+  openNote,
+  openView,
+  sendMessage,
+} from '@/testing/home'
+import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = { title: 'Phone/Home screen', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
 
-/** Plex around the garden: the real plugin draws the note in focus with its children and its jump. */
+/**
+ * Plex around the notebook: the real plugin draws the note the vault opens with and its children, and the real Taxonomy
+ * plugin the tags of each under its node.
+ */
 export const APhone: Story = {
   play: async ({ canvasElement }) => {
     const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
-    for (const title of ['Garden', 'Tomatoes', 'Compost', 'Recipes']) {
-      await waitFor(() => expect(plex.getAllByText(title).length).toBeGreaterThan(0))
+    for (const text of ['Home', 'Work', '2027 goals', 'Lisbon in April', 'goals', 'travel']) {
+      await waitFor(() => expect(plex.getAllByText(text).length).toBeGreaterThan(0))
+    }
+  },
+}
+
+/** Plex walked down to Atlas: its parents above, its children below, and the tags of each note under its node. */
+export const ANoteInPlex: Story = {
+  play: async ({ canvasElement }) => {
+    const plex = await focusInPlex(canvasElement, ['Work', 'Atlas'])
+    for (const label of [
+      '2027 goals, parent',
+      'Field team, parent',
+      'Offline sync design, child',
+    ]) {
+      await expect(await plex.findByLabelText(label)).toBeVisible()
+    }
+    for (const text of ['project', 'mobile', 'goals', 'planning', 'design', 'sync', 'meeting']) {
+      await waitFor(() => expect(plex.getAllByText(text).length).toBeGreaterThan(0))
     }
   },
 }
@@ -30,7 +58,14 @@ export const TheNotes: Story = {
   play: async ({ canvasElement }) => {
     await openView(canvasElement, 'Notes')
     const list = await within(canvasElement).findByTestId('note-list')
-    await waitFor(() => expect(within(list).getByText('Tomatoes')).toBeVisible())
+    await waitFor(() => expect(within(list).getByText('Atlas decisions')).toBeVisible())
+  },
+}
+
+/** A row opens its note over the views, with Back and Edit in the bar. */
+export const ANote: Story = {
+  play: async ({ canvasElement }) => {
+    await openNote(canvasElement)
   },
 }
 
@@ -38,14 +73,12 @@ export const TheNotes: Story = {
 export const OpensANote: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await openView(canvasElement, 'Notes')
-    await userEvent.click(canvas.getAllByRole('button', { name: /^Tomatoes/ })[0]!)
-    await waitFor(() =>
-      expect(canvas.getByRole('heading', { name: 'Tomatoes', level: 1 })).toBeVisible(),
-    )
+    await openNote(canvasElement)
     await userEvent.click(getButton(canvasElement, 'Edit'))
     const markdown = canvas.getByRole('textbox', { name: 'Markdown of the note' })
-    await expect((markdown as HTMLTextAreaElement).value).toContain('San Marzano')
+    await expect((markdown as HTMLTextAreaElement).value).toContain(
+      'discoverability and understanding',
+    )
     await userEvent.click(getButton(canvasElement, 'Done'))
     await userEvent.click(getButton(canvasElement, 'Back'))
     await waitFor(() =>
@@ -59,12 +92,13 @@ export const AChat: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openView(canvasElement, 'Chats')
-    await userEvent.click(canvas.getByRole('button', { name: /What to plant in March/ }))
+    await userEvent.click(canvas.getByRole('button', { name: /What we decided about sync/ }))
     const page = within(await canvas.findByRole('region', { name: 'Page' }))
     await expect(
       await page.findByText(
         (_, element) =>
-          element?.tagName === 'P' && /Peas, kale and spinach/u.test(element.textContent ?? ''),
+          element?.tagName === 'P' &&
+          /newest edit of a field wins/u.test(element.textContent ?? ''),
       ),
     ).toBeVisible()
     await expect(
@@ -79,7 +113,7 @@ export const AModel: Story = {
     const canvas = within(canvasElement)
     const body = within(canvasElement.ownerDocument.body)
     await openView(canvasElement, 'Chats')
-    await userEvent.click(canvas.getByRole('button', { name: /What to plant in March/ }))
+    await userEvent.click(canvas.getByRole('button', { name: /What we decided about sync/ }))
     await userEvent.click(await canvas.findByRole('button', { name: 'Model: Heron' }))
     const sheet = await body.findByRole('dialog', { name: 'Model' })
     await userEvent.click(within(sheet).getByRole('button', { name: /^Wren/ }))
@@ -87,51 +121,64 @@ export const AModel: Story = {
   },
 }
 
+/** A message sent from the notes is answered in a card above the bar, with Undo for the change it made. */
+export const AnAnswerCard: Story = {
+  play: async ({ canvasElement }) => {
+    await openView(canvasElement, 'Notes')
+    const answer = await sendMessage(canvasElement)
+    await waitFor(() => expect(within(answer).getByRole('button', { name: 'Undo' })).toBeVisible())
+  },
+}
+
 /** A message sent from the views is answered in a card above the bar, and the card opens the chat. */
 export const AnAnswer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
-    await userEvent.type(
-      canvas.getByRole('textbox', { name: 'Message to Numen' }),
-      'Add buy tomato seeds',
-    )
-    await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
-    const answer = await canvas.findByRole('status')
-    await expect(answer).toHaveTextContent('Added “Buy tomato seeds” to Seeds 2027')
+    const answer = await sendMessage(canvasElement)
     await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
     const page = await canvas.findByRole('region', { name: 'Page' })
-    await waitFor(() => expect(within(page).getAllByText('Add buy tomato seeds')).toHaveLength(2))
+    await waitFor(() =>
+      expect(within(page).getAllByText('Add review Anna’s badge mockups')).toHaveLength(2),
+    )
   },
 }
 
-/** A search of the notes: Compost by its title, then Garden, whose text names the compost. */
+/** A search of the notes for a topic: every note that mentions it, each with its line. */
 export const ASearch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openView(canvasElement, 'Notes')
-    await userEvent.click(getButton(canvasElement, 'Search Garden'))
-    await userEvent.type(canvas.getByRole('searchbox'), 'compost')
+    await userEvent.click(getButton(canvasElement, 'Search Notebook'))
+    await userEvent.type(canvas.getByRole('searchbox'), 'offline')
     const list = await canvas.findByTestId('note-list')
     await waitFor(() =>
       expect(
         within(list)
           .getAllByTestId('file-row')
           .map((row) => row.dataset['path']),
-      ).toStrictEqual(['Beds/Compost.md', 'Garden.md']),
+      ).toStrictEqual([
+        'Work.md',
+        'Projects/Atlas.md',
+        'Projects/Offline sync design.md',
+        'Projects/Launch checklist.md',
+        'Projects/Hiring.md',
+        'Meetings/Atlas weekly 12 Jan.md',
+        'Journal/2027-01-14.md',
+        'Reading/The Design of Everyday Things.md',
+      ]),
     )
   },
 }
 
-/** The avatar opens the vaults, headed by the reached chat limit of Numen Compute; choosing Work draws Work. */
+/** The avatar opens the vaults, headed by the reached chat limit of Numen Compute; choosing Family draws Family. */
 export const TheVaults: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(getButton(canvasElement, 'Garden, switch vault'))
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
     await waitFor(() => expect(within(sheet).getByText(COMPUTE_LIMIT.text)).toBeVisible())
-    await userEvent.click(within(sheet).getByRole('button', { name: /^Work/ }))
-    await waitFor(() => expect(getButton(canvasElement, 'Work, switch vault')).toBeVisible())
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Family/ }))
+    await waitFor(() => expect(getButton(canvasElement, 'Family, switch vault')).toBeVisible())
   },
 }
 
@@ -140,11 +187,11 @@ export const TheVaultsWhenSyncStops: Story = {
   parameters: { trouble: SYNC_FAILURE },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(getButton(canvasElement, 'Garden, switch vault'))
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
     const status = await within(sheet).findByTestId('plugin-health')
     await expect(status).toHaveTextContent('Could not sign in')
-    await expect(status).toHaveTextContent('Could not sync the vault «Garden»')
+    await expect(status).toHaveTextContent('Could not sync the vault «Notebook»')
     await expect(within(sheet).queryByText(/look at the log/)).toBeNull()
   },
 }
@@ -161,7 +208,7 @@ export const ASearchThatFindsNothing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openView(canvasElement, 'Notes')
-    await userEvent.click(getButton(canvasElement, 'Search Garden'))
+    await userEvent.click(getButton(canvasElement, 'Search Notebook'))
     await userEvent.type(canvas.getByRole('searchbox'), 'Blueberries')
     const list = await canvas.findByTestId('note-list')
     await waitFor(() => expect(within(list).queryAllByTestId('file-row')).toHaveLength(0))

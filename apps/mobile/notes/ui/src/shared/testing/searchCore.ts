@@ -33,6 +33,7 @@ interface SearchCoreOptions {
   readonly isScanReady?: boolean
   readonly chunks?: ChunkCounts
   readonly settings?: Readonly<Record<string, unknown>>
+  readonly oldRecipeName?: string
 }
 
 /** A core with the plugin of semantic search off by default, and the clients of the phone over it. */
@@ -47,7 +48,7 @@ export function createSearchCore(options: SearchCoreOptions = {}) {
     size: 4_200_000n,
     isCurrent: true,
   }
-  const old = { recipe: OLD_RECIPE, name: '', width: 384, size: 1_536_000n, isCurrent: false }
+  const old = { recipe: OLD_RECIPE, name: options.oldRecipeName ?? '', width: 384, size: 1_536_000n, isCurrent: false }
   const recipes = options.hasRecipes === false ? [] : [current, old]
   let chunks: ChunkCounts = options.chunks ?? { vectorCount: 12, chunkCount: 12 }
   let isScanReady = options.isScanReady ?? true
