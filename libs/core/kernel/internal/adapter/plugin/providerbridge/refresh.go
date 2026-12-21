@@ -16,16 +16,14 @@ const RefreshLimit = 30 * time.Second
 // after it.
 type Background struct {
 	mu        sync.Mutex
-	ctx       context.Context
-	cancel    context.CancelFunc
+	cancels   map[*context.CancelFunc]struct{}
 	isStopped bool
 	running   sync.WaitGroup
 }
 
 // NewBackground returns the background work of a host that has not stopped.
 func NewBackground() *Background {
-	ctx, cancel := context.WithCancel(context.Background())
-	return &Background{ctx: ctx, cancel: cancel}
+	return &Background{cancels: map[*context.CancelFunc]struct{}{}}
 }
 
 // RunRefresh runs work on a goroutine of its own, within RefreshLimit.
@@ -40,8 +38,10 @@ func (b *Background) Stop() {
 	}
 	b.mu.Lock()
 	b.isStopped = true
+	for cancel := range b.cancels {
+		(*cancel)()
+	}
 	b.mu.Unlock()
-	b.cancel()
 	b.running.Wait()
 }
 
@@ -51,9 +51,18 @@ func (b *Background) run(who string, limit time.Duration, work func(ctx context.
 	if b.isStopped {
 		return
 	}
+	ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), who), limit)
+	key := &cancel
+	b.cancels[key] = struct{}{}
 	b.running.Go(func() {
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(b.ctx, who), limit)
-		defer cancel()
+		defer b.end(key)
 		work(ctx)
 	})
+}
+
+func (b *Background) end(key *context.CancelFunc) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	(*key)()
+	delete(b.cancels, key)
 }
