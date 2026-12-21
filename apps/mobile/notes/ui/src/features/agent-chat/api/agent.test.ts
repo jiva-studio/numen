@@ -23,6 +23,7 @@ const NO_CONNECTION = 21
 const NOT_FOUND = 2
 const ALL_FAILED = 22
 const RATE_LIMITED = 3
+const UNAVAILABLE = 4
 const SEVERITY_ERROR = 3
 
 const CHAT_LIMIT = {
@@ -355,6 +356,28 @@ describe('the agent of the core', () => {
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: false, error: 'No connection answers the agent' })
+  })
+
+  it('says why the row of the agent did not answer', async () => {
+    const core = createAgentCore([
+      {
+        frame: {
+          case: 'failure',
+          value: {
+            error: ALL_FAILED,
+            detail: '',
+            failures: [
+              { connectionName: 'Numen agent', reason: 'the model Heron is not served', code: UNAVAILABLE },
+            ],
+          },
+        },
+      },
+    ])
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
+    expect(reply).toStrictEqual({ ok: false, error: 'the model Heron is not served' })
   })
 
   it('says until when the chat limit of Numen Compute is reached', async () => {
