@@ -93,7 +93,7 @@ func (s *Shares) GetSharePage(ctx context.Context, id []byte, sinceSeq uint64, l
 			changes[i] = &note.SharedRevision{Stored: convertStoredRevision(change.GetChange()), MetaHash: change.GetEncMetaHash(), HasLeft: change.GetLeft()}
 		}
 	}
-	return note.SharePage{Changes: changes, NextSeq: page.GetNextSeq(), HasMore: page.GetHasMore()}, nil
+	return note.SharePage{Changes: changes, NextSeq: page.GetNextSeq(), HasMore: page.GetHasMore(), IsReset: page.GetReset_()}, nil
 }
 
 func (s *Shares) GetShareBlob(ctx context.Context, id, blobID []byte) ([]byte, error) {

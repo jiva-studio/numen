@@ -27,10 +27,15 @@ func (p *Progress) Hold(seq uint64) {
 
 // AddConflict reports the file as left in conflict and holds its change.
 func (p *Progress) AddConflict(path string, seq uint64) {
+	p.ReportConflict(path)
+	p.Hold(seq)
+}
+
+// ReportConflict reports the file as left in conflict without holding a change, for a file no change names.
+func (p *Progress) ReportConflict(path string) {
 	if !slices.Contains(p.result.Conflicts, path) {
 		p.result.Conflicts = append(p.result.Conflicts, path)
 	}
-	p.Hold(seq)
 }
 
 // AddUnsaved reports the file as one the host could not write and holds its change.

@@ -149,7 +149,8 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	lender.Update(func(l *hostendpoint.Lent) { l.Audio = audiousecase.NewReadAudio(audio) })
 	lendHostEndpoint(management, roles, lender)
 	types := plugin.NewConnectionTypes(management.Registry)
-	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock)
+	background := providerbridge.NewBackground()
+	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock, background.RunDetection)
 	management.Activation.SetOnStart(detection.DetectInBackground)
 	var stopPresence func()
 	if roles.presence != nil {
@@ -169,7 +170,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			ConfigWatcher:      management.Config,
 		},
 		Watch: PluginWatch{
-			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper, stopPresence),
+			pluginLifecycle:    plugin.NewLifecycle(management.Teardown, management.Keeper, background.Stop, stopPresence),
 			dependencyReporter: roles.Services,
 			ContentTypeTable:   management.ContentTypes,
 		},
@@ -209,7 +210,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		pluginProviders: pluginProviders{
 			detection:          detection,
 			rowOptions:         connection.NewLists(roles.Storage, management.Config),
-			runningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup()),
+			runningProviders:   providerbridge.NewRunningSource(management.Activation, management.Activation.ClientLookup(), background),
 			sourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),
 		},
 	}

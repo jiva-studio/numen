@@ -21,7 +21,7 @@ type stubPass struct {
 	execute func(ctx context.Context, id domain.VaultID) error
 }
 
-func (p *stubPass) Execute(ctx context.Context, id domain.VaultID) error {
+func (p *stubPass) Flush(ctx context.Context, id domain.VaultID) error {
 	p.mu.Lock()
 	p.calls = append(p.calls, id)
 	fn := p.execute

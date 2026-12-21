@@ -38,9 +38,10 @@ type answer struct {
 // stored with the connections: its id is the type id, a slash and its name. Where files are set, the
 // answers of each plugin are kept in them, so the providers are not asked again after a restart.
 type Detection struct {
-	types  connectionport.Types
-	source connectionport.ProviderSource
-	clock  machineport.Clock
+	types        connectionport.Types
+	source       connectionport.ProviderSource
+	clock        machineport.Clock
+	runDetection func(work func(ctx context.Context))
 
 	mu           sync.Mutex
 	answers      map[string]answer
@@ -56,10 +57,12 @@ type Detection struct {
 }
 
 // NewDetection returns the detection over the registry of types and the providers of the plugins, with no
-// answer yet. clock times the refreshes.
-func NewDetection(types connectionport.Types, source connectionport.ProviderSource, clock machineport.Clock) *Detection {
+// answer yet. clock times the refreshes, and runDetection runs a detection on a goroutine of its own.
+func NewDetection(
+	types connectionport.Types, source connectionport.ProviderSource, clock machineport.Clock, runDetection func(work func(ctx context.Context)),
+) *Detection {
 	return &Detection{
-		types: types, source: source, clock: clock, answers: map[string]answer{}, askedAt: map[string]time.Time{},
+		types: types, source: source, clock: clock, runDetection: runDetection, answers: map[string]answer{}, askedAt: map[string]time.Time{},
 		running: map[string]chan struct{}{}, loaded: map[string]bool{}, listeners: map[uint64]chan struct{}{}, report: func(error) {},
 	}
 }
@@ -203,11 +206,7 @@ func (d *Detection) Refresh() {
 
 // DetectInBackground runs Detect for the plugin on a goroutine of its own, within DetectLimit.
 func (d *Detection) DetectInBackground(pluginID string) {
-	go func() {
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoDetection), DetectLimit)
-		defer cancel()
-		d.detect(ctx, pluginID)
-	}()
+	d.runDetection(func(ctx context.Context) { d.detect(ctx, pluginID) })
 }
 
 func isDetecting(one connection.Type) bool {

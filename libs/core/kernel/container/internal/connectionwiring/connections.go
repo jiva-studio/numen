@@ -71,7 +71,7 @@ func openDetection(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 	detection := plugins.Detection
 	if detection == nil {
 		source := providerbridge.NewQuestionSource(plugins.Activator)
-		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock)
+		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock, providerbridge.NewBackground().RunDetection)
 	}
 	detection.SetErrorHandler(settingsDeps.HandleError)
 	return detection
@@ -150,7 +150,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: providerbridge.RunRefresh,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.RunningProviders.RunRefresh,
 	})
 }
 

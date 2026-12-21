@@ -831,9 +831,14 @@ type GetShareChangesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// changes are ordered by seq, then file_id; a batch is never split.
 	Changes []*ShareChange `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
-	// next_seq is the highest seq in the page, or since_seq for an empty page.
-	NextSeq       uint64 `protobuf:"varint,2,opt,name=next_seq,json=nextSeq,proto3" json:"next_seq,omitempty"`
-	HasMore       bool   `protobuf:"varint,3,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// next_seq is the highest seq in the page, or since_seq for an empty page. On the last page it is at least the seq
+	// up to which the server pruned deletion records, so a cursor kept after a full listing is never answered with reset.
+	NextSeq uint64 `protobuf:"varint,2,opt,name=next_seq,json=nextSeq,proto3" json:"next_seq,omitempty"`
+	HasMore bool   `protobuf:"varint,3,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// reset is true when since_seq is older than the deletion records the server keeps: a deletion or an exit from the
+	// share may be gone from the feed. The reader lists the share again from since_seq 0 and removes the files the
+	// listing does not name. A reset page carries changes, next_seq and has_more like any other page.
+	Reset_        bool `protobuf:"varint,4,opt,name=reset,proto3" json:"reset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -885,6 +890,13 @@ func (x *GetShareChangesResponse) GetNextSeq() uint64 {
 func (x *GetShareChangesResponse) GetHasMore() bool {
 	if x != nil {
 		return x.HasMore
+	}
+	return false
+}
+
+func (x *GetShareChangesResponse) GetReset_() bool {
+	if x != nil {
+		return x.Reset_
 	}
 	return false
 }
@@ -1405,11 +1417,12 @@ const file_numen_sync_v1_share_proto_rawDesc = "" +
 	"\x16GetShareChangesRequest\x12\"\n" +
 	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x12\x1b\n" +
 	"\tsince_seq\x18\x02 \x01(\x04R\bsinceSeq\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x85\x01\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x9b\x01\n" +
 	"\x17GetShareChangesResponse\x124\n" +
 	"\achanges\x18\x01 \x03(\v2\x1a.numen.sync.v1.ShareChangeR\achanges\x12\x19\n" +
 	"\bnext_seq\x18\x02 \x01(\x04R\anextSeq\x12\x19\n" +
-	"\bhas_more\x18\x03 \x01(\bR\ahasMore\"|\n" +
+	"\bhas_more\x18\x03 \x01(\bR\ahasMore\x12\x14\n" +
+	"\x05reset\x18\x04 \x01(\bR\x05reset\"|\n" +
 	"\vShareChange\x125\n" +
 	"\x06change\x18\x01 \x01(\v2\x1d.numen.sync.v1.StoredRevisionR\x06change\x12\"\n" +
 	"\renc_meta_hash\x18\x02 \x01(\fR\vencMetaHash\x12\x12\n" +

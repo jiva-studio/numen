@@ -56,6 +56,9 @@ func (r pageRun) execute(ctx context.Context) error {
 		if err != nil {
 			return errors.Join(append(failures, err)...)
 		}
+		if page.IsReset {
+			return errors.Join(append(failures, r.reconcile(ctx))...)
+		}
 		isStopped, failed, err := r.applyPage(ctx, page)
 		failures = append(failures, failed...)
 		if err != nil {
@@ -72,6 +75,52 @@ func (r pageRun) execute(ctx context.Context) error {
 		}
 		since = page.NextSeq
 	}
+}
+
+func (r pageRun) reconcile(ctx context.Context) error {
+	present := map[string]bool{}
+	var failures []error
+	for pages, since := 1, uint64(0); ; pages++ {
+		page, err := r.shares.GetSharePage(ctx, r.shareID, since, 0)
+		if err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		isStopped, failed, err := r.applyListedPage(ctx, page, present)
+		failures = append(failures, failed...)
+		if err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		if isStopped {
+			return errors.Join(failures...)
+		}
+		if !page.HasMore {
+			return errors.Join(append(failures, r.removeAbsent(ctx, present, page.NextSeq))...)
+		}
+		if err := r.format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
+			return errors.Join(append(failures, err)...)
+		}
+		since = page.NextSeq
+	}
+}
+
+func (r pageRun) applyListedPage(ctx context.Context, page note.SharePage, present map[string]bool) (bool, []error, error) {
+	for _, change := range page.Changes {
+		if change != nil {
+			present[string(change.Stored.GetFileID())] = true
+		}
+	}
+	isStopped, failed, err := r.applyPage(ctx, page)
+	if err == nil {
+		err = r.records.WriteRecords(ctx, r.id, r.state.records.List())
+	}
+	return isStopped, failed, err
+}
+
+func (r pageRun) removeAbsent(ctx context.Context, present map[string]bool, next uint64) error {
+	if err := r.applier.RemoveAbsent(ctx, present); err != nil {
+		return errors.Join(err, r.records.WriteRecords(ctx, r.id, r.state.records.List()))
+	}
+	return r.save(ctx, next)
 }
 
 func (r pageRun) applyPage(ctx context.Context, page note.SharePage) (bool, []error, error) {

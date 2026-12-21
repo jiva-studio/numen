@@ -7,11 +7,13 @@ type SharedRevision struct {
 	HasLeft  bool
 }
 
-// SharePage is a page of changes visible to a reader.
+// SharePage is a page of changes visible to a reader. IsReset says the cursor is older than the deletion records the
+// server keeps, so the reader lists the share again from seq 0.
 type SharePage struct {
 	Changes []*SharedRevision
 	NextSeq uint64
 	HasMore bool
+	IsReset bool
 }
 
 // ShareRevisionFormat supplies the signed form of a revision served to a reader.

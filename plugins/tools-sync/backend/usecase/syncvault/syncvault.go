@@ -101,14 +101,15 @@ func NewSyncVault(deps Deps) *SyncVault {
 // pass is one pass over one vault: the authors whose revisions it trusts, the shares of the vault, what the pulls
 // found, the pushes once they start, and whether it held the changes for a pending vault key.
 type pass struct {
-	id           domain.VaultID
-	authors      trust.Authors
-	shares       []share.Root
-	conflicts    []string
-	resolved     int
-	unverified   int
-	sent         *ports.PushResult
-	isKeyPending bool
+	id               domain.VaultID
+	authors          trust.Authors
+	shares           []share.Root
+	conflicts        []string
+	resolved         int
+	unverified       int
+	sent             *ports.PushResult
+	isSettlingListed bool
+	isKeyPending     bool
 }
 
 func (p *pass) getPullInput() ports.PullInput {
@@ -116,7 +117,7 @@ func (p *pass) getPullInput() ports.PullInput {
 }
 
 func (p *pass) getPushInput() ports.PushInput {
-	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts}
+	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts, IsSettlingListed: p.isSettlingListed}
 }
 
 func (p *pass) addPulled(result restore.PullResult) {
@@ -130,29 +131,35 @@ func (p *pass) addPulled(result restore.PullResult) {
 // the last pass whose changes were sent. A pass whose vault waits for the key of the epoch of the chain sends nothing,
 // says so in its status and returns nil.
 func (u *SyncVault) Execute(ctx context.Context, id domain.VaultID) error {
-	return u.execute(ctx, id, true)
+	return u.execute(ctx, id, true, false)
+}
+
+// Flush is Execute that also sends the notes written less than ten seconds ago and the removals waiting out their delay:
+// the last pass before the sync stops, which leaves nothing for a later pass.
+func (u *SyncVault) Flush(ctx context.Context, id domain.VaultID) error {
+	return u.execute(ctx, id, true, true)
 }
 
 // Pull pulls and keeps the warnings of the vault, and sends nothing. It returns subscription.ErrWritesRefused when changes
 // are left to send.
 func (u *SyncVault) Pull(ctx context.Context, id domain.VaultID) error {
-	return u.execute(ctx, id, false)
+	return u.execute(ctx, id, false, false)
 }
 
-func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending bool) error {
+func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending, isSettlingListed bool) error {
 	passCtx, unlock, err := u.deps.Locker.LockPass(ctx, id)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	err = u.executeLocked(passCtx, id, isSending)
+	err = u.executeLocked(passCtx, id, isSending, isSettlingListed)
 	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(passCtx), ports.ErrPassCanceled) {
 		return ports.ErrPassCanceled
 	}
 	return err
 }
 
-func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSending bool) error {
+func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSending, isSettlingListed bool) error {
 	link, err := u.deps.Links.ReadLink(ctx, id)
 	if err != nil {
 		return err
@@ -164,7 +171,7 @@ func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSend
 	if err != nil || !isOpen {
 		return err
 	}
-	p := &pass{id: id, authors: opened.Authors, shares: opened.Shares, conflicts: nil, resolved: 0, unverified: 0, sent: nil, isKeyPending: false}
+	p := &pass{id: id, authors: opened.Authors, shares: opened.Shares, conflicts: nil, resolved: 0, unverified: 0, sent: nil, isSettlingListed: isSettlingListed, isKeyPending: false}
 	if !isSending {
 		return u.pullOnly(ctx, p)
 	}
