@@ -83,7 +83,7 @@ test('a build without sharing takes the entries out of a manifest a build with s
   }))
 
 test('the manifest of the repository has no entry of its sharing.json', () => {
-  const dir = join(import.meta.dirname, '../../plugins/tools-sync')
+  const dir = join(import.meta.dirname, '../../plugins/numen-sync')
   const document = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
   const entries = JSON.parse(readFileSync(join(dir, 'sharing.json'), 'utf8'))
   const ids = new Set(entries.contributes.commands.map((one) => one.id))

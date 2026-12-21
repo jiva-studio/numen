@@ -47,15 +47,15 @@ describe('the slices', () => {
   it('counts root segments of a flat frontend as one slice, failing over the 3000-line limit and passing under it', () => {
     const lines = (n) => Array.from({ length: n }, (_, i) => `export const a${i} = ${i}`).join('\n')
     const files = [
-      { file: 'plugins/tools-sync/frontend/ui/View.ts', text: lines(1500) },
-      { file: 'plugins/tools-sync/frontend/model/state.ts', text: lines(1000) },
-      { file: 'plugins/tools-sync/frontend/api/rpc.ts', text: lines(500) },
-      { file: 'plugins/tools-sync/frontend/lib/format.ts', text: lines(1) },
+      { file: 'plugins/numen-sync/frontend/ui/View.ts', text: lines(1500) },
+      { file: 'plugins/numen-sync/frontend/model/state.ts', text: lines(1000) },
+      { file: 'plugins/numen-sync/frontend/api/rpc.ts', text: lines(500) },
+      { file: 'plugins/numen-sync/frontend/lib/format.ts', text: lines(1) },
       { file: 'plugins/views-agent-chat/frontend/ui/Agent.ts', text: lines(1500) },
       { file: 'plugins/views-agent-chat/frontend/lib/format.ts', text: lines(1499) },
     ]
     const found = findLargeSlices(files)
-    assert.deepEqual(symbols(found), ['plugins/tools-sync/frontend:1 the slice has 3001 lines of code, more than 3000'])
+    assert.deepEqual(symbols(found), ['plugins/numen-sync/frontend:1 the slice has 3001 lines of code, more than 3000'])
     assert.equal(found.read, 2)
   })
 

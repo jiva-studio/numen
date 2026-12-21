@@ -15,7 +15,7 @@ import { createWindowSettingsPart } from '@/testing/windowSettings'
 import SettingsTab from './SettingsTab.vue'
 
 const SYNC = {
-  id: 'md.numen.tools.sync',
+  id: 'md.numen.sync',
   name: 'Numen Sync',
   version: '1.0.0',
   description: 'Synchronizes your vaults across devices',
@@ -91,7 +91,7 @@ const openSettings = async (
 describe('the row "Identity and licenses" on the home of the settings', () => {
   it('names the plugin whose view is on the page, with no license declared', async () => {
     const tab = await openSettings({
-      'md.numen.tools.sync': new Map([['subscription', { component: SUBSCRIPTION }]]),
+      'md.numen.sync': new Map([['subscription', { component: SUBSCRIPTION }]]),
     })
 
     expect(tab.findAll('.navigation-row__mark').map((one) => one.text())).toStrictEqual([
@@ -101,7 +101,7 @@ describe('the row "Identity and licenses" on the home of the settings', () => {
   })
 
   it('shows no mark while the plugin has not registered its view of the page', async () => {
-    const tab = await openSettings({ 'md.numen.tools.sync': new Map() })
+    const tab = await openSettings({ 'md.numen.sync': new Map() })
 
     expect(tab.findAll('.navigation-row__mark')).toStrictEqual([])
     tab.unmount()

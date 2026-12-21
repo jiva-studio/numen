@@ -480,12 +480,17 @@ func listValidPluginKinds() []string {
 		"connections",
 		"tools",
 		"themes",
+		numenServiceKind,
 	}
 }
 
 func listDomainPlugins() []string {
-	return []string{"account", "notes", "todos"}
+	return []string{"notes", "todos"}
 }
+
+// numenServiceKind is the kind of the plugins of the Numen services. Their folder is numen-<name> and their id
+// md.numen.<name>: the md.numen prefix already names the kind.
+const numenServiceKind = "numen"
 
 func getKebabName(id string) string {
 	var out strings.Builder
@@ -509,11 +514,15 @@ func listPluginNamingIssues(folder, id string) []string {
 		issues = append(issues, fmt.Sprintf("id %q does not start with md.numen.", id))
 	}
 	dotFolder := strings.ReplaceAll(folder, "-", ".")
+	parts := strings.Split(dotFolder, ".")
 	name, hasPrefix := strings.CutPrefix(id, "md.numen.")
-	if !hasPrefix || getKebabName(name) != strings.ReplaceAll(folder, ".", "-") {
+	wantFolder := getKebabName(name)
+	if parts[0] == numenServiceKind {
+		wantFolder = numenServiceKind + "-" + wantFolder
+	}
+	if !hasPrefix || wantFolder != strings.ReplaceAll(folder, ".", "-") {
 		issues = append(issues, fmt.Sprintf("folder %q differs from id %q without md.numen.", folder, id))
 	}
-	parts := strings.Split(dotFolder, ".")
 	if slices.Contains(listDomainPlugins(), dotFolder) {
 		return issues
 	}
@@ -545,6 +554,9 @@ func TestPluginNamingRule_ReportsNamingIssues(t *testing.T) {
 		"missing md.numen prefix": {"views-file-tree", "views.file.tree", 2},
 		"no name segment":         {"views", "md.numen.views", 1},
 		"domain plugin":           {"notes", "md.numen.notes", 0},
+		"numen service plugin":    {"numen-sync", "md.numen.sync", 0},
+		"numen kind in the id":    {"numen-sync", "md.numen.numen.sync", 1},
+		"numen kind without name": {"numen", "md.numen.numen", 2},
 		"camelCase segment":       {"views-title-bar", "md.numen.views.titleBar", 0},
 		"camelCase folder":        {"views-titleBar", "md.numen.views.titleBar", 1},
 	} {

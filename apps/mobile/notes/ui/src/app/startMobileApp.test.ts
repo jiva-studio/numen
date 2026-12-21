@@ -111,7 +111,7 @@ const OTHER_ITEM = {
 }
 
 const CHAT_LIMIT_ITEM = {
-  pluginId: 'md.numen.connections.compute',
+  pluginId: 'md.numen.compute',
   key: 'chat-limit',
   severity: SEVERITY_ERROR,
   text: 'Numen Compute chat limit reached until 1 January 2027',

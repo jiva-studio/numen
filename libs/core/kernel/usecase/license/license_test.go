@@ -15,7 +15,7 @@ import (
 func syncPlugins() []manifest.DiscoveredPlugin {
 	return []manifest.DiscoveredPlugin{{
 		Manifest: manifest.Manifest{
-			ID:   "md.numen.tools.sync",
+			ID:   "md.numen.sync",
 			Name: "Numen Sync",
 			Contributes: manifest.Contributes{
 				Licenses: []manifest.License{{

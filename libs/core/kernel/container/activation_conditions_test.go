@@ -58,7 +58,7 @@ func TestPluginsThatWorkOnTheirOwnWakeOnFilesOnlyWhileTheirSwitchIsOn(t *testing
 }
 
 func TestPluginsThatKeepTheVaultCurrentWakeOnEveryFileChange(t *testing.T) {
-	for _, id := range []string{"md.numen.readers.epub", "md.numen.readers.pdf", "md.numen.tools.taxonomy", "md.numen.tools.sync"} {
+	for _, id := range []string{"md.numen.readers.epub", "md.numen.readers.pdf", "md.numen.tools.taxonomy", "md.numen.sync"} {
 		m := findPluginManifest(t, id)
 		if len(listFilesEvents(m)) == 0 {
 			t.Errorf("%s declares no files event", id)

@@ -75,7 +75,7 @@ func TestRevokeDevice_RemovesDeviceFromListAndNextSealUsesNewEpoch(t *testing.T)
 	if len(devices) != 1 || !devices[0].IsThis || devices[0].IsRevoked {
 		t.Errorf("devices = %+v, want this device alone", devices)
 	}
-	sealed, err := l.host.seal().Execute(t.Context(), "md.numen.tools.sync", []byte("c"), []byte("milk"))
+	sealed, err := l.host.seal().Execute(t.Context(), "md.numen.sync", []byte("c"), []byte("milk"))
 	if err != nil || binary.BigEndian.Uint32(sealed[1:5]) != 1 {
 		t.Errorf("SealData() = %x, %v, want a seal of epoch 1", sealed, err)
 	}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Go tests of plugins/tools-sync with the given go test arguments, writes a count line to the job summary, and prints the failing output only when a test failed.
+# Runs the Go tests of plugins/numen-sync with the given go test arguments, writes a count line to the job summary, and prints the failing output only when a test failed.
 # usage: live-go-tests.sh LABEL [go test arguments]
 set -euo pipefail
 
@@ -9,7 +9,7 @@ out=${RUNNER_TEMP:-/tmp}/go-test-$$.json
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 
 status=0
-(cd plugins/tools-sync && go test -json "$@") >"$out" || status=$?
+(cd plugins/numen-sync && go test -json "$@") >"$out" || status=$?
 count() { jq -s --arg action "$1" '[.[] | select(.Action == $action and .Test != null)] | length' "$out"; }
 echo "$label: $(count pass) passed, $(count fail) failed, $(count skip) skipped" | tee -a "$summary"
 if [ "$status" -ne 0 ]; then

@@ -47,8 +47,8 @@ describe('createReadmeReader', () => {
 
 describe('getPluginPictureRoot', () => {
   it('names the route the core serves the pictures of installed plugins under, enabled or not', () => {
-    expect(getPluginPictureRoot('md.numen.tools.sync')).toBe(
-      '/plugin-pictures/md.numen.tools.sync/',
+    expect(getPluginPictureRoot('md.numen.sync')).toBe(
+      '/plugin-pictures/md.numen.sync/',
     )
   })
 

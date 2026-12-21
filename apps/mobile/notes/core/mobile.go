@@ -30,18 +30,18 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	account "github.com/jiva-studio/numen/plugins/account"
-	accountservice "github.com/jiva-studio/numen/plugins/account/backend/service"
 	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
 	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
-	connectionscompute "github.com/jiva-studio/numen/plugins/connections-compute"
-	computeservice "github.com/jiva-studio/numen/plugins/connections-compute/backend/service"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
-	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
-	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
-	syncservice "github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
+	account "github.com/jiva-studio/numen/plugins/numen-account"
+	accountservice "github.com/jiva-studio/numen/plugins/numen-account/backend/service"
+	numencompute "github.com/jiva-studio/numen/plugins/numen-compute"
+	computeservice "github.com/jiva-studio/numen/plugins/numen-compute/backend/service"
+	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
+	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
+	syncservice "github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
@@ -273,7 +273,7 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
-	fileText, err := manifestjson.Read(bytes.NewReader(connectionscompute.Manifest))
+	fileText, err := manifestjson.Read(bytes.NewReader(numencompute.Manifest))
 	if err != nil {
 		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
 	}
@@ -288,10 +288,10 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(
 				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin),
-				registrar.RegisterBuiltIn(toolssync.Manifest, serveSyncPlugin),
+				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin),
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
-				registrar.RegisterBuiltIn(connectionscompute.Manifest, serveComputePlugin),
+				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
 			)
 		},

@@ -17,7 +17,7 @@ const HeaderRetryAfter = "Retry-After"
 const HeaderDeletionState = "Numen-Deletion-State"
 
 // SignInPluginID is the plugin id of Numen Sync, which its sign-in messages are signed under.
-const SignInPluginID = "md.numen.tools.sync"
+const SignInPluginID = "md.numen.sync"
 
 // AccountPluginID is the plugin id of Numen Account. Only a session of a sign-in signed under it may make the account
 // calls other than GetSubscription, GetEntitlements and GetAccountChain.

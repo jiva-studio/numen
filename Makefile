@@ -46,7 +46,7 @@ PLUGIN_DIRS := $(patsubst %/manifest.json,%,$(wildcard $(PLUGINS)/*/manifest.jso
 TESTS    := tests
 
 # Folder sharing of Numen Sync is in a plugin build only with NUMEN_SHARING=1: plugins_index writes the entries of
-# plugins/tools-sync/sharing.json into its manifest, the frontend keeps the sharing code and the backend is built with
+# plugins/numen-sync/sharing.json into its manifest, the frontend keeps the sharing code and the backend is built with
 # the tag numen_sharing. The end-to-end and acceptance builds (plugins_build_debug) turn it on.
 NUMEN_SHARING ?=
 export NUMEN_SHARING
@@ -655,8 +655,8 @@ fakeopenai: ## build the fake OpenAI server the acceptance and end-to-end tests 
 
 .PHONY: fakecompute
 fakecompute: ## build the fake Compute server the end-to-end tests of Numen Compute talk to
-	mkdir -p plugins/connections-compute/bin
-	cd plugins/connections-compute && go build -o bin/fakecompute$(EXE) ./backend/cmd/fakecompute
+	mkdir -p plugins/numen-compute/bin
+	cd plugins/numen-compute && go build -o bin/fakecompute$(EXE) ./backend/cmd/fakecompute
 
 .PHONY: app_desktop_acceptance
 app_desktop_acceptance: lib_workbench_build app_desktop_notes_build app_desktop_cards_build plugins_build_debug ## run the acceptance scenarios

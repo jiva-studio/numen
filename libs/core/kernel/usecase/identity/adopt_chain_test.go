@@ -48,7 +48,7 @@ func TestGetIdentity_UpdatesTheRecordKeysToTheNewerChain(t *testing.T) {
 	if err != nil || loaded.KeyEpoch != rotated.GetKeyHistory().Epoch() {
 		t.Fatalf("GetIdentity() with the rotated chain and the record of before = %+v, %v, want key epoch %d", loaded, err, rotated.GetKeyHistory().Epoch())
 	}
-	if _, err := device.seal().Execute(t.Context(), "md.numen.tools.sync", []byte("c"), []byte("milk")); err != nil {
+	if _, err := device.seal().Execute(t.Context(), "md.numen.sync", []byte("c"), []byte("milk")); err != nil {
 		t.Errorf("SealData() after the interrupted adoption = %v, want the keys of the rotated chain", err)
 	}
 	if err := adoptChain(t.Context(), device.stored(), rotated.Bytes()); err != nil {

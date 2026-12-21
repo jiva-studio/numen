@@ -60,7 +60,7 @@ func getHash(content string) string {
 func getGuideEntry(content string) vault.AbsentFile {
 	return vault.AbsentFile{
 		Path: guidePath, Size: int64(len(content)), Mtime: time.Date(2026, time.November, 20, 9, 30, 0, 0, time.UTC),
-		Hash: getHash(content), Provider: "tools-sync",
+		Hash: getHash(content), Provider: "numen-sync",
 	}
 }
 
@@ -196,14 +196,14 @@ func TestFillFileOfAPathWithoutAnEntryPlacesNothing(t *testing.T) {
 
 func TestEvictFileDeletesTheBytesAndListsTheFile(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: guideContent})
-	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "tools-sync"); err != nil {
+	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync"); err != nil {
 		t.Fatal(err)
 	}
 	if p.hasBytes(guidePath) {
 		t.Fatal("the bytes are still on the disk")
 	}
 	entries := p.getEntries(t)
-	if len(entries) != 1 || entries[0].Path != guidePath || entries[0].Hash != getHash(guideContent) || entries[0].Provider != "tools-sync" {
+	if len(entries) != 1 || entries[0].Path != guidePath || entries[0].Hash != getHash(guideContent) || entries[0].Provider != "numen-sync" {
 		t.Fatalf("got %+v, want an entry of the file with its hash and the provider", entries)
 	}
 	if _, err := os.Stat(filepath.Join(p.vault.Path, vaultconfig.DefaultServiceDir, "trash")); err == nil {
@@ -213,7 +213,7 @@ func TestEvictFileDeletesTheBytesAndListsTheFile(t *testing.T) {
 
 func TestEvictFileRefusesAFileWithChanges(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: guideContent + ", then my notes"})
-	err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "tools-sync")
+	err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync")
 	if !errors.Is(err, vault.ErrChanged) {
 		t.Fatalf("got %v, want ErrChanged", err)
 	}
@@ -227,7 +227,7 @@ func TestEvictFileRefusesAFileWithChanges(t *testing.T) {
 
 func TestEvictThenFillRestoresTheFile(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: guideContent})
-	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "tools-sync"); err != nil {
+	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync"); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.newFill().Execute(t.Context(), p.vault, guidePath, writeStoreFile(t, guideContent)); err != nil {

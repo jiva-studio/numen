@@ -79,7 +79,7 @@ export class SyncVaultsDriver {
     await expect
       .poll(
         async () => {
-          const response = await this.scenario.page.request.post('/md.numen.tools.sync/ListRemoteVaults', {
+          const response = await this.scenario.page.request.post('/md.numen.sync/ListRemoteVaults', {
             data: {},
             timeout: SYNC_LIMIT_MS,
           })

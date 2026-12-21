@@ -940,7 +940,7 @@ func TestBoundariesNeedTheStateAndTheKeys(t *testing.T) {
 	for name, record := range map[string]faultyRecord{"the state": {read: errFaulty}, "the keys": {state: &noKeys}} {
 		record.IdentityRecord = a.record
 
-		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false)
+		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), "md.numen.sync", a.joiner.Public().Sign, nil, false)
 
 		if err == nil || chain != nil || (name == "the state" && !errors.Is(err, errFaulty)) {
 			t.Errorf("%s: the chain is %x and the error %v, want none and a failure", name, chain, err)
@@ -1120,7 +1120,7 @@ func TestTheBoundariesOfARevokeAreAChangeOfTheLinks(t *testing.T) {
 	changes := 0
 	a.signal.subscribe(func() { changes++ })
 
-	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false); err != nil {
+	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), "md.numen.sync", a.joiner.Public().Sign, nil, false); err != nil {
 		t.Fatal(err)
 	}
 

@@ -149,7 +149,7 @@ func TestIsStreamingRequest_CountsAServerSentEventsRequestAsAStream(t *testing.T
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/md.numen.tools.sync/WatchStatus", http.NoBody)
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/md.numen.sync/WatchStatus", http.NoBody)
 			request.Header.Set("Content-Type", "application/json")
 			if tc.accept != "" {
 				request.Header.Set("Accept", tc.accept)

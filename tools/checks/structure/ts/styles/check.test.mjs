@@ -185,7 +185,7 @@ describe("the rule on the window chrome", () => {
   it("rejects rem, a scale and a token that follows the root font size in the title bar, the status bar and a slot widget", async () => {
     assert.deepEqual(await lint("plugins/views-title-bar/frontend/ui/a.css", "a { --h: 2rem; }"), rejected);
     assert.deepEqual(await lint("plugins/views-status-bar/frontend/ui/a.css", "a { font-size: var(--numen-text-1); }"), rejected);
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", "a { --h: calc(1.25rem / var(--numen-interface-scale)); }"), [...rejected, ...rejected]);
+    assert.deepEqual(await lint("plugins/numen-sync/frontend/a.css", "a { --h: calc(1.25rem / var(--numen-interface-scale)); }"), [...rejected, ...rejected]);
     assert.deepEqual(await lint("plugins/views-tasks/frontend/ui/a.css", "a { border-radius: var(--numen-radius-tight); }"), rejected);
   });
 
@@ -196,14 +196,14 @@ describe("the rule on the window chrome", () => {
 
   it("exempts a popover a widget opens, its own class and its descendants, and still flags the widget around it", async () => {
     const css = ".sync__popover .sync__row { padding: 0.5rem; font-size: var(--numen-text-1); }\n.sync__popover { border-radius: var(--numen-radius-popup); inline-size: 20rem; }\n.sync__popover { .sync__row { gap: 1rem; } }";
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", css), []);
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", ".sync__chip { padding: 0.5rem; }"), rejected);
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", ".sync__popover { gap: 1rem; }\n.sync__row { gap: 1rem; }"), rejected);
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", ".sync__popover, .sync__chip { gap: 1rem; }"), rejected);
+    assert.deepEqual(await lint("plugins/numen-sync/frontend/a.css", css), []);
+    assert.deepEqual(await lint("plugins/numen-sync/frontend/a.css", ".sync__chip { padding: 0.5rem; }"), rejected);
+    assert.deepEqual(await lint("plugins/numen-sync/frontend/a.css", ".sync__popover { gap: 1rem; }\n.sync__row { gap: 1rem; }"), rejected);
+    assert.deepEqual(await lint("plugins/numen-sync/frontend/a.css", ".sync__popover, .sync__chip { gap: 1rem; }"), rejected);
   });
 
   it("flags the parts of a bar that only mention a popover, and exempts the popup however it is nested", async () => {
-    const at = "plugins/tools-sync/frontend/a.css";
+    const at = "plugins/numen-sync/frontend/a.css";
     for (const css of [
       ".sync__popover-trigger { gap: 1rem; }",
       ".sync__popover-btn { gap: 1rem; }",
@@ -231,7 +231,7 @@ describe("the rule on the window chrome", () => {
 
   it("accepts the chrome tokens, em and the colors", async () => {
     const css = "a { --h: calc(1.25 * var(--numen-chrome-unit)); --gap: 0.5em; font-size: var(--numen-chrome-text-2); color: var(--numen-ink); border-radius: var(--numen-radius-pill); }";
-    assert.deepEqual(await lint("plugins/tools-sync/frontend/a.css", css), []);
+    assert.deepEqual(await lint("plugins/numen-sync/frontend/a.css", css), []);
   });
 
   describe("a plugin that draws a bar widget and a settings view", () => {

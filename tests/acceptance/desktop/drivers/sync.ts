@@ -11,7 +11,7 @@ import type { Scenario } from './scenario.js'
 import { readFileTarget, readRemoteVaultId, type FileTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 
-export const SYNC_PLUGIN = 'md.numen.tools.sync'
+export const SYNC_PLUGIN = 'md.numen.sync'
 const ACCOUNT_PLUGIN = 'md.numen.account'
 /** The address the plugin signs in to is the one the server names as its own, and the key it trusts for the epochs of that server. */
 const SETTING_SERVER = 'server'
@@ -31,7 +31,7 @@ const COMMIT_LIMIT_MS = 30_000
 
 /** The plugins a scenario names, by the name a person reads: the id of the manifest and the file of the backend. */
 const PLUGINS: Readonly<Partial<Record<string, { readonly id: string; readonly backend: string }>>> = {
-  'Numen Sync': { id: SYNC_PLUGIN, backend: 'tools-sync' },
+  'Numen Sync': { id: SYNC_PLUGIN, backend: 'numen-sync' },
 }
 
 interface ProcessRow {

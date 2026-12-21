@@ -21,11 +21,11 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
 const (
-	computePlugin = "md.numen.connections.compute"
+	computePlugin = "md.numen.compute"
 	computeToken  = "compute-session"
 )
 

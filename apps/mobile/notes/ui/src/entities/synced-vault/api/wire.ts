@@ -1,6 +1,6 @@
 /**
  * The JSON messages of the Numen Sync plugin read into the types of the slice. The keys are those of
- * plugins/tools-sync/backend/api/api.go; a missing or mistyped field reads as empty.
+ * plugins/numen-sync/backend/api/api.go; a missing or mistyped field reads as empty.
  */
 import type { PhoneVault, RemoteVault, SyncStatus } from '../lib/syncedVault'
 

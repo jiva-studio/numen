@@ -41,7 +41,7 @@ import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
 
 /** The health item Numen Compute reports while its chat limit is reached; its text names the day the limit ends. */
-const COMPUTE_CHAT_LIMIT = 'md.numen.connections.compute/chat-limit'
+const COMPUTE_CHAT_LIMIT = 'md.numen.compute/chat-limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {

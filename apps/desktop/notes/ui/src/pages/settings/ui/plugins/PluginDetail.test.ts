@@ -318,7 +318,7 @@ describe('PluginDetail', () => {
 
   it('draws the screenshot of the README on About from the files the window serves of the plugin', async () => {
     const { wrapper } = createDetail(
-      createPluginInfo('md.numen.tools.sync', 'Numen Sync'),
+      createPluginInfo('md.numen.sync', 'Numen Sync'),
       {},
       undefined,
       undefined,
@@ -330,8 +330,8 @@ describe('PluginDetail', () => {
 
     const panel = wrapper.get('[role="tabpanel"]')
     expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
-      '/plugin-pictures/md.numen.tools.sync/screenshots/sync-light.webp',
-      '/plugin-pictures/md.numen.tools.sync/screenshots/sync-dark.webp',
+      '/plugin-pictures/md.numen.sync/screenshots/sync-light.webp',
+      '/plugin-pictures/md.numen.sync/screenshots/sync-dark.webp',
     ])
     expect(panel.text()).not.toContain('<picture>')
   })

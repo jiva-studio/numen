@@ -26,13 +26,13 @@ func TestRevokeAnswerersAreTheEnabledPluginsWithThePermissionIdentityRevoke(t *t
 	list := pluginList{plugins: []manifest.DiscoveredPlugin{
 		getPlugin("md.numen.account", manifest.PermissionIdentity, manifest.PermissionIdentityLink),
 		getPlugin("md.numen.tools.shares", manifest.PermissionIdentity, manifest.PermissionIdentityRevoke),
-		getPlugin("md.numen.tools.sync", manifest.PermissionIdentity, manifest.PermissionIdentityRevoke),
+		getPlugin("md.numen.sync", manifest.PermissionIdentity, manifest.PermissionIdentityRevoke),
 	}}
-	if got := devicelink.NewRevokeAnswerers(list).ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares", "md.numen.tools.sync"}) {
+	if got := devicelink.NewRevokeAnswerers(list).ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares", "md.numen.sync"}) {
 		t.Fatalf("ListRevokeAnswerers() = %v, want the two plugins that keep logs, in the order of their ids", got)
 	}
 
-	list.disabled = map[string]bool{"md.numen.tools.sync": true}
+	list.disabled = map[string]bool{"md.numen.sync": true}
 
 	if got := devicelink.NewRevokeAnswerers(list).ListRevokeAnswerers(); !slices.Equal(got, []string{"md.numen.tools.shares"}) {
 		t.Errorf("ListRevokeAnswerers() = %v, want the disabled plugin left out", got)

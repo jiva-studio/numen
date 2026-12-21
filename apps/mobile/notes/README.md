@@ -30,7 +30,7 @@ make run                       # binds, builds, installs, opens
 eval "$(tests/server/stack.sh fresh numen-dev)"     # the local sync server and account server
 export NUMEN_DEV_DIR=~/.cache/numen/mobile-dev && mkdir -p "$NUMEN_DEV_DIR"
 jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg signIn "$NUMEN_ACCOUNT_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
-  '{v:1,"md.numen.tools.sync":{server:$url,signInServer:$signIn,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
+  '{v:1,"md.numen.sync":{server:$url,signInServer:$signIn,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
   > "$NUMEN_DEV_DIR/numen.json"
 (cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build)
 cd apps/mobile/notes/ui && npm run dev
@@ -52,7 +52,7 @@ Three things are still to be checked on a device: that the style attributes the 
 
 ## Sync on the phone
 
-The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. On Android 12 and later one expedited job per leave keeps the application awake until that last pass ends. There is no foreground service, no periodic job and no push channel.
+The phone syncs through the cloud only, with the same protocol and the same `numen-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. On Android 12 and later one expedited job per leave keeps the application awake until that last pass ends. There is no foreground service, no periodic job and no push channel.
 
 A file of a synced vault that is not a note and not an image of 5 MiB or less is listed with the text "Not downloaded" and is downloaded when the person opens it. Removing a download frees the space and keeps the file in the vault.
 
