@@ -1,18 +1,16 @@
 package cli_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -25,16 +23,16 @@ type openedVault struct {
 	closed atomic.Int32
 }
 
-func (o *openedVault) open(_ context.Context, v domain.Vault, _ io.Writer) (cli.Served, error) {
+func (o *openedVault) open(_ context.Context, v domain.Vault, _ io.Writer) (cli.LiveVault, error) {
 	o.shown.Store(&v)
-	return cli.Served{
+	return cli.LiveVault{
 		NewHandler: func(http.Handler, ...string) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/md.numen.bees/CountHives" {
 					http.NotFound(w, r)
 					return
 				}
-				_, _ = io.WriteString(w, `{"hives":3}`)
+				http.Error(w, `{"hives":3}`, http.StatusOK)
 			})
 		},
 		Close: func() error {
@@ -46,13 +44,9 @@ func (o *openedVault) open(_ context.Context, v domain.Vault, _ io.Writer) (cli.
 
 func getSocketPath(t *testing.T) string {
 	t.Helper()
-	// A socket path is limited to about 100 bytes, which a test folder can pass.
-	dir, err := os.MkdirTemp("", "ns")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return filepath.Join(dir, "serve.sock")
+	// A socket path is limited to about 100 bytes, which a test folder can pass, so the path is relative to it.
+	t.Chdir(t.TempDir())
+	return "serve.sock"
 }
 
 func (s *session) serve(ctx context.Context, opened *openedVault, socket string, out io.Writer, args ...string) error {
@@ -77,25 +71,45 @@ func askSocket(t *testing.T, socket, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = answer.Body.Close() }()
 	body, err := io.ReadAll(answer.Body)
-	return string(body), err
+	return strings.TrimSpace(string(body)), errors.Join(err, answer.Body.Close())
 }
 
-func waitForSocket(t *testing.T, socket string, done <-chan error) {
-	t.Helper()
-	for range 500 {
-		select {
-		case err := <-done:
-			t.Fatalf("serve ended before it answered: %v", err)
-		default:
-		}
-		if _, err := askSocket(t, socket, "/"); err == nil {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
+// startedOutput is the output of a serve, which says it is ready once it names its socket.
+type startedOutput struct {
+	mu    sync.Mutex
+	text  strings.Builder
+	ready chan struct{}
+	once  sync.Once
+}
+
+func newStartedOutput() *startedOutput { return &startedOutput{ready: make(chan struct{})} }
+
+func (o *startedOutput) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	n, err := o.text.Write(p)
+	if strings.Contains(o.text.String(), "socket") {
+		o.once.Do(func() { close(o.ready) })
 	}
-	t.Fatal("serve did not answer on its socket")
+	return n, err
+}
+
+func (o *startedOutput) String() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.text.String()
+}
+
+func waitForServe(t *testing.T, out *startedOutput, done <-chan error) {
+	t.Helper()
+	select {
+	case <-out.ready:
+	case err := <-done:
+		t.Fatalf("serve ended before it answered: %v", err)
+	case <-t.Context().Done():
+		t.Fatal("serve did not answer on its socket")
+	}
 }
 
 func TestServe_AnswersThePluginServicesOnTheSocketUntilStopped(t *testing.T) {
@@ -104,10 +118,10 @@ func TestServe_AnswersThePluginServicesOnTheSocketUntilStopped(t *testing.T) {
 	socket := getSocketPath(t)
 	opened := &openedVault{}
 	ctx, stop := context.WithCancel(t.Context())
-	var out bytes.Buffer
+	out := newStartedOutput()
 	done := make(chan error, 1)
-	go func() { done <- s.serve(ctx, opened, socket, &out, "serve", "apiary") }()
-	waitForSocket(t, socket, done)
+	go func() { done <- s.serve(ctx, opened, socket, out, "serve", "apiary") }()
+	waitForServe(t, out, done)
 
 	if answer, err := askSocket(t, socket, "/md.numen.bees/CountHives"); err != nil || answer != `{"hives":3}` {
 		t.Fatalf("the service answered %q, %v", answer, err)
@@ -140,8 +154,9 @@ func TestServe_RefusesASocketAnotherServeAnswersOn(t *testing.T) {
 	socket := getSocketPath(t)
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- s.serve(ctx, &openedVault{}, socket, io.Discard, "serve", "apiary") }()
-	waitForSocket(t, socket, done)
+	out := newStartedOutput()
+	go func() { done <- s.serve(ctx, &openedVault{}, socket, out, "serve", "apiary") }()
+	waitForServe(t, out, done)
 
 	second := &openedVault{}
 	err := s.serve(t.Context(), second, socket, io.Discard, "serve", "apiary")
@@ -166,14 +181,19 @@ func TestServe_ReplacesTheSocketOfAServeThatDidNotEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left.(*net.UnixListener).SetUnlinkOnClose(false)
+	unix, ok := left.(*net.UnixListener)
+	if !ok {
+		t.Fatalf("a unix listener is a %T", left)
+	}
+	unix.SetUnlinkOnClose(false)
 	if err := left.Close(); err != nil {
 		t.Fatal(err)
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- s.serve(ctx, &openedVault{}, socket, io.Discard, "serve", "apiary") }()
-	waitForSocket(t, socket, done)
+	out := newStartedOutput()
+	go func() { done <- s.serve(ctx, &openedVault{}, socket, out, "serve", "apiary") }()
+	waitForServe(t, out, done)
 	stop()
 	if err := <-done; err != nil {
 		t.Fatalf("serve: %v", err)

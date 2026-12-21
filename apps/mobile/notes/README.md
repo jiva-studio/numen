@@ -56,6 +56,8 @@ The phone syncs through the cloud only, with the same protocol and the same `num
 
 A file of a synced vault that is not a note and not an image of 5 MiB or less is listed with the text "Not downloaded" and is downloaded when the person opens it. Removing a download frees the space and keeps the file in the vault.
 
+A device joins the identity of the phone, or the phone joins the identity of another device, by a QR code, with the link calls of `IdentityService` the computer makes; the plugin Numen Account carries the link through the account server. "Link a new device" shows the code of the phone; "Use existing" reads the code of another device with the camera, through `getUserMedia` of the WebView and the scanner of `@numen/ui`. Capacitor's `BridgeWebChromeClient` asks Android for the permission `CAMERA` when the page asks for the camera, and grants the page the camera once the person allowed it.
+
 ### Checks
 
 `ui/scripts/device-check.sh` runs on mridanga against the arm64 emulator `numen-arm64` and is not part of CI. It builds the debug application and a computer (`numen-notes-debug`), starts the local sync server of `tests/server`, seeds a new account, syncs the vault `Test` from the computer to the phone and runs the scenarios of `features/mobile/sync` in one sequence.

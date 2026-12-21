@@ -76,7 +76,7 @@ func OpenCLI(
 			_, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			return openCLIIdentity(newPluginInstall(c, prefs, endpoints, res), vaultDeps, res)
 		},
-		Serve: func(ctx context.Context, v domain.Vault, out io.Writer) (cli.Served, error) {
+		Serve: func(ctx context.Context, v domain.Vault, out io.Writer) (cli.LiveVault, error) {
 			return openCLIServe(c, exec, prefs, endpoints, res, ctx, v, out)
 		},
 		Socket: c.SocketPath,
@@ -279,12 +279,12 @@ func closeCLI(r *cliRun) error {
 
 func openCLIServe(
 	c Config, exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, v domain.Vault, out io.Writer,
-) (cli.Served, error) {
+) (cli.LiveVault, error) {
 	opened, err := c.OpenEditor(exec, prefs, endpoints, res, ctx, WindowRequest{Vault: v, Out: out})
 	if err != nil {
-		return cli.Served{}, err
+		return cli.LiveVault{}, err
 	}
-	return cli.Served{NewHandler: opened.NewHandler, Close: opened.Close}, nil
+	return cli.LiveVault{NewHandler: opened.NewHandler, Close: opened.Close}, nil
 }
 
 func findServicePlugin(exec *PluginExecution, service string) (string, bool) {

@@ -124,7 +124,7 @@ func TestIdentityCreate_PrintsTheWordsAndShowAndDevicesNameThisDevice(t *testing
 	}
 }
 
-func TestIdentityCreate_RefusesASecondIdentity(t *testing.T) {
+func TestIdentityCreate_FailsOnASecondIdentity(t *testing.T) {
 	t.Parallel()
 	d := newDevice(t)
 	if out, err := d.run(t, "identity", "create"); err != nil {
@@ -135,7 +135,7 @@ func TestIdentityCreate_RefusesASecondIdentity(t *testing.T) {
 	}
 }
 
-func TestIdentityShow_RefusesWithoutAnIdentity(t *testing.T) {
+func TestIdentityShow_FailsWithoutAnIdentity(t *testing.T) {
 	t.Parallel()
 	if _, err := newDevice(t).run(t, "identity", "show"); !errors.Is(err, identitydomain.ErrNoIdentity) {
 		t.Fatalf("identity show: %v; want %v", err, identitydomain.ErrNoIdentity)
@@ -161,7 +161,7 @@ func TestIdentityRestore_KeepsTheRestoreOfTheWordsReadFromStdin(t *testing.T) {
 	}
 }
 
-func TestIdentityRestore_RefusesWordsThatAreNotRecoveryWords(t *testing.T) {
+func TestIdentityRestore_FailsOnWordsThatAreNotRecoveryWords(t *testing.T) {
 	s := newSession(t)
 	s.types("bees make honey\n")
 	if _, err := newDevice(t).run(t, "identity", "restore"); !errors.Is(err, identitydomain.ErrInvalidWords) {
@@ -169,7 +169,7 @@ func TestIdentityRestore_RefusesWordsThatAreNotRecoveryWords(t *testing.T) {
 	}
 }
 
-func TestIdentity_RefusesOnAnInstallationWithoutKeys(t *testing.T) {
+func TestIdentity_FailsOnAnInstallationWithoutKeys(t *testing.T) {
 	t.Parallel()
 	session := stubSession{Identity: func() (cli.Identity, error) { return cli.Identity{}, cli.ErrNoKeyStore }}
 	err := cli.Run(t.Context(), io.Discard, io.Discard, []string{"identity", "show"}, func(cli.Locations) cli.Session { return session.session() })

@@ -135,6 +135,8 @@ export function buildAgentPrompt({
     mode === 'diff'
       ? 'The changed files are in the code below; follow their call chains into the other files.'
       : 'The code below is part of the files above; follow its call chains into the others.',
+    'Only these files are in the workspace: the plugin SDK and other imported modules are not.',
+    'Judge a call into them by its name and do not search outside the workspace: a read there is refused and leaves the audit incomplete.',
     'Respond ONLY with the required JSON object.',
   )
   return lines.join('\n')

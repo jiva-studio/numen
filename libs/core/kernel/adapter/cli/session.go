@@ -49,7 +49,7 @@ type Openers struct {
 	OpenIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
 	GetPluginCommands func() PluginCommands
 	OpenIdentity      func() (Identity, error)
-	Serve             func(ctx context.Context, v domain.Vault, out io.Writer) (Served, error)
+	Serve             func(ctx context.Context, v domain.Vault, out io.Writer) (LiveVault, error)
 	Socket            string
 	FindServicePlugin func(service string) (pluginID string, found bool)
 	Chat              Chat
@@ -71,7 +71,7 @@ func (s Session) GetPluginCommands() PluginCommands { return s.open.GetPluginCom
 
 func (s Session) OpenIdentity() (Identity, error) { return s.open.OpenIdentity() }
 
-func (s Session) Serve(ctx context.Context, v domain.Vault, out io.Writer) (Served, error) {
+func (s Session) Serve(ctx context.Context, v domain.Vault, out io.Writer) (LiveVault, error) {
 	return s.open.Serve(ctx, v, out)
 }
 

@@ -7,6 +7,8 @@ export const WORDS = {
     'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
   noKeptWords: 'This device keeps no recovery words.',
   restorePending: 'A restore is in progress on this device.',
+  linkTextInvalid: 'This code is not a link of Numen.',
+  linkActive: 'Another link is in progress.',
   readFailed: (reason: string): string => `The identity could not be read: ${reason}`,
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
   nobodyRecovers:

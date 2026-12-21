@@ -11,9 +11,9 @@ import (
 	"time"
 )
 
-// Served is a vault opened as the window opens it: its index, its watcher and its plugins. NewHandler answers the
+// LiveVault is a vault opened as the window opens it: its index, its watcher and its plugins. NewHandler answers the
 // requests of the window over it, the services of the plugins among them, and Close closes it.
-type Served struct {
+type LiveVault struct {
 	NewHandler func(files http.Handler, named ...string) http.Handler
 	Close      func() error
 }
@@ -84,7 +84,7 @@ func listenSocket(ctx context.Context, path string) (net.Listener, error) {
 	return listener, nil
 }
 
-func serveUntilDone(ctx context.Context, listener net.Listener, served Served) error {
+func serveUntilDone(ctx context.Context, listener net.Listener, served LiveVault) error {
 	server := &http.Server{Handler: served.NewHandler(http.NotFoundHandler()), ReadHeaderTimeout: readHeaderTimeout}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
