@@ -4,7 +4,7 @@
  */
 import { shallowRef } from 'vue'
 import type { Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
+import { createStreamReader } from '@/shared/api/stream'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { LicenseApi } from '../api/licenses'
@@ -39,18 +39,19 @@ export function createLicenseStore(api: LicenseApi, notify: MessageWriter) {
     operation: () => Promise<Result<LicenseInfo, LicenseFailure>>,
   ): Promise<Result<LicenseInfo, string>> => remote.run(operation, { onValue: replaceOne })
 
-  /** Follows the stream of license updates until `signal` is aborted. */
-  const watch = async (signal: AbortSignal): Promise<void> => {
-    try {
-      for await (const updated of api.watchLicenses(signal)) {
-        if (signal.aborted) return
+  /** Follows the stream of license updates until `signal` is aborted, and takes it up again after it ends. */
+  const watch = (signal: AbortSignal): Promise<void> =>
+    createStreamReader({
+      isOpen: () => !signal.aborted,
+      setLost: (message) => {
+        if (message !== '') notify(`${LICENSE_WORDS.loadFailed} ${message}`, 'error')
+      },
+    })(
+      () => api.watchLicenses(signal),
+      (updated) => {
         licenses.value = updated
-      }
-    } catch (caughtError) {
-      if (signal.aborted) return
-      notify(`${LICENSE_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-    }
-  }
+      },
+    )
 
   return {
     licenses,

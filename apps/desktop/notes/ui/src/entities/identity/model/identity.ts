@@ -6,6 +6,7 @@
 import { shallowRef } from 'vue'
 import { ReportedError, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
+import { createStreamReader } from '@/shared/api/stream'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import { type IdentityApi, RestoreChainOutdatedError } from '../api/identity'
@@ -72,22 +73,21 @@ export type RetryAfterAsking = <T>(
 
 const retryNever: RetryAfterAsking = (call) => call()
 
-const followChanges = async (
+const followChanges = (
   api: IdentityApi,
   signal: AbortSignal,
   load: () => Promise<void>,
   notify: MessageWriter,
-): Promise<void> => {
-  try {
-    for await (const _ of api.changes.watchIdentity(signal)) {
-      if (signal.aborted) return
-      await load()
-    }
-  } catch (caughtError) {
-    if (signal.aborted) return
-    notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-  }
-}
+): Promise<void> =>
+  createStreamReader({
+    isOpen: () => !signal.aborted,
+    setLost: (message) => {
+      if (message !== '') notify(`${IDENTITY_WORDS.loadFailed} ${message}`, 'error')
+    },
+  })(
+    () => api.changes.watchIdentity(signal),
+    () => load(),
+  )
 
 type Settle = <T>(
   call: () => Promise<Result<T, IdentityFailure>>,
