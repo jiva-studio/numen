@@ -28,14 +28,7 @@ export function useRestoreSources(options: RestoreSourcesOptions) {
   const words = useRecoveryProof(problem, readWordsOnly)
   const typed = useTypedSheets(problem)
   const identityRestore = createIdentityRestore(getIdentity, run, words.read)
-  let restoring: AbortController | undefined
-
-  const restoreWith = async (proof?: KitProof): Promise<boolean> => {
-    restoring?.abort()
-    const controller = new AbortController()
-    restoring = controller
-    return identityRestore.restore(proof, controller.signal)
-  }
+  const restoreWith = (proof?: KitProof): Promise<boolean> => identityRestore.restore(proof)
 
   const scanning = useSheetScan(problem, async (proof) => {
     if (await restoreWith(proof)) onRestored()
@@ -50,8 +43,6 @@ export function useRestoreSources(options: RestoreSourcesOptions) {
   }
 
   const clear = (): void => {
-    restoring?.abort()
-    restoring = undefined
     words.clear()
     typed.clear()
     scanning.clear()

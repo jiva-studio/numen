@@ -268,7 +268,7 @@ function createInstallationIdentity(
     delete: () => identity.delete(),
     recovery: {
       generateWords: () => identity.recovery.generateWords(),
-      restore: (proof: KitProof, signal?: AbortSignal) => identity.recovery.restore(proof, signal),
+      restore: (proof: KitProof) => identity.recovery.restore(proof),
       saveKit: (proof?: KitProof) => identity.backup.saveKit(proof),
       getWords: () => identity.backup.getWords(),
       confirmWords: (answers: readonly WordAnswer[]) => identity.backup.confirmWords(answers),
@@ -298,7 +298,6 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
       keyFile: deps.keyFile,
       devices: deps.identity.devices,
       account: createAccountPlugin(deps.settings.rest),
-      isRestoreWaiting: deps.identity.recovery.isRestoreWaiting,
     },
   }
 }

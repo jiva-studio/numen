@@ -153,3 +153,18 @@ func TestWatch_WaitsAfterAJoinThatSucceededAsTheContextEnded(t *testing.T) {
 		t.Errorf("Execute = %v, want the error of the wait that follows the join", err)
 	}
 }
+
+func TestWatch_AsksTheServerNoMoreOnceTheHostRefusedTheChain(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	clock := &stoppingClock{}
+	remote := &server{chain: []byte("older chain"), isFound: true}
+	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: &restore{isPending: true, completeErr: session.ErrInvalidChain}, Server: remote}), clock)
+
+	err := watch.Execute(ctx)
+
+	if !errors.Is(err, context.DeadlineExceeded) || remote.challenges != 1 || clock.waits != 0 {
+		t.Errorf("Execute = %v after %d challenges and %d waits, want one challenge and no wait until the context ended", err, remote.challenges, clock.waits)
+	}
+}

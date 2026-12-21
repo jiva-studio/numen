@@ -3,10 +3,7 @@ export const WORDS = {
   invalidWords: 'Some words are not valid.',
   identityExists: 'This device already has an identity.',
   keyStoreFailed: 'The identity could not be saved. Check the screen lock of the phone.',
-  chainOutdated:
-    'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
   noKeptWords: 'This device keeps no recovery words.',
-  restorePending: 'A restore is in progress on this device.',
   linkTextInvalid: 'This code is not a link of Numen.',
   linkActive: 'Another link is in progress.',
   lastDevice: 'The last device of the identity cannot be revoked.',

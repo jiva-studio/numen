@@ -255,7 +255,6 @@ func getRefusals() []refusal {
 		{identitydomain.ErrChainOutdated, v1.ErrorCode_ERROR_CODE_CHAIN_OUTDATED},
 		{identitydomain.ErrNoKeptWords, v1.ErrorCode_ERROR_CODE_NOT_FOUND},
 		{identitydomain.ErrWrongWord, v1.ErrorCode_ERROR_CODE_INVALID_WORDS},
-		{identitydomain.ErrRestorePending, v1.ErrorCode_ERROR_CODE_CONFLICT},
 		{identitydomain.ErrUserCheckFailed, v1.ErrorCode_ERROR_CODE_CANCELED},
 	}
 }

@@ -19,7 +19,7 @@ func startRestore(t *testing.T, h *windowidentity.Handler, words []string) *v1.S
 	return answer.Msg
 }
 
-func TestStartRestore_AnswersWithoutAnErrorAndKeepsNoIdentityYet(t *testing.T) {
+func TestStartRestore_WritesTheIdentityOfTheWordsThatGetIdentityReturns(t *testing.T) {
 	t.Parallel()
 	keys := newKeys()
 	h := newHandler(keys)
@@ -29,12 +29,12 @@ func TestStartRestore_AnswersWithoutAnErrorAndKeepsNoIdentityYet(t *testing.T) {
 	if answer.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || answer.GetDetail() != "" {
 		t.Errorf("answer = %v, want no error", answer)
 	}
-	if _, hasIdentity := keys.keys["identity"]; hasIdentity || len(keys.keys) != 1 {
-		t.Errorf("the key store holds %d entries, identity among them: %v, want only the pending restore", len(keys.keys), hasIdentity)
+	if _, hasIdentity := keys.keys["identity"]; !hasIdentity {
+		t.Errorf("the key store holds %v, want the restored identity", keys.keys)
 	}
 	got, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
-	if err != nil || got.Msg.GetIdentity() != nil {
-		t.Errorf("GetIdentity() = %v, %v, want no identity until the restore completes", got, err)
+	if err != nil || got.Msg.GetIdentity() == nil || !got.Msg.GetIdentity().GetIsBackedUp() {
+		t.Errorf("GetIdentity() = %v, %v, want the restored identity, backed up", got, err)
 	}
 }
 

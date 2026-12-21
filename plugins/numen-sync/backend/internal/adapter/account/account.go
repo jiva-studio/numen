@@ -88,7 +88,7 @@ func (a *Account) SignAsRecovery(ctx context.Context, message []byte) ([]byte, e
 	return signature, readError(err)
 }
 
-// CompleteRestore finishes the pending restore with the chain, or with none.
+// CompleteRestore joins the restored identity to the chain, or keeps its own chain with none.
 func (a *Account) CompleteRestore(ctx context.Context, chain []byte) error {
 	return readError(a.client.CompleteRestore(ctx, chain))
 }

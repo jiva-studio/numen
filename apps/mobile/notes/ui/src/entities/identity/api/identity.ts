@@ -18,8 +18,8 @@ export interface IdentityApi {
   generateWords(): Promise<Result<readonly string[], string>>
   createIdentity(words: readonly string[]): Promise<Result<PhoneIdentity, string>>
   /**
-   * Starts a restore from the words, in place of an identity of the phone without backup; the core completes it once
-   * the sync server answered.
+   * Restores the identity of the words, in place of an identity of the phone without backup; the core writes it at
+   * once.
    */
   startRestore(words: readonly string[]): Promise<Result<undefined, string>>
   /** Deletes the identity from the phone: its keys and its chain. */

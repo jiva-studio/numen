@@ -75,7 +75,7 @@ type AccountSetup interface {
 	GetPendingRestore(ctx context.Context) (identitydomain.PendingRestore, error)
 	// SignAsRecovery signs with the recovery key of the pending restore.
 	SignAsRecovery(ctx context.Context, pluginID string, message []byte) ([]byte, error)
-	// CompleteRestore finishes the pending restore with the chain of the server, or with none.
+	// CompleteRestore joins the restored identity to the chain of the server, or keeps its own chain with none.
 	CompleteRestore(ctx context.Context, pluginID string, chain []byte) error
 }
 

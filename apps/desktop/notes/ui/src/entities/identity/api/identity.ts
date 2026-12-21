@@ -10,7 +10,7 @@ import type {
   IdentityClient,
   LinkClient,
 } from '@numen/core-client'
-import { ReportedError, type Result } from '@numen/result'
+import type { Result } from '@numen/result'
 import type {
   IdentityFailure,
   IdentityInfo,
@@ -19,28 +19,12 @@ import type {
   LinkRole,
   WordAnswer,
 } from '../lib/types'
-import { IDENTITY_WORDS } from '../words'
-
-/** The core ended the restore because the server holds an older chain than the kit names, or none. */
-export class RestoreChainOutdatedError extends ReportedError {}
 
 const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
     const found = await identity.get()
     if (!found.ok) throw new Error(found.error.message)
-    return found.value === undefined ? undefined : { ...found.value }
-  },
-
-  /** The identity of this device while a restore runs; throws `RestoreChainOutdatedError` once the core ended the restore as outdated. */
-  getRestoredIdentity: async (): Promise<IdentityInfo | undefined> => {
-    const found = await identity.get()
-    if (!found.ok) {
-      if (found.error.error === 'chainOutdated') {
-        throw new RestoreChainOutdatedError(IDENTITY_WORDS.chainOutdated)
-      }
-      throw new Error(found.error.message)
-    }
     return found.value === undefined ? undefined : { ...found.value }
   },
 
@@ -51,7 +35,7 @@ const createAccountApi = (identity: AccountClient) => ({
   createIdentity: (words: readonly string[]): Promise<Result<IdentityInfo, IdentityFailure>> =>
     identity.create(words),
 
-  /** Starts to restore the cloud data of the twelve `words`; the core completes it in the background. */
+  /** Restores the identity of the twelve `words` on this device; the core writes it at once. */
   startRestore: (
     words: readonly string[],
     isUnmarkedConfirmed: boolean,
@@ -69,7 +53,7 @@ const createAccountApi = (identity: AccountClient) => ({
    */
   saveKit: (proof?: KitProof): Promise<Result<boolean, IdentityFailure>> => identity.saveKit(proof),
 
-  /** Starts to restore the cloud data of two `sheets` of a kit; the core completes it in the background. */
+  /** Restores the identity of two `sheets` of a kit on this device; the core writes it at once. */
   startRestoreFromKit: (
     sheets: readonly (readonly string[])[],
     isUnmarkedConfirmed: boolean,

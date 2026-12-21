@@ -73,7 +73,6 @@ const openPage = async (core: ReturnType<typeof createCore>) => {
       },
       devices: createInertDevices(),
       account: { isEnabled: ref(true), enable: vi.fn(() => Promise.resolve()) },
-      isRestoreWaiting: ref(false),
     },
   })
   const tab = mount(SettingsTab, {

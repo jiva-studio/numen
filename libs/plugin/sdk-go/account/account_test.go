@@ -183,13 +183,14 @@ func TestGetOrCreateIdentity_ReturnsTheIdentityTheHostHas(t *testing.T) {
 	}
 }
 
-func TestGetOrCreateIdentity_ReturnsErrRestorePendingWhileARestoreWaits(t *testing.T) {
+func TestGetOrCreateIdentity_ReturnsTheRestoredIdentityWhileItsJoinIsPending(t *testing.T) {
 	fake := accounttest.NewFake(t, pluginID)
+	fake.RemoveIdentity()
 	fake.StartRestore(strings.Fields("legal winner thank year wave sausage worth useful legal winner thank yellow"))
 	client := newClient(t, fake)
 
-	if _, err := client.GetOrCreateIdentity(t.Context()); !errors.Is(err, account.ErrRestorePending) {
-		t.Errorf("error = %v, want ErrRestorePending", err)
+	if _, err := client.GetOrCreateIdentity(t.Context()); err != nil {
+		t.Errorf("error = %v, want the restored identity", err)
 	}
 	if fake.CreateCount() != 0 {
 		t.Errorf("identities made = %d, want none", fake.CreateCount())

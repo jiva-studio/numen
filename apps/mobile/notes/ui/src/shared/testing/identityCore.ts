@@ -1,7 +1,7 @@
 /**
  * The IdentityService of the core, in memory, behind the real identity client: the words it makes, the identity it
- * keeps with its words until the check of three of them makes the backup, and a restore that completes once the sync
- * server answered, the deletion of the identity, its devices (`devicesCore.ts`) and the link of a device by a QR code
+ * keeps with its words until the check of three of them makes the backup, and a restore that writes the identity of the
+ * words at once, the deletion of the identity, its devices (`devicesCore.ts`) and the link of a device by a QR code
  * (`linkCore.ts`). A restore takes the place of an identity without backup only when it is asked to. It counts every
  * call it gets.
  */
@@ -54,8 +54,6 @@ export const COMPUTER_WORDS = [
 ] as const
 
 interface IdentityCoreOptions {
-  readonly readsUntilRestored?: number
-  readonly isChainOutdated?: boolean
   readonly link?: LinkCoreOptions
   readonly failingCalls?: {
     readonly getIdentity?: number
@@ -86,7 +84,6 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   }
   let identity: Fingerprints | undefined
   let keptWords: readonly string[] | undefined
-  let pendingReads: number | undefined
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
   const devices = createDevicesCore(() => identity?.deviceFingerprint)
   const link = createLinkCore(
@@ -117,16 +114,6 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
       getIdentity: () => {
         calls.getIdentity += 1
         if (calls.getIdentity <= failing.getIdentity) throw createLostConnection('the core stopped')
-        if (pendingReads !== undefined) {
-          pendingReads -= 1
-          if (options.isChainOutdated === true) {
-            return { error: WIRE_ERROR_CODE.CHAIN_OUTDATED, detail: 'the server holds no chain' }
-          }
-          if (pendingReads <= 0) {
-            identity = { ...COMPUTER_IDENTITY }
-            pendingReads = undefined
-          }
-        }
         return identity === undefined ? {} : { identity: readInfo(identity) }
       },
       generateRecoveryWords: () => {
@@ -160,9 +147,8 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         if (identity !== undefined && (keptWords === undefined || !request.replaceUnsavedIdentity)) {
           return { error: WIRE_ERROR_CODE.ALREADY_EXISTS, detail: 'this device has an identity' }
         }
-        identity = undefined
+        identity = { ...COMPUTER_IDENTITY }
         keptWords = undefined
-        pendingReads = options.readsUntilRestored ?? 1
         return {}
       },
       getRecoveryWords: () => {

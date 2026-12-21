@@ -27,18 +27,8 @@ func isUnsavedPresent(ctx context.Context, r records, backup BackupSource) (bool
 }
 
 func (c restoreCompletion) startOverUnsaved(ctx context.Context, store *pendingStore, secret identitylib.RecoverySecret, mark restoreMark, replaced BackupSource) error {
-	isPresent, err := isUnsavedPresent(ctx, c.records, replaced)
-	if err != nil {
+	if _, err := isUnsavedPresent(ctx, c.records, replaced); err != nil {
 		return err
 	}
-	if err := c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed); err != nil {
-		return err
-	}
-	if !isPresent {
-		return nil
-	}
-	if err := c.records.keys.DeleteKey(ctx, keyName); err != nil && !isNoKey(err) {
-		return errors.Join(err, store.discardLocked(ctx))
-	}
-	return c.records.chains.Delete(ctx)
+	return c.start(ctx, store, secret, mark.text, mark.isUnmarkedConfirmed)
 }

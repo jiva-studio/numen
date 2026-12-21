@@ -1,6 +1,6 @@
 Feature: Restore an identity
   A person deletes the identity from this device and gets it back from its 12 recovery words.
-  The restore finishes when the sync server answers with the account of the words.
+  The restore finishes on this device at once, with no server and no plugin, and the restored identity works at once.
 
   As a person who uses Numen on more than one device
   I want an identity that 12 words restore
@@ -17,12 +17,10 @@ Feature: Restore an identity
       When the person deletes the identity from this device
       Then this device has no identity
 
-  @stand
-  Rule: The words restore the same identity when the sync server answers
+  Rule: The words restore the same identity with no server
 
     Background:
-      Given a sync server runs
-      And the application "editor" starts
+      Given the application "editor" starts
 
     Scenario: The words give back the same identity
       Given the person creates an identity

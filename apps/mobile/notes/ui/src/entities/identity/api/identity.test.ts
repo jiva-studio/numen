@@ -82,18 +82,6 @@ describe('createIdentityApi', () => {
       error: 'Some words are not valid.',
     })
   })
-
-  it('says that nothing was restored when the server refused the restore', async () => {
-    const core = createIdentityCore({ isChainOutdated: true })
-    const api = createIdentityApi(core.rpc)
-    await api.startRestore(COMPUTER_WORDS)
-
-    expect(await api.getIdentity()).toStrictEqual({
-      ok: false,
-      error:
-        'The server has an older state of this account than your recovery kit, or none. Nothing was restored. Check the server and try again.',
-    })
-  })
 })
 
 describe('createIdentityApi backup', () => {

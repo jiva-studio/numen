@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"errors"
+	"maps"
 	"testing"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
@@ -45,20 +46,21 @@ func TestCompleteRestore_RefusesAChainThatIsOlderThanTheChainMarkOfTheKit(t *tes
 	if err := fresh.startKit.Execute(t.Context(), pick(t, made, 1, 2), made.ChainMark, false); err != nil {
 		t.Fatal(err)
 	}
+	before := fresh.keys.snapshot()
 
 	err := fresh.complete.Execute(t.Context(), syncPlugin, older)
 
 	if !errors.Is(err, identitydomain.ErrChainOutdated) {
 		t.Fatalf("error = %v, want ErrChainOutdated", err)
 	}
-	if got := fresh.keys.snapshot(); len(got) != 0 {
-		t.Errorf("the key store holds %v after a refused restore", got)
+	if !maps.Equal(fresh.keys.snapshot(), before) {
+		t.Error("the restored identity changed after a refused join")
 	}
-	if _, err := fresh.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrChainOutdated) {
-		t.Errorf("GetIdentity error = %v, want the refusal of the restore", err)
+	if _, err := fresh.get.Execute(t.Context()); err != nil {
+		t.Errorf("GetIdentity error = %v, want the restored identity", err)
 	}
-	if pending, err := fresh.pending.Execute(t.Context()); err != nil || pending.IsPending {
-		t.Errorf("pending = %+v, error = %v, want nothing pending after a refusal", pending, err)
+	if pending, err := fresh.pending.Execute(t.Context()); err != nil || !pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want the join still pending after a refusal", pending, err)
 	}
 }
 
@@ -69,12 +71,13 @@ func TestCompleteRestore_RefusesNoChainWhenTheKitNamesOne(t *testing.T) {
 	if err := fresh.start.Execute(t.Context(), getLegalWords(), made.ChainMark, false); err != nil {
 		t.Fatal(err)
 	}
+	before := fresh.keys.snapshot()
 
 	if err := fresh.complete.Execute(t.Context(), syncPlugin, nil); !errors.Is(err, identitydomain.ErrChainOutdated) {
 		t.Errorf("error = %v, want ErrChainOutdated", err)
 	}
-	if got := fresh.keys.snapshot(); len(got) != 0 {
-		t.Errorf("the key store holds %v after a refused restore", got)
+	if !maps.Equal(fresh.keys.snapshot(), before) {
+		t.Error("the restored identity changed after a refused join")
 	}
 }
 
@@ -164,7 +167,7 @@ func TestCompleteRestore_RotatesTheKeysSoTheKeysWrappedForTheWordsAreNotInUse(t 
 	}
 }
 
-func TestSignAsRecovery_RefusesAfterTheRestoreWasRefused(t *testing.T) {
+func TestSignAsRecovery_StillSignsAfterARefusedJoin(t *testing.T) {
 	t.Parallel()
 	_, _, made := kitOfRestoredPhone(t)
 	fresh := newRestoreKit(t, "Tablet")
@@ -177,7 +180,8 @@ func TestSignAsRecovery_RefusesAfterTheRestoreWasRefused(t *testing.T) {
 
 	signature, err := fresh.sign.Execute(t.Context(), syncPlugin, []byte("message"))
 
-	if !errors.Is(err, identitydomain.ErrChainOutdated) || signature != nil {
-		t.Errorf("signature = %x, error = %v, want nil and ErrChainOutdated", signature, err)
+	root := fresh.getRootSignKey(t, getLegalWords())
+	if err != nil || len(signature) != 64 || !identitylib.VerifyForRecovery(root, syncPlugin, []byte("message"), [64]byte(signature)) {
+		t.Errorf("signature = %x, error = %v, want a signature of the recovery key for a later join", signature, err)
 	}
 }

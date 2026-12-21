@@ -155,7 +155,7 @@ func TestStartRestore_ReplacesAnIdentityThatIsNotBackedUpWhenAsked(t *testing.T)
 		t.Fatalf("the replacing restore = %v, %v", replacing, err)
 	}
 	read, err := h.GetIdentity(t.Context(), connect.NewRequest(&v1.GetIdentityRequest{}))
-	if err != nil || read.Msg.GetIdentity() != nil {
-		t.Errorf("the identity read while the restore waits = %v, %v; want none", read, err)
+	if err != nil || read.Msg.GetIdentity() == nil || !read.Msg.GetIdentity().GetIsBackedUp() {
+		t.Errorf("the identity read after the restore = %v, %v; want the restored one, backed up", read, err)
 	}
 }

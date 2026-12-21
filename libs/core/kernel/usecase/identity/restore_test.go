@@ -2,7 +2,9 @@ package identity_test
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
+	"maps"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,6 +24,7 @@ func getOtherWords() []string {
 type restoreKit struct {
 	deps     identity.Deps
 	keys     *fakeKeyStore
+	chains   *fakeChainStore
 	clock    *testsupport.ManualClock
 	get      *identity.GetIdentity
 	create   *identity.SeededCreate
@@ -42,10 +45,11 @@ func newRestoreKit(tb testing.TB, name string) restoreKit {
 	tb.Helper()
 	keys := newFakeKeyStore()
 	clock := testsupport.NewClockAt(getNow())
-	deps := identity.NewDeps(keys, fakeNames{name: name}, clock, testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
+	chains := &fakeChainStore{}
+	deps := identity.NewDeps(keys, fakeNames{name: name}, clock, testsupport.GetMachineEntropy()).WithChains(chains)
 	saver := &fakeKitSaver{}
 	return restoreKit{
-		deps: deps, keys: keys, clock: clock, saver: saver,
+		deps: deps, keys: keys, chains: chains, clock: clock, saver: saver,
 		get:      identity.NewGetIdentity(deps),
 		create:   identity.NewSeededCreate(deps),
 		public:   identity.NewGetPublicIdentity(deps),
@@ -83,7 +87,7 @@ func (k restoreKit) getRootSignKey(tb testing.TB, words []string) []byte {
 	return root.Public().Sign
 }
 
-func TestStartRestore_KeepsAPendingRestoreInTheKeyStoreAndWritesNoIdentity(t *testing.T) {
+func TestStartRestore_WritesTheIdentityOfTheWordsAtOnceWithNoPlugin(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 
@@ -91,21 +95,54 @@ func TestStartRestore_KeepsAPendingRestoreInTheKeyStoreAndWritesNoIdentity(t *te
 		t.Fatal(err)
 	}
 
-	if got := k.keys.snapshot(); len(got) != 0 || k.keys.setCalled != 0 {
-		t.Errorf("the key store holds %v after %d writes of an identity, want none", got, k.keys.setCalled)
+	got, err := k.get.Execute(t.Context())
+	if err != nil {
+		t.Fatalf("GetIdentity() error = %v, want the restored identity at once", err)
 	}
-	if _, isKept := k.keys.getPendingRestore(); !isKept {
-		t.Error("the key store keeps nothing of the pending restore")
+	if got.AccountFingerprint != accountOfWords(t, getLegalWords()) || got.DeviceName != "Phone" || !got.IsBackedUp || got.IsRevoked {
+		t.Errorf("identity = %+v, want the account of the words, this device named Phone, backed up", got)
+	}
+	chain, err := identitylib.ParseChain(k.getChain(t))
+	if err != nil || chain.Len() != 2 || len(chain.GetRoster().ListActive()) != 1 {
+		t.Errorf("chain = %d entries with error %v, want a genesis and this device", chain.Len(), err)
 	}
 	pending, err := k.pending.Execute(t.Context())
+	if err != nil || !pending.IsPending || !bytes.Equal(pending.RootSignKey, k.getRootSignKey(t, getLegalWords())) || len(pending.DeviceSignKey) != 32 {
+		t.Errorf("pending = %+v, error = %v, want the join pending with the root key of the words", pending, err)
+	}
+	if _, isKept := k.keys.getPendingRestore(); !isKept {
+		t.Error("the key store keeps nothing of the join")
+	}
+}
+
+func TestStartRestore_WritesAnIdentityThatSignsSealsAndOpensWithNoPlugin(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := identity.NewSignAsDevice(k.deps).Execute(t.Context(), syncPlugin, []byte("message")); err != nil {
+		t.Errorf("SignAsDevice() error = %v, want a signature of the restored device", err)
+	}
+	sealed, err := k.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("milk"))
+	if err != nil {
+		t.Fatalf("SealData() error = %v, want the data sealed", err)
+	}
+	plain, err := identity.NewOpenData(k.deps).Execute(t.Context(), syncPlugin, []byte(sealContext), sealed)
+	if err != nil || string(plain) != "milk" {
+		t.Errorf("OpenData() = %q, %v, want milk", plain, err)
+	}
+	state, err := identity.NewStoredIdentity(k.deps).ReadState(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !pending.IsPending || !bytes.Equal(pending.RootSignKey, k.getRootSignKey(t, getLegalWords())) || len(pending.DeviceSignKey) != 32 {
-		t.Errorf("pending = %+v, want the root key of the words and a device key of 32 bytes", pending)
+	box, err := identitylib.SealToAccountBox(rand.Reader, state.Chain.GetKeyHistory().AccountBoxKey(), syncPlugin, []byte(sealContext), []byte("bread"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
-		t.Errorf("GetIdentity() error = %v, want ErrNoIdentity while the restore is pending", err)
+	if opened, err := identity.NewOpenSealedBox(k.deps).Execute(t.Context(), syncPlugin, []byte(sealContext), box); err != nil || string(opened) != "bread" {
+		t.Errorf("OpenSealedBox() = %q, %v, want bread", opened, err)
 	}
 }
 
@@ -162,7 +199,7 @@ func TestStartRestore_RefusesWhenTheDeviceHasAnIdentityAndItStaysAsItWas(t *test
 	}
 }
 
-func TestStartRestore_ReplacesAnEarlierPendingRestore(t *testing.T) {
+func TestStartRestore_RefusesASecondRestoreOverTheRestoredIdentity(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
@@ -173,17 +210,13 @@ func TestStartRestore_ReplacesAnEarlierPendingRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := k.start.Execute(t.Context(), getOtherWords(), "", true); err != nil {
-		t.Fatal(err)
+	if err := k.start.Execute(t.Context(), getOtherWords(), "", true); !errors.Is(err, identitydomain.ErrIdentityExists) {
+		t.Fatalf("error = %v, want ErrIdentityExists", err)
 	}
 
 	second, err := k.pending.Execute(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(second.RootSignKey, k.getRootSignKey(t, getOtherWords())) || bytes.Equal(second.RootSignKey, first.RootSignKey) ||
-		bytes.Equal(second.DeviceSignKey, first.DeviceSignKey) {
-		t.Errorf("first = %+v, second = %+v, want the root of the second words and a new device key", first, second)
+	if err != nil || !bytes.Equal(second.RootSignKey, first.RootSignKey) || !bytes.Equal(second.DeviceSignKey, first.DeviceSignKey) {
+		t.Errorf("pending = %+v, error = %v, want the join of the first restore", second, err)
 	}
 }
 
@@ -252,6 +285,7 @@ func TestCompleteRestore_JoinsTheAccountOfAnotherDeviceAndKeepsItsKeys(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
+	written := second.keys.setCalled
 
 	if err := second.complete.Execute(t.Context(), syncPlugin, first.getChain(t)); err != nil {
 		t.Fatal(err)
@@ -264,8 +298,8 @@ func TestCompleteRestore_JoinsTheAccountOfAnotherDeviceAndKeepsItsKeys(t *testin
 	if got.AccountFingerprint != created.AccountFingerprint || got.DeviceFingerprint == created.DeviceFingerprint || got.DeviceName != "Phone" {
 		t.Errorf("identity = %+v, want the account of the first device, a device of its own, named Phone", got)
 	}
-	if second.keys.setCalled != 2 {
-		t.Errorf("the record and the chain length were written %d times, want twice", second.keys.setCalled)
+	if second.keys.setCalled-written != 2 {
+		t.Errorf("the record and the chain length were written %d times by the join, want twice", second.keys.setCalled-written)
 	}
 	chain, err := identitylib.ParseChain(second.getChain(t))
 	if err != nil {
@@ -320,32 +354,25 @@ func TestCompleteRestore_BothDevicesHaveTheSameKeysAfterTheFirstAppliesTheChain(
 	}
 }
 
-func TestCompleteRestore_WithNoChainMakesANewIdentityOfTheWords(t *testing.T) {
+func TestCompleteRestore_WithNoChainKeepsTheRestoredIdentity(t *testing.T) {
 	t.Parallel()
-	other := newKit("Desktop")
-	expected, err := other.create.Execute(t.Context(), getLegalWords())
-	if err != nil {
-		t.Fatal(err)
-	}
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
+	restored, err := k.get.Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := k.keys.snapshot()
 
 	if err := k.complete.Execute(t.Context(), syncPlugin, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	got, err := k.get.Execute(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.AccountFingerprint != expected.AccountFingerprint || k.keys.setCalled != 1 {
-		t.Errorf("identity = %+v after %d writes, want the account of the words from one write", got, k.keys.setCalled)
-	}
-	chain, err := identitylib.ParseChain(k.getChain(t))
-	if err != nil || len(chain.GetRoster().ListActive()) != 1 {
-		t.Errorf("chain = %v with error %v, want a genesis and one device", chain.GetRoster().ListActive(), err)
+	if err != nil || got.DeviceFingerprint != restored.DeviceFingerprint || got.AccountFingerprint != restored.AccountFingerprint || !maps.Equal(k.keys.snapshot(), before) {
+		t.Errorf("identity = %+v, error = %v, want the restored identity %+v as it was", got, err, restored)
 	}
 	sealed, err := k.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("milk"))
 	if err != nil {
@@ -356,6 +383,9 @@ func TestCompleteRestore_WithNoChainMakesANewIdentityOfTheWords(t *testing.T) {
 	}
 	if after, err := k.pending.Execute(t.Context()); err != nil || after.IsPending {
 		t.Errorf("pending = %+v, error = %v, want nothing pending", after, err)
+	}
+	if _, isKept := k.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps the secret of the words after the join")
 	}
 }
 
@@ -374,7 +404,7 @@ func TestCompleteRestore_RefusesWhenNothingIsPending(t *testing.T) {
 	}
 }
 
-func TestCompleteRestore_RefusesAChainOfAnotherRootAndWritesNothing(t *testing.T) {
+func TestCompleteRestore_RefusesAChainOfAnotherRootAndChangesNothing(t *testing.T) {
 	t.Parallel()
 	stranger := newRestoreKit(t, "Stranger")
 	if _, err := stranger.create.Execute(t.Context(), getOtherWords()); err != nil {
@@ -384,15 +414,19 @@ func TestCompleteRestore_RefusesAChainOfAnotherRootAndWritesNothing(t *testing.T
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
+	before := k.keys.snapshot()
 
 	err := k.complete.Execute(t.Context(), syncPlugin, stranger.getChain(t))
 
-	if !errors.Is(err, identitydomain.ErrInvalidChain) || len(k.keys.snapshot()) != 0 {
-		t.Errorf("error = %v with %v in the key store, want ErrInvalidChain and nothing written", err, k.keys.snapshot())
+	if !errors.Is(err, identitydomain.ErrInvalidChain) || !maps.Equal(k.keys.snapshot(), before) {
+		t.Errorf("error = %v, want ErrInvalidChain and the restored identity as it was", err)
+	}
+	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want the join still pending", pending, err)
 	}
 }
 
-func TestCompleteRestore_RefusesABrokenChainAndWritesNothing(t *testing.T) {
+func TestCompleteRestore_RefusesABrokenChainAndChangesNothing(t *testing.T) {
 	t.Parallel()
 	first := newRestoreKit(t, "Desktop")
 	if _, err := first.create.Execute(t.Context(), getLegalWords()); err != nil {
@@ -411,16 +445,17 @@ func TestCompleteRestore_RefusesABrokenChainAndWritesNothing(t *testing.T) {
 		if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 			t.Fatal(err)
 		}
+		before := k.keys.snapshot()
 
 		err := k.complete.Execute(t.Context(), syncPlugin, chain)
 
-		if !errors.Is(err, identitydomain.ErrInvalidChain) || len(k.keys.snapshot()) != 0 {
-			t.Errorf("%s: error = %v with %v in the key store, want ErrInvalidChain and nothing written", name, err, k.keys.snapshot())
+		if !errors.Is(err, identitydomain.ErrInvalidChain) || !maps.Equal(k.keys.snapshot(), before) {
+			t.Errorf("%s: error = %v, want ErrInvalidChain and the restored identity as it was", name, err)
 		}
 	}
 }
 
-func TestCompleteRestore_ReportsAKeyStoreThatRefusesAndWritesNothing(t *testing.T) {
+func TestCompleteRestore_ReportsAKeyStoreThatRefusesAndKeepsTheJoinPending(t *testing.T) {
 	t.Parallel()
 	first := newRestoreKit(t, "Desktop")
 	if _, err := first.create.Execute(t.Context(), getLegalWords()); err != nil {
@@ -430,33 +465,39 @@ func TestCompleteRestore_ReportsAKeyStoreThatRefusesAndWritesNothing(t *testing.
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
-	k.keys.setFails = errBroken
+	before := k.keys.snapshot()
+	k.keys.failSets(errBroken)
 
 	err := k.complete.Execute(t.Context(), syncPlugin, first.getChain(t))
 
-	if !errors.Is(err, identitydomain.ErrKeyStore) || !errors.Is(err, errBroken) || len(k.keys.snapshot()) != 0 {
-		t.Errorf("error = %v with %v in the key store, want ErrKeyStore wrapping the failure and nothing written", err, k.keys.snapshot())
+	if !errors.Is(err, identitydomain.ErrKeyStore) || !errors.Is(err, errBroken) || !maps.Equal(k.keys.snapshot(), before) {
+		t.Errorf("error = %v, want ErrKeyStore wrapping the failure and the restored identity as it was", err)
+	}
+	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want the join still pending", pending, err)
 	}
 }
 
-func TestCompleteRestore_NeverOverwritesAnIdentityMadeWhileTheRestoreWasPending(t *testing.T) {
+func TestCompleteRestore_ClearsTheJoinAfterTheIdentityWasDeleted(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := k.create.Execute(t.Context(), getOtherWords()); err != nil {
+	if err := k.keys.DeleteKey(t.Context(), keyName); err != nil {
 		t.Fatal(err)
 	}
-	before := k.keys.snapshot()
 
 	err := k.complete.Execute(t.Context(), syncPlugin, nil)
 
-	if !errors.Is(err, identitydomain.ErrIdentityExists) || k.keys.snapshot()[keyName] != before[keyName] {
-		t.Errorf("error = %v, want ErrIdentityExists and the identity as it was", err)
+	if !errors.Is(err, identitydomain.ErrNoPendingRestore) {
+		t.Errorf("error = %v, want ErrNoPendingRestore", err)
 	}
 	if _, isKept := k.keys.getPendingRestore(); isKept {
-		t.Error("the key store keeps a restore that can no longer complete")
+		t.Error("the key store keeps a join that can no longer be done")
+	}
+	if len(k.keys.snapshot()) != 0 {
+		t.Errorf("the key store holds %v, want nothing written", k.keys.snapshot())
 	}
 }
 
@@ -490,13 +531,10 @@ func (k restoreKit) kitOf(tb testing.TB, words []string) identitydomain.Kit {
 	return made
 }
 
-func TestCompleteRestore_ConcurrentCreateResultsInOneIdentity(t *testing.T) {
+func TestStartRestore_ConcurrentCreateResultsInOneIdentity(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	other := identity.NewSeededCreate(k.deps)
-	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
-		t.Fatal(err)
-	}
 	var arrived atomic.Int32
 	both := make(chan struct{})
 	var once sync.Once
@@ -514,13 +552,14 @@ func TestCompleteRestore_ConcurrentCreateResultsInOneIdentity(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		errs[0] = k.complete.Execute(t.Context(), syncPlugin, nil)
+		errs[0] = k.start.Execute(t.Context(), getLegalWords(), "", true)
 	}()
 	go func() {
 		defer wg.Done()
 		_, errs[1] = other.Execute(t.Context(), getOtherWords())
 	}()
 	wg.Wait()
+	k.keys.onGet = nil
 
 	succeeded, refused := 0, 0
 	for _, err := range errs {
@@ -531,28 +570,32 @@ func TestCompleteRestore_ConcurrentCreateResultsInOneIdentity(t *testing.T) {
 			refused++
 		}
 	}
-	if succeeded != 1 || refused != 1 || k.keys.setCalled != 1 {
-		t.Errorf("succeeded = %d, refused = %d, writes = %d, want 1, 1, 1", succeeded, refused, k.keys.setCalled)
+	if succeeded != 1 || refused != 1 {
+		t.Errorf("succeeded = %d, refused = %d, want 1 and 1", succeeded, refused)
+	}
+	if _, err := k.get.Execute(t.Context()); err != nil {
+		t.Errorf("GetIdentity() error = %v, want the one identity", err)
 	}
 }
 
-func TestStartRestore_NoTimerCompletesOrDropsThePendingRestore(t *testing.T) {
+func TestStartRestore_NoTimerJoinsOrDropsThePendingJoin(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
 	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
 		t.Fatal(err)
 	}
+	before := k.keys.snapshot()
 
 	k.clock.Advance(72 * time.Hour)
 
 	if pending, err := k.pending.Execute(t.Context()); err != nil || !pending.IsPending {
-		t.Errorf("pending = %+v, error = %v, want the restore still pending", pending, err)
+		t.Errorf("pending = %+v, error = %v, want the join still pending", pending, err)
 	}
-	if got := k.keys.snapshot(); len(got) != 0 || k.keys.setCalled != 0 {
-		t.Errorf("the key store holds %v after %d writes of an identity, want none", got, k.keys.setCalled)
+	if !maps.Equal(k.keys.snapshot(), before) {
+		t.Error("the restored identity changed with no join")
 	}
-	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
-		t.Errorf("GetIdentity() error = %v, want ErrNoIdentity", err)
+	if _, err := k.get.Execute(t.Context()); err != nil {
+		t.Errorf("GetIdentity() error = %v, want the restored identity", err)
 	}
 }
 
@@ -565,6 +608,9 @@ func TestStartRestore_RefusesWhenTheKeyStoreCannotKeepTheRestore(t *testing.T) {
 
 	if !errors.Is(err, identitydomain.ErrKeyStore) || !errors.Is(err, errBroken) {
 		t.Errorf("error = %v, want ErrKeyStore wrapping the failure", err)
+	}
+	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
+		t.Errorf("GetIdentity() error = %v, want ErrNoIdentity", err)
 	}
 	if pending, perr := k.pending.Execute(t.Context()); perr != nil || pending.IsPending {
 		t.Errorf("pending = %+v, error = %v, want nothing pending", pending, perr)
@@ -585,7 +631,7 @@ func TestGetPendingRestore_ReadsTheRestoreBackAfterTheAppStartedAgain(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted := identity.NewDeps(k.keys, fakeNames{name: "Phone"}, k.clock, testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
+	restarted := identity.NewDeps(k.keys, fakeNames{name: "Phone"}, k.clock, testsupport.GetMachineEntropy()).WithChains(k.chains)
 
 	after, err := identity.NewGetPendingRestore(restarted).Execute(t.Context())
 	if err != nil {
@@ -607,21 +653,28 @@ func TestGetPendingRestore_ReadsTheRestoreBackAfterTheAppStartedAgain(t *testing
 	}
 }
 
-func TestCompleteRestore_ForgetsTheRestoreInTheKeyStoreAfterAnOutdatedAnswer(t *testing.T) {
+func TestCompleteRestore_KeepsTheRestoredIdentityAndItsJoinAfterAnOutdatedAnswer(t *testing.T) {
 	t.Parallel()
 	_, _, made := kitOfRestoredPhone(t)
 	k := newRestoreKit(t, "Tablet")
 	if err := k.start.Execute(t.Context(), getLegalWords(), made.ChainMark, false); err != nil {
 		t.Fatal(err)
 	}
+	before := k.keys.snapshot()
 
 	err := k.complete.Execute(t.Context(), syncPlugin, nil)
 
 	if !errors.Is(err, identitydomain.ErrChainOutdated) {
 		t.Fatalf("error = %v, want ErrChainOutdated", err)
 	}
-	if _, isKept := k.keys.getPendingRestore(); isKept {
-		t.Error("the key store keeps the restore after the server refused it")
+	if _, isKept := k.keys.getPendingRestore(); !isKept {
+		t.Error("the key store dropped the join after the refusal")
+	}
+	if !maps.Equal(k.keys.snapshot(), before) {
+		t.Error("the restored identity changed after the refusal")
+	}
+	if _, err := k.get.Execute(t.Context()); err != nil {
+		t.Errorf("GetIdentity() error = %v, want the restored identity", err)
 	}
 }
 

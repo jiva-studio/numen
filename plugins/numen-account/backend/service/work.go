@@ -66,7 +66,7 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 		Core: p.core, Relay: serveradapter.NewRelay(remote), Health: p.health, Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,
 		IsSameAddress: serveradapter.IsSameAddress, Choose: choose,
 	})
-	restore := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: remote, Choose: choose, Wake: wake}), p.clock)
+	restore := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: remote, Choose: choose, Wake: wake, Health: p.health}), p.clock)
 	finish := accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(accountDeps), p.clock)
 	return backend, map[string]func(context.Context) error{
 		"chain": chain.Execute, "link": link.Execute, "restore": restore.Execute, "account-deletion": finish.Execute,

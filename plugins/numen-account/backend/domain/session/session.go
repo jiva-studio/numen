@@ -26,8 +26,11 @@ var (
 	ErrRateLimited = errors.New("the account server limits the calls")
 	// ErrRevokeBoundaryStale means the server refused a revoke because a log of the account moved past the head the revoke recorded.
 	ErrRevokeBoundaryStale = errors.New("the logs of the account moved since the revoke read them")
-	// ErrNoPendingRestore means no restore waits for an account chain.
+	// ErrNoPendingRestore means no restored identity waits to be joined to a chain of its root.
 	ErrNoPendingRestore = errors.New("no restore is pending on this device")
+	// ErrInvalidChain means the host refused the chain of a join: it does not verify, belongs to another root or is older than the
+	// chain mark of the recovery kit.
+	ErrInvalidChain = errors.New("the host refused the chain of the account")
 	// ErrNoServer means no account server address is set.
 	ErrNoServer = errors.New("no account server is set")
 	// ErrNoDevice means the chain the server stores lists no such active device.

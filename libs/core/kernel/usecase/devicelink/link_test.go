@@ -7,6 +7,7 @@ import (
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -383,6 +384,41 @@ func TestStartLink_ADeviceWithoutAnIdentityCannotHostALink(t *testing.T) {
 	device := newLinkDevice("Phone", testsupport.NewClockAt(getNow()))
 	if _, err := device.start().Execute(t.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, ""); !errors.Is(err, identitydomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
+	}
+}
+
+func TestLink_ADeviceRestoredFromTheWordsHostsALinkWithNoJoin(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(getNow())
+	first := newLinkDevice("Laptop", clock)
+	first.createAccount(t)
+	host, joiner := newLinkDevice("Phone", clock), newLinkDevice("Tablet", clock)
+	if err := identity.NewStartRestore(host.deps).Execute(t.Context(), first.words, "", true); err != nil {
+		t.Fatal(err)
+	}
+	r := newRelay(t, host)
+
+	if _, err := host.start().Execute(t.Context(), identitydomain.LinkRoleHost, identitydomain.LinkModeShow, ""); err != nil {
+		t.Fatalf("StartLink() on the restored identity: %v", err)
+	}
+	r.settle(t, host, joiner)
+	if _, err := joiner.start().Execute(t.Context(), identitydomain.LinkRoleJoiner, identitydomain.LinkModeScan, host.getLink(t).QRText); err != nil {
+		t.Fatal(err)
+	}
+	r.settle(t, host, joiner)
+	approvePeer(t, r, host, joiner)
+	if err := joiner.confirm().Execute(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+	r.settle(t, host, joiner)
+
+	restored, err := host.get().Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined, err := joiner.get().Execute(t.Context())
+	if err != nil || joined.AccountFingerprint != restored.AccountFingerprint {
+		t.Errorf("joined = %+v, %v, want the account of the restored identity", joined, err)
 	}
 }
 

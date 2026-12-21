@@ -98,8 +98,8 @@ type HostAccountServiceClient interface {
 	GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error)
 	// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
 	// the identity without showing its words where the device holds none. A plugin calls it before a request a person
-	// made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
-	// ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+	// made, never for a read: the other calls create nothing. A key store that refuses sets
+	// ERROR_CODE_KEY_STORE_FAILED.
 	GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error)
 	// SealData encrypts the data under a key only the plugin of the token can derive from the account keys
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
@@ -111,15 +111,15 @@ type HostAccountServiceClient interface {
 	// plugin of the token and the same context. The secret key stays in the host. Bytes that do not open set
 	// ERROR_CODE_CANNOT_OPEN on the response.
 	OpenSealedBox(context.Context, *connect.Request[v1.OpenSealedBoxRequest]) (*connect.Response[v1.OpenSealedBoxResponse], error)
-	// GetPendingRestore returns the public keys of a restore that waits for the account chain of the server.
+	// GetPendingRestore returns the public keys of a restored identity that waits to join the chain of its root.
 	GetPendingRestore(context.Context, *connect.Request[v1.GetPendingRestoreRequest]) (*connect.Response[v1.GetPendingRestoreResponse], error)
 	// SignAsRecovery signs the message with the recovery key of the pending restore. The signed bytes are
 	// "numen/v1/recovery-sign/", the id of the plugin of the token, a zero byte and the message. Nothing
 	// pending sets ERROR_CODE_NO_PENDING_RESTORE on the response.
 	SignAsRecovery(context.Context, *connect.Request[v1.SignAsRecoveryRequest]) (*connect.Response[v1.SignAsRecoveryResponse], error)
-	// CompleteRestore finishes the pending restore with the chain the server stores for the account, or
-	// with no chain when the server has no such account. A chain that does not verify or does not belong to
-	// the words sets ERROR_CODE_INVALID_CHAIN on the response.
+	// CompleteRestore joins the restored identity to the chain the server stores for the account, or keeps
+	// its own chain when the server has no such account. A chain that does not verify, does not belong to
+	// the words or is older than the chain mark sets ERROR_CODE_INVALID_CHAIN on the response.
 	CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error)
 	// GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
 	// the other side and whether the link ended. It returns at once when the version differs from since_version,
@@ -397,8 +397,8 @@ type HostAccountServiceHandler interface {
 	GetPublicIdentity(context.Context, *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error)
 	// GetOrCreateIdentity returns what is public of the identity of this device, as GetPublicIdentity does, and creates
 	// the identity without showing its words where the device holds none. A plugin calls it before a request a person
-	// made, never for a read: the other calls create nothing. While a restore is pending it creates nothing and sets
-	// ERROR_CODE_CONFLICT; a key store that refuses sets ERROR_CODE_KEY_STORE_FAILED.
+	// made, never for a read: the other calls create nothing. A key store that refuses sets
+	// ERROR_CODE_KEY_STORE_FAILED.
 	GetOrCreateIdentity(context.Context, *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest]) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error)
 	// SealData encrypts the data under a key only the plugin of the token can derive from the account keys
 	// of this device. The context is bound into the sealed bytes. Plain is at most 32 KiB.
@@ -410,15 +410,15 @@ type HostAccountServiceHandler interface {
 	// plugin of the token and the same context. The secret key stays in the host. Bytes that do not open set
 	// ERROR_CODE_CANNOT_OPEN on the response.
 	OpenSealedBox(context.Context, *connect.Request[v1.OpenSealedBoxRequest]) (*connect.Response[v1.OpenSealedBoxResponse], error)
-	// GetPendingRestore returns the public keys of a restore that waits for the account chain of the server.
+	// GetPendingRestore returns the public keys of a restored identity that waits to join the chain of its root.
 	GetPendingRestore(context.Context, *connect.Request[v1.GetPendingRestoreRequest]) (*connect.Response[v1.GetPendingRestoreResponse], error)
 	// SignAsRecovery signs the message with the recovery key of the pending restore. The signed bytes are
 	// "numen/v1/recovery-sign/", the id of the plugin of the token, a zero byte and the message. Nothing
 	// pending sets ERROR_CODE_NO_PENDING_RESTORE on the response.
 	SignAsRecovery(context.Context, *connect.Request[v1.SignAsRecoveryRequest]) (*connect.Response[v1.SignAsRecoveryResponse], error)
-	// CompleteRestore finishes the pending restore with the chain the server stores for the account, or
-	// with no chain when the server has no such account. A chain that does not verify or does not belong to
-	// the words sets ERROR_CODE_INVALID_CHAIN on the response.
+	// CompleteRestore joins the restored identity to the chain the server stores for the account, or keeps
+	// its own chain when the server has no such account. A chain that does not verify, does not belong to
+	// the words or is older than the chain mark sets ERROR_CODE_INVALID_CHAIN on the response.
 	CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error)
 	// GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
 	// the other side and whether the link ended. It returns at once when the version differs from since_version,

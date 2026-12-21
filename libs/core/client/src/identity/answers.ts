@@ -33,7 +33,6 @@ type IdentityErrorCode =
   | 'unknownDevice'
   | 'invalidChainMark'
   | 'chainOutdated'
-  | 'restorePending'
   | 'noKeptWords'
   | 'checkFailed'
   | 'failed'
@@ -69,7 +68,6 @@ const ERROR_CODES: Partial<Record<ProtoErrorCode, IdentityErrorCode>> = {
   [ProtoErrorCode.NOT_FOUND]: 'unknownDevice',
   [ProtoErrorCode.INVALID]: 'invalidChainMark',
   [ProtoErrorCode.CHAIN_OUTDATED]: 'chainOutdated',
-  [ProtoErrorCode.CONFLICT]: 'restorePending',
   [ProtoErrorCode.CANCELED]: 'checkFailed',
 }
 

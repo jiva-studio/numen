@@ -23,7 +23,6 @@ type pendingRestore struct {
 	recovery identity.RecoveryKey
 	device   identity.DeviceKey
 	rotates  bool
-	refused  bool
 }
 
 func newPendingRestore(t *testing.T, words []string) *pendingRestore {
@@ -143,14 +142,11 @@ func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.Com
 	if s.fake.completeHook != nil {
 		s.fake.completeHook()
 	}
-	state, joinCode, err := joinRestore(restore, req.Msg.GetChain(), s.fake.now())
+	joined, joinCode, err := joinRestore(restore, req.Msg.GetChain(), s.fake.now())
 	if err != nil {
 		return nil, err
 	}
 	if joinCode != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		s.fake.mu.Lock()
-		restore.refused = true
-		s.fake.mu.Unlock()
 		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: joinCode}), nil
 	}
 	s.fake.mu.Lock()
@@ -158,33 +154,45 @@ func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.Com
 	if s.fake.pending != restore {
 		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE}), nil
 	}
-	s.fake.record = &state
+	if joined != nil {
+		s.fake.record = joined
+	}
 	s.fake.pending = nil
 	return connect.NewResponse(&v1.CompleteRestoreResponse{}), nil
 }
 
-func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fakeIdentity, v1.ErrorCode, error) {
+func buildRestoredIdentity(restore *pendingRestore, now time.Time) (fakeIdentity, error) {
+	keys, err := identity.NewAccountKeys(rand.Reader)
+	if err != nil {
+		return fakeIdentity{}, err
+	}
+	chain, err := identity.NewChain(restore.recovery, keys, now)
+	if err != nil {
+		return fakeIdentity{}, err
+	}
+	return appendDevice(restore, chain, keys, now)
+}
+
+func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (*fakeIdentity, v1.ErrorCode, error) {
 	if len(chainBytes) == 0 {
-		keys, err := identity.NewAccountKeys(rand.Reader)
-		if err != nil {
-			return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, err)
-		}
-		chain, err := identity.NewChain(restore.recovery, keys, now)
-		if err != nil {
-			return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, err)
-		}
-		id, err := appendDevice(restore, chain, keys, now)
-		return id, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
+		return nil, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 	}
 	chain, keys, ok := parseRestoreChain(restore.recovery, chainBytes)
 	if !ok {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
+		return nil, v1.ErrorCode_ERROR_CODE_INVALID_CHAIN, nil
 	}
 	if restore.rotates {
-		return rotateAfterJoin(restore, chain, keys, now)
+		joined, code, err := rotateAfterJoin(restore, chain, keys, now)
+		if err != nil || code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+			return nil, code, err
+		}
+		return &joined, code, nil
 	}
-	id, err := appendDevice(restore, chain, keys, now)
-	return id, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
+	joined, err := appendDevice(restore, chain, keys, now)
+	if err != nil {
+		return nil, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, err
+	}
+	return &joined, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
 func rotateAfterJoin(restore *pendingRestore, chain identity.Chain, keys identity.AccountKeys, now time.Time) (fakeIdentity, v1.ErrorCode, error) {
