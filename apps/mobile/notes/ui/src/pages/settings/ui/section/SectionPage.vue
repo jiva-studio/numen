@@ -79,6 +79,7 @@ function onChooseTransition(id: string): void {
       v-if="block === 'account'"
       :identity="sync.phoneIdentity.value"
       :is-replace-asked="sync.stage.value === 'replace'"
+      :devices="screen.account.devices"
       @create="emit('create')"
       @restore="emit('restore')"
       @scan="emit('scan')"

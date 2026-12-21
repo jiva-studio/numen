@@ -5,7 +5,7 @@
 import { WIRE_ERROR_CODE } from '@numen/core-client'
 
 /** The other device of the identity of the phone. */
-export const OTHER_DEVICE = { name: 'Studio desktop', fingerprint: '9D9D 8C8C 7B7B 6A6A' } as const
+export const OTHER_DEVICE = { name: 'MacBook Air', fingerprint: '09B4 E71A' } as const
 
 const REMOVAL_PENDING = 1
 
@@ -20,10 +20,10 @@ export function createDevicesCore(getDeviceFingerprint: () => string | undefined
       }
       return {
         devices: [
-          { name: 'Pixel', fingerprint: phone, addedAt: '2026-12-15T10:00:00Z', isThis: true },
+          { name: 'Pixel 8', fingerprint: phone, addedAt: '2026-12-15T10:00:00Z', isThis: true },
           {
             ...OTHER_DEVICE,
-            addedAt: '2026-12-01T09:00:00Z',
+            addedAt: '2026-03-12T09:00:00Z',
             removal: isOtherRevoking ? REMOVAL_PENDING : 0,
           },
         ],

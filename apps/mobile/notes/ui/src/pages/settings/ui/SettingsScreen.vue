@@ -37,7 +37,8 @@ const emit = defineEmits<{ close: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const screen = useSettingsScreen(props.apis, props.start)
-const { nav, sync, phoneVaults, link, settings, subscription, problems, search } = screen
+const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
+const { link } = screen.account
 const account = useAccountSteps(sync, nav)
 const sections = computed(() =>
   (SECTIONS as { sections: readonly Section[] }).sections.filter((one) => hasContent(one)),

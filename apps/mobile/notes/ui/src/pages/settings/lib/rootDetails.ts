@@ -1,6 +1,7 @@
 /** The line under each section on the first page of the settings: what the section holds now. */
 import type { PhoneIdentity } from '@/entities/identity'
 import type { SubscriptionPlan } from '@/entities/subscription'
+import { shortenFingerprint } from './fingerprint'
 import { WORDS } from '../words'
 
 /** What the first page shows of each section; a value unknown yet is undefined. */
@@ -11,11 +12,6 @@ export interface RootState {
   readonly syncLabel: string
   readonly isSearchOn: boolean | undefined
   readonly languageName: string
-}
-
-function shortenFingerprint(fingerprint: string): string {
-  const groups = fingerprint.split(/\s+/).filter(Boolean)
-  return groups.length > 2 ? `${groups[0] ?? ''} … ${groups.at(-1) ?? ''}` : fingerprint
 }
 
 /**

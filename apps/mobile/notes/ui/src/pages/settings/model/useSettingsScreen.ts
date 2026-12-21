@@ -1,7 +1,7 @@
 /**
- * The state of the settings screen: the pages open, the identity and the sync of the phone, the link of a device, the
- * settings of the plugins, the subscription, read again whenever the phone has another identity, the problems they
- * make, and whether semantic search is on.
+ * The state of the settings screen: the pages open, the identity and the sync of the phone, the link of a device and
+ * the devices of the identity, the settings of the plugins, the subscription, read again whenever the phone has another
+ * identity, the problems they make, and whether semantic search is on.
  */
 import { computed, shallowRef, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -9,6 +9,7 @@ import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
 import { usePluginSettings } from './usePluginSettings'
 import { useAccountLink } from './useAccountLink'
+import { useDevices } from './useDevices'
 import { useProblems } from './useProblems'
 import { useSettingsNav } from './useSettingsNav'
 import { useSubscription } from './useSubscription'
@@ -21,6 +22,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   const phoneVaults = usePhoneVaults(apis, sync)
   const settings = usePluginSettings(apis.settings)
   const link = useAccountLink(apis.identity.link, nav, sync.steps.reload)
+  const devices = useDevices(apis.identity, sync.steps.reload)
   const subscription = useSubscription(apis.subscription)
   const problems = useProblems(
     computed(() =>
@@ -43,7 +45,9 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   watch(
     () => sync.phoneIdentity.value?.accountFingerprint,
     (fingerprint) => {
-      if (fingerprint !== undefined) runInBackground(subscription.load(), reportFailure)
+      if (fingerprint === undefined) return
+      runInBackground(subscription.load(), reportFailure)
+      runInBackground(devices.load(), reportFailure)
     },
     { immediate: true },
   )
@@ -51,7 +55,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
     nav,
     sync,
     phoneVaults,
-    link,
+    account: { link, devices },
     settings,
     subscription,
     problems,

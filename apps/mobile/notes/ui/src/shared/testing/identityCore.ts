@@ -28,7 +28,7 @@ export const RECOVERY_WORDS = [
 
 /** The identity the words of the computer belong to. */
 export const COMPUTER_IDENTITY = {
-  accountFingerprint: '3F2A 91C0 0000 1111 2222 3333 4444 5555',
+  accountFingerprint: '3F2A 91C0 7D4E 1B88 5A60 C2F7 0E39 84D1',
   deviceFingerprint: 'AAAA BBBB CCCC DDDD 0000 1111 2222 3333',
 } as const
 

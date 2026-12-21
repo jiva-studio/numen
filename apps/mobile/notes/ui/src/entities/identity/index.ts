@@ -1,4 +1,6 @@
 export { createIdentityApi, type IdentityApi } from './api/identity'
+export type { DevicesApi } from './api/devices'
+export type { PhoneDevice } from './lib/devices'
 export type { LinkApi } from './api/link'
 export { formatRecoveryWords, type PhoneIdentity, type WordAnswer } from './lib/identity'
 export { isLinkEnded, type LinkReason, type PhoneLink } from './lib/link'

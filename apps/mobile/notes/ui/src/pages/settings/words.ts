@@ -79,6 +79,15 @@ export const WORDS = {
   wordsChecked: 'Recovery words checked',
   noKeptWords: 'This device keeps no recovery words.',
   devices: 'Devices',
+  thisDevice: 'This device',
+  deviceLinked: (date: string): string => `Linked ${date}`,
+  deviceRemoving: 'Removing',
+  deviceRemoved: 'Removed',
+  deviceRemovalFailed: (reason: string): string => `Not removed: ${reason}`,
+  removeDevice: 'Remove',
+  removeDeviceTitle: 'Remove this device?',
+  removeDeviceWarning: (name: string, fingerprint: string): string =>
+    `${name} (${fingerprint}) will lose access. The files on the device stay.`,
   deleteIdentity: 'Delete identity',
   deleteIdentityTitle: 'Delete the identity from this device?',
   deleteIdentityWarning:

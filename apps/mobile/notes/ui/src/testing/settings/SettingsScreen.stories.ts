@@ -5,7 +5,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { createSubscription } from './phone'
+import { createSubscription, type createSettingsPhone } from './phone'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings', ...SETTINGS_STORY }

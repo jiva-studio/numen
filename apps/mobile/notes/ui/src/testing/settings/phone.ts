@@ -191,7 +191,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const identityApi = createIdentityApi(identity.rpc)
   if (setup.hasIdentity !== false) await identityApi.createIdentity(RECOVERY_WORDS)
   if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
-    await identityApi.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
+    await identityApi.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
   }
   const subscription = setup.subscription ?? createSubscription('active')
   const vaults = createPhoneVaults()

@@ -8,7 +8,6 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
-import { PluginRefusal } from '@/shared/testing/pluginFetch'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -203,6 +202,57 @@ describe('SettingsScreen making an identity', () => {
     await screen.get('textarea').setValue(COMPUTER_WORDS.slice(0, 11).join(' '))
 
     expect(screen.text()).toContain('11 of 12 words')
+  })
+})
+
+describe('SettingsScreen with the devices of the identity', () => {
+  async function openAccount() {
+    const opened = await openSettings({}, ['account'])
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(opened.screen.findAll('[data-testid="device"]')).toHaveLength(2)
+    })
+    return opened
+  }
+
+  it('shows the fingerprint of the identity in two lines of four groups', async () => {
+    const { screen } = await openAccount()
+
+    expect(screen.get('.code-heading__code').text()).toBe('3F2A 91C0 7D4E 1B88\n5A60 C2F7 0E39 84D1')
+  })
+
+  it('lists this phone and the other device of the identity, with the day the other was linked', async () => {
+    const { screen } = await openAccount()
+
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
+      expect.stringContaining('This device'),
+      expect.stringContaining('Linked 12 March'),
+    ])
+  })
+
+  it('removes the other device after the sheet asks', async () => {
+    const { screen } = await openAccount()
+
+    await tap(/MacBook Air/)
+    await tap('Remove')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.findAll('[data-testid="device"]')[1]?.text()).toContain('Removing')
+    })
+  })
+
+  it('deletes the identity from the phone after the sheet asks', async () => {
+    const { screen, core } = await openAccount()
+
+    await tap(/Delete identity/)
+    await tap('Delete')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(core.calls.deleteIdentity).toBe(1)
+      expect(screen.find('[data-testid="create-identity"]').exists()).toBe(true)
+    })
   })
 })
 

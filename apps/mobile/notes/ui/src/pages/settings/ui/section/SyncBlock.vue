@@ -31,17 +31,12 @@ function onPhoneOpen(vault: PhoneVaultRow): void {
 
 function onPhoneDone(vault: PhoneVaultRow): void {
   phoneAsked.value = null
-  runInBackground(vault.isSynced ? removeFromPhone(vault) : props.vaults.turnOnSync(vault.id), reportFailure)
-}
-
-async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
-  await props.vaults.removeFromPhone(vault.id)
-  if (props.vaults.removal.value) phoneAsked.value = vault
+  runInBackground(vault.isSynced ? removeFromPhone(vault) : props.vaults.act.turnOnSync(vault.id), reportFailure)
 }
 
 function onCloudDone(vault: RemoteVault): void {
   cloudAsked.value = null
-  runInBackground(props.vaults.getFromCloud(vault), reportFailure)
+  runInBackground(props.vaults.act.getFromCloud(vault), reportFailure)
 }
 
 function onNaming(isOpen: boolean): void {
@@ -52,7 +47,13 @@ function onNaming(isOpen: boolean): void {
 function onCreate(): void {
   const name = newName.value.trim()
   isNaming.value = false
-  if (name) runInBackground(props.vaults.create(name), reportFailure)
+  if (name) runInBackground(props.vaults.act.create(name), reportFailure)
+}
+
+/* -------------------------------- Helpers --------------------------------- */
+async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
+  await props.vaults.act.removeFromPhone(vault.id)
+  if (props.vaults.removal.value) phoneAsked.value = vault
 }
 </script>
 

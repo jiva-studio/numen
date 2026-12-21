@@ -30,7 +30,7 @@ const DEFAULT_TOKENS =
     }),
   )[0] ?? ''
 
-const THEMES = (MANIFEST?.contributes?.themes ?? []).map((one) => ({
+const THEMES = (MANIFEST.contributes?.themes ?? []).map((one) => ({
   id: one.id,
   name: one.name,
   css: Object.entries(THEME_FILES).find(([path]) => path.endsWith(`/${one.file}`))?.[1] ?? '',
