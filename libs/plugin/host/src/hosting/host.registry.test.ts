@@ -35,7 +35,6 @@ const COMPONENT_B = { name: 'B', render: () => h('p', 'B') }
 
 type TestHost = ReturnType<typeof createTestPluginHost>
 
-/** The text the registered settings view of the plugin draws under the id `floor`. */
 const drawSettingsView = (host: TestHost, pluginId: string): string => {
   const view = host.registered.getRegisteredSettingsViews(pluginId).get('floor')
   if (view === undefined) return ''
