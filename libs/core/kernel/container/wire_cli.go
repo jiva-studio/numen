@@ -39,7 +39,9 @@ type cliRun struct {
 
 // OpenCLI returns the session of one run of the command line over the installation c describes. It opens
 // nothing: each command opens what it works over, and Close closes it.
-func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) cli.Session {
+func OpenCLI(
+	c Config, exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, chat cli.Chat,
+) cli.Session {
 	exec = getPluginExecution(exec)
 	endpoints = getPluginEndpoints(endpoints)
 	r := &cliRun{tasks: run.NewTasks()}
@@ -78,6 +80,10 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			return openCLIServe(c, exec, prefs, endpoints, res, ctx, v, out)
 		},
 		Socket: c.SocketPath,
+		FindServicePlugin: func(service string) (string, bool) {
+			return findServicePlugin(getRunningExecution(exec, c.SafeMode), service)
+		},
+		Chat: chat,
 	},
 		r.tasks,
 		func() error { return closeCLI(r) },
@@ -279,4 +285,9 @@ func openCLIServe(
 		return cli.Served{}, err
 	}
 	return cli.Served{NewHandler: opened.NewHandler, Close: opened.Close}, nil
+}
+
+func findServicePlugin(exec *PluginExecution, service string) (string, bool) {
+	found, isFound := exec.Runtime.Resolver.ResolveService(service)
+	return found.Manifest.ID, isFound
 }

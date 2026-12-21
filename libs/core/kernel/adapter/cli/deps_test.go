@@ -59,6 +59,8 @@ type stubSession struct {
 	Identity       func() (cli.Identity, error)
 	Serve          func(ctx context.Context, v domain.Vault, out io.Writer) (cli.Served, error)
 	Socket         string
+	FindPlugin     func(service string) (string, bool)
+	Chat           cli.Chat
 	closes         *closeList
 	failed         []work.Task
 }
@@ -75,7 +77,7 @@ func (d stubSession) session() cli.Session {
 	}
 	return cli.NewSession(cli.Openers{
 		OpenVaults: d.OpenVaults, OpenIndexed: d.OpenIndexed, GetPluginCommands: d.GetPluginCommands, OpenIdentity: d.OpenIdentity,
-		Serve: d.Serve, Socket: d.Socket,
+		Serve: d.Serve, Socket: d.Socket, FindServicePlugin: d.FindServicePlugin, Chat: d.Chat,
 	}, tasks, d.Close)
 }
 
@@ -302,4 +304,11 @@ func (d stubSession) OpenIdentity() (cli.Identity, error) {
 		return cli.Identity{}, errNotProvided
 	}
 	return d.Identity()
+}
+
+func (d stubSession) FindServicePlugin(service string) (string, bool) {
+	if d.FindPlugin == nil {
+		return "", false
+	}
+	return d.FindPlugin(service)
 }

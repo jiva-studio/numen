@@ -18,7 +18,8 @@ import (
 )
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "plugin" {
+	// plugin call asks a running serve; the other plugin commands work on a plugin folder.
+	if len(os.Args) > 1 && os.Args[1] == "plugin" && (len(os.Args) == 2 || os.Args[2] != "call") {
 		os.Exit(plugincli.Run(os.Args[2:], os.Stdout, os.Stderr))
 	}
 

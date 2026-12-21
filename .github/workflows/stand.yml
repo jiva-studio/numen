@@ -146,6 +146,18 @@ jobs:
         if: ${{ !cancelled() && steps.go-tests-own.outcome == 'failure' }}
         run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
 
+      - id: cli-sync
+        name: Sync two computers and chat from the command line
+        if: ${{ !cancelled() }}
+        run: |
+          settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
+          eval "$settings"
+          tests/e2e/cli/sync.sh
+
+      - name: Print RPC logs for the command line run
+        if: ${{ !cancelled() && steps.cli-sync.outcome == 'failure' }}
+        run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
+
       - name: Stop the server
         if: always()
         run: bash tests/server/stack.sh down "$NUMEN_SYNC_OWN_STACK"
