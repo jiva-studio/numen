@@ -129,12 +129,12 @@ func (o *Offer) Record(ctx context.Context, outcome error) {
 	if !isAnswer {
 		return
 	}
+	defer o.closeAnswered()
 	o.mu.Lock()
 	isChanged := !o.isDelivered || o.isAvailable != isAvailable
 	o.isAvailable = isAvailable
 	o.isDelivered = !isChanged
 	o.mu.Unlock()
-	o.closeAnswered()
 	if !isChanged {
 		return
 	}
