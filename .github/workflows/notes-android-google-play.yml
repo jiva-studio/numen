@@ -37,9 +37,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Play takes a version code only once and only above every code it holds; the run number of this workflow
-      # rises with every run, on every branch and tag. It began again at 1 when the workflow was renamed from play.yml,
-      # whose runs left codes up to 7 in Play, so 100 is added.
+      # Play takes a version code only once and only above every code it holds, and it holds codes up to 7; the run
+      # number of this workflow rises with every run, on every branch and tag, and 100 is added to stay above them.
       - id: version
         env:
           RUN: ${{ github.run_number }}
