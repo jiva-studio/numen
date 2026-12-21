@@ -13,7 +13,8 @@
     "test:watch": "vitest --project unit",
     "test:stories": "node ../../../../tools/ci-stories/run.mjs apps/mobile/notes/ui apps/mobile/notes/ui/src",
     "typecheck": "vue-tsc --build . scripts",
-    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ ."
+    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
+    "assets": "capacitor-assets generate --android --androidProject ../android"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
@@ -31,6 +32,7 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
     "@storybook/addon-vitest": "^11.0.3",
     "@storybook/vue3-vite": "^11.0.3",
