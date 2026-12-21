@@ -2,8 +2,8 @@
 // @generated from file numen/v1/history.proto (package numen.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ErrorCode } from "./shared_pb.js";
 import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/history.proto.
  */
 export const file_numen_v1_history: GenFile = /*@__PURE__*/
-  fileDesc("ChZudW1lbi92MS9oaXN0b3J5LnByb3RvEghudW1lbi52MSIvCg5VbmRvUnVuUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRILCgNydW4YAiABKAkiUwoPVW5kb1J1blJlc3BvbnNlEg4KBnVuZG9uZRgBIAMoCRIMCgRrZXB0GAIgAygJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlMlAKDkhpc3RvcnlTZXJ2aWNlEj4KB1VuZG9SdW4SGC5udW1lbi52MS5VbmRvUnVuUmVxdWVzdBoZLm51bWVuLnYxLlVuZG9SdW5SZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
+  fileDesc("ChZudW1lbi92MS9oaXN0b3J5LnByb3RvEghudW1lbi52MSIvCg5VbmRvUnVuUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRILCgNydW4YAiABKAkiUwoPVW5kb1J1blJlc3BvbnNlEg4KBnVuZG9uZRgBIAMoCRIMCgRrZXB0GAIgAygJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIowBChJMaXN0Q2hhbmdlc1JlcXVlc3QSEAoIdmF1bHRfaWQYASABKAkSDgoGYmVmb3JlGAIgASgDEg0KBWxpbWl0GAMgASgFEgwKBHBhdGgYBCABKAkSJwoGc291cmNlGAUgASgOMhcubnVtZW4udjEuSGlzdG9yeVNvdXJjZRIOCgZjYWxsZXIYBiABKAkilAEKDUhpc3RvcnlDaGFuZ2USCgoCaWQYASABKAMSFAoMdGltZV91bml4X21zGAIgASgDEgwKBGtpbmQYAyABKAkSDAoEcGF0aBgEIAEoCRITCgtwYXRoX2JlZm9yZRgFIAEoCRIOCgZjYWxsZXIYBiABKAkSCwoDcnVuGAcgASgJEhMKC2NhbGxlcl9uYW1lGAggASgJImMKE0xpc3RDaGFuZ2VzUmVzcG9uc2USKAoHY2hhbmdlcxgBIAMoCzIXLm51bWVuLnYxLkhpc3RvcnlDaGFuZ2USIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiNAoUUmVzdG9yZUNoYW5nZVJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAkSCgoCaWQYAiABKAMiOwoVUmVzdG9yZUNoYW5nZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlKn8KDUhpc3RvcnlTb3VyY2USHgoaSElTVE9SWV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIZChVISVNUT1JZX1NPVVJDRV9QRVJTT04QARIYChRISVNUT1JZX1NPVVJDRV9BR0VOVBACEhkKFUhJU1RPUllfU09VUkNFX1BMVUdJThADMu4BCg5IaXN0b3J5U2VydmljZRI+CgdVbmRvUnVuEhgubnVtZW4udjEuVW5kb1J1blJlcXVlc3QaGS5udW1lbi52MS5VbmRvUnVuUmVzcG9uc2USSgoLTGlzdENoYW5nZXMSHC5udW1lbi52MS5MaXN0Q2hhbmdlc1JlcXVlc3QaHS5udW1lbi52MS5MaXN0Q2hhbmdlc1Jlc3BvbnNlElAKDVJlc3RvcmVDaGFuZ2USHi5udW1lbi52MS5SZXN0b3JlQ2hhbmdlUmVxdWVzdBofLm51bWVuLnYxLlJlc3RvcmVDaGFuZ2VSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.UndoRunRequest
@@ -71,6 +71,232 @@ export const UndoRunResponseSchema: GenMessage<UndoRunResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_history, 1);
 
 /**
+ * @generated from message numen.v1.ListChangesRequest
+ */
+export type ListChangesRequest = Message<"numen.v1.ListChangesRequest"> & {
+  /**
+   * @generated from field: string vault_id = 1;
+   */
+  vaultId: string;
+
+  /**
+   * The id of the last change of the page before: the page holds older
+   * changes. Zero starts at the newest.
+   *
+   * @generated from field: int64 before = 2;
+   */
+  before: bigint;
+
+  /**
+   * How many changes the page holds at most; zero or more than 200 is 200.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * Keeps the changes whose path or path before contains it, ignoring case.
+   *
+   * @generated from field: string path = 4;
+   */
+  path: string;
+
+  /**
+   * @generated from field: numen.v1.HistorySource source = 5;
+   */
+  source: HistorySource;
+
+  /**
+   * The plugin id HISTORY_SOURCE_PLUGIN keeps; empty keeps every plugin.
+   *
+   * @generated from field: string caller = 6;
+   */
+  caller: string;
+};
+
+/**
+ * Describes the message numen.v1.ListChangesRequest.
+ * Use `create(ListChangesRequestSchema)` to create a new message.
+ */
+export const ListChangesRequestSchema: GenMessage<ListChangesRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 2);
+
+/**
+ * HistoryChange is one write through the core to a file of a vault.
+ *
+ * @generated from message numen.v1.HistoryChange
+ */
+export type HistoryChange = Message<"numen.v1.HistoryChange"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * When it was written, in milliseconds since the Unix epoch.
+   *
+   * @generated from field: int64 time_unix_ms = 2;
+   */
+  timeUnixMs: bigint;
+
+  /**
+   * What the write did: "write", "create", "move" or "remove".
+   *
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * Where the file is after the change.
+   *
+   * @generated from field: string path = 4;
+   */
+  path: string;
+
+  /**
+   * Where a move or a removal found the file; empty for a write and a
+   * creation.
+   *
+   * @generated from field: string path_before = 5;
+   */
+  pathBefore: string;
+
+  /**
+   * The plugin that made the change; empty for the person.
+   *
+   * @generated from field: string caller = 6;
+   */
+  caller: string;
+
+  /**
+   * The agent run the change was made for; empty outside a run.
+   *
+   * @generated from field: string run = 7;
+   */
+  run: string;
+
+  /**
+   * The name of the plugin in caller, as its manifest gives it, or its id
+   * when the core does not know it; empty for the person.
+   *
+   * @generated from field: string caller_name = 8;
+   */
+  callerName: string;
+};
+
+/**
+ * Describes the message numen.v1.HistoryChange.
+ * Use `create(HistoryChangeSchema)` to create a new message.
+ */
+export const HistoryChangeSchema: GenMessage<HistoryChange> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 3);
+
+/**
+ * @generated from message numen.v1.ListChangesResponse
+ */
+export type ListChangesResponse = Message<"numen.v1.ListChangesResponse"> & {
+  /**
+   * A page shorter than the limit is the last.
+   *
+   * @generated from field: repeated numen.v1.HistoryChange changes = 1;
+   */
+  changes: HistoryChange[];
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
+};
+
+/**
+ * Describes the message numen.v1.ListChangesResponse.
+ * Use `create(ListChangesResponseSchema)` to create a new message.
+ */
+export const ListChangesResponseSchema: GenMessage<ListChangesResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 4);
+
+/**
+ * @generated from message numen.v1.RestoreChangeRequest
+ */
+export type RestoreChangeRequest = Message<"numen.v1.RestoreChangeRequest"> & {
+  /**
+   * @generated from field: string vault_id = 1;
+   */
+  vaultId: string;
+
+  /**
+   * @generated from field: int64 id = 2;
+   */
+  id: bigint;
+};
+
+/**
+ * Describes the message numen.v1.RestoreChangeRequest.
+ * Use `create(RestoreChangeRequestSchema)` to create a new message.
+ */
+export const RestoreChangeRequestSchema: GenMessage<RestoreChangeRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 5);
+
+/**
+ * @generated from message numen.v1.RestoreChangeResponse
+ */
+export type RestoreChangeResponse = Message<"numen.v1.RestoreChangeResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+};
+
+/**
+ * Describes the message numen.v1.RestoreChangeResponse.
+ * Use `create(RestoreChangeResponseSchema)` to create a new message.
+ */
+export const RestoreChangeResponseSchema: GenMessage<RestoreChangeResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 6);
+
+/**
+ * HistorySource is who made the changes a listing keeps.
+ *
+ * @generated from enum numen.v1.HistorySource
+ */
+export enum HistorySource {
+  /**
+   * Every change.
+   *
+   * @generated from enum value: HISTORY_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The changes of the person: no plugin and no agent run.
+   *
+   * @generated from enum value: HISTORY_SOURCE_PERSON = 1;
+   */
+  PERSON = 1,
+
+  /**
+   * The changes made for an agent run.
+   *
+   * @generated from enum value: HISTORY_SOURCE_AGENT = 2;
+   */
+  AGENT = 2,
+
+  /**
+   * The changes of plugins outside an agent run: of the plugin the request
+   * names in caller when it names one.
+   *
+   * @generated from enum value: HISTORY_SOURCE_PLUGIN = 3;
+   */
+  PLUGIN = 3,
+}
+
+/**
+ * Describes the enum numen.v1.HistorySource.
+ */
+export const HistorySourceSchema: GenEnum<HistorySource> = /*@__PURE__*/
+  enumDesc(file_numen_v1_history, 0);
+
+/**
  * HistoryService is the history of the writes made to the vaults through the
  * core, with their author and the agent run they were made for.
  *
@@ -90,6 +316,35 @@ export const HistoryService: GenService<{
     methodKind: "unary";
     input: typeof UndoRunRequestSchema;
     output: typeof UndoRunResponseSchema;
+  },
+  /**
+   * ListChanges lists the writes made to a vault through the core, newest
+   * first, a page at a time. The history of a vault taken off the list stays
+   * and is listed.
+   *
+   * @generated from rpc numen.v1.HistoryService.ListChanges
+   */
+  listChanges: {
+    methodKind: "unary";
+    input: typeof ListChangesRequestSchema;
+    output: typeof ListChangesResponseSchema;
+  },
+  /**
+   * RestoreChange gives a file the state it had before one change: a written
+   * or deleted file its content before, a created file goes to the trash, a
+   * moved or removed file goes back where it was. Only the latest change of a
+   * file is restored, over whatever is on disk now; an earlier one answers
+   * CHANGED. A content before that was not kept answers UNREADABLE; a change,
+   * a vault or a file to move back that is not there NOT_FOUND; a file in the
+   * place a move goes back to ALREADY_EXISTS. The writes of the restore are the
+   * person's.
+   *
+   * @generated from rpc numen.v1.HistoryService.RestoreChange
+   */
+  restoreChange: {
+    methodKind: "unary";
+    input: typeof RestoreChangeRequestSchema;
+    output: typeof RestoreChangeResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_history, 0);

@@ -15,6 +15,21 @@ service HistoryService {
   // is left as it is and named in kept. A vault not on the list answers
   // NOT_FOUND.
   rpc UndoRun(UndoRunRequest) returns (UndoRunResponse);
+
+  // ListChanges lists the writes made to a vault through the core, newest
+  // first, a page at a time. The history of a vault taken off the list stays
+  // and is listed.
+  rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
+
+  // RestoreChange gives a file the state it had before one change: a written
+  // or deleted file its content before, a created file goes to the trash, a
+  // moved or removed file goes back where it was. Only the latest change of a
+  // file is restored, over whatever is on disk now; an earlier one answers
+  // CHANGED. A content before that was not kept answers UNREADABLE; a change,
+  // a vault or a file to move back that is not there NOT_FOUND; a file in the
+  // place a move goes back to ALREADY_EXISTS. The writes of the restore are the
+  // person's.
+  rpc RestoreChange(RestoreChangeRequest) returns (RestoreChangeResponse);
 }
 
 message UndoRunRequest {
@@ -33,4 +48,84 @@ message UndoRunResponse {
   repeated string kept = 2;
 
   ErrorCode error = 3;
+}
+
+// HistorySource is who made the changes a listing keeps.
+enum HistorySource {
+  // Every change.
+  HISTORY_SOURCE_UNSPECIFIED = 0;
+
+  // The changes of the person: no plugin and no agent run.
+  HISTORY_SOURCE_PERSON = 1;
+
+  // The changes made for an agent run.
+  HISTORY_SOURCE_AGENT = 2;
+
+  // The changes of plugins outside an agent run: of the plugin the request
+  // names in caller when it names one.
+  HISTORY_SOURCE_PLUGIN = 3;
+}
+
+message ListChangesRequest {
+  string vault_id = 1;
+
+  // The id of the last change of the page before: the page holds older
+  // changes. Zero starts at the newest.
+  int64 before = 2;
+
+  // How many changes the page holds at most; zero or more than 200 is 200.
+  int32 limit = 3;
+
+  // Keeps the changes whose path or path before contains it, ignoring case.
+  string path = 4;
+
+  HistorySource source = 5;
+
+  // The plugin id HISTORY_SOURCE_PLUGIN keeps; empty keeps every plugin.
+  string caller = 6;
+}
+
+// HistoryChange is one write through the core to a file of a vault.
+message HistoryChange {
+  int64 id = 1;
+
+  // When it was written, in milliseconds since the Unix epoch.
+  int64 time_unix_ms = 2;
+
+  // What the write did: "write", "create", "move" or "remove".
+  string kind = 3;
+
+  // Where the file is after the change.
+  string path = 4;
+
+  // Where a move or a removal found the file; empty for a write and a
+  // creation.
+  string path_before = 5;
+
+  // The plugin that made the change; empty for the person.
+  string caller = 6;
+
+  // The agent run the change was made for; empty outside a run.
+  string run = 7;
+
+  // The name of the plugin in caller, as its manifest gives it, or its id
+  // when the core does not know it; empty for the person.
+  string caller_name = 8;
+}
+
+message ListChangesResponse {
+  // A page shorter than the limit is the last.
+  repeated HistoryChange changes = 1;
+
+  ErrorCode error = 2;
+}
+
+message RestoreChangeRequest {
+  string vault_id = 1;
+
+  int64 id = 2;
+}
+
+message RestoreChangeResponse {
+  ErrorCode error = 1;
 }

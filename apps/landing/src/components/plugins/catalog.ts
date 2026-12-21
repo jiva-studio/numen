@@ -227,6 +227,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   sync: 'refresh-cw',
   'themes.presets': 'palette',
   todos: 'list-checks',
+  'tools.history': 'rotate-ccw-clock',
   'tools.index.stats': 'database',
   'tools.logs': 'scroll-text',
   'tools.media.importer': 'download',

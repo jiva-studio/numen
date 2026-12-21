@@ -71,6 +71,15 @@ func TestASaveOfThePersonElevenSecondsLaterDoesNotMerge(t *testing.T) {
 	}
 }
 
+func TestASaveBackToTheStateBeforeTheLastDoesNotMerge(t *testing.T) {
+	back := getSave("Heat.md", getNoon().Add(2*time.Second))
+	back.HashBefore, back.HashAfter = "b", "a"
+
+	if history.CanMerge(getSave("Heat.md", getNoon()), back) {
+		t.Error("a save back to the content before the last save merges into it")
+	}
+}
+
 func TestSavesOfTwoNotesDoNotMerge(t *testing.T) {
 	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Cold.md", getNoon().Add(time.Second))) {
 		t.Error("saves of two notes merge")
@@ -121,6 +130,15 @@ func TestTheContentOfAFileThatIsNotTextIsNotStored(t *testing.T) {
 	for _, path := range []string{"Lectures/Heat.pdf", "Images/Kettle.png", "Recordings/Lecture.m4a"} {
 		if history.IsContentKept(path, 3000) {
 			t.Errorf("the content of %s is kept", path)
+		}
+	}
+}
+
+func TestQueryLimitIsWithinOneAndTheMaximum(t *testing.T) {
+	cases := map[int]int{0: history.MaxPageSize, -3: history.MaxPageSize, 1: 1, 50: 50, history.MaxPageSize + 1: history.MaxPageSize}
+	for limit, want := range cases {
+		if got := (history.Query{Limit: limit}).GetLimit(); got != want {
+			t.Errorf("a query with limit %d holds %d entries, want %d", limit, got, want)
 		}
 	}
 }

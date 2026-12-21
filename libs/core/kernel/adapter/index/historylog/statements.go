@@ -19,3 +19,12 @@ var listOfRunSQL string
 
 //go:embed sql/list_hashes.sql
 var listHashesSQL string
+
+//go:embed sql/list_changes.sql
+var listChangesSQL string
+
+//go:embed sql/find_entry.sql
+var findEntrySQL string
+
+//go:embed sql/has_change_after.sql
+var hasChangeAfterSQL string

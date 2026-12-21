@@ -35,6 +35,12 @@ const (
 const (
 	// HistoryServiceUndoRunProcedure is the fully-qualified name of the HistoryService's UndoRun RPC.
 	HistoryServiceUndoRunProcedure = "/numen.v1.HistoryService/UndoRun"
+	// HistoryServiceListChangesProcedure is the fully-qualified name of the HistoryService's
+	// ListChanges RPC.
+	HistoryServiceListChangesProcedure = "/numen.v1.HistoryService/ListChanges"
+	// HistoryServiceRestoreChangeProcedure is the fully-qualified name of the HistoryService's
+	// RestoreChange RPC.
+	HistoryServiceRestoreChangeProcedure = "/numen.v1.HistoryService/RestoreChange"
 )
 
 // HistoryServiceClient is a client for the numen.v1.HistoryService service.
@@ -45,6 +51,19 @@ type HistoryServiceClient interface {
 	// is left as it is and named in kept. A vault not on the list answers
 	// NOT_FOUND.
 	UndoRun(context.Context, *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error)
+	// ListChanges lists the writes made to a vault through the core, newest
+	// first, a page at a time. The history of a vault taken off the list stays
+	// and is listed.
+	ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error)
+	// RestoreChange gives a file the state it had before one change: a written
+	// or deleted file its content before, a created file goes to the trash, a
+	// moved or removed file goes back where it was. Only the latest change of a
+	// file is restored, over whatever is on disk now; an earlier one answers
+	// CHANGED. A content before that was not kept answers UNREADABLE; a change,
+	// a vault or a file to move back that is not there NOT_FOUND; a file in the
+	// place a move goes back to ALREADY_EXISTS. The writes of the restore are the
+	// person's.
+	RestoreChange(context.Context, *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error)
 }
 
 // NewHistoryServiceClient constructs a client for the numen.v1.HistoryService service. By default,
@@ -64,17 +83,41 @@ func NewHistoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(historyServiceMethods.ByName("UndoRun")),
 			connect.WithClientOptions(opts...),
 		),
+		listChanges: connect.NewClient[v1.ListChangesRequest, v1.ListChangesResponse](
+			httpClient,
+			baseURL+HistoryServiceListChangesProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("ListChanges")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreChange: connect.NewClient[v1.RestoreChangeRequest, v1.RestoreChangeResponse](
+			httpClient,
+			baseURL+HistoryServiceRestoreChangeProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("RestoreChange")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // historyServiceClient implements HistoryServiceClient.
 type historyServiceClient struct {
-	undoRun *connect.Client[v1.UndoRunRequest, v1.UndoRunResponse]
+	undoRun       *connect.Client[v1.UndoRunRequest, v1.UndoRunResponse]
+	listChanges   *connect.Client[v1.ListChangesRequest, v1.ListChangesResponse]
+	restoreChange *connect.Client[v1.RestoreChangeRequest, v1.RestoreChangeResponse]
 }
 
 // UndoRun calls numen.v1.HistoryService.UndoRun.
 func (c *historyServiceClient) UndoRun(ctx context.Context, req *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error) {
 	return c.undoRun.CallUnary(ctx, req)
+}
+
+// ListChanges calls numen.v1.HistoryService.ListChanges.
+func (c *historyServiceClient) ListChanges(ctx context.Context, req *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error) {
+	return c.listChanges.CallUnary(ctx, req)
+}
+
+// RestoreChange calls numen.v1.HistoryService.RestoreChange.
+func (c *historyServiceClient) RestoreChange(ctx context.Context, req *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error) {
+	return c.restoreChange.CallUnary(ctx, req)
 }
 
 // HistoryServiceHandler is an implementation of the numen.v1.HistoryService service.
@@ -85,6 +128,19 @@ type HistoryServiceHandler interface {
 	// is left as it is and named in kept. A vault not on the list answers
 	// NOT_FOUND.
 	UndoRun(context.Context, *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error)
+	// ListChanges lists the writes made to a vault through the core, newest
+	// first, a page at a time. The history of a vault taken off the list stays
+	// and is listed.
+	ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error)
+	// RestoreChange gives a file the state it had before one change: a written
+	// or deleted file its content before, a created file goes to the trash, a
+	// moved or removed file goes back where it was. Only the latest change of a
+	// file is restored, over whatever is on disk now; an earlier one answers
+	// CHANGED. A content before that was not kept answers UNREADABLE; a change,
+	// a vault or a file to move back that is not there NOT_FOUND; a file in the
+	// place a move goes back to ALREADY_EXISTS. The writes of the restore are the
+	// person's.
+	RestoreChange(context.Context, *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error)
 }
 
 // NewHistoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -100,10 +156,26 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 		connect.WithSchema(historyServiceMethods.ByName("UndoRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	historyServiceListChangesHandler := connect.NewUnaryHandler(
+		HistoryServiceListChangesProcedure,
+		svc.ListChanges,
+		connect.WithSchema(historyServiceMethods.ByName("ListChanges")),
+		connect.WithHandlerOptions(opts...),
+	)
+	historyServiceRestoreChangeHandler := connect.NewUnaryHandler(
+		HistoryServiceRestoreChangeProcedure,
+		svc.RestoreChange,
+		connect.WithSchema(historyServiceMethods.ByName("RestoreChange")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HistoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HistoryServiceUndoRunProcedure:
 			historyServiceUndoRunHandler.ServeHTTP(w, r)
+		case HistoryServiceListChangesProcedure:
+			historyServiceListChangesHandler.ServeHTTP(w, r)
+		case HistoryServiceRestoreChangeProcedure:
+			historyServiceRestoreChangeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -115,4 +187,12 @@ type UnimplementedHistoryServiceHandler struct{}
 
 func (UnimplementedHistoryServiceHandler) UndoRun(context.Context, *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.UndoRun is not implemented"))
+}
+
+func (UnimplementedHistoryServiceHandler) ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.ListChanges is not implemented"))
+}
+
+func (UnimplementedHistoryServiceHandler) RestoreChange(context.Context, *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.RestoreChange is not implemented"))
 }

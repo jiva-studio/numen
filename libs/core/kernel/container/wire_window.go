@@ -125,6 +125,7 @@ func openWindowPlugins(
 		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Starter, exec.Runtime.Resolver),
 		NewVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return settingswiring.CreateSettings(settingsDeps) }, settingsDeps.HandleError),
 		ReaderTypes:     exec.Runtime.Manifests,
+		GetPluginName:   getPluginNames(exec.Runtime.Resolver),
 	}
 }
 

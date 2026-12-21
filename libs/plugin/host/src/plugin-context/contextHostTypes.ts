@@ -25,6 +25,7 @@ import type {
   ProcessHost,
   ReaderRegistration,
   SearchHost,
+  HistoryHost,
   SettingsViewRegistration,
   SlotHost,
   SlotViewRegistration,
@@ -135,6 +136,7 @@ interface ContextVaultHost {
   readonly getVaults: () => VaultsHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined
   readonly getSearch: () => SearchHost | undefined
+  readonly getHistory: () => HistoryHost | undefined
 }
 
 /**

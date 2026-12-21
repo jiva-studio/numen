@@ -99,6 +99,7 @@ export const NO_VAULT: HostVault = {
   getBuffers: () => undefined,
   getTexts: () => undefined,
   getSearch: () => undefined,
+  getHistory: () => undefined,
   resolveLink: (_from, address) => Promise.resolve(address),
 }
 

@@ -22,6 +22,7 @@ import type { NoticeHost } from '../notices'
 import type { DialogHost } from '../dialogs'
 import type { PickerHost } from '../picker'
 import type { VaultTexts } from '../texts'
+import type { HistoryHost } from '../history'
 import type { SearchHost } from '../search'
 import type { VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from '../workspace'
 import { asFailure, asValue, type Failure, type Result } from '@numen/result'
@@ -99,6 +100,7 @@ export interface MockHostServicesInit {
   readonly buffers?: BufferHost
   readonly texts?: VaultTexts
   readonly search?: SearchHost
+  readonly history?: HistoryHost
   readonly notices?: NoticeHost
   readonly picker?: PickerHost
   readonly dialogs?: DialogHost
@@ -466,6 +468,7 @@ export function createMockHostServices(initialValues?: MockHostServicesInit): Mo
     },
     events,
     ...(init.search === undefined ? {} : { search: init.search }),
+    ...(init.history === undefined ? {} : { history: init.history }),
 
     getMountedViews(): MockMountedView[] {
       return [...mounted]

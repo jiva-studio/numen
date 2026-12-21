@@ -21,6 +21,64 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// HistorySource is who made the changes a listing keeps.
+type HistorySource int32
+
+const (
+	// Every change.
+	HistorySource_HISTORY_SOURCE_UNSPECIFIED HistorySource = 0
+	// The changes of the person: no plugin and no agent run.
+	HistorySource_HISTORY_SOURCE_PERSON HistorySource = 1
+	// The changes made for an agent run.
+	HistorySource_HISTORY_SOURCE_AGENT HistorySource = 2
+	// The changes of plugins outside an agent run: of the plugin the request
+	// names in caller when it names one.
+	HistorySource_HISTORY_SOURCE_PLUGIN HistorySource = 3
+)
+
+// Enum value maps for HistorySource.
+var (
+	HistorySource_name = map[int32]string{
+		0: "HISTORY_SOURCE_UNSPECIFIED",
+		1: "HISTORY_SOURCE_PERSON",
+		2: "HISTORY_SOURCE_AGENT",
+		3: "HISTORY_SOURCE_PLUGIN",
+	}
+	HistorySource_value = map[string]int32{
+		"HISTORY_SOURCE_UNSPECIFIED": 0,
+		"HISTORY_SOURCE_PERSON":      1,
+		"HISTORY_SOURCE_AGENT":       2,
+		"HISTORY_SOURCE_PLUGIN":      3,
+	}
+)
+
+func (x HistorySource) Enum() *HistorySource {
+	p := new(HistorySource)
+	*p = x
+	return p
+}
+
+func (x HistorySource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (HistorySource) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_v1_history_proto_enumTypes[0].Descriptor()
+}
+
+func (HistorySource) Type() protoreflect.EnumType {
+	return &file_numen_v1_history_proto_enumTypes[0]
+}
+
+func (x HistorySource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use HistorySource.Descriptor instead.
+func (HistorySource) EnumDescriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{0}
+}
+
 type UndoRunRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	VaultId string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
@@ -137,6 +195,354 @@ func (x *UndoRunResponse) GetError() ErrorCode {
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
+type ListChangesRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	VaultId string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	// The id of the last change of the page before: the page holds older
+	// changes. Zero starts at the newest.
+	Before int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	// How many changes the page holds at most; zero or more than 200 is 200.
+	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Keeps the changes whose path or path before contains it, ignoring case.
+	Path   string        `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	Source HistorySource `protobuf:"varint,5,opt,name=source,proto3,enum=numen.v1.HistorySource" json:"source,omitempty"`
+	// The plugin id HISTORY_SOURCE_PLUGIN keeps; empty keeps every plugin.
+	Caller        string `protobuf:"bytes,6,opt,name=caller,proto3" json:"caller,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChangesRequest) Reset() {
+	*x = ListChangesRequest{}
+	mi := &file_numen_v1_history_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChangesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChangesRequest) ProtoMessage() {}
+
+func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
+func (*ListChangesRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListChangesRequest) GetVaultId() string {
+	if x != nil {
+		return x.VaultId
+	}
+	return ""
+}
+
+func (x *ListChangesRequest) GetBefore() int64 {
+	if x != nil {
+		return x.Before
+	}
+	return 0
+}
+
+func (x *ListChangesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListChangesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ListChangesRequest) GetSource() HistorySource {
+	if x != nil {
+		return x.Source
+	}
+	return HistorySource_HISTORY_SOURCE_UNSPECIFIED
+}
+
+func (x *ListChangesRequest) GetCaller() string {
+	if x != nil {
+		return x.Caller
+	}
+	return ""
+}
+
+// HistoryChange is one write through the core to a file of a vault.
+type HistoryChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// When it was written, in milliseconds since the Unix epoch.
+	TimeUnixMs int64 `protobuf:"varint,2,opt,name=time_unix_ms,json=timeUnixMs,proto3" json:"time_unix_ms,omitempty"`
+	// What the write did: "write", "create", "move" or "remove".
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Where the file is after the change.
+	Path string `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	// Where a move or a removal found the file; empty for a write and a
+	// creation.
+	PathBefore string `protobuf:"bytes,5,opt,name=path_before,json=pathBefore,proto3" json:"path_before,omitempty"`
+	// The plugin that made the change; empty for the person.
+	Caller string `protobuf:"bytes,6,opt,name=caller,proto3" json:"caller,omitempty"`
+	// The agent run the change was made for; empty outside a run.
+	Run string `protobuf:"bytes,7,opt,name=run,proto3" json:"run,omitempty"`
+	// The name of the plugin in caller, as its manifest gives it, or its id
+	// when the core does not know it; empty for the person.
+	CallerName    string `protobuf:"bytes,8,opt,name=caller_name,json=callerName,proto3" json:"caller_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HistoryChange) Reset() {
+	*x = HistoryChange{}
+	mi := &file_numen_v1_history_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HistoryChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HistoryChange) ProtoMessage() {}
+
+func (x *HistoryChange) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HistoryChange.ProtoReflect.Descriptor instead.
+func (*HistoryChange) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *HistoryChange) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *HistoryChange) GetTimeUnixMs() int64 {
+	if x != nil {
+		return x.TimeUnixMs
+	}
+	return 0
+}
+
+func (x *HistoryChange) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *HistoryChange) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *HistoryChange) GetPathBefore() string {
+	if x != nil {
+		return x.PathBefore
+	}
+	return ""
+}
+
+func (x *HistoryChange) GetCaller() string {
+	if x != nil {
+		return x.Caller
+	}
+	return ""
+}
+
+func (x *HistoryChange) GetRun() string {
+	if x != nil {
+		return x.Run
+	}
+	return ""
+}
+
+func (x *HistoryChange) GetCallerName() string {
+	if x != nil {
+		return x.CallerName
+	}
+	return ""
+}
+
+type ListChangesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A page shorter than the limit is the last.
+	Changes       []*HistoryChange `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
+	Error         ErrorCode        `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChangesResponse) Reset() {
+	*x = ListChangesResponse{}
+	mi := &file_numen_v1_history_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChangesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChangesResponse) ProtoMessage() {}
+
+func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
+func (*ListChangesResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListChangesResponse) GetChanges() []*HistoryChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *ListChangesResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+type RestoreChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VaultId       string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	Id            int64                  `protobuf:"varint,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreChangeRequest) Reset() {
+	*x = RestoreChangeRequest{}
+	mi := &file_numen_v1_history_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreChangeRequest) ProtoMessage() {}
+
+func (x *RestoreChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreChangeRequest.ProtoReflect.Descriptor instead.
+func (*RestoreChangeRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RestoreChangeRequest) GetVaultId() string {
+	if x != nil {
+		return x.VaultId
+	}
+	return ""
+}
+
+func (x *RestoreChangeRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type RestoreChangeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreChangeResponse) Reset() {
+	*x = RestoreChangeResponse{}
+	mi := &file_numen_v1_history_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreChangeResponse) ProtoMessage() {}
+
+func (x *RestoreChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreChangeResponse.ProtoReflect.Descriptor instead.
+func (*RestoreChangeResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RestoreChangeResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
 var File_numen_v1_history_proto protoreflect.FileDescriptor
 
 const file_numen_v1_history_proto_rawDesc = "" +
@@ -148,9 +554,43 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x0fUndoRunResponse\x12\x16\n" +
 	"\x06undone\x18\x01 \x03(\tR\x06undone\x12\x12\n" +
 	"\x04kept\x18\x02 \x03(\tR\x04kept\x12)\n" +
-	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error2P\n" +
+	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\xba\x01\n" +
+	"\x12ListChangesRequest\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x16\n" +
+	"\x06before\x18\x02 \x01(\x03R\x06before\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\x12/\n" +
+	"\x06source\x18\x05 \x01(\x0e2\x17.numen.v1.HistorySourceR\x06source\x12\x16\n" +
+	"\x06caller\x18\x06 \x01(\tR\x06caller\"\xd5\x01\n" +
+	"\rHistoryChange\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
+	"\ftime_unix_ms\x18\x02 \x01(\x03R\n" +
+	"timeUnixMs\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\x12\x1f\n" +
+	"\vpath_before\x18\x05 \x01(\tR\n" +
+	"pathBefore\x12\x16\n" +
+	"\x06caller\x18\x06 \x01(\tR\x06caller\x12\x10\n" +
+	"\x03run\x18\a \x01(\tR\x03run\x12\x1f\n" +
+	"\vcaller_name\x18\b \x01(\tR\n" +
+	"callerName\"s\n" +
+	"\x13ListChangesResponse\x121\n" +
+	"\achanges\x18\x01 \x03(\v2\x17.numen.v1.HistoryChangeR\achanges\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"A\n" +
+	"\x14RestoreChangeRequest\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\x03R\x02id\"B\n" +
+	"\x15RestoreChangeResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error*\x7f\n" +
+	"\rHistorySource\x12\x1e\n" +
+	"\x1aHISTORY_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15HISTORY_SOURCE_PERSON\x10\x01\x12\x18\n" +
+	"\x14HISTORY_SOURCE_AGENT\x10\x02\x12\x19\n" +
+	"\x15HISTORY_SOURCE_PLUGIN\x10\x032\xee\x01\n" +
 	"\x0eHistoryService\x12>\n" +
-	"\aUndoRun\x12\x18.numen.v1.UndoRunRequest\x1a\x19.numen.v1.UndoRunResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\aUndoRun\x12\x18.numen.v1.UndoRunRequest\x1a\x19.numen.v1.UndoRunResponse\x12J\n" +
+	"\vListChanges\x12\x1c.numen.v1.ListChangesRequest\x1a\x1d.numen.v1.ListChangesResponse\x12P\n" +
+	"\rRestoreChange\x12\x1e.numen.v1.RestoreChangeRequest\x1a\x1f.numen.v1.RestoreChangeResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_history_proto_rawDescOnce sync.Once
@@ -164,21 +604,36 @@ func file_numen_v1_history_proto_rawDescGZIP() []byte {
 	return file_numen_v1_history_proto_rawDescData
 }
 
-var file_numen_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_numen_v1_history_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_numen_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numen_v1_history_proto_goTypes = []any{
-	(*UndoRunRequest)(nil),  // 0: numen.v1.UndoRunRequest
-	(*UndoRunResponse)(nil), // 1: numen.v1.UndoRunResponse
-	(ErrorCode)(0),          // 2: numen.v1.ErrorCode
+	(HistorySource)(0),            // 0: numen.v1.HistorySource
+	(*UndoRunRequest)(nil),        // 1: numen.v1.UndoRunRequest
+	(*UndoRunResponse)(nil),       // 2: numen.v1.UndoRunResponse
+	(*ListChangesRequest)(nil),    // 3: numen.v1.ListChangesRequest
+	(*HistoryChange)(nil),         // 4: numen.v1.HistoryChange
+	(*ListChangesResponse)(nil),   // 5: numen.v1.ListChangesResponse
+	(*RestoreChangeRequest)(nil),  // 6: numen.v1.RestoreChangeRequest
+	(*RestoreChangeResponse)(nil), // 7: numen.v1.RestoreChangeResponse
+	(ErrorCode)(0),                // 8: numen.v1.ErrorCode
 }
 var file_numen_v1_history_proto_depIdxs = []int32{
-	2, // 0: numen.v1.UndoRunResponse.error:type_name -> numen.v1.ErrorCode
-	0, // 1: numen.v1.HistoryService.UndoRun:input_type -> numen.v1.UndoRunRequest
-	1, // 2: numen.v1.HistoryService.UndoRun:output_type -> numen.v1.UndoRunResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	8, // 0: numen.v1.UndoRunResponse.error:type_name -> numen.v1.ErrorCode
+	0, // 1: numen.v1.ListChangesRequest.source:type_name -> numen.v1.HistorySource
+	4, // 2: numen.v1.ListChangesResponse.changes:type_name -> numen.v1.HistoryChange
+	8, // 3: numen.v1.ListChangesResponse.error:type_name -> numen.v1.ErrorCode
+	8, // 4: numen.v1.RestoreChangeResponse.error:type_name -> numen.v1.ErrorCode
+	1, // 5: numen.v1.HistoryService.UndoRun:input_type -> numen.v1.UndoRunRequest
+	3, // 6: numen.v1.HistoryService.ListChanges:input_type -> numen.v1.ListChangesRequest
+	6, // 7: numen.v1.HistoryService.RestoreChange:input_type -> numen.v1.RestoreChangeRequest
+	2, // 8: numen.v1.HistoryService.UndoRun:output_type -> numen.v1.UndoRunResponse
+	5, // 9: numen.v1.HistoryService.ListChanges:output_type -> numen.v1.ListChangesResponse
+	7, // 10: numen.v1.HistoryService.RestoreChange:output_type -> numen.v1.RestoreChangeResponse
+	8, // [8:11] is the sub-list for method output_type
+	5, // [5:8] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_history_proto_init() }
@@ -192,13 +647,14 @@ func file_numen_v1_history_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_history_proto_rawDesc), len(file_numen_v1_history_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   2,
+			NumEnums:      1,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_numen_v1_history_proto_goTypes,
 		DependencyIndexes: file_numen_v1_history_proto_depIdxs,
+		EnumInfos:         file_numen_v1_history_proto_enumTypes,
 		MessageInfos:      file_numen_v1_history_proto_msgTypes,
 	}.Build()
 	File_numen_v1_history_proto = out.File

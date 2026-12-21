@@ -13,6 +13,7 @@ import {
   createContributionRpc,
   createFileRpc,
   createFileDialogRpc,
+  createHistoryRpc,
   createIdentityClient,
   createIdentityRpc,
   createKeyFileClient,
@@ -60,6 +61,7 @@ export const createVaultClients = (transport: Transport) => {
     files: createFileRpc(editor),
     notes: createNoteRpc(editor),
     texts: createTextRpc(editor),
+    history: createHistoryRpc(editor),
     search: createSearchRpc(createCallerTransport('search', transport)),
   }
 }
