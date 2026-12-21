@@ -5,13 +5,14 @@
  *
  * Raised by the pointer, it follows the pointer until it shows, and then stays where it showed.
  */
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import { measureRect, win } from '@/shared/api/dom'
+import { measureRect } from '@/shared/api/dom'
 import { browserViewport, type Viewport } from '@/shared/api/viewport'
-import type { Position, Size } from '@/shared/lib/math/geometry'
+import type { Size } from '@/shared/lib/math/geometry'
 import { useFreeSpace } from '@/shared/model/viewport'
 import { getTooltipPosition, isBox, type TooltipAnchor } from './placement'
+import { useTrackedPointer } from './useTrackedPointer'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -31,16 +32,14 @@ const root = useTemplateRef<HTMLElement>('root')
 const size = ref<Size>({ width: 0, height: 0 })
 
 /** Where the pointer has moved since the tooltip was raised, while it waits to show. */
-const pointer = ref<Position | null>(null)
-
-const isShown = ref(false)
+const { pointer, stop } = useTrackedPointer()
 
 /** The area to stay inside, measured again whenever it changes. */
 const { room } = useFreeSpace(props.viewport, measure)
 
 const tooltipPosition = computed(() =>
   getTooltipPosition({
-    at: pointer.value ?? props.at,
+    at: isBox(props.at) ? props.at : (pointer.value ?? props.at),
     size: size.value,
     room: room.value,
     margin: props.margin,
@@ -58,10 +57,7 @@ const tooltipStyle = computed(() => ({
 onMounted(() => {
   if (typeof root.value?.showPopover === 'function') root.value.showPopover()
   measure()
-  win.addEventListener('pointermove', onPointerMove, true)
 })
-
-onBeforeUnmount(() => win.removeEventListener('pointermove', onPointerMove, true))
 
 watch(
   () => props.at,
@@ -73,18 +69,6 @@ watch(
 // Measured again once the drawing has caught up with the thing it is about.
 watch([() => props.at, room], measure, { flush: 'post' })
 
-/* -------------------------------- Handlers -------------------------------- */
-function onPointerMove(event: PointerEvent): void {
-  if (isShown.value || isBox(props.at)) return
-  pointer.value = { x: event.clientX, y: event.clientY }
-}
-
-function onShow(): void {
-  isShown.value = true
-  win.removeEventListener('pointermove', onPointerMove, true)
-}
-
-/* --------------------------------- Helpers -------------------------------- */
 function measure(): void {
   const box = measureRect(root.value)
   if (box) size.value = { width: box.width, height: box.height }
@@ -98,7 +82,7 @@ function measure(): void {
     class="tooltip"
     role="tooltip"
     :style="tooltipStyle"
-    @animationstart="onShow"
+    @animationstart="stop"
   >
     <slot />
   </aside>

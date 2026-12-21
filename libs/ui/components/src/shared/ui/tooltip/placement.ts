@@ -8,7 +8,7 @@ import { getAdjacentPlace, type Box } from '@/shared/lib/dom/place'
 import type { Position, Size } from '@/shared/lib/math/geometry'
 
 /** How far below the tip of the pointer a tooltip starts, clear of the arrow drawn under the tip. */
-export const POINTER_CLEARANCE = 16
+const POINTER_CLEARANCE = 16
 
 /** What a tooltip is placed against: the tip of the pointer, or the box of a focused element. */
 export type TooltipAnchor = Box | Position

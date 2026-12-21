@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getTooltipPosition, POINTER_CLEARANCE } from './placement'
+import { getTooltipPosition } from './placement'
 
 const room = { width: 1000, height: 800 }
 const size = { width: 200, height: 60 }
@@ -10,7 +10,7 @@ describe('the place of a tooltip', () => {
   it('starts below the tip of the pointer, at its x', () => {
     expect(getTooltipPosition({ at: { x: 300, y: 200 }, size, room, margin, gap })).toEqual({
       x: 300,
-      y: 200 + POINTER_CLEARANCE,
+      y: 216,
     })
   })
 

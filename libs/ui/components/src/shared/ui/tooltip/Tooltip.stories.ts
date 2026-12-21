@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { Tooltip, useTooltip } from '.'
+import { getPointerPosition, getVisibleFraction, isBefore } from '@/shared/fixtures/browser'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 
 interface Knobs {
@@ -25,7 +26,6 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-/** A button that raises the tooltip, standing where `place` puts it in the window. */
 const renderButton = (place: string) => (args: Knobs) => ({
   components: { Tooltip },
   setup: () => ({ args, tip: useTooltip(), place }),
@@ -39,18 +39,19 @@ const renderButton = (place: string) => (args: Knobs) => ({
         @focus="tip.open($event, args.text)"
         @blur="tip.close"
       >Seeds</button>
+      <span data-middle aria-hidden="true" style="position: fixed; inset-block-start: 0; inset-inline-start: 50%;" />
       <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value">{{ tip.text.value }}</Tooltip>
     `,
 })
 
-const getRect = (element: Element): DOMRect => element.getBoundingClientRect()
-
-const expectInsideWindow = async (rect: DOMRect): Promise<void> => {
-  await expect(rect.left).toBeGreaterThanOrEqual(0)
-  await expect(rect.top).toBeGreaterThanOrEqual(0)
-  await expect(rect.right).toBeLessThanOrEqual(window.innerWidth)
-  await expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight)
+const getShownTooltip = async (canvas: HTMLElement): Promise<HTMLElement> => {
+  const tooltip = await waitFor(() => within(canvas).getByRole('tooltip'))
+  await waitFor(async () => expect(await getVisibleFraction(tooltip)).toBe(1))
+  return tooltip
 }
+
+const isOverlapping = (first: Element, second: Element, axis: 'horizontal' | 'vertical'): boolean =>
+  !isBefore(first, second, axis) && !isBefore(second, first, axis)
 
 /** The label of one item. */
 export const Label: Story = {
@@ -67,31 +68,27 @@ export const LabelInTheDarkTheme: Story = {
   },
 }
 
-/** A label of far too many words wraps onto lines far narrower than the window, and stays inside it. */
+/** A label of far too many words is shown whole. */
 export const FarTooManyWords: Story = {
   args: { text: Array.from({ length: 60 }, (_, index) => `Tag ${index + 1}`).join(', ') },
   play: async ({ canvasElement }) => {
-    const tooltip = within(canvasElement).getByRole('tooltip')
-    await waitFor(() => expect(tooltip).toBeVisible())
+    const tooltip = await getShownTooltip(canvasElement)
     await expect(tooltip).toHaveTextContent('Tag 1, Tag 2, Tag 3')
-    await expect(getRect(tooltip).width).toBeLessThan(window.innerWidth / 2)
-    await expectInsideWindow(getRect(tooltip))
   },
 }
 
-/** Hovered, the tooltip starts just below the tip of the pointer, at its x. */
+/** Hovered, a long label wraps short of the middle of the window and starts just below the pointer. */
 export const ShowsBelowThePointer: Story = {
   args: { text: LONG_HINT },
-  render: renderButton('inset-block-start: 200px; inset-inline-start: 300px;'),
+  render: renderButton('inset-block-start: 200px; inset-inline-start: 120px;'),
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Seeds' })
-    const pointer = { clientX: getRect(button).left + 4, clientY: getRect(button).top + 4 }
-    await userEvent.pointer({ target: button, coords: pointer })
-    const tooltip = await waitFor(() => within(canvasElement).getByRole('tooltip'))
-    await waitFor(() => expect(tooltip).toBeVisible())
-    const rect = getRect(tooltip)
-    await expect(Math.round(rect.left)).toBe(Math.round(pointer.clientX))
-    await expect(rect.top).toBeGreaterThan(pointer.clientY)
+    await userEvent.pointer({ target: button, coords: getPointerPosition(button) })
+    const tooltip = await getShownTooltip(canvasElement)
+    const middle = canvasElement.querySelector('[data-middle]') as Element
+    await expect(isBefore(button, tooltip, 'vertical')).toBe(true)
+    await expect(isOverlapping(button, tooltip, 'horizontal')).toBe(true)
+    await expect(isBefore(tooltip, middle, 'horizontal')).toBe(true)
   },
 }
 
@@ -101,13 +98,9 @@ export const StaysInsideTheWindowAtTheCorner: Story = {
   render: renderButton('inset-block-end: 4px; inset-inline-end: 4px;'),
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Seeds' })
-    const pointer = { clientX: getRect(button).left + 4, clientY: getRect(button).top + 4 }
-    await userEvent.pointer({ target: button, coords: pointer })
-    const tooltip = await waitFor(() => within(canvasElement).getByRole('tooltip'))
-    await waitFor(() => expect(tooltip).toBeVisible())
-    const rect = getRect(tooltip)
-    await expectInsideWindow(rect)
-    await expect(rect.bottom).toBeLessThanOrEqual(pointer.clientY)
+    await userEvent.pointer({ target: button, coords: getPointerPosition(button, 0.5, 0.1) })
+    const tooltip = await getShownTooltip(canvasElement)
+    await expect(isBefore(tooltip, button, 'vertical')).toBe(true)
   },
 }
 
@@ -119,8 +112,7 @@ export const ShowsUnderTheFocusedButton: Story = {
     await userEvent.tab()
     const button = within(canvasElement).getByRole('button', { name: 'Seeds' })
     await expect(button).toHaveFocus()
-    const tooltip = await waitFor(() => within(canvasElement).getByRole('tooltip'))
-    await waitFor(() => expect(tooltip).toBeVisible())
-    await expect(getRect(tooltip).top).toBeGreaterThanOrEqual(getRect(button).bottom)
+    const tooltip = await getShownTooltip(canvasElement)
+    await expect(isBefore(button, tooltip, 'vertical')).toBe(true)
   },
 }

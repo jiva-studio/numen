@@ -2,7 +2,6 @@ import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import Tooltip from './Tooltip.vue'
-import { POINTER_CLEARANCE } from './placement'
 import { useTooltip } from './useTooltip'
 
 const wholeWindow = {
@@ -42,16 +41,16 @@ describe('the tooltip of the library', () => {
       )
     }
     await flushPromises()
-    expect(getPlace()).toEqual([100, 200 + POINTER_CLEARANCE])
+    expect(getPlace()).toEqual([100, 216])
 
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 140, clientY: 210 }))
     await flushPromises()
-    expect(getPlace()).toEqual([140, 210 + POINTER_CLEARANCE])
+    expect(getPlace()).toEqual([140, 226])
 
     await tooltip.get('[role="tooltip"]').trigger('animationstart')
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 300, clientY: 300 }))
     await flushPromises()
-    expect(getPlace()).toEqual([140, 210 + POINTER_CLEARANCE])
+    expect(getPlace()).toEqual([140, 226])
     tooltip.unmount()
   })
 
