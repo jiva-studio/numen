@@ -6,7 +6,7 @@ import type { Manifest } from '@numen/core-client'
 import { formatCommandId } from '../commandId'
 import { createDropRegistry } from '../drops'
 import { createEditorExtensionRegistry } from '../editorExtensions'
-import { createSlotRegistry } from '../slots'
+import { createSlotRegistry, createStyledViews } from '../slots'
 import { createSlotViewRegistry } from '../slot-views'
 import { createPluginStyles, type PluginStyles } from '../styles'
 import { createViewRegistry } from '../views'
@@ -63,6 +63,7 @@ function createRegistrationBridge(
   styles: PluginStyles,
 ): ContextRegistrationHost {
   const entryDeps = { ...deps, styles }
+  const createStyledView = createStyledViews(styles)
   return {
     registerReader: (pluginId, registration) =>
       registerReaderEntry(entryDeps, registry.kinds, {
@@ -91,7 +92,7 @@ function createRegistrationBridge(
     registerSettingsView: (pluginId, registration) =>
       addEntry(registry.settingsViews, getEntryKey(pluginId, registration.id), {
         pluginId,
-        reg: registration,
+        reg: { ...registration, component: createStyledView(pluginId, registration.component) },
       }),
   }
 }
