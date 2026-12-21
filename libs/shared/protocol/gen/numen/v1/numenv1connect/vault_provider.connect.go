@@ -52,10 +52,10 @@ type VaultProviderServiceClient interface {
 	// exists and is registered. It returns once the connection is made. A failure leaves the vault of this
 	// device unconnected.
 	ConnectRemoteVault(context.Context, *connect.Request[v1.ConnectRemoteVaultRequest]) (*connect.Response[v1.ConnectRemoteVaultResponse], error)
-	// DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
-	// ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
-	// device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
-	// when the vault is connected to none.
+	// DisconnectRemoteVault ends the connection of the vault of this device with the id to its remote vault and sends
+	// nothing. The remote vault is offered again with no vault of this device. It is refused with FailedPrecondition,
+	// and the vault stays connected, while a change of the vault has not reached the remote vault or when the vault is
+	// connected to none.
 	DisconnectRemoteVault(context.Context, *connect.Request[v1.DisconnectRemoteVaultRequest]) (*connect.Response[v1.DisconnectRemoteVaultResponse], error)
 }
 
@@ -121,10 +121,10 @@ type VaultProviderServiceHandler interface {
 	// exists and is registered. It returns once the connection is made. A failure leaves the vault of this
 	// device unconnected.
 	ConnectRemoteVault(context.Context, *connect.Request[v1.ConnectRemoteVaultRequest]) (*connect.Response[v1.ConnectRemoteVaultResponse], error)
-	// DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
-	// ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
-	// device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
-	// when the vault is connected to none.
+	// DisconnectRemoteVault ends the connection of the vault of this device with the id to its remote vault and sends
+	// nothing. The remote vault is offered again with no vault of this device. It is refused with FailedPrecondition,
+	// and the vault stays connected, while a change of the vault has not reached the remote vault or when the vault is
+	// connected to none.
 	DisconnectRemoteVault(context.Context, *connect.Request[v1.DisconnectRemoteVaultRequest]) (*connect.Response[v1.DisconnectRemoteVaultResponse], error)
 }
 

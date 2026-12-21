@@ -38,8 +38,9 @@ type Handler interface {
 	// ConnectRemoteVault connects the remote vault to the vault of this device whose folder exists and is
 	// registered, and returns once the connection is made.
 	ConnectRemoteVault(ctx context.Context, remoteID string, vaultID domain.VaultID) error
-	// DisconnectRemoteVault sends what the vault of this device has not sent to its remote vault and ends the
-	// connection. A change that could not be sent, and a vault connected to none, refuse it and leave the vault as it was.
+	// DisconnectRemoteVault ends the connection of the vault of this device to its remote vault and sends nothing.
+	// A change that has not reached the remote vault, and a vault connected to none, refuse it and leave the vault
+	// as it was.
 	DisconnectRemoteVault(ctx context.Context, vaultID domain.VaultID) error
 }
 

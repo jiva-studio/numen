@@ -182,10 +182,10 @@ export const VaultProviderService: GenService<{
     output: typeof ConnectRemoteVaultResponseSchema;
   },
   /**
-   * DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
-   * ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
-   * device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
-   * when the vault is connected to none.
+   * DisconnectRemoteVault ends the connection of the vault of this device with the id to its remote vault and sends
+   * nothing. The remote vault is offered again with no vault of this device. It is refused with FailedPrecondition,
+   * and the vault stays connected, while a change of the vault has not reached the remote vault or when the vault is
+   * connected to none.
    *
    * @generated from rpc numen.v1.VaultProviderService.DisconnectRemoteVault
    */

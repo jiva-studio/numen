@@ -58,8 +58,8 @@ type RemoteVaultServiceClient interface {
 	// to it. A failed call leaves the list of vaults as it was and removes the folder only when the call
 	// made it.
 	OpenRemoteVault(context.Context, *connect.Request[v1.OpenRemoteVaultRequest]) (*connect.Response[v1.OpenRemoteVaultResponse], error)
-	// RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider sends what the
-	// vault has not sent and disconnects it, the vault goes off the list and out of the index, and its folder is
+	// RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider disconnects it
+	// and sends nothing, the vault goes off the list and out of the index, and its folder is
 	// deleted. The remote vault stays and is listed again with no vault of this device. The vault the window shows,
 	// the last vault and a vault the provider does not disconnect are refused, and a refused call changes nothing.
 	RemoveVaultCopy(context.Context, *connect.Request[v1.RemoveVaultCopyRequest]) (*connect.Response[v1.RemoveVaultCopyResponse], error)
@@ -142,8 +142,8 @@ type RemoteVaultServiceHandler interface {
 	// to it. A failed call leaves the list of vaults as it was and removes the folder only when the call
 	// made it.
 	OpenRemoteVault(context.Context, *connect.Request[v1.OpenRemoteVaultRequest]) (*connect.Response[v1.OpenRemoteVaultResponse], error)
-	// RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider sends what the
-	// vault has not sent and disconnects it, the vault goes off the list and out of the index, and its folder is
+	// RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider disconnects it
+	// and sends nothing, the vault goes off the list and out of the index, and its folder is
 	// deleted. The remote vault stays and is listed again with no vault of this device. The vault the window shows,
 	// the last vault and a vault the provider does not disconnect are refused, and a refused call changes nothing.
 	RemoveVaultCopy(context.Context, *connect.Request[v1.RemoveVaultCopyRequest]) (*connect.Response[v1.RemoveVaultCopyResponse], error)
