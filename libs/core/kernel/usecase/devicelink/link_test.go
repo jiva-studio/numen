@@ -344,6 +344,25 @@ func TestConfirmJoin_ABackupMadeDuringTheLinkKeepsTheIdentityOfTheDevice(t *test
 	}
 }
 
+func TestConfirmJoin_AFailedWriteKeepsTheIdentityWithoutBackupOfTheDevice(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(getNow())
+	host, joiner := newLinkDevice("Laptop", clock), newLinkDevice("Phone", clock)
+	host.createAccount(t)
+	own := joiner.createAccount(t).AccountFingerprint
+	offerAccount(t, host, joiner)
+	joiner.keys.mu.Lock()
+	joiner.keys.refused = keyName
+	joiner.keys.mu.Unlock()
+
+	if err := joiner.confirm().Execute(t.Context(), true); !errors.Is(err, errKeyRefused) {
+		t.Errorf("ConfirmJoin() = %v, want the refusal of the key store", err)
+	}
+	if kept, err := joiner.get().Execute(t.Context()); err != nil || kept.AccountFingerprint != own {
+		t.Errorf("the phone has the identity %+v (error %v), want its own account %s", kept, err, own)
+	}
+}
+
 func TestStartLink_ADeviceWithABackedUpIdentityDoesNotJoin(t *testing.T) {
 	t.Parallel()
 	clock := testsupport.NewClockAt(getNow())

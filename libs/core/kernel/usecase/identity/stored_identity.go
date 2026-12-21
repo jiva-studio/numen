@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
@@ -70,7 +71,9 @@ func (s *StoredIdentity) AdoptChain(ctx context.Context, state identitylib.State
 }
 
 // WriteJoined keeps the record and the chain of this device once it joined an account, in place of an identity whose
-// backup is not made (identity.ErrIdentityExists for a backed up one). It writes under the creation gate. A chain shorter than one of the account this device has held is identity.ErrChainOutdated.
+// backup is not made (identity.ErrIdentityExists for a backed up one); a failed write puts the chain of that identity back.
+// It writes under the creation gate. A chain shorter than one of the account this device has held is
+// identity.ErrChainOutdated.
 func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Record, chain identitylib.Chain) error {
 	d, err := s.open()
 	if err != nil {
@@ -81,7 +84,8 @@ func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Rec
 		return fmt.Errorf("wait for the write of the identity: %w", err)
 	}
 	defer release()
-	if _, err := isUnsavedPresent(ctx, d.records, d.backup); err != nil {
+	isPresent, err := isUnsavedPresent(ctx, d.records, d.backup)
+	if err != nil {
 		return err
 	}
 	if err := checkHighWater(ctx, d.records.keys, chain.Root().Fingerprint().String(), chain.Len()); err != nil {
@@ -91,5 +95,19 @@ func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Rec
 	if err != nil {
 		return err
 	}
-	return d.records.writeNewState(ctx, state.Record, state.Chain)
+	if !isPresent {
+		return d.records.writeNewState(ctx, state.Record, state.Chain)
+	}
+	return writeOverUnsaved(ctx, d.records, state)
+}
+
+func writeOverUnsaved(ctx context.Context, r records, state identitylib.State) error {
+	kept, err := r.chains.Read(ctx)
+	if err != nil {
+		return err
+	}
+	if err := r.writeNewState(ctx, state.Record, state.Chain); err != nil {
+		return errors.Join(err, r.chains.Write(ctx, kept))
+	}
+	return nil
 }

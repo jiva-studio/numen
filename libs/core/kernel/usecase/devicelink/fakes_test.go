@@ -2,6 +2,7 @@ package devicelink_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"regexp"
 	"sync"
@@ -19,11 +20,14 @@ func getNow() time.Time { return time.Date(2026, time.November, 22, 12, 0, 0, 0,
 
 func newClock() *testsupport.ManualClock { return testsupport.NewClockAt(getNow()) }
 
+var errKeyRefused = errors.New("the key store refused the write")
+
 // fakeKeyStore is the key store of the machine kept in memory, with the answers of the real one: a missing key is
-// plugin.ErrNoKey.
+// plugin.ErrNoKey. A write of the key named refused fails.
 type fakeKeyStore struct {
-	mu   sync.Mutex
-	keys map[string]string
+	mu      sync.Mutex
+	keys    map[string]string
+	refused string
 }
 
 func newFakeKeyStore() *fakeKeyStore { return &fakeKeyStore{keys: make(map[string]string)} }
@@ -41,6 +45,9 @@ func (s *fakeKeyStore) GetKey(_ context.Context, name string) (string, error) {
 func (s *fakeKeyStore) SetKey(_ context.Context, name, key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if name == s.refused {
+		return errKeyRefused
+	}
 	s.keys[name] = key
 	return nil
 }
