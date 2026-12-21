@@ -262,6 +262,9 @@ func TestTheIdentityCallsOfThePageAnswerOnlyWithTheToken(t *testing.T) {
 		numenv1connect.IdentityServiceDecideLinkProcedure,
 		numenv1connect.IdentityServiceConfirmJoinProcedure,
 		numenv1connect.IdentityServiceCancelLinkProcedure,
+		numenv1connect.IdentityServiceListDevicesProcedure,
+		numenv1connect.IdentityServiceRevokeDeviceProcedure,
+		numenv1connect.IdentityServiceDeleteIdentityProcedure,
 	}
 
 	for _, path := range phoneIdentityCalls {
@@ -276,8 +279,8 @@ func TestTheIdentityCallsOfThePageAnswerOnlyWithTheToken(t *testing.T) {
 	}
 }
 
-// The kit, the devices and the deletion of the identity are not served on the phone: every process on the phone can
-// reach the socket, and the page of the phone makes none of these calls.
+// The kit is not served on the phone: every process on the phone can reach the socket, and the page of the phone makes
+// none of these calls.
 func TestTheOtherIdentityCallsAreNotServedToThePhone(t *testing.T) {
 	keys := newMemoryKeyVault()
 	p := startPhone(t, t.TempDir(), keys)
@@ -287,11 +290,8 @@ func TestTheOtherIdentityCallsAreNotServedToThePhone(t *testing.T) {
 	}
 
 	for _, path := range []string{
-		numenv1connect.IdentityServiceDeleteIdentityProcedure,
 		numenv1connect.IdentityServiceSaveRecoveryKitProcedure,
 		numenv1connect.IdentityServiceStartRestoreFromKitProcedure,
-		numenv1connect.IdentityServiceListDevicesProcedure,
-		numenv1connect.IdentityServiceRevokeDeviceProcedure,
 	} {
 		for _, hasToken := range []bool{true, false} {
 			if status, answer := p.send(t, path, map[string]any{}, hasToken); status != http.StatusNotFound {
@@ -363,5 +363,58 @@ func TestAPhoneWithoutAnIdentityRefusesATextThatIsNotALink(t *testing.T) {
 	}
 	if keys.Has("identity") {
 		t.Errorf("a refused link left an identity: the key store holds %v", keys.getNames())
+	}
+}
+
+func (p *phone) createIdentity(t *testing.T) map[string]any {
+	t.Helper()
+	created := p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
+	found, hasIdentity := created["identity"]
+	if !hasIdentity {
+		t.Fatalf("CreateIdentity answered %v, want an identity", created)
+	}
+	return asMap(t, found)
+}
+
+func TestThePhoneListsItselfAmongTheDevicesOfItsIdentity(t *testing.T) {
+	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
+	own := asString(t, p.createIdentity(t)["deviceFingerprint"])
+
+	devices := asList(t, p.ask(t, numenv1connect.IdentityServiceListDevicesProcedure, map[string]any{})["devices"])
+
+	if len(devices) != 1 {
+		t.Fatalf("ListDevices answered %v, want the phone alone", devices)
+	}
+	if device := asMap(t, devices[0]); device["fingerprint"] != own || device["isThis"] != true {
+		t.Errorf("ListDevices answered %v, want the phone %s marked as this device", device, own)
+	}
+}
+
+func TestThePhoneDoesNotRevokeTheLastDeviceOfItsIdentity(t *testing.T) {
+	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
+	own := asString(t, p.createIdentity(t)["deviceFingerprint"])
+
+	answer := p.ask(t, numenv1connect.IdentityServiceRevokeDeviceProcedure, map[string]any{"fingerprint": own})
+
+	if answer["error"] != "ERROR_CODE_LAST_DEVICE" {
+		t.Errorf("RevokeDevice of the only device answered %v, want ERROR_CODE_LAST_DEVICE", answer)
+	}
+}
+
+func TestDeleteIdentityRemovesTheIdentityFromThePhone(t *testing.T) {
+	keys := newMemoryKeyVault()
+	p := startPhone(t, t.TempDir(), keys)
+	p.createIdentity(t)
+
+	p.ask(t, numenv1connect.IdentityServiceDeleteIdentityProcedure, map[string]any{})
+
+	if got := p.getAccountFingerprint(t); got != "" {
+		t.Errorf("after DeleteIdentity the phone has the identity %q", got)
+	}
+	if keys.Has("identity") {
+		t.Errorf("after DeleteIdentity the key store of the platform holds %v", keys.getNames())
+	}
+	if _, err := os.Stat(filepath.Join(p.dir, "identity", "chain.bin")); !os.IsNotExist(err) {
+		t.Errorf("after DeleteIdentity the chain of the identity is still kept: %v", err)
 	}
 }

@@ -25,8 +25,9 @@ func NewStartLink(d Deps) *StartLink {
 }
 
 // Execute starts a link in the mode: show makes a QR code once the courier gave the link a channel, scan reads the text of a QR code.
-// A host needs an identity that was not revoked (ErrNoIdentity, ErrDeviceRevoked); a joiner needs none (ErrIdentityExists). A text that is
-// not a link is ErrLinkText. Only one link runs at a time (ErrLinkActive); it lasts ten minutes.
+// A host needs an identity that was not revoked (ErrNoIdentity, ErrDeviceRevoked); a joiner needs none or one whose backup is not
+// made, which the join replaces (ErrIdentityExists for a backed up one). A text that is not a link is ErrLinkText. Only one link
+// runs at a time (ErrLinkActive); it lasts ten minutes.
 func (u *StartLink) Execute(ctx context.Context, role identitydomain.LinkRole, mode identitydomain.LinkMode, scanned string) (identitydomain.Link, error) {
 	store, release := u.links.hold()
 	defer release()
@@ -58,7 +59,7 @@ func (u *StartLink) newLink(ctx context.Context, role identitydomain.LinkRole, m
 	if role == identitydomain.LinkRoleHost {
 		return link, u.setHostIdentity(ctx, link)
 	}
-	if err := u.record.CheckAbsent(ctx); err != nil {
+	if err := u.record.CheckReplaceable(ctx); err != nil {
 		return nil, err
 	}
 	device, err := identitylib.NewDeviceKey(u.random)

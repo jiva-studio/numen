@@ -19,8 +19,9 @@ func NewConfirmJoin(d Deps) *ConfirmJoin {
 	return &ConfirmJoin{links: d.links, clock: d.clock, record: d.record}
 }
 
-// Execute keeps the chain and then the record when the person approves, and tells the host; a decline keeps nothing.
-// It returns ErrNoLink when no account waits for the person, and ErrIdentityExists when an identity appeared on this device meanwhile.
+// Execute keeps the chain and then the record when the person approves, in place of an identity whose backup is not made,
+// and tells the host; a decline keeps nothing. It returns ErrNoLink when no account waits for the person, and
+// ErrIdentityExists when this device holds a backed up identity.
 func (u *ConfirmJoin) Execute(ctx context.Context, approve bool) error {
 	store, release := u.links.hold()
 	defer release()
@@ -34,7 +35,7 @@ func (u *ConfirmJoin) Execute(ctx context.Context, approve bool) error {
 		store.endLocked(link, identitydomain.LinkPhaseFailed, identitydomain.LinkReasonDeclined)
 		return nil
 	}
-	if err := u.record.CheckAbsent(ctx); err != nil {
+	if err := u.record.CheckReplaceable(ctx); err != nil {
 		return err
 	}
 	if err := link.chain.VerifyAt(u.clock.Now()); err != nil {

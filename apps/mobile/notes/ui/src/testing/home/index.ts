@@ -25,7 +25,7 @@ async function* watchNothing(signal: AbortSignal): AsyncGenerator<VaultChangeEve
 
 /**
  * The phone already has its identity with its backup, as the vault in Numen Sync implies; making, restoring or backing
- * up one, or linking a device, is refused.
+ * up one, linking a device, listing or revoking devices, or deleting the identity, is refused.
  */
 const IDENTITY: IdentityApi = {
   getIdentity: () =>
@@ -39,8 +39,11 @@ const IDENTITY: IdentityApi = {
   generateWords: () => Promise.resolve(asFailure('not in the story')),
   createIdentity: () => Promise.resolve(asFailure('not in the story')),
   startRestore: () => Promise.resolve(asFailure('not in the story')),
-  getWords: () => Promise.resolve(asFailure('not in the story')),
-  confirmWords: () => Promise.resolve(asFailure('not in the story')),
+  delete: () => Promise.resolve(asFailure('not in the story')),
+  backup: {
+    getWords: () => Promise.resolve(asFailure('not in the story')),
+    confirmWords: () => Promise.resolve(asFailure('not in the story')),
+  },
   link: {
     showCode: () => Promise.resolve(asFailure('not in the story')),
     readCode: () => Promise.resolve(asFailure('not in the story')),
@@ -48,6 +51,10 @@ const IDENTITY: IdentityApi = {
     decide: () => Promise.resolve(asFailure('not in the story')),
     confirmJoin: () => Promise.resolve(asFailure('not in the story')),
     cancel: () => Promise.resolve(asFailure('not in the story')),
+  },
+  devices: {
+    list: () => Promise.resolve(asFailure('not in the story')),
+    revoke: () => Promise.resolve(asFailure('not in the story')),
   },
 }
 

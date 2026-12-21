@@ -47,11 +47,11 @@ func (r faultyRecord) ReadIdentity(ctx context.Context) (identitydomain.Identity
 	return me, err
 }
 
-func (r faultyRecord) CheckAbsent(ctx context.Context) error {
+func (r faultyRecord) CheckReplaceable(ctx context.Context) error {
 	if r.absent != nil {
 		return r.absent
 	}
-	return r.IdentityRecord.CheckAbsent(ctx)
+	return r.IdentityRecord.CheckReplaceable(ctx)
 }
 
 func (r faultyRecord) AdoptChain(ctx context.Context, state identitylib.State, chain identitylib.Chain) (identitylib.State, error) {

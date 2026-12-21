@@ -9,6 +9,9 @@ export const WORDS = {
   restorePending: 'A restore is in progress on this device.',
   linkTextInvalid: 'This code is not a link of Numen.',
   linkActive: 'Another link is in progress.',
+  lastDevice: 'The last device of the identity cannot be revoked.',
+  revokeRaced: 'A device was added while you revoked. Check the list.',
+  notAllowedThisDevice: 'This device cannot revoke itself.',
   readFailed: (reason: string): string => `The identity could not be read: ${reason}`,
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
   nobodyRecovers:

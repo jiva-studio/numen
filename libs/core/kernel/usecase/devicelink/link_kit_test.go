@@ -133,6 +133,14 @@ func (d *linkDevice) createAccount(tb testing.TB) identitydomain.Identity {
 	return made
 }
 
+func (d *linkDevice) backUp(tb testing.TB) {
+	tb.Helper()
+	answers := []identitydomain.WordAnswer{{Position: 1, Word: d.words[0]}, {Position: 5, Word: d.words[4]}, {Position: 12, Word: d.words[11]}}
+	if err := identity.NewConfirmRecoveryWords(d.deps).Execute(tb.Context(), answers); err != nil {
+		tb.Fatalf("confirm the recovery words: %v", err)
+	}
+}
+
 func (d *linkDevice) getRecoveryKey(tb testing.TB) identitylib.RecoveryKey {
 	tb.Helper()
 	parsed, err := identitylib.ParseRecoveryWords(d.words)

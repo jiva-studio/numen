@@ -19,12 +19,14 @@ type IdentityRecord interface {
 	ReadState(ctx context.Context) (identitylib.State, error)
 	// ReadIdentity returns the identity of this device as the person sees it, or identity.ErrNoIdentity.
 	ReadIdentity(ctx context.Context) (identitydomain.Identity, error)
-	// CheckAbsent returns nil when this device holds no identity that can be used, and identity.ErrIdentityExists when it holds one.
-	CheckAbsent(ctx context.Context) error
+	// CheckReplaceable returns nil when this device holds no identity that can be used or one whose backup is not made, which a
+	// join replaces, and identity.ErrIdentityExists when it holds a backed up one.
+	CheckReplaceable(ctx context.Context) error
 	// AdoptChain keeps chain in place of the chain of state when it extends it, and returns the state it makes.
 	AdoptChain(ctx context.Context, state identitylib.State, chain identitylib.Chain) (identitylib.State, error)
-	// WriteJoined keeps the record and the chain of this device once it joined an account (identity.ErrChainOutdated
-	// for a chain shorter than one of the account this device has held).
+	// WriteJoined keeps the record and the chain of this device once it joined an account, in place of an identity whose backup
+	// is not made (identity.ErrIdentityExists for a backed up one, identity.ErrChainOutdated for a chain shorter than one of the
+	// account this device has held).
 	WriteJoined(ctx context.Context, record identitylib.Record, chain identitylib.Chain) error
 }
 
