@@ -79,8 +79,13 @@ describe('the identity store', () => {
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('reads the identity again after the core marks this device revoked', async () => {
     let held = createSampleIdentity()
+    const watching = new AbortController()
     const { store } = createStore(
       createClient({
         get: () => Promise.resolve(asValue(held)),
@@ -88,23 +93,61 @@ describe('the identity store', () => {
           yield
           held = createSampleIdentity({ isRevoked: true })
           yield
+          watching.abort()
         },
       }),
     )
-    await store.watch(new AbortController().signal)
+    await store.watch(watching.signal)
+    expect(store.identity.value).toStrictEqual(createSampleIdentity({ isRevoked: true }))
+  })
+
+  it('reads the identity again when the watch resumes after it ended', async () => {
+    vi.useFakeTimers()
+    let held = createSampleIdentity()
+    let opens = 0
+    const watching = new AbortController()
+    const { store } = createStore(
+      createClient({
+        get: () => Promise.resolve(asValue(held)),
+        watch: async function* () {
+          opens += 1
+          if (opens === 1) {
+            yield
+            held = createSampleIdentity({ isRevoked: true })
+            return
+          }
+          yield
+          watching.abort()
+        },
+      }),
+    )
+    const watched = store.watch(watching.signal)
+    await vi.advanceTimersByTimeAsync(1000)
+    await watched
+    expect(opens).toBe(2)
     expect(store.identity.value).toStrictEqual(createSampleIdentity({ isRevoked: true }))
   })
 
   it('says that the identity could not be read when the watch fails', async () => {
+    vi.useFakeTimers()
+    let opens = 0
+    const watching = new AbortController()
     const { store, notify } = createStore(
       createClient({
         watch: async function* () {
+          opens += 1
           yield* []
+          if (opens > 1) {
+            watching.abort()
+            return
+          }
           throw new Error('the core is gone')
         },
       }),
     )
-    await store.watch(new AbortController().signal)
+    const watched = store.watch(watching.signal)
+    await vi.advanceTimersByTimeAsync(1000)
+    await watched
     expect(notify).toHaveBeenCalledWith(expect.stringContaining(IDENTITY_WORDS.loadFailed), 'error')
   })
 
@@ -551,7 +594,10 @@ describe('the identity store and the recovery kit', () => {
             Promise.resolve(asFailure({ error, message: 'sheet 2 is not valid' })),
         }),
       )
-      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({ ok: false, error: text })
+      expect(await store.recovery.restore({ sheets: SHEETS })).toStrictEqual({
+        ok: false,
+        error: text,
+      })
     }
   })
 
