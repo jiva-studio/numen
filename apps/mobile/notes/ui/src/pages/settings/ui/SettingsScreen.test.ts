@@ -240,6 +240,15 @@ describe('SettingsScreen with the devices of the identity', () => {
     ])
   })
 
+  it('shows the first and the last group of the fingerprint of each device, this phone marked', async () => {
+    const { screen } = await openAccount()
+
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
+      'Pixel 8This device1234 … DEF0',
+      'MacBook AirLinked 12 March09B4 E71A',
+    ])
+  })
+
   it('removes the other device after the sheet asks', async () => {
     const { screen } = await openAccount()
 
