@@ -32,7 +32,7 @@ export const RootWithProblems: Story = {
 /** No identity: what Numen Sync needs, and the pages that create it or restore it. */
 export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start: ['account'] } }
 
-/** An identity whose recovery words were checked. */
+/** An identity whose recovery words were checked, and its devices, each with the first and the last group of its fingerprint. */
 export const Account: Story = { args: { start: ['account'] } }
 
 /** Delete identity asks first, in the alarm colour. */

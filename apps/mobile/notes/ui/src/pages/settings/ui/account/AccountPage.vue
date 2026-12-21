@@ -4,8 +4,9 @@
  * restore it from the 12 words, or use the identity of another device by its QR code). With one: its fingerprint in
  * lines of four groups; that the recovery words were checked once the backup is done (until then it is a problem of
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
- * asked); the devices of the identity with the link of a new one, above them a note of each device linked since the page
- * was last left; and the deletion of the identity from this phone. Removing a device and deleting the identity ask first.
+ * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
+ * marked, with the link of a new one, above them a note of each device linked since the page was last left; and the
+ * deletion of the identity from this phone. Removing a device and deleting the identity ask first.
  */
 import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { Fingerprint } from '@lucide/vue'
@@ -13,7 +14,7 @@ import { ActionSheet, CodeHeading, PageNote, SettingsGroup, ValueRow } from '@nu
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PhoneIdentity } from '@/entities/identity'
 import { DEVICE_LINK_WORDS } from '@/features/device-link'
-import { breakFingerprint } from '../../lib/fingerprint'
+import { breakFingerprint, shortenFingerprint } from '../../lib/fingerprint'
 import type { DeviceRow, Devices } from '../../model/useDevices'
 import { WORDS } from '../../words'
 
@@ -88,6 +89,8 @@ function onDelete(): void {
         :key="device.fingerprint"
         :title="device.name"
         :detail="device.detail"
+        :value="shortenFingerprint(device.fingerprint)"
+        is-mono
         :is-static="!device.isRemovable"
         data-testid="device"
         @open="removing = device"
