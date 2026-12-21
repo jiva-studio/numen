@@ -61,10 +61,7 @@ const getTargets = (state: string, updateUrl: string): EnvironmentTargets => ({
 
 const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/**
- * The one way out of the machine the application has: it serves the article of numen.dev over http, and refuses every other address, over
- * http and over https, as a run offline does. It records a request to a public server of Numen.
- */
+/** The one way out of the machine: the article of numen.dev over http; every other address, http or https, is refused and a public one recorded. */
 const startPageProxy = async (readPageText: (address: string) => string | undefined): Promise<http.Server> => {
   const proxy = http.createServer((request, response) => {
     const host = (request.headers.host ?? '').replace(/:\d+$/, '')
@@ -349,10 +346,8 @@ export class Server {
     const certificate = path.join(this.state, 'cert.pem')
     const log = fs.openSync(path.join(this.state, 'server.log'), 'a')
     const proxyAddress = this.services.proxy?.address() as net.AddressInfo | undefined
-    const proxyEnv =
-      proxyAddress === undefined
-        ? {}
-        : { HTTP_PROXY: `http://${HOST}:${proxyAddress.port}`, HTTPS_PROXY: `http://${HOST}:${proxyAddress.port}`, NO_PROXY: HOST }
+    const proxy = proxyAddress === undefined ? undefined : `http://${HOST}:${proxyAddress.port}`
+    const proxyEnv = proxy === undefined ? {} : { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, NO_PROXY: HOST }
     const child = spawn(BINARIES[this.options.application], [`-debug-http-addr=${HOST}:0`, ...flags], {
       stdio: ['ignore', 'pipe', log],
       env: {
