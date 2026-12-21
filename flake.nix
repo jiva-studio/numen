@@ -51,7 +51,7 @@
       # Fails evaluation when a tool is not at the version CI runs.
       requireVersion =
         name: package:
-        lib.throwIfNot (package.version == versions.${name})
+        lib.throwIfNot (toString package.version == versions.${name})
           "flake.nix: ${name} is ${package.version}, the repository asks for ${versions.${name}}"
           package;
 

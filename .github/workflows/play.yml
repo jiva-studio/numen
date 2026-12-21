@@ -124,14 +124,14 @@ jobs:
           path: ${{ steps.bundle.outputs.path }}
           if-no-files-found: error
 
-      - if: github.ref_type == 'tag' || inputs.upload
+      - if: github.event_name == 'push' || inputs.upload
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           working-directory: apps/mobile/notes/fastlane
           bundler-cache: true
 
       - name: Upload the bundle to the internal testing track
-        if: github.ref_type == 'tag' || inputs.upload
+        if: github.event_name == 'push' || inputs.upload
         working-directory: apps/mobile/notes/fastlane
         env:
           GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}

@@ -165,7 +165,7 @@ Later submissions can be sent by a workflow through the Microsoft Store submissi
 
 ## Google Play
 
-Numen Notes for Android (`md.numen.notes`) goes to the internal testing track of Google Play through `play.yml`. A run binds the core, builds the page and a release bundle signed with the studio's upload key, keeps the bundle as the artifact `numen-notes-android-<run number>`, and uploads it with fastlane (`bundle exec fastlane android internal` in `apps/mobile/notes/fastlane`). It runs by hand, where the input `upload` can leave the upload out, and on a tag `notes-android-v<version>`, which always uploads.
+Numen Notes for Android (`md.numen.notes`) goes to the internal testing track of Google Play through `play.yml`. A run binds the core, builds the page and a release bundle signed with the studio's upload key, keeps the bundle as the artifact `numen-notes-android-<run number>`, and uploads it with fastlane (`bundle exec fastlane android internal` in `apps/mobile/notes/fastlane`). It runs by hand, where the input `upload` can leave the upload out, and on a pushed tag `notes-android-v<version>`, which always uploads.
 
 The version code is the run number of `play.yml`, so every run gives a code above the last; the version name is the tag without its prefix, or `<year>.<month>.<run number>` for a run by hand.
 
