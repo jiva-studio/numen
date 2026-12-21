@@ -64,6 +64,16 @@ serve() {
 sync_call() { computer_name=$1 method=$2 && shift 2 && on "$computer_name" plugin call md.numen.sync md.numen.sync "$method" "$@"; }
 account_call() { computer_name=$1 method=$2 && shift 2 && on "$computer_name" plugin call md.numen.account md.numen.account "$method" "$@"; }
 
+# print_logs prints what the serve of one computer reported and the recent log entries of its plugins.
+print_logs() {
+	echo "--- serve of the $1 computer"
+	tail -n 40 "$work/$1/serve.err"
+	echo "--- log of the $1 computer"
+	printf '\000\000\000\000\002{}' | curl --silent --max-time 3 --unix-socket "$work/$1/serve.sock" \
+		-H 'Content-Type: application/connect+json' --data-binary @- http://numen/numen.v1.LogService/WatchLogs |
+		tr -c '[:print:]\n' '\n' | grep -v '^$' | tail -c 20000 || true
+}
+
 # wait_for runs a command until its output holds the text given, for up to a minute.
 wait_for() {
 	want=$1
@@ -76,7 +86,7 @@ wait_for() {
 		sleep 0.5
 	done
 	echo "$out"
-	for name in first second; do [ ! -f "$work/$name/serve.err" ] || { echo "--- serve of the $name computer"; tail -n 40 "$work/$name/serve.err"; }; done
+	for name in first second; do [ ! -f "$work/$name/serve.err" ] || print_logs "$name"; done
 	echo "FAIL: $* did not say: $want"
 	exit 1
 }
