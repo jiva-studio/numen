@@ -66,6 +66,8 @@ func TestNormalizeAddress_ReturnsSchemeHostAndPortInLowerCaseWithoutTheDefaultPo
 		"https://account.numen.md:8443": "https://account.numen.md:8443",
 		"https://account.numen.md:80":   "https://account.numen.md:80",
 		"http://account.numen.md:443":   "http://account.numen.md:443",
+		"https://[fe80::1%25eth0]/":     "https://[fe80::1%25eth0]",
+		"https://[fe80::1%25eth0]:8443": "https://[fe80::1%25eth0]:8443",
 	} {
 		got, err := accountprotocol.NormalizeAddress(in)
 		if err != nil || got != want {

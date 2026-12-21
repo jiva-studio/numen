@@ -105,3 +105,41 @@ func TestBusyTransport_ReadsAnUnavailableDeletionWithoutThePendingStateAsBusy(t 
 		t.Errorf("DeleteAccount of a busy server = %v, want a RateLimitedError of 30s", err)
 	}
 }
+
+func TestBusyTransport_KeepsTheRequestIDOfTheBusyAnswer(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(accountprotocol.HeaderRetryAfter, "5")
+			w.Header().Set(accountprotocol.HeaderRequestID, requestID)
+			http.Error(w, "too many requests at once", status)
+		}))
+		t.Cleanup(server.Close)
+		busy := &http.Client{Transport: accountclient.BusyTransport{Next: server.Client().Transport}}
+
+		_, err := accountclient.NewAccountClient(server.URL, busy, func() string { return "token" }).GetAccountChain(t.Context())
+
+		if got := getRequestID(err); got != requestID {
+			t.Errorf("request id of a busy answer %d = %q, want %q", status, got, requestID)
+		}
+	}
+}
+
+func TestBusyTransport_ReadsABusyRelayAsRateLimitedWithTheWaitOfTheServer(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(accountprotocol.HeaderRetryAfter, "30")
+		http.Error(w, "too many requests at once", http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+	busy := &http.Client{Transport: accountclient.BusyTransport{Next: server.Client().Transport}}
+
+	_, err := accountclient.NewLinkClient(server.URL, busy).WaitMessages(t.Context(), make([]byte, 16), accountclient.LinkSideScanner, 0, time.Second)
+
+	if !errors.Is(err, accountprotocol.ErrRateLimited) {
+		t.Errorf("WaitMessages of a busy relay = %v, want ErrRateLimited", err)
+	}
+	if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
+		t.Errorf("WaitMessages of a busy relay = %v, want RateLimitedError after 30 seconds", err)
+	}
+}
