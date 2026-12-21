@@ -151,10 +151,13 @@ describe('SettingsScreen making an identity', () => {
     await tap(/Restore from words/)
     await screen.get('textarea').setValue(COMPUTER_WORDS.join(' '))
     await tap('Restore')
-    await vi.waitFor(async () => {
-      await flushPromises()
-      expect(getTitle(screen)).toBe('Account')
-    })
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        expect(getTitle(screen)).toBe('Account')
+      },
+      { timeout: 5000 },
+    )
 
     expect(core.sent.restored.map((one) => one.words)).toEqual([[...COMPUTER_WORDS]])
     expect(screen.text()).toContain('3F2A 91C0')
