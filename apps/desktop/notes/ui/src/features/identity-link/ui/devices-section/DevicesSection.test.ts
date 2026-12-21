@@ -220,7 +220,9 @@ describe('devices with the same name', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1]?.html()).toContain(OTHER.fingerprint)
   })
+})
 
+describe('the history of the devices', () => {
   it('notes a device linked after this one until the list was left once', async () => {
     localStorage.clear()
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -247,6 +249,6 @@ describe('devices with the same name', () => {
     const section = await mountSection([THIS, removed])
     expect(section.findAll('li')[1]?.text()).toContain('Removed by Laptop November 24, 2026')
     await openMenu(1)
-    expect(findMenuItem(/^Remove$/)).toBeNull()
+    expect(document.querySelector('[role="menuitem"]')).toBeNull()
   })
 })
