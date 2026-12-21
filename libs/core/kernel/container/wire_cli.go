@@ -75,7 +75,11 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			return openCLIIdentity(newPluginInstall(c, prefs, endpoints, res), vaultDeps, res)
 		},
 		Serve: func(ctx context.Context, v domain.Vault, out io.Writer) (cli.LiveVault, error) {
-			return openCLIServe(c, exec, prefs, endpoints, res, ctx, v, out)
+			opened, err := c.OpenEditor(exec, prefs, endpoints, res, ctx, WindowRequest{Vault: v, Out: out})
+			if err != nil {
+				return cli.LiveVault{}, err
+			}
+			return cli.LiveVault{NewHandler: opened.NewHandler, Close: opened.Close}, nil
 		},
 		Socket: c.SocketPath,
 	},
@@ -269,14 +273,4 @@ func closeCLI(r *cliRun) error {
 		err = errors.Join(err, closeOne())
 	}
 	return err
-}
-
-func openCLIServe(
-	c Config, exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, v domain.Vault, out io.Writer,
-) (cli.LiveVault, error) {
-	opened, err := c.OpenEditor(exec, prefs, endpoints, res, ctx, WindowRequest{Vault: v, Out: out})
-	if err != nil {
-		return cli.LiveVault{}, err
-	}
-	return cli.LiveVault{NewHandler: opened.NewHandler, Close: opened.Close}, nil
 }
