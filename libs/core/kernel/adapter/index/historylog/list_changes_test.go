@@ -136,3 +136,32 @@ func TestFindEntryReturnsTheEntryOfTheVaultWithTheID(t *testing.T) {
 		t.Errorf("an entry of another vault answered %v, want ErrEntryNotFound", err)
 	}
 }
+
+func TestHasChangeAfterCountsAWriteToThePathAndAMoveFromIt(t *testing.T) {
+	f := openChangesFixture(t)
+	listed := f.listChanges(t, historydomain.Query{})
+	heatWrite, coldWrite := listed[3], listed[2]
+	history := f.db.Vaults().History()
+
+	cases := []struct {
+		path string
+		id   historydomain.EntryID
+		want bool
+	}{
+		{"Heat.md", heatWrite.ID, true},
+		{"Lab/Cold.md", coldWrite.ID, false},
+		{"Physics/Heat.md", listed[0].ID, false},
+	}
+	for _, c := range cases {
+		got, err := history.HasChangeAfter(t.Context(), f.vault.ID, c.path, c.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("a change of %s after %d: %v, want %v", c.path, c.id, got, c.want)
+		}
+	}
+	if got, err := history.HasChangeAfter(t.Context(), otherVault, "Heat.md", heatWrite.ID); err != nil || got {
+		t.Errorf("a change of Heat.md in another vault: %v, %v", got, err)
+	}
+}

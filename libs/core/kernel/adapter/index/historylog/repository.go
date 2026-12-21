@@ -65,6 +65,15 @@ func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id h
 	return entry, nil
 }
 
+// HasChangeAfter reports whether an entry of the vault after id wrote the path, or moved or removed a file from it.
+func (r *Repository) HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, id history.EntryID) (bool, error) {
+	var isChanged bool
+	if err := r.read.QueryRowContext(ctx, hasChangeAfterSQL, string(vaultID), id, path).Scan(&isChanged); err != nil {
+		return false, fmt.Errorf("find the changes of %s after %d in %s: %w", path, id, vaultID, err)
+	}
+	return isChanged, nil
+}
+
 // ListReferencedHashes returns every content hash an entry references, the one whose last reference is oldest first.
 func (r *Repository) ListReferencedHashes(ctx context.Context) (hashes []string, err error) {
 	rows, err := r.read.QueryContext(ctx, listHashesSQL)

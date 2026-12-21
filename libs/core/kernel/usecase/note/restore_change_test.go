@@ -166,6 +166,25 @@ func TestRestoreRefusesAChangeWithALaterChangeOfTheFile(t *testing.T) {
 	}
 }
 
+func TestRestoreRefusesAWriteOfANoteMovedAfterIt(t *testing.T) {
+	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
+	f.write(t.Context(), t, "Cold.md", coldAfter)
+	write := f.lastEntry(t, "Cold.md")
+	f.clock.Advance(time.Minute)
+	if _, _, err := f.moveFile().Execute(t.Context(), f.vault, "Cold.md", "Physics/Cold.md"); err != nil {
+		t.Fatal(err)
+	}
+
+	err := f.restoreChange().Execute(t.Context(), f.vault.ID, write.ID)
+
+	if !errors.Is(err, historydomain.ErrChangedSince) {
+		t.Errorf("the restore answered %v, want ErrChangedSince", err)
+	}
+	if got := f.read(t, "Physics/Cold.md"); got != coldAfter {
+		t.Errorf("Physics/Cold.md reads %q, want the moved note kept", got)
+	}
+}
+
 func TestRestoreRefusesAWriteWithoutContentBefore(t *testing.T) {
 	large := "# Atlas\n" + strings.Repeat("Mountains and rivers.\n", historydomain.MaxContentSize/20)
 	f := openUndoFixture(t, map[string]string{"Atlas.md": large})

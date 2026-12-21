@@ -11,12 +11,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// ChangeEntries finds an entry of the history and the entries of its file.
+// ChangeEntries finds an entry of the history and whether its file changed after it.
 type ChangeEntries interface {
 	// FindEntry returns the entry of the vault with the id, or history.ErrEntryNotFound.
 	FindEntry(ctx context.Context, vaultID domain.VaultID, id historydomain.EntryID) (historydomain.Entry, error)
-	// ListFileEntries returns the entries of the file at path, oldest first.
-	ListFileEntries(ctx context.Context, vaultID domain.VaultID, path string) ([]historydomain.Entry, error)
+	// HasChangeAfter reports whether an entry after id wrote the path, or moved or removed a file from it.
+	HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, id historydomain.EntryID) (bool, error)
 }
 
 // RestoreChangeDeps are what a restore of one change reads and writes through.
@@ -87,11 +87,11 @@ func (u *RestoreChange) findVault(vaultID domain.VaultID) (domain.Vault, error) 
 }
 
 func (u *RestoreChange) checkLatest(ctx context.Context, vaultID domain.VaultID, entry historydomain.Entry) error {
-	entries, err := u.entries.ListFileEntries(ctx, vaultID, entry.Path)
+	isChanged, err := u.entries.HasChangeAfter(ctx, vaultID, entry.Path, entry.ID)
 	if err != nil {
 		return err
 	}
-	if len(entries) > 0 && entries[len(entries)-1].ID != entry.ID {
+	if isChanged {
 		return historydomain.ErrChangedSince
 	}
 	return nil

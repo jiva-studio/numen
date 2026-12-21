@@ -85,22 +85,39 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat,
   const failure = ref('')
   const hasMore = ref(false)
   let request = 0
+  let isResetting = false
+
+  const startReset = (): number => {
+    isResetting = true
+    hasMore.value = false
+    return ++request
+  }
+
+  const showPage = (page: readonly HistoryChange[], isReset: boolean) => {
+    loaded.value = isReset ? page : [...loaded.value, ...page]
+    plugins.value = addPlugins(plugins.value, page)
+    hasMore.value = page.length === pageSize
+    phase.value = 'ready'
+  }
+
+  const getBefore = (isReset: boolean): number => (isReset ? 0 : (loaded.value.at(-1)?.id ?? 0))
 
   const load = async (query: PageQuery, isReset: boolean): Promise<void> => {
-    if (!history || query.vaultId === '') return
-    const asked = ++request
-    const before = isReset ? 0 : (loaded.value.at(-1)?.id ?? 0)
-    const answer = await history.listChanges({ ...query, before, limit: pageSize })
+    if (!history || query.vaultId === '' || (!isReset && isResetting)) return
+    const asked = isReset ? startReset() : ++request
+    const answer = await history.listChanges({
+      ...query,
+      before: getBefore(isReset),
+      limit: pageSize,
+    })
     if (asked !== request) return
+    isResetting = false
     if (!answer.ok) {
       phase.value = 'failed'
       failure.value = answer.error.message
       return
     }
-    loaded.value = isReset ? answer.value : [...loaded.value, ...answer.value]
-    plugins.value = addPlugins(plugins.value, answer.value)
-    hasMore.value = answer.value.length === pageSize
-    phase.value = 'ready'
+    showPage(answer.value, isReset)
   }
 
   return {

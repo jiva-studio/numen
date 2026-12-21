@@ -92,6 +92,20 @@ describe('the History tab', () => {
     expect(view.changes.hasMore.value).toBe(false)
   })
 
+  it('loads no older changes of the last query while a new one loads', async () => {
+    const all = Array.from({ length: PAGE + 1 }, (_, at) => change(PAGE + 1 - at))
+    const { host, queries } = createHost(all)
+    const view = await open(host)
+
+    view.filter.setSource('agent')
+    view.changes.loadMore()
+    await settle()
+
+    expect(queries.slice(1).map((query) => [query.source, query.before])).toStrictEqual([
+      ['agent', 0],
+    ])
+  })
+
   it('asks for the source and the path the filter keeps', async () => {
     const { host, queries } = createHost([change(1)])
     const view = await open(host)
