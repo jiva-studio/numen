@@ -40,3 +40,15 @@ func (p vaultProvider) ConnectRemoteVault(ctx context.Context, remoteID string, 
 	})
 	return providerwire.NewError(err)
 }
+
+// operationDisconnect names the disconnection of a vault in the log of the failures.
+const operationDisconnect = "DisconnectRemoteVault"
+
+// DisconnectRemoteVault ends the sync of the vault on this device when the cloud holds every change of it. It sends
+// nothing: a change that did not reach the cloud refuses it, and the vault stays connected.
+func (p vaultProvider) DisconnectRemoteVault(ctx context.Context, vaultID domain.VaultID) error {
+	_, err := handle(ctx, p.runtime, operationDisconnect, func(b *Backend) (struct{}, error) {
+		return struct{}{}, b.Vaults.DisconnectVault(ctx, vaultID)
+	})
+	return providerwire.NewError(err)
+}

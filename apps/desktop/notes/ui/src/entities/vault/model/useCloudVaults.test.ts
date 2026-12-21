@@ -11,6 +11,7 @@ const createClient = (
   listRemoteVaults,
   suggestVaultPath: vi.fn<RemoteVaultClient['suggestVaultPath']>(),
   openRemoteVault: vi.fn<RemoteVaultClient['openRemoteVault']>(),
+  removeVaultCopy: vi.fn<RemoteVaultClient['removeVaultCopy']>(),
 })
 
 describe('createRemoteVaults', () => {

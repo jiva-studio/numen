@@ -21,6 +21,9 @@ const (
 // ErrNotConnected means a vault has no link.
 var ErrNotConnected = errors.New("the vault is not connected to a synced vault")
 
+// ErrUnsent means a vault has changes that did not reach the sync server.
+var ErrUnsent = errors.New("changes of the vault have not reached the sync server")
+
 // ErrOtherServer means the link of a vault was made with another sync server than the current one, so the vault is
 // not connected to the current one.
 var ErrOtherServer = fmt.Errorf("%w: its link belongs to another sync server", ErrNotConnected)

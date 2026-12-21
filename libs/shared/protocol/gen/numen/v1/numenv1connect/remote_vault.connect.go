@@ -42,6 +42,9 @@ const (
 	// RemoteVaultServiceOpenRemoteVaultProcedure is the fully-qualified name of the
 	// RemoteVaultService's OpenRemoteVault RPC.
 	RemoteVaultServiceOpenRemoteVaultProcedure = "/numen.v1.RemoteVaultService/OpenRemoteVault"
+	// RemoteVaultServiceRemoveVaultCopyProcedure is the fully-qualified name of the
+	// RemoteVaultService's RemoveVaultCopy RPC.
+	RemoteVaultServiceRemoveVaultCopyProcedure = "/numen.v1.RemoteVaultService/RemoveVaultCopy"
 )
 
 // RemoteVaultServiceClient is a client for the numen.v1.RemoteVaultService service.
@@ -55,6 +58,11 @@ type RemoteVaultServiceClient interface {
 	// to it. A failed call leaves the list of vaults as it was and removes the folder only when the call
 	// made it.
 	OpenRemoteVault(context.Context, *connect.Request[v1.OpenRemoteVaultRequest]) (*connect.Response[v1.OpenRemoteVaultResponse], error)
+	// RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider sends what the
+	// vault has not sent and disconnects it, the vault goes off the list and out of the index, and its folder is
+	// deleted. The remote vault stays and is listed again with no vault of this device. The vault the window shows,
+	// the last vault and a vault the provider does not disconnect are refused, and a refused call changes nothing.
+	RemoveVaultCopy(context.Context, *connect.Request[v1.RemoveVaultCopyRequest]) (*connect.Response[v1.RemoveVaultCopyResponse], error)
 }
 
 // NewRemoteVaultServiceClient constructs a client for the numen.v1.RemoteVaultService service. By
@@ -86,6 +94,12 @@ func NewRemoteVaultServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(remoteVaultServiceMethods.ByName("OpenRemoteVault")),
 			connect.WithClientOptions(opts...),
 		),
+		removeVaultCopy: connect.NewClient[v1.RemoveVaultCopyRequest, v1.RemoveVaultCopyResponse](
+			httpClient,
+			baseURL+RemoteVaultServiceRemoveVaultCopyProcedure,
+			connect.WithSchema(remoteVaultServiceMethods.ByName("RemoveVaultCopy")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -94,6 +108,7 @@ type remoteVaultServiceClient struct {
 	listRemoteVaults *connect.Client[v1.RemoteVaultServiceListRemoteVaultsRequest, v1.RemoteVaultServiceListRemoteVaultsResponse]
 	suggestVaultPath *connect.Client[v1.SuggestVaultPathRequest, v1.SuggestVaultPathResponse]
 	openRemoteVault  *connect.Client[v1.OpenRemoteVaultRequest, v1.OpenRemoteVaultResponse]
+	removeVaultCopy  *connect.Client[v1.RemoveVaultCopyRequest, v1.RemoveVaultCopyResponse]
 }
 
 // ListRemoteVaults calls numen.v1.RemoteVaultService.ListRemoteVaults.
@@ -111,6 +126,11 @@ func (c *remoteVaultServiceClient) OpenRemoteVault(ctx context.Context, req *con
 	return c.openRemoteVault.CallUnary(ctx, req)
 }
 
+// RemoveVaultCopy calls numen.v1.RemoteVaultService.RemoveVaultCopy.
+func (c *remoteVaultServiceClient) RemoveVaultCopy(ctx context.Context, req *connect.Request[v1.RemoveVaultCopyRequest]) (*connect.Response[v1.RemoveVaultCopyResponse], error) {
+	return c.removeVaultCopy.CallUnary(ctx, req)
+}
+
 // RemoteVaultServiceHandler is an implementation of the numen.v1.RemoteVaultService service.
 type RemoteVaultServiceHandler interface {
 	// ListRemoteVaults lists the remote vaults the provider offers. The list is empty when no enabled plugin
@@ -122,6 +142,11 @@ type RemoteVaultServiceHandler interface {
 	// to it. A failed call leaves the list of vaults as it was and removes the folder only when the call
 	// made it.
 	OpenRemoteVault(context.Context, *connect.Request[v1.OpenRemoteVaultRequest]) (*connect.Response[v1.OpenRemoteVaultResponse], error)
+	// RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider sends what the
+	// vault has not sent and disconnects it, the vault goes off the list and out of the index, and its folder is
+	// deleted. The remote vault stays and is listed again with no vault of this device. The vault the window shows,
+	// the last vault and a vault the provider does not disconnect are refused, and a refused call changes nothing.
+	RemoveVaultCopy(context.Context, *connect.Request[v1.RemoveVaultCopyRequest]) (*connect.Response[v1.RemoveVaultCopyResponse], error)
 }
 
 // NewRemoteVaultServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -149,6 +174,12 @@ func NewRemoteVaultServiceHandler(svc RemoteVaultServiceHandler, opts ...connect
 		connect.WithSchema(remoteVaultServiceMethods.ByName("OpenRemoteVault")),
 		connect.WithHandlerOptions(opts...),
 	)
+	remoteVaultServiceRemoveVaultCopyHandler := connect.NewUnaryHandler(
+		RemoteVaultServiceRemoveVaultCopyProcedure,
+		svc.RemoveVaultCopy,
+		connect.WithSchema(remoteVaultServiceMethods.ByName("RemoveVaultCopy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.RemoteVaultService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RemoteVaultServiceListRemoteVaultsProcedure:
@@ -157,6 +188,8 @@ func NewRemoteVaultServiceHandler(svc RemoteVaultServiceHandler, opts ...connect
 			remoteVaultServiceSuggestVaultPathHandler.ServeHTTP(w, r)
 		case RemoteVaultServiceOpenRemoteVaultProcedure:
 			remoteVaultServiceOpenRemoteVaultHandler.ServeHTTP(w, r)
+		case RemoteVaultServiceRemoveVaultCopyProcedure:
+			remoteVaultServiceRemoveVaultCopyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -176,4 +209,8 @@ func (UnimplementedRemoteVaultServiceHandler) SuggestVaultPath(context.Context, 
 
 func (UnimplementedRemoteVaultServiceHandler) OpenRemoteVault(context.Context, *connect.Request[v1.OpenRemoteVaultRequest]) (*connect.Response[v1.OpenRemoteVaultResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.RemoteVaultService.OpenRemoteVault is not implemented"))
+}
+
+func (UnimplementedRemoteVaultServiceHandler) RemoveVaultCopy(context.Context, *connect.Request[v1.RemoveVaultCopyRequest]) (*connect.Response[v1.RemoveVaultCopyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.RemoteVaultService.RemoveVaultCopy is not implemented"))
 }

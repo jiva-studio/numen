@@ -15,6 +15,9 @@ type RemoteVaultProvider interface {
 	// ConnectRemoteVault connects the remote vault to the registered vault with the id and returns once
 	// the connection is made.
 	ConnectRemoteVault(ctx context.Context, remoteID string, vaultID domain.VaultID) error
+	// DisconnectRemoteVault ends the connection of the vault with the id to its remote vault once the remote vault
+	// holds every note of it, and refuses it otherwise.
+	DisconnectRemoteVault(ctx context.Context, vaultID domain.VaultID) error
 }
 
 // ListRemoteVaults lists the vaults the remote vault provider offers.

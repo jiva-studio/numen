@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/vault_provider.proto.
  */
 export const file_numen_v1_vault_provider: GenFile = /*@__PURE__*/
-  fileDesc("Ch1udW1lbi92MS92YXVsdF9wcm92aWRlci5wcm90bxIIbnVtZW4udjEiVAoLUmVtb3RlVmF1bHQSEQoJcmVtb3RlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKc2l6ZV9ieXRlcxgDIAEoAxIQCgh2YXVsdF9pZBgEIAEoCSIZChdMaXN0UmVtb3RlVmF1bHRzUmVxdWVzdCJBChhMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USJQoGdmF1bHRzGAEgAygLMhUubnVtZW4udjEuUmVtb3RlVmF1bHQiQAoZQ29ubmVjdFJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSEAoIdmF1bHRfaWQYAiABKAkiHAoaQ29ubmVjdFJlbW90ZVZhdWx0UmVzcG9uc2Uy0gEKFFZhdWx0UHJvdmlkZXJTZXJ2aWNlElkKEExpc3RSZW1vdGVWYXVsdHMSIS5udW1lbi52MS5MaXN0UmVtb3RlVmF1bHRzUmVxdWVzdBoiLm51bWVuLnYxLkxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRJfChJDb25uZWN0UmVtb3RlVmF1bHQSIy5udW1lbi52MS5Db25uZWN0UmVtb3RlVmF1bHRSZXF1ZXN0GiQubnVtZW4udjEuQ29ubmVjdFJlbW90ZVZhdWx0UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
+  fileDesc("Ch1udW1lbi92MS92YXVsdF9wcm92aWRlci5wcm90bxIIbnVtZW4udjEiVAoLUmVtb3RlVmF1bHQSEQoJcmVtb3RlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKc2l6ZV9ieXRlcxgDIAEoAxIQCgh2YXVsdF9pZBgEIAEoCSIZChdMaXN0UmVtb3RlVmF1bHRzUmVxdWVzdCJBChhMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USJQoGdmF1bHRzGAEgAygLMhUubnVtZW4udjEuUmVtb3RlVmF1bHQiQAoZQ29ubmVjdFJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSEAoIdmF1bHRfaWQYAiABKAkiHAoaQ29ubmVjdFJlbW90ZVZhdWx0UmVzcG9uc2UiMAocRGlzY29ubmVjdFJlbW90ZVZhdWx0UmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCSIfCh1EaXNjb25uZWN0UmVtb3RlVmF1bHRSZXNwb25zZTK8AgoUVmF1bHRQcm92aWRlclNlcnZpY2USWQoQTGlzdFJlbW90ZVZhdWx0cxIhLm51bWVuLnYxLkxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0GiIubnVtZW4udjEuTGlzdFJlbW90ZVZhdWx0c1Jlc3BvbnNlEl8KEkNvbm5lY3RSZW1vdGVWYXVsdBIjLm51bWVuLnYxLkNvbm5lY3RSZW1vdGVWYXVsdFJlcXVlc3QaJC5udW1lbi52MS5Db25uZWN0UmVtb3RlVmF1bHRSZXNwb25zZRJoChVEaXNjb25uZWN0UmVtb3RlVmF1bHQSJi5udW1lbi52MS5EaXNjb25uZWN0UmVtb3RlVmF1bHRSZXF1ZXN0GicubnVtZW4udjEuRGlzY29ubmVjdFJlbW90ZVZhdWx0UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
 
 /**
  * RemoteVault is a vault the provider keeps remotely.
@@ -120,6 +120,38 @@ export const ConnectRemoteVaultResponseSchema: GenMessage<ConnectRemoteVaultResp
   messageDesc(file_numen_v1_vault_provider, 4);
 
 /**
+ * @generated from message numen.v1.DisconnectRemoteVaultRequest
+ */
+export type DisconnectRemoteVaultRequest = Message<"numen.v1.DisconnectRemoteVaultRequest"> & {
+  /**
+   * The vault of this device to disconnect from its remote vault.
+   *
+   * @generated from field: string vault_id = 1;
+   */
+  vaultId: string;
+};
+
+/**
+ * Describes the message numen.v1.DisconnectRemoteVaultRequest.
+ * Use `create(DisconnectRemoteVaultRequestSchema)` to create a new message.
+ */
+export const DisconnectRemoteVaultRequestSchema: GenMessage<DisconnectRemoteVaultRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_vault_provider, 5);
+
+/**
+ * @generated from message numen.v1.DisconnectRemoteVaultResponse
+ */
+export type DisconnectRemoteVaultResponse = Message<"numen.v1.DisconnectRemoteVaultResponse"> & {
+};
+
+/**
+ * Describes the message numen.v1.DisconnectRemoteVaultResponse.
+ * Use `create(DisconnectRemoteVaultResponseSchema)` to create a new message.
+ */
+export const DisconnectRemoteVaultResponseSchema: GenMessage<DisconnectRemoteVaultResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_vault_provider, 6);
+
+/**
  * VaultProviderService is what a plugin that declares the vault.provider capability serves: the vaults it
  * keeps remotely, which this device can connect to a local folder. The core calls it for
  * RemoteVaultService, and names no plugin to do so.
@@ -148,6 +180,19 @@ export const VaultProviderService: GenService<{
     methodKind: "unary";
     input: typeof ConnectRemoteVaultRequestSchema;
     output: typeof ConnectRemoteVaultResponseSchema;
+  },
+  /**
+   * DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
+   * ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
+   * device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
+   * when the vault is connected to none.
+   *
+   * @generated from rpc numen.v1.VaultProviderService.DisconnectRemoteVault
+   */
+  disconnectRemoteVault: {
+    methodKind: "unary";
+    input: typeof DisconnectRemoteVaultRequestSchema;
+    output: typeof DisconnectRemoteVaultResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_vault_provider, 0);

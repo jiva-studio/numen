@@ -264,4 +264,32 @@ describe('useVaultSwitch', () => {
     expect(core.calls.filter((call) => call.method === 'OpenVault')).toHaveLength(1)
     expect(vaults.isBusy.value).toBe(false)
   })
+
+  it('removes the open vault that syncs from the phone, opens another and offers it as not on the phone', async () => {
+    const core = createVaultsCore([FIRST, GARDEN], [{ remoteId: 'remote-Garden', name: 'Garden', vaultId: GARDEN.id }])
+    const { vaults, opened } = await loadVaults(core, { isLinked: true })
+    await vaults.choose(GARDEN.id)
+    expect(vaults.listing.syncingIds.value).toStrictEqual([GARDEN.id])
+
+    await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+
+    expect(vaults.problem.value).toBe('')
+    expect(core.getOpenId()).toBe(FIRST.id)
+    expect(opened.at(-1)).toStrictEqual({ id: FIRST.id, name: 'numen' })
+    expect(vaults.listing.vaults.value).toStrictEqual([{ id: FIRST.id, name: 'numen' }])
+    expect(vaults.listing.synced.value).toStrictEqual([{ remoteId: 'remote-Garden', name: 'Garden' }])
+    expect(vaults.listing.syncingIds.value).toStrictEqual([])
+  })
+
+  it('keeps a vault that does not sync and says why', async () => {
+    const core = createVaultsCore([FIRST, GARDEN])
+    const { vaults } = await loadVaults(core, { isLinked: true })
+
+    await vaults.removeFromPhone(GARDEN.id, FIRST.id)
+
+    expect(vaults.problem.value).toBe('the vault is not connected to a synced vault')
+    expect(core.getOpenId()).toBe(FIRST.id)
+    expect(vaults.listing.vaults.value).toHaveLength(2)
+    expect(vaults.isBusy.value).toBe(false)
+  })
 })

@@ -146,6 +146,16 @@ func (u *SyncVault) Pull(ctx context.Context, id domain.VaultID) error {
 	return u.execute(ctx, id, false, false)
 }
 
+// HasUnsent reports whether the vault has changes that did not reach the server: a note or a removal still to send, or
+// a file the storage rejected. It reads the vault only and sends nothing; the caller holds the lock of the vault.
+func (u *SyncVault) HasUnsent(ctx context.Context, id domain.VaultID) (bool, error) {
+	left, isUnsent, err := u.deps.Steps.Push.HasUnsent(ctx, ports.PushInput{VaultID: id})
+	if err != nil {
+		return false, err
+	}
+	return isUnsent || len(left.Failures) > 0, nil
+}
+
 func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending, isSettlingListed bool) error {
 	passCtx, unlock, err := u.deps.Locker.LockPass(ctx, id)
 	if err != nil {

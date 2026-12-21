@@ -75,3 +75,11 @@ func call(ctx context.Context, p *Provider, why string, run func(numenv1connect.
 	defer lease.Release()
 	return run(client)
 }
+
+// DisconnectRemoteVault asks the plugin to disconnect the vault of this device from its remote vault.
+func (p *Provider) DisconnectRemoteVault(ctx context.Context, vaultID domain.VaultID) error {
+	return call(ctx, p, "disconnect remote vault", func(client numenv1connect.VaultProviderServiceClient) error {
+		_, err := client.DisconnectRemoteVault(ctx, connect.NewRequest(&v1.DisconnectRemoteVaultRequest{VaultId: string(vaultID)}))
+		return err
+	})
+}

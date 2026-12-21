@@ -15,6 +15,12 @@ service VaultProviderService {
   // exists and is registered. It returns once the connection is made. A failure leaves the vault of this
   // device unconnected.
   rpc ConnectRemoteVault(ConnectRemoteVaultRequest) returns (ConnectRemoteVaultResponse);
+
+  // DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
+  // ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
+  // device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
+  // when the vault is connected to none.
+  rpc DisconnectRemoteVault(DisconnectRemoteVaultRequest) returns (DisconnectRemoteVaultResponse);
 }
 
 // RemoteVault is a vault the provider keeps remotely.
@@ -41,3 +47,10 @@ message ConnectRemoteVaultRequest {
 }
 
 message ConnectRemoteVaultResponse {}
+
+message DisconnectRemoteVaultRequest {
+  // The vault of this device to disconnect from its remote vault.
+  string vault_id = 1;
+}
+
+message DisconnectRemoteVaultResponse {}

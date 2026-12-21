@@ -1,15 +1,16 @@
 <script setup lang="ts">
 /**
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
- * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as
- * `open-settings`) and "New vault"; once the phone is known to have no identity, "Turn on sync" (emitted as
- * `open-settings` too) heads the list. The vault the core opened from a choice is emitted as `opened`; a vault that
- * does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on the
- * screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
+ * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as `open-settings`) and "New vault";
+ * once the phone is known to have no identity, "Turn on sync" (emitted as `open-settings` too) heads the list. While
+ * the open vault syncs and another vault is on the phone, "Remove from this phone" removes it from the phone and opens
+ * another. The vault the core opened from a choice or in place of the removed one is emitted as `opened`; a vault that
+ * does not open or leave is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on
+ * the screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
  * sync"; while it is given, a failed listing of the synced vaults is not shown, as it follows from the same failure.
  */
 import { computed, onMounted, useSlots, watch } from 'vue'
-import { Cloud, Settings } from '@lucide/vue'
+import { Cloud, Settings, Trash2 } from '@lucide/vue'
 import { ChoiceSheet, SheetButton } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
@@ -46,6 +47,9 @@ const isEmpty = computed(
   () => listing.vaults.value.length === 0 && listing.synced.value.length === 0,
 )
 const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
+const canRemove = computed(
+  () => listing.vaults.value.length > 1 && listing.syncingIds.value.includes(props.openId),
+)
 
 /* --------------------------------- Hooks ---------------------------------- */
 onMounted(onLoad)
@@ -68,6 +72,11 @@ function onChoose(id: string): void {
 
 function onCreate(): void {
   runInBackground(switcher.create(), reportFailure)
+}
+
+function onRemove(close: () => void): void {
+  close()
+  runInBackground(switcher.removeFromPhone(props.openId, props.openId), reportFailure)
 }
 
 function onOpenSettings(close: () => void): void {
@@ -116,6 +125,13 @@ function getListingProblem(): string {
       />
     </template>
     <template #end="{ close }">
+      <SheetButton
+        v-if="canRemove"
+        :label="WORDS.removeFromPhone"
+        :icon="Trash2"
+        data-testid="remove-from-phone"
+        @click="onRemove(close)"
+      />
       <SheetButton
         :label="WORDS.settings"
         :icon="Settings"

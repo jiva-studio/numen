@@ -53,6 +53,15 @@ func (c *cloud) ConnectRemoteVault(
 	return connect.NewResponse(&v1.ConnectRemoteVaultResponse{}), c.err
 }
 
+func (c *cloud) DisconnectRemoteVault(
+	_ context.Context, r *connect.Request[v1.DisconnectRemoteVaultRequest],
+) (*connect.Response[v1.DisconnectRemoteVaultResponse], error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls = append(c.calls, "disconnect "+r.Msg.GetVaultId())
+	return connect.NewResponse(&v1.DisconnectRemoteVaultResponse{}), c.err
+}
+
 func (c *cloud) getCalls() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -156,6 +165,23 @@ func TestRemoteVaultsCannotBeListedWhenNoPluginProvidesThem(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("the list went through with no plugin to provide vaults")
+	}
+}
+
+func TestDisconnectRemoteVault_PassesTheVaultAndReturnsTheRefusalOfThePlugin(t *testing.T) {
+	plugin := &cloud{err: connect.NewError(connect.CodeFailedPrecondition, errors.New("Changes of this vault have not reached the cloud yet."))}
+	host := startHost(t, providerManifest, func(mux *http.ServeMux) {
+		mux.Handle(numenv1connect.NewVaultProviderServiceHandler(plugin))
+	})
+
+	err := newProvider(host).DisconnectRemoteVault(t.Context(), "v-9")
+
+	var refusal *connect.Error
+	if !errors.As(err, &refusal) || refusal.Code() != connect.CodeFailedPrecondition || refusal.Message() != "Changes of this vault have not reached the cloud yet." {
+		t.Errorf("the call failed with %v", err)
+	}
+	if got := plugin.getCalls(); len(got) != 1 || got[0] != "disconnect v-9" {
+		t.Errorf("the plugin was called with %q", got)
 	}
 }
 

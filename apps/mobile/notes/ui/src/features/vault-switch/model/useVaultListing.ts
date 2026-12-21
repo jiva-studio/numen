@@ -5,6 +5,7 @@ import type { SyncedVault, Vault, VaultApi } from '@/entities/vault'
 export function useVaultListing(api: VaultApi, identity: IdentityApi) {
   const vaults = shallowRef<readonly Vault[]>([])
   const synced = shallowRef<readonly SyncedVault[]>([])
+  const syncingIds = shallowRef<readonly string[]>([])
   const isLinked = ref<boolean | null>(null)
   const localProblem = ref('')
   const syncProblem = ref('')
@@ -36,11 +37,15 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
       if (!isLinked.value) {
         syncProblem.value = ''
         synced.value = []
+        syncingIds.value = []
         return
       }
       const offered = await api.listSyncedVaults()
       syncProblem.value = offered.ok ? '' : offered.error
-      if (offered.ok) synced.value = offered.value
+      if (offered.ok) {
+        synced.value = offered.value.away
+        syncingIds.value = offered.value.syncingIds
+      }
     } finally {
       isLoadingSync.value = false
     }
@@ -59,6 +64,7 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
   return {
     vaults,
     synced,
+    syncingIds,
     isLinked,
     localProblem,
     syncProblem,

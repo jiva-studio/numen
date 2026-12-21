@@ -10,4 +10,5 @@ export const WORDS = {
   loading: 'Loading vaults',
   syncedNotListed: 'Could not list the synced vaults',
   settings: 'Settings',
+  removeFromPhone: 'Remove from this phone',
 } as const

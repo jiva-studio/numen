@@ -171,3 +171,30 @@ func TestTheRealPathResolvesLinksAndKeepsThePartThatDoesNotExistYet(t *testing.T
 		}
 	}
 }
+
+func TestDeleteFolderTakesTheFolderWithWhatItHoldsAndLeavesItsNeighbour(t *testing.T) {
+	clock := testsupport.NewClock()
+	root := t.TempDir()
+	vault, neighbour := filepath.Join(root, "Garden"), filepath.Join(root, "Kitchen")
+	for _, folder := range []string{filepath.Join(vault, "Beds"), neighbour} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, filepath.Join(vault, "Beds", "Tomatoes.md"), clock.Now())
+	writeFile(t, filepath.Join(neighbour, "Soup.md"), clock.Now())
+	var folders vaultfolder.Folders
+
+	err := folders.DeleteFolder(vault)
+	againErr := folders.DeleteFolder(vault)
+
+	if err != nil || againErr != nil {
+		t.Fatalf("DeleteFolder = %v, then %v", err, againErr)
+	}
+	if _, err := os.Stat(vault); !os.IsNotExist(err) {
+		t.Errorf("the folder is still there: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(neighbour, "Soup.md")); err != nil {
+		t.Errorf("the neighbour lost its note: %v", err)
+	}
+}

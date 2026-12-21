@@ -35,3 +35,16 @@ func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 		t.Errorf("ConnectRemoteVault failed with %q, want it to contain %q", err.Error(), want)
 	}
 }
+
+func TestVaultProvider_DisconnectKeepsTheProductTextOfTheFailure(t *testing.T) {
+	t.Parallel()
+	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)}))
+
+	err := provider.DisconnectRemoteVault(t.Context(), domain.VaultID("v-1"))
+	if err == nil {
+		t.Fatal("DisconnectRemoteVault succeeded without a server")
+	}
+	if want := errorwire.GetText(errNotConfigured); !strings.Contains(err.Error(), want) {
+		t.Errorf("DisconnectRemoteVault failed with %q, want it to contain %q", err.Error(), want)
+	}
+}

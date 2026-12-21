@@ -39,6 +39,9 @@ const (
 	// VaultProviderServiceConnectRemoteVaultProcedure is the fully-qualified name of the
 	// VaultProviderService's ConnectRemoteVault RPC.
 	VaultProviderServiceConnectRemoteVaultProcedure = "/numen.v1.VaultProviderService/ConnectRemoteVault"
+	// VaultProviderServiceDisconnectRemoteVaultProcedure is the fully-qualified name of the
+	// VaultProviderService's DisconnectRemoteVault RPC.
+	VaultProviderServiceDisconnectRemoteVaultProcedure = "/numen.v1.VaultProviderService/DisconnectRemoteVault"
 )
 
 // VaultProviderServiceClient is a client for the numen.v1.VaultProviderService service.
@@ -49,6 +52,11 @@ type VaultProviderServiceClient interface {
 	// exists and is registered. It returns once the connection is made. A failure leaves the vault of this
 	// device unconnected.
 	ConnectRemoteVault(context.Context, *connect.Request[v1.ConnectRemoteVaultRequest]) (*connect.Response[v1.ConnectRemoteVaultResponse], error)
+	// DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
+	// ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
+	// device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
+	// when the vault is connected to none.
+	DisconnectRemoteVault(context.Context, *connect.Request[v1.DisconnectRemoteVaultRequest]) (*connect.Response[v1.DisconnectRemoteVaultResponse], error)
 }
 
 // NewVaultProviderServiceClient constructs a client for the numen.v1.VaultProviderService service.
@@ -74,13 +82,20 @@ func NewVaultProviderServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(vaultProviderServiceMethods.ByName("ConnectRemoteVault")),
 			connect.WithClientOptions(opts...),
 		),
+		disconnectRemoteVault: connect.NewClient[v1.DisconnectRemoteVaultRequest, v1.DisconnectRemoteVaultResponse](
+			httpClient,
+			baseURL+VaultProviderServiceDisconnectRemoteVaultProcedure,
+			connect.WithSchema(vaultProviderServiceMethods.ByName("DisconnectRemoteVault")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // vaultProviderServiceClient implements VaultProviderServiceClient.
 type vaultProviderServiceClient struct {
-	listRemoteVaults   *connect.Client[v1.ListRemoteVaultsRequest, v1.ListRemoteVaultsResponse]
-	connectRemoteVault *connect.Client[v1.ConnectRemoteVaultRequest, v1.ConnectRemoteVaultResponse]
+	listRemoteVaults      *connect.Client[v1.ListRemoteVaultsRequest, v1.ListRemoteVaultsResponse]
+	connectRemoteVault    *connect.Client[v1.ConnectRemoteVaultRequest, v1.ConnectRemoteVaultResponse]
+	disconnectRemoteVault *connect.Client[v1.DisconnectRemoteVaultRequest, v1.DisconnectRemoteVaultResponse]
 }
 
 // ListRemoteVaults calls numen.v1.VaultProviderService.ListRemoteVaults.
@@ -93,6 +108,11 @@ func (c *vaultProviderServiceClient) ConnectRemoteVault(ctx context.Context, req
 	return c.connectRemoteVault.CallUnary(ctx, req)
 }
 
+// DisconnectRemoteVault calls numen.v1.VaultProviderService.DisconnectRemoteVault.
+func (c *vaultProviderServiceClient) DisconnectRemoteVault(ctx context.Context, req *connect.Request[v1.DisconnectRemoteVaultRequest]) (*connect.Response[v1.DisconnectRemoteVaultResponse], error) {
+	return c.disconnectRemoteVault.CallUnary(ctx, req)
+}
+
 // VaultProviderServiceHandler is an implementation of the numen.v1.VaultProviderService service.
 type VaultProviderServiceHandler interface {
 	// ListRemoteVaults lists the remote vaults the provider offers this device.
@@ -101,6 +121,11 @@ type VaultProviderServiceHandler interface {
 	// exists and is registered. It returns once the connection is made. A failure leaves the vault of this
 	// device unconnected.
 	ConnectRemoteVault(context.Context, *connect.Request[v1.ConnectRemoteVaultRequest]) (*connect.Response[v1.ConnectRemoteVaultResponse], error)
+	// DisconnectRemoteVault sends what the vault of this device with the id has not sent to its remote vault and then
+	// ends the connection, so the remote vault holds every note of it and is offered again with no vault of this
+	// device. It is refused with FailedPrecondition, and the vault stays connected, while a change could not be sent or
+	// when the vault is connected to none.
+	DisconnectRemoteVault(context.Context, *connect.Request[v1.DisconnectRemoteVaultRequest]) (*connect.Response[v1.DisconnectRemoteVaultResponse], error)
 }
 
 // NewVaultProviderServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -122,12 +147,20 @@ func NewVaultProviderServiceHandler(svc VaultProviderServiceHandler, opts ...con
 		connect.WithSchema(vaultProviderServiceMethods.ByName("ConnectRemoteVault")),
 		connect.WithHandlerOptions(opts...),
 	)
+	vaultProviderServiceDisconnectRemoteVaultHandler := connect.NewUnaryHandler(
+		VaultProviderServiceDisconnectRemoteVaultProcedure,
+		svc.DisconnectRemoteVault,
+		connect.WithSchema(vaultProviderServiceMethods.ByName("DisconnectRemoteVault")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.VaultProviderService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case VaultProviderServiceListRemoteVaultsProcedure:
 			vaultProviderServiceListRemoteVaultsHandler.ServeHTTP(w, r)
 		case VaultProviderServiceConnectRemoteVaultProcedure:
 			vaultProviderServiceConnectRemoteVaultHandler.ServeHTTP(w, r)
+		case VaultProviderServiceDisconnectRemoteVaultProcedure:
+			vaultProviderServiceDisconnectRemoteVaultHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -143,4 +176,8 @@ func (UnimplementedVaultProviderServiceHandler) ListRemoteVaults(context.Context
 
 func (UnimplementedVaultProviderServiceHandler) ConnectRemoteVault(context.Context, *connect.Request[v1.ConnectRemoteVaultRequest]) (*connect.Response[v1.ConnectRemoteVaultResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.VaultProviderService.ConnectRemoteVault is not implemented"))
+}
+
+func (UnimplementedVaultProviderServiceHandler) DisconnectRemoteVault(context.Context, *connect.Request[v1.DisconnectRemoteVaultRequest]) (*connect.Response[v1.DisconnectRemoteVaultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.VaultProviderService.DisconnectRemoteVault is not implemented"))
 }

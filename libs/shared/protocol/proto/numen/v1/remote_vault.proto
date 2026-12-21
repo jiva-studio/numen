@@ -22,6 +22,12 @@ service RemoteVaultService {
   // to it. A failed call leaves the list of vaults as it was and removes the folder only when the call
   // made it.
   rpc OpenRemoteVault(OpenRemoteVaultRequest) returns (OpenRemoteVaultResponse);
+
+  // RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider sends what the
+  // vault has not sent and disconnects it, the vault goes off the list and out of the index, and its folder is
+  // deleted. The remote vault stays and is listed again with no vault of this device. The vault the window shows,
+  // the last vault and a vault the provider does not disconnect are refused, and a refused call changes nothing.
+  rpc RemoveVaultCopy(RemoveVaultCopyRequest) returns (RemoveVaultCopyResponse);
 }
 
 message RemoteVaultServiceListRemoteVaultsRequest {}
@@ -59,4 +65,16 @@ message OpenRemoteVaultResponse {
   string vault_id = 1;
   ErrorCode error = 2;
   string detail = 3;
+}
+
+message RemoveVaultCopyRequest {
+  // The vault of this device to remove.
+  string vault_id = 1;
+}
+
+message RemoveVaultCopyResponse {
+  // Set when the vault is still on this device, and why.
+  ErrorCode error = 1;
+  // The core's error text of a refused call.
+  string detail = 2;
 }
