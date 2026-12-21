@@ -20,6 +20,7 @@ func NewProgress(state *State) *Progress { return &Progress{state: state} }
 type statusDocument struct {
 	LastSyncedAt  time.Time `json:"lastSyncedAt"`
 	ConflictCount int       `json:"conflictCount"`
+	IsKeyPending  bool      `json:"isKeyPending"`
 }
 
 type snapshotRecord struct {
@@ -53,12 +54,12 @@ func (s *Progress) ReadStatus(ctx context.Context, id domain.VaultID) (ports.Sta
 	if _, err := s.state.read(ctx, id, statusFile, &document); err != nil {
 		return ports.Status{}, err
 	}
-	return ports.Status{LastSyncedAt: document.LastSyncedAt, ConflictCount: document.ConflictCount}, nil
+	return ports.Status{LastSyncedAt: document.LastSyncedAt, ConflictCount: document.ConflictCount, IsKeyPending: document.IsKeyPending}, nil
 }
 
 // WriteStatus replaces how the last pass over the vault ended.
 func (s *Progress) WriteStatus(ctx context.Context, id domain.VaultID, status ports.Status) error {
-	return s.state.write(ctx, id, statusFile, statusDocument{LastSyncedAt: status.LastSyncedAt, ConflictCount: status.ConflictCount})
+	return s.state.write(ctx, id, statusFile, statusDocument{LastSyncedAt: status.LastSyncedAt, ConflictCount: status.ConflictCount, IsKeyPending: status.IsKeyPending})
 }
 
 // ReadSightings returns the notes of the vault as the last look found them.

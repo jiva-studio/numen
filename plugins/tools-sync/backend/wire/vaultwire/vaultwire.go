@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	keyConflicts  = "conflicts"
-	keyNotSyncing = "not-syncing"
+	keyConflicts    = "conflicts"
+	keyNotSyncing   = "not-syncing"
+	keyUpdatingKey  = "updating-key"
+	textUpdatingKey = "Updating Sync key"
 )
 
 // Vaults answers the methods about the vaults, as the three parts below.
@@ -227,6 +229,9 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 	}
 	if status.ConflictCount > 0 {
 		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
+	}
+	if status.IsKeyPending {
+		response.Items = append(response.Items, api.StatusItem{Key: keyUpdatingKey, Text: textUpdatingKey})
 	}
 	return response, nil
 }

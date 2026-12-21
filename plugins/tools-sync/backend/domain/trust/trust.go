@@ -95,3 +95,8 @@ func GetShareLogID(shareRootID []byte) []byte { return syncprotocol.GetShareLogI
 func (a Authors) NewBoundaryPins(log []byte) identity.BoundaryPins {
 	return a.chain.GetRoster().NewBoundaryPins(log)
 }
+
+// GetKeyEpoch returns the epoch of the account keys of the chain: the number of its key changes, revokes and rotations.
+func (a Authors) GetKeyEpoch() uint32 {
+	return a.chain.GetKeyHistory().Epoch()
+}

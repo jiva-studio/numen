@@ -218,8 +218,10 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	syncLoops := map[string]lifecycle.Loop{
 		"sign-in": keep, "revoke-answer": answers,
 		"orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn),
-		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports, Jitter: jitter.NewSystem(), SignIns: signIn.GetSignIns()}, p.clock),
-		"sync":    loop, "watch": push,
+		"rotate": rotatevaultkeys.NewLoop(
+			rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.reports, Jitter: jitter.NewSystem(), SignIns: signIn.GetSignIns()}, p.clock, r.wakes,
+		),
+		"sync": loop, "watch": push,
 	}
 	if assembly.IsSharingBuilt {
 		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(addresses.SignIn, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,

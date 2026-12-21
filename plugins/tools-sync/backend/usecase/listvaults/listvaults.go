@@ -100,7 +100,7 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders map[string]bool) (Vault, error) {
 	one := Vault{
 		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", Paused: nil,
-		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0},
+		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0, IsKeyPending: false},
 		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: "",
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)

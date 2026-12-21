@@ -8,6 +8,7 @@ const PHASE_LABELS: Readonly<Record<string, string>> = {
   notSyncing: words.statusNotSyncing,
   conflict: words.statusProblem,
   paused: words.statusPaused,
+  updatingKey: words.statusUpdatingKey,
 }
 
 /** Syncing and unknown phases map to the syncing and synced labels. */

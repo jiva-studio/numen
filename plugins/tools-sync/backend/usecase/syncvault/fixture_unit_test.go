@@ -43,6 +43,7 @@ type passFixture struct {
 	clock      *syncvaulttest.Clock
 	epochs     *syncvaulttest.Epochs
 	transfers  *syncvaulttest.HostTransfers
+	vaultKey   *syncvaulttest.VaultKey
 }
 
 func newPassFixture(t *testing.T) *passFixture {
@@ -57,6 +58,7 @@ func newPassFixture(t *testing.T) *passFixture {
 		progress: &syncvaulttest.Progress{}, health: syncvaulttest.NewHealth(),
 		clock: &syncvaulttest.Clock{Time: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)}, epochs: &syncvaulttest.Epochs{},
 		transfers: &syncvaulttest.HostTransfers{Ranges: map[string]host.ByteRange{}, ReadErr: map[string]error{}},
+		vaultKey:  &syncvaulttest.VaultKey{},
 	}
 	f.use = f.newSyncVault()
 	f.p = f.newPass()
@@ -72,7 +74,8 @@ func (f *passFixture) newSyncVault() *SyncVault {
 			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, RecoverVault: f.recoverVlt, Settle: reports, Health: f.health,
 			Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: &syncvaulttest.UnrestoredStore{}, Records: f.state, Health: f.health, Clock: f.clock}),
 		}),
-		Keys: keys,
+		Keys:     keys,
+		VaultKey: f.vaultKey,
 		Push: push.NewPush(push.Deps{
 			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: f.transfers}, Clock: f.clock,
 			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),

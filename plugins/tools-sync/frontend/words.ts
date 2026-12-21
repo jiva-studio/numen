@@ -4,6 +4,7 @@ export const WORDS = {
   syncingLabel: 'Syncing…',
   statusSyncing: 'Syncing',
   statusPaused: 'Paused',
+  statusUpdatingKey: 'Updating Sync key',
   statusNotSyncing: 'Not syncing',
   notSyncingDetail: (reason: string): string => `Not syncing: ${reason}`,
   syncProgress: (synced: string, total: string): string => `${synced} of ${total}`,

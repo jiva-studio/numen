@@ -741,3 +741,19 @@ func TestVaultList_ReadStatusChangeCarriesTheCountsOfAccountAndCatalogChanges(t 
 		t.Errorf("ReadStatusChange = (%+v, %v), want 4 changes of the account and 2 of the catalog", change.Status, err)
 	}
 }
+
+func TestVaultList_GetStatusReportsUpdatingSyncKeyForAPendingVaultKey(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.host.vaults = []domain.Vault{{ID: "v1"}, {ID: "v2"}}
+	rig.progress.statuses["v1"] = ports.Status{IsKeyPending: true}
+
+	st, err := rig.vaults.GetStatus(t.Context(), api.GetStatusRequest{})
+
+	if err != nil {
+		t.Fatalf("GetStatus: %v", err)
+	}
+	if len(st.Items) != 1 || st.Items[0].Key != "updating-key" || st.Items[0].Text != "Updating Sync key" {
+		t.Errorf("items = %+v, want the one item Updating Sync key", st.Items)
+	}
+}

@@ -31,6 +31,7 @@ Numen Sync renders its status in the `titleBar.status` slot at the top-right of 
 - While it asks the backend for the first time after startup, it displays **Syncing…** with a progress indicator.
 - Once the backend answers, it displays **Synced**.
 - While the device has no identity, the indicator is hidden.
+- After a device is revoked, the vault keys move to a new epoch. Until a vault has its key of that epoch, the changes made on this device wait and the status displays **Updating Sync key**; they are sent under the new key once it is there. A change the server refuses as written under an old key makes the plugin read the key again and send it once more, without an error.
 - While Numen Sync is chosen and the open vault does not sync, it displays **Not syncing** with the square of a vault that does not sync. A click opens the list of the synced vaults, which names the open vault first with **Click to start syncing**; a click on that row syncs it.
 
 ## Settings

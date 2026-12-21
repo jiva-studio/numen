@@ -117,7 +117,7 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 		},
 	}
 
-	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock)
+	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, nil)
 	err := loop.Execute(t.Context())
 
 	if !errors.Is(err, stopErr) {
@@ -157,7 +157,7 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{}
-		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{})
+		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{}, nil)
 
 		loop.report(t.Context(), session.ErrNoIdentity)
 		loop.report(t.Context(), session.ErrUnreachable)
@@ -175,7 +175,7 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{}
-		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{})
+		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{}, nil)
 		longText := strings.Repeat("ж", maxDetail+15)
 
 		loop.report(t.Context(), errors.New(longText))
@@ -196,7 +196,7 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{clearErr: errors.New("host busy")}
-		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{})
+		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{}, nil)
 
 		loop.report(t.Context(), nil)
 		if loop.isClean {
@@ -215,7 +215,7 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{reportErr: errors.New("host busy")}
-		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{})
+		loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{}, nil)
 
 		loop.report(t.Context(), errors.New("rotation error"))
 
@@ -620,7 +620,7 @@ func TestLoop_ReportKeepsTheBytesOfAnInvalidDetailOfTheLimit(t *testing.T) {
 	t.Parallel()
 	f := newRotateFixture(t, 1)
 	h := &fakeHealth{}
-	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{})
+	loop := NewLoop(LoopDeps{Deps: f.deps(), Health: h}, &fakeClock{}, nil)
 	detail := strings.Repeat("\xff", maxDetail)
 
 	loop.report(t.Context(), errors.New(detail))

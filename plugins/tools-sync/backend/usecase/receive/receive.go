@@ -144,5 +144,5 @@ func (u *ListReceivedShares) describe(ctx context.Context, vault domain.Vault, l
 }
 
 func getStatus(result restore.PullResult, now time.Time) ports.Status {
-	return ports.Status{LastSyncedAt: now, ConflictCount: len(result.Conflicts)}
+	return ports.Status{LastSyncedAt: now, ConflictCount: len(result.Conflicts), IsKeyPending: false}
 }

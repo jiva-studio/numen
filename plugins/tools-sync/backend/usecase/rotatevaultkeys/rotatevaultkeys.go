@@ -77,6 +77,53 @@ func (u *RotateVaultKeys) Execute(ctx context.Context) (int, error) {
 	return rotated, nil
 }
 
+// RotateVault gives the vault a key of the epoch of the account keys when the chain of the server is at a later epoch than
+// the newest key of the vault and the device holds the keys of that epoch. It reports whether the newest key of the vault
+// changed and whether it is still of an earlier epoch than the chain. A vault that is not connected and a received share,
+// which only its owner rotates, are never pending.
+func (u *RotateVaultKeys) RotateVault(ctx context.Context, id domain.VaultID) (ports.VaultKeyState, error) {
+	unchanged := ports.VaultKeyState{IsChanged: false, IsPending: false}
+	target, err := u.readTarget(ctx, id)
+	if errors.Is(err, vaultlink.ErrNotConnected) {
+		return unchanged, nil
+	}
+	if err != nil || target.link.Kind == vaultlink.KindReceived {
+		return unchanged, err
+	}
+	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return unchanged, err
+	}
+	epoch, err := u.readChainEpoch(ctx, own)
+	before := target.link.GetNewestKeyEpoch()
+	if err != nil || before >= epoch {
+		return unchanged, err
+	}
+	if own.KeyEpoch > before && !own.IsRevoked {
+		if _, err := u.rotate(ctx, id, own); err != nil {
+			return unchanged, err
+		}
+	}
+	link, err := u.deps.State.ReadLink(ctx, id)
+	if err != nil {
+		return unchanged, err
+	}
+	after := link.GetNewestKeyEpoch()
+	return ports.VaultKeyState{IsChanged: after > before, IsPending: after < epoch}, nil
+}
+
+func (u *RotateVaultKeys) readChainEpoch(ctx context.Context, own session.Identity) (uint32, error) {
+	stored, err := u.deps.Chain.GetAccountChain(ctx)
+	if err != nil {
+		return 0, err
+	}
+	authors, err := trust.NewAuthors(own.Chain, stored)
+	if err != nil {
+		return 0, err
+	}
+	return authors.GetKeyEpoch(), nil
+}
+
 func (u *RotateVaultKeys) rotate(ctx context.Context, id domain.VaultID, own session.Identity) (bool, error) {
 	target, err := u.readTarget(ctx, id)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
@@ -168,10 +215,7 @@ type connectedVault struct {
 }
 
 func (u *RotateVaultKeys) store(ctx context.Context, target *connectedVault, keys []vaultlink.VaultKey) error {
-	known := uint32(0)
-	if len(target.link.LaterKeys) > 0 {
-		known = target.link.LaterKeys[len(target.link.LaterKeys)-1].Epoch
-	}
+	known := target.link.GetNewestKeyEpoch()
 	newest := vaultlink.GetNewestEpoch(keys)
 	if newest < known {
 		return fmt.Errorf("%w: epoch %d, stored %d", ErrOlderKey, newest, known)
@@ -269,6 +313,11 @@ type LoopDeps struct {
 	SignIns ports.SignIns
 }
 
+// Waker asks the sync loop for a pass over every vault.
+type Waker interface {
+	WakeAll()
+}
+
 // rotation gives each vault the key of the newest epoch.
 type rotation interface {
 	Execute(ctx context.Context) (int, error)
@@ -281,18 +330,21 @@ type Loop struct {
 	jitter   ports.Jitter
 	signIns  ports.SignIns
 	health   ports.Health
+	waker    Waker
 	isFailed bool
 	isClean  bool
 }
 
-// NewLoop returns the loop over the dependencies and the clock it waits on.
-func NewLoop(deps LoopDeps, clock ports.Clock) *Loop {
+// NewLoop returns the loop over the dependencies, the clock it waits on and the waker it asks for a pass over every vault
+// after a round that gave a vault a new key. Waker may be nil.
+func NewLoop(deps LoopDeps, clock ports.Clock, waker Waker) *Loop {
 	return &Loop{
 		rotate:   NewRotateVaultKeys(deps.Deps),
 		clock:    clock,
 		jitter:   deps.Jitter,
 		signIns:  deps.SignIns,
 		health:   deps.Health,
+		waker:    waker,
 		isFailed: false,
 		isClean:  false,
 	}
@@ -300,13 +352,13 @@ func NewLoop(deps LoopDeps, clock ports.Clock) *Loop {
 
 // Execute runs until ctx ends and returns its error. A failed round is shown to the person and waits from the upper half
 // of its doubling backoff up to five minutes, or at least the Retry-After of a rate-limited answer. A round that fails with
-// a terminal session error waits for the next sign-in that succeeds and resets the backoff.
+// a terminal session error waits for the next sign-in that succeeds and resets the backoff. A round that gave a vault a new
+// key asks the waker for a pass over every vault.
 func (u *Loop) Execute(ctx context.Context) error {
 	wait := roundInterval
 	for {
 		seen := u.signIns.CountSignIns()
-		_, failure := u.rotate.Execute(ctx)
-		u.report(ctx, failure)
+		failure := u.runRound(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, failure)
 		}
@@ -331,6 +383,15 @@ func (u *Loop) Execute(ctx context.Context) error {
 			wait = min(2*wait, longestWait)
 		}
 	}
+}
+
+func (u *Loop) runRound(ctx context.Context) error {
+	rotated, failure := u.rotate.Execute(ctx)
+	if rotated > 0 && u.waker != nil {
+		u.waker.WakeAll()
+	}
+	u.report(ctx, failure)
+	return failure
 }
 
 func (u *Loop) countOwnSignIn(failure error, seen uint64) uint64 {
@@ -378,9 +439,5 @@ func (u *Loop) report(ctx context.Context, failure error) {
 }
 
 func isRotatedFor(link vaultlink.Link, own session.Identity) bool {
-	newest := uint32(0)
-	if len(link.LaterKeys) > 0 {
-		newest = link.LaterKeys[len(link.LaterKeys)-1].Epoch
-	}
-	return newest >= own.KeyEpoch
+	return link.GetNewestKeyEpoch() >= own.KeyEpoch
 }

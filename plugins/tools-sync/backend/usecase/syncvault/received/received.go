@@ -65,7 +65,7 @@ func (u *SyncReceivedShares) Execute(ctx context.Context, id domain.VaultID) err
 	if err := u.reportUnsaved(ctx, id, result.Unsaved); err != nil {
 		return err
 	}
-	return u.progress.WriteStatus(ctx, id, ports.Status{LastSyncedAt: u.clock.Now(), ConflictCount: len(result.Conflicts)})
+	return u.progress.WriteStatus(ctx, id, ports.Status{LastSyncedAt: u.clock.Now(), ConflictCount: len(result.Conflicts), IsKeyPending: false})
 }
 
 func getKey(key string, id domain.VaultID) string { return healthkey.Create(key, string(id)) }

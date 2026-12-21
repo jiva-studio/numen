@@ -46,13 +46,14 @@ type Deps struct {
 
 // Status is the state of the sync of this device. ConflictCount is zero when HasIdentity is false. IsChosen is whether the
 // person chose Numen Sync on this device; the server is not asked while it is false. Error is the text of what stops the
-// sync of a device that chose it, empty while nothing does. SubscriptionChanges and
-// CatalogChanges are zero when HasIdentity is false.
+// sync of a device that chose it, empty while nothing does. IsKeyPending is whether a vault holds its changes until it has
+// the key of the epoch of the chain. SubscriptionChanges and CatalogChanges are zero when HasIdentity is false.
 type Status struct {
 	HasIdentity         bool
 	IsChosen            bool
 	IsReachable         bool
 	ConflictCount       int
+	IsKeyPending        bool
 	Error               string
 	SubscriptionChanges uint64
 	CatalogChanges      uint64
@@ -71,7 +72,7 @@ func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0, Error: "", SubscriptionChanges: 0, CatalogChanges: 0}, nil
+		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0, IsKeyPending: false, Error: "", SubscriptionChanges: 0, CatalogChanges: 0}, nil
 	}
 	if err != nil {
 		return Status{}, err
@@ -81,7 +82,7 @@ func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 		return Status{}, err
 	}
 	reachable := isChosen && (u.deps.Contact == nil || !errors.Is(u.deps.Contact.GetFailure(), session.ErrUnreachable))
-	count, err := u.countConflicts(ctx)
+	summary, err := u.readVaults(ctx)
 	if err != nil {
 		return Status{}, err
 	}
@@ -89,7 +90,10 @@ func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	if isChosen && u.deps.Errors != nil {
 		text = u.deps.Errors.GetError()
 	}
-	status := Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count, Error: text, SubscriptionChanges: 0, CatalogChanges: 0}
+	status := Status{
+		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: summary.conflicts, IsKeyPending: summary.isKeyPending, Error: text,
+		SubscriptionChanges: 0, CatalogChanges: 0,
+	}
 	if u.deps.Subscription != nil {
 		status.SubscriptionChanges, status.CatalogChanges = u.deps.Subscription.CountSubscriptionChanges(), u.deps.Subscription.CountCatalogChanges()
 	}
@@ -103,21 +107,28 @@ func (u *GetStatus) isChosen(ctx context.Context) (bool, error) {
 	return u.deps.Choice.Execute(ctx)
 }
 
-func (u *GetStatus) countConflicts(ctx context.Context) (int, error) {
+// vaultSummary is what the statuses of the vaults add up to.
+type vaultSummary struct {
+	conflicts    int
+	isKeyPending bool
+}
+
+func (u *GetStatus) readVaults(ctx context.Context) (vaultSummary, error) {
+	summary := vaultSummary{conflicts: 0, isKeyPending: false}
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
-		return 0, err
+		return summary, err
 	}
-	total := 0
 	for _, vault := range vaults {
 		status, err := u.deps.Statuses.ReadStatus(ctx, vault.ID)
 		if ctx.Err() != nil {
-			return 0, ctx.Err()
+			return summary, ctx.Err()
 		}
 		if err != nil {
 			continue
 		}
-		total += status.ConflictCount
+		summary.conflicts += status.ConflictCount
+		summary.isKeyPending = summary.isKeyPending || status.IsKeyPending
 	}
-	return total, nil
+	return summary, nil
 }

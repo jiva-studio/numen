@@ -19,7 +19,7 @@ const detail = computed(() => getSyncBadgeDetail(props.phase, props.reason))
     <span
       class="sync-badge__dot"
       :class="{
-        'sync-badge__dot--syncing': phase === 'syncing',
+        'sync-badge__dot--syncing': phase === 'syncing' || phase === 'updatingKey',
         'sync-badge__dot--waiting':
           phase === 'waiting' ||
           phase === 'notSyncing' ||
