@@ -46,7 +46,9 @@ const emit = defineEmits<{ act: [id: string]; foot: [id: string]; done: []; canc
 const slots = defineSlots<ActionSheetSlots>()
 
 /* --------------------------------- State ---------------------------------- */
-const lead = computed(() => slots.lead as SheetLead | undefined)
+const lead = computed<SheetLead | undefined>(() =>
+  slots.lead ? (leadProps) => slots.lead?.(leadProps) ?? [] : undefined,
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onAct(id: string): void {

@@ -1,5 +1,5 @@
 import type { Hue } from '../initial-avatar'
-import type { Component, FunctionalComponent } from 'vue'
+import type { Component, FunctionalComponent, VNode } from 'vue'
 
 /**
  * One item of an action sheet: its words, a quieter line where its meaning is not plain, `alarm` when it removes
@@ -62,6 +62,6 @@ export type SheetLead = FunctionalComponent<{ item: SheetAction }>
 
 /** What the caller draws in an action sheet: under the title (a preview, a field), and at the start of each item. */
 export interface ActionSheetSlots {
-  default?(): unknown
-  lead?(props: { item: SheetAction }): unknown
+  default?(): VNode[]
+  lead?(props: { item: SheetAction }): VNode[]
 }
