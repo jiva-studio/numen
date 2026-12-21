@@ -39,6 +39,7 @@ const found = computed(() => filterItems(props.items, words.value))
       :key="item.id"
       :title="item.text"
       :is-current="item.id === current"
+      :is-disabled="item.isDisabled === true"
       @choose="current = item.id"
     >
       <template v-if="$slots.lead" #lead>

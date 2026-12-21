@@ -148,3 +148,26 @@ export const Menu: Story = {
     await expect(args.onAct).toHaveBeenCalledWith('4')
   },
 }
+
+/** Far more items than the screen holds: the card scrolls, and the last item can be reached and chosen. */
+export const FarTooMany: Story = {
+  render: (args) => ({
+    components: { ActionSheet },
+    setup: () => ({
+      args,
+      isOpen: ref(true),
+      beds: Array.from({ length: 40 }, (_, index) => ({ id: `bed-${index + 1}`, text: `Bed ${index + 1}` })),
+    }),
+    template: `
+      <div style="position: relative; block-size: 100dvh">
+        <ActionSheet v-model:open="isOpen" title="Beds" :items="beds" cancel-label="Cancel"
+          @act="args.onAct?.($event)" />
+      </div>
+    `,
+  }),
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('button', { name: 'Bed 40' }))
+    await expect(args.onAct).toHaveBeenCalledWith('bed-40')
+  },
+}

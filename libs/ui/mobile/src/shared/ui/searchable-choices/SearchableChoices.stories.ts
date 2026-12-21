@@ -5,7 +5,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import SearchableChoices from './SearchableChoices.vue'
 
 const SEEDS = ['Basil', 'Beans', 'Beetroot', 'Carrot', 'Chard', 'Dill', 'Garlic', 'Kale', 'Leek', 'Peas'].map(
-  (text) => ({ id: text.toLowerCase(), text }),
+  (text) => ({ id: text.toLowerCase(), text, isDisabled: text === 'Garlic' }),
 )
 
 interface Knobs {
@@ -40,5 +40,16 @@ export const NarrowsAndChooses: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Beans' }))
     await expect(args.onChoose).toHaveBeenCalledWith('beans')
     await expect(canvas.getByRole('button', { name: 'Beans' })).toHaveAttribute('aria-current', 'true')
+  },
+}
+
+/** An item that cannot be chosen stays unchosen when it is tapped. */
+export const KeepsADisabledItem: Story = {
+  play: async ({ args, canvasElement }) => {
+    const garlic = within(canvasElement).getByRole('button', { name: 'Garlic' })
+    await expect(garlic).toBeDisabled()
+    await userEvent.click(garlic, { pointerEventsCheck: 0 })
+    await expect(args.onChoose).not.toHaveBeenCalled()
+    await expect(garlic).not.toHaveAttribute('aria-current')
   },
 }

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
  * One choice of a setting as a row: its name, a quieter line under it, and on the current one a ground and a check.
- * A tap chooses it.
+ * A tap chooses it; a disabled one cannot be chosen.
  * The `lead` slot is drawn before the name.
  */
 import { Check } from '@lucide/vue'
 
 /* --------------------------------- Props ---------------------------------- */
-withDefaults(defineProps<{ title: string; detail?: string; isCurrent?: boolean }>(), {
-  detail: '',
-  isCurrent: false,
-})
+withDefaults(
+  defineProps<{ title: string; detail?: string; isCurrent?: boolean; isDisabled?: boolean }>(),
+  { detail: '', isCurrent: false, isDisabled: false },
+)
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ choose: [] }>()
@@ -22,6 +22,7 @@ const emit = defineEmits<{ choose: [] }>()
     class="numen settings-row-numen choice-row"
     :class="{ 'choice-row--current': isCurrent }"
     :aria-current="isCurrent ? 'true' : undefined"
+    :disabled="isDisabled"
     @click="emit('choose')"
   >
     <slot name="lead" />

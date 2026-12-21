@@ -134,6 +134,8 @@ function onCancel(): void {
   z-index: var(--numen-lift-sheet);
   inset-inline: 0.75rem;
   inset-block-end: var(--numen-float-bottom);
+  box-sizing: border-box;
+  max-block-size: calc(100% - var(--numen-float-bottom) - 1rem);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -144,6 +146,7 @@ function onCancel(): void {
 /* The menu of the floating bar rises from the bar, one card with nothing under it. */
 .action-sheet--menu {
   inset-block-end: var(--numen-float-above);
+  max-block-size: calc(100% - var(--numen-float-above) - 1rem);
   transform-origin: 8% 100%;
 }
 
@@ -163,9 +166,12 @@ function onCancel(): void {
   box-shadow: none;
 }
 
+/* A card taller than the screen scrolls; the buttons under it stay. */
 .action-sheet__card {
   display: flex;
   flex-direction: column;
+  min-block-size: 0;
+  overflow-y: auto;
   gap: var(--numen-sheet-inset);
   padding: 1rem var(--numen-sheet-inset) var(--numen-sheet-inset);
 }
