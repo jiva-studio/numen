@@ -32,6 +32,6 @@ func makeDeps(ctx context.Context, cfg container.Config, services platform.Insta
 	return func(where cli.Locations) cli.Session {
 		cfg = configureLocations(ctx, cfg, services.Execution, services.Preferences, services.Resources, where)
 
-		return container.OpenCLI(cfg, services.Execution, services.Preferences, services.Endpoints, services.Resources)
+		return container.OpenCLI(cfg, services.Execution, services.Preferences, services.Endpoints, services.Resources, getChat())
 	}
 }

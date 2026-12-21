@@ -18,26 +18,31 @@ import (
 )
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "plugin" {
+	// plugin call asks a running serve; the other plugin commands work on a plugin folder.
+	if len(os.Args) > 1 && os.Args[1] == "plugin" && (len(os.Args) == 2 || os.Args[2] != "call") {
 		os.Exit(plugincli.Run(os.Args[2:], os.Stdout, os.Stderr))
 	}
 
 	os.Exit(run())
 }
 
-func resolveIndexPath(args []string, fallback string) string {
+func resolveLocations(args []string, cfg container.Config) container.Config {
 	where, _, err := cli.ParseLocations(args)
-	if err != nil || where.Index == "" {
-		return fallback
+	if err != nil {
+		return cfg
 	}
-	return where.Index
+	if where.Index != "" {
+		cfg.IndexPath = where.Index
+	}
+	cfg.RegistryPath = where.Registry
+	return cfg
 }
 
 func run() (code int) {
 	// The settings are read here only: nothing further down can access the
-	// machine's own settings file.
-	cfg := platform.GetConfig()
-	cfg.IndexPath = resolveIndexPath(os.Args[1:], cfg.IndexPath)
+	// machine's own settings file. The vault list of the flags is read first: the settings file beside it is the one in
+	// force, and applying another file first would give the plugins its values until a change replaced them.
+	cfg := resolveLocations(os.Args[1:], platform.GetConfig())
 	services := platform.NewPluginServices(platform.TargetNotes, cfg.IndexPath)
 	applyDebugRunMode(services.Preferences.SetRunMode)
 	// A run whose plugins did not stop reports it, and fails if nothing else did.

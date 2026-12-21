@@ -42,7 +42,8 @@ type Session struct {
 }
 
 // Openers are what the commands of one run open, each when a command first needs it. Serve opens a vault as the
-// window opens it, with no window, and Socket is where serve answers.
+// window opens it, with no window, and Socket is where serve answers. FindServicePlugin
+// names the plugin that serves a service, and Chat is the shape of the operation chat asks.
 type Openers struct {
 	OpenVaults        func() (Vaults, error)
 	OpenIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
@@ -50,6 +51,8 @@ type Openers struct {
 	OpenIdentity      func() (Identity, error)
 	Serve             func(ctx context.Context, v domain.Vault, out io.Writer) (LiveVault, error)
 	Socket            string
+	FindServicePlugin func(service string) (pluginID string, found bool)
+	Chat              Chat
 }
 
 // NewSession takes openers with no nil function and no nil tasks, the list the background work of the run reports into: the
@@ -73,6 +76,12 @@ func (s Session) Serve(ctx context.Context, v domain.Vault, out io.Writer) (Live
 }
 
 func (s Session) GetSocket() string { return s.open.Socket }
+
+func (s Session) FindServicePlugin(service string) (string, bool) {
+	return s.open.FindServicePlugin(service)
+}
+
+func (s Session) GetChat() Chat { return s.open.Chat }
 
 func (s Session) Close() (failures []string, err error) {
 	err = s.close()

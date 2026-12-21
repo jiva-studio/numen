@@ -46,6 +46,8 @@ func getBuiltinCommands(session Session) []command {
 		newVaultCommand(session),
 		newIdentityCommand(session),
 		serveCommand{session: session},
+		pluginCallCommand{session: session},
+		chatCommand{session: session},
 		scanCommand{session: session},
 		searchCommand{session: session},
 		queryCommand{session: session},
