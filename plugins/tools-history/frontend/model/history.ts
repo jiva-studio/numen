@@ -161,7 +161,7 @@ function createUndo(
 
 export function createHistoryView(deps: {
   readonly history: HistoryHost | undefined
-  readonly vaults: Pick<VaultsHost, 'watch'>
+  readonly vaults: Pick<VaultsHost, 'watch'> | undefined
   readonly format: TimeFormat
   readonly pageSize: number
 }): HistoryController {
@@ -169,7 +169,7 @@ export function createHistoryView(deps: {
   const vaultId = ref('')
   const source = ref('all')
   const search = ref('')
-  const pages = createChangePages(deps.history, deps.format, deps.pageSize)
+  const pages = createChangePages(deps.vaults ? deps.history : undefined, deps.format, deps.pageSize)
   const getQuery = (): PageQuery => ({
     vaultId: vaultId.value,
     path: search.value,
@@ -216,7 +216,7 @@ export function createHistoryView(deps: {
       undo,
     },
     start: () => {
-      watching = deps.vaults.watch((state) => {
+      watching = deps.vaults?.watch((state) => {
         vaultList.value = state.vaults
         if (!state.vaults.some((one) => one.id === vaultId.value)) {
           selectVault(state.current?.id ?? state.vaults[0]?.id ?? '')

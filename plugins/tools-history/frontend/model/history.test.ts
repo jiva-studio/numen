@@ -130,6 +130,18 @@ describe('the History tab', () => {
     )
   })
 
+  it('says the history is unavailable where the window lists no vaults', () => {
+    const controller = createHistoryView({
+      history: createHost([change(1)]).host,
+      vaults: undefined,
+      format: {},
+      pageSize: PAGE,
+    })
+    controller.start()
+
+    expect(controller.view.changes.phase.value).toBe('unavailable')
+  })
+
   it('says the history is unavailable where the window offers none', async () => {
     const controller = createHistoryView({
       history: undefined,

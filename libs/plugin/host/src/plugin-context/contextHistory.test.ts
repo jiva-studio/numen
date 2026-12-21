@@ -12,32 +12,34 @@ const PLUGIN = 'md.numen.tools.history'
 
 type Answer<M extends keyof HistoryClient> = Awaited<ReturnType<HistoryClient[M]>>
 
+const LISTED: Partial<Answer<'listChanges'>> = {
+  error: WIRE_ERROR_CODE.UNSPECIFIED,
+  changes: [
+    {
+      $typeName: 'numen.v1.HistoryChange',
+      id: 7n,
+      timeUnixMs: 1_776_000_000_000n,
+      kind: 'write',
+      path: 'Garden/Tomatoes.md',
+      pathBefore: '',
+      caller: 'md.numen.agents.tools.vault',
+      callerName: 'Vault tools',
+      run: '01JRUNTOMATO00000000000000',
+    },
+  ],
+}
+const REFUSED: Partial<Answer<'restoreChange'>> = { error: WIRE_ERROR_CODE.CHANGED }
+const UNDONE: Partial<Answer<'undoRun'>> = {
+  error: WIRE_ERROR_CODE.UNSPECIFIED,
+  undone: ['Garden/Tomatoes.md'],
+  kept: [],
+}
+
 const createContext = (permissions: readonly string[]) => {
   const client: HistoryClient = {
-    listChanges: vi.fn(async () => ({
-      error: WIRE_ERROR_CODE.UNSPECIFIED,
-      changes: [
-        {
-          id: 7n,
-          timeUnixMs: 1_776_000_000_000n,
-          kind: 'write',
-          path: 'Garden/Tomatoes.md',
-          pathBefore: '',
-          caller: 'md.numen.agents.tools.vault',
-          callerName: 'Vault tools',
-          run: '01JRUNTOMATO00000000000000',
-        },
-      ],
-    }) as Answer<'listChanges'>),
-    restoreChange: vi.fn(async () => ({ error: WIRE_ERROR_CODE.CHANGED }) as Answer<'restoreChange'>),
-    undoRun: vi.fn(
-      async () =>
-        ({
-          error: WIRE_ERROR_CODE.UNSPECIFIED,
-          undone: ['Garden/Tomatoes.md'],
-          kept: [],
-        }) as Answer<'undoRun'>,
-    ),
+    listChanges: vi.fn(async () => LISTED as Answer<'listChanges'>),
+    restoreChange: vi.fn(async () => REFUSED as Answer<'restoreChange'>),
+    undoRun: vi.fn(async () => UNDONE as Answer<'undoRun'>),
   }
   const host = createTestContextHost({ vault: { getHistory: () => createPluginHistory(client) } })
   const context = createPluginParts(PLUGIN, host, {
