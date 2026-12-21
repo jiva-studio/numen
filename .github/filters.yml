@@ -252,6 +252,7 @@ mobile:
   - plugins/themes-presets/*.go
   - plugins/themes-presets/manifest.json
   - plugins/themes-presets/go.mod
+  - plugins/themes-presets/backend/**
   - plugins/themes-presets/themes/**
   - libs/shared/onnx/**
   - libs/shared/tokenizer/**
