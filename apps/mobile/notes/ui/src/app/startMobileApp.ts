@@ -97,7 +97,7 @@ function createFocus() {
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, syncService, dir } = await startCore()
+  const { transport, plugins, wire, syncService, dir } = await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
   const vaults = createVaultApi(clients, dir)
@@ -121,6 +121,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
+    wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
   const shipped = JSON.parse(

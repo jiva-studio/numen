@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -61,18 +62,33 @@ func NewApp(open Open) (*App, error) {
 // Run serves the plugin over the host the environment names.
 func Run() {
 	var app *App
-	server.Run(func(s *server.Server) error {
-		endpoint, err := hostcall.ReadEnv()
-		if err != nil {
-			return err
-		}
-		app, err = NewApp(openHostAt(endpoint))
-		if err != nil {
-			return err
-		}
-		app.Mount(s)
-		return nil
+	server.Run(func(s *server.Server) (err error) {
+		app, err = Start(s)
+		return err
 	}, server.WithEventHandler(func(ctx context.Context, event string) error { return app.HandleEvent(ctx, event) }))
+}
+
+// ServeLinked returns the handler of the plugin linked into a host, over the host vars names.
+func ServeLinked(vars map[string]string) (http.Handler, error) {
+	var app *App
+	return server.NewLinkedHandlerWithOptions(vars, func(s *server.Server) (err error) {
+		app, err = Start(s)
+		return err
+	}, server.WithEventHandler(func(ctx context.Context, event string) error { return app.HandleEvent(ctx, event) }))
+}
+
+// Start builds the plugin over the host s calls and mounts it on s.
+func Start(s *server.Server) (*App, error) {
+	endpoint, err := s.GetHostEndpoint()
+	if err != nil {
+		return nil, err
+	}
+	app, err := NewApp(openHostAt(endpoint))
+	if err != nil {
+		return nil, err
+	}
+	app.Mount(s)
+	return app, nil
 }
 
 // Mount registers the tool, the query functions and the service of the frontend on s.

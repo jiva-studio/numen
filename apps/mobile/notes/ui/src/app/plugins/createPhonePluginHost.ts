@@ -1,10 +1,12 @@
 /**
  * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
- * the phone and the notes and relationships of the vault, keeps the tab kinds they register, and offers nothing else.
+ * the phone and the notes and relationships of the vault, places the slot entries their manifests declare, keeps the
+ * tab kinds they register, names the core their calls go to, and offers nothing else.
  */
 import { shallowRef } from 'vue'
 import {
   createPluginHost,
+  readManifestSlotEntries,
   NO_COMMANDS,
   NO_KINDS,
   NO_PLUGINS,
@@ -20,19 +22,31 @@ import {
   type VaultRelations,
   type WorkspaceHost,
 } from '@numen/plugin-host'
+import { setWire, type Wire } from '@numen/plugin-sdk/wire'
+import { createNamedIcon } from '@numen/ui'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.notes'
+
+type SlotManifest = Parameters<typeof readManifestSlotEntries>[1]
+
+const readSlotEntries = (manifests: ReadonlyMap<string, SlotManifest>) =>
+  [...manifests].flatMap(([pluginId, manifest]) =>
+    readManifestSlotEntries(pluginId, manifest, createNamedIcon),
+  )
 
 interface PhonePluginHostDeps {
   readonly workspace: WorkspaceHost
   readonly commands: CommandsHost
   readonly notes: VaultNotes
   readonly relations: VaultRelations
+  /** The core the calls of the plugins to their backends go to: the page is served apart from it. */
+  readonly wire: Wire
   readonly onError: (pluginId: string, error: unknown) => void
 }
 
 export function createPhonePluginHost(deps: PhonePluginHostDeps) {
+  setWire(deps.wire)
   const kinds = shallowRef<readonly AnyTabKind[]>([])
   const registerKind = (kind: AnyTabKind): (() => void) => {
     kinds.value = [...kinds.value, kind]
@@ -52,7 +66,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind },
     tabs: NO_TABS,
-    slots: NO_SLOTS,
+    slots: { ...NO_SLOTS, getSlotEntries: readSlotEntries },
     vault: { ...NO_VAULT, getNotes: () => deps.notes, getRelations: () => deps.relations },
     work: NO_WORK,
   })

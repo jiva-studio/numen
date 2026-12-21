@@ -1,7 +1,7 @@
 /**
- * The real Plex plugin on the phone, against the core of the phone screen. The plugin is started as the app starts
- * it, through the phone's plugin host and loader; only the files of the page package are stood in for: the manifest
- * the loader fetches and the module it imports, both read from `plugins/`.
+ * The real Plex and Taxonomy plugins on the phone, against the core of the phone screen. The plugins are started as
+ * the app starts them, through the phone's plugin host and loader; only the files of the page package are stood in
+ * for: the manifest the loader fetches and the module it imports, both read from `plugins/`.
  */
 import { ref, type Ref } from 'vue'
 import { createRelations } from '@numen/plugin-host'
@@ -11,38 +11,58 @@ import type { MobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
+import type { Entry } from './vaults'
+import { createStoryWire } from './taxonomy'
 
 const MANIFESTS = import.meta.glob<{ readonly id: string }>(
-  '../../../../../../../../plugins/views-plex-graph/manifest.json',
+  [
+    '../../../../../../../../plugins/views-plex-graph/manifest.json',
+    '../../../../../../../../plugins/tools-taxonomy/manifest.json',
+  ],
   { eager: true, import: 'default' },
 )
-const MODULES = import.meta.glob<object>(
+const MODULES = import.meta.glob<object>([
   '../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
+  '../../../../../../../../plugins/tools-taxonomy/frontend/index.ts',
+])
+
+/** The manifest and the module of each plugin, by the id of its manifest. */
+const PLUGINS = new Map(
+  Object.entries(MANIFESTS).map(([path, manifest]) => {
+    const folder = path.slice(0, -'manifest.json'.length)
+    const load = Object.entries(MODULES).find(([one]) => one === `${folder}frontend/index.ts`)?.[1]
+    if (!load) throw new Error(`${folder} has no frontend/index.ts`)
+    return [manifest.id, { manifest, load }] as const
+  }),
 )
 
-const [MANIFEST] = Object.values(MANIFESTS)
-const [loadModule] = Object.values(MODULES)
+const findPlugin = (url: string) => [...PLUGINS].find(([id]) => url.includes(`/${id}/`))?.[1]
 
 const servePageFiles = ((input: RequestInfo | URL) => {
   const url = String(input instanceof Request ? input.url : input)
-  return Promise.resolve(
-    new Response(url.endsWith('manifest.json') ? JSON.stringify(MANIFEST) : ''),
-  )
+  const manifest = url.endsWith('manifest.json') ? findPlugin(url)?.manifest : undefined
+  return Promise.resolve(new Response(manifest ? JSON.stringify(manifest) : ''))
 }) as typeof fetch
 
+const loadModule = (url: string): Promise<object> => {
+  const plugin = findPlugin(url)
+  return plugin ? plugin.load() : Promise.reject(new Error(`no plugin serves ${url}`))
+}
+
 /**
- * What the phone screen hands the plex: the clients of the core, the note it is asked to show, the note it says it
- * shows, where a note it opens goes, and who asks the title of a note it makes.
+ * What the phone screen hands the plex: the clients of the core, the files of the vault in view, the note it is asked
+ * to show, the note it says it shows, where a note it opens goes, and who asks the title of a note it makes.
  */
 interface PlexDeps {
   readonly clients: MobileClients
+  readonly getEntries: () => readonly Entry[]
   readonly lastPath: Ref<string | null>
   readonly plexPath: Ref<string | null>
   readonly open: (path: string) => void
   readonly askNewNote: () => void
 }
 
-/** Starts the Plex plugin on the phone's plugin host and returns the host, with the errors the plugin reported. */
+/** Starts the plugins on the phone's plugin host and returns the host, with the errors the plugins reported. */
 export async function startPlex(deps: PlexDeps) {
   const errors = ref<readonly string[]>([])
   const showError = (text: string): void => {
@@ -63,8 +83,12 @@ export async function startPlex(deps: PlexDeps) {
     commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
+    wire: createStoryWire(deps.getEntries),
     onError: (_pluginId, error) => showError(String(error)),
   })
-  await startPhonePlugins(phone, [MANIFEST.id], { fetch: servePageFiles, importModule: loadModule })
+  await startPhonePlugins(phone, [...PLUGINS.keys()], {
+    fetch: servePageFiles,
+    importModule: loadModule,
+  })
   return { phone, errors }
 }

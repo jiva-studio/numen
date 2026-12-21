@@ -28,6 +28,7 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
   const requested = shallowRef<NoteRequest | null>(null)
   const plex = await startPlex({
     clients: phone.clients,
+    getEntries: phone.getEntries,
     lastPath,
     plexPath,
     open: (path) => {

@@ -10,6 +10,7 @@ An entry is a key of `exports` in `package.json`, and a plugin names only these:
 - `./contracts` holds the contracts between plugins, one namespace per contract. The main entry does not carry them.
 - `./testing` and `./contracts/testing` hold test code: the mock hosts and the servers of the contracts. No other entry reaches a `testing` folder, so no test code ships in the bundle the window serves at `/sdk/plugin-sdk.js` (check `no-testing-module-in-entry`).
 - `./host-modules` and `./vite` are for the loader and the build, not for plugin code.
+- `./wire` is for the window that hosts plugins, not for plugin code: `setWire` names the core the clients of the SDK call, with its bearer credential, where the page is served apart from the core, as on the phone. The Go SDK has no counterpart to add: a Go plugin already takes the address and credential of its host from the host (`hostcall.ReadEnv`, `hostcall.ReadVars`).
 
 A new export of the main entry has a consumer in a plugin or the loader. A helper that a plugin calls stays public.
 
