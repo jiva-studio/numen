@@ -2,9 +2,9 @@ package container
 
 import (
 	"context"
-	"io/fs"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 )
 
 // PluginHostRequest is what an application starts its plugin host with: the window the plugins are discovered for,
@@ -28,7 +28,7 @@ type PluginHostRequest struct {
 // BuiltInRegistrar registers a plugin linked into the application from its manifest.json, what makes the handler
 // of its backend, nil for a plugin without one, and the files it carries rooted at its folder, nil for none.
 type BuiltInRegistrar interface {
-	RegisterBuiltIn(manifestJSON []byte, serve plugin.BuiltInServer, files fs.FS) error
+	RegisterBuiltIn(manifestJSON []byte, serve plugin.BuiltInServer, files themefiles.PluginFiles) error
 }
 
 // OpenPluginRoles builds the roles of the plugin host of req, discovers its plugins and registers the built-in ones.
@@ -61,5 +61,5 @@ func registerBuiltIn(management *PluginManagement, builtIn func(BuiltInRegistrar
 	if builtIn == nil {
 		return nil
 	}
-	return builtIn(management.Discovery)
+	return builtIn(themefiles.LinkedRegistrar[plugin.BuiltInServer]{Register: management.Discovery.RegisterBuiltIn, Files: management.LinkedFiles})
 }

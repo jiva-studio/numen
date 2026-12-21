@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
@@ -30,6 +31,7 @@ type PluginManagement struct {
 	Keeper       *plugin.Keeper
 	Requirements *plugin.Requirements
 	Revocations  *supervision.Slot[plugin.RevocationList]
+	LinkedFiles  *themefiles.LinkedFiles
 }
 
 // PluginSupervision owns the process, storage and service dependencies of the plugin runtime.
@@ -118,6 +120,7 @@ func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 		Requirements: requirements,
 		Revocations:  revocations,
 		Keeper:       keeper,
+		LinkedFiles:  themefiles.NewLinkedFiles(),
 	}, processHost
 }
 

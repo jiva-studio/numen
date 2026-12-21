@@ -3,7 +3,6 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"path/filepath"
 	"reflect"
@@ -27,7 +26,6 @@ const settingKept = "kept"
 type builtInPlugin struct {
 	plugin manifest.DiscoveredPlugin
 	serve  func(vars map[string]string) (http.Handler, error)
-	files  fs.FS
 }
 
 // PluginSet is the plugins the host knows, which of them came from the disk or are linked into the
@@ -140,14 +138,6 @@ func (v setView) enabled() []manifest.DiscoveredPlugin {
 func (v setView) hasBackend(p manifest.DiscoveredPlugin) bool {
 	builtIn, isBuiltIn := v.set.builtIns[p.Manifest.ID]
 	return (isBuiltIn && builtIn.serve != nil) || p.Manifest.Backend.HasEntrypoint()
-}
-
-func (v setView) getBuiltInFiles(pluginID string) (fs.FS, bool) {
-	builtIn, isBuiltIn := v.set.builtIns[pluginID]
-	if !isBuiltIn || builtIn.files == nil || v.set.onDisk[pluginID] {
-		return nil, false
-	}
-	return builtIn.files, true
 }
 
 func (s *PluginSet) getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool) {
@@ -304,7 +294,7 @@ func (s *PluginSet) isCoveredByProblemLocked(pluginID string) bool {
 	return false
 }
 
-func (s *PluginSet) addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[string]string) (http.Handler, error), files fs.FS) error {
+func (s *PluginSet) addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[string]string) (http.Handler, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := p.Manifest.ID
@@ -321,7 +311,7 @@ func (s *PluginSet) addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[
 	if conflicts := manifest.ListContributionConflicts(append(others, p), s.core); len(conflicts) > 0 {
 		return conflicts[len(conflicts)-1]
 	}
-	s.builtIns[id] = builtInPlugin{plugin: p, serve: serve, files: files}
+	s.builtIns[id] = builtInPlugin{plugin: p, serve: serve}
 	if _, registered := s.plugins[id]; !registered {
 		s.plugins[id] = p
 		s.sups.Register(p)

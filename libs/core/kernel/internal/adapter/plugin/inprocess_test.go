@@ -118,7 +118,7 @@ func newBuiltInHost(t *testing.T, dirs ...string) *pluginhost.Host {
 
 func registerBuiltIn(t *testing.T, management *container.PluginManagement, manifest []byte, serve func(map[string]string) (http.Handler, error)) {
 	t.Helper()
-	if err := management.Discovery.RegisterBuiltIn(manifest, serve, nil); err != nil {
+	if err := management.Discovery.RegisterBuiltIn(manifest, serve); err != nil {
 		t.Fatalf("RegisterBuiltIn: %v", err)
 	}
 }
@@ -253,7 +253,7 @@ func TestABuiltInPluginIsRefusedTwiceAndForAnotherTarget(t *testing.T) {
 	serve := newBuiltInBackend().serve("first tools")
 	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), serve)
 
-	if err := host.Management.Discovery.RegisterBuiltIn(newBuiltInManifest(firstBuiltInID), serve, nil); !errors.Is(err, plugin.ErrBuiltInRegistered) {
+	if err := host.Management.Discovery.RegisterBuiltIn(newBuiltInManifest(firstBuiltInID), serve); !errors.Is(err, plugin.ErrBuiltInRegistered) {
 		t.Errorf("second registration = %v, want plugin.ErrBuiltInRegistered", err)
 	}
 	management := pluginhost.New(t, testsupport.GetMachine(), "mobile.reader").Management
@@ -262,10 +262,10 @@ func TestABuiltInPluginIsRefusedTwiceAndForAnotherTarget(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := management.Discovery.RegisterBuiltIn(newBuiltInManifest(firstBuiltInID), serve, nil); !errors.Is(err, plugin.ErrNotForTarget) {
+	if err := management.Discovery.RegisterBuiltIn(newBuiltInManifest(firstBuiltInID), serve); !errors.Is(err, plugin.ErrNotForTarget) {
 		t.Errorf("registration for another target = %v, want plugin.ErrNotForTarget", err)
 	}
-	if err := host.Management.Discovery.RegisterBuiltIn([]byte(`{"id": "not a manifest"`), serve, nil); err == nil {
+	if err := host.Management.Discovery.RegisterBuiltIn([]byte(`{"id": "not a manifest"`), serve); err == nil {
 		t.Error("a manifest that does not parse is registered")
 	}
 }
