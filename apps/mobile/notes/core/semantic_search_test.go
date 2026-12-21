@@ -254,13 +254,13 @@ func TestThePhoneReadsAndWritesOnlyTheSettingsItShows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSettings: %v", err)
 	}
-	allowed := newPhoneSettingKeys(plugin.GetId())
+	isShown := readShownSettings(t, plugin.GetId())
 	if answer.Msg.GetPath() != "" {
 		t.Errorf("GetSettings answered the path %q", answer.Msg.GetPath())
 	}
 	for _, one := range answer.Msg.GetPlugins() {
 		for _, setting := range one.GetSettings() {
-			if !allowed.has([]string{one.GetId(), setting.GetKey()}) {
+			if !isShown(one.GetId(), setting.GetKey()) {
 				t.Errorf("GetSettings declared the setting %s of %s", setting.GetKey(), one.GetId())
 			}
 		}
@@ -271,7 +271,7 @@ func TestThePhoneReadsAndWritesOnlyTheSettingsItShows(t *testing.T) {
 	}
 	for owner, values := range owners {
 		for key := range values {
-			if !allowed.has([]string{owner, key}) {
+			if !isShown(owner, key) {
 				t.Errorf("GetSettings answered the setting %s of %s", key, owner)
 			}
 		}
@@ -307,4 +307,35 @@ func TestThePhoneReadsAndWritesOnlyTheSettingsItShows(t *testing.T) {
 	if status, _ := p.send(t, numenv1connect.SettingsServiceGetSettingsProcedure, map[string]any{}, false); status == http.StatusOK {
 		t.Error("GetSettings answered a caller without the token")
 	}
+}
+
+// readShownSettings reads the settings the settings screen of the phone lists in sections.json, and adds the switch of
+// semantic search of the plugin searchID.
+func readShownSettings(t *testing.T, searchID string) func(owner, key string) bool {
+	t.Helper()
+	text, err := os.ReadFile("../ui/src/pages/settings/sections.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Sections []struct {
+			Groups []struct {
+				Settings []struct {
+					Setting string `json:"setting"`
+				} `json:"settings"`
+			} `json:"groups"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal(text, &file); err != nil {
+		t.Fatal(err)
+	}
+	shown := []string{searchID + "/enabled", searchID + "/source", searchID + "/connections"}
+	for _, section := range file.Sections {
+		for _, group := range section.Groups {
+			for _, one := range group.Settings {
+				shown = append(shown, one.Setting)
+			}
+		}
+	}
+	return func(owner, key string) bool { return slices.Contains(shown, owner+"/"+key) }
 }
