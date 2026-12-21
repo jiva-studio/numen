@@ -54,20 +54,20 @@ export function useVaultSwitch(
     isBusy.value = true
     problem.value = ''
     try {
-      problem.value = id === openId ? await removeOpen(id) : await removeOther(id)
+      problem.value = id === openId ? await removeOpenVault(id) : await removeClosedVault(id)
     } finally {
       isBusy.value = false
     }
   }
 
-  async function removeOther(id: string): Promise<string> {
+  async function removeClosedVault(id: string): Promise<string> {
     const removed = await api.removeVaultCopy(id)
     if (!removed.ok) return removed.error
     await listing.load()
     return ''
   }
 
-  async function removeOpen(id: string): Promise<string> {
+  async function removeOpenVault(id: string): Promise<string> {
     const other = listing.vaults.value.find((vault) => vault.id !== id)
     if (other === undefined) return ''
     const opened = await api.openVault(other.id)
