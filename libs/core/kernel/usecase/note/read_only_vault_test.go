@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const managingPlugin = "md.numen.tools.sync"
+const managingPlugin = "md.numen.sync"
 
 func (c changeFixture) managedVault() domain.Vault {
 	managed := c.vault

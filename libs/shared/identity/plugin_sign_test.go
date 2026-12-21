@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const syncPluginID = "md.numen.tools.sync"
+const syncPluginID = "md.numen.sync"
 
 func TestSignForPlugin_SignsTheDomainPrefixPluginIDAndMessage(t *testing.T) {
 	t.Parallel()
@@ -44,9 +44,9 @@ func TestVerifyForPlugin_RefusesASignatureOfAnotherPlugin(t *testing.T) {
 func TestVerifyForPlugin_RefusesAPluginIDThatMovesBytesIntoTheMessage(t *testing.T) {
 	t.Parallel()
 	device := newDevice(t)
-	signature := device.SignForPlugin("md.numen.tools.sync", []byte("x\x00hello"))
+	signature := device.SignForPlugin("md.numen.sync", []byte("x\x00hello"))
 
-	if identity.VerifyForPlugin(device.Public().Sign, "md.numen.tools.sync\x00x", []byte("hello"), signature) {
+	if identity.VerifyForPlugin(device.Public().Sign, "md.numen.sync\x00x", []byte("hello"), signature) {
 		t.Error("the boundary between the plugin id and the message is ambiguous")
 	}
 }

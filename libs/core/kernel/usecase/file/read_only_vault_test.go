@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const managingPlugin = "md.numen.tools.sync"
+const managingPlugin = "md.numen.sync"
 
 func TestCreateFolder_RefusesAVaultAnotherPluginManagesAndCreatesNothing(t *testing.T) {
 	t.Parallel()

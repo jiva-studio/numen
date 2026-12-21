@@ -1,0 +1,45 @@
+package share
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
+)
+
+var errNotDue = errors.New("the share needs no rotation")
+
+// RotateDueKey rotates the key of a share that a revoked device may hold: a reader revoked a device, or the owner revoked one since the
+// key was sealed.
+type RotateDueKey struct {
+	writer   LogWriter
+	rotation Rotation
+}
+
+// NewRotateDueKey returns the use case over the dependencies.
+func NewRotateDueKey(deps Deps) *RotateDueKey {
+	return &RotateDueKey{writer: deps.Writer, rotation: deps.Rotation}
+}
+
+// Execute appends a ROTATE entry to the open share of the folder of root when the share still needs one once its log is read again, and
+// reports whether it did. The new key is sealed to the current box key of each reader. A share that another owner device rotated first,
+// or whose reader was removed since, needs none. Nor does it rotate while the chain of a reader cannot be read or checked:
+// the new key would go to a box the revoked device may hold, and the health warning of the boxes says so.
+func (u *RotateDueKey) Execute(ctx context.Context, id domain.VaultID, root domainshare.Root) (bool, error) {
+	at := domainshare.FolderRef{Vault: id, Folder: root.Folder, Missing: domainshare.ErrNotShared}
+	_, err := u.writer.Change(ctx, at, func(current domainshare.Root) (domainshare.LogDraft, error) {
+		if !current.IsRotationDue() {
+			return domainshare.LogDraft{}, errNotDue
+		}
+		d, err := u.rotation.Prepare(ctx, current, nil)
+		if err == nil && !d.HasCurrentBoxes {
+			return domainshare.LogDraft{}, errNotDue
+		}
+		return d, err
+	})
+	if errors.Is(err, errNotDue) {
+		return false, nil
+	}
+	return err == nil, err
+}

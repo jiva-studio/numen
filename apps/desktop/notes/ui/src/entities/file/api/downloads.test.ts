@@ -22,7 +22,7 @@ const failDownload = async (detail: string, unmetRequirement = ''): Promise<unkn
 describe('a download that fails', () => {
   it('says Numen Sync needs an identity where the core names the missing identity', async () => {
     const failure = await failDownload(
-      'plugin md.numen.tools.sync is not started: it requires identity',
+      'plugin md.numen.sync is not started: it requires identity',
       'identity',
     )
 

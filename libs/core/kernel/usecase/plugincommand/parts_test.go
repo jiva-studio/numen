@@ -71,13 +71,13 @@ type signedOutPlugins struct{ declaringPlugins }
 
 func (signedOutPlugins) ListHandlers() []plugin.CommandEntry {
 	return []plugin.CommandEntry{
-		{PluginID: "md.numen.connections.compute", Command: manifest.Command{ID: "app:file.createText", Title: "Transcribe"}},
+		{PluginID: "md.numen.compute", Command: manifest.Command{ID: "app:file.createText", Title: "Transcribe"}},
 		{PluginID: "md.numen.engines.transcription", Command: manifest.Command{ID: "app:file.createText", Title: "Transcribe"}},
 	}
 }
 
 func (signedOutPlugins) GetParts(pluginID string) plugin.Parts {
-	return plugin.Parts{HasBackend: true, HasUnmetRequirement: pluginID == "md.numen.connections.compute"}
+	return plugin.Parts{HasBackend: true, HasUnmetRequirement: pluginID == "md.numen.compute"}
 }
 
 func TestTheHandlerOfAPluginThatCannotStartWithoutAnIdentityIsNotListed(t *testing.T) {

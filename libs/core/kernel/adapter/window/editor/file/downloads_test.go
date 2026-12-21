@@ -184,7 +184,7 @@ func TestGetDownloadProgress_WindowWithoutAVault_Fails(t *testing.T) {
 
 func TestFetchFile_ProviderNeedsAnUnmetRequirement_ReturnsItInTheResponse(t *testing.T) {
 	unmet := &plugindomain.UnavailableError{
-		PluginID: "md.numen.tools.sync", Reason: plugindomain.RequirementUnmet, Requirement: "identity",
+		PluginID: "md.numen.sync", Reason: plugindomain.RequirementUnmet, Requirement: "identity",
 		Err: errors.New("it requires identity"),
 	}
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: fmt.Errorf("fetch file: %w", unmet)})
@@ -203,7 +203,7 @@ func TestFetchFile_ProviderNeedsAnUnmetRequirement_ReturnsItInTheResponse(t *tes
 }
 
 func TestFetchFile_ProviderUnavailableForAnotherReason_NamesNoRequirement(t *testing.T) {
-	disabled := &plugindomain.UnavailableError{PluginID: "md.numen.tools.sync", Reason: plugindomain.Disabled}
+	disabled := &plugindomain.UnavailableError{PluginID: "md.numen.sync", Reason: plugindomain.Disabled}
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: disabled})
 
 	answer, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))

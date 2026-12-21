@@ -13,7 +13,7 @@ import { createWindowTransport } from '@/testing/window'
 import { createPluginDeclarations } from './createPluginDeclarations'
 import { createWindowApi } from './createWindowApi'
 
-const PLUGIN = 'md.numen.tools.sync'
+const PLUGIN = 'md.numen.sync'
 
 interface SyncManifest {
   readonly contributes: {
@@ -27,7 +27,7 @@ interface SyncManifest {
 
 const manifest = JSON.parse(
   readFileSync(
-    resolve(import.meta.dirname, '../../../../../../../plugins/tools-sync/manifest.json'),
+    resolve(import.meta.dirname, '../../../../../../../plugins/numen-sync/manifest.json'),
     'utf8',
   ),
 ) as SyncManifest

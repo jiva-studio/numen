@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	syncPlugin  = "md.numen.tools.sync"
+	syncPlugin  = "md.numen.sync"
 	otherPlugin = "md.numen.tools.link"
 )
 

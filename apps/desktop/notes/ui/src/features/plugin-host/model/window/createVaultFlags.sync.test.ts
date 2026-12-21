@@ -12,7 +12,7 @@ import { createVaultFlags } from './createVaultFlags'
 import { createWindowFacts } from './createWindowFacts'
 import { createWindowSlots } from './createWindowSlots'
 
-const PLUGIN = 'md.numen.tools.sync'
+const PLUGIN = 'md.numen.sync'
 const ROOT = { path: '', title: '', isFolder: true, others: [], tab: '' }
 
 interface SyncManifest {
@@ -28,7 +28,7 @@ interface SyncManifest {
 
 const manifest = JSON.parse(
   readFileSync(
-    resolve(import.meta.dirname, '../../../../../../../../../plugins/tools-sync/manifest.json'),
+    resolve(import.meta.dirname, '../../../../../../../../../plugins/numen-sync/manifest.json'),
     'utf8',
   ),
 ) as SyncManifest

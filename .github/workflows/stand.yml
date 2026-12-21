@@ -106,7 +106,7 @@ jobs:
 
       - uses: ./.github/actions/setup-go
         with:
-          go-version-file: plugins/tools-sync/go.mod
+          go-version-file: plugins/numen-sync/go.mod
           cache-key: stand
 
       - name: Log in to the registry
@@ -119,7 +119,7 @@ jobs:
         run: |
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
-          .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against the real server" ./...
+          .github/scripts/live-go-tests.sh "Go tests of plugins/numen-sync against the real server" ./...
 
       - name: Print RPC logs for the shared Go suite
         if: ${{ !cancelled() && steps.go-tests-shared.outcome == 'failure' }}
@@ -134,7 +134,7 @@ jobs:
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
           export NUMEN_SYNC_OWN_STACK_URL=$NUMEN_SYNC_TEST_STAND_URL
-          .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against a stack of their own" \
+          .github/scripts/live-go-tests.sh "Go tests of plugins/numen-sync against a stack of their own" \
             -p 1 -count=1 -timeout 10m \
             ./backend/internal/adapter/cloud/... \
             ./backend/usecase/pull/... \

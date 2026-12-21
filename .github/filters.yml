@@ -212,15 +212,15 @@ mobile:
   - apps/mobile/notes/core/**
   - apps/mobile/notes/cmd/**
   - apps/mobile/notes/internal/**
-  - plugins/account/*.go
-  - plugins/account/manifest.json
-  - plugins/account/go.mod
-  - plugins/account/backend/**
+  - plugins/numen-account/*.go
+  - plugins/numen-account/manifest.json
+  - plugins/numen-account/go.mod
+  - plugins/numen-account/backend/**
   - *accountprotocol_lib
-  - plugins/tools-sync/*.go
-  - plugins/tools-sync/manifest.json
-  - plugins/tools-sync/go.mod
-  - plugins/tools-sync/backend/**
+  - plugins/numen-sync/*.go
+  - plugins/numen-sync/manifest.json
+  - plugins/numen-sync/go.mod
+  - plugins/numen-sync/backend/**
   - plugins/tools-updater/*.go
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
@@ -233,10 +233,10 @@ mobile:
   - plugins/agents-tools-vault/manifest.json
   - plugins/agents-tools-vault/go.mod
   - plugins/agents-tools-vault/backend/**
-  - plugins/connections-compute/*.go
-  - plugins/connections-compute/manifest.json
-  - plugins/connections-compute/go.mod
-  - plugins/connections-compute/backend/**
+  - plugins/numen-compute/*.go
+  - plugins/numen-compute/manifest.json
+  - plugins/numen-compute/go.mod
+  - plugins/numen-compute/backend/**
   - plugins/engines-embeddings/*.go
   - plugins/engines-embeddings/manifest.json
   - plugins/engines-embeddings/go.mod

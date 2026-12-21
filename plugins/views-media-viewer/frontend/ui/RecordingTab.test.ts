@@ -126,7 +126,7 @@ describe('a recording tab', () => {
   it('asks which plugin transcribes a recording several plugins transcribe, and runs the one chosen', async () => {
     const { recordings, state } = createRecordings([], true)
     state.textItems = [
-      { id: 'md.numen.connections.compute', title: 'Numen Compute' },
+      { id: 'md.numen.compute', title: 'Numen Compute' },
       { id: 'md.numen.engines.transcription', title: 'Transcription' },
     ]
     const { tab } = mountTab(recordings)
@@ -144,7 +144,7 @@ describe('a recording tab', () => {
     rows[0]?.click()
     await flush()
 
-    expect(state.textItemIds).toStrictEqual(['md.numen.connections.compute'])
+    expect(state.textItemIds).toStrictEqual(['md.numen.compute'])
     expect(document.body.querySelector('[role="menu"]')).toBeNull()
     tab.unmount()
   })

@@ -14,7 +14,7 @@ import (
 func getGuide(path string) vault.AbsentFile {
 	return vault.AbsentFile{
 		Path: path, Size: 5 << 20, Mtime: time.Date(2026, time.November, 20, 9, 30, 0, 0, time.UTC),
-		Hash: "ab12", Provider: "tools-sync",
+		Hash: "ab12", Provider: "numen-sync",
 	}
 }
 
@@ -98,7 +98,7 @@ func TestMovingAnAbsentFileMovesItsEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry, isListed, err := f.db.Vaults().AbsentFiles().GetAbsentFile(t.Context(), f.vault, "Reading/Guide.pdf")
-	if err != nil || !isListed || entry.Hash != "ab12" || entry.Provider != "tools-sync" {
+	if err != nil || !isListed || entry.Hash != "ab12" || entry.Provider != "numen-sync" {
 		t.Fatalf("got %+v, %v, %v, want the entry at its new path with its hash", entry, isListed, err)
 	}
 	if paths := listPaths(t, f.db, f.vault); len(paths) != 1 {

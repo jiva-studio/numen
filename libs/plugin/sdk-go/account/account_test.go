@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const pluginID = "md.numen.tools.sync"
+const pluginID = "md.numen.sync"
 
 func newClient(t *testing.T, fake *accounttest.Fake) *account.Client {
 	t.Helper()

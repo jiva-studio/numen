@@ -6,7 +6,7 @@
     "md.numen.engines.transcription",
     "md.numen.readers.epub",
     "md.numen.views.flashcards.studio",
-    "md.numen.tools.sync"
+    "md.numen.sync"
   ],
   "attestation": {
     "trustedSigners": [

@@ -35,7 +35,7 @@ LEAVE_S=25
 # its vault only by the resolved path; mktemp on macOS falls back to /var/folders, a link to /private/var/folders.
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/device-check.XXXXXX")" && pwd -P)"
 COMPUTER_VAULT="${WORK}/computer/Test"
-SYNC_PLUGIN="md.numen.tools.sync"
+SYNC_PLUGIN="md.numen.sync"
 ACCOUNT_PLUGIN="md.numen.account"
 export CDP_PORT PACKAGE
 

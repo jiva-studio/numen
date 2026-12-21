@@ -21,8 +21,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
-	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
+	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
 
 // The sync plugin signs in to https://account.numen.md when no sign-in server is set. A proxy that refuses every connection keeps
@@ -106,7 +106,7 @@ func getSyncPluginID(t *testing.T) string {
 	var manifest struct {
 		ID string `json:"id"`
 	}
-	if err := json.Unmarshal(toolssync.Manifest, &manifest); err != nil {
+	if err := json.Unmarshal(numensync.Manifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
 	return manifest.ID

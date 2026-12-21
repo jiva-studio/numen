@@ -309,7 +309,7 @@ func TestTheOtherIdentityCallsAreNotServedToThePhone(t *testing.T) {
 func TestThePreflightOfThePageAllowsTheHeaderThatKeepsAPluginStopped(t *testing.T) {
 	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
 
-	url := fmt.Sprintf("http://127.0.0.1:%d/md.numen.tools.sync/WatchStatus", p.port)
+	url := fmt.Sprintf("http://127.0.0.1:%d/md.numen.sync/WatchStatus", p.port)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, url, http.NoBody)
 	if err != nil {
 		t.Fatal(err)

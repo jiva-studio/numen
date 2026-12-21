@@ -48,7 +48,7 @@ func (s *fakeChainStore) Delete(context.Context) error {
 // publisherID is the plugin that carries the chain to the server, and syncID a plugin that keeps logs of the account and answers a revoke.
 const (
 	publisherID = "md.numen.account"
-	syncID      = "md.numen.tools.sync"
+	syncID      = "md.numen.sync"
 )
 
 // answererList is the enabled plugins with the permission identity:revoke.

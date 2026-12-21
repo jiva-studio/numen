@@ -51,12 +51,12 @@ func TestGetParts_ReportsASuspendedPlugin(t *testing.T) {
 func TestGetParts_ReportsAPluginWhoseBackendRequiresAConditionThatDoesNotHold(t *testing.T) {
 	host := &manifestHost{
 		plugins: []manifest.DiscoveredPlugin{
-			{Manifest: manifest.Manifest{ID: "md.numen.connections.compute", Backend: manifest.Backend{Entrypoint: "bin/compute", Requires: []string{"identity"}}}},
+			{Manifest: manifest.Manifest{ID: "md.numen.compute", Backend: manifest.Backend{Entrypoint: "bin/compute", Requires: []string{"identity"}}}},
 		},
-		unmet: map[string]bool{"md.numen.connections.compute": true},
+		unmet: map[string]bool{"md.numen.compute": true},
 	}
 
-	parts := New(host).GetParts("md.numen.connections.compute")
+	parts := New(host).GetParts("md.numen.compute")
 
 	if !parts.HasUnmetRequirement || !parts.HasBackend {
 		t.Fatalf("got %+v", parts)

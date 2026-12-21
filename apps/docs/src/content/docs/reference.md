@@ -160,7 +160,7 @@ The settings of the plugin Numen Agent.
 | `maxTokens` | a number | most tokens one answer may have. From 256 to 128000. |
 | `maxSteps` | a number | most model requests one task may make. From 1 to 1000. |
 
-### `md.numen.connections.compute`
+### `md.numen.compute`
 
 The settings of the plugin Numen Compute.
 
@@ -220,6 +220,19 @@ The settings of the plugin PDF Reader.
 | --- | --- | --- |
 | `defaultZoom` | text | zoom a PDF opens at. One of `page`, `width`, `100%`. |
 
+### `md.numen.sync`
+
+The settings of the plugin Numen Sync.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the server this device syncs with. |
+| `signInServer` | text | address of the server this device signs in to. |
+| `syncIntervalSeconds` | a number | seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour. |
+| `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
+| `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
+| `downloadOnDemand` | yes or no | notes and small images are downloaded at once. Files already on this device stay. |
+
 ### `md.numen.todos`
 
 The settings of the plugin Todos.
@@ -267,19 +280,6 @@ The settings of the plugin Saved Search.
 | --- | --- | --- |
 | `refreshMinutes` | a number | minutes a saved search whose tab is closed waits after its last run before an index change runs it again; 0 runs it at once. A saved search whose tab is open, and a change of its query, run at once. |
 | `defaultFolder` | text | folder of the vault, relative to the vault folder, that saved_search_create puts a note in when the agent names no folder; empty is the vault folder. |
-
-### `md.numen.tools.sync`
-
-The settings of the plugin Numen Sync.
-
-| | | |
-| --- | --- | --- |
-| `server` | text | address of the server this device syncs with. |
-| `signInServer` | text | address of the server this device signs in to. |
-| `syncIntervalSeconds` | a number | seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour. |
-| `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
-| `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
-| `downloadOnDemand` | yes or no | notes and small images are downloaded at once. Files already on this device stay. |
 
 ### `md.numen.tools.templates`
 

@@ -19,7 +19,7 @@ import type { SyncDriver } from './sync.js'
 import { SyncVaultsDriver } from './sync-vaults.js'
 import { WindowDriver } from './window.js'
 
-const SYNC_PLUGIN = 'md.numen.tools.sync'
+const SYNC_PLUGIN = 'md.numen.sync'
 const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
 const ABOUT_TAB = 'About'

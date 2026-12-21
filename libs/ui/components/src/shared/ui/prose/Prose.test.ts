@@ -153,7 +153,7 @@ describe('prose handed the same addresses again', () => {
 })
 
 describe('a picture in the text', () => {
-  const ROOT = '/plugin/md.numen.tools.sync/'
+  const ROOT = '/plugin/md.numen.sync/'
   const SYNC_PICTURE = [
     'Synchronizes your vaults.',
     '',

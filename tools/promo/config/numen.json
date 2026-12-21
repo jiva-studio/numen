@@ -43,7 +43,7 @@
   "md.numen.tools.taxonomy": {
     "enabled": true
   },
-  "md.numen.tools.sync": {
+  "md.numen.sync": {
     "enabled": false
   },
   "md.numen.tools.index.stats": {

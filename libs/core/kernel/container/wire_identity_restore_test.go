@@ -14,7 +14,7 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const syncPluginID = "md.numen.tools.sync"
+const syncPluginID = "md.numen.sync"
 
 func TestTheAccountOfThePluginsSeesTheRestoreTheWindowStarted(t *testing.T) {
 	t.Parallel()

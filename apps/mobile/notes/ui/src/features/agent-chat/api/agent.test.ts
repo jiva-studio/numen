@@ -26,7 +26,7 @@ const RATE_LIMITED = 3
 const SEVERITY_ERROR = 3
 
 const CHAT_LIMIT = {
-  pluginId: 'md.numen.connections.compute',
+  pluginId: 'md.numen.compute',
   key: 'chat-limit',
   severity: SEVERITY_ERROR,
   text: 'Numen Compute chat limit reached until 1 January 2027',

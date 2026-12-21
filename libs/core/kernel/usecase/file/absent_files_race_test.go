@@ -73,7 +73,7 @@ func TestEvictFileKeepsAFileSavedWhileItsHashIsMade(t *testing.T) {
 	annotated := guideContent + ", annotated"
 	p.readers = &savingReaders{VaultReaders: p.readers, save: func() { replaceOnDisk(t, p, guidePath, annotated) }}
 
-	err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "tools-sync")
+	err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync")
 
 	if !errors.Is(err, vault.ErrChanged) {
 		t.Fatalf("got %v, want ErrChanged", err)

@@ -943,10 +943,10 @@ func (p *servingPlugins) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 func TestNarrowBuildServesTheServiceOfAPluginItNames(t *testing.T) {
 	services := newBareServices()
 	services.PluginServices = &servingPlugins{}
-	server := httptest.NewServer(services.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName, "md.numen.tools.sync"))
+	server := httptest.NewServer(services.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName, "md.numen.sync"))
 	t.Cleanup(server.Close)
 
-	named := fetch(t, server.Client(), server.URL+"/md.numen.tools.sync/FetchFile")
+	named := fetch(t, server.Client(), server.URL+"/md.numen.sync/FetchFile")
 	other := fetch(t, server.Client(), server.URL+"/md.numen.other/Call")
 
 	if named.StatusCode != http.StatusOK || string(named.Body) != "served by the plugin" {

@@ -1,5 +1,5 @@
 /**
- * The JSON messages of the Numen Sync plugin, as its backend writes them (plugins/tools-sync/backend/api/api.go).
+ * The JSON messages of the Numen Sync plugin, as its backend writes them (plugins/numen-sync/backend/api/api.go).
  */
 
 /** The vault of the phone, as WatchStatus lists it. */

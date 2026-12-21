@@ -12,7 +12,7 @@ import (
 
 const (
 	pcm    = "audio/x-raw;format=S16LE;rate=16000;channels=1"
-	reader = "md.numen.connections.compute"
+	reader = "md.numen.compute"
 )
 
 func startReading(ctx context.Context, t *testing.T, sessions *audiosession.Sessions, id string) (<-chan readResult, <-chan string) {
@@ -162,7 +162,7 @@ func TestOnlyThePluginASessionIsRoutedToReadsItAndASessionNotHeldIsNoSession(t *
 	if err := sessions.Read(t.Context(), "md.numen.connections.openai", id, func(audio.Chunk) error { return nil }); !errors.Is(err, audio.ErrNotRouted) {
 		t.Fatalf("a read of another plugin: %v, want not routed", err)
 	}
-	if err := sessions.Route("no-such-session", "md.numen.connections.compute"); !errors.Is(err, audio.ErrNoSession) {
+	if err := sessions.Route("no-such-session", "md.numen.compute"); !errors.Is(err, audio.ErrNoSession) {
 		t.Fatalf("err = %v, want no session", err)
 	}
 }

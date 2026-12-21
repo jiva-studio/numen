@@ -32,7 +32,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
 
 func startIn(t *testing.T, core *Core, dir string) int {
@@ -1418,7 +1418,7 @@ func TestStop_CancelsAnEventStreamWithoutTimingOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+listener.Addr().String()+"/md.numen.tools.sync/WatchStatus", strings.NewReader("{}"))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+listener.Addr().String()+"/md.numen.sync/WatchStatus", strings.NewReader("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}

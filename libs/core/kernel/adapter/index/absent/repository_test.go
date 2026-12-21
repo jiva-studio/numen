@@ -20,7 +20,7 @@ func getOtherVault() domain.Vault { return domain.Vault{ID: "01VAULT000000000000
 func getGuide() vault.AbsentFile {
 	return vault.AbsentFile{
 		Path: "Books/Guide.pdf", Size: 5 << 20, Mtime: time.Date(2026, time.November, 20, 9, 30, 0, 0, time.UTC),
-		Hash: "ab12", Provider: "tools-sync",
+		Hash: "ab12", Provider: "numen-sync",
 	}
 }
 

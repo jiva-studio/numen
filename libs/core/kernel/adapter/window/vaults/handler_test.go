@@ -622,7 +622,7 @@ func TestAWindowRequestIgnoresTheManagerAndTheVaultStaysOrdinary(t *testing.T) {
 	f := onAList(t)
 
 	out, err := f.client.AddVault(t.Context(), connect.NewRequest(&v1.AddVaultRequest{
-		Path: folderNamed(t, "claimed"), ManagedBy: "md.numen.tools.sync",
+		Path: folderNamed(t, "claimed"), ManagedBy: "md.numen.sync",
 	}))
 	if err != nil {
 		t.Fatal(err)

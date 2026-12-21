@@ -498,7 +498,7 @@ func TestAListingDuringWhichTheSettingsChangedIsAskedAgain(t *testing.T) {
 
 func TestTheTranscriptionToolOfComputeReplacesTheLocalOneWhileItsSettingIsOn(t *testing.T) {
 	const (
-		computePlugin       = "md.numen.connections.compute"
+		computePlugin       = "md.numen.compute"
 		transcriptionPlugin = "md.numen.engines.transcription"
 	)
 	compute := &toolPlugin{}

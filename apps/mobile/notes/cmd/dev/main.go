@@ -21,7 +21,7 @@ import (
 	"syscall"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/core"
-	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
+	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 )
 
 const defaultOrigin = "http://localhost:5173"
@@ -136,7 +136,7 @@ func writeMissingSettings(stderr io.Writer, path string, err error) {
 	var manifest struct {
 		ID string `json:"id"`
 	}
-	if err := json.Unmarshal(toolssync.Manifest, &manifest); err != nil {
+	if err := json.Unmarshal(numensync.Manifest, &manifest); err != nil {
 		writeLine(stderr, "dev:", err)
 		return
 	}
