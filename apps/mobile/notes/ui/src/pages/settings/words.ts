@@ -31,6 +31,7 @@ export const WORDS = {
   newVault: 'New vault',
   vaultName: 'Vault',
   cancel: 'Cancel',
+  tryAgain: 'Try again',
   create: 'Create',
   semanticSearch: 'Semantic search',
   semanticSearchOn: 'Semantic search on',
@@ -50,10 +51,6 @@ export const WORDS = {
   restoreFromWordsDetail: 'Type the 12 words',
   restoreHint: 'Enter your 12 recovery words.',
   restore: 'Restore',
-  useExisting: 'Use existing',
-  joinHint: 'Scan the code shown on your other device.',
-  joinQuestion: (account: string): string => `Use identity ${account} on this device?`,
-  useIdentity: 'Use identity',
   yourWords: 'Your recovery words',
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
   nobodyRecovers:
@@ -76,24 +73,6 @@ export const WORDS = {
   wordsChecked: 'Recovery words checked',
   noKeptWords: 'This device keeps no recovery words.',
   devices: 'Devices',
-  thisDevice: 'This device',
-  linkNewDevice: 'Link a new device',
-  linkHostSteps: [
-    'On the other device, choose Use existing and scan this code.',
-    'Approve the other device here.',
-  ],
-  linkQr: 'QR code',
-  linkApprove: 'Link device',
-  linkDecline: "Don't link",
-  linkCompare: 'Compare this fingerprint with the one the new device shows.',
-  removeDevice: 'Remove',
-  removeDeviceTitle: 'Remove this device?',
-  removeDeviceWarning: (name: string, fingerprint: string): string =>
-    `${name} (${fingerprint}) will lose access. The files on the device stay.`,
-  deleteIdentity: 'Delete identity',
-  deleteIdentityTitle: 'Delete the identity from this device?',
-  deleteIdentityWarning:
-    'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
   // The subscription, as plugins/numen-account says it; the store's lines are the phone's own.
   subscription: 'Subscription',
   noSubscriptionText:

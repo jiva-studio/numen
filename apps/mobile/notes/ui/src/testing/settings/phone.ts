@@ -15,7 +15,7 @@ import { createSubscriptionApi } from '@/entities/subscription'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import { COMPUTER_IDENTITY, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
 import { createSearchCore } from '@/shared/testing/searchCore'
@@ -27,6 +27,7 @@ import {
   createWireVault,
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
+import type { ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
 
@@ -87,7 +88,10 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
   }
 }
 
-/** What a story starts the phone with; `answers` replace the answers of the plugin service, by method. */
+/**
+ * What a story starts the phone with; `answers` replace the answers of the plugin service, by method. The computer the
+ * phone links with offers the identity of the computer.
+ */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
   readonly isBackedUp?: boolean
@@ -95,6 +99,7 @@ export interface PhoneSetup {
   readonly isConnected?: boolean
   readonly answers?: Parameters<typeof createPluginFetch>[0]
   readonly words?: RecoveryWordsApi
+  readonly camera?: ScannerCamera
 }
 
 function createPluginSettings() {
@@ -125,7 +130,7 @@ function createPluginSettings() {
 
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
 export async function createSettingsPhone(setup: PhoneSetup = {}) {
-  const identity = createIdentityCore()
+  const identity = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
   const identityApi = createIdentityApi(identity.rpc)
   if (setup.hasIdentity !== false) await identityApi.createIdentity(RECOVERY_WORDS)
   if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
@@ -168,6 +173,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
     openLink: (url) => opened.push(url),
+    ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
   const vault = createWireVault({
     name: 'Garden',

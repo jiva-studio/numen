@@ -2,6 +2,7 @@
 import { markRaw } from 'vue'
 import { Copy, Share } from '@lucide/vue'
 import type { FootAction } from '@numen/mobile-ui'
+import { DEVICE_LINK_WORDS } from '@/features/device-link'
 import { WORDS } from '../words'
 
 const confirm = (text: string): FootAction => ({ id: 'confirm', label: text, text, tone: 'positive' })
@@ -18,6 +19,8 @@ export const ACCOUNT_TITLES: Readonly<Partial<Record<string, string>>> = {
   words: WORDS.recoveryWords,
   check: WORDS.checkWords,
   restore: WORDS.restoreFromWords,
+  link: DEVICE_LINK_WORDS.linkNewDevice,
+  scan: DEVICE_LINK_WORDS.useExisting,
 }
 
 export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]>>> = {
@@ -26,3 +29,8 @@ export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]
   check: [confirm(WORDS.continue)],
   restore: [confirm(WORDS.restore)],
 }
+
+/** The action the camera page floats beside Back once the link failed. */
+export const SCAN_AGAIN: readonly FootAction[] = [
+  { id: 'scan-again', label: WORDS.tryAgain, text: WORDS.tryAgain, tone: 'positive' },
+]

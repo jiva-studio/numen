@@ -1,12 +1,13 @@
 /**
- * The state of the settings screen: the pages open, the identity and the sync of the phone, the settings of the
- * plugins, the subscription, the problems they make, and whether semantic search is on.
+ * The state of the settings screen: the pages open, the identity and the sync of the phone, the link of a device, the
+ * settings of the plugins, the subscription, the problems they make, and whether semantic search is on.
  */
 import { computed, shallowRef } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
 import { usePluginSettings } from './usePluginSettings'
+import { useAccountLink } from './useAccountLink'
 import { useProblems } from './useProblems'
 import { useSettingsNav } from './useSettingsNav'
 import { useSubscription } from './useSubscription'
@@ -16,6 +17,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   const nav = useSettingsNav(start)
   const sync = useSyncPage(apis)
   const settings = usePluginSettings(apis.settings)
+  const link = useAccountLink(apis.identity.link, nav, sync.steps.reload)
   const subscription = useSubscription(apis.subscription, apis.openLink)
   const problems = useProblems(
     computed(() =>
@@ -32,6 +34,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   return {
     nav,
     sync,
+    link,
     settings,
     subscription,
     problems,

@@ -18,7 +18,8 @@ import { useAccountSteps } from '../model/useAccountSteps'
 import { useSettingsScreen } from '../model/useSettingsScreen'
 import { WORDS } from '../words'
 import AccountSubpage from './account/AccountSubpage.vue'
-import { ACCOUNT_TITLES, FOOT_ACTIONS } from './footActions'
+import DeviceLinkPage from './account/DeviceLinkPage.vue'
+import { ACCOUNT_TITLES, FOOT_ACTIONS, SCAN_AGAIN } from './footActions'
 import RootPage from './root/RootPage.vue'
 import SectionPage from './section/SectionPage.vue'
 import SubscriptionPlans from './subscription/SubscriptionPlans.vue'
@@ -34,7 +35,7 @@ const emit = defineEmits<{ close: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const screen = useSettingsScreen(props.apis, props.start)
-const { nav, sync, settings, subscription, problems, search } = screen
+const { nav, sync, link, settings, subscription, problems, search } = screen
 const account = useAccountSteps(sync, nav)
 const sections = computed(() =>
   (SECTIONS as { sections: readonly Section[] }).sections.filter((one) => hasContent(one)),
@@ -45,6 +46,9 @@ const title = computed(() => {
   if (page.value === 'plans') return WORDS.changePlan
   return ACCOUNT_TITLES[page.value] ?? section.value?.title ?? WORDS.settings
 })
+const footActions = computed(() =>
+  page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : (FOOT_ACTIONS[page.value] ?? []),
+)
 const details = computed(() =>
   getRootDetails({
     identity: sync.phoneIdentity.value,
@@ -72,6 +76,7 @@ function onBack(): void {
     return
   }
   account.leave()
+  if (page.value === 'link' || page.value === 'scan') link.leave()
   nav.back()
 }
 
@@ -86,6 +91,15 @@ function onFootAct(id: string): void {
   if (id === 'save') runInBackground(account.share(), reportFailure)
   else if (id === 'copy') runInBackground(account.copy(), reportFailure)
   else if (id === 'confirm') runInBackground(account.confirm(), reportFailure)
+  else if (id === 'scan-again') runInBackground(link.scanAgain(), reportFailure)
+}
+
+function onScan(): void {
+  runInBackground(link.scan(), reportFailure)
+}
+
+function onLink(): void {
+  runInBackground(link.showCode(), reportFailure)
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -111,6 +125,12 @@ function getLanguageName(code: string): string {
         @open-problem="onOpenProblem"
         @dismiss="problems.dismiss"
       />
+      <DeviceLinkPage
+        v-else-if="page === 'link' || page === 'scan'"
+        :page="page"
+        :link="link"
+        v-bind="apis.camera === undefined ? {} : { camera: apis.camera }"
+      />
       <AccountSubpage
         v-else-if="page in ACCOUNT_TITLES"
         :page="page"
@@ -128,6 +148,8 @@ function getLanguageName(code: string): string {
         @open="nav.open"
         @create="account.startCreate"
         @restore="account.startRestore"
+        @scan="onScan"
+        @link="onLink"
         @open-problem="onOpenProblem"
       />
     </SettingsPage>
@@ -135,7 +157,7 @@ function getLanguageName(code: string): string {
     <template #chrome>
       <PageFoot
         :back-label="WORDS.back"
-        :actions="FOOT_ACTIONS[page] ?? []"
+        :actions="footActions"
         @back="onBack"
         @act="onFootAct"
       />

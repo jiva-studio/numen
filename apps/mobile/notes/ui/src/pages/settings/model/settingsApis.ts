@@ -1,4 +1,5 @@
 import type { Timer } from '@numen/mobile-ui'
+import type { ScannerCamera } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
 import type { SyncApi } from '@/entities/synced-vault'
@@ -8,7 +9,10 @@ import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
 import type { SubscriptionApi } from '@/entities/subscription'
 
-/** What the settings of the phone read and change, and the opener of a web page in the browser of the phone. */
+/**
+ * What the settings of the phone read and change, the opener of a web page in the browser of the phone, and the camera
+ * that reads the QR code of another device, the one of the phone when none is given.
+ */
 export interface SettingsApis {
   readonly identity: IdentityApi
   readonly sync: SyncApi
@@ -20,4 +24,5 @@ export interface SettingsApis {
   readonly language: ReturnType<typeof useDictationLanguage>
   readonly tabTransition: ReturnType<typeof useTabTransition>
   readonly openLink: (url: string) => void
+  readonly camera?: ScannerCamera
 }

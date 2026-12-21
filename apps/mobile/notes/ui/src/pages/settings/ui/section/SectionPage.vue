@@ -26,7 +26,14 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; create: []; restore: []; 'open-problem': [id: string] }>()
+const emit = defineEmits<{
+  open: [page: string]
+  create: []
+  restore: []
+  scan: []
+  link: []
+  'open-problem': [id: string]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const { settings, sync, subscription, problems } = props.screen
@@ -71,6 +78,8 @@ function onChooseTransition(id: string): void {
       :identity="sync.phoneIdentity.value"
       @create="emit('create')"
       @restore="emit('restore')"
+      @scan="emit('scan')"
+      @link="emit('link')"
     />
     <SubscriptionPage
       v-else-if="block === 'subscription'"
