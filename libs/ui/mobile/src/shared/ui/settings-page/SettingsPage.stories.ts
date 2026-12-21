@@ -12,7 +12,7 @@ const meta: Meta = {
     components: { SettingsPage, SettingsGroup, ValueRow },
     template: `
       <div style="block-size: 100dvh">
-        <SettingsPage title="Garden">
+        <SettingsPage heading="Garden">
           <SettingsGroup title="Beds">
             <ValueRow title="Roses" value="4 m" />
             <ValueRow title="Herbs" value="2 m" />

@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /**
- * A page of settings on a phone: its title and the groups the caller draws under it, with room kept at the foot for
+ * A page of settings on a phone: its heading and the groups the caller draws under it, with room kept at the foot for
  * the floating buttons the screen lays over every page (see PageFoot).
  */
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ title: string }>()
+defineProps<{ heading: string }>()
 </script>
 
 <template>
   <div class="numen settings-page">
     <div class="settings-page__scroll">
-      <h1 class="settings-page__title">{{ title }}</h1>
+      <h1 class="settings-page__title">{{ heading }}</h1>
       <slot />
     </div>
     <slot name="sheet" />
