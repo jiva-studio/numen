@@ -93,7 +93,7 @@ func (a *App) Mount(s *server.Server) error {
 	}
 	core := account.NewClient(endpoint)
 	a.runtime = newRuntime(parts{
-		identity: hostidentity.New(core), core: core, health: besthealth.New(health.NewClient(endpoint)), clock: clock.System{}, data: datafile.New(),
+		identity: hostidentity.New(core), core: core, health: besthealth.New(health.NewClient(endpoint)), clock: clock.System{}, data: datafile.New(s.GetDataDir),
 	})
 	service := s.NewAPI(api.Service)
 	mountMethods(service, a.runtime)

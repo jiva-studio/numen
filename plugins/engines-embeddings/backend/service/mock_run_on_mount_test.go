@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/hostmodel"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 )
 
@@ -126,7 +127,7 @@ func TestTheModelLoadsOnTheFirstEmbed(t *testing.T) {
 
 func TestTheHandlerDescribesAndIndexesWithTheModelTheEnvironmentNames(t *testing.T) {
 	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
-	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(noHealth, console.Report))
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(noHealth, console.Report))
 
 	described, err := h.Describe(t.Context())
 	if err != nil {
@@ -149,7 +150,7 @@ func TestASearchAsksThePlaceWithTheVectorOfTheQueryAndAnswersItsChunks(t *testin
 	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
 	place := &nearestPlace{matches: []host.NearestMatch{{ChunkID: "41", Similarity: 0.8}, {ChunkID: "7", Similarity: 0.5}}}
 	var vaults []string
-	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork), func(vaultID string) (host.PlaceSearch, error) {
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, hosttest.NewQueue().EnqueueWork), func(vaultID string) (host.PlaceSearch, error) {
 		vaults = append(vaults, vaultID)
 		return place, nil
 	}, sourcehealth.New(noHealth, console.Report))

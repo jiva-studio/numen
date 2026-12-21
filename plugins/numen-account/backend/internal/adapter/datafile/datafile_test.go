@@ -16,7 +16,7 @@ import (
 
 func TestFile_KeepsTheWaitingDeletionsAndTheSightingsAcrossARestart(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	before := datafile.New()
+	before := datafile.New(cache.GetDataDir)
 	if err := before.GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestFile_KeepsTheWaitingDeletionsAndTheSightingsAcrossARestart(t *testing.T
 		t.Fatal(err)
 	}
 
-	after := datafile.New()
+	after := datafile.New(cache.GetDataDir)
 
 	isPending, err := after.GetDeletions("https://account.example/").IsDeletionPending(t.Context(), "acct-1")
 	if err != nil || !isPending {
@@ -40,7 +40,7 @@ func TestFile_KeepsTheWaitingDeletionsAndTheSightingsAcrossARestart(t *testing.T
 
 func TestFile_ForgetsADeletionOnceItIsCleared(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	deletions := datafile.New().GetDeletions("https://account.example")
+	deletions := datafile.New(cache.GetDataDir).GetDeletions("https://account.example")
 	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestFile_ForgetsADeletionOnceItIsCleared(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if isPending, err := datafile.New().GetDeletions("https://account.example").IsDeletionPending(t.Context(), "acct-1"); err != nil || isPending {
+	if isPending, err := datafile.New(cache.GetDataDir).GetDeletions("https://account.example").IsDeletionPending(t.Context(), "acct-1"); err != nil || isPending {
 		t.Errorf("IsDeletionPending = %v, %v; want false", isPending, err)
 	}
 }
@@ -66,7 +66,7 @@ func TestFile_KeepsItsDataInAFileOnlyThisUserReads(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "account")
 	t.Setenv(cache.EnvDataDir, dir)
 
-	if err := datafile.New().WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
+	if err := datafile.New(cache.GetDataDir).WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -86,7 +86,7 @@ func TestFile_KeepsItsDataInAFileOnlyThisUserReads(t *testing.T) {
 func TestFile_KeepsTheDataInMemoryWhereTheHostGrantsNoFolder(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, "")
 	t.Chdir(t.TempDir())
-	file := datafile.New()
+	file := datafile.New(cache.GetDataDir)
 	deletions := file.GetDeletions("https://account.example")
 
 	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
@@ -114,7 +114,7 @@ func TestFile_ReportsADataFileItCannotRead(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	file := datafile.New()
+	file := datafile.New(cache.GetDataDir)
 	deletions := file.GetDeletions("https://account.example")
 
 	_, readErr := file.ReadEntrySightings(t.Context())
@@ -136,7 +136,7 @@ func TestFile_KeepsTheCauseWhenTheDataFileIsAFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := datafile.New().ReadEntrySightings(t.Context())
+	_, err := datafile.New(cache.GetDataDir).ReadEntrySightings(t.Context())
 
 	if _, isPathError := errors.AsType[*fs.PathError](err); !isPathError {
 		t.Errorf("ReadEntrySightings = %v, want the error of the file system", err)
@@ -145,10 +145,10 @@ func TestFile_KeepsTheCauseWhenTheDataFileIsAFolder(t *testing.T) {
 
 func TestFile_MarksADeletionInADataFileWithOnlySightings(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	if err := datafile.New().WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
+	if err := datafile.New(cache.GetDataDir).WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
 		t.Fatal(err)
 	}
-	deletions := datafile.New().GetDeletions("https://account.example")
+	deletions := datafile.New(cache.GetDataDir).GetDeletions("https://account.example")
 
 	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestFile_MarksADeletionInADataFileWithOnlySightings(t *testing.T) {
 
 func TestFile_KeepsTheDeletionsOfTwoAddressesThatAreNotAddressesApart(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	file := datafile.New()
+	file := datafile.New(cache.GetDataDir)
 
 	if err := file.GetDeletions("account one").MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestFile_KeepsTheDeletionsOfTwoAddressesThatAreNotAddressesApart(t *testing
 
 func TestFile_ClearsOneDeletionAndKeepsTheOthersOfTheServer(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	deletions := datafile.New().GetDeletions("https://account.example")
+	deletions := datafile.New(cache.GetDataDir).GetDeletions("https://account.example")
 	for _, account := range []string{"acct-1", "acct-2", "acct-3"} {
 		if err := deletions.MarkDeletion(t.Context(), account); err != nil {
 			t.Fatal(err)
@@ -199,7 +199,7 @@ func TestFile_WritesNothingForAChangeThatChangesNothing(t *testing.T) {
 	skipWithoutPermissions(t)
 	dir := t.TempDir()
 	t.Setenv(cache.EnvDataDir, dir)
-	deletions := datafile.New().GetDeletions("https://account.example")
+	deletions := datafile.New(cache.GetDataDir).GetDeletions("https://account.example")
 	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestFile_ReportsAFolderItCannotMake(t *testing.T) {
 	})
 	t.Setenv(cache.EnvDataDir, filepath.Join(parent, "account"))
 
-	err := datafile.New().WriteEntrySightings(t.Context(), map[string]int64{"entry": 42})
+	err := datafile.New(cache.GetDataDir).WriteEntrySightings(t.Context(), map[string]int64{"entry": 42})
 
 	if !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("WriteEntrySightings = %v, want the error of the file system", err)
@@ -246,11 +246,11 @@ func TestFile_ReportsAFolderItCannotMake(t *testing.T) {
 
 func TestFile_KeepsTheChoiceOfEachServerAcrossARestart(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	if err := datafile.New().GetChoices("https://account.example").Choose(t.Context(), "acct-1"); err != nil {
+	if err := datafile.New(cache.GetDataDir).GetChoices("https://account.example").Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
 
-	after := datafile.New()
+	after := datafile.New(cache.GetDataDir)
 
 	if isChosen, err := after.GetChoices("https://account.example/").IsChosen(t.Context(), "acct-1"); err != nil || !isChosen {
 		t.Errorf("IsChosen = %v, %v; want the choice kept", isChosen, err)
@@ -270,7 +270,7 @@ func TestFile_ReportsAChoiceItCannotReadWithTheCause(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	isChosen, err := datafile.New().GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
+	isChosen, err := datafile.New(cache.GetDataDir).GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
 
 	if _, isSyntax := errors.AsType[*json.SyntaxError](err); !isSyntax || isChosen {
 		t.Errorf("IsChosen = %v, %v; want the syntax error of the data file", isChosen, err)
@@ -288,7 +288,7 @@ func writeNullLists(t *testing.T) {
 
 func TestFile_RecordsAChoiceInADataFileWhoseListsAreNull(t *testing.T) {
 	writeNullLists(t)
-	choices := datafile.New().GetChoices("https://account.example")
+	choices := datafile.New(cache.GetDataDir).GetChoices("https://account.example")
 
 	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
@@ -301,7 +301,7 @@ func TestFile_RecordsAChoiceInADataFileWhoseListsAreNull(t *testing.T) {
 
 func TestFile_RecordsADeletionInADataFileWhoseListsAreNull(t *testing.T) {
 	writeNullLists(t)
-	deletions := datafile.New().GetDeletions("https://account.example")
+	deletions := datafile.New(cache.GetDataDir).GetDeletions("https://account.example")
 
 	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)

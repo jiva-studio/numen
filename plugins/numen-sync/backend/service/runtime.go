@@ -55,14 +55,15 @@ var errNotConfigured = sessiondomain.ErrNoServer
 
 // parts are the adapters the runtime builds a sync from.
 type parts struct {
-	identity *accountadapter.Account
-	client   *account.Client
-	health   *health.Client
-	reports  *besthealth.Health
-	clock    ports.Clock
-	vaults   *hostvault.Vaults
-	state    *hoststore.State
-	process  ports.ProcessKeeper
+	identity   *accountadapter.Account
+	client     *account.Client
+	health     *health.Client
+	reports    *besthealth.Health
+	clock      ports.Clock
+	vaults     *hostvault.Vaults
+	state      *hoststore.State
+	process    ports.ProcessKeeper
+	getDataDir func() (string, error)
 }
 
 // runtime keeps the sign-in and the sync loop running against the servers of the settings server and signInServer,
@@ -81,7 +82,7 @@ func newRuntime(p parts) *runtime {
 	p.reports = besthealth.New(p.health, logging.Warn)
 	r := &runtime{
 		parts: p, wakes: loops.NewWakes(p.clock), settings: settingswire.New(p.health, logging.Warn, cloud.CheckAddress),
-		options: settingswire.NewOptions(defaultInterval, defaultRemovalDelay), failures: errorwire.NewFailures(), session: nil, choices: choicefile.New(),
+		options: settingswire.NewOptions(defaultInterval, defaultRemovalDelay), failures: errorwire.NewFailures(), session: nil, choices: choicefile.New(p.getDataDir),
 	}
 	r.session = loops.NewSupervisor(r.start)
 	return r
