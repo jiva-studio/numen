@@ -28,3 +28,6 @@ var findEntrySQL string
 
 //go:embed sql/has_change_after.sql
 var hasChangeAfterSQL string
+
+//go:embed sql/remove_before.sql
+var removeBeforeSQL string

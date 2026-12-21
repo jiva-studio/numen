@@ -75,6 +75,14 @@ func (r *Repository) HasChangeAfter(ctx context.Context, vaultID domain.VaultID,
 	return isChanged, nil
 }
 
+// RemoveEntriesBefore drops the entries of every vault recorded before the instant.
+func (r *Repository) RemoveEntriesBefore(ctx context.Context, before time.Time) error {
+	if _, err := r.write.ExecContext(ctx, removeBeforeSQL, before.UnixNano()); err != nil {
+		return fmt.Errorf("drop the history before %s: %w", before.Format(time.RFC3339), err)
+	}
+	return nil
+}
+
 // ListReferencedHashes returns every content hash an entry references, the one whose last reference is oldest first.
 func (r *Repository) ListReferencedHashes(ctx context.Context) (hashes []string, err error) {
 	rows, err := r.read.QueryContext(ctx, listHashesSQL)
@@ -111,11 +119,11 @@ func (r *Repository) list(ctx context.Context, query string, args ...any) (entri
 	return entries, rows.Err()
 }
 
-func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry) error {
+func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry, window time.Duration) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		id, last, err := scan(tx.QueryRowContext(ctx, lastOfFileSQL, string(vaultID), entry.Path))
 		switch {
-		case err == nil && history.CanMerge(last, entry):
+		case err == nil && history.CanMerge(last, entry, window):
 			_, err = tx.ExecContext(ctx, mergeSQL, entry.HashAfter, entry.Time.UnixNano(), id)
 			return err
 		case err != nil && !errors.Is(err, sql.ErrNoRows):

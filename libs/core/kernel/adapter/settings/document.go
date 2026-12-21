@@ -24,6 +24,7 @@ type File struct {
 	Performance Performance `json:"performance"`
 	Compute     Compute     `json:"compute"`
 	Search      Search      `json:"search"`
+	History     History     `json:"history"`
 	Texts       Texts
 	Plugins     map[string]map[string]any
 	Connections []connection.Connection
@@ -37,6 +38,7 @@ type appObject struct {
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
 	Search      *Search          `json:"search"`
+	History     History          `json:"history"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -52,6 +54,7 @@ type appSections struct {
 	Performance *Performance     `json:"performance"`
 	Compute     *Compute         `json:"compute"`
 	Search      *Search          `json:"search"`
+	History     *History         `json:"history"`
 	Logging     *LoggingSettings `json:"logging"`
 	Keys        *Keys            `json:"keys"`
 	Vaults      *Vaults          `json:"vaults"`
@@ -91,7 +94,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appObject{
-			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search,
+			f.Appearance, f.Titles, f.Editor, f.Performance, f.Compute, &f.Search, f.History,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}},
 	}
@@ -189,7 +192,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
 	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Editor, &f.Performance, &f.Compute, &f.Search, &f.History, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
 	if len(launch.Rules) > 0 {
@@ -293,6 +296,7 @@ func DefaultFile() File {
 		Performance: DefaultPerformance(),
 		Compute:     DefaultCompute(),
 		Search:      DefaultSearch(),
+		History:     DefaultHistory(),
 		Texts:       DefaultTexts(),
 		Plugins:     map[string]map[string]any{},
 	}

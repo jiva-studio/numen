@@ -236,3 +236,46 @@ func TestAWriteOfANotePastOneMegabyteIsRecordedWithoutItsContent(t *testing.T) {
 		t.Errorf("the content before reads %q", got)
 	}
 }
+
+func TestSavesOfThePersonMergeWithinTheWindowInForce(t *testing.T) {
+	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f.limits.Limits.MergeWindow = time.Minute
+
+	f.write(t.Context(), t, "Heat.md", heatAfter)
+	f.clock.Advance(30 * time.Second)
+	f.write(t.Context(), t, "Heat.md", heatLater)
+
+	if entries := f.fileEntries(t, "Heat.md"); len(entries) != 1 {
+		t.Fatalf("two saves 30 s apart with a window of a minute made %d entries: %+v", len(entries), entries)
+	}
+
+	f.limits.Limits.MergeWindow = 5 * time.Second
+	f.clock.Advance(10 * time.Second)
+	f.write(t.Context(), t, "Heat.md", heatLast)
+
+	if entries := f.fileEntries(t, "Heat.md"); len(entries) != 2 {
+		t.Errorf("a save 10 s later with a window of 5 s made %d entries in all: %+v", len(entries), entries)
+	}
+}
+
+func TestAWriteKeepsTheContentOfANoteWithinTheSizeInForce(t *testing.T) {
+	large := "# Heat\n" + strings.Repeat("Heat flows from the warmer body. ", 1<<15)
+	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
+	f.limits.Limits.MaxContentSize = 2 << 20
+
+	f.write(t.Context(), t, "Heat.md", large)
+
+	entries := f.fileEntries(t, "Heat.md")
+	if len(entries) != 1 || !f.isContentKept(t, entries[0].HashAfter) {
+		t.Errorf("a note of about 1 MB is not kept with a limit of 2 MB: %+v", entries)
+	}
+
+	f.limits.Limits.MaxContentSize = 1 << 10
+	f.clock.Advance(time.Minute)
+	f.write(t.Context(), t, "Heat.md", "# Heat\n"+strings.Repeat("Heat flows from the warmer body. ", 64))
+
+	entries = f.fileEntries(t, "Heat.md")
+	if len(entries) != 2 || f.isContentKept(t, entries[1].HashAfter) {
+		t.Errorf("a note past a limit of 1 KB is kept: %+v", entries)
+	}
+}

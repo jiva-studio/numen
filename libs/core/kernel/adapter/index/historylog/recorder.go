@@ -14,6 +14,11 @@ type Contents interface {
 	PutContent(ctx context.Context, content []byte) (string, error)
 }
 
+// Limits are the limits of the history in force when a write is recorded.
+type Limits interface {
+	GetLimits() history.Limits
+}
+
 // Clock is when a write is recorded.
 type Clock interface {
 	Now() time.Time
@@ -24,11 +29,18 @@ type Recorder struct {
 	repo     *Repository
 	contents Contents
 	clock    Clock
+	limits   Limits
 }
 
-// NewRecorder returns a recorder whose entries carry the time of clock.
-func NewRecorder(repo *Repository, contents Contents, clock Clock) *Recorder {
-	return &Recorder{repo: repo, contents: contents, clock: clock}
+// NewRecorder returns a recorder whose entries carry the time of clock and that keeps the contents and merges the
+// saves within the limits in force.
+func NewRecorder(repo *Repository, contents Contents, clock Clock, limits Limits) *Recorder {
+	return &Recorder{repo: repo, contents: contents, clock: clock, limits: limits}
+}
+
+// IsContentKept reports whether the content of the file at the path with size bytes is kept.
+func (r *Recorder) IsContentKept(path string, size int64) bool {
+	return history.IsContentKept(path, size, r.limits.GetLimits().MaxContentSize)
 }
 
 // Record keeps the contents of the change, then adds its entry, so an entry never names a content that was not
@@ -46,5 +58,5 @@ func (r *Recorder) Record(ctx context.Context, change history.Change) error {
 		Kind: change.Kind, Path: change.Path, PathBefore: change.PathBefore,
 		HashBefore: change.Before.Hash, HashAfter: change.After.Hash,
 		Caller: vaultdomain.GetCaller(ctx), Run: vaultdomain.GetRun(ctx), Time: r.clock.Now(),
-	})
+	}, r.limits.GetLimits().MergeWindow)
 }

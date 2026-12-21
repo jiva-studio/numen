@@ -8,19 +8,21 @@ import (
 	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 )
 
-// Trims runs the trims of the contents of the history beside a window, from its start until it closes.
+// Trims runs the trims of the history beside a window, and follows the settings of its limits, from its start until
+// it closes.
 type Trims struct {
 	keep    *historyusecase.KeepContentTrimmed
+	follow  *historyusecase.FollowLimits
 	report  window.ErrorHandler
 	closed  chan struct{}
 	closing sync.Once
 	running sync.WaitGroup
 }
 
-// NewTrims returns the trims over the use case that keeps the contents within their limit. A trim that fails goes
-// to report.
-func NewTrims(keep *historyusecase.KeepContentTrimmed, report window.ErrorHandler) *Trims {
-	return &Trims{keep: keep, report: report, closed: make(chan struct{})}
+// NewTrims returns the trims over the use case that keeps the history within its limits and the one that follows
+// them. A trim that fails goes to report.
+func NewTrims(keep *historyusecase.KeepContentTrimmed, follow *historyusecase.FollowLimits, report window.ErrorHandler) *Trims {
+	return &Trims{keep: keep, follow: follow, report: report, closed: make(chan struct{})}
 }
 
 // Start starts the trims. They end when Stop is called or ctx ends.
@@ -32,6 +34,9 @@ func (t *Trims) Start(ctx context.Context) {
 		case <-t.closed:
 		case <-ctx.Done():
 		}
+	})
+	t.running.Go(func() {
+		t.follow.Execute(ctx)
 	})
 	t.running.Go(func() {
 		t.keep.Execute(ctx, t.report)

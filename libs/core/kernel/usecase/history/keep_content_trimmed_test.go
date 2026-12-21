@@ -28,7 +28,7 @@ func (f historyFixture) isHistoryEmpty() bool {
 func TestContentIsTrimmedWhenTheWindowStartsAndEveryHourAfter(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1), "Beta.md": getProse(2)})
 	f.write(t.Context(), t, "Alpha.md", getProse(11))
-	trim := history.NewTrimContent(f.db.Vaults().History(), f.objects, f.clock, 0)
+	trim := f.newTrim(f.objects, historydomain.Limits{})
 	keep := history.NewKeepContentTrimmed(trim, f.clock)
 	ctx, stop := context.WithCancel(t.Context())
 	var running sync.WaitGroup
@@ -69,7 +69,7 @@ func (s *unreadableOnce) ListContents(ctx context.Context) ([]historydomain.Stor
 func TestContentIsTrimmedAnHourAfterATrimFails(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1)})
 	f.write(t.Context(), t, "Alpha.md", getProse(11))
-	trim := history.NewTrimContent(f.db.Vaults().History(), &unreadableOnce{ContentStore: f.objects}, f.clock, 0)
+	trim := f.newTrim(&unreadableOnce{ContentStore: f.objects}, historydomain.Limits{})
 	keep := history.NewKeepContentTrimmed(trim, f.clock)
 	ctx, stop := context.WithCancel(t.Context())
 	reported := make(chan error, 1)

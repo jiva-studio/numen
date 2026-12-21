@@ -219,6 +219,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
 	base.FollowSetting = settingswiring.FollowSetting(settings)
+	base.HistoryLimits = settingswiring.NewFollowHistoryLimits(settings, c.HistorySize)
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
 	return settings, plan, base
@@ -231,11 +232,7 @@ func recordHistory(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwir
 }
 
 func newHistoryTrims(c Config, res *Resources, v vaultwiring.Parts, db *vaultwiring.Index) *windowhistory.Trims {
-	limit := c.HistorySize
-	if limit == 0 {
-		limit = vaultwiring.DesktopHistorySize
-	}
-	return windowhistory.NewTrims(vaultwiring.NewKeepHistoryTrimmed(v, db, limit), getErrorHandler(c.IndexPath, res))
+	return windowhistory.NewTrims(vaultwiring.NewKeepHistoryTrimmed(v, db), v.HistoryLimits, getErrorHandler(c.IndexPath, res))
 }
 
 func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {

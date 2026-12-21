@@ -10,6 +10,8 @@ import (
 const (
 	agentsPlugin = "md.numen.agents.tools.vault"
 	heatRun      = "01JRUNHEAT0000000000000000"
+	mergeWindow  = 10 * time.Second
+	maxNoteSize  = 1 << 20
 )
 
 // byVaultProvider is a write of a plugin whose manifest declares the capability vault.provider: it copies the
@@ -59,14 +61,14 @@ func TestSavesOfThePersonWithinTenSecondsMerge(t *testing.T) {
 	last := getSave("Heat.md", getNoon())
 
 	for _, after := range []time.Duration{time.Second, 5 * time.Second, 10 * time.Second} {
-		if !history.CanMerge(last, getSave("Heat.md", getNoon().Add(after))) {
+		if !history.CanMerge(last, getSave("Heat.md", getNoon().Add(after)), mergeWindow) {
 			t.Errorf("a save %v after the last one does not merge", after)
 		}
 	}
 }
 
 func TestASaveOfThePersonElevenSecondsLaterDoesNotMerge(t *testing.T) {
-	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(11*time.Second))) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(11*time.Second)), mergeWindow) {
 		t.Error("a save 11 s after the last one merges")
 	}
 }
@@ -75,31 +77,43 @@ func TestASaveBackToTheStateBeforeTheLastDoesNotMerge(t *testing.T) {
 	back := getSave("Heat.md", getNoon().Add(2*time.Second))
 	back.HashBefore, back.HashAfter = "b", "a"
 
-	if history.CanMerge(getSave("Heat.md", getNoon()), back) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), back, mergeWindow) {
 		t.Error("a save back to the content before the last save merges into it")
 	}
 }
 
+func TestASaveMergesWithinTheWindowGiven(t *testing.T) {
+	last := getSave("Heat.md", getNoon())
+	next := getSave("Heat.md", getNoon().Add(30*time.Second))
+
+	if !history.CanMerge(last, next, time.Minute) {
+		t.Error("a save 30 s after the last one does not merge within a window of a minute")
+	}
+	if history.CanMerge(last, next, mergeWindow) {
+		t.Error("a save 30 s after the last one merges within a window of 10 s")
+	}
+}
+
 func TestSavesOfTwoNotesDoNotMerge(t *testing.T) {
-	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Cold.md", getNoon().Add(time.Second))) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Cold.md", getNoon().Add(time.Second)), mergeWindow) {
 		t.Error("saves of two notes merge")
 	}
 }
 
 func TestWritesOfAnAgentNeverMerge(t *testing.T) {
-	if history.CanMerge(getAgentWrite("Heat.md", getNoon()), getAgentWrite("Heat.md", getNoon().Add(time.Second))) {
+	if history.CanMerge(getAgentWrite("Heat.md", getNoon()), getAgentWrite("Heat.md", getNoon().Add(time.Second)), mergeWindow) {
 		t.Error("two writes of an agent run merge")
 	}
 }
 
 func TestASaveOfThePersonDoesNotMergeIntoAnAgentWrite(t *testing.T) {
-	if history.CanMerge(getAgentWrite("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(2*time.Second))) {
+	if history.CanMerge(getAgentWrite("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(2*time.Second)), mergeWindow) {
 		t.Error("a save of the person merges into a write of an agent")
 	}
 }
 
 func TestAnAgentWriteDoesNotMergeIntoASaveOfThePerson(t *testing.T) {
-	if history.CanMerge(getSave("Heat.md", getNoon()), getAgentWrite("Heat.md", getNoon().Add(2*time.Second))) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getAgentWrite("Heat.md", getNoon().Add(2*time.Second)), mergeWindow) {
 		t.Error("a write of an agent merges into a save of the person")
 	}
 }
@@ -107,28 +121,37 @@ func TestAnAgentWriteDoesNotMergeIntoASaveOfThePerson(t *testing.T) {
 func TestAMoveDoesNotMergeIntoASave(t *testing.T) {
 	move := history.Entry{Kind: history.KindMove, PathBefore: "Heat.md", Path: "Physics/Heat.md", Time: getNoon().Add(time.Second)}
 
-	if history.CanMerge(getSave("Heat.md", getNoon()), move) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), move, mergeWindow) {
 		t.Error("a move merges into a save")
 	}
 }
 
 func TestTheContentOfANoteUpToOneMegabyteIsStored(t *testing.T) {
 	for _, size := range []int64{0, 3000, 1 << 20} {
-		if !history.IsContentKept("Heat.md", size) {
+		if !history.IsContentKept("Heat.md", size, maxNoteSize) {
 			t.Errorf("the content of a note of %d bytes is not kept", size)
 		}
 	}
 }
 
 func TestTheContentOfANotePastOneMegabyteIsNotStored(t *testing.T) {
-	if history.IsContentKept("Heat.md", 1<<20+1) {
+	if history.IsContentKept("Heat.md", 1<<20+1, maxNoteSize) {
 		t.Error("the content of a note past 1 MB is kept")
+	}
+}
+
+func TestTheContentOfANoteIsKeptUpToTheSizeGiven(t *testing.T) {
+	if !history.IsContentKept("Heat.md", 3<<20, 4<<20) {
+		t.Error("a note of 3 MB is not kept with a limit of 4 MB")
+	}
+	if history.IsContentKept("Heat.md", 3000, 2000) {
+		t.Error("a note of 3000 bytes is kept with a limit of 2000 bytes")
 	}
 }
 
 func TestTheContentOfAFileThatIsNotTextIsNotStored(t *testing.T) {
 	for _, path := range []string{"Lectures/Heat.pdf", "Images/Kettle.png", "Recordings/Lecture.m4a"} {
-		if history.IsContentKept(path, 3000) {
+		if history.IsContentKept(path, 3000, maxNoteSize) {
 			t.Errorf("the content of %s is kept", path)
 		}
 	}

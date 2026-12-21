@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -11,11 +12,23 @@ import (
 
 const unlimited = int64(1) << 40
 
-func (f historyFixture) trim(t *testing.T, limit int64) {
+func (f historyFixture) newTrim(contents history.ContentStore, limits historydomain.Limits) *history.TrimContent {
+	return history.NewTrimContent(history.TrimContentDeps{
+		References: f.db.Vaults().History(), Entries: f.db.Vaults().History(), Contents: contents, Clock: f.clock,
+		Limits: &testsupport.HistoryLimits{Limits: limits},
+	})
+}
+
+func (f historyFixture) trimWithin(t *testing.T, limits historydomain.Limits) {
 	t.Helper()
-	if err := history.NewTrimContent(f.db.Vaults().History(), f.objects, f.clock, limit).Execute(t.Context()); err != nil {
+	if err := f.newTrim(f.objects, limits).Execute(t.Context()); err != nil {
 		t.Fatalf("trim: %v", err)
 	}
+}
+
+func (f historyFixture) trim(t *testing.T, limit int64) {
+	t.Helper()
+	f.trimWithin(t, historydomain.Limits{Size: limit})
 }
 
 func TestContentPastTheLimitIsDroppedOldestFirst(t *testing.T) {
@@ -112,5 +125,68 @@ func TestReferencedContentOlderThanAnHourIsStored(t *testing.T) {
 		if !f.isContentKept(t, domain.HashContent([]byte(getProse(seed)))) {
 			t.Errorf("the content of prose %d, which a row references, was removed", seed)
 		}
+	}
+}
+
+func TestEntriesPastTheAgeAreDroppedWithTheirContents(t *testing.T) {
+	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1), "Beta.md": getProse(2)})
+	now := testsupport.GetMachine().Now()
+	f.clock.Set(now.Add(-10 * 24 * time.Hour))
+	f.write(t.Context(), t, "Alpha.md", getProse(11))
+	f.clock.Set(now.Add(-24 * time.Hour))
+	f.write(t.Context(), t, "Beta.md", getProse(12))
+	f.clock.Set(now.Add(2 * time.Hour))
+
+	f.trimWithin(t, historydomain.Limits{Size: unlimited, Age: 3 * 24 * time.Hour})
+
+	if entries := f.fileEntries(t, "Alpha.md"); len(entries) != 0 {
+		t.Errorf("an entry of 10 days ago is kept with an age of 3 days: %+v", entries)
+	}
+	if entries := f.fileEntries(t, "Beta.md"); len(entries) != 1 {
+		t.Errorf("an entry of a day ago was dropped with an age of 3 days: %+v", entries)
+	}
+	for seed, isKept := range map[uint64]bool{1: false, 11: false, 2: true, 12: true} {
+		if f.isContentKept(t, domain.HashContent([]byte(getProse(seed)))) != isKept {
+			t.Errorf("the content of prose %d is kept: %v, want %v", seed, !isKept, isKept)
+		}
+	}
+}
+
+func TestEntriesStayWithoutAnAge(t *testing.T) {
+	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1)})
+	now := testsupport.GetMachine().Now()
+	f.clock.Set(now.Add(-400 * 24 * time.Hour))
+	f.write(t.Context(), t, "Alpha.md", getProse(11))
+	f.clock.Set(now)
+
+	f.trimWithin(t, historydomain.Limits{Size: unlimited})
+
+	if entries := f.fileEntries(t, "Alpha.md"); len(entries) != 1 {
+		t.Errorf("an entry of 400 days ago was dropped without an age: %+v", entries)
+	}
+}
+
+func TestTheSizeInForceAtEachTrimApplies(t *testing.T) {
+	f := openHistoryFixture(t, map[string]string{"Alpha.md": getProse(1)})
+	f.write(t.Context(), t, "Alpha.md", getProse(11))
+	limits := &testsupport.HistoryLimits{Limits: historydomain.Limits{Size: unlimited}}
+	trim := history.NewTrimContent(history.TrimContentDeps{
+		References: f.db.Vaults().History(), Entries: f.db.Vaults().History(), Contents: f.objects, Clock: f.clock,
+		Limits: limits,
+	})
+	if err := trim.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !f.isContentKept(t, domain.HashContent([]byte(getProse(11)))) {
+		t.Fatal("the content was dropped under an unlimited size")
+	}
+
+	limits.Limits.Size = 0
+	if err := trim.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if f.isContentKept(t, domain.HashContent([]byte(getProse(11)))) {
+		t.Error("the content is kept after the size was lowered to zero")
 	}
 }

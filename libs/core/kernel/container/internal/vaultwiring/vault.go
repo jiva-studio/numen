@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/trash"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
 	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
@@ -40,6 +41,7 @@ type Parts struct {
 	ChunkPolicy   ChunkPolicy
 	RecordLog     index.QueryLogFunc
 	AbsentFiles   vaultport.AbsentFiles
+	HistoryLimits *history.FollowLimits
 }
 
 // Locations are the files and folders the vaults of an installation are opened with.

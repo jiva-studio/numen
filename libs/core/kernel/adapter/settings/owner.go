@@ -139,6 +139,7 @@ func (f *File) resetApp(declared manifest.Setting) {
 	default:
 		f.Editor.reset(declared.Key)
 		f.Search.reset(declared.Key)
+		f.History.reset(declared.Key)
 	}
 }
 

@@ -44,7 +44,7 @@ func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault
 	testsupport.CloseAfter(t, db)
 	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"))
 	writers := vaultwriter.VaultWriters{
-		Locks: vaultwriter.NewLocks(), History: historylog.NewRecorder(db.Vaults().History(), objects, testsupport.NewClock()),
+		Locks: vaultwriter.NewLocks(), History: historylog.NewRecorder(db.Vaults().History(), objects, testsupport.NewClock(), testsupport.NewHistoryLimits()),
 	}
 	undo := note.NewUndoRun(note.UndoRunDeps{Entries: db.Vaults().History(), Contents: objects, Readers: vaultreader.Readers{}, Writers: writers})
 	restore := note.NewRestoreChange(note.RestoreChangeDeps{Vaults: vaultList{v}, Entries: db.Vaults().History(), Contents: objects, Writers: writers})
