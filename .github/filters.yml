@@ -241,6 +241,10 @@ mobile:
   - plugins/engines-embeddings/manifest.json
   - plugins/engines-embeddings/go.mod
   - plugins/engines-embeddings/backend/**
+  - plugins/tools-taxonomy/*.go
+  - plugins/tools-taxonomy/manifest.json
+  - plugins/tools-taxonomy/go.mod
+  - plugins/tools-taxonomy/backend/**
   - libs/shared/onnx/**
   - libs/shared/tokenizer/**
   - apps/mobile/notes/*.go
