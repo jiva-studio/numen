@@ -5,12 +5,13 @@
  * a name a file already has. The vaults of Numen Sync are the Sync plugin's, so that one call is stood in for at the
  * edge, in the window's own types.
  */
-import { NOTE_ERROR_CODE, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
+import { NOTE_ERROR_CODE, NOTE_ROLE, SEARCH_MODE, type NoteRoleCode } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { READING, VAULTS, type Entry, type StoryVault } from './vaults'
+import { findText, getGraph } from './reading'
+import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
 
 /** The one health item of the phone: the chat limit of Numen Compute is reached. */
 export const COMPUTE_LIMIT = {
@@ -31,7 +32,7 @@ interface StoryHealthItem {
 const SEVERITY_WARNING = 2
 const SEVERITY_ERROR = 3
 
-/** Numen Sync stopped: the phone could not sign in, so the round of the garden failed and the synced vaults are not
+/** Numen Sync stopped: the phone could not sign in, so the round of the notebook failed and the synced vaults are not
  * listed. */
 export const SYNC_FAILURE = {
   health: [
@@ -39,7 +40,7 @@ export const SYNC_FAILURE = {
       pluginId: 'org.example.sync',
       key: 'round-failed',
       severity: SEVERITY_WARNING,
-      text: 'Could not sync the vault «Garden»',
+      text: 'Could not sync the vault «Notebook»',
     },
     {
       pluginId: 'org.example.sync',
@@ -80,52 +81,6 @@ function listFolder(vault: { readonly entries: readonly Entry[] }, folder: strin
         isAbsent: entry.isAbsent ?? false,
       })),
   ]
-}
-
-function getSides(entries: readonly Entry[], focus: string) {
-  const entry = entries.find((one) => one.path === focus)
-  const findReferrers = (side: 'parents' | 'children' | 'jumps') =>
-    entries.filter((one) => one[side]?.includes(focus)).map((one) => one.path)
-  const join = (own: readonly string[] | undefined, other: readonly string[]) => [
-    ...new Set([...(own ?? []), ...other]),
-  ]
-  return {
-    parents: join(entry?.parents, findReferrers('children')),
-    children: join(entry?.children, findReferrers('parents')),
-    jumps: join(entry?.jumps, findReferrers('jumps')),
-  }
-}
-
-function getGraph(entries: readonly Entry[], focus: string) {
-  if (!entries.some((entry) => entry.path === focus)) return {}
-  const toNote = (path: string) => ({
-    path,
-    title: entries.find((entry) => entry.path === path)?.title ?? path,
-  })
-  const { parents, children, jumps } = getSides(entries, focus)
-  return {
-    focus: toNote(focus),
-    relatedNotes: [
-      ...parents.map((path) => ({ note: toNote(path), relation: NOTE_RELATION.PARENT })),
-      ...children.map((path) => ({ note: toNote(path), relation: NOTE_RELATION.CHILD })),
-      ...jumps.map((path) => ({ note: toNote(path), relation: NOTE_RELATION.JUMP })),
-    ],
-    noteConnections: [
-      ...parents.map((path) => ({ first: path, second: focus, role: NOTE_ROLE.CHILD })),
-      ...children.map((path) => ({ first: focus, second: path, role: NOTE_ROLE.CHILD })),
-      ...jumps.map((path) => ({ first: path, second: focus, role: NOTE_ROLE.JUMP })),
-    ],
-  }
-}
-
-function findText(entries: readonly Entry[], query: string) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return entries
-    .filter(
-      (entry) =>
-        words.length > 0 && words.every((word) => entry.body?.toLowerCase().includes(word)),
-    )
-    .map((entry) => ({ path: entry.path, text: entry.body ?? '' }))
 }
 
 /** The side of a new note that names the note it is made from, by the role it has to that note. */
@@ -200,7 +155,10 @@ export function createStoryCore(
       },
     },
     search: {
-      searchText: (request) => ({ results: findText(getVault().entries, request.query) }),
+      searchText: (request) => ({
+        results:
+          request.mode === SEARCH_MODE.WORDS ? findText(getVault().entries, request.query) : [],
+      }),
     },
     vault: {
       getVaultState: () => ({ id: getVault().id, name: getVault().name }),
@@ -223,12 +181,12 @@ export function createStoryCore(
       Promise.resolve(
         trouble.listing
           ? asFailure({ error: 'failed' as const, message: trouble.listing })
-          : asValue([{ ...READING, sizeBytes: 0, vaultId: '' }]),
+          : asValue([{ ...ARCHIVE, sizeBytes: 0, vaultId: '' }]),
       ),
     suggestVaultPath: (name) =>
       Promise.resolve(asValue({ folder: '/phone', path: `/phone/${name}`, isTaken: false })),
     openRemoteVault: () => {
-      openId = addVault(READING.name)
+      openId = addVault(ARCHIVE.name)
       return Promise.resolve(asValue(openId))
     },
     removeVaultCopy: () => Promise.resolve(asValue(undefined)),

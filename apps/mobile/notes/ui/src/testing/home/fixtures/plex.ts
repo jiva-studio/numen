@@ -13,7 +13,7 @@ import type { MobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
-import type { Entry } from './vaults'
+import type { Entry } from './entries'
 import { createStoryWire } from './taxonomy'
 
 const MANIFESTS = import.meta.glob<{ readonly id: string }>(

@@ -1,0 +1,105 @@
+/*
+ * A flat light field in a soft amber of the landing page's accent, set apart from the cream of the app, the caption in
+ * the landing's ink, and the phone in its dark frame, with no shadow.
+ */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block-start: 6.2vh;
+  background: var(--field);
+  color: var(--ink);
+  font-family: 'Nunito Sans Variable', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#caption {
+  inline-size: 90vw;
+  font-size: 4.5vh;
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-align: center;
+  white-space: pre-line;
+}
+
+.phone {
+  position: relative;
+  margin-block-start: 4.6vh;
+  padding: 0.9vh;
+  border-radius: 4.8vh;
+  background: var(--deep);
+}
+
+.phone::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 2vh;
+  inset-inline-start: 50%;
+  inline-size: 1.1vh;
+  block-size: 1.1vh;
+  border-radius: 50%;
+  background: var(--deep);
+  transform: translateX(-50%);
+}
+
+#screen {
+  display: block;
+  block-size: 73vh;
+  aspect-ratio: 9 / 19.5;
+  border-radius: 3.9vh;
+  object-fit: cover;
+}
+
+/* The feature graphic: the icon of the landing page beside the title and the short description, centred. */
+.feature,
+.is-feature #caption,
+.is-feature .phone {
+  display: none;
+}
+
+.is-feature {
+  justify-content: center;
+  padding: 0;
+}
+
+.is-feature .feature {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-inline-size: 440px;
+}
+
+#icon {
+  flex: none;
+  inline-size: 96px;
+  block-size: 96px;
+  border-radius: 21px;
+}
+
+#title {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+#tagline {
+  margin-block-start: 10px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}

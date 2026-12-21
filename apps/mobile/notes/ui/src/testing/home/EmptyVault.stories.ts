@@ -5,8 +5,8 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { EMPTY_VAULTS } from '@/testing/home'
-import { PHONE_STORY, openView } from '@/testing/home/phoneStory'
+import { EMPTY_VAULTS, openView } from '@/testing/home'
+import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = {
   title: 'Phone/Empty vault',
