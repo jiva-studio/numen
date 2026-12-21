@@ -51,6 +51,7 @@ type Paths struct {
 	SettingsPath    string
 	ThemesPath      string
 	PluginCachePath string
+	SocketPath      string
 }
 
 // Scales are the sizes of the interface and of the text; zero means the settings decide.

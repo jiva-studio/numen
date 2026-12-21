@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
@@ -73,6 +74,14 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			_, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			return openCLIIdentity(newPluginInstall(c, prefs, endpoints, res), vaultDeps, res)
 		},
+		Serve: func(ctx context.Context, v domain.Vault, out io.Writer) (cli.LiveVault, error) {
+			opened, err := c.OpenEditor(exec, prefs, endpoints, res, ctx, WindowRequest{Vault: v, Out: out})
+			if err != nil {
+				return cli.LiveVault{}, err
+			}
+			return cli.LiveVault{NewHandler: opened.NewHandler, Close: opened.Close}, nil
+		},
+		Socket: c.SocketPath,
 	},
 		r.tasks,
 		func() error { return closeCLI(r) },
@@ -88,6 +97,7 @@ func openCLIVaults(vaultDeps vaultwiring.Parts) (cli.Vaults, error) {
 		Add:        vaultwiring.NewAddVault(vaultwiring.CreateIdentity(vaultDeps.Options), vaultDeps.Clock, ports),
 		Known:      registry.NewGetKnownVaults(ports.Vaults, ports.Last, vaultDeps.Readers),
 		RecordOpen: vault.NewRecordOpenByName(ports.Lookup, vault.NewRecordOpen(ports.Recorder)),
+		Show:       registry.NewGetVaultToShow(ports.Lookup, ports.Vaults, ports.Last),
 	}, nil
 }
 

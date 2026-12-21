@@ -57,6 +57,8 @@ type stubSession struct {
 	Indexed        func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error)
 	PluginCommands func() cli.PluginCommands
 	Identity       func() (cli.Identity, error)
+	Serve          func(ctx context.Context, v domain.Vault, out io.Writer) (cli.LiveVault, error)
+	Socket         string
 	closes         *closeList
 	failed         []work.Task
 }
@@ -73,6 +75,7 @@ func (d stubSession) session() cli.Session {
 	}
 	return cli.NewSession(cli.Openers{
 		OpenVaults: d.OpenVaults, OpenIndexed: d.OpenIndexed, GetPluginCommands: d.GetPluginCommands, OpenIdentity: d.OpenIdentity,
+		Serve: d.Serve, Socket: d.Socket,
 	}, tasks, d.Close)
 }
 
@@ -186,6 +189,7 @@ func (p vaultParts) build() cli.Vaults {
 		Add:        vaults.NewAdd(p.identity, p.ports.Vaults, p.ports.Lookup, p.ports.Saver, p.now, fixedHome("")),
 		Known:      registry.NewGetKnownVaults(p.ports.Vaults, p.ports.Last, p.readers),
 		RecordOpen: vaults.NewRecordOpenByName(find, vaults.NewRecordOpen(p.ports.Recorder)),
+		Show:       registry.NewGetVaultToShow(find, p.ports.Vaults, p.ports.Last),
 	}
 }
 
