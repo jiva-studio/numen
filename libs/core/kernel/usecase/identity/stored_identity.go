@@ -49,7 +49,7 @@ func (s *StoredIdentity) CheckReplaceable(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = d.records.isUnsavedPresent(ctx, d.backup)
+	_, err = isUnsavedPresent(ctx, d.records, d.backup)
 	return err
 }
 
@@ -81,7 +81,7 @@ func (s *StoredIdentity) WriteJoined(ctx context.Context, record identitylib.Rec
 		return fmt.Errorf("wait for the write of the identity: %w", err)
 	}
 	defer release()
-	if _, err := d.records.isUnsavedPresent(ctx, d.backup); err != nil {
+	if _, err := isUnsavedPresent(ctx, d.records, d.backup); err != nil {
 		return err
 	}
 	if err := checkHighWater(ctx, d.records.keys, chain.Root().Fingerprint().String(), chain.Len()); err != nil {
