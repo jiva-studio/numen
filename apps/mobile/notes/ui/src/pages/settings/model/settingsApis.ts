@@ -1,3 +1,4 @@
+import type { Component } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { ScannerCamera } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
@@ -32,4 +33,6 @@ export interface SettingsApis {
   readonly onVaultOpen: (vault: Vault) => void
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly camera?: ScannerCamera
+  /** The previews a setting may name, drawn above the options of its sheet. */
+  readonly previews?: Readonly<Partial<Record<string, Component>>>
 }

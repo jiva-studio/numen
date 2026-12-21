@@ -28,6 +28,8 @@ import {
   createWireVault,
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
+import { markRaw } from 'vue'
+import StoryPlexPreview from './StoryPlexPreview.vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { ScannerCamera } from '@numen/ui'
 
@@ -228,6 +230,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
     themes: setup.themes ?? createThemeChoice([]),
+    previews: { plex: markRaw(StoryPlexPreview) },
     openLink: (url) => opened.push(url),
     onVaultOpen: (vault) => shown.push(vault),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },

@@ -22,6 +22,8 @@ export interface ListedSetting {
   readonly editor?: SettingEditor
   readonly options?: readonly ListedOption[]
   readonly unit?: string
+  /** The name of the preview drawn above the options of the sheet, among those the screen is given. */
+  readonly preview?: string
 }
 
 /** A card of a section: the listed settings under an optional title. */

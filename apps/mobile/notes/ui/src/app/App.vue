@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /**
  * The application: starts the core once and draws the home screen of the vault the core opened, with the plex of
- * the plugins and the settings of the phone in it. Once the core opened another vault the home
+ * the plugins and the settings of the phone in it, whose sheets of the plex settings draw the plex in small. Once the core opened another vault the home
  * screen is drawn again for it, so every part asks for the new vault. A core that does not start is said in place of
  * the screen.
  */
-import { computed, ref } from 'vue'
+import { computed, defineComponent, h, markRaw, ref } from 'vue'
 import type { Vault } from '@/entities/vault'
 import { useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
-import { PlexTab } from '@/pages/plex'
+import { PlexPreview, PlexTab } from '@/pages/plex'
 import { SettingsScreen, createThemeChoice, type SettingsApis } from '@/pages/settings'
 import { openLink } from './links'
 import { startMobileApp } from './startMobileApp'
@@ -23,6 +23,17 @@ const language = useDictationLanguage()
 const tabTransition = useTabTransition()
 const themes = createThemeChoice([])
 const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
+const plexPreview = markRaw(
+  defineComponent(() => () => {
+    const started = services.value
+    if (!started) return null
+    return h(PlexPreview, {
+      kinds: started.phone.kinds.value,
+      styles: started.phone.styles,
+      path: started.focus.lastPath.value,
+    })
+  }),
+)
 const settingsApis = computed<SettingsApis | undefined>(() =>
   services.value
     ? {
@@ -40,6 +51,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         openLink,
         onVaultOpen: onVaultOpened,
         legal: services.value.account.legal,
+        previews: { plex: plexPreview },
       }
     : undefined,
 )

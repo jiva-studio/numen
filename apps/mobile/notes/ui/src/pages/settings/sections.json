@@ -39,6 +39,7 @@
             {
               "setting": "md.numen.views.plex.graph/showPills",
               "editor": "options",
+              "preview": "plex",
               "options": [
                 { "value": true, "title": "On" },
                 { "value": false, "title": "Off" }
@@ -47,6 +48,7 @@
             { "setting": "md.numen.views.plex.graph/alignToGrid" },
             {
               "setting": "md.numen.views.plex.graph/lineThickness",
+              "preview": "plex",
               "options": [
                 { "value": 1, "title": "Thin" },
                 { "value": 2, "title": "Medium" },
@@ -56,6 +58,7 @@
             },
             {
               "setting": "md.numen.views.plex.graph/animationLength",
+              "preview": "plex",
               "options": [
                 { "value": 0, "title": "Off" },
                 { "value": 200, "title": "Fast" },

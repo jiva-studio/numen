@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
  * The settings a section lists, each drawn from the declaration in its plugin's manifest (see `settingRows.ts`): a
- * switch in its row, or a row whose sheet lists the options, where a tap writes the option.
+ * switch in its row, or a row whose sheet lists the options, where a tap writes the option. A setting that names a
+ * preview draws it above its options; there a tap writes the option and the sheet stays open, so the preview shows it,
+ * Done keeps it and Cancel writes back the value the sheet opened with.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, type Component } from 'vue'
 import { ActionSheet, SettingsGroup, SwitchRow, ValueRow } from '@numen/mobile-ui'
-import { formatValue, getSettingRows, readOption, readValue } from '../../lib/settingRows'
+import { formatValue, getSettingRows, readOption, readValue, type SettingRow } from '../../lib/settingRows'
 import type { DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
 import type { SectionGroup } from '../../lib/settings'
 import { WORDS } from '../../words'
@@ -15,6 +17,7 @@ const props = defineProps<{
   groups: readonly SectionGroup[]
   plugins: readonly DeclaringPlugin[]
   changed: Readonly<Record<string, SettingValue>>
+  previews: Readonly<Partial<Record<string, Component>>>
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -29,7 +32,25 @@ const values = computed(() =>
   Object.fromEntries(rows.value.map((row) => [row.id, readValue(row, props.changed[row.id])])),
 )
 const open = ref('')
+const openedWith = shallowRef<SettingValue | null>(null)
 const sheetRow = computed(() => rows.value.find((one) => one.id === open.value) ?? null)
+const preview = computed(() => getPreview(sheetRow.value))
+
+/* -------------------------------- Handlers -------------------------------- */
+function onOpen(row: SettingRow): void {
+  openedWith.value = values.value[row.id] ?? null
+  open.value = row.id
+}
+
+function onCancel(row: SettingRow): void {
+  if (preview.value !== null && openedWith.value !== null) emit('write', row.id, openedWith.value)
+}
+
+/* -------------------------------- Helpers --------------------------------- */
+function getPreview(row: SettingRow | null): Component | null {
+  const name = row?.listed.preview
+  return name === undefined ? null : (props.previews[name] ?? null)
+}
 </script>
 
 <template>
@@ -49,7 +70,7 @@ const sheetRow = computed(() => rows.value.find((one) => one.id === open.value) 
           :detail="row.detail"
           :value="formatValue(row, values[row.id] ?? null)"
           :data-setting="row.id"
-          @open="open = row.id"
+          @open="onOpen(row)"
         />
       </template>
     </SettingsGroup>
@@ -62,7 +83,11 @@ const sheetRow = computed(() => rows.value.find((one) => one.id === open.value) 
     :items="sheetRow.options"
     :current="String(values[sheetRow.id])"
     :cancel-label="WORDS.cancel"
+    :done-label="preview ? WORDS.done : ''"
     @update:open="open = ''"
     @act="emit('write', sheetRow.id, readOption(sheetRow, $event))"
-  />
+    @cancel="onCancel(sheetRow)"
+  >
+    <component :is="preview" v-if="preview" :setting="sheetRow.id" :values="values" />
+  </ActionSheet>
 </template>

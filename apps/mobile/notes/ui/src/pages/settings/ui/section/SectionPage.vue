@@ -129,6 +129,7 @@ function onChooseTransition(id: string): void {
 
   <SettingGroups
     :groups="section.groups ?? []"
+    :previews="apis.previews ?? {}"
     :plugins="settings.plugins.value"
     :changed="settings.changed"
     @write="settings.write"
