@@ -277,23 +277,37 @@ func TestFile_ReportsAChoiceItCannotReadWithTheCause(t *testing.T) {
 	}
 }
 
-func TestFile_RecordsInADataFileWhoseListsAreNull(t *testing.T) {
+func writeNullLists(t *testing.T) {
+	t.Helper()
 	dir := t.TempDir()
 	t.Setenv(cache.EnvDataDir, dir)
 	if err := os.WriteFile(filepath.Join(dir, "account.json"), []byte(`{"chosen":null,"deletions":null}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	file := datafile.New()
+}
 
-	chooseErr := file.GetChoices("https://account.example").Choose(t.Context(), "acct-1")
-	markErr := file.GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1")
+func TestFile_RecordsAChoiceInADataFileWhoseListsAreNull(t *testing.T) {
+	writeNullLists(t)
+	choices := datafile.New().GetChoices("https://account.example")
 
-	if chooseErr != nil || markErr != nil {
-		t.Fatalf("Choose = %v, MarkDeletion = %v; want both recorded", chooseErr, markErr)
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
 	}
-	isChosen, chosenErr := file.GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
-	isPending, pendingErr := file.GetDeletions("https://account.example").IsDeletionPending(t.Context(), "acct-1")
-	if !isChosen || chosenErr != nil || !isPending || pendingErr != nil {
-		t.Errorf("IsChosen = %v, %v, IsDeletionPending = %v, %v; want the choice and the deletion kept", isChosen, chosenErr, isPending, pendingErr)
+
+	if isChosen, err := choices.IsChosen(t.Context(), "acct-1"); err != nil || !isChosen {
+		t.Errorf("IsChosen = %v, %v; want the choice kept", isChosen, err)
+	}
+}
+
+func TestFile_RecordsADeletionInADataFileWhoseListsAreNull(t *testing.T) {
+	writeNullLists(t)
+	deletions := datafile.New().GetDeletions("https://account.example")
+
+	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if isPending, err := deletions.IsDeletionPending(t.Context(), "acct-1"); err != nil || !isPending {
+		t.Errorf("IsDeletionPending = %v, %v; want the deletion waiting", isPending, err)
 	}
 }

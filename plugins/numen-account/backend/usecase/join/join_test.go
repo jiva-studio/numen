@@ -130,13 +130,13 @@ func TestJoin_ChoosesTheServerOnlyForAKnownAccount(t *testing.T) {
 	}
 }
 
-func TestJoin_ReportsTheRestoreOfAnAccountTheServerDoesNotHoldAsJoined(t *testing.T) {
+func TestJoin_ReportsTheRestoreOfAHeldAccountAsJoinedOnceItChoosesTheServer(t *testing.T) {
 	t.Parallel()
-	pending := &restore{isPending: true}
+	pending, held := &restore{isPending: true}, &chooser{}
 
-	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{}}).Execute(t.Context())
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{chain: []byte("chain"), isFound: true}, Choose: held}).Execute(t.Context())
 
-	if err != nil || !isJoined || len(pending.completed) != 1 {
-		t.Errorf("Execute = %v, %v with %d restores completed; want the restore completed and reported", isJoined, err, len(pending.completed))
+	if err != nil || !isJoined || held.count != 1 {
+		t.Errorf("Execute = %v, %v with %d choices; want the restore joined and the server chosen", isJoined, err, held.count)
 	}
 }
