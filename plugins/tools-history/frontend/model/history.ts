@@ -29,14 +29,14 @@ export const PAGE_SIZE = 100
 type HistoryPhase = 'loading' | 'ready' | 'failed' | 'unavailable'
 
 /** The vaults the tab can show and the one it shows. */
-export interface VaultChoice {
+interface VaultChoice {
   readonly choices: ComputedRef<readonly Choice[]>
   readonly selected: Readonly<Ref<string>>
   select(id: string): void
 }
 
 /** Which changes the table keeps: the source and the text the path contains. */
-export interface ChangeFilter {
+interface ChangeFilter {
   readonly choices: ComputedRef<readonly Choice[]>
   readonly source: Readonly<Ref<string>>
   readonly search: Readonly<Ref<string>>
@@ -45,7 +45,7 @@ export interface ChangeFilter {
 }
 
 /** The changes loaded so far, newest first, and whether older ones follow. */
-export interface ChangeList {
+interface ChangeList {
   readonly phase: Readonly<Ref<HistoryPhase>>
   readonly failure: Readonly<Ref<string>>
   readonly items: ComputedRef<readonly HistoryItem[]>
@@ -54,7 +54,7 @@ export interface ChangeList {
 }
 
 /** The undo of a change and of an agent run, and what each answered, by the key of its item. */
-export interface ChangeUndo {
+interface ChangeUndo {
   readonly results: Readonly<Ref<ReadonlyMap<string, string>>>
   undoChange(id: number): Promise<void>
   undoRun(run: string): Promise<void>
@@ -77,8 +77,7 @@ export interface HistoryController {
 /** Where the pages of changes are read from, and the vault and filter they are read for. */
 type PageQuery = Omit<HistoryQuery, 'before' | 'limit'>
 
-/** The pages of changes of one query, newest first, and the plugins they name. */
-function createChangePages(history: HistoryHost | undefined, format: TimeFormat) {
+function createChangePages(history: HistoryHost | undefined, format: TimeFormat, pageSize: number) {
   const loaded = shallowRef<readonly HistoryChange[]>([])
   const plugins = shallowRef<ReadonlyMap<string, string>>(new Map())
   const phase = ref<HistoryPhase>(history ? 'loading' : 'unavailable')
@@ -90,7 +89,7 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat)
     if (!history || query.vaultId === '') return
     const asked = ++request
     const before = isReset ? 0 : (loaded.value.at(-1)?.id ?? 0)
-    const answer = await history.listChanges({ ...query, before, limit: PAGE_SIZE })
+    const answer = await history.listChanges({ ...query, before, limit: pageSize })
     if (asked !== request) return
     if (!answer.ok) {
       phase.value = 'failed'
@@ -99,7 +98,7 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat)
     }
     loaded.value = isReset ? answer.value : [...loaded.value, ...answer.value]
     plugins.value = addPlugins(plugins.value, answer.value)
-    hasMore.value = answer.value.length === PAGE_SIZE
+    hasMore.value = answer.value.length === pageSize
     phase.value = 'ready'
   }
 
@@ -116,7 +115,6 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat)
   }
 }
 
-/** The undo of a change and of a run in the selected vault, and what each answered. */
 function createUndo(history: HistoryHost | undefined, vaultId: Ref<string>, reload: () => Promise<void>): ChangeUndo {
   const results = shallowRef<ReadonlyMap<string, string>>(new Map())
   const setResult = (key: string, text: string) => {
@@ -146,12 +144,13 @@ export function createHistoryView(deps: {
   readonly history: HistoryHost | undefined
   readonly vaults: Pick<VaultsHost, 'watch'>
   readonly format: TimeFormat
+  readonly pageSize: number
 }): HistoryController {
   const vaultList = shallowRef<readonly VaultSummary[]>([])
   const vaultId = ref('')
   const source = ref('all')
   const search = ref('')
-  const pages = createChangePages(deps.history, deps.format)
+  const pages = createChangePages(deps.history, deps.format, deps.pageSize)
   const getQuery = (): PageQuery => ({
     vaultId: vaultId.value,
     path: search.value,

@@ -5,7 +5,7 @@
 import { onScopeDispose } from 'vue'
 import { History } from '@lucide/vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
-import { createHistoryView, type HistoryView } from './model/history'
+import { createHistoryView, PAGE_SIZE, type HistoryView } from './model/history'
 import HistoryTab from './ui/HistoryTab.vue'
 import { WORDS as words } from './words'
 import './styles.css'
@@ -29,6 +29,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
         history: host.history,
         vaults: host.vault.vaults,
         format: {},
+        pageSize: PAGE_SIZE,
       })
       controller.start()
       onScopeDispose(() => controller.stop())

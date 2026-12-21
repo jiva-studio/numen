@@ -56,7 +56,7 @@ describe('the rows of the history', () => {
     })
   })
 
-  it('groups the changes of a run under the run where its newest change stands', () => {
+  it('groups the changes of a run at the place of its newest change', () => {
     const items = groupChanges(
       [
         change(4, { run: RUN, path: 'Garden/Peppers.md' }),
@@ -111,6 +111,6 @@ describe('the outcome of an undo of a run', () => {
     expect(
       describeRunOutcome({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] }),
     ).toBe('Undone: Garden/Basil.md. Kept, changed since: Garden/Peppers.md')
-    expect(describeRunOutcome({ undone: [], kept: [] })).toBe('Nothing to undo.')
+    expect(describeRunOutcome({ undone: [], kept: [] })).toBe('No changes to undo.')
   })
 })

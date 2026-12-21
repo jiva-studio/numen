@@ -6,7 +6,7 @@ export const WORDS = {
   searchVaults: 'Search vaults',
   source: 'Source',
   searchSources: 'Search sources',
-  noChoices: 'Nothing to choose',
+  noChoices: 'No choices',
   searchPlaceholder: 'Filter by file…',
   searchLabel: 'Search changes by file',
   columnTime: 'Time',
@@ -37,5 +37,5 @@ export const WORDS = {
   permissionDenied: 'Not undone: the plugin may not change files.',
   runUndone: (paths: readonly string[]) => `Undone: ${paths.join(', ')}`,
   runKept: (paths: readonly string[]) => `Kept, changed since: ${paths.join(', ')}`,
-  runNothing: 'Nothing to undo.',
+  runNothing: 'No changes to undo.',
 } as const

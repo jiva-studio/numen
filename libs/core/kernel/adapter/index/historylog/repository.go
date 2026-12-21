@@ -53,8 +53,8 @@ func (r *Repository) ListChanges(ctx context.Context, vaultID domain.VaultID, q 
 	return entries, nil
 }
 
-// FindEntry returns the entry of the vault with the id, or history.ErrEntryNotFound.
-func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id int64) (history.Entry, error) {
+// FindEntry fails with history.ErrEntryNotFound for an id another vault holds or none does.
+func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id history.EntryID) (history.Entry, error) {
 	_, entry, err := scan(r.read.QueryRowContext(ctx, findEntrySQL, string(vaultID), id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return history.Entry{}, fmt.Errorf("find change %d in %s: %w", id, vaultID, history.ErrEntryNotFound)
@@ -123,9 +123,9 @@ func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry
 
 type scanner interface{ Scan(dest ...any) error }
 
-func scan(s scanner) (int64, history.Entry, error) {
+func scan(s scanner) (history.EntryID, history.Entry, error) {
 	var (
-		id    int64
+		id    history.EntryID
 		e     history.Entry
 		kind  string
 		nanos int64

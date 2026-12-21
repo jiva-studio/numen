@@ -14,7 +14,7 @@ import (
 // ChangeEntries finds an entry of the history and the entries of its file.
 type ChangeEntries interface {
 	// FindEntry returns the entry of the vault with the id, or history.ErrEntryNotFound.
-	FindEntry(ctx context.Context, vaultID domain.VaultID, id int64) (historydomain.Entry, error)
+	FindEntry(ctx context.Context, vaultID domain.VaultID, id historydomain.EntryID) (historydomain.Entry, error)
 	// ListFileEntries returns the entries of the file at path, oldest first.
 	ListFileEntries(ctx context.Context, vaultID domain.VaultID, path string) ([]historydomain.Entry, error)
 }
@@ -54,7 +54,7 @@ func NewRestoreChange(deps RestoreChangeDeps) *RestoreChange {
 // latest entry is restored over whatever is on disk now. The writes of the restore are the person's. A vault not on
 // the list fails with vault.ErrUnknown, an id the history does not hold with history.ErrEntryNotFound, and a content
 // before that was not kept with history.ErrContentNotKept.
-func (u *RestoreChange) Execute(ctx context.Context, vaultID domain.VaultID, id int64) error {
+func (u *RestoreChange) Execute(ctx context.Context, vaultID domain.VaultID, id historydomain.EntryID) error {
 	v, err := u.findVault(vaultID)
 	if err != nil {
 		return fmt.Errorf("restore change %d: %w", id, err)
@@ -91,10 +91,8 @@ func (u *RestoreChange) checkLatest(ctx context.Context, vaultID domain.VaultID,
 	if err != nil {
 		return err
 	}
-	for _, later := range entries {
-		if later.ID > entry.ID {
-			return historydomain.ErrChangedSince
-		}
+	if len(entries) > 0 && entries[len(entries)-1].ID != entry.ID {
+		return historydomain.ErrChangedSince
 	}
 	return nil
 }

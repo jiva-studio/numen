@@ -25,8 +25,8 @@ type Handler struct {
 	undo    *note.UndoVaultRun
 }
 
-// NewHandler returns the handler over the list of changes, the restore of one change and the undo of a run in a
-// vault of the list.
+// NewHandler serves the history of the vaults the core lists; a vault taken off the list keeps its history, which
+// ListChanges still answers.
 func NewHandler(list *historyusecase.ListChanges, restore *note.RestoreChange, undo *note.UndoVaultRun) *Handler {
 	return &Handler{list: list, restore: restore, undo: undo}
 }
@@ -53,7 +53,8 @@ func (h *Handler) ListChanges(ctx context.Context, r *connect.Request[v1.ListCha
 		return connect.NewResponse(&v1.ListChangesResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
 	}
 	entries, err := h.list.Execute(ctx, domain.VaultID(r.Msg.GetVaultId()), historydomain.Query{
-		Before: r.Msg.GetBefore(), Limit: int(r.Msg.GetLimit()), Path: r.Msg.GetPath(), Source: source, Caller: r.Msg.GetCaller(),
+		Before: historydomain.EntryID(r.Msg.GetBefore()), Limit: int(r.Msg.GetLimit()), Path: r.Msg.GetPath(),
+		Source: source, Caller: r.Msg.GetCaller(),
 	})
 	if err != nil {
 		return nil, rpcerror.NewInternalError(err)
@@ -62,7 +63,7 @@ func (h *Handler) ListChanges(ctx context.Context, r *connect.Request[v1.ListCha
 	for _, one := range entries {
 		e := one.Entry
 		changes = append(changes, &v1.HistoryChange{
-			Id: e.ID, TimeUnixMs: e.Time.UnixMilli(), Kind: string(e.Kind), Path: e.Path, PathBefore: e.PathBefore,
+			Id: int64(e.ID), TimeUnixMs: e.Time.UnixMilli(), Kind: string(e.Kind), Path: e.Path, PathBefore: e.PathBefore,
 			Caller: e.Caller, Run: e.Run, CallerName: one.CallerName,
 		})
 	}
@@ -71,7 +72,7 @@ func (h *Handler) ListChanges(ctx context.Context, r *connect.Request[v1.ListCha
 
 // RestoreChange restores the state of a file before the change the request names, and answers why it did not.
 func (h *Handler) RestoreChange(ctx context.Context, r *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error) {
-	err := h.restore.Execute(ctx, domain.VaultID(r.Msg.GetVaultId()), r.Msg.GetId())
+	err := h.restore.Execute(ctx, domain.VaultID(r.Msg.GetVaultId()), historydomain.EntryID(r.Msg.GetId()))
 	if err == nil {
 		return connect.NewResponse(&v1.RestoreChangeResponse{}), nil
 	}

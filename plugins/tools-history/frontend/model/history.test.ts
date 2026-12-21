@@ -7,7 +7,9 @@ import {
   type HistoryQuery,
   type VaultsState,
 } from '@numen/plugin-sdk'
-import { createHistoryView, PAGE_SIZE } from './history'
+import { createHistoryView } from './history'
+
+const PAGE = 2
 
 const RUN = '01JRUNTOMATO00000000000000'
 const GARDEN = { id: 'garden', name: 'Garden' }
@@ -55,6 +57,7 @@ const open = async (host: HistoryHost, state: VaultsState = { vaults: [GARDEN], 
     history: host,
     vaults: createVaults(state),
     format: { locale: 'en-GB', timeZone: 'UTC' },
+    pageSize: PAGE,
   })
   controller.start()
   await settle()
@@ -62,8 +65,8 @@ const open = async (host: HistoryHost, state: VaultsState = { vaults: [GARDEN], 
 }
 
 describe('the History tab', () => {
-  it('lists the changes of the vault the window shows, the changes of a run under the run', async () => {
-    const { host, queries } = createHost([change(3, { run: RUN }), change(2), change(1, { run: RUN })])
+  it('lists the changes of the vault the window shows', async () => {
+    const { host, queries } = createHost([change(3, { run: RUN }), change(2)])
 
     const view = await open(host, { vaults: [GARDEN, KITCHEN], current: KITCHEN })
 
@@ -73,14 +76,14 @@ describe('the History tab', () => {
   })
 
   it('loads older changes after a full page', async () => {
-    const all = Array.from({ length: PAGE_SIZE + 3 }, (_, at) => change(PAGE_SIZE + 3 - at))
+    const all = Array.from({ length: PAGE + 1 }, (_, at) => change(PAGE + 1 - at))
     const { host } = createHost(all)
     const view = await open(host)
     expect(view.changes.hasMore.value).toBe(true)
 
     await view.changes.loadMore()
 
-    expect(view.changes.items.value).toHaveLength(PAGE_SIZE + 3)
+    expect(view.changes.items.value).toHaveLength(PAGE + 1)
     expect(view.changes.hasMore.value).toBe(false)
   })
 
@@ -129,6 +132,7 @@ describe('the History tab', () => {
       history: undefined,
       vaults: createVaults({ vaults: [GARDEN], current: GARDEN }),
       format: {},
+      pageSize: PAGE,
     })
     controller.start()
 

@@ -28,7 +28,6 @@ func (f undoFixture) restoreChange() *note.RestoreChange {
 	})
 }
 
-// lastEntry returns the latest entry of the file at path.
 func (f undoFixture) lastEntry(t *testing.T, path string) historydomain.Entry {
 	t.Helper()
 	entries := f.fileEntries(t, path)
@@ -38,14 +37,14 @@ func (f undoFixture) lastEntry(t *testing.T, path string) historydomain.Entry {
 	return entries[len(entries)-1]
 }
 
-func (f undoFixture) restore(t *testing.T, id int64) {
+func (f undoFixture) restore(t *testing.T, id historydomain.EntryID) {
 	t.Helper()
 	if err := f.restoreChange().Execute(t.Context(), f.vault.ID, id); err != nil {
 		t.Fatalf("restore of change %d: %v", id, err)
 	}
 }
 
-func TestRestoreOfAWriteGivesTheNoteItsContentBefore(t *testing.T) {
+func TestRestoreOfAWriteRestoresTheContentBefore(t *testing.T) {
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(t.Context(), t, "Heat.md", heatAfter)
 
@@ -56,7 +55,7 @@ func TestRestoreOfAWriteGivesTheNoteItsContentBefore(t *testing.T) {
 	}
 }
 
-func TestRestoreOfAWriteOfAPluginWithoutARunGivesTheNoteItsContentBefore(t *testing.T) {
+func TestRestoreOfAPluginWriteRestoresTheContentBefore(t *testing.T) {
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(vaultdomain.WithCaller(t.Context(), "md.numen.importers.clip"), t, "Cold.md", coldAfter)
 
@@ -117,7 +116,7 @@ func TestRestoreOfARemovalMovesTheNoteBackFromTheTrash(t *testing.T) {
 	}
 }
 
-func TestRestoreOfADeletionWritesTheKeptContentBack(t *testing.T) {
+func TestRestoreOfADeletionRestoresTheContent(t *testing.T) {
 	f := openUndoFixture(t, map[string]string{"Steam.md": steam})
 	f.write(t.Context(), t, "Steam.md", steam+"It condenses on glass.\n")
 	f.clock.Advance(time.Minute)
@@ -167,7 +166,7 @@ func TestRestoreRefusesAChangeWithALaterChangeOfTheFile(t *testing.T) {
 	}
 }
 
-func TestRestoreRefusesAWriteWhoseContentBeforeWasNotKept(t *testing.T) {
+func TestRestoreRefusesAWriteWithoutContentBefore(t *testing.T) {
 	large := "# Atlas\n" + strings.Repeat("Mountains and rivers.\n", historydomain.MaxContentSize/20)
 	f := openUndoFixture(t, map[string]string{"Atlas.md": large})
 	f.write(t.Context(), t, "Atlas.md", large+"The last page.\n")

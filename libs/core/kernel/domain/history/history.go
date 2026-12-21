@@ -35,12 +35,15 @@ const (
 	KindRemove Kind = "remove"
 )
 
+// EntryID is the place of an entry in the history of the vaults.
+type EntryID int64
+
 // Entry is one write through the core to a file of a vault, with ID its place in the history. Path is where the file
 // is after the write; PathBefore is where a move or a removal found it, and empty for a write and a creation. A hash
 // is the SHA-256 of the content, and empty where there was no file. Caller is the plugin that made the write, empty
 // for the person, and Run the agent run it was made for.
 type Entry struct {
-	ID         int64
+	ID         EntryID
 	Kind       Kind
 	Path       string
 	PathBefore string
@@ -71,7 +74,7 @@ const MaxPageSize = 200
 // Query is which entries of a vault a listing returns, newest first: those older than the entry Before (all when
 // zero), at most Limit of them, whose path or path before contains Path ignoring case, made by Source.
 type Query struct {
-	Before int64
+	Before EntryID
 	Limit  int
 	Path   string
 	Source Source

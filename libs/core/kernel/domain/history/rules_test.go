@@ -125,7 +125,7 @@ func TestTheContentOfAFileThatIsNotTextIsNotStored(t *testing.T) {
 	}
 }
 
-func TestAQueryPageHoldsItsLimitWithinTheMaximum(t *testing.T) {
+func TestQueryLimitIsWithinOneAndTheMaximum(t *testing.T) {
 	cases := map[int]int{0: history.MaxPageSize, -3: history.MaxPageSize, 1: 1, 50: 50, history.MaxPageSize + 1: history.MaxPageSize}
 	for limit, want := range cases {
 		if got := (history.Query{Limit: limit}).GetLimit(); got != want {

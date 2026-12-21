@@ -28,20 +28,20 @@ const ACTIONS: Readonly<Record<HistoryKind, string>> = {
 const PLUGIN_PREFIX = 'plugin:'
 
 /** Who made the change: an agent run, the person, or the plugin by its name. */
-export const getSourceText = (change: HistoryChange): string => {
+const getSourceText = (change: HistoryChange): string => {
   if (change.run !== '') return WORDS.sourceAgent
   if (change.caller === '') return WORDS.sourceYou
   return change.callerName === '' ? change.caller : change.callerName
 }
 
-export const formatTime = (time: number, format: TimeFormat): string =>
+const formatTime = (time: number, format: TimeFormat): string =>
   new Intl.DateTimeFormat(format.locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: format.timeZone,
   }).format(time)
 
-export const createChangeRow = (change: HistoryChange, format: TimeFormat): ChangeRow => ({
+const createChangeRow = (change: HistoryChange, format: TimeFormat): ChangeRow => ({
   id: change.id,
   timeText: formatTime(change.time, format),
   path: change.path,

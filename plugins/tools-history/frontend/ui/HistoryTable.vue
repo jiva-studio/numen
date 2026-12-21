@@ -35,7 +35,7 @@ function onUndoRun(run: string) {
         <th scope="col">{{ words.columnFile }}</th>
         <th scope="col">{{ words.columnAction }}</th>
         <th scope="col">{{ words.columnSource }}</th>
-        <th scope="col"><span class="history-table__hidden">{{ words.undo }}</span></th>
+        <th scope="col" :aria-label="words.undo"></th>
       </tr>
     </thead>
     <tbody v-for="item in items" :key="item.key">

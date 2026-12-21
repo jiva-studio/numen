@@ -18,8 +18,6 @@ const (
 	otherVault = domain.VaultID("01JVAULTCHEMISTRY000000000")
 )
 
-// openChangesFixture is a vault with one write of the person, one of an agent run, one of a plugin outside a run
-// and a move of the person, a minute apart, in that order.
 func openChangesFixture(t *testing.T) historyFixture {
 	t.Helper()
 	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore, "Lab/Cold.md": coldNote})
