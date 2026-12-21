@@ -48,3 +48,37 @@ func TestChoose_RecordsNothingWithoutAnIdentity(t *testing.T) {
 		t.Errorf("Execute = %v, chosen %v; want session.ErrNoIdentity and no choice", err, isChosen)
 	}
 }
+
+// choices are the choices of the person whose reads or writes can fail.
+type choices struct {
+	readErr  error
+	writeErr error
+	chosen   []string
+}
+
+func (c *choices) IsChosen(context.Context, string) (bool, error) { return false, c.readErr }
+
+func (c *choices) Choose(_ context.Context, account string) error {
+	if c.writeErr != nil {
+		return c.writeErr
+	}
+	c.chosen = append(c.chosen, account)
+	return nil
+}
+
+func TestChoose_RecordsNothingAndWakesNothingWhenTheChoicesFail(t *testing.T) {
+	t.Parallel()
+	broken := errors.New("the data file cannot be read")
+	for name, stored := range map[string]*choices{
+		"choices that cannot be read":     {readErr: broken},
+		"a choice that cannot be written": {writeErr: broken},
+	} {
+		woken := 0
+
+		err := choice.NewChoose(choice.Deps{Identity: identity{}, Choices: stored, Wake: func() { woken++ }}).Execute(t.Context())
+
+		if !errors.Is(err, broken) || len(stored.chosen) != 0 || woken != 0 {
+			t.Errorf("%s: Execute = %v, chosen %v, woken %d times; want the failure, no choice and no wake", name, err, stored.chosen, woken)
+		}
+	}
+}

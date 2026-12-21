@@ -321,3 +321,79 @@ func TestAdopt_AdoptsTheChainSentWithARevokedSignIn(t *testing.T) {
 		t.Errorf("Execute = %v, %v, adopted %q; want the chain of the refusal given to the core and the refusal returned", adopted, err, core.adoptedChains)
 	}
 }
+
+// failingChooser cannot record the choice of the account server.
+type failingChooser struct{ err error }
+
+func (c failingChooser) Execute(context.Context) error { return c.err }
+
+func TestPublish_SendsNothingWhenTheChoiceCannotBeRecorded(t *testing.T) {
+	t.Parallel()
+	readOnly := errors.New("the data folder is read-only")
+	chain := &fakeChain{}
+	linked := account.ChainPublish{IsPending: true, IsReady: true, Chain: []byte("linked-chain")}
+
+	isPublished, err := NewPublish(Deps{Core: &fakeChainCore{pending: linked}, Chain: chain, Choose: failingChooser{err: readOnly}}).Execute(t.Context())
+
+	if !errors.Is(err, readOnly) || isPublished || chain.appendCalls != 0 {
+		t.Errorf("Execute = %v, %v after %d appends; want the failure of the choice and nothing sent", isPublished, err, chain.appendCalls)
+	}
+}
+
+func TestAdopt_AdoptsOnlyAChainThatARevokedSignInCarries(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+	fx := newTestChainFixture(t, at, "A")
+	fx.addAt(t, fx.recovery, "A", at)
+	own := session.Identity{Chain: fx.chain.Bytes(), DeviceSignKey: fx.devices["A"].Public().Sign}
+	for name, one := range map[string]struct {
+		chain     []byte
+		isAdopted bool
+	}{
+		"a refusal without a chain":    {chain: nil, isAdopted: false},
+		"a refusal with a short chain": {chain: []byte("c"), isAdopted: true},
+	} {
+		refused := session.DeviceRevokedError{Chain: one.chain, Cause: errFakeChain}
+		core := &fakeChainCore{}
+		uc := NewAdopt(Deps{Identity: &fakeIdentity{pub: own}, Chain: &fakeChain{getErr: refused}, Core: core})
+
+		adopted, err := uc.Execute(t.Context())
+
+		if adopted != one.isAdopted || !errors.As(err, new(session.DeviceRevokedError)) || (len(core.adoptedChains) == 1) != one.isAdopted {
+			t.Errorf("%s: Execute = %v, %v with %d chains given to the core; want adopted %v and the refusal returned", name, adopted, err, len(core.adoptedChains), one.isAdopted)
+		}
+	}
+}
+
+func TestAdopt_ReportsNoAdoptionWhenTheCoreRefusesTheChainOfARevokedSignIn(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+	fx := newTestChainFixture(t, at, "A")
+	fx.addAt(t, fx.recovery, "A", at)
+	refused := session.DeviceRevokedError{Chain: []byte("chain-without-this-device"), Cause: errFakeChain}
+	uc := NewAdopt(Deps{
+		Identity: &fakeIdentity{pub: session.Identity{Chain: fx.chain.Bytes(), DeviceSignKey: fx.devices["A"].Public().Sign}},
+		Chain:    &fakeChain{getErr: refused},
+		Core:     &fakeChainCore{adoptErr: errFakeCore},
+	})
+
+	adopted, err := uc.Execute(t.Context())
+
+	if adopted || !errors.Is(err, errFakeCore) || !errors.As(err, new(session.DeviceRevokedError)) {
+		t.Errorf("Execute = %v, %v; want no adoption with the failure of the core and the refusal", adopted, err)
+	}
+}
+
+func TestPublish_KeepsAReasonThatFitsByteForByte(t *testing.T) {
+	t.Parallel()
+	reason := strings.Repeat("r", maxDetail-1) + "\xff"
+	core, chain := &fakeChainCore{pending: getRevokePending(account.RevokeSignedOut, true, true)}, &fakeChain{appendErr: errors.New(reason)}
+
+	if _, err := newRevoke(core, chain, &fakeRevokes{}).Execute(t.Context()); err == nil {
+		t.Fatal("Execute of a refused revoke succeeded, want the refusal")
+	}
+
+	if len(core.progress) != 1 || core.progress[0].detail != reason {
+		t.Errorf("progress = %+v, want the reason of %d characters as the server sent it", core.progress, maxDetail)
+	}
+}

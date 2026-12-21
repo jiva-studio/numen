@@ -1,6 +1,7 @@
 package datafile_test
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"maps"
@@ -259,5 +260,54 @@ func TestFile_KeepsTheChoiceOfEachServerAcrossARestart(t *testing.T) {
 	}
 	if isChosen, err := after.GetChoices("https://account.example").IsChosen(t.Context(), "acct-2"); err != nil || isChosen {
 		t.Errorf("IsChosen of another account = %v, %v; want false", isChosen, err)
+	}
+}
+
+func TestFile_ReportsAChoiceItCannotReadWithTheCause(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "account.json"), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	isChosen, err := datafile.New().GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
+
+	if _, isSyntax := errors.AsType[*json.SyntaxError](err); !isSyntax || isChosen {
+		t.Errorf("IsChosen = %v, %v; want the syntax error of the data file", isChosen, err)
+	}
+}
+
+func writeNullLists(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "account.json"), []byte(`{"chosen":null,"deletions":null}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFile_RecordsAChoiceInADataFileWhoseListsAreNull(t *testing.T) {
+	writeNullLists(t)
+	choices := datafile.New().GetChoices("https://account.example")
+
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if isChosen, err := choices.IsChosen(t.Context(), "acct-1"); err != nil || !isChosen {
+		t.Errorf("IsChosen = %v, %v; want the choice kept", isChosen, err)
+	}
+}
+
+func TestFile_RecordsADeletionInADataFileWhoseListsAreNull(t *testing.T) {
+	writeNullLists(t)
+	deletions := datafile.New().GetDeletions("https://account.example")
+
+	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if isPending, err := deletions.IsDeletionPending(t.Context(), "acct-1"); err != nil || !isPending {
+		t.Errorf("IsDeletionPending = %v, %v; want the deletion waiting", isPending, err)
 	}
 }

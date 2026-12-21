@@ -1118,3 +1118,47 @@ func TestCourier_Carry_ChoosesTheServerOnceThisDeviceJoined(t *testing.T) {
 		t.Errorf("chose %d times, want once: when this device joined the account", choose.count)
 	}
 }
+
+// failingChooser cannot record the choice of the account server and counts the tries.
+type failingChooser struct {
+	err   error
+	count int
+}
+
+func (c *failingChooser) Execute(context.Context) error {
+	c.count++
+	return c.err
+}
+
+func TestCourier_Carry_ReturnsAFailedChoiceAndChoosesAgainNextTime(t *testing.T) {
+	h := newCourierHarness()
+	readOnly := errors.New("the data folder is read-only")
+	choose := &failingChooser{err: readOnly}
+	h.courier.deps.Choose = choose
+	var created []byte
+	var current channelState
+	work := ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-scanner-16b"), IsJoined: true}
+
+	first := h.courier.carry(t.Context(), work, &created, &current)
+	work.Version = 2
+	second := h.courier.carry(t.Context(), work, &created, &current)
+	stopWaits(&current)
+
+	if !errors.Is(first, readOnly) || !errors.Is(second, readOnly) || choose.count != 2 {
+		t.Errorf("carry = %v, then %v after %d tries; want the failure of the choice each time", first, second, choose.count)
+	}
+}
+
+func TestCourier_Carry_JoinsWithoutAChoiceToRecord(t *testing.T) {
+	h := newCourierHarness()
+	var created []byte
+	var current channelState
+	work := ports.LinkWork{Version: 1, IsActive: true, ChannelID: []byte("chan-scanner-16b"), IsJoined: true}
+
+	err := h.courier.carry(t.Context(), work, &created, &current)
+	stopWaits(&current)
+
+	if err != nil {
+		t.Errorf("carry of a joined device with no choice to record = %v, want nil", err)
+	}
+}

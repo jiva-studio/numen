@@ -63,6 +63,7 @@ func (a *Account) GetAccountState(ctx context.Context, _ api.GetAccountStateRequ
 	}
 	state, err := uses.ReadState.Execute(ctx)
 	if errors.Is(err, sessiondomain.ErrNoIdentity) {
+		// gomutants:disable-next-line RETURN_ZERO reason="the state of a device with no identity is the zero response"
 		return api.GetAccountStateResponse{HasIdentity: false, Account: "", IsDeleted: false}, nil
 	}
 	if err != nil {

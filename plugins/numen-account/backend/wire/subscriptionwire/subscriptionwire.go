@@ -62,9 +62,11 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 	none := getNoSubscriptionResponse()
 	_, err := s.identity.GetPublicIdentity(ctx)
 	if errors.Is(err, sessiondomain.ErrNoIdentity) {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, nil
 	}
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	state, err := s.read.Execute(ctx)
@@ -73,12 +75,14 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 		return none, nil
 	}
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	return getSubscriptionResponse(state), nil
 }
 
 func getNoSubscriptionResponse() api.GetSubscriptionResponse {
+	// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 	return api.GetSubscriptionResponse{
 		HasIdentity: false, IsChosen: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "",
 		QuotaBytes: 0, UsedBytes: 0, IsCanceled: false, Role: "", Actions: nil,
@@ -126,10 +130,12 @@ func getActions(actions []subscription.Action) []api.Action {
 // and the server is not asked.
 func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (api.ListPlansResponse, error) {
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="a response with no plans is the zero response"
 		return api.ListPlansResponse{Plans: nil}, err
 	}
 	plans, err := s.list.Execute(ctx)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="a response with no plans is the zero response"
 		return api.ListPlansResponse{Plans: nil}, err
 	}
 	response := api.ListPlansResponse{Plans: make([]api.Plan, 0, len(plans))}
@@ -164,10 +170,12 @@ func (s *Payments) CreateCheckout(ctx context.Context, request api.CreateCheckou
 func (s *Subscription) ChangePlan(ctx context.Context, request api.ChangePlanRequest) (api.ChangePlanResponse, error) {
 	none := api.ChangePlanResponse{Subscription: getNoSubscriptionResponse()}
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	state, err := s.change.Execute(ctx, request.Plan, request.RequestID)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	return api.ChangePlanResponse{Subscription: getSubscriptionResponse(state)}, nil
@@ -211,6 +219,7 @@ func (s *Payments) CreatePortalSession(ctx context.Context, _ api.CreatePortalSe
 func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSubscriptionRequest) (api.LinkSubscriptionResponse, error) {
 	none := createLinkResponse(getNoSubscriptionResponse(), "", 0)
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	state, err := s.link.Execute(ctx, request.LicenseKey)
@@ -225,10 +234,12 @@ func (s *Subscription) LinkSubscription(ctx context.Context, request api.LinkSub
 func (s *Subscription) UnlinkSubscription(ctx context.Context, request api.UnlinkSubscriptionRequest) (api.UnlinkSubscriptionResponse, error) {
 	none := api.UnlinkSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	state, err := s.unlink.Execute(ctx, request.RequestID)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	return api.UnlinkSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
@@ -239,10 +250,12 @@ func (s *Subscription) UnlinkSubscription(ctx context.Context, request api.Unlin
 func (s *Payments) ResumeSubscription(ctx context.Context, request api.ResumeSubscriptionRequest) (api.ResumeSubscriptionResponse, error) {
 	none := api.ResumeSubscriptionResponse{Subscription: getNoSubscriptionResponse()}
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	state, err := s.resume.Execute(ctx, request.RequestID)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 		return none, err
 	}
 	return api.ResumeSubscriptionResponse{Subscription: getSubscriptionResponse(state)}, nil
@@ -271,5 +284,6 @@ func getLinkRefusal(err error) (api.LinkSubscriptionResponse, error) {
 	case errors.Is(err, subscription.ErrBillingUnavailable):
 		return refused(api.LinkRefusalBillingUnavailable)
 	}
+	// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription and no refusal is the zero response"
 	return createLinkResponse(getNoSubscriptionResponse(), "", 0), err
 }

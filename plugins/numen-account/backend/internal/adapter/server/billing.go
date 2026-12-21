@@ -63,6 +63,7 @@ func getPeriod(wire accountprotocol.BillingPeriod) (domain.Period, error) {
 	case accountv1.BillingPeriod_BILLING_PERIOD_YEAR:
 		return domain.PeriodYear, nil
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="ListPlans returns on the error and never reads the period"
 	return 0, fmt.Errorf("the account server sent the billing period %v that this version does not know", wire)
 }
 
@@ -93,6 +94,7 @@ func getRole(wire accountv1.SubscriptionRole) domain.Role {
 		return domain.RoleMember
 	case accountv1.SubscriptionRole_SUBSCRIPTION_ROLE_UNSPECIFIED:
 	}
+	// gomutants:disable-next-line RETURN_ZERO reason="RoleNone is the zero value of domain.Role"
 	return domain.RoleNone
 }
 
@@ -128,6 +130,7 @@ func getPhase(wire accountprotocol.SubscriptionPhase) (domain.Phase, error) {
 		return domain.PhaseDeleted, nil
 	case accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_UNSPECIFIED:
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="getState returns on the error and never reads the phase"
 	return 0, fmt.Errorf("the account server sent the subscription phase %v that this version does not know", wire)
 }
 

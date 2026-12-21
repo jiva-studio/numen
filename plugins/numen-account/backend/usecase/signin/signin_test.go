@@ -556,3 +556,31 @@ func TestGetToken_SignsInOnlyAfterThePersonChoseTheServer(t *testing.T) {
 		t.Errorf("after the choice: GetToken = %s, %v; want session-1", token, after)
 	}
 }
+
+// unreadableChoices are choices whose data file cannot be read.
+type unreadableChoices struct{ err error }
+
+func (c unreadableChoices) IsChosen(context.Context, string) (bool, error) { return false, c.err }
+
+func (c unreadableChoices) Choose(context.Context, string) error { return c.err }
+
+func TestGetToken_ReturnsTheFailureToReadTheChoiceAndSignsInNowhere(t *testing.T) {
+	t.Parallel()
+	at := &clock{now: getNoon()}
+	public, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote := signintest.NewServer(t, at.Now, func(public, message, signature []byte) bool {
+		return ed25519.Verify(public, message, signature)
+	}, "session-1")
+	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
+	unreadable := errors.New("the data file cannot be read")
+	signIn := signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at, Choices: unreadableChoices{err: unreadable}})
+
+	token, err := signIn.GetToken(t.Context())
+
+	if !errors.Is(err, unreadable) || errors.Is(err, session.ErrNotChosen) || token != "" || remote.CountSignIns() != 0 {
+		t.Errorf("GetToken = %q, %v after %d sign-ins; want the failure to read the choice and no sign-in", token, err, remote.CountSignIns())
+	}
+}

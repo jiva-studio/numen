@@ -20,6 +20,7 @@ func (r refusal) Is(target error) bool { return target == r.kind }
 func (r refusal) Unwrap() error { return r.error }
 
 func readError(err error) error {
+	// gomutants:disable-next-line BRANCH_IF reason="readError of a nil error matches no case below and returns nil"
 	if err == nil {
 		return nil
 	}
