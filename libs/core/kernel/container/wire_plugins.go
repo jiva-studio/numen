@@ -1,6 +1,8 @@
 package container
 
 import (
+	"io/fs"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
@@ -46,7 +48,13 @@ type installedPlugins interface {
 	textversion.TextPlugins
 	pluginmanifest.PluginLister
 	pluginport.PluginManifests
+	pluginsWithFiles
+}
+
+// pluginsWithFiles lists the plugins, and gives the files of those linked into the binary.
+type pluginsWithFiles interface {
 	ListPlugins() []manifest.DiscoveredPlugin
+	GetPluginFiles(id string) (fs.FS, bool)
 }
 
 // pluginResolver supplies the plugin lookups used during host assembly and the answer whether a call to a plugin starts

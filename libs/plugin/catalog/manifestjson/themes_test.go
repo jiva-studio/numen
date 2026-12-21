@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
@@ -186,5 +187,30 @@ func TestAThemeFileThatCannotBeOpenedIsRefused(t *testing.T) {
 
 	if _, err := manifestjson.ReadThemeFile(dir, "n.css"); !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("an unreadable theme file came back with %v", err)
+	}
+}
+
+// A plugin linked into the binary carries its themes as files rooted at its folder.
+func TestAThemeFileAmongTheFilesOfALinkedPluginIsRead(t *testing.T) {
+	files := fstest.MapFS{
+		"themes/night.css":   {Data: []byte(":root{}")},
+		"themes/large.css":   {Data: []byte(strings.Repeat("a", manifest.MaxThemeSize+1))},
+		"themes/folder.css/": {Mode: fs.ModeDir},
+	}
+
+	if text, err := manifestjson.ReadBuiltInThemeFile(files, "themes/night.css"); err != nil || text != ":root{}" {
+		t.Errorf("text = %q, error = %v", text, err)
+	}
+	if _, err := manifestjson.ReadBuiltInThemeFile(files, "themes/missing.css"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a missing theme file came back with %v", err)
+	}
+	if _, err := manifestjson.ReadBuiltInThemeFile(files, "../night.css"); err == nil || !strings.Contains(err.Error(), "leaves the plugin folder") {
+		t.Errorf("a theme file outside the plugin came back with %v", err)
+	}
+	if _, err := manifestjson.ReadBuiltInThemeFile(files, "themes/large.css"); err == nil || !strings.Contains(err.Error(), "is larger than") {
+		t.Errorf("a theme file over the limit came back with %v", err)
+	}
+	if _, err := manifestjson.ReadBuiltInThemeFile(files, "themes/folder.css"); err == nil || !strings.Contains(err.Error(), "is not a regular file") {
+		t.Errorf("a folder named as a theme came back with %v", err)
 	}
 }

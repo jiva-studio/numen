@@ -14,13 +14,10 @@ const draculaTheme = "plugin:md.numen.themes.presets/dracula"
 func listThemeNames(t *testing.T, p *phone) (names []string, applied string) {
 	t.Helper()
 	answer := p.ask(t, numenv1connect.ThemeServiceListThemesProcedure, map[string]any{})
-	themes, _ := answer["themes"].([]any)
-	for _, one := range themes {
-		entry, _ := one.(map[string]any)
-		names = append(names, asString(t, entry["name"]))
+	for _, one := range asList(t, answer["themes"]) {
+		names = append(names, asString(t, asMap(t, one)["name"]))
 	}
-	applied, _ = answer["appliedTheme"].(string)
-	return names, applied
+	return names, asString(t, answer["appliedTheme"])
 }
 
 func TestThePhoneListsTheThemesOfThePresetThemesPlugin(t *testing.T) {
@@ -40,7 +37,7 @@ func TestThePhoneReadsTheStylesheetOfAPluginTheme(t *testing.T) {
 
 	answer := p.ask(t, numenv1connect.ThemeServiceReadThemeProcedure, map[string]any{"name": draculaTheme})
 
-	if css, _ := answer["css"].(string); !strings.Contains(css, "--numen-surface") {
+	if css := asString(t, answer["css"]); !strings.Contains(css, "--numen-surface") {
 		t.Errorf("the Dracula stylesheet is %q, want the tokens of the theme", css)
 	}
 }

@@ -11,10 +11,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 )
 
-// PluginHost provides the plugins and their manifests.
+// PluginHost provides the plugins, their manifests and the files of the plugins linked into the binary.
 type PluginHost interface {
 	GetPluginInfos() []plugin.Info
 	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
+	GetPluginFiles(id string) (fs.FS, bool)
 }
 
 // PluginThemes lists and reads the themes the manifests of the enabled plugins declare. It answers from the
@@ -49,7 +50,7 @@ func (t PluginThemes) ListThemes() []theme.PluginTheme {
 }
 
 // ReadTheme returns the stylesheet of a theme of an enabled plugin. The file is read inside the plugin
-// folder, through no link that leaves it.
+// folder, through no link that leaves it, or from the files a plugin linked into the binary carries.
 func (t PluginThemes) ReadTheme(pluginID, themeID string) (string, error) {
 	plugin, isEnabled := t.host.GetPlugin(pluginID)
 	if !isEnabled {
@@ -59,11 +60,18 @@ func (t PluginThemes) ReadTheme(pluginID, themeID string) (string, error) {
 		if declared.ID != themeID {
 			continue
 		}
-		text, err := manifestjson.ReadThemeFile(plugin.Dir, declared.File)
+		text, err := t.readThemeFile(plugin, declared.File)
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", theme.ErrNoTheme
 		}
 		return text, err
 	}
 	return "", theme.ErrNoTheme
+}
+
+func (t PluginThemes) readThemeFile(plugin manifest.DiscoveredPlugin, file string) (string, error) {
+	if files, isLinked := t.host.GetPluginFiles(plugin.Manifest.ID); isLinked {
+		return manifestjson.ReadBuiltInThemeFile(files, file)
+	}
+	return manifestjson.ReadThemeFile(plugin.Dir, file)
 }

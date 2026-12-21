@@ -54,6 +54,7 @@ export function createStoryThemes(): SettingsApis['themes'] {
   writeStyle('settings-theme', '')
   return {
     list: THEMES.map(({ id, name }) => ({ id, name })),
+    applied: '',
     apply: (id) => writeStyle('settings-theme', THEMES.find((one) => one.id === id)?.css ?? ''),
   }
 }

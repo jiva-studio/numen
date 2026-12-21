@@ -46,6 +46,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         timer: services.value.device.timer,
         language,
         tabTransition,
+        themes: services.value.themes,
         openLink,
         onVaultOpen: onVaultOpened,
         legal: services.value.account.legal,

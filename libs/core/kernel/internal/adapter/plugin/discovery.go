@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"slices"
 
@@ -35,7 +36,7 @@ type discoveredPlugins interface {
 
 // pluginRegistrar adds a plugin to the set.
 type pluginRegistrar interface {
-	addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[string]string) (http.Handler, error)) error
+	addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[string]string) (http.Handler, error), files fs.FS) error
 }
 
 // scanHold holds the set of plugins against the start of a plugin while a scan of the folders runs.
@@ -142,9 +143,10 @@ type BuiltInServer func(vars map[string]string) (http.Handler, error)
 // RegisterBuiltIn registers a plugin linked into this binary from its manifest.json and what
 // makes the handler of its backend. serve is called at each activation with the variables a
 // launched process of the plugin is given: the host variables a process is launched with and the
-// launch variables; a nil serve registers a plugin without a backend. A plugin of the same id found on disk is registered
+// launch variables; a nil serve registers a plugin without a backend. files holds the files the plugin carries, such as
+// the stylesheets of its themes, rooted at its folder, or is nil. A plugin of the same id found on disk is registered
 // over it, and the built-in takes its place again when that one leaves the disk.
-func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer) error {
+func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer, files fs.FS) error {
 	parsed, err := manifestjson.Read(bytes.NewReader(manifestJSON))
 	if err != nil {
 		return fmt.Errorf("register built-in plugin: %w", err)
@@ -152,7 +154,7 @@ func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer) er
 	if !slices.Contains(parsed.Targets, d.target) {
 		return fmt.Errorf("register built-in plugin %s: %w: %s", parsed.ID, errNotForTarget, d.target)
 	}
-	if err := d.registrar.addBuiltIn(manifest.DiscoveredPlugin{Dir: "", Manifest: parsed}, serve); err != nil {
+	if err := d.registrar.addBuiltIn(manifest.DiscoveredPlugin{Dir: "", Manifest: parsed}, serve, files); err != nil {
 		return fmt.Errorf("register built-in plugin %s: %w", parsed.ID, err)
 	}
 	return nil

@@ -59,6 +59,13 @@ function answerWith(answers: Record<string, Answer>) {
   }
 }
 
+const DRACULA = 'plugin:md.numen.themes.presets/dracula'
+const NORD = 'plugin:md.numen.themes.presets/nord'
+const THEME_CSS: Record<string, string> = {
+  [DRACULA]: ':root { --numen-surface: #282a36; }',
+  [NORD]: ':root { --numen-surface: #2e3440; }',
+}
+
 const note = (path: string) => ({ path, name: path.split('/').pop(), isNote: true })
 
 type Mounted = ReturnType<typeof mount>
@@ -106,6 +113,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
+  for (const style of document.head.querySelectorAll('style[id^="numen-theme"]')) style.remove()
 })
 
 describe('App startup and page wiring', () => {
@@ -381,11 +389,12 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
-  it('uses the tab transition chosen in Settings for the next tab switch', async () => {
+  it('switches the views and the pages with Simple until Standard is chosen, then with Standard', async () => {
     answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
-    expect(app.find('.home-screen .screen-switch--standard').exists()).toBe(true)
+    expect(app.find('.home-screen.screen-switch--simple').exists()).toBe(true)
+    expect(app.find('.home-views.screen-switch--simple').exists()).toBe(true)
 
     await getButton(app, 'numen, switch vault').trigger('click')
     await flushPromises()
@@ -394,19 +403,79 @@ describe('App and Numen Sync', () => {
       ?.click()
     await flushPromises()
     await tap(app, '[data-testid="settings-appearance"]')
-    expect(app.get('[data-testid="tab-transition"]').text()).toContain('Standard')
-    await tap(app, '[data-testid="tab-transition"]')
-    getSheetButton('Simple').click()
-    await flushPromises()
     expect(app.get('[data-testid="tab-transition"]').text()).toContain('Simple')
+    await tap(app, '[data-testid="tab-transition"]')
+    getSheetButton('Standard').click()
+    await flushPromises()
+    expect(app.get('[data-testid="tab-transition"]').text()).toContain('Standard')
     await getButton(app, 'Back').trigger('click')
     await flushPromises()
     await getButton(app, 'Back').trigger('click')
     await flushPromises()
     await tap(app, 'button[aria-label="Notes"]')
 
-    expect(app.find('.screen-switch--simple').exists()).toBe(true)
     expect(app.find('.home-screen.screen-switch--standard').exists()).toBe(true)
+    expect(app.find('.home-views.screen-switch--standard').exists()).toBe(true)
+    app.unmount()
+  })
+
+  it('lists the themes of the themes plugin in Settings, draws the one chosen and writes it into the settings', async () => {
+    const core = answerWith({
+      GetVaultState: { id: 'vault-1', name: 'numen' },
+      ListThemes: {
+        themes: [
+          { name: 'preset:numen', title: 'numen', origin: 'ORIGIN_PRESET' },
+          { name: DRACULA, title: 'Dracula', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' },
+          { name: NORD, title: 'Nord', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' },
+        ],
+        appliedTheme: 'preset:numen',
+        mode: 'MODE_SYSTEM',
+      },
+      ReadTheme: (body) => ({ css: THEME_CSS[String(body.name)] ?? '' }),
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
+    await tap(app, '[data-testid="settings-appearance"]')
+    expect(app.get('[data-testid="theme"]').text()).toContain('Numen')
+    await tap(app, '[data-testid="theme"]')
+    expect(app.findAll('.choice-row').map((row) => row.text())).toEqual(['Numen', 'Dracula', 'Nord'])
+    await getButton(app, 'Dracula').trigger('click')
+    await flushPromises()
+
+    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[DRACULA])
+    expect(core.getBodies('WriteAppearance')).toEqual([{ name: DRACULA, mode: 'MODE_SYSTEM' }])
+    app.unmount()
+  })
+
+  it('draws the theme the settings apply when the app starts', async () => {
+    answerWith({
+      GetVaultState: { id: 'vault-1', name: 'numen' },
+      ListThemes: {
+        themes: [{ name: NORD, title: 'Nord', origin: 'ORIGIN_PLUGIN', pluginId: 'md.numen.themes.presets' }],
+        appliedTheme: NORD,
+        mode: 'MODE_SYSTEM',
+      },
+      ReadTheme: (body) => ({ css: THEME_CSS[String(body.name)] ?? '' }),
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[NORD])
+    await getButton(app, 'numen, switch vault').trigger('click')
+    await flushPromises()
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
+      ?.click()
+    await flushPromises()
+    await tap(app, '[data-testid="settings-appearance"]')
+    expect(app.get('[data-testid="theme"]').text()).toContain('Nord')
     app.unmount()
   })
 

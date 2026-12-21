@@ -1,17 +1,6 @@
 import { ref, type Ref } from 'vue'
+import type { PhoneTheme, ThemeSource } from '@/entities/theme'
 import { WORDS } from '../words'
-
-/** A theme the phone can draw in. */
-interface PhoneTheme {
-  readonly id: string
-  readonly name: string
-}
-
-/** The themes the phone can draw in, and what draws the one chosen; none when the phone has no source of themes. */
-export interface ThemeSource {
-  readonly list: readonly PhoneTheme[]
-  readonly apply: (id: string) => void
-}
 
 /** The themes the phone can draw in, the one chosen (empty for the theme of Numen) and the choice of another. */
 export interface ThemeChoice {
@@ -20,9 +9,9 @@ export interface ThemeChoice {
   readonly choose: (id: string) => void
 }
 
-/** The choice among the themes of the source; each choice is handed to its apply. */
+/** The choice among the themes of the source, starting at the one it applies; each choice is handed to its apply. */
 export function useThemeChoice(source: ThemeSource | undefined): ThemeChoice {
-  const current = ref('')
+  const current = ref(source?.applied ?? '')
   return {
     list: source?.list ?? [],
     current,

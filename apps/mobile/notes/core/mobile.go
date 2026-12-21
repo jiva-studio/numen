@@ -43,6 +43,7 @@ import (
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
+	themespresets "github.com/jiva-studio/numen/plugins/themes-presets"
 	taxonomy "github.com/jiva-studio/numen/plugins/tools-taxonomy"
 	taxonomyservice "github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
 	plexgraph "github.com/jiva-studio/numen/plugins/views-plex-graph"
@@ -184,7 +185,7 @@ func (c *Core) startLocalServer(
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
 	// connections, which run the agent, the semantic search settings and vectors, file text commands and results,
-	// and the services of the plugins of the phone. The socket is reachable by every process on the phone.
+	// the themes, and the services of the plugins of the phone. The socket is reachable by every process on the phone.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -200,6 +201,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.VectorRecipeServiceName,
 		numenv1connect.CommandServiceName,
 		numenv1connect.TextServiceName,
+		numenv1connect.ThemeServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -292,14 +294,15 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(
-				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin),
-				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin),
-				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
-				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin),
-				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin),
-				registrar.RegisterBuiltIn(plexgraph.Manifest, nil),
-				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked),
-				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
+				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin, nil),
+				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin, nil),
+				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, nil),
+				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, nil),
+				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
+				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, nil),
+				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, nil),
+				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
+				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, nil),
 			)
 		},
 	})

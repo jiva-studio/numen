@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"errors"
+	"io/fs"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
@@ -68,6 +69,17 @@ func (r *Registry) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 		return manifest.DiscoveredPlugin{}, false
 	}
 	return p, true
+}
+
+// GetPluginFiles returns the files an enabled plugin linked into the binary carries, rooted at its folder. A plugin on
+// disk, a linked plugin that carries none and a linked plugin a plugin of its id on disk takes the place of have none.
+func (r *Registry) GetPluginFiles(id string) (fs.FS, bool) {
+	v, release := r.set.getView()
+	defer release()
+	if r.mode.IsSafeMode() || !v.isEnabled(id) {
+		return nil, false
+	}
+	return v.getBuiltInFiles(id)
 }
 
 // FindModelDependency returns the model that the manifest of an enabled plugin declares under id.

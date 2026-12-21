@@ -2,6 +2,7 @@ package absent
 
 import (
 	"context"
+	"io/fs"
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -163,6 +164,8 @@ func (PluginLister) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
 }
 
 func (PluginLister) GetPluginInfos() []plugindomain.Info { return nil }
+
+func (PluginLister) GetPluginFiles(string) (fs.FS, bool) { return nil, false }
 
 // IsPluginEnabled reports that no plugin is enabled.
 func (PluginLister) IsPluginEnabled(string) bool { return false }

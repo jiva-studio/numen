@@ -117,6 +117,7 @@ function onBack(): void {
     class="home-screen"
     :screens="LAYERS"
     :is-swipeable="false"
+    :motion="device.isSimpleTabTransition ? 'simple' : 'standard'"
     :inert="isSwitching || undefined"
     :aria-busy="isSwitching"
   >

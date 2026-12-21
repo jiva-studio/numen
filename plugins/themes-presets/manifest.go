@@ -1,9 +1,18 @@
-// Package themespresets holds the files of the Preset Themes plugin, for a host that carries the plugin in its binary.
+// Package themespresets holds the manifest and the themes of the Preset Themes plugin, for a host that links the
+// plugin in.
 package themespresets
 
-import "embed"
+import (
+	"embed"
+	_ "embed"
+)
 
-// Files holds manifest.json and the themes folder.
+// Manifest is the plugin's manifest.json.
 //
-//go:embed manifest.json themes
+//go:embed manifest.json
+var Manifest []byte
+
+// Files holds the themes folder, rooted at the folder of the plugin as the manifest names its files.
+//
+//go:embed themes
 var Files embed.FS

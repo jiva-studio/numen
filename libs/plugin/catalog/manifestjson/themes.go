@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -35,6 +36,25 @@ func ReadThemeFile(dir, file string) (_ string, err error) {
 	}
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="closing read-only file does not fail"
 	defer func() { err = errors.Join(err, handle.Close()) }()
+	return readThemeText(handle, file)
+}
+
+// ReadBuiltInThemeFile returns the stylesheet of a theme declared by a plugin linked into the binary, from files, the
+// files of the plugin rooted at its folder. The file must be a regular file of at most manifest.MaxThemeSize bytes.
+func ReadBuiltInThemeFile(files fs.FS, file string) (_ string, err error) {
+	if err := manifest.CheckThemeFile(file); err != nil {
+		return "", err
+	}
+	handle, err := files.Open(file)
+	if err != nil {
+		return "", err
+	}
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="closing read-only file does not fail"
+	defer func() { err = errors.Join(err, handle.Close()) }()
+	return readThemeText(handle, file)
+}
+
+func readThemeText(handle fs.File, file string) (string, error) {
 	info, err := handle.Stat()
 	// gomutants:disable-next-line BRANCH_IF reason="Stat on open file descriptor does not fail"
 	if err != nil {
