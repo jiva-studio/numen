@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createManualTimer } from '@/shared/fixtures/timer'
+import DictationPreview from './DictationPreview.vue'
 import MessageField from './MessageField.vue'
 
 const createMessageField = (props: Record<string, unknown> = {}) => {
@@ -158,6 +159,30 @@ describe('a hold of the agent button', () => {
     })
     expect(input.element.value).toBe('Plan: buy ripe pears')
     expect(field.get(suffix).text()).toBe('pears')
+  })
+
+  it('lines the faded words up with the field scrolled to its last line', async () => {
+    const { field, manual, agent } = createMessageField({
+      open: true,
+      modelValue: 'Plan:',
+      dictation: { error: null, isFinishing: false },
+    })
+    const input = field.get('textarea').element
+    const lineHeight = 24
+    Object.defineProperty(input, 'scrollTop', {
+      get: () => (input.value.split('\n').length - 1) * lineHeight,
+    })
+    await agent().trigger('pointerdown', down)
+    manual.fire()
+    await field.setProps({
+      modelValue: 'Plan:\nbuy ripe\npeas',
+      dictation: {
+        error: null,
+        isFinishing: false,
+        recognition: { draft: 'Plan:\nbuy ripe\npeas', start: 5 },
+      },
+    })
+    expect(field.getComponent(DictationPreview).props('scrollTop')).toBe(2 * lineHeight)
   })
 
   it('keeps the fade when the stream closes on the final draft', async () => {
