@@ -1,3 +1,10 @@
+/** What each plan holds, said in PDF books. */
+const PLAN_HOLDS: Readonly<Partial<Record<string, string>>> = {
+  '10 GB': '≈ 1,000 PDF books',
+  '100 GB': '≈ 10,000 PDF books',
+  '250 GB': '≈ 25,000 PDF books',
+}
+
 /** The words of the settings screen of the phone. */
 export const WORDS = {
   settings: 'Settings',
@@ -98,11 +105,7 @@ export const WORDS = {
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
-  planHolds: {
-    '10 GB': '≈ 1,000 PDF books',
-    '100 GB': '≈ 10,000 PDF books',
-    '250 GB': '≈ 25,000 PDF books',
-  } as Readonly<Partial<Record<string, string>>>,
+  planHolds: PLAN_HOLDS,
   termsOfUse: 'Terms of Use',
   privacyPolicy: 'Privacy Policy',
   updatePaymentMethod: 'Update payment method',

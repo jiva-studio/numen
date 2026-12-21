@@ -12,7 +12,7 @@ import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
-import { SettingsScreen, type SettingsApis } from '@/pages/settings'
+import { SettingsScreen, createThemeChoice, type SettingsApis } from '@/pages/settings'
 import { openLink } from './links'
 import { startMobileApp } from './startMobileApp'
 
@@ -21,6 +21,7 @@ const { value: services, errorMessage: startError } = useAppStart(startMobileApp
 const message = ref('')
 const language = useDictationLanguage()
 const tabTransition = useTabTransition()
+const themes = createThemeChoice([])
 const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 const settingsApis = computed<SettingsApis | undefined>(() =>
   services.value
@@ -35,6 +36,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         timer: services.value.device.timer,
         language,
         tabTransition,
+        themes,
         openLink,
         legal: services.value.account.legal,
       }

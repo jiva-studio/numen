@@ -9,6 +9,7 @@ import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
 import type { SubscriptionApi } from '@/entities/subscription'
+import type { ThemeChoice } from './themeChoice'
 
 /**
  * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the addresses
@@ -26,6 +27,7 @@ export interface SettingsApis {
   readonly timer: Timer
   readonly language: ReturnType<typeof useDictationLanguage>
   readonly tabTransition: ReturnType<typeof useTabTransition>
+  readonly themes: ThemeChoice
   readonly openLink: (url: string) => void
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly camera?: ScannerCamera

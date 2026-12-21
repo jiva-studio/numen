@@ -53,10 +53,11 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     plugins: {
       ...NO_PLUGINS,
       getSetting: (pluginId, key) => deps.settings.getSetting(pluginId, key) as JsonValue | undefined,
-      watchSetting: (pluginId, key, handler) =>
-        deps.settings.watchSetting(pluginId, key, (value) => {
+      watchSetting: (pluginId, key, handler) => ({
+        dispose: deps.settings.watchSetting(pluginId, key, (value) => {
           runInBackground(Promise.resolve(handler(value as JsonValue | undefined)), reportFailure)
         }),
+      }),
     },
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind },

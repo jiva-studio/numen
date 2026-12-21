@@ -7,6 +7,7 @@ import { WORDS } from '../words'
 export interface RootState {
   readonly identity: PhoneIdentity | undefined
   readonly plan: SubscriptionPlan | null
+  readonly themeName: string
   readonly syncLabel: string
   readonly isSearchOn: boolean | undefined
   readonly languageName: string
@@ -27,7 +28,7 @@ export function getRootDetails(state: RootState): Readonly<Record<string, string
       ? WORDS.identityShort(shortenFingerprint(state.identity.accountFingerprint))
       : WORDS.createIdentity,
     subscription: state.plan ? WORDS.planName(state.plan.size, state.plan.isYearly) : WORDS.choosePlan,
-    appearance: WORDS.themeDetail(WORDS.systemTheme),
+    appearance: WORDS.themeDetail(state.themeName),
     dictation: state.languageName,
   }
   if (state.syncLabel) details['sync'] = state.syncLabel

@@ -76,7 +76,7 @@ const isDeleting = ref(false)
       />
     </SettingsGroup>
     <SettingsGroup>
-      <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityTitle" ="isDeleting = true" />
+      <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityTitle" @open="isDeleting = true" />
     </SettingsGroup>
     <ActionSheet
       v-model:open="isDeleting"

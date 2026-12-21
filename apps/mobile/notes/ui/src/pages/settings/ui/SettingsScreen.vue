@@ -6,7 +6,7 @@
  * shown. The pages of the identity float their actions beside Back; Back on the first page closes the settings.
  */
 import { computed, watch } from 'vue'
-import { PageFoot, PageStack, SearchableChoices, SettingsPage, ThemeSwatch } from '@numen/mobile-ui'
+import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
 import SECTIONS from '../sections.json'
@@ -19,10 +19,12 @@ import { useSettingsScreen } from '../model/useSettingsScreen'
 import { WORDS } from '../words'
 import AccountSubpage from './account/AccountSubpage.vue'
 import DeviceLinkPage from './account/DeviceLinkPage.vue'
-import { ACCOUNT_TITLES, FOOT_ACTIONS, SCAN_AGAIN } from './footActions'
+import { ACCOUNT_TITLES, FOOT_ACTIONS, PAGE_TITLES, SCAN_AGAIN } from './footActions'
 import RootPage from './root/RootPage.vue'
 import SectionPage from './section/SectionPage.vue'
 import SubscriptionPlans from './subscription/SubscriptionPlans.vue'
+import ThemePage from './appearance/ThemePage.vue'
+import { getThemeName } from '../model/themeChoice'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -42,11 +44,7 @@ const sections = computed(() =>
 )
 const page = nav.page
 const section = computed(() => sections.value.find((one) => one.id === page.value))
-const title = computed(() => {
-  if (page.value === 'plans') return WORDS.changePlan
-  if (page.value === 'theme') return WORDS.theme
-  return ACCOUNT_TITLES[page.value] ?? section.value?.title ?? WORDS.settings
-})
+const title = computed(() => PAGE_TITLES[page.value] ?? section.value?.title ?? WORDS.settings)
 const footActions = computed(() =>
   page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : getFootActions(page.value),
 )
@@ -54,6 +52,7 @@ const details = computed(() =>
   getRootDetails({
     identity: sync.phoneIdentity.value,
     plan: subscription.plan.value,
+    themeName: getThemeName(props.apis.themes),
     syncLabel: sync.connection.label.value,
     isSearchOn: search.isOn.value,
     languageName: getLanguageName(props.apis.language.language.value),
@@ -148,16 +147,7 @@ function getLanguageName(code: string): string {
         :sync="sync"
       />
       <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
-      <SearchableChoices
-        v-else-if="page === 'theme'"
-        model-value=""
-        :label="WORDS.findTheme"
-        :items="[{ id: '', text: WORDS.systemTheme }]"
-      >
-        <template #lead>
-          <ThemeSwatch data-numen-theme="numen" />
-        </template>
-      </SearchableChoices>
+      <ThemePage v-else-if="page === 'theme'" :themes="apis.themes" />
       <SectionPage
         v-else-if="section"
         :key="section.id"

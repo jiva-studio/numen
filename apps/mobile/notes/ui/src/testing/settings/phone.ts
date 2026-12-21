@@ -13,7 +13,7 @@ import { createSyncApi } from '@/entities/synced-vault'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createSubscriptionApi } from '@/entities/subscription'
-import type { SettingsApis } from '@/pages/settings'
+import { createThemeChoice, type SettingsApis, type ThemeChoice } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_IDENTITY, RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
@@ -114,6 +114,7 @@ export interface PhoneSetup {
   readonly answers?: Parameters<typeof createPluginFetch>[0]
   readonly words?: RecoveryWordsApi
   readonly camera?: ScannerCamera
+  readonly themes?: ThemeChoice
 }
 
 function createPluginSettings() {
@@ -213,6 +214,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     timer: browserTimer,
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
+    themes: setup.themes ?? createThemeChoice([]),
     openLink: (url) => opened.push(url),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),

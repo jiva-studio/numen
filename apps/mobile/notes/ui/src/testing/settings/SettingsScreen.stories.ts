@@ -1,40 +1,16 @@
 /**
- * The settings of the phone over a phone held in memory: the identity, the vault of the phone and the synced vaults,
- * the subscription, semantic search and the settings the plugins declare. Every screen is a story, and a tap moves
+ * The settings of the phone over a phone held in memory: the identity, the vaults of the phone and the synced vaults,
+ * semantic search and the settings the plugins declare; the subscription has its own file. Every screen is a story, and a tap moves
  * between them as on the phone.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { SettingsScreen } from '@/pages/settings'
-import { createSettingsPhone, createSubscription, type PhoneSetup } from './phone'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { createSubscription } from './phone'
+import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
-/** What a story sets: the phone it starts with and the pages open over the first one. */
-interface SettingsKnobs {
-  setup: PhoneSetup
-  start: readonly string[]
-  onClose: () => void
-}
-
-const meta: Meta<SettingsKnobs> = {
-  title: 'Phone/Settings',
-  component: SettingsScreen,
-  parameters: { layout: 'fullscreen' },
-  args: { setup: {}, start: [], onClose: fn() },
-  loaders: [async ({ args }) => ({ phone: await createSettingsPhone(args.setup) })],
-  render: (args, { loaded }) => ({
-    components: { SettingsScreen },
-    setup: () => ({ args, phone: loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>> }),
-    template: `
-      <div style="block-size: 100dvh">
-        <SettingsScreen :apis="phone.apis" :start="args.start" @close="args.onClose" />
-      </div>
-    `,
-  }),
-}
+const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings', ...SETTINGS_STORY }
 export default meta
 type Story = StoryObj<SettingsKnobs>
-
-const getCanvas = (canvasElement: HTMLElement) => within(canvasElement)
 
 /** The first page: the identity and the subscription, then the other sections, each with its current value. */
 export const Root: Story = {}
@@ -211,62 +187,3 @@ export const NumenAgent: Story = { args: { start: ['agent'] } }
 /** The language of the dictation, with a field that finds one. */
 export const Dictation: Story = { args: { start: ['dictation'] } }
 
-/** A subscription: its plan, the date it renews, the space used, and what can be done with it. */
-export const Subscription: Story = { args: { start: ['subscription'] } }
-
-/** No subscription: what Numen Sync gives, Monthly and Yearly, and the plans with their prices. */
-export const SubscriptionNone: Story = {
-  args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
-}
-
-/** Yearly shows the prices of a year in place of those of a month. */
-export const SubscriptionYearly: Story = {
-  args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
-  play: async ({ canvasElement }) => {
-    const canvas = getCanvas(canvasElement)
-    await expect(await canvas.findByText('$5 / month')).toBeVisible()
-    await userEvent.click(canvas.getByRole('radio', { name: /Yearly/ }))
-    await expect(await canvas.findByText('$48 / year')).toBeVisible()
-    await expect(canvas.queryByText('$5 / month')).toBeNull()
-  },
-}
-
-/** A plan chosen: the sheet says the price and that it renews by itself; no payment is connected yet. */
-export const SubscriptionChoose: Story = {
-  args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
-  play: async ({ canvasElement }) => {
-    const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /100 GB/ }))
-    const subscribe = await within(document.body).findByRole('button', { name: 'Subscribe' })
-    await waitFor(() => expect(subscribe).toBeVisible())
-  },
-}
-
-/** Another plan of a subscription: the current one is marked, and a switch asks first. */
-export const SubscriptionChangePlan: Story = { args: { start: ['subscription', 'plans'] } }
-
-/** Cancel subscription asks first, in the alarm colour. */
-export const SubscriptionCancel: Story = {
-  args: { start: ['subscription'] },
-  play: async ({ canvasElement }) => {
-    const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /Cancel subscription/ }))
-    const keep = await within(document.body).findByRole('button', { name: 'Keep subscription' })
-    await waitFor(() => expect(keep).toBeVisible())
-  },
-}
-
-/** Cancelled: it stays active until its date and does not renew. */
-export const SubscriptionCancelled: Story = {
-  args: { setup: { subscription: createSubscription('active', true) }, start: ['subscription'] },
-}
-
-/** A failed payment heads the page, with the row that updates the payment method. */
-export const SubscriptionPaymentFailed: Story = {
-  args: { setup: { subscription: createSubscription('grace') }, start: ['subscription'] },
-}
-
-/** Expired: the vaults in the cloud can only be read, and the plans are offered again. */
-export const SubscriptionExpired: Story = {
-  args: { setup: { subscription: createSubscription('readOnly') }, start: ['subscription'] },
-}

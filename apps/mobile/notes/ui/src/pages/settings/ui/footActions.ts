@@ -23,6 +23,13 @@ export const ACCOUNT_TITLES: Readonly<Partial<Record<string, string>>> = {
   scan: DEVICE_LINK_WORDS.useExisting,
 }
 
+/** The titles of the pages that are not a section: those of the identity, the plans and the themes. */
+export const PAGE_TITLES: Readonly<Partial<Record<string, string>>> = {
+  ...ACCOUNT_TITLES,
+  plans: WORDS.changePlan,
+  theme: WORDS.theme,
+}
+
 export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]>>> = {
   sync: [{ id: 'new-vault', label: WORDS.newVault, text: WORDS.newVault, icon: markRaw(Plus) }],
   create: WORDS_ACTIONS,
