@@ -1601,6 +1601,21 @@ jobs:
           VERSION: ${{ needs.naming.outputs.version }}
         run: .github/scripts/bunny-upload.sh "$RUNNER_TEMP/upload/version" "releases/v$VERSION"
 
+      # The release needs only the names of the files and their checksums, not
+      # the 5 GB of builds.
+      - name: Keep the index of the version
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/index"
+          cp "$RUNNER_TEMP/upload/version"/checksums.txt* "$RUNNER_TEMP/index/"
+          find "$RUNNER_TEMP/upload/version" -maxdepth 1 -type f -printf '%f\n' | sort > "$RUNNER_TEMP/index/names.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-index
+          path: ${{ runner.temp }}/index
+          if-no-files-found: error
+
   # What the release is called and where its files are. The tag is made once
   # the files are up and not before, so nothing names a build that failed.
   announce:
@@ -1620,22 +1635,10 @@ jobs:
           ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
 
-      # A download of the 5 GB artifact takes about a minute and once hung for
-      # the whole job; a hung one is stopped and made again.
-      - id: signed
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        timeout-minutes: 8
-        continue-on-error: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-signed
-          path: ${{ runner.temp }}/upload
-
-      - if: steps.signed.outcome != 'success'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        timeout-minutes: 8
-        with:
-          name: release-signed
-          path: ${{ runner.temp }}/upload
+          name: release-index
+          path: ${{ runner.temp }}/index
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1652,9 +1655,8 @@ jobs:
           {
             cat "$RUNNER_TEMP/notes.md"
             printf '\n## Downloads\n\n'
-            find "$RUNNER_TEMP/upload/version" -maxdepth 1 -type f \
-              ! -name '*.sigstore.json' ! -name '*.intoto.jsonl' ! -name checksums.txt -printf '%f\n' |
-              sort | while read -r name; do
+            grep -v -e '\.sigstore\.json$' -e '\.intoto\.jsonl$' -e '^checksums\.txt$' "$RUNNER_TEMP/index/names.txt" |
+              while read -r name; do
                 printf -- '- [%s](%s)\n' "$name" "$DOWNLOADS/releases/v$VERSION/$name"
               done
             cat <<'EOF'
@@ -1683,7 +1685,7 @@ jobs:
           CHANNEL: ${{ needs.naming.outputs.channel }}
         run: |
           set -euo pipefail
-          at="$RUNNER_TEMP/upload/version"
+          at="$RUNNER_TEMP/index"
           prerelease=
           [ "$CHANNEL" = stable ] || prerelease=--prerelease
 
