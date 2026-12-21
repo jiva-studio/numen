@@ -4,9 +4,9 @@
  * floating bar. While the agent works, a spinner and the step it runs now head
  * the card, and the text grows under them as it arrives, up to six lines that
  * keep its end in view. Tapping the card opens the answer, and Close or a swipe down
- * puts the card away. An `actionLabel` adds a button of that label that acts
- * on the answer without opening it. The card is a status region, so a screen
- * reader announces it.
+ * puts the card away. An `actionLabel` adds a button of that label under the
+ * text that acts on the answer without opening it. The card is a status region,
+ * so a screen reader announces it.
  */
 import { X } from '@lucide/vue'
 import { Spinner } from '@numen/ui'
@@ -93,9 +93,11 @@ function getOpenLabel(): string {
 </template>
 
 <style scoped>
+/* The text takes the width beside Close; an action sits in a row of its own under the text. */
 .answer-card {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   box-sizing: border-box;
   min-inline-size: 0;
   color: var(--numen-ink);
@@ -106,7 +108,8 @@ function getOpenLabel(): string {
 
 .answer-card__open {
   display: flex;
-  flex: 1;
+  grid-row: 1;
+  grid-column: 1;
   flex-direction: column;
   gap: 0.375rem;
   justify-content: center;
@@ -146,10 +149,12 @@ function getOpenLabel(): string {
 }
 
 .answer-card__action {
-  flex: none;
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: start;
   min-block-size: 2.75rem;
-  margin-block-start: 0.125rem;
-  padding: 0 0.5rem;
+  margin-block-start: -0.5rem;
+  padding: 0 1.125rem;
   border: 0;
   background: transparent;
   color: var(--numen-accent);
@@ -159,7 +164,8 @@ function getOpenLabel(): string {
 
 .answer-card__close {
   display: grid;
-  flex: none;
+  grid-row: 1;
+  grid-column: 2;
   place-items: center;
   inline-size: 2.75rem;
   block-size: 2.75rem;
