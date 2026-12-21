@@ -224,7 +224,10 @@ func (u *Adopt) notify(ctx context.Context, forks ...identity.Fork) error {
 
 func (u *Adopt) recordSightings(ctx context.Context, now time.Time, forks []identity.Fork) {
 	if !u.sightings.IsLoaded() {
-		stored, _ := u.deps.Sightings.ReadEntrySightings(ctx)
+		stored, err := u.deps.Sightings.ReadEntrySightings(ctx)
+		if err != nil {
+			stored = nil
+		}
 		u.sightings.Load(stored)
 	}
 	if seen, isChanged := u.sightings.Record(now, forks); isChanged {
