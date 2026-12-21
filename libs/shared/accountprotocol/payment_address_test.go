@@ -42,6 +42,7 @@ func TestCheckPaymentAddress_AcceptsOnlyThePaymentProviderAndTheFamilyOfTheServe
 		{"a single-label server sends another host", "https://intranet", "https://other/portal/1", false},
 		{"unparseable server address allows provider", "://bad", "https://customer-portal.paddle.com/cpl_1", true},
 		{"empty server address rejects trailing-dot host", "", "https://evil.example./pay/1", false},
+		{"empty server address rejects a host that keeps a terminal dot", "", "https://evil.example../pay/1", false},
 		{"the server family of a server host with a terminal dot", "https://account.numen.md.", "https://numen.md/pay?_ptxn=txn_1", true},
 		{"a page host with a terminal dot on the server family", "https://account.numen.md", "https://numen.md./pay?_ptxn=txn_1", true},
 		{"another site from a server host with a terminal dot", "https://account.numen.md.", "https://evil.example/pay/1", false},

@@ -104,6 +104,7 @@ func writeLinkSide(side LinkSide) accountv1.LinkSide {
 	if side == LinkSideScanner {
 		return accountv1.LinkSide_LINK_SIDE_SCANNER
 	}
+	// gomutants:disable-next-line RETURN_ZERO reason="the zero value of accountv1.LinkSide is LINK_SIDE_UNSPECIFIED"
 	return accountv1.LinkSide_LINK_SIDE_UNSPECIFIED
 }
 
