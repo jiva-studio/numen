@@ -33,32 +33,34 @@ type Locations struct {
 // the index and everything a command opens is closed by Close, once, when the run ends. Close returns what
 // the background work of the run reported as failed, one line each, and the failure to close.
 type Session struct {
-	openVaults        func() (Vaults, error)
-	openIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
-	getPluginCommands func() PluginCommands
-	tasks             *run.Tasks
-	close             func() error
+	open  Openers
+	tasks *run.Tasks
+	close func() error
 }
 
-// NewSession takes no nil function and no nil tasks, the list the background work of the run reports into: the
+// Openers are what the commands of one run open, each when a command first needs it.
+type Openers struct {
+	Vaults         func() (Vaults, error)
+	Indexed        func(ctx context.Context, options IndexOptions) (IndexRun, error)
+	PluginCommands func() PluginCommands
+	Identity       func() (Identity, error)
+}
+
+// NewSession takes openers with no nil function and no nil tasks, the list the background work of the run reports into: the
 // methods of Session use them without a check.
-func NewSession(
-	openVaults func() (Vaults, error),
-	openIndexed func(ctx context.Context, options IndexOptions) (IndexRun, error),
-	getPluginCommands func() PluginCommands,
-	tasks *run.Tasks,
-	closeRun func() error,
-) Session {
-	return Session{openVaults: openVaults, openIndexed: openIndexed, getPluginCommands: getPluginCommands, tasks: tasks, close: closeRun}
+func NewSession(open Openers, tasks *run.Tasks, closeRun func() error) Session {
+	return Session{open: open, tasks: tasks, close: closeRun}
 }
 
-func (s Session) OpenVaults() (Vaults, error) { return s.openVaults() }
+func (s Session) OpenVaults() (Vaults, error) { return s.open.Vaults() }
 
 func (s Session) OpenIndexed(ctx context.Context, options IndexOptions) (IndexRun, error) {
-	return s.openIndexed(ctx, options)
+	return s.open.Indexed(ctx, options)
 }
 
-func (s Session) GetPluginCommands() PluginCommands { return s.getPluginCommands() }
+func (s Session) GetPluginCommands() PluginCommands { return s.open.PluginCommands() }
+
+func (s Session) OpenIdentity() (Identity, error) { return s.open.Identity() }
 
 func (s Session) Close() (failures []string, err error) {
 	err = s.close()

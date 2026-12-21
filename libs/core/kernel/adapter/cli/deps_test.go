@@ -56,6 +56,7 @@ type stubSession struct {
 	Vaults         func() (cli.Vaults, error)
 	Indexed        func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error)
 	PluginCommands func() cli.PluginCommands
+	Identity       func() (cli.Identity, error)
 	closes         *closeList
 	failed         []work.Task
 }
@@ -70,7 +71,9 @@ func (d stubSession) session() cli.Session {
 	for _, task := range d.failed {
 		tasks.Set(task)
 	}
-	return cli.NewSession(d.OpenVaults, d.OpenIndexed, d.GetPluginCommands, tasks, d.Close)
+	return cli.NewSession(cli.Openers{
+		Vaults: d.OpenVaults, Indexed: d.OpenIndexed, PluginCommands: d.GetPluginCommands, Identity: d.OpenIdentity,
+	}, tasks, d.Close)
 }
 
 func (d stubSession) OpenVaults() (cli.Vaults, error) {
@@ -288,4 +291,11 @@ func clockOf(clock machineport.Clock) func() time.Time {
 		return nil
 	}
 	return clock.Now
+}
+
+func (d stubSession) OpenIdentity() (cli.Identity, error) {
+	if d.Identity == nil {
+		return cli.Identity{}, errNotProvided
+	}
+	return d.Identity()
 }
