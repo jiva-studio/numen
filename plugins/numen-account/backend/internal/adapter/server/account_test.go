@@ -213,7 +213,7 @@ func TestAccount_ReturnsWhatStopsTheNewSignInAfterARefusedSession(t *testing.T) 
 	}
 }
 
-func TestAccount_ReturnsTheRefusalOfTheServerAfterTheNewSignIn(t *testing.T) {
+func TestAccount_ReturnsUnauthenticatedWhenTheServerRefusesTheNewSessionToo(t *testing.T) {
 	t.Parallel()
 	remote, address := serveAccount(t, answerRefusal(t, http.StatusUnauthorized, "unauthenticated", "", nil))
 
