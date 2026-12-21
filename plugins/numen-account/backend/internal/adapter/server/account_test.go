@@ -25,7 +25,6 @@ type answer struct {
 	body   []byte
 }
 
-// encodeBytesField returns the protobuf encoding of a bytes field of a message.
 func encodeBytesField(number byte, value []byte) []byte {
 	return append(binary.AppendUvarint([]byte{number<<3 | 2}, uint64(len(value))), value...)
 }
