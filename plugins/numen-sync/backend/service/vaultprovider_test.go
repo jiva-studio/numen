@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
@@ -12,7 +13,7 @@ import (
 
 func TestVaultProvider_ListsNoVaultsWhileNoServerIsSet(t *testing.T) {
 	t.Parallel()
-	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)}))
+	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)}))
 
 	listed, err := provider.ListRemoteVaults(t.Context())
 	if err != nil {
@@ -25,7 +26,7 @@ func TestVaultProvider_ListsNoVaultsWhileNoServerIsSet(t *testing.T) {
 
 func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	t.Parallel()
-	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)}))
+	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)}))
 
 	err := provider.ConnectRemoteVault(t.Context(), "ab12", domain.VaultID("v-1"))
 	if err == nil {
@@ -38,7 +39,7 @@ func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 
 func TestVaultProvider_DisconnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	t.Parallel()
-	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)}))
+	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)}))
 
 	err := provider.DisconnectRemoteVault(t.Context(), domain.VaultID("v-1"))
 	if err == nil {

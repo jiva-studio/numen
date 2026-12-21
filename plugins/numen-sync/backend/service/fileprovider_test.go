@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
@@ -21,7 +22,7 @@ import (
 
 func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	mux := http.NewServeMux()
 	mux.Handle(fileprovider.NewHandler(fileProvider{runtime: r}))
 	web := httptest.NewServer(mux)
@@ -92,7 +93,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 func TestFileProvider_DropDownloadAnswersNotFoundForAFileTheVaultDoesNotSync(t *testing.T) {
 	t.Parallel()
 	vault := hosttest.CreateOnDisk(t, "notes", nil)
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(synctest.Host{Root: vault})})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(synctest.Host{Root: vault})})
 	r.session = loops.NewSupervisor(func(ctx context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
 		backend, _ := r.start(ctx, addresses)
 		return backend, nil

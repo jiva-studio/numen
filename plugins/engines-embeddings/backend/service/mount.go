@@ -27,9 +27,9 @@ type localModel struct {
 	open    ports.OpenEmbedder
 }
 
-func newServer(open ports.OpenModels, openLocal ports.OpenEmbedder, queue host.InferenceQueue) *serving.Server {
+func newServer(profiles profilefiles.Directory, open ports.OpenModels, openLocal ports.OpenEmbedder, queue host.InferenceQueue) *serving.Server {
 	local := chooseLocalModel(localModel{
-		catalog: serving.NewCatalog(profilefiles.GetDefaultDirectory(), environment.Variables{}, console.Report),
+		catalog: serving.NewCatalog(profiles, environment.Variables{}, console.Report),
 		open:    openLocal,
 	})
 	return serving.New(serving.Ports{
@@ -69,7 +69,7 @@ func getHealth(endpoint func() (hostcall.Endpoint, error)) sourcehealth.OpenHeal
 }
 
 func mount(s *server.Server, queue host.InferenceQueue, open ports.OpenModels, places ports.OpenPlace, reports sourcehealth.OpenHealth) error {
-	embedSrv := newServer(open, openLocal(s, queue, modelprocess.NewModelSessions(s, console.Report)), queue)
+	embedSrv := newServer(profilefiles.GetDefaultDirectory(s.GetDataDir), open, openLocal(s, queue, modelprocess.NewModelSessions(s, console.Report)), queue)
 	s.SetUpdateConfig(func(values map[string]string) {
 		embedSrv.Update(values)
 	})

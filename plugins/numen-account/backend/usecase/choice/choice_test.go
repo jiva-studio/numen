@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/datafile"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
@@ -22,7 +23,7 @@ func (i identity) GetPublicIdentity(context.Context) (session.Identity, error) {
 
 func TestChoose_RecordsTheChoiceAndWakesTheLoopOnlyTheFirstTime(t *testing.T) {
 	t.Parallel()
-	choices, woken := datafile.New().GetChoices("https://account.example"), 0
+	choices, woken := datafile.New(cache.GetDataDir).GetChoices("https://account.example"), 0
 	choose := choice.NewChoose(choice.Deps{Identity: identity{}, Choices: choices, Wake: func() { woken++ }})
 
 	for range 2 {
@@ -39,7 +40,7 @@ func TestChoose_RecordsTheChoiceAndWakesTheLoopOnlyTheFirstTime(t *testing.T) {
 
 func TestChoose_RecordsNothingWithoutAnIdentity(t *testing.T) {
 	t.Parallel()
-	choices := datafile.New().GetChoices("https://account.example")
+	choices := datafile.New(cache.GetDataDir).GetChoices("https://account.example")
 
 	err := choice.NewChoose(choice.Deps{Identity: identity{err: session.ErrNoIdentity}, Choices: choices}).Execute(t.Context())
 

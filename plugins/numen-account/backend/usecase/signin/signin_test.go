@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/datafile"
@@ -538,7 +539,7 @@ func TestGetToken_SignsInOnlyAfterThePersonChoseTheServer(t *testing.T) {
 		return ed25519.Verify(public, message, signature)
 	}, "session-1")
 	address := server.New(server.Config{Address: func() string { return remote.URL }, HTTP: http.DefaultClient, Now: at.Now})
-	choices := datafile.New().GetChoices(remote.URL)
+	choices := datafile.New(cache.GetDataDir).GetChoices(remote.URL)
 	signIn := signin.New(signin.Deps{Identity: device{public: public, key: key}, Server: address, Clock: at, Choices: choices})
 
 	_, before := signIn.GetToken(t.Context())
