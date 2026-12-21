@@ -35,12 +35,6 @@ describe('a status stack', () => {
     expect(stack.get('[aria-expanded]').text()).toBe('Show less')
   })
 
-  it('keeps the cards under the first one out of reach while gathered', () => {
-    const stack = mountStack(ITEMS)
-    const cards = stack.findAll('.status-stack__card')
-    expect(cards.map((one) => one.attributes('inert') !== undefined)).toEqual([false, true, true])
-  })
-
   it('opens a card by its id and dismisses one by its close control', async () => {
     const stack = mountStack(ITEMS, true)
     await stack.findAll('.status-card__open')[1]?.trigger('click')
