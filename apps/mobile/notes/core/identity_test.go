@@ -390,14 +390,14 @@ func TestThePhoneListsItselfAmongTheDevicesOfItsIdentity(t *testing.T) {
 	}
 }
 
-func TestThePhoneDoesNotRevokeItself(t *testing.T) {
+func TestThePhoneDoesNotRevokeTheLastDeviceOfItsIdentity(t *testing.T) {
 	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
 	own := asString(t, p.createIdentity(t)["deviceFingerprint"])
 
 	answer := p.ask(t, numenv1connect.IdentityServiceRevokeDeviceProcedure, map[string]any{"fingerprint": own})
 
-	if answer["error"] != "ERROR_CODE_NOT_ALLOWED_THIS_DEVICE" {
-		t.Errorf("RevokeDevice of the phone answered %v, want ERROR_CODE_NOT_ALLOWED_THIS_DEVICE", answer)
+	if answer["error"] != "ERROR_CODE_LAST_DEVICE" {
+		t.Errorf("RevokeDevice of the only device answered %v, want ERROR_CODE_LAST_DEVICE", answer)
 	}
 }
 
