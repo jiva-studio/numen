@@ -16,7 +16,7 @@ func TestGetLegalURLReadsTheAccountManifest(t *testing.T) {
 	if privacy := phone.GetLegalURL("privacy"); !strings.HasPrefix(privacy, "https://") || !strings.Contains(privacy, "privacy") {
 		t.Errorf(`GetLegalURL("privacy") = %q, want the address of the privacy policy`, privacy)
 	}
-	if unknown := phone.GetLegalURL("refunds"); unknown != "" {
-		t.Errorf(`GetLegalURL("refunds") = %q, want ""`, unknown)
+	if unknown := phone.GetLegalURL("unknown"); unknown != "" {
+		t.Errorf(`GetLegalURL("unknown") = %q, want ""`, unknown)
 	}
 }
