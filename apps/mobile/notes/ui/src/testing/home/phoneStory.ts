@@ -1,6 +1,6 @@
 /**
  * The whole phone as one screen in a story: Plex, the notes and the chats of the vault the core in memory opens with,
- * a note or a chat opened over them, the Sync screen, and the floating bar. The notes, files and vaults come through
+ * a note or a chat opened over them, the settings, and the floating bar. The notes, files and vaults come through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. A story
  * sets the trouble of the core in `trouble` and the vaults on the phone in `onPhone`.
  */
@@ -11,13 +11,14 @@ import type { NoteRequest } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
-import { SyncPage } from '@/pages/sync'
+import { SettingsScreen } from '@/pages/settings'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { createSettingsPhone } from '@/testing/settings/phone'
+import { createStoryThemes } from '@/testing/settings/storyThemes'
 import { CHATS, agent } from './fixtures/chats'
 import type { StoryTrouble } from './fixtures/core'
 import { useListeningStandIn } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
-import { createStorySync } from './fixtures/sync'
 import { RECENT, type StoryVault } from './fixtures/vaults'
 import { createStoryPhone } from './index'
 
@@ -52,7 +53,7 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
     requested,
     device,
     ...plex,
-    syncing: createStorySync(),
+    settings: await createSettingsPhone({ themes: createStoryThemes() }),
   }
 }
 
@@ -69,7 +70,7 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
     }),
   ],
   render: (_args, { loaded }) => ({
-    components: { HomeScreen, PlexTab, SyncPage },
+    components: { HomeScreen, PlexTab, SettingsScreen },
     setup: () => {
       const phone = loaded['phone'] as Phone
       const message = ref('')
@@ -97,8 +98,8 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
               :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
           </template>
-          <template #sync>
-            <SyncPage :identity="identity" :sync="syncing.sync" :words="syncing.words" />
+          <template #sync="{ start, close }">
+            <SettingsScreen :apis="settings.apis" :start="start" @close="close" />
           </template>
         </HomeScreen>
       </div>
