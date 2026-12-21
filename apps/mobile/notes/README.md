@@ -14,10 +14,10 @@ A phone showing one of its vaults. The core is the one the window uses: `gomobil
 
 ## Building
 
-The toolchain: a JDK 21, an Android SDK holding build-tools 35 and an NDK, and `gomobile` on `PATH`.
+The toolchain: a JDK 21, an Android SDK holding platform 36, build-tools 35 and an NDK, and `gomobile` on `PATH`.
 
 ```
-export ANDROID_SDK_ROOT=…      # holds ndk/ and build-tools/35.0.0
+export ANDROID_SDK_ROOT=…      # holds ndk/, platforms/android-36 and build-tools/35.0.0
 export JAVA_HOME=…             # a JDK 21
 make run                       # binds, builds, installs, opens
 ```

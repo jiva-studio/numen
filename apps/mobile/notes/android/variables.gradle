@@ -1,8 +1,8 @@
 ext {
     // The core is bound against API 24, so nothing older may install it.
     minSdkVersion = 24
-    compileSdkVersion = 35
-    targetSdkVersion = 35
+    compileSdkVersion = 36
+    targetSdkVersion = 36
     // The only build tools this machine holds.
     buildToolsVersion = '35.0.0'
     androidxActivityVersion = '1.9.2'

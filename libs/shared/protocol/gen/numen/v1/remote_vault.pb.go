@@ -334,6 +334,105 @@ func (x *OpenRemoteVaultResponse) GetDetail() string {
 	return ""
 }
 
+type RemoveVaultCopyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The vault of this device to remove.
+	VaultId       string `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveVaultCopyRequest) Reset() {
+	*x = RemoveVaultCopyRequest{}
+	mi := &file_numen_v1_remote_vault_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveVaultCopyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveVaultCopyRequest) ProtoMessage() {}
+
+func (x *RemoveVaultCopyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_remote_vault_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveVaultCopyRequest.ProtoReflect.Descriptor instead.
+func (*RemoveVaultCopyRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_remote_vault_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RemoveVaultCopyRequest) GetVaultId() string {
+	if x != nil {
+		return x.VaultId
+	}
+	return ""
+}
+
+type RemoveVaultCopyResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Set when the vault is still on this device, and why.
+	Error ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The core's error text of a refused call.
+	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveVaultCopyResponse) Reset() {
+	*x = RemoveVaultCopyResponse{}
+	mi := &file_numen_v1_remote_vault_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveVaultCopyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveVaultCopyResponse) ProtoMessage() {}
+
+func (x *RemoveVaultCopyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_remote_vault_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveVaultCopyResponse.ProtoReflect.Descriptor instead.
+func (*RemoveVaultCopyResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_remote_vault_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RemoveVaultCopyResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *RemoveVaultCopyResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 var File_numen_v1_remote_vault_proto protoreflect.FileDescriptor
 
 const file_numen_v1_remote_vault_proto_rawDesc = "" +
@@ -355,11 +454,17 @@ const file_numen_v1_remote_vault_proto_rawDesc = "" +
 	"\x17OpenRemoteVaultResponse\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail2\xc6\x02\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"3\n" +
+	"\x16RemoveVaultCopyRequest\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\"\\\n" +
+	"\x17RemoveVaultCopyResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail2\x9e\x03\n" +
 	"\x12RemoteVaultService\x12}\n" +
 	"\x10ListRemoteVaults\x123.numen.v1.RemoteVaultServiceListRemoteVaultsRequest\x1a4.numen.v1.RemoteVaultServiceListRemoteVaultsResponse\x12Y\n" +
 	"\x10SuggestVaultPath\x12!.numen.v1.SuggestVaultPathRequest\x1a\".numen.v1.SuggestVaultPathResponse\x12V\n" +
-	"\x0fOpenRemoteVault\x12 .numen.v1.OpenRemoteVaultRequest\x1a!.numen.v1.OpenRemoteVaultResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x0fOpenRemoteVault\x12 .numen.v1.OpenRemoteVaultRequest\x1a!.numen.v1.OpenRemoteVaultResponse\x12V\n" +
+	"\x0fRemoveVaultCopy\x12 .numen.v1.RemoveVaultCopyRequest\x1a!.numen.v1.RemoveVaultCopyResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_remote_vault_proto_rawDescOnce sync.Once
@@ -373,7 +478,7 @@ func file_numen_v1_remote_vault_proto_rawDescGZIP() []byte {
 	return file_numen_v1_remote_vault_proto_rawDescData
 }
 
-var file_numen_v1_remote_vault_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_numen_v1_remote_vault_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_numen_v1_remote_vault_proto_goTypes = []any{
 	(*RemoteVaultServiceListRemoteVaultsRequest)(nil),  // 0: numen.v1.RemoteVaultServiceListRemoteVaultsRequest
 	(*RemoteVaultServiceListRemoteVaultsResponse)(nil), // 1: numen.v1.RemoteVaultServiceListRemoteVaultsResponse
@@ -381,23 +486,28 @@ var file_numen_v1_remote_vault_proto_goTypes = []any{
 	(*SuggestVaultPathResponse)(nil),                   // 3: numen.v1.SuggestVaultPathResponse
 	(*OpenRemoteVaultRequest)(nil),                     // 4: numen.v1.OpenRemoteVaultRequest
 	(*OpenRemoteVaultResponse)(nil),                    // 5: numen.v1.OpenRemoteVaultResponse
-	(*RemoteVault)(nil),                                // 6: numen.v1.RemoteVault
-	(ErrorCode)(0),                                     // 7: numen.v1.ErrorCode
+	(*RemoveVaultCopyRequest)(nil),                     // 6: numen.v1.RemoveVaultCopyRequest
+	(*RemoveVaultCopyResponse)(nil),                    // 7: numen.v1.RemoveVaultCopyResponse
+	(*RemoteVault)(nil),                                // 8: numen.v1.RemoteVault
+	(ErrorCode)(0),                                     // 9: numen.v1.ErrorCode
 }
 var file_numen_v1_remote_vault_proto_depIdxs = []int32{
-	6, // 0: numen.v1.RemoteVaultServiceListRemoteVaultsResponse.vaults:type_name -> numen.v1.RemoteVault
-	7, // 1: numen.v1.OpenRemoteVaultResponse.error:type_name -> numen.v1.ErrorCode
-	0, // 2: numen.v1.RemoteVaultService.ListRemoteVaults:input_type -> numen.v1.RemoteVaultServiceListRemoteVaultsRequest
-	2, // 3: numen.v1.RemoteVaultService.SuggestVaultPath:input_type -> numen.v1.SuggestVaultPathRequest
-	4, // 4: numen.v1.RemoteVaultService.OpenRemoteVault:input_type -> numen.v1.OpenRemoteVaultRequest
-	1, // 5: numen.v1.RemoteVaultService.ListRemoteVaults:output_type -> numen.v1.RemoteVaultServiceListRemoteVaultsResponse
-	3, // 6: numen.v1.RemoteVaultService.SuggestVaultPath:output_type -> numen.v1.SuggestVaultPathResponse
-	5, // 7: numen.v1.RemoteVaultService.OpenRemoteVault:output_type -> numen.v1.OpenRemoteVaultResponse
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	8, // 0: numen.v1.RemoteVaultServiceListRemoteVaultsResponse.vaults:type_name -> numen.v1.RemoteVault
+	9, // 1: numen.v1.OpenRemoteVaultResponse.error:type_name -> numen.v1.ErrorCode
+	9, // 2: numen.v1.RemoveVaultCopyResponse.error:type_name -> numen.v1.ErrorCode
+	0, // 3: numen.v1.RemoteVaultService.ListRemoteVaults:input_type -> numen.v1.RemoteVaultServiceListRemoteVaultsRequest
+	2, // 4: numen.v1.RemoteVaultService.SuggestVaultPath:input_type -> numen.v1.SuggestVaultPathRequest
+	4, // 5: numen.v1.RemoteVaultService.OpenRemoteVault:input_type -> numen.v1.OpenRemoteVaultRequest
+	6, // 6: numen.v1.RemoteVaultService.RemoveVaultCopy:input_type -> numen.v1.RemoveVaultCopyRequest
+	1, // 7: numen.v1.RemoteVaultService.ListRemoteVaults:output_type -> numen.v1.RemoteVaultServiceListRemoteVaultsResponse
+	3, // 8: numen.v1.RemoteVaultService.SuggestVaultPath:output_type -> numen.v1.SuggestVaultPathResponse
+	5, // 9: numen.v1.RemoteVaultService.OpenRemoteVault:output_type -> numen.v1.OpenRemoteVaultResponse
+	7, // 10: numen.v1.RemoteVaultService.RemoveVaultCopy:output_type -> numen.v1.RemoveVaultCopyResponse
+	7, // [7:11] is the sub-list for method output_type
+	3, // [3:7] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_remote_vault_proto_init() }
@@ -413,7 +523,7 @@ func file_numen_v1_remote_vault_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_remote_vault_proto_rawDesc), len(file_numen_v1_remote_vault_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

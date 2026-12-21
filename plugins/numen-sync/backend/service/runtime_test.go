@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly"
@@ -22,7 +23,7 @@ import (
 
 func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 
 	_, loops := r.start(t.Context(), loops.Addresses{Sync: "http://sync.example.test", SignIn: "http://account.example.test"})
 
@@ -38,7 +39,7 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 
 func TestRuntimeStart_DownloadsLoop_EndsTheDownloadsOfTheSessionBeforeItReturns(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	backend, loops := r.start(t.Context(), loops.Addresses{Sync: "http://sync.example.test", SignIn: "http://account.example.test"})
 	ctx, stop := context.WithCancel(t.Context())
 	finished := make(chan struct{})
@@ -60,7 +61,7 @@ func TestRuntimeStart_DownloadsLoop_EndsTheDownloadsOfTheSessionBeforeItReturns(
 
 func TestRuntimeConfigure_RunsNoSessionOverPlainHTTPToAnotherHost(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{settingswire.SettingServer: "http://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
@@ -72,7 +73,7 @@ func TestRuntimeConfigure_RunsNoSessionOverPlainHTTPToAnotherHost(t *testing.T) 
 
 func TestReadServerAddress_AcceptsHTTPSAndLoopbackHTTPAndRefusesOtherHTTP(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	for address, want := range map[string]string{
 		"https://sync.example.test": "https://sync.example.test",
 		"http://127.0.0.1:8080":     "http://127.0.0.1:8080",
@@ -89,7 +90,7 @@ func TestReadServerAddress_AcceptsHTTPSAndLoopbackHTTPAndRefusesOtherHTTP(t *tes
 
 func TestRuntimeConfigure_RunsNoSessionOverAPlainHTTPSignInServerOnAnotherHost(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "http://account.example.test"})
@@ -101,7 +102,7 @@ func TestRuntimeConfigure_RunsNoSessionOverAPlainHTTPSignInServerOnAnotherHost(t
 
 func TestRuntimeConfigure_StartsTheSessionAgainWhenOnlyTheSignInServerChanges(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	var started []loops.Addresses
 	r.session = loops.NewSupervisor(func(_ context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
 		started = append(started, addresses)
@@ -124,7 +125,7 @@ func TestRuntimeConfigure_StartsTheSessionAgainWhenOnlyTheSignInServerChanges(t 
 
 func TestRuntimeConfigure_TurnsOnDemandOnWhenTheSettingIsMissing(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{})
@@ -136,7 +137,7 @@ func TestRuntimeConfigure_TurnsOnDemandOnWhenTheSettingIsMissing(t *testing.T) {
 
 func TestRuntimeConfigure_TurnsOnDemandOffWithTheSetting(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{settingswire.SettingOnDemand: "false"})
@@ -148,7 +149,7 @@ func TestRuntimeConfigure_TurnsOnDemandOffWithTheSetting(t *testing.T) {
 
 func TestNewRuntime_SetsDefaultIntervalAndRemovalDelay(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	if got := r.options.GetInterval(); got != time.Minute {
 		t.Errorf("default interval = %v, want 1m", got)
 	}
@@ -159,7 +160,7 @@ func TestNewRuntime_SetsDefaultIntervalAndRemovalDelay(t *testing.T) {
 
 func TestRuntimeWake_NamesTheVaultWhoseFilesChanged(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	r.wake(domain.VaultID("v-1"))
 	select {
 	case <-r.wakes.WatchWakes():
@@ -173,7 +174,7 @@ func TestRuntimeWake_NamesTheVaultWhoseFilesChanged(t *testing.T) {
 
 func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing.T) {
 	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	stub := &Backend{}
 	r.session = loops.NewSupervisor(func(context.Context, loops.Addresses) (*Backend, map[string]func(context.Context) error) {
 		return stub, nil

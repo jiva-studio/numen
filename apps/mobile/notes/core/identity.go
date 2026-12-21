@@ -19,7 +19,10 @@ func isPhoneIdentityCall(path string) bool {
 		numenv1connect.IdentityServiceGetLinkProcedure,
 		numenv1connect.IdentityServiceDecideLinkProcedure,
 		numenv1connect.IdentityServiceConfirmJoinProcedure,
-		numenv1connect.IdentityServiceCancelLinkProcedure:
+		numenv1connect.IdentityServiceCancelLinkProcedure,
+		numenv1connect.IdentityServiceListDevicesProcedure,
+		numenv1connect.IdentityServiceRevokeDeviceProcedure,
+		numenv1connect.IdentityServiceDeleteIdentityProcedure:
 		return true
 	}
 	return false

@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/remote_vault.proto.
  */
 export const file_numen_v1_remote_vault: GenFile = /*@__PURE__*/
-  fileDesc("ChtudW1lbi92MS9yZW1vdGVfdmF1bHQucHJvdG8SCG51bWVuLnYxIisKKVJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0IlMKKlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRIlCgZ2YXVsdHMYASADKAsyFS5udW1lbi52MS5SZW1vdGVWYXVsdCI3ChdTdWdnZXN0VmF1bHRQYXRoUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCSJKChhTdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USDgoGZm9sZGVyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIaXNfdGFrZW4YAyABKAgiOQoWT3BlblJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJfChdPcGVuUmVtb3RlVmF1bHRSZXNwb25zZRIQCgh2YXVsdF9pZBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkyxgIKElJlbW90ZVZhdWx0U2VydmljZRJ9ChBMaXN0UmVtb3RlVmF1bHRzEjMubnVtZW4udjEuUmVtb3RlVmF1bHRTZXJ2aWNlTGlzdFJlbW90ZVZhdWx0c1JlcXVlc3QaNC5udW1lbi52MS5SZW1vdGVWYXVsdFNlcnZpY2VMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USWQoQU3VnZ2VzdFZhdWx0UGF0aBIhLm51bWVuLnYxLlN1Z2dlc3RWYXVsdFBhdGhSZXF1ZXN0GiIubnVtZW4udjEuU3VnZ2VzdFZhdWx0UGF0aFJlc3BvbnNlElYKD09wZW5SZW1vdGVWYXVsdBIgLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlcXVlc3QaIS5udW1lbi52MS5PcGVuUmVtb3RlVmF1bHRSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared, file_numen_v1_vault_provider]);
+  fileDesc("ChtudW1lbi92MS9yZW1vdGVfdmF1bHQucHJvdG8SCG51bWVuLnYxIisKKVJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0IlMKKlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRIlCgZ2YXVsdHMYASADKAsyFS5udW1lbi52MS5SZW1vdGVWYXVsdCI3ChdTdWdnZXN0VmF1bHRQYXRoUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCSJKChhTdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USDgoGZm9sZGVyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIaXNfdGFrZW4YAyABKAgiOQoWT3BlblJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJfChdPcGVuUmVtb3RlVmF1bHRSZXNwb25zZRIQCgh2YXVsdF9pZBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkiKgoWUmVtb3ZlVmF1bHRDb3B5UmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCSJNChdSZW1vdmVWYXVsdENvcHlSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkyngMKElJlbW90ZVZhdWx0U2VydmljZRJ9ChBMaXN0UmVtb3RlVmF1bHRzEjMubnVtZW4udjEuUmVtb3RlVmF1bHRTZXJ2aWNlTGlzdFJlbW90ZVZhdWx0c1JlcXVlc3QaNC5udW1lbi52MS5SZW1vdGVWYXVsdFNlcnZpY2VMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USWQoQU3VnZ2VzdFZhdWx0UGF0aBIhLm51bWVuLnYxLlN1Z2dlc3RWYXVsdFBhdGhSZXF1ZXN0GiIubnVtZW4udjEuU3VnZ2VzdFZhdWx0UGF0aFJlc3BvbnNlElYKD09wZW5SZW1vdGVWYXVsdBIgLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlcXVlc3QaIS5udW1lbi52MS5PcGVuUmVtb3RlVmF1bHRSZXNwb25zZRJWCg9SZW1vdmVWYXVsdENvcHkSIC5udW1lbi52MS5SZW1vdmVWYXVsdENvcHlSZXF1ZXN0GiEubnVtZW4udjEuUmVtb3ZlVmF1bHRDb3B5UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared, file_numen_v1_vault_provider]);
 
 /**
  * @generated from message numen.v1.RemoteVaultServiceListRemoteVaultsRequest
@@ -160,6 +160,51 @@ export const OpenRemoteVaultResponseSchema: GenMessage<OpenRemoteVaultResponse> 
   messageDesc(file_numen_v1_remote_vault, 5);
 
 /**
+ * @generated from message numen.v1.RemoveVaultCopyRequest
+ */
+export type RemoveVaultCopyRequest = Message<"numen.v1.RemoveVaultCopyRequest"> & {
+  /**
+   * The vault of this device to remove.
+   *
+   * @generated from field: string vault_id = 1;
+   */
+  vaultId: string;
+};
+
+/**
+ * Describes the message numen.v1.RemoveVaultCopyRequest.
+ * Use `create(RemoveVaultCopyRequestSchema)` to create a new message.
+ */
+export const RemoveVaultCopyRequestSchema: GenMessage<RemoveVaultCopyRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_remote_vault, 6);
+
+/**
+ * @generated from message numen.v1.RemoveVaultCopyResponse
+ */
+export type RemoveVaultCopyResponse = Message<"numen.v1.RemoveVaultCopyResponse"> & {
+  /**
+   * Set when the vault is still on this device, and why.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * The core's error text of a refused call.
+   *
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message numen.v1.RemoveVaultCopyResponse.
+ * Use `create(RemoveVaultCopyResponseSchema)` to create a new message.
+ */
+export const RemoveVaultCopyResponseSchema: GenMessage<RemoveVaultCopyResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_remote_vault, 7);
+
+/**
  * RemoteVaultService is how a window opens a vault that a plugin keeps remotely: it lists them next to
  * the local vaults, and one call makes the local folder, registers the vault and connects it. The core
  * calls the enabled plugin that declares the vault.provider capability, and names no plugin to do so.
@@ -199,6 +244,19 @@ export const RemoteVaultService: GenService<{
     methodKind: "unary";
     input: typeof OpenRemoteVaultRequestSchema;
     output: typeof OpenRemoteVaultResponseSchema;
+  },
+  /**
+   * RemoveVaultCopy removes from this device a vault a remote vault is connected to: the provider disconnects it
+   * and sends nothing, the vault goes off the list and out of the index, and its folder is
+   * deleted. The remote vault stays and is listed again with no vault of this device. The vault the window shows,
+   * the last vault and a vault the provider does not disconnect are refused, and a refused call changes nothing.
+   *
+   * @generated from rpc numen.v1.RemoteVaultService.RemoveVaultCopy
+   */
+  removeVaultCopy: {
+    methodKind: "unary";
+    input: typeof RemoveVaultCopyRequestSchema;
+    output: typeof RemoveVaultCopyResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_remote_vault, 0);

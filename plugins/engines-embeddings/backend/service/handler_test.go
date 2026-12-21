@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/search"
 )
@@ -32,7 +33,7 @@ func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 		}
 		return health.NewClient(endpoint), nil
 	}
-	h := newHandler(newServer(nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(openHealth, console.Report))
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(openHealth, console.Report))
 
 	_, describeErr := h.Describe(t.Context())
 	if !hasCode(describeErr, "failed_precondition") {

@@ -41,7 +41,7 @@ export type RemoteVaultFailure = Failure<RemoteVaultErrorCode>
 /** The calls of RemoteVaultService the remote vaults are managed through. */
 export type RemoteVaultCalls = Pick<
   Client<typeof RemoteVaultService>,
-  'listRemoteVaults' | 'suggestVaultPath' | 'openRemoteVault'
+  'listRemoteVaults' | 'suggestVaultPath' | 'openRemoteVault' | 'removeVaultCopy'
 >
 
 /** The remote vaults of the application. */
@@ -55,6 +55,12 @@ export interface RemoteVaultRpc {
   ): Promise<Result<VaultPathSuggestion, RemoteVaultFailure>>
   /** Makes the folder at the path, registers it as a vault, connects the remote vault and returns the vault id. */
   openRemoteVault(remoteId: string, path: string): Promise<Result<string, RemoteVaultFailure>>
+  /**
+   * Removes from this device the vault a remote vault is connected to: disconnects it, deletes its folder and takes it
+   * off the list. The remote vault stays. The vault the window shows and a vault with changes the remote vault does not
+   * hold are refused, and nothing changes.
+   */
+  removeVaultCopy(vaultId: string): Promise<Result<undefined, RemoteVaultFailure>>
 }
 
 const readVault = (vault: ProtoRemoteVault): RemoteVault => ({
@@ -117,6 +123,17 @@ export const createRemoteVaultClient = (calls: RemoteVaultCalls): RemoteVaultRpc
         return asFailure(readOpenError(response.error, response.detail))
       }
       return asValue(response.vaultId)
+    } catch (thrown) {
+      return asFailure(readFailure(thrown))
+    }
+  },
+  removeVaultCopy: async (vaultId) => {
+    try {
+      const response = await calls.removeVaultCopy({ vaultId })
+      if (response.error !== ProtoErrorCode.UNSPECIFIED) {
+        return asFailure(readOpenError(response.error, response.detail))
+      }
+      return asValue(undefined)
     } catch (thrown) {
       return asFailure(readFailure(thrown))
     }

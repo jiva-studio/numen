@@ -38,8 +38,8 @@ function createPlexKind() {
   return { kind, opened, moved, closed }
 }
 
-function showTab(kind: AnyTabKind | Ref<AnyTabKind | null>, initialPath: string) {
-  const path = ref(initialPath)
+function showTab(kind: AnyTabKind | Ref<AnyTabKind | null>, initialPath: string | null) {
+  const path = ref<string | null>(initialPath)
   const shownPath = ref<string | null>(null)
   const errors: unknown[] = []
   let tab!: ReturnType<typeof usePluginTab>
@@ -63,6 +63,32 @@ describe('usePluginTab', () => {
 
     expect(plex.opened).toStrictEqual(['Cooking.md'])
     expect(getState()).toStrictEqual({ path: 'Cooking.md' })
+    wrapper.unmount()
+  })
+
+  it('opens no tab while the note to show is not known yet', async () => {
+    const plex = createPlexKind()
+    const { wrapper, getState } = showTab(plex.kind, null)
+    await flushPromises()
+
+    expect(plex.opened).toStrictEqual([])
+    expect(getState()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('opens the tab on no note in a vault with none, and moves it to the first note made', async () => {
+    const plex = createPlexKind()
+    const { wrapper, path, getState } = showTab(plex.kind, '')
+    await flushPromises()
+    expect(plex.opened).toStrictEqual([''])
+
+    path.value = 'First steps.md'
+    await nextTick()
+    await flushPromises()
+
+    expect(plex.opened).toStrictEqual([''])
+    expect(plex.moved).toStrictEqual(['First steps.md'])
+    expect(getState()).toStrictEqual({ path: 'First steps.md' })
     wrapper.unmount()
   })
 
@@ -244,7 +270,7 @@ describe('usePluginTab', () => {
         throw new Error('the plex has no graph')
       },
     }
-    const { wrapper, path, errors, getState } = showTab(kind, '')
+    const { wrapper, path, errors, getState } = showTab(kind, null)
     path.value = 'Cooking.md'
     await flushPromises()
 

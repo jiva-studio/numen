@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 
+// A release bundle is signed only when the build is given the upload key; without it bundleRelease writes an unsigned bundle.
+def uploadKeystore = System.getenv('NUMEN_ANDROID_KEYSTORE')
+
 android {
     namespace "md.numen.notes"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +10,8 @@ android {
         applicationId "md.numen.notes"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode((System.getenv('NUMEN_ANDROID_VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('NUMEN_ANDROID_VERSION_NAME') ?: '1.0'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +19,21 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (uploadKeystore) {
+            release {
+                storeFile file(uploadKeystore)
+                storePassword System.getenv('NUMEN_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NUMEN_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('NUMEN_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKeystore) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

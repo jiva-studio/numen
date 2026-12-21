@@ -47,12 +47,13 @@ func newAgentTools(t *testing.T) *agentTools {
 	t.Cleanup(gate.Close)
 	release := sync.OnceFunc(func() { close(released) })
 	t.Cleanup(release)
-	registry, err := newTools(w.transcriber, w.settings)
+	registry, err := newTools(w.transcriber, w.settings, w.built.offer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := &agentTools{transcription: w, registry: registry, gateURL: gate.URL + "/", release: release}
 	a.setOffered(false)
+	a.built.offer.Check(t.Context())
 	return a
 }
 

@@ -112,7 +112,7 @@ describe('createIdentityApi backup', () => {
     const api = createIdentityApi(core.rpc)
     await api.createIdentity(RECOVERY_WORDS)
 
-    expect(await api.getWords()).toStrictEqual({ ok: true, value: [...RECOVERY_WORDS] })
+    expect(await api.backup.getWords()).toStrictEqual({ ok: true, value: [...RECOVERY_WORDS] })
   })
 
   it('makes the backup with three right words, and then the core keeps no word', async () => {
@@ -120,7 +120,7 @@ describe('createIdentityApi backup', () => {
     const api = createIdentityApi(core.rpc)
     await api.createIdentity(RECOVERY_WORDS)
 
-    const confirmed = await api.confirmWords([
+    const confirmed = await api.backup.confirmWords([
       { position: 3, word: 'thank' },
       { position: 7, word: 'worth' },
       { position: 11, word: 'orbit' },
@@ -129,7 +129,7 @@ describe('createIdentityApi backup', () => {
     expect(confirmed).toStrictEqual({ ok: true, value: undefined })
     const found = await api.getIdentity()
     expect(found.ok && found.value?.isBackedUp).toBe(true)
-    expect(await api.getWords()).toStrictEqual({
+    expect(await api.backup.getWords()).toStrictEqual({
       ok: false,
       error: 'This device keeps no recovery words.',
     })
@@ -140,7 +140,7 @@ describe('createIdentityApi backup', () => {
     const api = createIdentityApi(core.rpc)
     await api.createIdentity(RECOVERY_WORDS)
 
-    const confirmed = await api.confirmWords([
+    const confirmed = await api.backup.confirmWords([
       { position: 3, word: 'thank' },
       { position: 7, word: 'wave' },
       { position: 11, word: 'orbit' },

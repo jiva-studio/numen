@@ -30,7 +30,7 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 | `account`, `account/accounttest` | signing with the key of this device and the public identity, for a plugin with the permission `identity`            |
 | `audio`, `audio/audiotest`       | reading an audio session of the core the plugin is routed to, for a plugin with the permission `audio:read`         |
 | `command`                        | the commands the manifest declares, served as `PluginCommandService`                                                |
-| `tools`, `toolstest`             | the tools a plugin offers an agent, served as `PluginToolService`                                                   |
+| `tools`, `toolstest`             | the tools a plugin offers an agent, served as `PluginToolService`, and the report to the host that they changed     |
 | `fileprovider`                   | the files a vault lists as absent, served as `FileProviderService`                                                  |
 | `vaultprovider`                  | the remote vaults a plugin offers, served as `VaultProviderService`                                                 |
 | `searchsource`                   | a search source, served as `SearchSourceService`                                                                    |

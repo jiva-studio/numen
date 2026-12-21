@@ -1,0 +1,35 @@
+skip_docs
+
+default_platform(:android)
+
+platform :android do
+  desc "Upload the signed bundle NUMEN_ANDROID_BUNDLE to the internal testing track"
+  lane :internal do
+    upload_to_play_store(
+      track: "internal",
+      aab: ENV.fetch("NUMEN_ANDROID_BUNDLE"),
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+
+  desc "Upload the store listing of metadata/android, with no bundle; validate_only:true asks Play to check it and keeps nothing"
+  lane :listing do |options|
+    metadata = File.expand_path("metadata/android", __dir__)
+    UI.user_error!("#{metadata} holds no listing") unless Dir.exist?(metadata)
+    # Play ties a listing edit to a release of the track, so the listing goes with the newest bundle there.
+    version_codes = google_play_track_version_codes(track: "internal")
+    UI.user_error!("The internal testing track holds no bundle: upload one first") if version_codes.empty?
+    upload_to_play_store(
+      track: "internal",
+      version_code: version_codes.max.to_i,
+      metadata_path: metadata,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      validate_only: options[:validate_only].to_s == "true",
+    )
+  end
+end

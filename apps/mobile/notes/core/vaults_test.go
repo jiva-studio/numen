@@ -191,3 +191,23 @@ func TestAVaultCallWithoutTheTokenMakesNoFolder(t *testing.T) {
 		t.Errorf("AddVault without the token made the folder: %v", err)
 	}
 }
+
+func TestAVaultThatSyncsNothingIsNotRemovedAsACopy(t *testing.T) {
+	dir := t.TempDir()
+	running := startVaultsCore(t, dir)
+	t.Cleanup(func() { stopVaultsCore(t, running) })
+	id := createPhoneVault(t, running, dir, "Garden")
+
+	status, answer := phoneCall(t, running, "RemoteVaultService", "RemoveVaultCopy", map[string]any{"vaultId": id})
+
+	if status == http.StatusOK && answer["error"] == nil {
+		t.Fatalf("removing the copy of a vault that syncs nothing answered %v", answer)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "vaults", "Garden")); err != nil {
+		t.Fatalf("the folder of the vault is gone: %v", err)
+	}
+	listed := asList(t, askPhone(t, running, "VaultsService", "ListVaults", map[string]any{})["vaults"])
+	if len(listed) != 2 {
+		t.Errorf("the phone lists %d vaults, want 2", len(listed))
+	}
+}

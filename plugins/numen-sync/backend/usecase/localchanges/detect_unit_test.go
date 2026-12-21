@@ -536,9 +536,9 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 		df.files.statErr["docs/absent.md"] = host.ErrFileAbsent
 
 		scan, err := df.uc.Execute(t.Context(), transfer.ScanInput{
-			VaultID:          "v1",
-			Records:          []transfer.FileRecord{recGone, recPresent, recAbsent},
-			IsSettlingListed: true,
+			VaultID:  "v1",
+			Records:  []transfer.FileRecord{recGone, recPresent, recAbsent},
+			ScanMode: transfer.ScanMode{IsSettlingListed: true, IsUnreadableRefused: false},
 		}, df.state.sightings)
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)

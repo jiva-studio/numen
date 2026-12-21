@@ -15,7 +15,14 @@ import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
-import { CHATS, COMPUTE_LIMIT, SYNC_FAILURE, agent, createStoryPhone } from '@/testing/home'
+import {
+  CHATS,
+  COMPUTE_LIMIT,
+  EMPTY_VAULTS,
+  SYNC_FAILURE,
+  agent,
+  createStoryPhone,
+} from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -224,6 +231,44 @@ describe('the home screen', () => {
     expect(home.emitted('focus')).toEqual([['Garden.md']])
   })
 
+  it('gives Plex an empty focus in a vault with no notes, and says in the notes that it has none', async () => {
+    const home = await mountHome({}, createStoryPhone({}, EMPTY_VAULTS))
+    await tap(home, 'button[aria-label="Notes"]')
+
+    expect(home.emitted('focus')).toEqual([['']])
+    expect(home.get('[data-testid="notes-empty"]').text()).toContain('No notes in this vault')
+  })
+
+  it('makes the first note of an empty vault from Create note of the notes, which asks its title in the search', async () => {
+    const phone = createStoryPhone({}, EMPTY_VAULTS)
+    const home = await mountHome({}, phone, AT_ONCE)
+    await tap(home, 'button[aria-label="Notes"]')
+
+    await tap(home, '[data-testid="notes-empty"] button')
+    expect(home.get('button[aria-label="Close search"]').attributes('aria-expanded')).toBe('true')
+    await home.get('.search-field__input').setValue('First steps')
+    await flushPromises()
+    await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
+
+    expect(phone.getEntries().map((entry) => entry.path)).toStrictEqual(['First steps.md'])
+    expect(home.find('[data-testid="notes-empty"]').exists()).toBe(false)
+    expect(
+      home
+        .get('[data-testid="note-list"]')
+        .findAll('[data-testid="file-row"]')
+        .map((row) => row.attributes('data-path')),
+    ).toStrictEqual(['First steps.md'])
+  })
+
+  it('asks the title of a new note in the search when Plex asks for one', async () => {
+    const home = await mountHome({}, createStoryPhone({}, EMPTY_VAULTS))
+
+    await home.setProps({ requested: { isNewNote: true } })
+    await flushPromises()
+
+    expect(home.get('button[aria-label="Close search"]').attributes('aria-expanded')).toBe('true')
+  })
+
   it('offers no note named after a note the vault has', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Notes"]')
@@ -381,7 +426,7 @@ describe('the home screen', () => {
     ).not.toContain('Retry')
   })
 
-  it('says the synced vaults could not be listed when no plugin names a problem', async () => {
+  it('says the synced vaults could not be listed, and why, when no plugin names a problem', async () => {
     const home = await mountHome(
       {},
       createStoryPhone({ health: [], listing: SYNC_FAILURE.listing }),
@@ -389,8 +434,11 @@ describe('the home screen', () => {
     await tap(home, 'button[aria-label="Garden, switch vault"]')
 
     const rows = [...document.querySelectorAll('[role="dialog"] [role="status"]')]
-    expect(rows.map((row) => row.textContent?.trim())).toStrictEqual([
+    expect(rows).toHaveLength(1)
+    const lines = [...(rows[0]?.querySelectorAll('span > span') ?? [])]
+    expect(lines.map((line) => line.textContent)).toStrictEqual([
       'Could not list the synced vaults',
+      SYNC_FAILURE.listing,
     ])
   })
 

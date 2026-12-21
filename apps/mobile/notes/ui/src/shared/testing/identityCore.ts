@@ -1,11 +1,13 @@
 /**
  * The IdentityService of the core, in memory, behind the real identity client: the words it makes, the identity it
  * keeps with its words until the check of three of them makes the backup, and a restore that completes once the sync
- * server answered, and the link of a device by a QR code (`linkCore.ts`). A restore takes the place of an identity
- * without backup only when it is asked to. It counts every call it gets.
+ * server answered, the deletion of the identity, its devices (`devicesCore.ts`) and the link of a device by a QR code
+ * (`linkCore.ts`). A restore takes the place of an identity without backup only when it is asked to. It counts every
+ * call it gets.
  */
 import { WIRE_ERROR_CODE, createIdentityRpc } from '@numen/core-client'
 import { createCoreTransport, createLostConnection } from '@numen/core-client/testing'
+import { createDevicesCore } from './devicesCore'
 import { createLinkCore, type LinkCoreOptions } from './linkCore'
 
 /** The 12 recovery words the core makes. */
@@ -50,6 +52,7 @@ export const COMPUTER_WORDS = [
   'access',
   'accident',
 ] as const
+
 interface IdentityCoreOptions {
   readonly readsUntilRestored?: number
   readonly isChainOutdated?: boolean
@@ -74,6 +77,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     startRestore: 0,
     getRecoveryWords: 0,
     confirmRecoveryWords: 0,
+    deleteIdentity: 0,
   }
   const sent = {
     created: [] as string[][],
@@ -84,6 +88,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   let keptWords: readonly string[] | undefined
   let pendingReads: number | undefined
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
+  const devices = createDevicesCore(() => identity?.deviceFingerprint)
   const link = createLinkCore(
     {
       getAccountFingerprint: () => identity?.accountFingerprint,
@@ -107,6 +112,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   const transport = createCoreTransport({
     identity: {
       ...link.handlers,
+      ...devices.handlers,
       getIdentity: () => {
         calls.getIdentity += 1
         if (calls.getIdentity <= failing.getIdentity) throw createLostConnection('the core stopped')
@@ -182,6 +188,12 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         if (wrong !== undefined) {
           return { error: WIRE_ERROR_CODE.INVALID_WORDS, detail: `word ${wrong.position}` }
         }
+        keptWords = undefined
+        return {}
+      },
+      deleteIdentity: () => {
+        calls.deleteIdentity += 1
+        identity = undefined
         keptWords = undefined
         return {}
       },

@@ -27,12 +27,14 @@ type LocalChanges struct {
 
 // PushInput is the vault the pushes of a pass send, the shares whose keys seal its files, and its files in conflict,
 // which wait. IsSettlingListed sends the notes written less than ten seconds ago and the removals waiting out
-// their delay too, as the last pass before the sync stops does.
+// their delay too, as the last pass before the sync stops does. IsUnreadableRefused is that of transfer.ScanMode, for
+// the check of unsent changes.
 type PushInput struct {
-	VaultID          domain.VaultID
-	Shares           []share.Root
-	Conflicts        []string
-	IsSettlingListed bool
+	VaultID             domain.VaultID
+	Shares              []share.Root
+	Conflicts           []string
+	IsSettlingListed    bool
+	IsUnreadableRefused bool
 }
 
 // PushResult is what the pushes of a pass learned: the shares of the vault, read again when the server refused a

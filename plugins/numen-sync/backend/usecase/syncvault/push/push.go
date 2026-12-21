@@ -24,7 +24,7 @@ type State interface {
 
 // ChangesReader reads what changed on this device in a vault.
 type ChangesReader interface {
-	Execute(ctx context.Context, id domain.VaultID, isSettlingListed bool) (ports.LocalChanges, error)
+	Execute(ctx context.Context, id domain.VaultID, mode transfer.ScanMode) (ports.LocalChanges, error)
 }
 
 // MoveCommitter sends moves of files as new revisions and returns the answer of the server for each.
@@ -111,15 +111,16 @@ func (u *Push) execute(ctx context.Context, p *pass) (bool, error) {
 }
 
 // HasUnsent reports whether the vault has changes to send, with the files that settle listed. The result holds the
-// files whose body the storage rejected and that are still unsent.
+// files whose body the storage rejected and that are still unsent. With IsUnreadableRefused of the input, a file that
+// cannot be read fails it with transfer.ErrUnreadable.
 func (u *Push) HasUnsent(ctx context.Context, in ports.PushInput) (ports.PushResult, bool, error) {
 	p := newPass(in.VaultID, in.Shares, in.Conflicts)
-	found, err := u.readChanges(ctx, p, true)
+	found, err := u.readChanges(ctx, p, transfer.ScanMode{IsSettlingListed: true, IsUnreadableRefused: in.IsUnreadableRefused})
 	return p.getResult(false), err == nil && hasWork(found.Changes, found.Scan.Moves, found.Scan.Removals), err
 }
 
-func (u *Push) readChanges(ctx context.Context, p *pass, isSettlingListed bool) (ports.LocalChanges, error) {
-	found, err := u.changes.Execute(ctx, p.id, isSettlingListed)
+func (u *Push) readChanges(ctx context.Context, p *pass, mode transfer.ScanMode) (ports.LocalChanges, error) {
+	found, err := u.changes.Execute(ctx, p.id, mode)
 	if err != nil {
 		return found, err
 	}
@@ -128,7 +129,7 @@ func (u *Push) readChanges(ctx context.Context, p *pass, isSettlingListed bool) 
 }
 
 func (u *Push) push(ctx context.Context, p *pass) (bool, error) {
-	found, err := u.readChanges(ctx, p, p.isSettlingListed)
+	found, err := u.readChanges(ctx, p, transfer.ScanMode{IsSettlingListed: p.isSettlingListed, IsUnreadableRefused: false})
 	if err != nil {
 		return false, err
 	}

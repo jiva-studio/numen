@@ -1,5 +1,5 @@
 // Package vaultprovider serves a vault provider over VaultProviderService: the plugin that keeps vaults
-// remotely. The core calls it to list the remote vaults and to connect one to a folder of this device,
+// remotely. The core calls it to list the remote vaults and to connect one to a folder of this device or disconnect it,
 // and names no plugin to do so. A plugin that serves it declares the capability vault.provider.
 package vaultprovider
 
@@ -38,6 +38,10 @@ type Handler interface {
 	// ConnectRemoteVault connects the remote vault to the vault of this device whose folder exists and is
 	// registered, and returns once the connection is made.
 	ConnectRemoteVault(ctx context.Context, remoteID string, vaultID domain.VaultID) error
+	// DisconnectRemoteVault ends the connection of the vault of this device to its remote vault and sends nothing.
+	// A change that has not reached the remote vault, and a vault connected to none, refuse it and leave the vault
+	// as it was.
+	DisconnectRemoteVault(ctx context.Context, vaultID domain.VaultID) error
 }
 
 type adapter struct {
@@ -68,6 +72,15 @@ func (a *adapter) ConnectRemoteVault(
 		return nil, err
 	}
 	return connect.NewResponse(&v1.ConnectRemoteVaultResponse{}), nil
+}
+
+func (a *adapter) DisconnectRemoteVault(
+	ctx context.Context, req *connect.Request[v1.DisconnectRemoteVaultRequest],
+) (*connect.Response[v1.DisconnectRemoteVaultResponse], error) {
+	if err := a.h.DisconnectRemoteVault(ctx, domain.VaultID(req.Msg.GetVaultId())); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.DisconnectRemoteVaultResponse{}), nil
 }
 
 // NewHandler returns the path and the handler of the vault provider service over h.

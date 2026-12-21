@@ -4,6 +4,7 @@ package vaultwire
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -64,8 +65,9 @@ type Waker interface {
 
 // Removals answers the methods that end the sync of a vault or delete a synced vault.
 type Removals struct {
-	stop   *unlink.StopSync
-	delete *catalog.DeleteCloudVault
+	stop       *unlink.StopSync
+	delete     *catalog.DeleteCloudVault
+	disconnect *unlink.Disconnect
 }
 
 // New returns the methods over the three parts.
@@ -86,7 +88,7 @@ func NewConnections(list *catalog.ListRemoteVaults, connect *catalog.ConnectVaul
 
 // NewRemovals returns the methods that end the sync of a vault or delete a synced vault over the use cases they run.
 func NewRemovals(stop *unlink.StopSync, remove *catalog.DeleteCloudVault) *Removals {
-	return &Removals{stop: stop, delete: remove}
+	return &Removals{stop: stop, delete: remove, disconnect: nil}
 }
 
 // SetWaker gives the methods that connect a vault or answer its paused removals the loop they ask for a pass over it.
@@ -234,4 +236,18 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 		response.Items = append(response.Items, api.StatusItem{Key: keyUpdatingKey, Text: textUpdatingKey})
 	}
 	return response, nil
+}
+
+// errNoDisconnect means the backend was built without the use case that disconnects a vault.
+var errNoDisconnect = errors.New("this backend does not disconnect vaults")
+
+// SetDisconnect gives the methods the use case that ends the sync of a vault whose changes all reached the server.
+func (v *Removals) SetDisconnect(disconnect *unlink.Disconnect) { v.disconnect = disconnect }
+
+// DisconnectVault ends the sync of the vault on this device when the server holds every change of it. Nothing is sent.
+func (v *Removals) DisconnectVault(ctx context.Context, id domain.VaultID) error {
+	if v.disconnect == nil {
+		return errNoDisconnect
+	}
+	return v.disconnect.Execute(ctx, id)
 }

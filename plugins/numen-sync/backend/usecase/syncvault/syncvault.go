@@ -117,7 +117,7 @@ func (p *pass) getPullInput() ports.PullInput {
 }
 
 func (p *pass) getPushInput() ports.PushInput {
-	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts, IsSettlingListed: p.isSettlingListed}
+	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts, IsSettlingListed: p.isSettlingListed, IsUnreadableRefused: false}
 }
 
 func (p *pass) addPulled(result restore.PullResult) {
@@ -144,6 +144,23 @@ func (u *SyncVault) Flush(ctx context.Context, id domain.VaultID) error {
 // are left to send.
 func (u *SyncVault) Pull(ctx context.Context, id domain.VaultID) error {
 	return u.execute(ctx, id, false, false)
+}
+
+// Unsent finds the changes of a vault that did not reach the server with the push step of a pass.
+type Unsent struct{ push Pusher }
+
+// NewUnsent returns the check of unsent changes that uses the push step of pass.
+func NewUnsent(pass *SyncVault) *Unsent { return &Unsent{push: pass.deps.Steps.Push} }
+
+// HasUnsent reports whether the vault has changes that did not reach the server: a note or a removal still to send, or
+// a file the storage rejected. It reads the vault only and sends nothing; the caller holds the lock of the vault.
+func (u *Unsent) HasUnsent(ctx context.Context, id domain.VaultID) (bool, error) {
+	input := ports.PushInput{VaultID: id, Shares: nil, Conflicts: nil, IsSettlingListed: true, IsUnreadableRefused: true}
+	left, isUnsent, err := u.push.HasUnsent(ctx, input)
+	if err != nil {
+		return false, err
+	}
+	return isUnsent || len(left.Failures) > 0, nil
 }
 
 func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending, isSettlingListed bool) error {

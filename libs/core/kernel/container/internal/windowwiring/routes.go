@@ -239,11 +239,13 @@ func newVaultPasses(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, current 
 	return editor.NewVaultStarts(indexing.NewStartVault(createOpener, current)).StartVault
 }
 
-func mountRemoteVaults(w *Routes, ports registry.Ports, add vault.Add, plugins Plugins, now machineport.Clock) {
+func mountRemoteVaults(w *Routes, ports registry.Ports, change vaultwiring.VaultListUseCases, identity vaultport.VaultIdentity, plugins Plugins, now machineport.Clock) {
 	folders, user := vaultfolder.Folders{}, machineadapter.UserFolders{}
 	w.Installation.Mount(editor.NewRoute(windowremotevault.NewRoute(windowremotevault.NewHandler(
+		&w.Session.Runtime,
 		vault.NewListRemoteVaults(plugins.RemoteVaults),
 		vault.NewSuggestVaultPath(plugins.NewVaultsFolder, user, folders, folders),
-		vault.NewOpenRemoteVault(ports.Vaults, ports.Remover, vault.RemoteVaultPlaces{Paths: folders, Folders: folders, User: user}, add, plugins.RemoteVaults, now),
+		vault.NewOpenRemoteVault(ports.Vaults, ports.Remover, vault.RemoteVaultPlaces{Paths: folders, Folders: folders, User: user}, change.Add, plugins.RemoteVaults, now),
+		vault.NewRemoveVaultCopy(ports.Lookup, identity, plugins.RemoteVaults, folders, change.Unregister),
 	), w.Page.Gate.CountQuestions())))
 }

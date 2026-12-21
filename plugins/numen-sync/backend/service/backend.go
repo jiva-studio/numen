@@ -4,6 +4,7 @@ package service
 
 import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
@@ -11,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
@@ -24,6 +26,7 @@ import (
 type Backend struct {
 	Lifecycle      *lifecyclewire.Lifecycle
 	listing        listvaults.Deps
+	catalogs       groups.Catalogs
 	Vaults         *vaultwire.Vaults
 	Downloads      *downloadwire.Downloads
 	Shares         *sharewire.Shares
@@ -38,7 +41,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
 	listing, shares := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host)
 	return &Backend{
-		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing,
+		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing, catalogs: deps.Catalogs,
 		Vaults: vaultwire.New(
 			vaultwire.NewVaultList(deps.VaultList.NewVaultListUses(listing)),
 			vaultwire.NewConnections(deps.Catalogs.NewConnectionUses(heads)),
@@ -63,5 +66,11 @@ func (b *Backend) WithDeletions(pending ports.PausedStore, resolve *deletions.Re
 func (b *Backend) WithTransfers(downloads ports.DownloadEntries, uploads ports.UploadEntries) *Backend {
 	b.listing.Downloads, b.listing.Uploads = downloads, uploads
 	b.Vaults.SetList(listvaults.NewListVaults(b.listing))
+	return b
+}
+
+// WithUnsent sets the check of unsent changes that the disconnection of a vault runs before its files are deleted.
+func (b *Backend) WithUnsent(unsent unlink.UnsentChanges) *Backend {
+	b.Vaults.SetDisconnect(b.catalogs.NewDisconnect(unsent))
 	return b
 }

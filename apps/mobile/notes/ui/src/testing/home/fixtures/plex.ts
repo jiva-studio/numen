@@ -6,6 +6,7 @@
 import { ref, type Ref } from 'vue'
 import { createRelations } from '@numen/plugin-host'
 import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
+import { createNoteCommands } from '@/features/note-create'
 import type { MobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
@@ -31,13 +32,14 @@ const servePageFiles = ((input: RequestInfo | URL) => {
 
 /**
  * What the phone screen hands the plex: the clients of the core, the note it is asked to show, the note it says it
- * shows, and where a note it opens goes.
+ * shows, where a note it opens goes, and who asks the title of a note it makes.
  */
 interface PlexDeps {
   readonly clients: MobileClients
   readonly lastPath: Ref<string | null>
   readonly plexPath: Ref<string | null>
   readonly open: (path: string) => void
+  readonly askNewNote: () => void
 }
 
 /** Starts the Plex plugin on the phone's plugin host and returns the host, with the errors the plugin reported. */
@@ -50,7 +52,7 @@ export async function startPlex(deps: PlexDeps) {
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: deps.lastPath,
-      readOpeningPath: createOpeningPathReader(notes),
+      readOpeningPath: createOpeningPathReader(notes, deps.lastPath),
       open: deps.open,
       select: (path) => {
         deps.plexPath.value = path
@@ -58,6 +60,7 @@ export async function startPlex(deps: PlexDeps) {
       },
       showError,
     }),
+    commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
     onError: (_pluginId, error) => showError(String(error)),
