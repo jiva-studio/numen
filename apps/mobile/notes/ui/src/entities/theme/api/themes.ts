@@ -62,8 +62,8 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
 
   async function drawApplied(): Promise<void> {
     const css = await readCss(applied)
-    if (chosen !== applied) return
     appliedCss = css
+    if (chosen !== applied) return
     writeStyle(THEME_STYLE, css)
   }
 

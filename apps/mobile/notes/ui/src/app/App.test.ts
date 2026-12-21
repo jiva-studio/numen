@@ -574,8 +574,17 @@ describe('App and Numen Sync', () => {
   })
 
   it('goes back to the theme applied when the core does not write the theme chosen', async () => {
+    let releaseNord = (): void => undefined
+    const nordRead = new Promise<void>((resolve) => {
+      releaseNord = resolve
+    })
     answerWith({
       ...THEMES_CORE,
+      ListThemes: { ...(THEMES_CORE.ListThemes as object), appliedTheme: NORD },
+      ReadTheme: async (body) => {
+        if (body.name === NORD) await nordRead
+        return { css: THEME_CSS[String(body.name)] ?? '' }
+      },
       WriteAppearance: {
         error: 'ERROR_CODE_BODY_UNWRITABLE',
         detail: 'the settings file is read-only',
@@ -587,12 +596,14 @@ describe('App and Numen Sync', () => {
 
     await getButton(app, 'Dracula').trigger('click')
     await flushPromises()
+    releaseNord()
+    await flushPromises()
 
-    expect(document.getElementById('numen-theme')?.textContent).toBe('')
+    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[NORD])
     expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
     await getButton(app, 'Back').trigger('click')
     await flushPromises()
-    expect(app.get('[data-testid="theme"]').text()).toContain('Numen')
+    expect(app.get('[data-testid="theme"]').text()).toContain('Nord')
     app.unmount()
   })
 
