@@ -3,7 +3,7 @@
  * since the list was last on the screen, which leaving it records in the storage of this window.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { runInBackground } from '@numen/ui'
+import { getNow, runInBackground } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
 import { formatLongDate } from '@/shared/lib/dates'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
@@ -13,13 +13,13 @@ import type { DeviceCalls } from './types'
 const REFRESH_MS = 2000
 const SEEN_KEY = 'numen.devices.seenAt'
 
-export function useDevices(getCalls: () => DeviceCalls) {
+export function useDevices(getCalls: () => DeviceCalls, now: () => number = getNow) {
   const asked = ref<DeviceInfo | undefined>(undefined)
   const problem = ref('')
   let timer: ReturnType<typeof setInterval> | undefined
   const seenAt = localStorage.getItem(SEEN_KEY) ?? ''
   const joined = computed(() =>
-    listJoinedDevices(getCalls().list.value, seenAt, Date.now()).map((device) =>
+    listJoinedDevices(getCalls().list.value, seenAt, now()).map((device) =>
       (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
         device.name,
         formatLongDate(device.addedAt, 'en'),

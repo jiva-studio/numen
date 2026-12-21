@@ -6,7 +6,8 @@
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
  * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
  * marked, with the link of a new one, above them a note of each device linked since the page was last left; and the
- * deletion of the identity from this phone. Removing a device and deleting the identity ask first.
+ * deletion of the identity from this phone. Removing a device and deleting the identity ask first. Leaving the page says
+ * so, which records the devices noted as seen.
  */
 import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { Fingerprint } from '@lucide/vue'
@@ -22,7 +23,7 @@ import { WORDS } from '../../words'
 const props = defineProps<{ identity: PhoneIdentity | undefined; isReplaceAsked: boolean; devices: Devices }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: [] }>()
+const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: []; leave: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const removing = shallowRef<DeviceRow | null>(null)
@@ -30,7 +31,7 @@ const isDeleting = shallowRef(false)
 const code = computed(() => breakFingerprint(props.identity?.accountFingerprint ?? ''))
 
 onBeforeUnmount(() => {
-  runInBackground(props.devices.markSeen(), reportFailure)
+  emit('leave')
 })
 
 /* -------------------------------- Handlers -------------------------------- */

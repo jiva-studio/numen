@@ -5,6 +5,7 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import type { Result } from '@numen/result'
+import { getNow } from '@numen/ui'
 import type { IdentityApi, PhoneDevice } from '@/entities/identity'
 import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
@@ -34,6 +35,7 @@ export function useDevices(
   identity: IdentityApi,
   reloadIdentity: () => Promise<void>,
   preferences: DevicePreferences = createDevicePreferences(),
+  now: () => number = getNow,
 ) {
   const devices = shallowRef<readonly PhoneDevice[]>([])
   const seenAt = shallowRef<string | undefined>()
@@ -51,7 +53,7 @@ export function useDevices(
   const joined = computed<readonly string[]>(() =>
     seenAt.value === undefined
       ? []
-      : listJoinedDevices(devices.value, seenAt.value, Date.now()).map((device) =>
+      : listJoinedDevices(devices.value, seenAt.value, now()).map((device) =>
           (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
             device.name,
             SHORT_DATE.format(new Date(device.addedAt)),
