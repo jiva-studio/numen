@@ -86,8 +86,8 @@ export const WORDS = {
   deviceRemovalFailed: (reason: string): string => `Not removed: ${reason}`,
   removeDevice: 'Remove',
   removeDeviceTitle: 'Remove this device?',
-  removeDeviceWarning: (name: string, fingerprint: string): string =>
-    `${name} (${fingerprint}) will lose access. The files on the device stay.`,
+  removeDeviceWarning: (name: string): string =>
+    `${name} will lose access. The files on the device stay.`,
   deleteIdentity: 'Delete identity',
   deleteIdentityTitle: 'Delete the identity from this device?',
   deleteIdentityWarning:

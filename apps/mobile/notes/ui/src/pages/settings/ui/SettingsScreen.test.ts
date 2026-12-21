@@ -249,18 +249,24 @@ describe('SettingsScreen with the devices of the identity', () => {
     ])
   })
 
-  it('shows the whole fingerprint of this phone under its name, in lines of four groups', async () => {
-    const { screen } = await openAccount()
+  it('opens this phone in a sheet with its whole fingerprint in lines of four groups and no removal', async () => {
+    await openAccount()
 
-    expect(
-      screen.findAll('[data-testid="device"]').map((row) => row.find('.value-row__code').exists() && row.text()),
-    ).toEqual(['Pixel 8This device1234 5678 9ABC DEF0\n1234 5678 9ABC DEF01234 … DEF0', false])
+    await tap(/Pixel 8/)
+
+    expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
+      '1234 5678 9ABC DEF0\n1234 5678 9ABC DEF0',
+    )
+    expect(document.body.textContent).not.toContain('Remove')
   })
 
-  it('removes the other device after the sheet asks', async () => {
+  it('removes the other device after the sheet asks, with its whole fingerprint', async () => {
     const { screen } = await openAccount()
 
     await tap(/MacBook Air/)
+    expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
+      '09B4 E71A 3C58 D0F2\n6A1E 94B7 2D0C F863',
+    )
     await tap('Remove')
 
     await vi.waitFor(async () => {

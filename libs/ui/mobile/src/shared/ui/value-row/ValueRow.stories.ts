@@ -7,7 +7,6 @@ import ValueRow from './ValueRow.vue'
 interface Knobs {
   title: string
   detail: string
-  code: string
   value: string
   isStatic: boolean
   isMono: boolean
@@ -17,13 +16,13 @@ interface Knobs {
 const meta: Meta<Knobs> = {
   title: 'Phone/Value row',
   component: ValueRow,
-  args: { title: 'Watering', detail: '', code: '', value: 'Every day', isStatic: false, isMono: false, onOpen: fn() },
+  args: { title: 'Watering', detail: '', value: 'Every day', isStatic: false, isMono: false, onOpen: fn() },
   render: (args) => ({
     components: { ValueRow },
     setup: () => ({ args }),
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
-        <ValueRow :title="args.title" :detail="args.detail" :code="args.code" :value="args.value" :is-static="args.isStatic"
+        <ValueRow :title="args.title" :detail="args.detail" :value="args.value" :is-static="args.isStatic"
           :is-mono="args.isMono" @open="args.onOpen?.()" />
       </div>
     `,
@@ -46,18 +45,6 @@ export const ShownOnly: Story = {
   args: { title: 'Seed code', detail: 'The same on every shed', value: '3A1F … 9B47', isStatic: true, isMono: true },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('button')).toBeNull()
-  },
-}
-
-/** A whole code under the name, in its lines, and its first and last group at the end. */
-export const WithWholeCode: Story = {
-  args: {
-    title: 'Garden shed',
-    detail: 'This shed',
-    code: '3A1F 0C72 E5D8 41B6\n7F09 D2A4 6C13 9B47',
-    value: '3A1F … 9B47',
-    isStatic: true,
-    isMono: true,
   },
 }
 
