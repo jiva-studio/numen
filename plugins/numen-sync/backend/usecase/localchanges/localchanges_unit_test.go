@@ -836,3 +836,16 @@ func TestScanLocalChangesExecuteSightings(t *testing.T) {
 		}
 	})
 }
+
+func TestScanLocalChangesRefusesANewFileItCannotReadWhenAskedTo(t *testing.T) {
+	sf := newScanFixture()
+	sf.sightings.snapshots["Shopping list.md"] = note.FileSnapshot{Hash: "h1", Size: 5, SourceID: 1}
+	sf.files.statErr["Shopping list.md"] = errors.New("the file is locked")
+	mode := transfer.ScanMode{IsSettlingListed: true, IsUnreadableRefused: true}
+
+	_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{}, Records: nil, ScanMode: mode})
+
+	if !errors.Is(err, transfer.ErrUnreadable) {
+		t.Errorf("error = %v, want ErrUnreadable", err)
+	}
+}

@@ -63,6 +63,11 @@ func (g Catalogs) NewRemovalUses(shares catalog.ShareCloser) (*unlink.StopSync, 
 	return unlink.NewStopSync(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: deleting, Locker: g.Locker, Errors: g.Errors}), deleting
 }
 
+// NewDisconnect returns the use case that ends the sync of a vault whose changes all reached the server, as unsent reports.
+func (g Catalogs) NewDisconnect(unsent unlink.UnsentChanges) *unlink.Disconnect {
+	return unlink.NewDisconnect(unlink.DisconnectDeps{Links: g.Links, Forget: g.Forget, Locker: g.Locker, Unsent: unsent, Errors: g.Errors})
+}
+
 // NewLeave returns the use case that leaves a vault shared with this account.
 func (g Catalogs) NewLeave() *unlink.Leave {
 	return unlink.NewLeave(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: nil, Locker: g.Locker, Errors: g.Errors})

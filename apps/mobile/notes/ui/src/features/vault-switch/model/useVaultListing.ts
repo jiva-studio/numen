@@ -1,10 +1,12 @@
 import { ref, shallowRef } from 'vue'
 import type { IdentityApi } from '@/entities/identity'
-import type { SyncedVault, Vault, VaultApi } from '@/entities/vault'
+import type { SyncedVaults, Vault, VaultApi } from '@/entities/vault'
+
+const NONE_SYNCED: SyncedVaults = { away: [], syncingIds: [] }
 
 export function useVaultListing(api: VaultApi, identity: IdentityApi) {
   const vaults = shallowRef<readonly Vault[]>([])
-  const synced = shallowRef<readonly SyncedVault[]>([])
+  const synced = shallowRef<SyncedVaults>(NONE_SYNCED)
   const isLinked = ref<boolean | null>(null)
   const localProblem = ref('')
   const syncProblem = ref('')
@@ -35,7 +37,7 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
       isLinked.value = found.value !== undefined
       if (!isLinked.value) {
         syncProblem.value = ''
-        synced.value = []
+        synced.value = NONE_SYNCED
         return
       }
       const offered = await api.listSyncedVaults()

@@ -149,7 +149,7 @@ func Build(
 	mountNote(window, &notes, db, plugins.Kinds.List, writeWake)
 	mountHistory(window, ports, vaultDeps, db, &notes.Place, plugins.GetPluginName)
 	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
-	mountRemoteVaults(window, ports, moves.Change.Add, plugins, vaultDeps.Clock)
+	mountRemoteVaults(window, ports, moves.Change, vaultwiring.CreateIdentity(vaultDeps.Options), plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{
 		WriteWake: writeWake, Notes: pluginNotes, Vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
 	}

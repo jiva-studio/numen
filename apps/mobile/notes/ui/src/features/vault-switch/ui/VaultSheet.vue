@@ -44,7 +44,7 @@ const slots = useSlots()
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
 const { listing } = switcher
 const sections = computed(() =>
-  getVaultSections(listing.vaults.value, listing.synced.value, props.openId, WORDS.vaults),
+  getVaultSections(listing.vaults.value, listing.synced.value.away, props.openId, WORDS.vaults),
 )
 
 const choices = computed(() => sections.value.flatMap((section) => section.choices))
@@ -62,7 +62,7 @@ const footActions = [
   { id: 'new', text: WORDS.newVault, icon: Plus },
 ]
 const isEmpty = computed(
-  () => listing.vaults.value.length === 0 && listing.synced.value.length === 0,
+  () => listing.vaults.value.length === 0 && listing.synced.value.away.length === 0,
 )
 const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
 

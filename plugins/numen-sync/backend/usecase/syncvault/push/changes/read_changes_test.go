@@ -68,7 +68,7 @@ func TestReadChanges_ReadsSightingsOncePerExecution(t *testing.T) {
 		Detect: localchanges.NewDetectMoves(c.DetectDeps()),
 	})
 
-	found, err := uc.Execute(t.Context(), vaultID, false)
+	found, err := uc.Execute(t.Context(), vaultID, transfer.ScanMode{IsSettlingListed: false, IsUnreadableRefused: false})
 	if err != nil {
 		t.Fatalf("Execute() err = %v", err)
 	}

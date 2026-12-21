@@ -200,7 +200,8 @@ func (c *Core) startLocalServer(
 	)
 	streams := &streamCanceler{}
 	// A vault is added, or made from a synced vault, only as a folder directly in vaultsDir, and the folder of a vault
-	// that is added is made first: the phone has no folder picker. The phone renames and removes no vault.
+	// that is added is made first: the phone has no folder picker. The phone renames no vault, and removes only the
+	// copy of a synced vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	limited := limitSettingsCalls(plugins.searchPluginID, token, limitVaultCalls(vaultsDir, token, handler))

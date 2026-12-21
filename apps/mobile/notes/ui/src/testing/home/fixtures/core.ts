@@ -224,6 +224,7 @@ export function createStoryCore(trouble: StoryTrouble = {}) {
       openId = addVault(READING.name)
       return Promise.resolve(asValue(openId))
     },
+    removeVaultCopy: () => Promise.resolve(asValue(undefined)),
   }
   return { clients: { ...createMobileClients(transport), remoteVaults }, transport, getVault }
 }

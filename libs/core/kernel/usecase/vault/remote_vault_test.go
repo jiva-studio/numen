@@ -29,6 +29,9 @@ type fakeProvider struct {
 	connectError error
 	onConnect    func()
 	connected    []connection
+
+	disconnectError error
+	disconnected    []domain.VaultID
 }
 
 func (p *fakeProvider) ListRemoteVaults(context.Context) ([]vaultdomain.RemoteVault, error) {
@@ -41,6 +44,11 @@ func (p *fakeProvider) ConnectRemoteVault(_ context.Context, remoteID string, va
 		p.onConnect()
 	}
 	return p.connectError
+}
+
+func (p *fakeProvider) DisconnectRemoteVault(_ context.Context, vaultID domain.VaultID) error {
+	p.disconnected = append(p.disconnected, vaultID)
+	return p.disconnectError
 }
 
 type fixedFolders struct{ home, documents string }

@@ -72,7 +72,7 @@ describe('createVaultApi', () => {
     })
   })
 
-  it('lists only the synced vaults that are not on the phone', async () => {
+  it('lists the synced vaults that are not on the phone and the vaults of the phone that sync', async () => {
     const vaults = createVaults(
       createVaultsCore(
         [FIRST, GARDEN],
@@ -83,7 +83,23 @@ describe('createVaultApi', () => {
       ),
     )
 
-    expect(await vaults.listSyncedVaults()).toStrictEqual({ ok: true, value: [{ remoteId: 'remote-Books', name: 'Books' }] })
+    expect(await vaults.listSyncedVaults()).toStrictEqual({
+      ok: true,
+      value: { away: [{ remoteId: 'remote-Books', name: 'Books' }], syncingIds: [GARDEN.id] },
+    })
+  })
+
+  it('removes a vault of the phone that syncs and gives the reason a removal is refused', async () => {
+    const core = createVaultsCore([FIRST, GARDEN], [{ remoteId: 'remote-Garden', name: 'Garden', vaultId: GARDEN.id }])
+    const vaults = createVaults(core)
+
+    expect(await vaults.removeVaultCopy(FIRST.id)).toStrictEqual({ ok: false, error: 'the vault is open' })
+    expect(await vaults.removeVaultCopy(GARDEN.id)).toStrictEqual({ ok: true, value: undefined })
+    expect(await vaults.listVaults()).toStrictEqual({ ok: true, value: [{ id: 'vault-1', name: 'numen' }] })
+    expect(await vaults.listSyncedVaults()).toStrictEqual({
+      ok: true,
+      value: { away: [{ remoteId: 'remote-Garden', name: 'Garden' }], syncingIds: [] },
+    })
   })
 
   it('gives the text of the failure when the synced vaults are not listed', async () => {

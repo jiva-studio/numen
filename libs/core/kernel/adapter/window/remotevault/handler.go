@@ -1,5 +1,6 @@
 // Package remotevault serves a window's RemoteVaultService: the vaults a plugin keeps remotely, listed next
-// to the local vaults, and the call that opens one in a new local folder.
+// to the local vaults, the call that opens one in a new local folder and the call that removes the copy of one from
+// this device.
 package remotevault
 
 import (
@@ -18,18 +19,27 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+// Window is the window the service answers for: the vault it shows now.
+type Window interface {
+	GetCurrentVault() domain.Vault
+}
+
 // Handler answers RemoteVaultService.
 type Handler struct {
+	window  Window
 	list    *vault.ListRemoteVaults
 	suggest *vault.SuggestVaultPath
 	open    *vault.OpenRemoteVault
+	remove  *vault.RemoveVaultCopy
 }
 
 var _ numenv1connect.RemoteVaultServiceHandler = (*Handler)(nil)
 
-// NewHandler is the handler of RemoteVaultService over its use cases.
-func NewHandler(list *vault.ListRemoteVaults, suggest *vault.SuggestVaultPath, open *vault.OpenRemoteVault) *Handler {
-	return &Handler{list: list, suggest: suggest, open: open}
+// NewHandler is the handler of RemoteVaultService over the window and its use cases.
+func NewHandler(
+	window Window, list *vault.ListRemoteVaults, suggest *vault.SuggestVaultPath, open *vault.OpenRemoteVault, remove *vault.RemoveVaultCopy,
+) *Handler {
+	return &Handler{window: window, list: list, suggest: suggest, open: open, remove: remove}
 }
 
 // NewRoute is where the remote vault service answers: its path and the handler of its calls. Each call goes
@@ -90,6 +100,33 @@ func (h *Handler) OpenRemoteVault(
 		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.OpenRemoteVaultResponse{VaultId: string(id)}), nil
+}
+
+// RemoveVaultCopy removes from this device the vault a remote vault is connected to. A refusal is answered in the
+// response with its reason, and the vault stays.
+func (h *Handler) RemoveVaultCopy(
+	ctx context.Context, r *connect.Request[v1.RemoveVaultCopyRequest],
+) (*connect.Response[v1.RemoveVaultCopyResponse], error) {
+	err := h.remove.Execute(ctx, r.Msg.GetVaultId(), h.window.GetCurrentVault().ID)
+	if err == nil {
+		return connect.NewResponse(&v1.RemoveVaultCopyResponse{}), nil
+	}
+	if code, detail, ok := getRemoveErrorCode(err); ok {
+		return connect.NewResponse(&v1.RemoveVaultCopyResponse{Error: code, Detail: detail}), nil
+	}
+	return nil, rpcerror.NewInternalError(err)
+}
+
+func getRemoveErrorCode(err error) (v1.ErrorCode, string, bool) {
+	switch {
+	case errors.Is(err, vaultdomain.ErrShowing):
+		return v1.ErrorCode_ERROR_CODE_VAULT_CURRENT, err.Error(), true
+	case errors.Is(err, vaultdomain.ErrLastVault):
+		return v1.ErrorCode_ERROR_CODE_LAST_VAULT, err.Error(), true
+	case errors.Is(err, vaultdomain.ErrUnknown), errors.Is(err, vaultdomain.ErrNoName):
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, err.Error(), true
+	}
+	return getOpenErrorCode(err)
 }
 
 func getOpenErrorCode(err error) (v1.ErrorCode, string, bool) {
