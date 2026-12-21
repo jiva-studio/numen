@@ -9,8 +9,13 @@
  * sync"; while it is given, a failed listing of the synced vaults is not shown, as it follows from the same failure.
  */
 import { computed, onMounted, useSlots, watch } from 'vue'
-import { Cloud, Settings } from '@lucide/vue'
-import { ChoiceSheet, SheetButton } from '@numen/mobile-ui'
+import { Cloud, Plus, Settings } from '@lucide/vue'
+import {
+  ActionSheet,
+  InitialAvatar,
+  type SheetAction,
+  type SheetChoice,
+} from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
@@ -42,6 +47,20 @@ const sections = computed(() =>
   getVaultSections(listing.vaults.value, listing.synced.value, props.openId, WORDS.vaults),
 )
 
+const choices = computed(() => sections.value.flatMap((section) => section.choices))
+const items = computed<readonly SheetAction[]>(() =>
+  choices.value.map((one) => ({
+    id: one.id,
+    text: one.name,
+    detail: one.meta,
+    isAway: one.isAway,
+  })),
+)
+const current = computed(() => choices.value.find((one) => one.isCurrent)?.id ?? '')
+const footActions = [
+  { id: 'settings', text: WORDS.settings, icon: Settings, testId: 'open-settings' },
+  { id: 'new', text: WORDS.newVault, icon: Plus },
+]
 const isEmpty = computed(
   () => listing.vaults.value.length === 0 && listing.synced.value.length === 0,
 )
@@ -66,12 +85,13 @@ function onChoose(id: string): void {
   runInBackground(switcher.choose(id), reportFailure)
 }
 
-function onCreate(): void {
-  runInBackground(switcher.create(), reportFailure)
+function onFoot(id: string): void {
+  if (id === 'settings') emit('open-settings')
+  else runInBackground(switcher.create(), reportFailure)
 }
 
-function onOpenSettings(close: () => void): void {
-  close()
+function onOpenSettings(): void {
+  isOpen.value = false
   emit('open-settings')
 }
 
@@ -80,30 +100,41 @@ function getListingProblem(): string {
   if (listing.localProblem.value) return listing.localProblem.value
   return listing.syncProblem.value && !slots.health ? WORDS.syncedNotListed : ''
 }
+
+function getChoice(id: string): SheetChoice | undefined {
+  return choices.value.find((one) => one.id === id)
+}
 </script>
 
 <template>
-  <ChoiceSheet
+  <ActionSheet
     v-model:open="isOpen"
     :title="WORDS.vaults"
-    :sections="sections"
-    :action-label="WORDS.newVault"
+    :items="items"
+    :current="current"
     :current-label="WORDS.openNow"
     :away-label="WORDS.notOnPhone"
-    @choose="onChoose"
-    @act="onCreate"
+    :foot-actions="footActions"
+    is-menu
+    @act="onChoose"
+    @foot="onFoot"
   >
-    <template
-      v-if="listing.isLinked.value === false || $slots.health || isEmpty || getListingProblem()"
-      #head="{ close }"
-    >
+    <template #lead="{ item }">
+      <InitialAvatar
+        :initial="getChoice(item.id)?.initial ?? ''"
+        :hue="getChoice(item.id)?.hue ?? 1"
+        size="row"
+        :is-outlined="item.isAway === true"
+      />
+    </template>
+    <template v-if="listing.isLinked.value === false || $slots.health || isEmpty || getListingProblem()">
       <slot name="health" />
       <button
         v-if="listing.isLinked.value === false"
         type="button"
         class="vault-sheet__row"
         data-testid="turn-on-sync"
-        @click="onOpenSettings(close)"
+        @click="onOpenSettings"
       >
         <Cloud class="vault-sheet__lead" :size="20" aria-hidden="true" />
         {{ WORDS.turnOnSync }}
@@ -114,16 +145,9 @@ function getListingProblem(): string {
         :problem="getListingProblem()"
         :is-empty="isEmpty"
       />
+      <div class="vault-sheet__rule" />
     </template>
-    <template #end="{ close }">
-      <SheetButton
-        :label="WORDS.settings"
-        :icon="Settings"
-        data-testid="open-settings"
-        @click="onOpenSettings(close)"
-      />
-    </template>
-  </ChoiceSheet>
+  </ActionSheet>
 </template>
 
 <style scoped>
@@ -148,6 +172,11 @@ function getListingProblem(): string {
 .vault-sheet__row:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: calc(-1 * var(--numen-ring-width));
+}
+
+.vault-sheet__rule {
+  margin: 0.5rem 0.75rem;
+  border-block-start: 1px solid var(--numen-rule);
 }
 
 .vault-sheet__lead {
