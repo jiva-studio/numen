@@ -104,6 +104,7 @@ export function createWindowApi(transports: WindowTransports) {
       pluginHost: createPluginHostApi({
         texts: vaultClients.texts,
         search: vaultClients.search,
+        history: vaultClients.history,
         connectionCalls: pluginClients.connectionCalls,
       }),
       health: createHealthApi(pluginClients.pluginHealth),

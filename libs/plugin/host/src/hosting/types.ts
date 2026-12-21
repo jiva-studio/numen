@@ -18,6 +18,7 @@ import type {
   DialogHost,
   ProcessHost,
   SearchHost,
+  HistoryHost,
   EditorSettings,
   CommandTarget,
   TaskHost,
@@ -237,6 +238,7 @@ export interface HostVault {
   readonly getBuffers: () => BufferHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined
   readonly getSearch: () => SearchHost | undefined
+  readonly getHistory: () => HistoryHost | undefined
   readonly resolveLink: (from: string, address: string) => Promise<string>
 }
 

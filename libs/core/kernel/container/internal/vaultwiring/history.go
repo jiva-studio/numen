@@ -38,3 +38,17 @@ func NewUndoVaultRun(c Parts, db *Index, vaults vaultport.VaultList, move note.M
 	})
 	return note.NewUndoVaultRun(vaults, undo)
 }
+
+// NewRestoreChange returns the restore of one change of a vault of the list, which moves and removes through the
+// steps a person does.
+func NewRestoreChange(c Parts, db *Index, vaults vaultport.VaultList, move note.MoveFile, remove note.RemoveFile) *note.RestoreChange {
+	return note.NewRestoreChange(note.RestoreChangeDeps{
+		Vaults: vaults, Entries: db.Vaults().History(), Contents: openHistoryContents(c.IndexPath),
+		Writers: c.Writers, Move: move, Remove: remove,
+	})
+}
+
+// NewListChanges returns the list of the changes of the vaults, with the names of the plugins that made them.
+func NewListChanges(db *Index, names history.PluginNames) *history.ListChanges {
+	return history.NewListChanges(db.Vaults().History(), names)
+}

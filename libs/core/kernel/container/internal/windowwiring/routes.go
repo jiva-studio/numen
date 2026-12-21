@@ -128,10 +128,14 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	w.Installation.Mount(editor.NewRoute(path, served))
 }
 
-func mountHistory(w *Routes, ports registry.Ports, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, placing *vaultwiring.NotePlacementUseCases) {
+func mountHistory(w *Routes, ports registry.Ports, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, placing *vaultwiring.NotePlacementUseCases, names func(pluginID string) string) {
 	moveFile := note.NewMoveFile(placing.Move, db.Chunks().Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
 	removeFile := note.NewRemoveFile(&placing.Remove)
-	handler := windowhistory.NewHandler(vaultwiring.NewUndoVaultRun(vaultDeps, db, ports.Vaults, moveFile, removeFile))
+	handler := windowhistory.NewHandler(
+		vaultwiring.NewListChanges(db, names),
+		vaultwiring.NewRestoreChange(vaultDeps, db, ports.Vaults, moveFile, removeFile),
+		vaultwiring.NewUndoVaultRun(vaultDeps, db, ports.Vaults, moveFile, removeFile),
+	)
 	w.Installation.Mount(editor.NewRoute(windowhistory.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 

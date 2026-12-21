@@ -1,0 +1,49 @@
+/**
+ * Frontend entrypoint for the History plugin: registers the `history` tab kind and the
+ * `history.open` command.
+ */
+import { onScopeDispose } from 'vue'
+import { History } from '@lucide/vue'
+import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import { createHistoryView, type HistoryView } from './model/history'
+import HistoryTab from './ui/HistoryTab.vue'
+import { WORDS as words } from './words'
+import './styles.css'
+
+/** The tab kind id declared in `manifest.json`. */
+export const HISTORY_KIND = 'history'
+
+/** The command id declared in `manifest.json`. */
+export const OPEN_HISTORY_COMMAND = 'history.open'
+
+export function activate(plugin: PluginContext, host: HostServices): void {
+  plugin.register.addTabKind<HistoryView>({
+    kind: HISTORY_KIND,
+    title: words.title,
+    icon: History,
+    component: HistoryTab,
+    isTool: true,
+    getIdentity: () => HISTORY_KIND,
+    open: () => {
+      const controller = createHistoryView({
+        history: host.history,
+        vaults: host.vault.vaults,
+        format: {},
+      })
+      controller.start()
+      onScopeDispose(() => controller.stop())
+      return controller.view
+    },
+  })
+
+  plugin.register.addCommand({
+    id: OPEN_HISTORY_COMMAND,
+    handler: async () => {
+      await host.tabs.open?.(HISTORY_KIND)
+    },
+  })
+}
+
+export default definePlugin({
+  activate,
+})

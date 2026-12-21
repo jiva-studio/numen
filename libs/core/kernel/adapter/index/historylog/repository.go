@@ -44,6 +44,27 @@ func (r *Repository) ListRunEntries(ctx context.Context, vaultID domain.VaultID,
 	return entries, nil
 }
 
+// ListChanges returns the entries of the vault the query keeps, newest first.
+func (r *Repository) ListChanges(ctx context.Context, vaultID domain.VaultID, q history.Query) ([]history.Entry, error) {
+	entries, err := r.list(ctx, listChangesSQL, string(vaultID), q.Before, q.Path, string(q.Source), q.Caller, q.GetLimit())
+	if err != nil {
+		return nil, fmt.Errorf("list the history of %s: %w", vaultID, err)
+	}
+	return entries, nil
+}
+
+// FindEntry returns the entry of the vault with the id, or history.ErrEntryNotFound.
+func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id int64) (history.Entry, error) {
+	_, entry, err := scan(r.read.QueryRowContext(ctx, findEntrySQL, string(vaultID), id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return history.Entry{}, fmt.Errorf("find change %d in %s: %w", id, vaultID, history.ErrEntryNotFound)
+	}
+	if err != nil {
+		return history.Entry{}, fmt.Errorf("find change %d in %s: %w", id, vaultID, err)
+	}
+	return entry, nil
+}
+
 // ListReferencedHashes returns every content hash an entry references, the one whose last reference is oldest first.
 func (r *Repository) ListReferencedHashes(ctx context.Context) (hashes []string, err error) {
 	rows, err := r.read.QueryContext(ctx, listHashesSQL)
@@ -112,6 +133,7 @@ func scan(s scanner) (int64, history.Entry, error) {
 	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos); err != nil {
 		return 0, history.Entry{}, err
 	}
+	e.ID = id
 	e.Kind = history.Kind(kind)
 	e.Time = time.Unix(0, nanos).UTC()
 	return id, e, nil

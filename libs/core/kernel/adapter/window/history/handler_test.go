@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -46,7 +47,8 @@ func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault
 		Locks: vaultwriter.NewLocks(), History: historylog.NewRecorder(db.Vaults().History(), objects, testsupport.NewClock()),
 	}
 	undo := note.NewUndoRun(note.UndoRunDeps{Entries: db.Vaults().History(), Contents: objects, Readers: vaultreader.Readers{}, Writers: writers})
-	handler := windowhistory.NewHandler(note.NewUndoVaultRun(vaultList{v}, undo))
+	restore := note.NewRestoreChange(note.RestoreChangeDeps{Vaults: vaultList{v}, Entries: db.Vaults().History(), Contents: objects, Writers: writers})
+	handler := windowhistory.NewHandler(historyusecase.NewListChanges(db.Vaults().History(), func(id string) string { return id }), restore, note.NewUndoVaultRun(vaultList{v}, undo))
 	mux := http.NewServeMux()
 	mux.Handle(windowhistory.NewRoute(handler, connect.WithInterceptors()))
 	server := httptest.NewServer(mux)
@@ -87,5 +89,75 @@ func TestUndoRunInAVaultNotOnTheListAnswersNotFound(t *testing.T) {
 	}
 	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("the answer carries %v, want ERROR_CODE_NOT_FOUND", answer.Msg.GetError())
+	}
+}
+
+func TestListChangesAnswersTheChangesOfTheVaultWithTheirSource(t *testing.T) {
+	client, v, writers := openGarden(t)
+	w, err := writers.OpenNoteWriter(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := vaultdomain.WithRun(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
+	if _, err := w.Write(ctx, "Beds/Tomatoes.md", []byte("Water every evening.\n"), domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+
+	answer, err := client.ListChanges(t.Context(), connect.NewRequest(&v1.ListChangesRequest{
+		VaultId: string(v.ID), Source: v1.HistorySource_HISTORY_SOURCE_AGENT,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := answer.Msg.GetChanges()
+	if len(changes) != 1 {
+		t.Fatalf("listed %d changes, want the write of the agent", len(changes))
+	}
+	got := changes[0]
+	if got.GetKind() != "write" || got.GetPath() != "Beds/Tomatoes.md" || got.GetCaller() != "md.numen.agents.tools.vault" || got.GetRun() != run || got.GetId() == 0 {
+		t.Errorf("the change was answered as %v", got)
+	}
+}
+
+func TestRestoreChangeAnswersChangedForAChangeWithALaterOne(t *testing.T) {
+	client, v, writers := openGarden(t)
+	w, err := writers.OpenNoteWriter(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := vaultdomain.WithRun(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
+	if _, err := w.Write(agent, "Beds/Tomatoes.md", []byte("Water every evening.\n"), domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(t.Context(), "Beds/Tomatoes.md", []byte("Water at noon.\n"), domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := client.ListChanges(t.Context(), connect.NewRequest(&v1.ListChangesRequest{VaultId: string(v.ID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := listed.Msg.GetChanges()
+	if len(changes) != 2 {
+		t.Fatalf("listed %d changes, want two", len(changes))
+	}
+
+	earlier, err := client.RestoreChange(t.Context(), connect.NewRequest(&v1.RestoreChangeRequest{VaultId: string(v.ID), Id: changes[1].GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest, err := client.RestoreChange(t.Context(), connect.NewRequest(&v1.RestoreChangeRequest{VaultId: string(v.ID), Id: changes[0].GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if earlier.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CHANGED {
+		t.Errorf("the earlier change answered %v, want ERROR_CODE_CHANGED", earlier.Msg.GetError())
+	}
+	if latest.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Errorf("the latest change answered %v", latest.Msg.GetError())
+	}
+	raw, err := os.ReadFile(filepath.Join(v.Path, "Beds", "Tomatoes.md"))
+	if err != nil || string(raw) != "Water every evening.\n" {
+		t.Errorf("the note reads %q (%v), want its content before the latest change", raw, err)
 	}
 }
