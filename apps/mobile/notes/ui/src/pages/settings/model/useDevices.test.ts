@@ -5,7 +5,8 @@ import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCor
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { useDevices } from './useDevices'
 
-const JOINED = 'Studio iMac joined the identity 21 December. If it was not you, restore with the recovery words.'
+const JOINED =
+  'Studio iMac joined the identity 21 December. If it was not you, restore with the recovery words.'
 
 const createPhone = async () => {
   const core = createIdentityCore()

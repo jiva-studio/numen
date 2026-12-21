@@ -14,13 +14,23 @@ export function listJoinedDevices(
 ): readonly DeviceInfo[] {
   const own = devices.find((device) => device.isThis)
   if (own === undefined) return []
-  const after = Math.max(Date.parse(own.addedAt), seenAt === '' ? 0 : Date.parse(seenAt), now - NOTICE_MS)
-  return devices.filter((device) => !device.isThis && !device.isRevoked && Date.parse(device.addedAt) > after)
+  const after = Math.max(
+    Date.parse(own.addedAt),
+    seenAt === '' ? 0 : Date.parse(seenAt),
+    now - NOTICE_MS,
+  )
+  return devices.filter(
+    (device) => !device.isThis && !device.isRevoked && Date.parse(device.addedAt) > after,
+  )
 }
 
 /** Returns the time the newest active device was linked, `seenAt` when it is later or no device is active. */
 export function getLatestLink(devices: readonly DeviceInfo[], seenAt: string): string {
   return devices
     .filter((device) => !device.isRevoked)
-    .reduce((latest, device) => (latest === '' || Date.parse(device.addedAt) > Date.parse(latest) ? device.addedAt : latest), seenAt)
+    .reduce(
+      (latest, device) =>
+        latest === '' || Date.parse(device.addedAt) > Date.parse(latest) ? device.addedAt : latest,
+      seenAt,
+    )
 }
