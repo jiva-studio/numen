@@ -4,7 +4,7 @@
  * the stories run without a core, so this one call is stood in for at the edge, in the shape the plugin's API gives.
  */
 import type { Wire } from '@numen/plugin-host'
-import type { Entry } from './vaults'
+import type { Entry } from './entries'
 
 /** The address of the core of the stories; nothing listens there, the wire's fetch answers. */
 const STORY_CORE = 'http://127.0.0.1:41000'

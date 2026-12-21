@@ -1,0 +1,26 @@
+{
+  "plex": {
+    "en-US": "Plex centred on the note Atlas, with its parents above, its children below and the tags of each note under its box."
+  },
+  "chat": {
+    "en-US": "A chat with the agent: asked what was decided about offline sync, it answers with links to three notes."
+  },
+  "dictation": {
+    "en-US": "The note Launch checklist open while the agent button is held down and the spoken words appear in the message field."
+  },
+  "note": {
+    "en-US": "Reading notes on The Design of Everyday Things, opened in the dark theme."
+  },
+  "notes": {
+    "en-US": "The list of notes, with the notes opened lately at the top."
+  },
+  "search": {
+    "en-US": "A search for offline listing eight notes, each with the line that mentions it."
+  },
+  "vaults": {
+    "en-US": "The list of vaults over the chats: Notebook and Family on the phone, Archive in Numen Sync."
+  },
+  "sync": {
+    "en-US": "The Numen Sync screen showing the QR code that links a new device to the identity of the phone."
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@numen/store-shots",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Takes the phone screenshots of the Google Play listing from the stories of the phone and frames each under its caption.",
+  "dependencies": {
+    "@fontsource-variable/nunito-sans": "^5.3.1",
+    "playwright": "^1.65.2"
+  },
+  "scripts": {
+    "make": "node make.mjs",
+    "test": "node --test ./*.test.mjs"
+  }
+}
