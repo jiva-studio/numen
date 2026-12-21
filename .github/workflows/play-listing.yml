@@ -1,0 +1,44 @@
+name: Google Play listing
+run-name: Numen Notes for Android store listing to Google Play
+
+# The store listing of Numen Notes for Android, from
+# apps/mobile/notes/fastlane/metadata/android, sent to Google Play with
+# fastlane. It changes no bundle; Play ties the listing to the newest bundle
+# of the internal testing track.
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Let Play check the listing and keep nothing
+        type: boolean
+        default: true
+
+concurrency:
+  group: play
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  listing:
+    name: Store listing
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: apps/mobile/notes/fastlane
+          bundler-cache: true
+
+      - name: Upload the store listing
+        working-directory: apps/mobile/notes/fastlane
+        env:
+          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          VALIDATE_ONLY: ${{ inputs.validate_only }}
+        run: bundle exec fastlane android listing "validate_only:$VALIDATE_ONLY"

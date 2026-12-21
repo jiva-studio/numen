@@ -85,6 +85,19 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: org.jetbrains.kotlin:kotlin-bom
 
+  # fastlane, which uploads the mobile app to the stores.
+  - package-ecosystem: bundler
+    directory: /apps/mobile/notes/fastlane
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      bundler:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

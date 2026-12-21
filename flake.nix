@@ -33,12 +33,15 @@
         lib.removePrefix prefix (lib.findFirst (lib.hasPrefix prefix) "" (map lib.trim (readLines file)));
 
       # The versions CI runs. Go and Node are read from go.work and
-      # .node-version, the Go plugins from the tool block of libs/shared/protocol/go.mod;
+      # .node-version, Ruby, which runs fastlane, from
+      # apps/mobile/notes/fastlane/.ruby-version, the Go plugins from the tool
+      # block of libs/shared/protocol/go.mod;
       # golangci-lint and buf are also named in .github/workflows, and
       # golangci-lint in tools/checks/lib/golangci.mjs.
       versions = {
         go = findVersion ./go.work "go ";
         node = lib.trim (builtins.readFile ./.node-version);
+        ruby = lib.trim (builtins.readFile ./apps/mobile/notes/fastlane/.ruby-version);
         golangci-lint = "2.15.0";
         buf = "1.72.0";
         protoc-gen-go = findVersion ./libs/shared/protocol/go.mod "google.golang.org/protobuf v";
@@ -93,6 +96,7 @@
         lib.mapAttrsToList requireVersion {
           inherit go golangci-lint protoc-gen-connect-go;
           node = nixpkgs-node.legacyPackages.${pkgs.stdenv.hostPlatform.system}.nodejs_22;
+          ruby = pkgs.ruby_3_4;
           inherit (pkgs) buf protoc-gen-go;
         };
     in

@@ -162,3 +162,17 @@ What the owner does once, by hand:
 5. Create the first submission: upload `numen-windows.msix` under Packages, fill in the listing, the age rating and the pricing (free). In the certification notes, explain `runFullTrust` (the app is a desktop program that starts its plugins as processes), the models and runtimes the plugins download on first use, and the AI features (policy 11.16).
 
 Later submissions can be sent by a workflow through the Microsoft Store submission API, with the `msstore` CLI (`msstore publish`). It needs a Microsoft Entra application added to the Partner Center account as a Manager, and four secrets: `MSSTORE_TENANT_ID`, `MSSTORE_SELLER_ID`, `MSSTORE_CLIENT_ID` and `MSSTORE_CLIENT_SECRET`, plus the product's Store ID as a variable.
+
+## Google Play
+
+Numen Notes for Android (`md.numen.notes`) goes to the internal testing track of Google Play through `play.yml`. A run binds the core, builds the page and a release bundle signed with the studio's upload key, keeps the bundle as the artifact `numen-notes-android-<run number>`, and uploads it with fastlane (`bundle exec fastlane android internal` in `apps/mobile/notes/fastlane`). It runs by hand, where the input `upload` can leave the upload out, and on a tag `notes-android-v<version>`, which always uploads.
+
+The version code is the run number of `play.yml`, so every run gives a code above the last; the version name is the tag without its prefix, or `<year>.<month>.<run number>` for a run by hand.
+
+The workflow is given the organization secrets `GOOGLE_PLAY_KEYSTORE_BASE64`, `GOOGLE_PLAY_KEYSTORE_PASSWORD`, `GOOGLE_PLAY_KEY_ALIAS` and `GOOGLE_PLAY_KEY_PASSWORD` for the upload key, and `GOOGLE_PLAY_JSON_KEY`, the key of the service account that uploads. The build reads the upload key from the variables `NUMEN_ANDROID_KEYSTORE`, `NUMEN_ANDROID_KEYSTORE_PASSWORD`, `NUMEN_ANDROID_KEY_ALIAS` and `NUMEN_ANDROID_KEY_PASSWORD`; without them a release build is unsigned, and a debug build never needs them.
+
+Play refuses an upload through its API until the first bundle of an app was uploaded in the console: that one is downloaded from the artifact of a run with `upload` off and uploaded by hand under Testing, Internal testing.
+
+The store listing is kept in fastlane's layout, `metadata/android/<locale>/` of `apps/mobile/notes/fastlane`, and `play-listing.yml` sends it (`fastlane android listing`); with `validate_only` on, Play checks it and keeps nothing. Play ties a listing to a release, so the lane takes the newest bundle of the internal track, and fails while the track holds none.
+
+fastlane runs on the Ruby of `apps/mobile/notes/fastlane/.ruby-version`, which the development shell of `flake.nix` also provides, with the gems of `Gemfile.lock` there.
