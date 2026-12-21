@@ -78,25 +78,34 @@ function onChooseTransition(id: string): void {
       @open="emit('open', $event)"
       @link="apis.openLink"
     />
-    <SettingsGroup v-else-if="block === 'tabTransition'">
-      <ValueRow
-        :title="WORDS.tabTransition"
-        :detail="WORDS.tabTransitionDetail"
-        :value="tabTransition.isSimple.value ? WORDS.simple : WORDS.standard"
-        data-testid="tab-transition"
-        @open="isTransitionOpen = true"
-      />
-    </SettingsGroup>
+    <template v-else-if="block === 'tabTransition'">
+      <SettingsGroup>
+        <ValueRow
+          :title="WORDS.tabTransition"
+          :detail="WORDS.tabTransitionDetail"
+          :value="tabTransition.isSimple.value ? WORDS.simple : WORDS.standard"
+          data-testid="tab-transition"
+          @open="isTransitionOpen = true"
+        />
+      </SettingsGroup>
+      <PageNote v-if="tabTransition.error.value" tone="alarm" role="alert">
+        {{ tabTransition.error.value }}
+      </PageNote>
+    </template>
     <SyncBlock v-else-if="block === 'sync'" :sync="sync" :vault-name="vaultName" />
     <SearchSettings v-else-if="block === 'search'" :api="apis.search" :timer="apis.timer" />
-    <SearchableChoices
-      v-else-if="block === 'dictationLanguage'"
-      :model-value="language.language.value"
-      :label="WORDS.findLanguage"
-      :items="languages"
-      data-testid="dictation-settings"
-      @update:model-value="onChooseLanguage"
-    />
+    <template v-else-if="block === 'dictationLanguage'">
+      <SearchableChoices
+        :model-value="language.language.value"
+        :label="WORDS.findLanguage"
+        :items="languages"
+        data-testid="dictation-settings"
+        @update:model-value="onChooseLanguage"
+      />
+      <PageNote v-if="language.error.value" tone="alarm" role="alert">
+        {{ language.error.value }}
+      </PageNote>
+    </template>
   </template>
 
   <SettingGroups
