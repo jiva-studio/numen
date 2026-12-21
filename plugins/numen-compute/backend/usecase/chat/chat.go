@@ -19,7 +19,9 @@ type Deps struct {
 }
 
 // Chat asks the chat models of the Compute server. Each call goes to the server address its session was opened for.
-// A call whose token the server refused before its first frame is sent once more after a new sign-in.
+// A call whose token the server refused before its first frame is sent once more after a new sign-in. A call whose model
+// is outside the plan of the account is sent once more with the first free model the account may use, so a person
+// without a plan gets an answer whatever model the row names.
 type Chat struct {
 	deps Deps
 }
@@ -32,13 +34,45 @@ func New(deps Deps) *Chat {
 // Chat sends the frames of the next turn of the model, chatmodel.DefaultID where model is empty, and returns why
 // the turn ended.
 func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
+	chosen := chatmodel.GetID(model)
+	finish, err := u.chatWith(ctx, chosen, request, send)
+	if !errors.Is(err, session.ErrModelNotInPlan) {
+		return finish, err
+	}
+	free, isFound := u.findFreeModel(ctx, chosen)
+	if !isFound {
+		return nil, err
+	}
+	return u.chatWith(ctx, free, request, send)
+}
+
+func (u *Chat) chatWith(ctx context.Context, model string, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	var finish *llm.ChatFinish
 	err := u.callWithSession(ctx, func(access session.Access) error {
 		var err error
-		finish, err = u.deps.Server.Chat(ctx, access.Addresses.Server, access.Token, chatmodel.GetID(model), request, send)
+		finish, err = u.deps.Server.Chat(ctx, access.Addresses.Server, access.Token, model, request, send)
 		return err
 	})
 	return finish, err
+}
+
+// findFreeModel returns the first model other than refused that the account of the session may use and the server marks
+// free, and false where the server lists none.
+func (u *Chat) findFreeModel(ctx context.Context, refused string) (string, bool) {
+	access, err := u.deps.Sessions.GetAccess(ctx)
+	if err != nil {
+		return "", false
+	}
+	models, err := u.deps.Server.ListModels(ctx, access.Addresses.Server, access.Token)
+	if err != nil {
+		return "", false
+	}
+	for _, one := range chatmodel.Order(models) {
+		if one.IsFree && one.ID != refused {
+			return one.ID, true
+		}
+	}
+	return "", false
 }
 
 // ListModels returns the chat models of the server in the order of chatmodel.Order, and never signs in or creates an identity:

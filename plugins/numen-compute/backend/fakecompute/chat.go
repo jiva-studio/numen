@@ -16,6 +16,9 @@ const (
 	ModelsPath = "/v1/models"
 	// ChatModel is the one chat model the fake offers until SetChatModels changes the list.
 	ChatModel = "fakecompute-chat"
+	// FreeChatModel is the chat model the Compute server lets an account without a plan use by default, as its
+	// NUMEN_COMPUTE_FREE_CHAT_MODELS sets it.
+	FreeChatModel = "google/gemini-3.1-flash-lite"
 )
 
 // ChatModelInfo is a chat model the fake offers: its id, its name and whether an account without a plan may use it.
