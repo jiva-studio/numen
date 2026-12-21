@@ -26,6 +26,7 @@ func newLinkHandler() *windowidentity.Handler {
 			Delete:        identity.NewDeleteIdentity(deps),
 			StartRestore:  identity.NewStartRestore(deps),
 		},
+		Backup: identity.NewWordsBackup(deps),
 		Kit: windowidentity.KitUseCases{
 			Save:    identity.NewSaveRecoveryKit(deps, &kitSaver{}),
 			Restore: identity.NewStartRestoreFromKit(deps),
@@ -75,10 +76,27 @@ func TestStartLink_RefusesAHostWithoutAnIdentity(t *testing.T) {
 	}
 }
 
-func TestStartLink_RefusesAJoinerThatHasAnIdentity(t *testing.T) {
+func TestStartLink_StartsAJoinerThatHasAnIdentityWithoutBackup(t *testing.T) {
 	t.Parallel()
 	h := newLinkHandler()
-	createWithNewWords(t, h)
+	createUnsavedIdentity(t, h)
+	started := startLink(t, h, v1.LinkRole_LINK_ROLE_JOINER, v1.LinkMode_LINK_MODE_SHOW, "")
+	if started.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || started.GetLink().GetRole() != v1.LinkRole_LINK_ROLE_JOINER {
+		t.Errorf("StartLink() = %v, want the link of a joiner", started)
+	}
+}
+
+func TestStartLink_RefusesAJoinerThatHasABackedUpIdentity(t *testing.T) {
+	t.Parallel()
+	h := newLinkHandler()
+	createUnsavedIdentity(t, h)
+	words := readKeptWords(t, h)
+	backedUp, err := h.ConfirmRecoveryWords(t.Context(), connect.NewRequest(&v1.ConfirmRecoveryWordsRequest{Answers: []*v1.RecoveryWordAnswer{
+		{Position: 1, Word: words[0]}, {Position: 6, Word: words[5]}, {Position: 12, Word: words[11]},
+	}}))
+	if err != nil || backedUp.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("ConfirmRecoveryWords() = %v, %v", backedUp, err)
+	}
 	started := startLink(t, h, v1.LinkRole_LINK_ROLE_JOINER, v1.LinkMode_LINK_MODE_SHOW, "")
 	if started.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
 		t.Errorf("StartLink() = %v, want IDENTITY_EXISTS", started)
