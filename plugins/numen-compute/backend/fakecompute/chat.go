@@ -67,6 +67,14 @@ func (s *Server) SetAccountModels(models ...ChatModelInfo) {
 	s.accountModels = slices.Clone(models)
 }
 
+// SetAccountWithoutPlan makes the account of the session one without a plan: as the Compute server does, a chat request
+// that names a model the public list does not mark free is refused with 403 MODEL_NOT_IN_PLAN.
+func (s *Server) SetAccountWithoutPlan() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.isWithoutPlan = true
+}
+
 // SetReplies sets the turns the fake answers the next chat requests with, one for each request in order. Once they
 // are used up, a request is answered with a reply that names the model and repeats the last message.
 func (s *Server) SetReplies(replies ...Reply) {
@@ -146,6 +154,13 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 	}
 	request.Body = body
 	s.chats = append(s.chats, request)
+	if s.isWithoutPlan && !s.isFreeLocked(request.Model) {
+		writeJSON(w, http.StatusForbidden, map[string]any{
+			"error": map[string]any{"code": "MODEL_NOT_IN_PLAN", "message": "the model is not in the plan of the account"},
+		})
+		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
+		return Reply{Text: "", ToolCalls: nil}, false
+	}
 	if s.used >= s.limit {
 		writeLimit(w)
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
@@ -163,6 +178,10 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 		text = *last
 	}
 	return Reply{Text: request.Model + " heard: " + text, ToolCalls: nil}, true
+}
+
+func (s *Server) isFreeLocked(model string) bool {
+	return slices.ContainsFunc(s.chatModels, func(one ChatModelInfo) bool { return one.ID == model && one.Free })
 }
 
 func writeDelta(w http.ResponseWriter, delta map[string]any, finish string) {

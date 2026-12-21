@@ -129,22 +129,29 @@ func getEndpointAt(address, path string) (string, error) {
 	return parsed.String(), nil
 }
 
-// maxErrorBytes bounds the body of a refusal that is read for its reset_at.
+// maxErrorBytes bounds the body of a refusal that is read for its reset_at and its code.
 const maxErrorBytes = 64 << 10
 
-type limitAnswer struct {
+type refusalAnswer struct {
 	ResetAt time.Time `json:"reset_at"`
+	Error   struct {
+		Code string `json:"code"`
+	} `json:"error"`
 }
+
+// modelNotInPlan is the code of the refusal of a chat model the account may not use without a plan.
+const modelNotInPlan = "MODEL_NOT_IN_PLAN"
 
 func readStatus(response *http.Response) error {
 	status := fmt.Errorf("the Compute server answered %s", response.Status)
 	switch code := response.StatusCode; {
+	case code == http.StatusForbidden && readRefusal(response).Error.Code == modelNotInPlan:
+		return errors.Join(session.ErrModelNotInPlan, status)
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return errors.Join(session.ErrUnauthenticated, status)
 	case code == http.StatusTooManyRequests:
-		var answer limitAnswer
-		data, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
-		if err != nil || json.Unmarshal(data, &answer) != nil || answer.ResetAt.IsZero() {
+		answer := readRefusal(response)
+		if answer.ResetAt.IsZero() {
 			return errors.Join(session.ErrUnreachable, status)
 		}
 		return errors.Join(session.LimitReachedError{Until: answer.ResetAt}, status)
@@ -152,6 +159,16 @@ func readStatus(response *http.Response) error {
 		return errors.Join(session.ErrUnreachable, status)
 	}
 	return status
+}
+
+// readRefusal reads the body of a refusal, or nothing where it is longer than maxErrorBytes or no JSON.
+func readRefusal(response *http.Response) refusalAnswer {
+	var answer refusalAnswer
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
+	if err != nil || json.Unmarshal(data, &answer) != nil {
+		return refusalAnswer{}
+	}
+	return answer
 }
 
 func closeBody(body io.Closer) {

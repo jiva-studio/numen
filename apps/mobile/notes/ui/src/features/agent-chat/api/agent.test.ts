@@ -22,6 +22,7 @@ type UndoRequest = Parameters<UndoRun>[0]
 const NO_CONNECTION = 21
 const NOT_FOUND = 2
 const ALL_FAILED = 22
+const PAYMENT_REQUIRED = 2
 const RATE_LIMITED = 3
 const UNAVAILABLE = 4
 const SEVERITY_ERROR = 3
@@ -378,6 +379,26 @@ describe('the agent of the core', () => {
       () => undefined,
     )
     expect(reply).toStrictEqual({ ok: false, error: 'the model Heron is not served' })
+  })
+
+  it('says that the model needs a subscription when Numen Compute refuses it without one', async () => {
+    const core = createAgentCore([
+      {
+        frame: {
+          case: 'failure',
+          value: {
+            error: ALL_FAILED,
+            detail: '',
+            failures: [{ connectionName: 'Numen agent', reason: 'payment required', code: PAYMENT_REQUIRED }],
+          },
+        },
+      },
+    ])
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
+    expect(reply).toStrictEqual({ ok: false, error: 'This model needs a Numen Compute subscription' })
   })
 
   it('says until when the chat limit of Numen Compute is reached', async () => {

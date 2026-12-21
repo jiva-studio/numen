@@ -41,7 +41,7 @@ func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest,
 	return finish, err
 }
 
-// ListModels returns the chat models of the server, chatmodel.DefaultID first, and never signs in or creates an identity:
+// ListModels returns the chat models of the server in the order of chatmodel.Order, and never signs in or creates an identity:
 // those the account may use while a session lives, the public list without one or when the server ended it.
 func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	access, err := u.deps.Live.GetLiveAccess(ctx)
@@ -55,7 +55,7 @@ func (u *Chat) ListModels(ctx context.Context) ([]chatmodel.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return chatmodel.PutDefaultFirst(models), nil
+	return chatmodel.Order(models), nil
 }
 
 func (u *Chat) callWithSession(ctx context.Context, call func(access session.Access) error) error {

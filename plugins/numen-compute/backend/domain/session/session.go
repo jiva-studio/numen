@@ -17,6 +17,8 @@ var (
 	ErrUnreachable = errors.New("the server could not be reached")
 	// ErrUpdateRequired means a server needs another protocol version.
 	ErrUpdateRequired = errors.New("the server needs another version of Numen")
+	// ErrModelNotInPlan means the Compute server refused a chat model the account may not use without a plan.
+	ErrModelNotInPlan = errors.New("the model is not in the plan of the account")
 	// ErrInsecureAddress means a server address would send the session in clear text.
 	ErrInsecureAddress = errors.New("the server address must be https, or http on this computer")
 )

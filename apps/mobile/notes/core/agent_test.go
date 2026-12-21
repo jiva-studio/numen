@@ -350,3 +350,58 @@ func runAgentTask(ctx context.Context, t *testing.T, client numenv1connect.Conne
 		t.Fatal(err)
 	}
 }
+
+// An account without a plan may chat only with the free models of Numen Compute. The agent offers a free model first,
+// and a task with it is answered; a task with a model outside the plan stops as needing payment, after one request.
+func TestTheAgentOfAnAccountWithoutAPlanOffersAFreeModelFirst(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(
+		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large"},
+		fakecompute.ChatModelInfo{ID: "google/gemini-3.1-flash-lite", Name: "Wren Lite", Free: true},
+	)
+	stand.compute.SetAccountWithoutPlan()
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	models := listAgentModels(ctx, t, client, row)
+	if len(models) != 2 || !strings.HasSuffix(models[0].GetTitle(), "Wren Lite") {
+		t.Fatalf("the agent offers %v, want the free model of Numen Compute first", models)
+	}
+
+	runAgentTask(ctx, t, client, row, models[0].GetValue(), &acp.TaskRequest{
+		Prompt: "Where do herons nest?", Conversation: "free-1", VaultId: getOpenVaultID(t, p),
+	})
+
+	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Where do herons nest?", Conversation: "paid-1", VaultId: getOpenVaultID(t, p)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": models[1].GetValue()}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failure *v1.CallFailure
+	for stream.Receive() {
+		if stopped := stream.Msg().GetFailure(); stopped != nil {
+			failure = stopped
+		}
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+	failures := failure.GetFailures()
+	if len(failures) == 0 || failures[len(failures)-1].GetCode() != v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED {
+		t.Errorf("the task with the model outside the plan ended with %v, want a stop for payment", failure)
+	}
+	if sent := stand.compute.ListChatRequests(); len(sent) != 2 || sent[1].Model != "example/heron-large" {
+		t.Errorf("Numen Compute got %v, want one request for each model", sent)
+	}
+}
