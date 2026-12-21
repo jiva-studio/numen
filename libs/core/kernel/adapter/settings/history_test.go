@@ -11,7 +11,8 @@ import (
 func TestTheHistoryKeepsTheDefaultLimitsOfTheDeclaration(t *testing.T) {
 	want := historydomain.Limits{Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
 
-	if got := settings.DefaultFile().History.GetLimits(); got != want {
+	file := settings.DefaultFile()
+	if got := file.History.GetLimits(); got != want {
 		t.Errorf("the default limits are %+v, want %+v", got, want)
 	}
 }

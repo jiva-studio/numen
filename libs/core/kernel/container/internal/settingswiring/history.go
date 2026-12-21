@@ -16,7 +16,8 @@ type historyLimitsFile struct {
 }
 
 func (f historyLimitsFile) ReadLimits() historydomain.Limits {
-	limits := settingsadapter.DefaultHistory().GetLimits()
+	defaults := settingsadapter.DefaultHistory()
+	limits := defaults.GetLimits()
 	file, err := CreateSettingsStore(f.parts).ReadCheckedFile()
 	if err != nil {
 		f.parts.HandleError(fmt.Errorf("read the history settings: %w", err))

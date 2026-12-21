@@ -299,6 +299,7 @@ func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
 		"performance": "Performance",
 		"interface":   "Interface",
 		"general":     "General",
+		"history":     "History",
 	}
 	if len(groups) != len(want) {
 		t.Fatalf("the shell declares %d groups, want %d", len(groups), len(want))
@@ -345,6 +346,10 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"logging.level":                     "general",
 		"vaults.folder":                     "general",
 		"keys.credentialsFile":              "general",
+		"history.size":                      "history",
+		"history.days":                      "history",
+		"history.mergeSeconds":              "history",
+		"history.maxNoteSize":               "history",
 	}
 	for _, one := range settings.GetAppDeclaration() {
 		if one.Group != "" && !declared[one.Group] {

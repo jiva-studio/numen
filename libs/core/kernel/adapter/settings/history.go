@@ -41,7 +41,7 @@ func (h *History) reset(key string) {
 }
 
 // GetLimits returns the limits of the history the settings set.
-func (h History) GetLimits() historydomain.Limits {
+func (h *History) GetLimits() historydomain.Limits {
 	return historydomain.Limits{
 		Size:           int64(h.getNumber("size") * megabyte),
 		Age:            time.Duration(h.getNumber("days") * float64(day)),
@@ -50,8 +50,8 @@ func (h History) GetLimits() historydomain.Limits {
 	}
 }
 
-func (h History) getNumber(name string) float64 {
-	if number, isNumber := h[name].(float64); isNumber {
+func (h *History) getNumber(name string) float64 {
+	if number, isNumber := (*h)[name].(float64); isNumber {
 		return number
 	}
 	return getAppNumber(historyKeyPrefix + name)
