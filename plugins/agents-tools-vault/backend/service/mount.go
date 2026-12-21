@@ -1,49 +1,30 @@
 package service
 
 import (
-	"context"
-	"fmt"
-	"time"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 )
 
-const listFunctionsTime = 3 * time.Second
-
-// Mount registers the vault tools on s, working the vault through the host the core gave s.
-// warn receives the error of a query tool that starts without the functions of the search language.
-func Mount(s *server.Server, warn func(error)) error {
+// Mount registers the vault tools on s, working the vault through the host the core gave s. It asks the host nothing:
+// the host knows the token of the plugin only once the plugin is mounted, so library_query reads the functions of the
+// search language each time the host lists the tools.
+func Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
 		return err
 	}
-	return mount(s, host.NewHost(endpoint), host.NewTextClient(endpoint), host.NewSearchClient(endpoint), warn)
+	return mount(s, host.NewHost(endpoint), host.NewTextClient(endpoint), host.NewSearchClient(endpoint))
 }
 
-func mount(s *server.Server, client *host.Host, texts *host.TextClient, search *host.SearchClient, warn func(error)) error {
-	functions, err := listFunctions(search)
-	if err != nil {
-		warn(err)
-	}
-	registry, err := New(createVaultGetter(client)).WithLibrary(createLibraryGetter(texts, search), functions).
+func mount(s *server.Server, client *host.Host, texts *host.TextClient, search *host.SearchClient) error {
+	registry, err := New(createVaultGetter(client)).WithLibrary(createLibraryGetter(texts, search), host.SearchFunctions{}).
 		WithFunctionLister(search.ListSearchFunctions).WithVaultList(client.Vaults).BuildRegistry()
 	if err != nil {
 		return err
 	}
 	registry.Mount(s)
 	return nil
-}
-
-func listFunctions(search *host.SearchClient) (host.SearchFunctions, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), listFunctionsTime)
-	defer cancel()
-	functions, err := search.ListSearchFunctions(ctx)
-	if err != nil {
-		return host.SearchFunctions{}, fmt.Errorf("list the functions of the search language: %w", err)
-	}
-	return functions, nil
 }
 
 func createVaultGetter(client *host.Host) func(domain.VaultID) Vault {

@@ -14,6 +14,7 @@ export const WORDS = {
   noConnection: 'No connection answers the agent',
   limitReached: 'The limit of Numen Compute is reached',
   notSignedIn: 'Numen Compute is not signed in',
+  modelNotInPlan: 'This model needs a Numen Compute subscription',
   notStarted: 'Numen Compute did not start',
   undo: 'Undo',
   undone: 'Undone',

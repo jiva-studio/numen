@@ -19,6 +19,7 @@ type modelsAnswer struct {
 	Data []struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
+		Free bool   `json:"free"`
 	} `json:"data"`
 }
 
@@ -65,7 +66,7 @@ func readModels(response *http.Response) ([]chatmodel.Model, error) {
 	models := make([]chatmodel.Model, 0, len(answer.Data))
 	for _, one := range answer.Data {
 		if one.ID != "" {
-			models = append(models, chatmodel.Model{ID: one.ID, Title: cmp.Or(one.Name, one.ID)})
+			models = append(models, chatmodel.Model{ID: one.ID, Title: cmp.Or(one.Name, one.ID), IsFree: one.Free})
 		}
 	}
 	return models, nil

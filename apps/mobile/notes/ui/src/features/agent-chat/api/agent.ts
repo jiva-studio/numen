@@ -93,8 +93,9 @@ async function getFailureLine(
     case 'rateLimited':
       return (await readLimitLine()) ?? WORDS.limitReached
     case 'rejectedKey':
-    case 'paymentRequired':
       return WORDS.notSignedIn
+    case 'paymentRequired':
+      return WORDS.modelNotInPlan
     case 'unavailable':
       return last.reason || WORDS.notStarted
     default:

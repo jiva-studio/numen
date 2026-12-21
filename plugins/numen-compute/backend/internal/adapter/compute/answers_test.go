@@ -231,6 +231,14 @@ func TestAnErrorStatusOfTheServerIsReadAsItsError(t *testing.T) {
 	}
 }
 
+func TestAModelOutsideThePlanIsNotARefusedSession(t *testing.T) {
+	err := embedAt(t, answerWith(t, http.StatusForbidden, `{"error":{"code":"MODEL_NOT_IN_PLAN","message":"the model is not in the plan of the account"}}`))
+
+	if !errors.Is(err, session.ErrModelNotInPlan) || errors.Is(err, session.ErrUnauthenticated) {
+		t.Errorf("err = %v, want ErrModelNotInPlan alone", err)
+	}
+}
+
 const resetAt = `{"reset_at":"2027-01-01T00:00:00Z"}`
 
 func TestALimitIsReadFromA429BodyOfUpTo64KiB(t *testing.T) {
@@ -265,12 +273,12 @@ func TestAnAnswerWithAVectorOutOfItsPlaceIsRefused(t *testing.T) {
 	}
 }
 
-func TestTheModelsAreNamedByTheirIDWhereTheyHaveNoNameAndThoseWithoutIDAreSkipped(t *testing.T) {
-	address := answerWith(t, http.StatusOK, `{"data":[{"id":"example/heron","name":"Heron"},{"id":"","name":"Nameless"},{"id":"example/wren"}]}`)
+func TestTheModelsAreNamedByTheirIDWhereTheyHaveNoNameMarkedFreeAndThoseWithoutIDAreSkipped(t *testing.T) {
+	address := answerWith(t, http.StatusOK, `{"data":[{"id":"example/heron","name":"Heron","free":true},{"id":"","name":"Nameless"},{"id":"example/wren","free":false}]}`)
 
 	models, err := compute.New(http.DefaultClient).ListModels(t.Context(), address, token)
 
-	want := []chatmodel.Model{{ID: "example/heron", Title: "Heron"}, {ID: "example/wren", Title: "example/wren"}}
+	want := []chatmodel.Model{{ID: "example/heron", Title: "Heron", IsFree: true}, {ID: "example/wren", Title: "example/wren"}}
 	if err != nil || !slices.Equal(models, want) {
 		t.Errorf("models = %v, %v, want %v", models, err, want)
 	}

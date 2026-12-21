@@ -2,7 +2,11 @@ package service_test
 
 import (
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strconv"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -31,26 +35,41 @@ func getClosedPort(t *testing.T) string {
 
 func TestMountUsesTheHostTheCoreGaveThePluginAndNotTheEnvironment(t *testing.T) {
 	t.Setenv(hostcall.HostPortEnv, "")
-	var warnings []error
 
-	_, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token", hostcall.HostPortEnv: getClosedPort(t)}, func(s *server.Server) error {
-		return service.Mount(s, func(err error) { warnings = append(warnings, err) })
-	})
+	_, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token", hostcall.HostPortEnv: getClosedPort(t)}, service.Mount)
 
 	if err != nil {
 		t.Fatalf("mount: %v", err)
 	}
-	if len(warnings) != 1 {
-		t.Errorf("warnings = %v, want the one of the functions the host did not list", warnings)
+}
+
+// The host knows the token of a plugin only once the plugin is mounted, so a call made while mounting is refused.
+func TestMountAsksTheHostNothing(t *testing.T) {
+	t.Setenv(hostcall.HostPortEnv, "")
+	var calls atomic.Int64
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(host.Close)
+	address, err := url.Parse(host.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token", hostcall.HostPortEnv: address.Port()}, service.Mount); err != nil {
+		t.Fatalf("mount: %v", err)
+	}
+
+	if got := calls.Load(); got != 0 {
+		t.Errorf("the host got %d calls while the plugin was mounted, want none", got)
 	}
 }
 
 func TestMountNeedsAHost(t *testing.T) {
 	t.Setenv(hostcall.HostPortEnv, getClosedPort(t))
 
-	_, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token"}, func(s *server.Server) error {
-		return service.Mount(s, func(error) {})
-	})
+	_, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "plugin-token"}, service.Mount)
 
 	if err == nil {
 		t.Error("Mount took the host from the environment, not from what the core gave the plugin")
