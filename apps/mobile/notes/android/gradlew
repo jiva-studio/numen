@@ -114,25 +114,6 @@ case "$( uname )" in                #(
   NONSTOP* )        nonstop=true ;;
 esac
 
-# BEGIN gradle-wrapper.jar download
-WRAPPER_JAR=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
-if [ ! -f "$WRAPPER_JAR" ] ; then
-    WRAPPER_URL=https://raw.githubusercontent.com/gradle/gradle/v8.14.8/gradle/wrapper/gradle-wrapper.jar
-    WRAPPER_SHA256=ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0
-    curl -fsSL "$WRAPPER_URL" -o "$WRAPPER_JAR.tmp" || die "ERROR: failed to download $WRAPPER_URL"
-    if command -v sha256sum >/dev/null 2>&1 ; then
-        WRAPPER_DIGEST=$( sha256sum "$WRAPPER_JAR.tmp" )
-    else
-        WRAPPER_DIGEST=$( shasum -a 256 "$WRAPPER_JAR.tmp" )
-    fi
-    if [ "${WRAPPER_DIGEST%% *}" != "$WRAPPER_SHA256" ] ; then
-        rm -f "$WRAPPER_JAR.tmp"
-        die "ERROR: checksum mismatch for $WRAPPER_URL"
-    fi
-    mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"
-fi
-# END gradle-wrapper.jar download
-
 CLASSPATH="\\\"\\\""
 
 
