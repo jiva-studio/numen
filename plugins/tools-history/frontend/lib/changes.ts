@@ -27,7 +27,6 @@ const ACTIONS: Readonly<Record<HistoryKind, string>> = {
 
 const PLUGIN_PREFIX = 'plugin:'
 
-/** Who made the change: an agent run, the person, or the plugin by its name. */
 const getSourceText = (change: HistoryChange): string => {
   if (change.run !== '') return WORDS.sourceAgent
   if (change.caller === '') return WORDS.sourceYou
