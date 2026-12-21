@@ -32,7 +32,7 @@ const BYTES_IN_GB = 2 ** 30
 const BYTES_IN_MB = 2 ** 20
 const CENTS_IN_UNIT = 100
 const MONTHS_IN_YEAR = 12
-const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = { USD: '$', EUR: '€', GBP: '£' }
+const CURRENCY_SYMBOLS: Readonly<Partial<Record<string, string>>> = { USD: '$', EUR: '€', GBP: '£' }
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** The size in GB, where 1 GB is 2^30 bytes, such as "10 GB"; below 0.05 GB in MB. */

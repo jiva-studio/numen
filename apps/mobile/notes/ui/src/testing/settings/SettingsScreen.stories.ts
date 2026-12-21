@@ -126,8 +126,8 @@ export const SyncInterval: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Sync interval/ }))
-    await userEvent.click(await within(document.body).findByRole('button', { name: /300/ }))
-    await waitFor(() => expect(canvas.getByRole('button', { name: /Sync interval/ })).toHaveTextContent('300'))
+    await userEvent.click(await within(document.body).findByRole('button', { name: '5 minutes' }))
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Sync interval/ })).toHaveTextContent('5 minutes'))
   },
 }
 

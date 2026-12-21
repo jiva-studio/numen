@@ -12,6 +12,7 @@ import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginSettingsApi, createSubscriptionApi, type SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
+import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
@@ -90,10 +91,13 @@ export interface PhoneSetup {
   readonly isBackedUp?: boolean
   readonly subscription?: ReturnType<typeof createSubscription>
   readonly isConnected?: boolean
+  /** Answers of the plugin service in place of the ones of the phone, by method. */
+  readonly answers?: Parameters<typeof createPluginFetch>[0]
+  readonly words?: RecoveryWordsApi
 }
 
 function createPluginSettings() {
-  const values: Record<string, Record<string, unknown>> = {}
+  const values: Partial<Record<string, Record<string, unknown>>> = {}
   const transport = createCoreTransport({
     settingsService: {
       getSettings: () => ({
@@ -143,6 +147,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       return { subscription }
     },
     CreatePortalSession: { portalUrl: 'https://example.com/portal' },
+    ...setup.answers,
   })
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   const storage = createMemoryStorage()
@@ -150,7 +155,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const apis: SettingsApis = {
     identity: identityApi,
     sync: createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID),
-    words: {
+    words: setup.words ?? {
       checkScreenLock: () => Promise.resolve({ ok: true, value: undefined }),
       share: () => Promise.resolve({ ok: true, value: undefined }),
       copy: () => Promise.resolve({ ok: true, value: undefined }),
@@ -171,5 +176,5 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   waitForStream(plugin)
     .then((stream) => stream.send(createStatusChange({ vaults: [vault] })))
     .catch(() => undefined)
-  return { apis, opened }
+  return { apis, opened, plugin, core: identity }
 }
