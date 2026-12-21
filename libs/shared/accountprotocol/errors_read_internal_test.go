@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
@@ -340,5 +342,50 @@ func TestReadLinkError_ReturnsAnUnknownErrorUnchanged(t *testing.T) {
 func TestAnAccountRestrictedErrorNamesTheReasonOfTheOperator(t *testing.T) {
 	if err := (AccountRestrictedError{ReasonCode: "chargeback"}); !strings.Contains(err.Error(), "chargeback") {
 		t.Errorf("AccountRestrictedError = %q, want it to name the reason chargeback", err)
+	}
+}
+
+func newFailedPrecondition(t *testing.T, messages ...proto.Message) *connect.Error {
+	t.Helper()
+	failure := connect.NewError(connect.CodeFailedPrecondition, errors.New("the server refuses the call"))
+	for _, message := range messages {
+		detail, err := connect.NewErrorDetail(message)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failure.AddDetail(detail)
+	}
+	return failure
+}
+
+func newUnknownDetail() *anypb.Any {
+	return &anypb.Any{TypeUrl: "type.googleapis.com/numen.account.v9.NoSuchDetail", Value: []byte{0x08, 0x01}}
+}
+
+func TestEveryReaderReadsTheDetailThatFollowsADetailOfANewerServer(t *testing.T) {
+	for name, one := range map[string]struct {
+		read    func(error) error
+		failure *connect.Error
+		want    error
+	}{
+		"a stale chain": {
+			read:    ReadError,
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.RevokeBoundaryStale{}),
+			want:    ErrRevokeBoundaryStale,
+		},
+		"a refused link": {
+			read:    ReadLinkError,
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.LinkRefused{Reason: accountv1.LinkRefusal_LINK_REFUSAL_PAYMENT_REVERSED}),
+			want:    ErrPaymentReversed,
+		},
+		"a server of another version": {
+			read:    readUpdateRequired,
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.UpdateRequired{ServerVersion: Version + 1}),
+			want:    ErrUpdateRequired,
+		},
+	} {
+		if err := one.read(one.failure); !errors.Is(err, one.want) {
+			t.Errorf("%s: read = %v, want %v", name, err, one.want)
+		}
 	}
 }

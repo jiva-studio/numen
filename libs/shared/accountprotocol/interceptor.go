@@ -20,6 +20,7 @@ func NewVersionInterceptor() connect.Interceptor { return versionClientIntercept
 
 func (versionClientInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Version 2 is written as 2 in base 9, 10 and 11 alike"
 		req.Header().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
 		response, err := next(ctx, req)
 		return response, readResponseError(ctx.Err(), err)
@@ -29,6 +30,7 @@ func (versionClientInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryF
 func (versionClientInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
 	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
 		conn := next(ctx, spec)
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Version 2 is written as 2 in base 9, 10 and 11 alike"
 		conn.RequestHeader().Set(HeaderVersion, strconv.FormatUint(uint64(Version), 10))
 		return versionStreamConn{StreamingClientConn: conn, getContextError: ctx.Err}
 	}
@@ -69,6 +71,7 @@ func readUpdateRequired(err error) error {
 	}
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="a detail that does not decode has a nil value, which is no UpdateRequired"
 		if valueErr != nil {
 			continue
 		}

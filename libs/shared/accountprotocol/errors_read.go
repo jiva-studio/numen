@@ -133,6 +133,7 @@ func ReadEndDeviceSessionsError(err error) error {
 // subscription to ErrAlreadySubscribed and a server that sells none to ErrBillingUnavailable.
 func ReadSubscriptionError(err error) error {
 	failure, ok := errors.AsType[*connect.Error](err)
+	// gomutants:disable-next-line BRANCH_IF reason="Code of a nil connect.Error is CodeUnknown, which the default case reads with ReadError"
 	if !ok {
 		return ReadError(err)
 	}
@@ -185,6 +186,7 @@ func readStaleRefusal(err error) (error, bool) {
 	}
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="a detail that does not decode has a nil value, which no case of the switch matches"
 		if valueErr != nil {
 			continue
 		}
@@ -238,6 +240,7 @@ func ReadLinkError(err error) error {
 		return err
 	}
 	failure, ok := errors.AsType[*connect.Error](err)
+	// gomutants:disable-next-line BRANCH_IF reason="Code of a nil connect.Error is CodeUnknown, which the default case returns as it came"
 	if !ok {
 		return err
 	}
@@ -261,6 +264,7 @@ func ReadLinkError(err error) error {
 func readLinkRefusal(failure *connect.Error) error {
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="a detail that does not decode has a nil value, which matches no LinkRefused"
 		if valueErr != nil {
 			continue
 		}

@@ -400,6 +400,20 @@ func TestDeleteAccountSucceedsAndExportAccountReturnsTheDocument(t *testing.T) {
 	}
 }
 
+func TestDeleteAccountFailsOnAnotherCodeThatNamesThePendingDeletion(t *testing.T) {
+	t.Parallel()
+	stub, address := serveStub(t, accountprotocol.Version)
+	refusal := connect.NewError(connect.CodeInternal, errors.New("the account server failed"))
+	refusal.Meta().Set(accountprotocol.HeaderDeletionState, "pending")
+	stub.fail = refusal
+
+	err := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "token" }).DeleteAccount(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{8}, 64))
+
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("DeleteAccount of a failed server = %v, want the internal failure of the server", err)
+	}
+}
+
 func TestACallToAServerThatIsNotThereIsUnreachable(t *testing.T) {
 	t.Parallel()
 	address := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))

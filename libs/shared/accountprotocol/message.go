@@ -38,6 +38,7 @@ func GetAccountDeleteMessage(challenge *accountv1.GetChallengeResponse, deviceSi
 
 func getChallengeMessage(label string, challenge *accountv1.GetChallengeResponse, deviceSignKey []byte, version uint32) []byte {
 	audience := challenge.GetAudience()
+	// gomutants:disable-next-line ARITHMETIC_BASE,INTEGER_DECREMENT reason="only the starting capacity of the buffer changes, and append grows it to the same bytes"
 	message := make([]byte, 0, len(label)+1+binary.MaxVarintLen64+len(audience)+len(challenge.GetNonce())+8+len(deviceSignKey)+4)
 	message = append(message, label...)
 	message = append(message, 0)
