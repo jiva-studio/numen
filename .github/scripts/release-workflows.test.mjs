@@ -356,6 +356,10 @@ test('the release body links each file of the version on dl.numen.md', (context)
   const runnerTemp = createRunnerTemp(context)
   stageRelease('stable', runnerTemp)
   const { version } = RELEASE_RUNS.stable
+  runStep(getStep(readWorkflow('release'), 'upload', 'Keep the index of the version'), {
+    runnerTemp,
+    context: createContext('stable'),
+  })
   runStep(getStep(readWorkflow('release'), 'announce', 'Write the release body'), {
     runnerTemp,
     context: createContext('stable'),
