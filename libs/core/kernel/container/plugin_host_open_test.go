@@ -10,7 +10,9 @@ import (
 func TestOpenPluginRoles_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testing.T) {
 	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
 		Target: "desktop.notes", Report: func(error) {},
-		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error { return registrar.RegisterBuiltIn([]byte("{"), nil) },
+		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
+			return registrar.RegisterBuiltIn([]byte("{"), nil, nil)
+		},
 	})
 
 	if err == nil {

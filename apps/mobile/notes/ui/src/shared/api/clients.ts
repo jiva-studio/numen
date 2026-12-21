@@ -13,6 +13,7 @@ import {
   createRemoteVaultRpc,
   createSearchRpc,
   createSettingsRpc,
+  createThemeRpc,
   createTextRpc,
   createVaultRpc,
   createVaultsRpc,
@@ -64,6 +65,11 @@ export function createSettingsClients(transport: Transport) {
 }
 
 export type SettingsClients = ReturnType<typeof createSettingsClients>
+
+/** The client of the themes, bound to the core transport. */
+export const createThemeClients = (transport: Transport) => createThemeRpc(transport)
+
+export type ThemeClients = ReturnType<typeof createThemeClients>
 
 /**
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the

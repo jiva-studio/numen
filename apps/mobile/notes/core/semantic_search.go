@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"slices"
@@ -42,8 +43,8 @@ type defaultOffRegistrar struct {
 }
 
 // RegisterBuiltIn registers a linked plugin that starts disabled on a fresh phone.
-func (r defaultOffRegistrar) RegisterBuiltIn(manifest []byte, serve func(map[string]string) (http.Handler, error)) error {
-	return r.inner.RegisterBuiltIn(setOffByDefault(manifest), serve)
+func (r defaultOffRegistrar) RegisterBuiltIn(manifest []byte, serve func(map[string]string) (http.Handler, error), files fs.FS) error {
+	return r.inner.RegisterBuiltIn(setOffByDefault(manifest), serve, files)
 }
 
 func setOffByDefault(manifest []byte) []byte {

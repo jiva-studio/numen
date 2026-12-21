@@ -20,6 +20,7 @@ import {
 import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
 import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
+import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
   readOpenVault,
@@ -38,6 +39,7 @@ import {
   createFileTextClients,
   createMobileClients,
   createSettingsClients,
+  createThemeClients,
   startCore,
 } from '@/shared/api/clients'
 import { createDevicePreferences } from '@/shared/api/devicePreferences'
@@ -65,6 +67,7 @@ interface MobileServices {
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
   readonly searchSettings: SearchSettingsApi
+  readonly themes: ThemeSource | undefined
   readonly account: {
     readonly settings: PluginSettingsApi
     readonly subscription: SubscriptionApi
@@ -113,6 +116,11 @@ export async function startMobileApp(): Promise<MobileServices> {
   const health = createPluginHealthApi(transport)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
+  // A phone whose themes cannot be read draws in the theme of Numen.
+  const themes = await createThemeSource(createThemeClients(transport)).catch((error: unknown) => {
+    reportFailure(error)
+    return undefined
+  })
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
@@ -162,6 +170,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     menu: { vaults, health },
     openVault,
+    themes,
     words: createRecoveryWordsApi(),
     searchSettings: createSearchSettingsApi({
       ...createSettingsClients(transport),

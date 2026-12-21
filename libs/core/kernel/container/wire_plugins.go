@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
@@ -47,6 +48,12 @@ type installedPlugins interface {
 	pluginmanifest.PluginLister
 	pluginport.PluginManifests
 	ListPlugins() []manifest.DiscoveredPlugin
+}
+
+// linkedPlugins is the installed plugins, with the files of those linked into the binary.
+type linkedPlugins struct {
+	installedPlugins
+	*themefiles.LinkedFiles
 }
 
 // pluginResolver supplies the plugin lookups used during host assembly and the answer whether a call to a plugin starts
@@ -160,7 +167,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		Runtime: pluginRuntime{
 			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
-			Listing:            management.Registry,
+			Listing:            linkedPlugins{installedPlugins: management.Registry, LinkedFiles: management.linkedFiles},
 			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),
 			Manifests:          pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), roles.Failures),
 			pluginEventEmitter: management.Events,

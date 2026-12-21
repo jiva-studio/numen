@@ -10,7 +10,7 @@ import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
 import type { SubscriptionApi } from '@/entities/subscription'
-import type { ThemeSource } from './themeChoice'
+import type { ThemeSource } from '@/entities/theme'
 
 /**
  * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the window

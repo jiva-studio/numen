@@ -17,6 +17,11 @@ type PluginHost interface {
 	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
 }
 
+// linkedFileHost is a plugin host that also gives the files of the plugins linked into the binary.
+type linkedFileHost interface {
+	GetPluginFiles(pluginID string) (fs.FS, bool)
+}
+
 // PluginThemes lists and reads the themes the manifests of the enabled plugins declare. It answers from the
 // discovered manifests and starts no plugin process.
 type PluginThemes struct {
@@ -49,7 +54,7 @@ func (t PluginThemes) ListThemes() []theme.PluginTheme {
 }
 
 // ReadTheme returns the stylesheet of a theme of an enabled plugin. The file is read inside the plugin
-// folder, through no link that leaves it.
+// folder, through no link that leaves it, or, for a plugin linked into the binary, from the files it was linked in with.
 func (t PluginThemes) ReadTheme(pluginID, themeID string) (string, error) {
 	plugin, isEnabled := t.host.GetPlugin(pluginID)
 	if !isEnabled {
@@ -59,11 +64,26 @@ func (t PluginThemes) ReadTheme(pluginID, themeID string) (string, error) {
 		if declared.ID != themeID {
 			continue
 		}
-		text, err := manifestjson.ReadThemeFile(plugin.Dir, declared.File)
+		text, err := t.readThemeFile(plugin, declared.File)
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", theme.ErrNoTheme
 		}
 		return text, err
 	}
 	return "", theme.ErrNoTheme
+}
+
+func (t PluginThemes) readThemeFile(plugin manifest.DiscoveredPlugin, file string) (string, error) {
+	if plugin.Dir != "" {
+		return manifestjson.ReadThemeFile(plugin.Dir, file)
+	}
+	host, hasLinkedFiles := t.host.(linkedFileHost)
+	if !hasLinkedFiles {
+		return "", fs.ErrNotExist
+	}
+	files, isLinked := host.GetPluginFiles(plugin.Manifest.ID)
+	if !isLinked {
+		return "", fs.ErrNotExist
+	}
+	return manifestjson.ReadBuiltInThemeFile(files, file)
 }

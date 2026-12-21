@@ -6,14 +6,14 @@ import { WORDS } from '../words'
 const KEY = 'numen.tabs.transition'
 
 export function useTabTransition(preferences: DevicePreferences = createDevicePreferences()) {
-  const isSimple = ref(false)
+  const isSimple = ref(true)
   const isBusy = ref(true)
   const error = ref('')
   const isKnown = ref(false)
 
   async function load(): Promise<void> {
     try {
-      isSimple.value = (await preferences.getItem(KEY)) === 'simple'
+      isSimple.value = (await preferences.getItem(KEY)) !== 'standard'
       isKnown.value = true
     } catch {
       error.value = WORDS.loadError

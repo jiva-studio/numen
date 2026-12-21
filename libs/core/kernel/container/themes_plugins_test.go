@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"connectrpc.com/connect"
 
@@ -212,5 +213,39 @@ func TestListThemesOfAConfigWithoutAPluginHostListsTheDefaultAlone(t *testing.T)
 
 	if !slices.Equal(names, []string{"preset:numen"}) {
 		t.Errorf("themes = %v", names)
+	}
+}
+
+// A plugin linked into the application carries its themes in its files: they are listed and read like those of a
+// plugin on disk.
+func TestAThemeOfALinkedPluginIsListedAndRead(t *testing.T) {
+	manifestText := `{"id":"` + themesPluginID + `","name":"Sample Themes","version":"2026.10.1","targets":["mobile.notes"],
+		"contributes":{"themes":[{"id":"night","name":"Night","appearance":"dark","file":"themes/night.css"}]}}`
+	management, supervision, err := OpenPluginRoles(NewResources(), PluginHostRequest{
+		Target: "mobile.notes", Report: func(error) {},
+		RegisterBuiltIn: func(registrar BuiltInRegistrar) error {
+			return registrar.RegisterBuiltIn([]byte(manifestText), nil, fstest.MapFS{"themes/night.css": {Data: []byte(nightCSS)}})
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	cfg := NewTestInstallation(Config{
+		Paths: Paths{ThemesPath: filepath.Join(dir, "themes"), SettingsPath: filepath.Join(dir, "settings.json")},
+	}, AdaptTestPlugins(management, supervision))
+	service, err := cfg.Themes(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	answer, err := service.ReadTheme(t.Context(),
+		connect.NewRequest(&v1.ReadThemeRequest{Name: "plugin:" + themesPluginID + "/night"}))
+
+	if names := listThemeNames(t, cfg); !slices.Contains(names, "plugin:"+themesPluginID+"/night") {
+		t.Errorf("themes = %v, want the theme of the linked plugin among them", names)
+	}
+	if err != nil || answer.Msg.GetCss() != nightCSS {
+		t.Errorf("css = %q, error = %v", answer.Msg.GetCss(), err)
 	}
 }

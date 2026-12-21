@@ -1,17 +1,7 @@
+import { reportFailure, runInBackground } from '@numen/ui'
 import { ref, type Ref } from 'vue'
+import type { PhoneTheme, ThemeSource } from '@/entities/theme'
 import { WORDS } from '../words'
-
-/** A theme the phone can draw in. */
-interface PhoneTheme {
-  readonly id: string
-  readonly name: string
-}
-
-/** The themes the phone can draw in, and what draws the one chosen; none when the phone has no source of themes. */
-export interface ThemeSource {
-  readonly list: readonly PhoneTheme[]
-  readonly apply: (id: string) => void
-}
 
 /** The themes the phone can draw in, the one chosen (empty for the theme of Numen) and the choice of another. */
 export interface ThemeChoice {
@@ -20,15 +10,24 @@ export interface ThemeChoice {
   readonly choose: (id: string) => void
 }
 
-/** The choice among the themes of the source; each choice is handed to its apply. */
+/**
+ * The choice among the themes of the source, starting at the one it applies; each choice is handed to its apply, and
+ * a choice it fails to apply goes back to the theme still applied.
+ */
 export function useThemeChoice(source: ThemeSource | undefined): ThemeChoice {
-  const current = ref('')
+  const current = ref(source?.applied ?? '')
   return {
     list: source?.list ?? [],
     current,
     choose: (id) => {
       current.value = id
-      source?.apply(id)
+      if (source === undefined) return
+      runInBackground(
+        source.apply(id).then((result) => {
+          if (!result.ok && current.value === id) current.value = result.applied
+        }),
+        reportFailure,
+      )
     },
   }
 }

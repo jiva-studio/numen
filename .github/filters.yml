@@ -249,6 +249,11 @@ mobile:
   - plugins/tools-taxonomy/manifest.json
   - plugins/tools-taxonomy/go.mod
   - plugins/tools-taxonomy/backend/**
+  - plugins/themes-presets/*.go
+  - plugins/themes-presets/manifest.json
+  - plugins/themes-presets/go.mod
+  - plugins/themes-presets/backend/**
+  - plugins/themes-presets/themes/**
   - libs/shared/onnx/**
   - libs/shared/tokenizer/**
   - apps/mobile/notes/*.go

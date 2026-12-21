@@ -131,8 +131,8 @@ export const AppearanceTabTransition: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Tab transition/ }))
-    await userEvent.click(await within(document.body).findByRole('button', { name: 'Simple' }))
-    await waitFor(() => expect(canvas.getByRole('button', { name: /Tab transition/ })).toHaveTextContent('Simple'))
+    await userEvent.click(await within(document.body).findByRole('button', { name: 'Standard' }))
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Tab transition/ })).toHaveTextContent('Standard'))
   },
 }
 
