@@ -53,7 +53,6 @@ async function readLink(): Promise<void> {
   await flushPromises()
 }
 
-/** The text a camera reads from the code drawn on the page, each square painted SCALE pixels wide. */
 function readCode(screen: VueWrapper): string | undefined {
   const code = screen.get('svg[role="img"]')
   const span = Number(code.attributes('viewBox')?.split(' ')[2])
