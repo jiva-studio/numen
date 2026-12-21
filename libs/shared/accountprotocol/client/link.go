@@ -77,7 +77,7 @@ func (c *LinkClient) SendMessage(ctx context.Context, channelID []byte, to LinkS
 // A second wait on the same side is ErrLinkBusy.
 func (c *LinkClient) WaitMessages(ctx context.Context, channelID []byte, reader LinkSide, afterSeq uint32, wait time.Duration) (LinkMessages, error) {
 	response, err := c.rpc.WaitMessages(ctx, connect.NewRequest(&accountv1.WaitMessagesRequest{
-		ChannelId: channelID, Reader: writeLinkSide(reader), AfterSeq: afterSeq, WaitSeconds: checkedint.ClampUint32(int(max(wait, 0) / time.Second)),
+		ChannelId: channelID, Reader: writeLinkSide(reader), AfterSeq: afterSeq, WaitSeconds: checkedint.ClampUint32(int(wait / time.Second)),
 	}))
 	if err != nil {
 		return LinkMessages{}, readLinkError(err)
