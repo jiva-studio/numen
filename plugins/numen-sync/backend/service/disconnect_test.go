@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
 
 func TestDisconnectVault_ForgetsTheLinkAndSendsNothingToTheServer(t *testing.T) {
@@ -18,7 +19,7 @@ func TestDisconnectVault_ForgetsTheLinkAndSendsNothingToTheServer(t *testing.T) 
 	if err := w.c.Sync(t.Context(), "Test"); err != nil {
 		t.Fatal(err)
 	}
-	backend := service.NewBackend(w.c.SyncDeps()).WithUnsent(w.c.NewSyncVault())
+	backend := service.NewBackend(w.c.SyncDeps()).WithUnsent(syncvault.NewUnsent(w.c.NewSyncVault()))
 	before := w.server.CountRequests()
 
 	err := backend.Vaults.DisconnectVault(t.Context(), "Test")
@@ -46,7 +47,7 @@ func TestDisconnectVault_RefusesAVaultWithANoteTheServerDoesNotHold(t *testing.T
 		t.Fatal(err)
 	}
 	w.c.WriteNote("Test", "Food/Bread.md", "flour")
-	backend := service.NewBackend(w.c.SyncDeps()).WithUnsent(w.c.NewSyncVault())
+	backend := service.NewBackend(w.c.SyncDeps()).WithUnsent(syncvault.NewUnsent(w.c.NewSyncVault()))
 	before := w.server.CountRequests()
 
 	err := backend.Vaults.DisconnectVault(t.Context(), "Test")
@@ -67,7 +68,7 @@ func TestDisconnectVault_RefusesAVaultThatIsNotSyncedAndASharedFolder(t *testing
 	owner, reader := w.c, synctest.NewReaderComputer(t, w.server, w.clock, "Reader")
 	owner.Connect(t, "Test")
 	received := receiveFood(t, owner, reader)
-	backend := service.NewBackend(reader.SyncDeps()).WithUnsent(reader.NewSyncVault())
+	backend := service.NewBackend(reader.SyncDeps()).WithUnsent(syncvault.NewUnsent(reader.NewSyncVault()))
 
 	unsyncedErr := backend.Vaults.DisconnectVault(t.Context(), "Reader")
 	receivedErr := backend.Vaults.DisconnectVault(t.Context(), received)
