@@ -1,5 +1,5 @@
 /**
- * The settings screen of the phone over a phone held in memory: the identity made, checked and restored there, the
+ * The settings screen of the phone over a phone kept in memory: the identity made, checked and restored there, the
  * vault of the phone synced with a vault in the cloud, the subscription bought or switched, and a setting a plugin
  * declares written. The native half is the NumenCore plugin of Capacitor.
  */

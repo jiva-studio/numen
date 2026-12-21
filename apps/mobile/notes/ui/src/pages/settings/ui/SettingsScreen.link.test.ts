@@ -16,14 +16,14 @@ import SettingsScreen from './SettingsScreen.vue'
 const mounted: VueWrapper[] = []
 const SCALE = 6
 
-const refuseCamera = (): Promise<MediaStream> =>
+const denyCamera = (): Promise<MediaStream> =>
   Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
 
 async function openAccount(hasIdentity: boolean, setup: PhoneSetup = {}) {
   const phone = await createSettingsPhone({
     hasIdentity,
     words: createRecoveryWordsApi(),
-    camera: refuseCamera,
+    camera: denyCamera,
     ...setup,
   })
   const screen = mount(SettingsScreen, {
@@ -170,7 +170,7 @@ describe('SettingsScreen using an existing identity', () => {
     expect(reads).toBe(1)
   })
 
-  it('says the camera is not allowed when the person refused it', async () => {
+  it('says the camera is not allowed when the person denied it', async () => {
     const { screen } = await openAccount(false)
 
     await tapRow(screen, 'use-existing')
@@ -179,7 +179,7 @@ describe('SettingsScreen using an existing identity', () => {
     expect(screen.get('[role="alert"]').text()).toBe('The camera is not allowed.')
   })
 
-  it('says why a code is refused and reads again on Try again', async () => {
+  it('says why a code fails and reads again on Try again', async () => {
     const { screen } = await openAccount(false)
     await tapRow(screen, 'use-existing')
 

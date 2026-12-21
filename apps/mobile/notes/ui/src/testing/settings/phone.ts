@@ -1,5 +1,5 @@
 /**
- * A phone for the stories of the settings: the core held in memory behind the real clients. It keeps the identity and
+ * A phone for the stories of the settings: the core kept in memory behind the real clients. It keeps the identity and
  * its recovery words, the settings the plugins of the phone declare, semantic search and its vectors; the services of
  * Numen Sync and Numen Account answer through the plugin service as the core forwards them. Everything is invented.
  */

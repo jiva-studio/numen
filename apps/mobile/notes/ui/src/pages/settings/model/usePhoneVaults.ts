@@ -3,8 +3,8 @@
  * not on the phone. A vault of the phone that is not synced becomes a new synced vault; a vault in the cloud is made on
  * the phone; a new vault is made on the phone under the name given and becomes a new synced vault; a synced vault is
  * removed from the phone, and the vault the core opens in place of the open one goes to `onVaultOpen`. One runs at a
- * time; a failure is `problem`. `asked` is the vault of the phone whose sheet is open; a refused removal opens it
- * again with the refusal in `removal`.
+ * time; a failure is `problem`. `asked` is the vault of the phone whose sheet is open; a failed removal opens it
+ * again with the error in `removal`.
  */
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { Result } from '@numen/result'

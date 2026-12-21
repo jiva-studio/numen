@@ -113,7 +113,7 @@ function onScanned(text: string): void {
   block-size: 100%;
 }
 
-/* The view of the camera, where the code of the other device is held. */
+/* The view of the camera, where the code of the other device is shown. */
 .device-link__camera {
   margin-block-end: 1.5rem;
   overflow: hidden;

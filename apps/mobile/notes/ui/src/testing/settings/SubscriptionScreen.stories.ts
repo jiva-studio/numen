@@ -1,4 +1,4 @@
-/** The subscription over a phone held in memory: its plans, the current one and what can be done with it. */
+/** The subscription over a phone kept in memory: its plans, the current one and what can be done with it. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from './phone'

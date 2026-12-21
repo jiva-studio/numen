@@ -1,4 +1,4 @@
-/** The vaults of the phone for the stories of the settings, held in memory. Everything is invented. */
+/** The vaults of the phone for the stories of the settings, kept in memory. Everything is invented. */
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { PHONE_VAULT_ID, createStatusChange, createWireVault, type WireVault } from '@/shared/testing/syncWire'
@@ -6,8 +6,8 @@ import { PHONE_VAULT_ID, createStatusChange, createWireVault, type WireVault } f
 export const RECIPES_ID = 'vault-recipes'
 
 /**
- * The vaults of the phone held in memory: Garden, the one it shows, Recipes and Journal. A vault made or got from the
- * cloud is added under its name; a vault removed from the phone leaves the list, and the open one is refused.
+ * The vaults of the phone kept in memory: Garden, the one it shows, Recipes and Journal. A vault made or got from the
+ * cloud is added under its name; a vault removed from the phone leaves the list, and the open one fails with an error.
  */
 export function createPhoneVaults() {
   const vaults: Vault[] = [

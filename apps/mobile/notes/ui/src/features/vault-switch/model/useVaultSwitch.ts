@@ -12,8 +12,8 @@ import { useVaultListing } from './useVaultListing'
  * Choosing one opens it, or makes it on the phone first when it is a synced vault, and making a new one opens it;
  * each ends with the vault the core opened passed to `onOpen`. Removing a vault of the phone that syncs from the phone
  * opens another vault of the phone in the core first when it is the open one, and passes that to `onOpen` once the
- * removal is done; a refused removal opens the vault again and leaves the window on it. The only vault of the phone is
- * left to the core, which refuses it. One runs at a time; a
+ * removal is done; a failed removal opens the vault again and leaves the window on it. The only vault of the phone is
+ * left to the core, which fails it with an error. One runs at a time; a
  * failure is `problem`.
  */
 export function useVaultSwitch(
@@ -71,8 +71,8 @@ export function useVaultSwitch(
   async function removeOpenVault(id: string): Promise<string> {
     const other = listing.vaults.value.find((vault) => vault.id !== id)
     if (other === undefined) {
-      const refused = await api.removeVaultCopy(id)
-      return refused.ok ? '' : refused.error
+      const removed = await api.removeVaultCopy(id)
+      return removed.ok ? '' : removed.error
     }
     const opened = await api.openVault(other.id)
     if (!opened.ok) return opened.error

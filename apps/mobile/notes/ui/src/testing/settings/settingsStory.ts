@@ -1,4 +1,4 @@
-/** What every story of the settings shares: the knobs, the phone held in memory each story starts with, the screen. */
+/** What every story of the settings shares: the knobs, the phone kept in memory each story starts with, the screen. */
 import type { Meta } from '@storybook/vue3-vite'
 import { fn, within } from 'storybook/test'
 import { SettingsScreen } from '@/pages/settings'

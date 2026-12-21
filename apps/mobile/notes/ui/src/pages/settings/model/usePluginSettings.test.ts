@@ -5,11 +5,11 @@ import { usePluginSettings } from './usePluginSettings'
 
 const INTERVAL = 'md.example.sync/syncIntervalSeconds'
 
-function createSettingsCore(refused: SettingValue): PluginSettingsApi {
+function createSettingsCore(failing: SettingValue): PluginSettingsApi {
   return {
     read: () => Promise.resolve(asValue([])),
     write: (_name, value) =>
-      Promise.resolve(value === refused ? asFailure('the core refused the value') : asValue(undefined)),
+      Promise.resolve(value === failing ? asFailure('the core failed the value') : asValue(undefined)),
   }
 }
 
@@ -21,7 +21,7 @@ describe('usePluginSettings', () => {
     await settings.write(INTERVAL, 900)
 
     expect(settings.changed[INTERVAL]).toBe(300)
-    expect(settings.problem.value).toBe('the core refused the value')
+    expect(settings.problem.value).toBe('the core failed the value')
   })
 
   it('puts back the value read when the first write fails', async () => {

@@ -1,5 +1,5 @@
 /**
- * The settings of the phone over a phone held in memory: the identity, the vaults of the phone and the synced vaults,
+ * The settings of the phone over a phone kept in memory: the identity, the vaults of the phone and the synced vaults,
  * semantic search and the settings the plugins declare; the subscription has its own file. Every screen is a story, and a tap moves
  * between them as on the phone.
  */
@@ -104,7 +104,7 @@ export const AccountLinkAsks: Story = {
 }
 
 /** Use existing opens the camera; one that is not allowed says so, with Try again beside Back. */
-export const AccountScanRefused: Story = {
+export const AccountScanFailed: Story = {
   args: {
     setup: {
       hasIdentity: false,
