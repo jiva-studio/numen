@@ -28,6 +28,7 @@ func call[T any](ctx context.Context, a *Account, do func(token func() string, a
 	var zero T
 	address, err := a.server.getAddress()
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="zero is the zero value of T, as *new(T) is"
 		return zero, err
 	}
 	token, err := a.sessions.GetToken(ctx)
@@ -40,9 +41,11 @@ func call[T any](ctx context.Context, a *Account, do func(token func() string, a
 		return result, err
 	}
 	if refreshErr := a.sessions.Refresh(ctx, token); refreshErr != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="zero is the zero value of T, as *new(T) is"
 		return zero, errors.Join(err, refreshErr)
 	}
 	if token, err = a.sessions.GetToken(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="zero is the zero value of T, as *new(T) is"
 		return zero, err
 	}
 	result, err = do(func() string { return token }, address)

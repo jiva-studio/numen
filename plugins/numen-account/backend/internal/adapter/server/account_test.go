@@ -89,18 +89,24 @@ func serveAccount(t *testing.T, answers ...answer) (*accountServer, string) {
 	return remote, web.URL
 }
 
-// sessions hands out its tokens in order: each refusal of a token moves to the next one.
+// sessions hands out its tokens in order: each refusal of a token moves to the next one. refreshErr fails the new sign-in,
+// renewedErr the read of the token after it.
 type sessions struct {
-	mu        sync.Mutex
-	tokens    []string
-	asked     int
-	refreshed []string
+	mu         sync.Mutex
+	tokens     []string
+	asked      int
+	refreshed  []string
+	refreshErr error
+	renewedErr error
 }
 
 func (s *sessions) GetToken(context.Context) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asked++
+	if len(s.refreshed) > 0 && s.renewedErr != nil {
+		return "", s.renewedErr
+	}
 	return s.tokens[0], nil
 }
 
@@ -108,6 +114,9 @@ func (s *sessions) Refresh(_ context.Context, failed string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.refreshed = append(s.refreshed, failed)
+	if s.refreshErr != nil {
+		return s.refreshErr
+	}
 	if len(s.tokens) > 1 {
 		s.tokens = s.tokens[1:]
 	}
@@ -184,5 +193,33 @@ func TestServer_ReturnsTheChainOfTheServerWithARevokedDevice(t *testing.T) {
 
 	if revoked, isRevoked := errors.AsType[session.DeviceRevokedError](err); !isRevoked || string(revoked.Chain) != "chain-without-this-device" {
 		t.Errorf("SignIn = %v, want DeviceRevokedError with the chain of the server", err)
+	}
+}
+
+func TestAccount_ReturnsWhatStopsTheNewSignInAfterARefusedSession(t *testing.T) {
+	t.Parallel()
+	failed := errors.New("the key store is locked")
+	for name, signIn := range map[string]*sessions{
+		"a sign-in that fails":        {tokens: []string{"session-1", "session-2"}, refreshErr: failed},
+		"a token that cannot be read": {tokens: []string{"session-1", "session-2"}, renewedErr: failed},
+	} {
+		remote, address := serveAccount(t, answerRefusal(t, http.StatusUnauthorized, "unauthenticated", "", nil), answerChain([]byte("chain-of-the-account")))
+
+		chain, err := server.NewAccount(newServer(address), signIn).GetAccountChain(t.Context())
+
+		if !errors.Is(err, failed) || chain != nil || len(remote.getBearers()) != 1 {
+			t.Errorf("%s: GetAccountChain = %q, %v after %d calls; want the failure and no second call", name, chain, err, len(remote.getBearers()))
+		}
+	}
+}
+
+func TestAccount_ReturnsTheRefusalOfTheServerAfterTheNewSignIn(t *testing.T) {
+	t.Parallel()
+	remote, address := serveAccount(t, answerRefusal(t, http.StatusUnauthorized, "unauthenticated", "", nil))
+
+	_, err := server.NewAccount(newServer(address), &sessions{tokens: []string{"session-1", "session-2"}}).GetAccountChain(t.Context())
+
+	if !errors.Is(err, session.ErrUnauthenticated) || len(remote.getBearers()) != 2 {
+		t.Errorf("GetAccountChain = %v after %d calls, want ErrUnauthenticated after one new sign-in", err, len(remote.getBearers()))
 	}
 }

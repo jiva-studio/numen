@@ -130,6 +130,7 @@ func getActions(actions []subscription.Action) []api.Action {
 // and the server is not asked.
 func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (api.ListPlansResponse, error) {
 	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="a response with no plans is the zero response"
 		return api.ListPlansResponse{Plans: nil}, err
 	}
 	plans, err := s.list.Execute(ctx)
