@@ -159,6 +159,7 @@ func getEntries() []entry {
 		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute."},
 		{vaultlink.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again."},
 		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
+		{vaultlink.ErrInvalidCatalog, server.CodeFailedPrecondition, "The list of synced vaults on the sync server did not pass the check of its signatures, so it is not shown."},
 	}
 }
 

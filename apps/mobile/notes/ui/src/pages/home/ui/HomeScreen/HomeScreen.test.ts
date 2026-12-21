@@ -381,7 +381,7 @@ describe('the home screen', () => {
     ).not.toContain('Retry')
   })
 
-  it('says the synced vaults could not be listed when no plugin names a problem', async () => {
+  it('says the synced vaults could not be listed, and why, when no plugin names a problem', async () => {
     const home = await mountHome(
       {},
       createStoryPhone({ health: [], listing: SYNC_FAILURE.listing }),
@@ -389,8 +389,11 @@ describe('the home screen', () => {
     await tap(home, 'button[aria-label="Garden, switch vault"]')
 
     const rows = [...document.querySelectorAll('[role="dialog"] [role="status"]')]
-    expect(rows.map((row) => row.textContent?.trim())).toStrictEqual([
+    expect(rows).toHaveLength(1)
+    const lines = [...(rows[0]?.querySelectorAll('span > span') ?? [])]
+    expect(lines.map((line) => line.textContent)).toStrictEqual([
       'Could not list the synced vaults',
+      SYNC_FAILURE.listing,
     ])
   })
 
