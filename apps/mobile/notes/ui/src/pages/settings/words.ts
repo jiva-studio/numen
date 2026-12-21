@@ -17,16 +17,12 @@ export const WORDS = {
   tabTransitionDetail: 'How one tab gives way to the next',
   standard: 'Standard',
   simple: 'Simple',
-  standardTransition: 'Standard tab transition',
-  simpleTransition: 'Simple tab transition',
   onThisPhone: 'On this phone',
   inTheCloud: 'In the cloud',
   notOnPhone: 'Not on this phone',
   syncing: 'Syncing',
   turnOnSync: 'Turn on sync',
-  notSynced: 'Not synced',
-  connectHere: 'The vault of this phone syncs with it',
-  getAnyway: 'Get anyway',
+  onlyOnPhone: 'Only on this phone',
   removeFromPhone: 'Remove from this phone',
   newVault: 'New vault',
   vaultName: 'Vault',
@@ -76,6 +72,10 @@ export const WORDS = {
   wordsChecked: 'Recovery words checked',
   noKeptWords: 'This device keeps no recovery words.',
   devices: 'Devices',
+  deleteIdentity: 'Delete identity',
+  deleteIdentityTitle: 'Delete the identity from this device?',
+  deleteIdentityWarning:
+    'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
   // The subscription, as plugins/numen-account says it; the store's lines are the phone's own.
   subscription: 'Subscription',
   noSubscriptionText:
@@ -98,16 +98,30 @@ export const WORDS = {
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
+  planHolds: {
+    '10 GB': '≈ 1,000 PDF books',
+    '100 GB': '≈ 10,000 PDF books',
+    '250 GB': '≈ 25,000 PDF books',
+  } as Readonly<Partial<Record<string, string>>>,
+  termsOfUse: 'Terms of Use',
+  privacyPolicy: 'Privacy Policy',
+  updatePaymentMethod: 'Update payment method',
+  cancelSubscription: 'Cancel subscription',
+  cancelQuestion: 'Cancel the subscription?',
+  cancelText: (date: string): string =>
+    `Your vaults keep syncing until ${date}. Then the vaults in the cloud can only be read. Nothing on your devices is deleted.`,
+  keepSubscription: 'Keep subscription',
+  manageInStore: 'Manage in the store',
+  restorePurchases: 'Restore purchases',
+  restorePurchasesDetail: 'A subscription bought with this store account',
+  autoRenew: (price: string): string =>
+    `${price}, renewed automatically unless you cancel at least 24 hours before the end of the period. Manage or cancel it in the store.`,
   syncProblem: 'Sync does not work',
   paymentFailed: 'Payment failed',
   paymentFailedText: (writesEnd: string): string =>
     `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,
-  updatePaymentMethod: 'Update payment method',
   readOnly: 'Read only',
   readOnlyText: (deleteAt: string): string =>
     `Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
   endedPlan: (line: string, date: string): string => `${line} — ended ${date}`,
-  manageSubscription: 'Manage subscription',
-  manageDetail: 'Payment method, invoices and cancellation',
-  autoRenew: (price: string): string => `${price}, renewed automatically until you cancel it.`,
 } as const

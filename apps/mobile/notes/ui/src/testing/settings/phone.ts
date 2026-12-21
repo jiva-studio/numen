@@ -10,6 +10,7 @@ import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi } from '@/entities/synced-vault'
+import type { Vault, VaultApi } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createSubscriptionApi } from '@/entities/subscription'
 import type { SettingsApis } from '@/pages/settings'
@@ -27,6 +28,7 @@ import {
   createWireVault,
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
+import { asValue, type Result } from '@numen/result'
 import type { ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
@@ -40,6 +42,19 @@ const DECLARING = [
       { key: 'downloadOnDemand', type: 'boolean', title: 'Keep big files in the cloud', description: 'Downloads a big file only when you open it', value: true },
       { key: 'syncIntervalSeconds', type: 'number', title: 'Sync interval', description: 'Seconds between checks while the server is not heard', value: 60 },
       { key: 'removalDelaySeconds', type: 'number', title: 'Removal delay', description: 'How long a removed file is watched before the removal is sent', value: 86_400 },
+    ],
+  },
+  {
+    id: 'md.numen.views.plex.graph',
+    name: 'Plex Graph',
+    settings: [
+      { key: 'references', type: 'enum', title: 'References', description: 'Notes linked in the text, by direction', value: 'both' },
+      { key: 'activateCreated', type: 'boolean', title: 'Activate a created note', description: 'Make a note active after it is created in the plex', value: true },
+      { key: 'activateLinked', type: 'boolean', title: 'Activate a linked note', description: 'Make a note active after a link to it is created in the plex', value: false },
+      { key: 'showPills', type: 'boolean', title: 'Pill background', description: 'Draw a pill behind each title', value: true },
+      { key: 'alignToGrid', type: 'boolean', title: 'Align notes to a grid', description: 'Keep the notes of a side in rows, whatever views they carry', value: false },
+      { key: 'lineThickness', type: 'range', title: 'Line thickness', description: 'Width of the lines between notes, in pixels.', value: 2 },
+      { key: 'animationLength', type: 'range', title: 'Animation', description: 'Time to move to another note, in ms; 0 is instant', value: 420 },
     ],
   },
   {
@@ -77,7 +92,6 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
     hasIdentity: true,
     isChosen: true,
     phase,
-    actions: phase === 'none' ? [] : isCanceled ? ['resume', 'openBillingPortal'] : ['changePlan', 'openBillingPortal'],
     periodEndAt: '2027-03-12T00:00:00Z',
     writesEndAt: '2027-01-04T00:00:00Z',
     deleteAt: '2027-04-12T00:00:00Z',
@@ -128,6 +142,35 @@ function createPluginSettings() {
   return createPluginSettingsApi({ settings: createSettingsRpc(transport) })
 }
 
+/** The id of the second synced vault of the phone. */
+const RECIPES_ID = 'vault-recipes'
+
+/**
+ * The vaults of the phone held in memory: Garden, the one it shows, Recipes and Journal. A vault made or got from the
+ * cloud is added under its name.
+ */
+function createPhoneVaults() {
+  const vaults: Vault[] = [
+    { id: PHONE_VAULT_ID, name: 'Garden' },
+    { id: RECIPES_ID, name: 'Recipes' },
+    { id: 'vault-journal', name: 'Journal' },
+  ]
+  const add = (name: string): Promise<Result<string, string>> => {
+    const id = `vault-${name.toLowerCase()}`
+    vaults.push({ id, name })
+    return Promise.resolve(asValue(id))
+  }
+  const api: VaultApi = {
+    getOpenVault: () => Promise.resolve(asValue(vaults[0] ?? { id: PHONE_VAULT_ID, name: 'Garden' })),
+    listVaults: () => Promise.resolve(asValue([...vaults])),
+    listSyncedVaults: () => Promise.resolve(asValue([])),
+    openVault: () => Promise.resolve(asValue(undefined)),
+    createVault: add,
+    createSyncedVault: (vault) => add(vault.name),
+  }
+  return { api, vaults }
+}
+
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
 export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const identity = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
@@ -136,23 +179,20 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
     await identityApi.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
   }
-  let subscription = setup.subscription ?? createSubscription('active')
+  const subscription = setup.subscription ?? createSubscription('active')
+  const vaults = createPhoneVaults()
   const plugin = createPluginFetch({
-    ListRemoteVaults: { vaults: [createRemoteVault('Garden', setup.isConnected !== false), createRemoteVault('Reading')] },
+    ListRemoteVaults: () => ({
+      vaults: [
+        createRemoteVault('Garden', setup.isConnected !== false),
+        createRemoteVault('Recipes', true),
+        ...['Work', 'Reading'].map((name) => createRemoteVault(name, vaults.vaults.some((one) => one.name === name))),
+      ],
+    }),
     PreviewConnect: { differCount: 0 },
     ConnectVault: {},
     GetSubscription: () => subscription,
     ListPlans: { plans: PLANS },
-    CreateCheckout: { checkoutUrl: 'https://example.com/checkout' },
-    ChangePlan: (body: unknown) => {
-      subscription = { ...subscription, plan: String((body as { plan: string }).plan) }
-      return { subscription }
-    },
-    ResumeSubscription: () => {
-      subscription = { ...subscription, isCanceled: false, actions: ['changePlan', 'openBillingPortal'] }
-      return { subscription }
-    },
-    CreatePortalSession: { portalUrl: 'https://example.com/portal' },
     ...setup.answers,
   })
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
@@ -161,6 +201,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const apis: SettingsApis = {
     identity: identityApi,
     sync: createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID),
+    vaults: vaults.api,
     words: setup.words ?? {
       checkScreenLock: () => Promise.resolve({ ok: true, value: undefined }),
       share: () => Promise.resolve({ ok: true, value: undefined }),
@@ -173,15 +214,17 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
     openLink: (url) => opened.push(url),
+    legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
-  const vault = createWireVault({
+  const synced = createWireVault({
     name: 'Garden',
     state: setup.isConnected === false ? 'notConnected' : 'connected',
     lastSyncedAt: '2026-12-21T09:40:00Z',
   })
+  const recipes = createWireVault({ id: RECIPES_ID, name: 'Recipes', state: 'connected', lastSyncedAt: '2026-12-21T09:38:00Z' })
   waitForStream(plugin)
-    .then((stream) => stream.send(createStatusChange({ vaults: [vault] })))
+    .then((stream) => stream.send(createStatusChange({ vaults: [synced, recipes] })))
     .catch(() => undefined)
   return { apis, opened, plugin, core: identity }
 }

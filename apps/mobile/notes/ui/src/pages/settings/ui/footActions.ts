@@ -1,6 +1,6 @@
 /** The actions each page of the settings floats beside Back; a page not named here has Back alone. */
 import { markRaw } from 'vue'
-import { Copy, Share } from '@lucide/vue'
+import { Copy, Plus, Share } from '@lucide/vue'
 import type { FootAction } from '@numen/mobile-ui'
 import { DEVICE_LINK_WORDS } from '@/features/device-link'
 import { WORDS } from '../words'
@@ -24,6 +24,7 @@ export const ACCOUNT_TITLES: Readonly<Partial<Record<string, string>>> = {
 }
 
 export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]>>> = {
+  sync: [{ id: 'new-vault', label: WORDS.newVault, text: WORDS.newVault, icon: markRaw(Plus) }],
   create: WORDS_ACTIONS,
   words: WORDS_ACTIONS,
   check: [confirm(WORDS.continue)],

@@ -15,8 +15,8 @@
     {
       "id": "appearance",
       "title": "Appearance",
-      "detail": "Tab transition",
-      "blocks": ["tabTransition"]
+      "detail": "Theme and tab transition",
+      "blocks": ["theme", "tabTransition"]
     },
     {
       "id": "plex",

@@ -210,6 +210,22 @@ func TestABuiltInPluginIsConfiguredWithItsSettings(t *testing.T) {
 	}
 }
 
+// A built-in plugin registered without a backend is known, with its settings, and never activated.
+func TestABuiltInPluginWithoutABackendIsNotActivated(t *testing.T) {
+	host := newBuiltInHost(t)
+	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), nil)
+
+	_, err := host.Management.Activation.EnsureActive(t.Context(), firstBuiltInID, getTestHolder())
+	var unavailable *plugindomain.UnavailableError
+	if !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.WithoutBackend {
+		t.Fatalf("EnsureActive() = %v, want a plugin without a backend", err)
+	}
+	infos := host.Management.Registry.GetPluginInfos()
+	if len(infos) != 1 || infos[0].ID != firstBuiltInID || infos[0].HasBackend {
+		t.Fatalf("GetPluginInfos() = %+v, want the plugin without a backend", infos)
+	}
+}
+
 // A backend that cannot be made fails the activation with the plugin named.
 func TestABuiltInPluginWhoseBackendFailsIsNotActivated(t *testing.T) {
 	host := newBuiltInHost(t)

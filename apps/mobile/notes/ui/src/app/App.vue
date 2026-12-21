@@ -27,6 +27,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
     ? {
         identity: services.value.identity,
         sync: services.value.sync,
+        vaults: services.value.menu.vaults,
         words: services.value.words,
         settings: services.value.account.settings,
         subscription: services.value.account.subscription,
@@ -35,6 +36,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         language,
         tabTransition,
         openLink,
+        legal: services.value.account.legal,
       }
     : undefined,
 )
@@ -92,7 +94,6 @@ function onVaultOpened(vault: Vault): void {
         <SettingsScreen
           v-if="settingsApis"
           :apis="settingsApis"
-          :vault-name="services.openVault.value.name"
           :start="start"
           @close="close"
         />

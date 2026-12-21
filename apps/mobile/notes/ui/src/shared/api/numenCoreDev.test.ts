@@ -11,6 +11,8 @@ const DEV_CORE = {
   dir: '/home/dev/.cache/numen/mobile-dev',
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
+  termsUrl: 'https://example.com/terms',
+  privacyUrl: 'https://example.com/privacy',
 }
 const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
@@ -49,6 +51,7 @@ describe('createDevNumenCore start', () => {
       { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev' },
     ],
     ['the account service is missing', { ...DEV_CORE, accountService: undefined }],
+    ['the address of the terms is missing', { ...DEV_CORE, termsUrl: undefined }],
   ])('rejects when %s', async (_, line) => {
     const { core } = createCore(JSON.stringify(line))
 

@@ -16,6 +16,8 @@ export interface NumenCorePlugin {
     token: string
     syncService: string
     accountService: string
+    termsUrl: string
+    privacyUrl: string
   }>
   /** Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass. */
   checkScreenLock(): Promise<void>

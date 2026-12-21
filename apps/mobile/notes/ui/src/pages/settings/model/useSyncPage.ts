@@ -120,6 +120,7 @@ export function useSyncPage(apis: {
     recoveryWords,
     create,
     restore,
+    status,
     connection: { connect, isConnectable, label },
     steps: {
       startCreate,

@@ -1,21 +1,22 @@
 <script setup lang="ts">
 /**
  * The plans Numen Account sells, for a month or for a year: the period is chosen in a segmented control above the
- * list, the yearly one with its saving, and the prices change in place. The current plan is marked and not offered. A
- * tap on another asks first, in a sheet that says the price and that the subscription renews by itself; its button
- * buys the plan, or switches to it.
+ * list, the yearly one with its saving, and the prices change in place. Each plan says what its storage holds; the
+ * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
+ * subscription renews by itself and how to cancel it. No payment is connected yet: its button only closes the sheet.
  */
-import { computed } from 'vue'
-import { ActionSheet, PageNote, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
-import type { SubscriptionState } from '../../model/useSubscription'
+import { computed, shallowRef } from 'vue'
+import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import type { SubscriptionPlan } from '@/entities/subscription'
+import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ sub: SubscriptionState }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { isYearly, asked, plans } = props.sub.state
+const { isYearly, plans } = props.sub.state
+const asked = shallowRef<SubscriptionPlan | null>(null)
 const isChange = computed(() => props.sub.state.subscription.value?.state === 'active')
 const shown = computed(() => plans.value.filter((one) => one.isYearly === isYearly.value))
 const periods = computed(() => [
@@ -48,15 +49,13 @@ function isCurrent(plan: SubscriptionPlan): boolean {
       v-for="plan in shown"
       :key="plan.id"
       :title="plan.size"
-      :detail="isCurrent(plan) ? WORDS.currentPlan : ''"
+      :detail="isCurrent(plan) ? WORDS.currentPlan : (WORDS.planHolds[plan.size] ?? '')"
       :value="plan.price"
       :is-static="isCurrent(plan)"
       data-testid="plan"
       @open="asked = plan"
     />
   </SettingsGroup>
-
-  <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
 
   <ActionSheet
     v-if="asked"
@@ -67,7 +66,6 @@ function isCurrent(plan: SubscriptionPlan): boolean {
     :cancel-label="WORDS.cancel"
     :done-label="isChange ? WORDS.switchTo(askedName) : WORDS.subscribe"
     @update:open="asked = null"
-    @done="sub.applyAskedPlan"
   />
 </template>
 

@@ -1,37 +1,48 @@
 <script setup lang="ts">
 /**
- * The vaults of Numen Sync: the vault of this phone with how it syncs, and the synced vaults of the identity in the
- * cloud. While the vault of the phone is not synced, a tap on it makes a new synced vault of it, and a tap on a vault
- * in the cloud syncs the vault of the phone with that one; each asks first in a sheet, and a vault in the cloud whose
- * notes differ asks again.
+ * The vaults of Numen Sync: every vault of this phone with how it syncs, and the synced vaults of the identity in the
+ * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
+ * vault in the cloud gets it onto the phone; each asks first in a sheet. New vault, at the foot of the page, asks for a
+ * name and makes a synced vault of it. Removing a synced vault from the phone is offered in its sheet and not connected
+ * yet.
  */
-import { computed, shallowRef } from 'vue'
-import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { ref, shallowRef } from 'vue'
+import { ActionSheet, PageNote, SettingsGroup, TextField, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { RemoteVault } from '@/entities/synced-vault'
+import type { PhoneVaultRow, PhoneVaults } from '../../model/usePhoneVaults'
 import type { SyncState } from '../../model/useSyncPage'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ sync: SyncState; vaultName: string }>()
+const props = defineProps<{ sync: SyncState; vaults: PhoneVaults }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { connect, isConnectable, label } = props.sync.connection
-const asked = shallowRef<RemoteVault | 'phone' | null>(null)
-const cloud = computed(() => connect.remote.value.filter((one) => !one.isConnected))
-const question = connect.confirmation.question
-const isQuestionOpen = computed(() => question.value !== '')
+const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
+const cloudAsked = shallowRef<RemoteVault | null>(null)
+const newName = ref(WORDS.vaultName)
+const { isNaming } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
-function onQuestionOpen(isOpen: boolean): void {
-  if (!isOpen) connect.confirmation.cancel()
+function onPhoneDone(vault: PhoneVaultRow): void {
+  phoneAsked.value = null
+  if (!vault.isSynced) runInBackground(props.vaults.turnOnSync(vault.id), reportFailure)
 }
 
-function onConnect(): void {
-  const one = asked.value
-  asked.value = null
-  if (one === 'phone') runInBackground(connect.connectNew(), reportFailure)
-  else if (one) runInBackground(connect.connectExisting(one.remoteId), reportFailure)
+function onCloudDone(vault: RemoteVault): void {
+  cloudAsked.value = null
+  runInBackground(props.vaults.getFromCloud(vault), reportFailure)
+}
+
+function onNaming(isOpen: boolean): void {
+  if (isOpen) newName.value = WORDS.vaultName
+  isNaming.value = isOpen
+}
+
+function onCreate(): void {
+  const name = newName.value.trim()
+  isNaming.value = false
+  if (name) runInBackground(props.vaults.create(name), reportFailure)
 }
 </script>
 
@@ -40,46 +51,61 @@ function onConnect(): void {
   <template v-else-if="sync.stage.value === 'identity'">
     <SettingsGroup :title="WORDS.onThisPhone">
       <ValueRow
-        :title="vaultName"
-        :detail="label || WORDS.notSynced"
-        :is-static="!isConnectable"
+        v-for="vault in vaults.phone.value"
+        :key="vault.id"
+        :title="vault.name"
+        :detail="vault.detail"
         data-testid="phone-vault"
-        @open="asked = 'phone'"
+        :data-vault-name="vault.name"
+        @open="phoneAsked = vault"
       />
     </SettingsGroup>
-    <SettingsGroup v-if="cloud.length > 0" :title="WORDS.inTheCloud">
+    <SettingsGroup v-if="vaults.cloud.value.length > 0" :title="WORDS.inTheCloud">
       <ValueRow
-        v-for="vault in cloud"
+        v-for="vault in vaults.cloud.value"
         :key="vault.remoteId"
         :title="vault.name"
         :detail="WORDS.notOnPhone"
-        :is-static="!isConnectable"
         data-testid="remote-vault"
         :data-vault-name="vault.name"
-        @open="asked = vault"
+        @open="cloudAsked = vault"
       />
     </SettingsGroup>
-    <PageNote v-if="connect.problem.value" tone="alarm" role="alert">{{ connect.problem.value }}</PageNote>
+    <PageNote v-if="vaults.problem.value" tone="alarm" role="alert">{{ vaults.problem.value }}</PageNote>
   </template>
 
   <ActionSheet
-    v-if="asked"
+    v-if="phoneAsked"
     open
-    :title="asked === 'phone' ? vaultName : asked.name"
-    :detail="asked === 'phone' ? WORDS.notSynced : WORDS.connectHere"
+    :title="phoneAsked.name"
+    :detail="phoneAsked.detail"
+    :items="[]"
+    :cancel-label="WORDS.cancel"
+    :done-label="phoneAsked.isSynced ? WORDS.removeFromPhone : WORDS.turnOnSync"
+    :done-tone="phoneAsked.isSynced ? 'alarm' : undefined"
+    @update:open="phoneAsked = null"
+    @done="onPhoneDone(phoneAsked)"
+  />
+  <ActionSheet
+    v-if="cloudAsked"
+    open
+    :title="cloudAsked.name"
+    :detail="WORDS.notOnPhone"
     :items="[]"
     :cancel-label="WORDS.cancel"
     :done-label="WORDS.turnOnSync"
-    @update:open="asked = null"
-    @done="onConnect"
+    @update:open="cloudAsked = null"
+    @done="onCloudDone(cloudAsked)"
   />
   <ActionSheet
-    :open="isQuestionOpen"
-    :title="question"
+    :open="isNaming"
+    :title="WORDS.newVault"
     :items="[]"
     :cancel-label="WORDS.cancel"
-    :done-label="WORDS.getAnyway"
-    @update:open="onQuestionOpen"
-    @done="connect.confirmation.confirm"
-  />
+    :done-label="WORDS.create"
+    @update:open="onNaming"
+    @done="onCreate"
+  >
+    <TextField v-model="newName" :label="WORDS.vaultName" is-selected-on-focus @enter="onCreate" />
+  </ActionSheet>
 </template>

@@ -8,10 +8,12 @@ import (
 )
 
 // phonePlugins are the ids, read from their manifests, of the built-in plugins whose settings the settings screen of
-// the phone shows: Numen Sync, Numen Agent, and the plugin of semantic search, whose switch the screen also writes.
+// the phone shows: Numen Sync, Numen Agent, the Plex graph, and the plugin of semantic search, whose switch the screen
+// also writes.
 type phonePlugins struct {
 	sync   string
 	agent  string
+	plex   string
 	search string
 }
 
@@ -24,8 +26,11 @@ type settingKeys map[string][]string
 
 func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 	return settingKeys{
-		ids.sync:   {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
-		ids.agent:  {"temperature", "maxTokens", "maxSteps"},
+		ids.sync:  {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
+		ids.agent: {"temperature", "maxTokens", "maxSteps"},
+		ids.plex: {
+			"references", "activateCreated", "activateLinked", "showPills", "alignToGrid", "lineThickness", "animationLength",
+		},
 		ids.search: {"minChunkLength", "chunkTokens", "enabled", "source", "connections"},
 	}
 }

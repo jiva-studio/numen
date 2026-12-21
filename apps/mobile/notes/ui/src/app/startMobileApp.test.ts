@@ -18,6 +18,8 @@ const native = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    termsUrl: 'https://example.com/terms',
+    privacyUrl: 'https://example.com/privacy',
   })),
 }))
 

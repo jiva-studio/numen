@@ -4,8 +4,10 @@
  * restore it from the 12 words, or use the identity of another device by its QR code). With one: its fingerprint,
  * that the recovery words were checked once the backup is done (until then it is a problem of the screen, which opens
  * the words, and the identity may be replaced by a restore from the 12 words, once a sheet asked), and the link of a new
- * device by the QR code of this phone.
+ * device by the QR code of this phone, then the deletion of the identity from this phone, which asks first and is not
+ * connected yet.
  */
+import { ref } from 'vue'
 import { Fingerprint } from '@lucide/vue'
 import { ActionSheet, CodeHeading, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import type { PhoneIdentity } from '@/entities/identity'
@@ -17,6 +19,9 @@ defineProps<{ identity: PhoneIdentity | undefined; isReplaceAsked: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: [] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const isDeleting = ref(false)
 </script>
 
 <template>
@@ -70,6 +75,18 @@ const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace:
         @open="emit('link')"
       />
     </SettingsGroup>
+    <SettingsGroup>
+      <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityTitle" ="isDeleting = true" />
+    </SettingsGroup>
+    <ActionSheet
+      v-model:open="isDeleting"
+      :title="WORDS.deleteIdentityTitle"
+      :detail="WORDS.deleteIdentityWarning"
+      :items="[]"
+      :cancel-label="WORDS.cancel"
+      :done-label="WORDS.delete"
+      done-tone="alarm"
+    />
     <ActionSheet
       :open="isReplaceAsked"
       :title="WORDS.replaceTitle"

@@ -43,6 +43,7 @@ import (
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
+	plexgraph "github.com/jiva-studio/numen/plugins/views-plex-graph"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
@@ -294,6 +295,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin),
+				registrar.RegisterBuiltIn(plexgraph.Manifest, nil),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
 			)
 		},
@@ -587,6 +589,7 @@ func allowOrigin(origin string, next http.Handler) http.Handler {
 func readPhonePlugins() (phonePlugins, error) {
 	syncID, syncErr := readPluginID(numensync.Manifest)
 	agentID, agentErr := readPluginID(agentsnumen.Manifest)
+	plexID, plexErr := readPluginID(plexgraph.Manifest)
 	searchID, searchErr := readPluginID(embeddings.Manifest)
-	return phonePlugins{sync: syncID, agent: agentID, search: searchID}, errors.Join(syncErr, agentErr, searchErr)
+	return phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID}, errors.Join(syncErr, agentErr, plexErr, searchErr)
 }

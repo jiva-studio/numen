@@ -15,13 +15,17 @@ export interface PhoneVault {
   readonly problem: string
 }
 
-/** The state of Numen Sync on the phone and of the vault of the phone; `items` are the keys of the warnings of sync. */
+/**
+ * The state of Numen Sync on the phone, of the vault the phone shows (`vault`) and of every vault of the phone Numen Sync
+ * knows (`vaults`); `items` are the keys of the warnings of sync.
+ */
 export interface SyncStatus {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
   readonly items: readonly string[]
   readonly vault: PhoneVault | undefined
+  readonly vaults: readonly PhoneVault[]
 }
 
 /** How the vault of the phone is connected: to a synced vault of the account, or as a new synced vault. */

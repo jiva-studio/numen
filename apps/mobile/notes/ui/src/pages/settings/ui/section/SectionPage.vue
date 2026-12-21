@@ -22,7 +22,6 @@ const props = defineProps<{
   section: Section
   screen: SettingsScreenState
   apis: SettingsApis
-  vaultName: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -89,8 +88,13 @@ function onChooseTransition(id: string): void {
     <SubscriptionPage
       v-else-if="block === 'subscription'"
       :sub="subscription"
+      :legal="apis.legal"
       @open="emit('open', $event)"
+      @open-link="apis.openLink"
     />
+    <SettingsGroup v-else-if="block === 'theme'">
+      <ValueRow :title="WORDS.theme" :value="WORDS.systemTheme" data-testid="theme" @open="emit('open', 'theme')" />
+    </SettingsGroup>
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>
         <ValueRow
@@ -105,7 +109,7 @@ function onChooseTransition(id: string): void {
         {{ tabTransition.error.value }}
       </PageNote>
     </template>
-    <SyncBlock v-else-if="block === 'sync'" :sync="sync" :vault-name="vaultName" />
+    <SyncBlock v-else-if="block === 'sync'" :sync="sync" :vaults="screen.phoneVaults" />
     <SearchSettings v-else-if="block === 'search'" :api="apis.search" :timer="apis.timer" />
     <template v-else-if="block === 'dictationLanguage'">
       <SearchableChoices

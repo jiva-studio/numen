@@ -6,7 +6,6 @@ const GB = 2 ** 30
 const served = (overrides: Partial<ServedSubscription>): ServedSubscription => ({
   hasIdentity: true,
   phase: 'active',
-  actions: ['changePlan'],
   periodEndAt: '2027-03-12T00:00:00Z',
   writesEndAt: '2027-01-04T00:00:00Z',
   deleteAt: '2027-04-12T00:00:00Z',
@@ -37,16 +36,13 @@ describe('readSubscription', () => {
       date: '12 March 2027',
       storage: '12.4 GB of 100 GB',
       state: 'active',
-      canResume: false,
-      canChangePlan: true,
     })
   })
 
   it('reads a cancelled, an unpaid and an expired subscription with the date that matters to each', () => {
-    expect(readSubscription(served({ isCanceled: true, actions: ['resume'] }))).toMatchObject({
+    expect(readSubscription(served({ isCanceled: true }))).toMatchObject({
       state: 'cancelled',
       date: '12 March 2027',
-      canResume: true,
     })
     expect(readSubscription(served({ phase: 'grace' }))).toMatchObject({ state: 'paymentFailed', date: '4 January 2027' })
     expect(readSubscription(served({ phase: 'readOnly' }))).toMatchObject({ state: 'expired', date: '12 April 2027' })

@@ -27,7 +27,7 @@ async function openAccount(hasIdentity: boolean, setup: PhoneSetup = {}) {
     ...setup,
   })
   const screen = mount(SettingsScreen, {
-    props: { apis: phone.apis, vaultName: 'Garden', start: ['account'] },
+    props: { apis: phone.apis, start: ['account'] },
     attachTo: document.body,
   })
   mounted.push(screen)

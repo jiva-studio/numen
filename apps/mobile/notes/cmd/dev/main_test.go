@@ -70,6 +70,8 @@ type devCore struct {
 	Dir            string `json:"dir"`
 	SyncService    string `json:"syncService"`
 	AccountService string `json:"accountService"`
+	TermsURL       string `json:"termsUrl"`
+	PrivacyURL     string `json:"privacyUrl"`
 
 	input  *io.PipeWriter
 	exit   chan int
@@ -311,7 +313,7 @@ func TestDevCoreAnswersOnlyARequestWithTheToken(t *testing.T) {
 	core := startDev(t, "-dir", dir, "-settings", settings, "-origin", otherPage)
 
 	if core.Port <= 0 || core.Token == "" || core.Dir != dir || core.SyncService != syncapi.Service ||
-		core.AccountService != accountapi.Service {
+		core.AccountService != accountapi.Service || core.TermsURL == "" || core.PrivacyURL == "" {
 		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q, account service %q; want a port, a token, %q, %q and %q",
 			core.Port, core.Token, core.Dir, core.SyncService, core.AccountService, dir, syncapi.Service, accountapi.Service)
 	}

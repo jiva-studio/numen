@@ -5,7 +5,9 @@
  */
 import { ref, type Ref } from 'vue'
 import { createRelations } from '@numen/plugin-host'
+import { asValue } from '@numen/result'
 import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
+import { createPluginSettingValues } from '@/entities/plugin-settings'
 import type { MobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
@@ -60,6 +62,10 @@ export async function startPlex(deps: PlexDeps) {
     }),
     notes: createPhoneVaultNotes(deps.clients.notes, notes),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
+    settings: createPluginSettingValues({
+      read: () => Promise.resolve(asValue([])),
+      write: () => Promise.resolve(asValue(undefined)),
+    }),
     onError: (_pluginId, error) => showError(String(error)),
   })
   await startPhonePlugins(phone, [MANIFEST.id], { fetch: servePageFiles, importModule: loadModule })

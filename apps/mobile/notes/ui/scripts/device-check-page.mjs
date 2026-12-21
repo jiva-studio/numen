@@ -206,14 +206,17 @@ const actions = {
     await waitFor(`the vault ${vault} in the settings of Numen Sync`, () => isShown(row))
     await row.click()
     await page.getByRole('button', { name: 'Turn on sync', exact: true }).click()
-    const confirm = page.getByRole('button', { name: 'Get anyway', exact: true })
-    if (await confirm.isVisible({ timeout: 2_000 }).catch(() => false)) await confirm.click()
-    const status = page.locator(byTestId('phone-vault'))
+    const status = page.locator(`${byTestId('phone-vault')}[data-vault-name="${vault}"]`)
     await waitFor(
       `the status Synced of ${vault}`,
       async () => (await isShown(status)) && (await status.first().innerText()).includes('Synced'),
     )
     await closeSettings(page)
+    await page.locator(AVATAR).click()
+    await page.locator('[role="dialog"] button', { hasText: vault }).first().click()
+    await waitFor(`the vault ${vault} open`, async () =>
+      ((await page.locator(AVATAR).getAttribute('aria-label')) ?? '').startsWith(vault),
+    )
   },
 
   'expect-listed': (page, path) =>

@@ -26,7 +26,7 @@ const meta: Meta<SettingsKnobs> = {
     setup: () => ({ args, phone: loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>> }),
     template: `
       <div style="block-size: 100dvh">
-        <SettingsScreen :apis="phone.apis" vault-name="Garden" :start="args.start" @close="args.onClose" />
+        <SettingsScreen :apis="phone.apis" :start="args.start" @close="args.onClose" />
       </div>
     `,
   }),
@@ -58,6 +58,17 @@ export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start
 
 /** An identity whose recovery words were checked. */
 export const Account: Story = { args: { start: ['account'] } }
+
+/** Delete identity asks first, in the alarm colour. */
+export const AccountDeleteIdentity: Story = {
+  args: { start: ['account'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /Delete identity/ }))
+    const remove = await within(document.body).findByRole('button', { name: 'Delete' })
+    await waitFor(() => expect(remove).toBeVisible())
+  },
+}
 
 /** Create identity shows the new words with Save, Copy and Written down beside Back. */
 export const AccountCreate: Story = {
@@ -132,8 +143,11 @@ export const AccountScanRefused: Story = {
   },
 }
 
-/** The tab transition. */
+/** The theme and the tab transition. */
 export const Appearance: Story = { args: { start: ['appearance'] } }
+
+/** The themes, each with a swatch, and a field that finds one. */
+export const Theme: Story = { args: { start: ['appearance', 'theme'] } }
 
 /** A tap on the tab transition opens its sheet; a choice applies and closes it. */
 export const AppearanceTabTransition: Story = {
@@ -146,12 +160,12 @@ export const AppearanceTabTransition: Story = {
   },
 }
 
-/** The vault of this phone, synced, and the synced vaults not on it. */
+/** Every vault of this phone with how it syncs, the synced vaults not on it, and New vault at the foot. */
 export const Sync: Story = { args: { start: ['sync'] } }
 
-/** The vault of this phone before it syncs: a tap on a vault in the cloud asks to sync with it. */
-export const SyncNotConnected: Story = {
-  args: { setup: { isConnected: false }, start: ['sync'] },
+/** A tap on a vault in the cloud asks to get it onto this phone. */
+export const SyncCloudVault: Story = {
+  args: { start: ['sync'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Reading/ }))
@@ -159,6 +173,23 @@ export const SyncNotConnected: Story = {
     await waitFor(() => expect(turnOn).toBeVisible())
   },
 }
+
+/** New vault asks for the name of the vault, then makes it on this phone and syncs it. */
+export const SyncNewVault: Story = {
+  args: { start: ['sync'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'New vault' }))
+    const name = await within(document.body).findByRole('textbox', { name: 'Vault' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Seeds')
+    await userEvent.click(within(document.body).getByRole('button', { name: 'Create' }))
+    await expect(await canvas.findByRole('button', { name: /Seeds/ })).toBeVisible()
+  },
+}
+
+/** The settings of the plex. */
+export const Plex: Story = { args: { start: ['plex'] } }
 
 /** The sync interval as a list of a few lengths; a choice is written and shown in the row. */
 export const SyncInterval: Story = {
@@ -200,7 +231,7 @@ export const SubscriptionYearly: Story = {
   },
 }
 
-/** A plan chosen: the sheet says the price and that it renews by itself; Subscribe opens the payment page. */
+/** A plan chosen: the sheet says the price and that it renews by itself; no payment is connected yet. */
 export const SubscriptionChoose: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
@@ -214,12 +245,23 @@ export const SubscriptionChoose: Story = {
 /** Another plan of a subscription: the current one is marked, and a switch asks first. */
 export const SubscriptionChangePlan: Story = { args: { start: ['subscription', 'plans'] } }
 
-/** Cancelled: it stays active until its date and does not renew; Renew takes it back. */
+/** Cancel subscription asks first, in the alarm colour. */
+export const SubscriptionCancel: Story = {
+  args: { start: ['subscription'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /Cancel subscription/ }))
+    const keep = await within(document.body).findByRole('button', { name: 'Keep subscription' })
+    await waitFor(() => expect(keep).toBeVisible())
+  },
+}
+
+/** Cancelled: it stays active until its date and does not renew. */
 export const SubscriptionCancelled: Story = {
   args: { setup: { subscription: createSubscription('active', true) }, start: ['subscription'] },
 }
 
-/** A failed payment heads the page; the row opens the page where the payment method is updated. */
+/** A failed payment heads the page, with the row that updates the payment method. */
 export const SubscriptionPaymentFailed: Story = {
   args: { setup: { subscription: createSubscription('grace') }, start: ['subscription'] },
 }

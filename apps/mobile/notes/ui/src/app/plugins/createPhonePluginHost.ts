@@ -1,6 +1,7 @@
 /**
- * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace of the phone and the
- * notes and relationships of the vault, keeps the tab kinds they register, and offers nothing else.
+ * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace of the phone, the
+ * notes and relationships of the vault and the values of their settings, keeps the tab kinds they register, and offers
+ * nothing else.
  */
 import { shallowRef } from 'vue'
 import {
@@ -14,11 +15,14 @@ import {
   NO_WINDOW,
   NO_WORK,
   type AnyTabKind,
+  type JsonValue,
   type VaultChangeEvent,
   type VaultNotes,
   type VaultRelations,
   type WorkspaceHost,
 } from '@numen/plugin-host'
+import { reportFailure, runInBackground } from '@numen/ui'
+import type { PluginSettingValues } from '@/entities/plugin-settings'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.notes'
@@ -27,6 +31,7 @@ interface PhonePluginHostDeps {
   readonly workspace: WorkspaceHost
   readonly notes: VaultNotes
   readonly relations: VaultRelations
+  readonly settings: PluginSettingValues
   readonly onError: (pluginId: string, error: unknown) => void
 }
 
@@ -45,7 +50,14 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       onError: deps.onError,
       getWorkspace: () => deps.workspace,
     },
-    plugins: NO_PLUGINS,
+    plugins: {
+      ...NO_PLUGINS,
+      getSetting: (pluginId, key) => deps.settings.getSetting(pluginId, key) as JsonValue | undefined,
+      watchSetting: (pluginId, key, handler) =>
+        deps.settings.watchSetting(pluginId, key, (value) => {
+          runInBackground(Promise.resolve(handler(value as JsonValue | undefined)), reportFailure)
+        }),
+    },
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind },
     tabs: NO_TABS,

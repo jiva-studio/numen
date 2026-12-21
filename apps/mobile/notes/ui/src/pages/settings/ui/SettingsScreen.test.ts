@@ -28,7 +28,7 @@ const mounted: VueWrapper[] = []
 async function openSettings(setup: PhoneSetup = {}, start: readonly string[] = []) {
   const phone = await createSettingsPhone({ words: createRecoveryWordsApi(), ...setup })
   const screen = mount(SettingsScreen, {
-    props: { apis: phone.apis, vaultName: 'Garden', start },
+    props: { apis: phone.apis, start },
     attachTo: document.body,
   })
   mounted.push(screen)
@@ -228,40 +228,68 @@ describe('SettingsScreen with an identity without backup', () => {
   })
 })
 
-describe('SettingsScreen syncing the vault of the phone', () => {
-  it('connects the vault of the phone to a vault in the cloud after the sheet confirms it', async () => {
-    const { screen, plugin } = await openSettings({ isConnected: false }, ['sync'])
+describe('SettingsScreen syncing the vaults of the phone', () => {
+  async function openSync(setup: PhoneSetup = {}) {
+    const opened = await openSettings(setup, ['sync'])
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(screen.find('[data-vault-name="Reading"]').exists()).toBe(true)
+      expect(opened.screen.find('[data-vault-name="Reading"]').exists()).toBe(true)
     })
+    return opened
+  }
 
-    await screen.get('[data-vault-name="Reading"]').trigger('click')
+  it('lists every vault of the phone with how it syncs, and the vaults in the cloud not on it', async () => {
+    const { screen } = await openSync()
+
+    const phone = screen.findAll('[data-testid="phone-vault"]').map((row) => row.text())
+    expect(phone).toEqual([
+      expect.stringContaining('Garden'),
+      expect.stringContaining('Recipes'),
+      expect.stringContaining('Only on this phone'),
+    ])
+    expect(screen.findAll('[data-testid="remote-vault"]').map((row) => row.attributes('data-vault-name'))).toEqual([
+      'Work',
+      'Reading',
+    ])
+  })
+
+  it('turns sync on for a vault of the phone after the sheet confirms it', async () => {
+    const { screen, plugin } = await openSync()
+
+    await screen.get('[data-vault-name="Journal"]').trigger('click')
     await flushPromises()
     await tap('Turn on sync')
 
     expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
-      { vaultId: 'vault-phone', mode: 'existing', remoteId: 'remote-Reading' },
+      { vaultId: 'vault-journal', mode: 'new' },
     ])
   })
 
-  it('asks again when notes of the phone have another text in the cloud', async () => {
-    const { screen, plugin } = await openSettings(
-      { isConnected: false, answers: { PreviewConnect: { differCount: 2 } } },
-      ['sync'],
-    )
-    await vi.waitFor(async () => {
-      await flushPromises()
-      expect(screen.find('[data-vault-name="Reading"]').exists()).toBe(true)
-    })
-    await screen.get('[data-vault-name="Reading"]').trigger('click')
+  it('gets a vault in the cloud onto the phone after the sheet confirms it', async () => {
+    const { screen } = await openSync()
+
+    await screen.get('[data-testid="remote-vault"][data-vault-name="Reading"]').trigger('click')
     await flushPromises()
     await tap('Turn on sync')
-    expect(plugin.requests.some((one) => one.method === 'ConnectVault')).toBe(false)
 
-    await tap('Get anyway')
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Reading"]').exists()).toBe(true)
+    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Reading"]').exists()).toBe(false)
+  })
 
-    expect(plugin.requests.filter((one) => one.method === 'ConnectVault')).toHaveLength(1)
+  it('makes a new synced vault under the name given at the foot of the page', async () => {
+    const { screen, plugin } = await openSync()
+
+    await tap('New vault')
+    const name = document.body.querySelector<HTMLInputElement>('input[aria-label="Vault"]')
+    if (!name) throw new Error('no name field')
+    name.value = 'Seeds'
+    name.dispatchEvent(new Event('input'))
+    await tap('Create')
+
+    expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
+      { vaultId: 'vault-seeds', mode: 'new' },
+    ])
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Seeds"]').exists()).toBe(true)
   })
 })
 
@@ -278,46 +306,21 @@ describe('SettingsScreen with the subscription', () => {
     expect(screen.text()).toContain('Save 20%')
   })
 
-  it('opens the payment page of the plan the person subscribes to', async () => {
-    const { opened } = await openSettings({ subscription: createSubscription('none') }, ['subscription'])
+  it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
+    const { screen } = await openSettings({}, ['subscription'])
 
-    await tap(/^100 GB/)
-    await tap('Subscribe')
-
-    expect(opened).toEqual(['https://example.com/checkout'])
+    expect(screen.text()).toContain('100 GB yearly')
+    expect(screen.text()).toContain('12 March 2027')
+    expect(screen.text()).toContain('12.4 GB of 100 GB')
   })
 
-  it('switches an active subscription to another plan after asking', async () => {
-    const { screen, plugin } = await openSettings({}, ['subscription', 'plans'])
-
-    await tap(/^250 GB/)
-    await tap('Switch to 250 GB yearly')
-
-    expect(plugin.requests.filter((one) => one.method === 'ChangePlan').map((one) => one.body)).toEqual([
-      { plan: 'pro-year', requestId: expect.any(String) },
-    ])
-    expect(screen.text()).toContain('Current plan')
-  })
-
-  it('says on the plans why a switch failed', async () => {
-    const { screen } = await openSettings(
-      { answers: { ChangePlan: new PluginRefusal('unavailable', 'the account server did not answer', 503) } },
-      ['subscription', 'plans'],
-    )
-
-    await tap(/^250 GB/)
-    await tap('Switch to 250 GB yearly')
-
-    expect(getTitle(screen)).toBe('Change plan')
-    expect(screen.get('[role="alert"]').text()).toContain('the account server did not answer')
-  })
-
-  it('opens the page of the payment provider to manage the subscription', async () => {
+  it('opens the terms and the privacy policy in the browser', async () => {
     const { opened } = await openSettings({}, ['subscription'])
 
-    await tap(/Manage subscription/)
+    await tap(/Terms of Use/)
+    await tap(/Privacy Policy/)
 
-    expect(opened).toEqual(['https://example.com/portal'])
+    expect(opened).toEqual(['https://example.com/terms', 'https://example.com/privacy'])
   })
 })
 
@@ -329,5 +332,12 @@ describe('SettingsScreen with the settings of the plugins', () => {
     await tap('5 minutes')
 
     expect(screen.text()).toContain('5 minutes')
+  })
+
+  it('shows the settings of the plex the core of the phone serves', async () => {
+    const { screen } = await openSettings({}, ['plex'])
+
+    expect(getTitle(screen)).toBe('Plex')
+    expect(screen.text()).toContain('Line thickness')
   })
 })

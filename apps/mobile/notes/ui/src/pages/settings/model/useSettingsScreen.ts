@@ -12,14 +12,16 @@ import { useAccountLink } from './useAccountLink'
 import { useProblems } from './useProblems'
 import { useSettingsNav } from './useSettingsNav'
 import { useSubscription } from './useSubscription'
+import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
 export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) {
   const nav = useSettingsNav(start)
   const sync = useSyncPage(apis)
+  const phoneVaults = usePhoneVaults(apis, sync)
   const settings = usePluginSettings(apis.settings)
   const link = useAccountLink(apis.identity.link, nav, sync.steps.reload)
-  const subscription = useSubscription(apis.subscription, apis.openLink)
+  const subscription = useSubscription(apis.subscription)
   const problems = useProblems(
     computed(() =>
       getProblems(
@@ -32,6 +34,13 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   const isSearchOn = shallowRef<boolean | undefined>()
   runInBackground(settings.load(), reportFailure)
   watch(
+    () => sync.stage.value === 'identity',
+    (isShown) => {
+      if (isShown) runInBackground(phoneVaults.load(), reportFailure)
+    },
+    { immediate: true },
+  )
+  watch(
     () => sync.phoneIdentity.value?.accountFingerprint,
     (fingerprint) => {
       if (fingerprint !== undefined) runInBackground(subscription.load(), reportFailure)
@@ -41,6 +50,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   return {
     nav,
     sync,
+    phoneVaults,
     link,
     settings,
     subscription,

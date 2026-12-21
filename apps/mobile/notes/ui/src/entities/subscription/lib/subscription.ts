@@ -25,8 +25,6 @@ export interface Subscription {
   readonly date: string
   readonly storage: string
   readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
-  readonly canResume: boolean
-  readonly canChangePlan: boolean
 }
 
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
@@ -42,7 +40,6 @@ export interface ServedPlan {
 export interface ServedSubscription {
   readonly hasIdentity: boolean
   readonly phase: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted' | ''
-  readonly actions?: readonly string[] | undefined
   readonly periodEndAt: string
   readonly writesEndAt: string
   readonly deleteAt: string
@@ -105,13 +102,10 @@ const readDate = (served: ServedSubscription, state: Subscription['state']): str
 export function readSubscription(served: ServedSubscription): Subscription | null {
   const state = served.hasIdentity ? readState(served) : undefined
   if (state === undefined) return null
-  const actions = served.actions ?? []
   return {
     planId: served.plan,
     date: readDate(served, state),
     storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
     state,
-    canResume: actions.includes('resume'),
-    canChangePlan: actions.includes('changePlan'),
   }
 }
