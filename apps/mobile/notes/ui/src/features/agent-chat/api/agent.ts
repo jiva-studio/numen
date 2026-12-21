@@ -88,14 +88,15 @@ async function getFailureLine(
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
   if (failure.error === 'noConnection') return WORDS.noConnection
-  switch (failure.failures.at(-1)?.code) {
+  const last = failure.failures.at(-1)
+  switch (last?.code) {
     case 'rateLimited':
       return (await readLimitLine()) ?? WORDS.limitReached
     case 'rejectedKey':
     case 'paymentRequired':
       return WORDS.notSignedIn
     case 'unavailable':
-      return WORDS.notStarted
+      return last.reason || WORDS.notStarted
     default:
       return failure.message || WORDS.notStarted
   }

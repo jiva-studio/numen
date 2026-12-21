@@ -1,0 +1,18 @@
+[
+  { "name": "plex", "story": "phone-home-screen--a-note-in-plex", "book": "phoneScreens" },
+  { "name": "chat", "story": "phone-home-screen--a-chat", "book": "phoneScreens" },
+  {
+    "name": "dictation",
+    "story": "phone-home-screen-listing--a-dictation",
+    "book": "phoneScreens"
+  },
+  { "name": "note", "story": "phone-home-screen--a-note", "book": "phoneScreens", "theme": "dark" },
+  { "name": "notes", "story": "phone-home-screen--the-notes", "book": "phoneScreens" },
+  { "name": "search", "story": "phone-home-screen--a-search", "book": "phoneScreens" },
+  {
+    "name": "vaults",
+    "story": "phone-home-screen-listing--the-vaults-in-sync",
+    "book": "phoneScreens"
+  },
+  { "name": "sync", "story": "phone-home-screen-listing--a-link-code", "book": "phoneScreens" }
+]

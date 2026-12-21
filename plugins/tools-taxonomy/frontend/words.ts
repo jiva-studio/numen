@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** Words used across the taxonomy frontend. */
 
 /** The count of the tags a row of the file tree does not draw a dot for. */

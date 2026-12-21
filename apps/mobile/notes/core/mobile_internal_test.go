@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,7 +33,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	syncapi "github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
 
 func startIn(t *testing.T, core *Core, dir string) int {
@@ -1418,7 +1419,7 @@ func TestStop_CancelsAnEventStreamWithoutTimingOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+listener.Addr().String()+"/md.numen.tools.sync/WatchStatus", strings.NewReader("{}"))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+listener.Addr().String()+"/md.numen.sync/WatchStatus", strings.NewReader("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1454,5 +1455,43 @@ func TestStop_CancelsAnEventStreamWithoutTimingOut(t *testing.T) {
 	}
 	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		t.Errorf("Serve() = %v, want http.ErrServerClosed", err)
+	}
+}
+
+func TestThePhoneKeepsAtMostAHundredMebibytesOfVaultHistory(t *testing.T) {
+	if got := makeConfig(t.TempDir()).HistorySize; got != 100*1024*1024 {
+		t.Errorf("the phone keeps %d bytes of vault history, want 100 MiB", got)
+	}
+}
+
+type recordingCloser struct {
+	order *[]string
+}
+
+func (c recordingCloser) Execute(context.Context) error {
+	*c.order = append(*c.order, "vault")
+	return nil
+}
+
+// The plugins take the changes still queued for them when they stop, and a plugin such as Taxonomy reads them from
+// the change feed of the vault.
+func TestStopStopsThePluginsBeforeItClosesTheVault(t *testing.T) {
+	var order []string
+	core := &Core{running: &runningCore{
+		server: &http.Server{ReadHeaderTimeout: readHeaderTimeout},
+		stop:   func() {},
+		opened: editor.NewInstallation(nil, editor.Lifecycle{Close: recordingCloser{order: &order}}, nil, nil),
+		stopPlugins: func(context.Context) error {
+			order = append(order, "plugins")
+			return nil
+		},
+		audio: newAudioInput(),
+	}}
+
+	if err := core.Stop(); err != nil {
+		t.Fatalf("Stop() = %v", err)
+	}
+	if !slices.Equal(order, []string{"plugins", "vault"}) {
+		t.Errorf("Stop closed %v, want the plugins stopped before the vault closes", order)
 	}
 }

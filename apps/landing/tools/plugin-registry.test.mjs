@@ -31,13 +31,13 @@ test('the registry is read from the file the environment names', async () => {
 
   assert.deepEqual(
     registry.plugins.map((one) => one.id),
-    ['md.numen.engines.transcription', 'md.numen.tools.sync', 'org.example.word-count'],
+    ['md.numen.engines.transcription', 'md.numen.sync', 'org.example.word-count'],
   )
 })
 
 test('the registry keeps the legal documents of a plugin', async () => {
   const registry = await readRegistry({ [REGISTRY_FILE_VARIABLE]: FIXTURE }, refuseFetch)
-  const sync = registry.plugins.find((one) => one.id === 'md.numen.tools.sync')
+  const sync = registry.plugins.find((one) => one.id === 'md.numen.sync')
 
   assert.deepEqual(
     sync?.legal?.map((one) => one.url),
@@ -134,11 +134,11 @@ test('every slot of the application and of the plugins has words', () => {
 })
 
 test('a plugin that adds nothing has no Contributions sections', async () => {
-  assert.deepEqual(listContributionSections(await readPlugin('md.numen.tools.sync')), [])
+  assert.deepEqual(listContributionSections(await readPlugin('md.numen.sync')), [])
 })
 
 test('slot contributions are grouped by slot in first-seen order', async () => {
-  const plugin = await readPlugin('md.numen.tools.sync')
+  const plugin = await readPlugin('md.numen.sync')
   const sections = listContributionSections({
     ...plugin,
     slots: [
@@ -207,7 +207,7 @@ test('the tests section of an external plugin says the author reported it', asyn
 })
 
 test('a plugin with no quality has only its checks', async () => {
-  const sections = listQualitySections(await readPlugin('md.numen.tools.sync'))
+  const sections = listQualitySections(await readPlugin('md.numen.sync'))
 
   assert.deepEqual(
     sections.map((one) => one.id),

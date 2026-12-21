@@ -24,7 +24,6 @@ use (
 	./libs/plugin/sdk-go/host
 	./libs/plugin/sdk-go/wasm
 	./libs/shared/protocol
-	./plugins/account
 	./plugins/agents-acp
 	./plugins/agents-antigravity
 	./plugins/agents-claude
@@ -33,12 +32,14 @@ use (
 	./plugins/agents-numen
 	./plugins/agents-tools-vault
 	./plugins/agents-tools-window
-	./plugins/connections-compute
 	./plugins/connections-llm
 	./plugins/engines-embeddings
 	./plugins/engines-reranking
 	./plugins/engines-ocr
 	./plugins/engines-transcription
+	./plugins/numen-account
+	./plugins/numen-compute
+	./plugins/numen-sync
 	./plugins/readers-epub
 	./plugins/readers-pdf
 	./plugins/todos
@@ -48,10 +49,10 @@ use (
 	./plugins/tools-search-relevance
 	./plugins/tools-taxonomy
 	./plugins/tools-templates
-	./plugins/tools-sync
 	./plugins/tools-updater
 	./plugins/views-flashcards-studio
 	./plugins/views-media-viewer
+	./plugins/views-plex-graph
 	./tools/checks/structure/go
 	./tools/checks/style/comments
 	./tools/checks/test/no-sleep

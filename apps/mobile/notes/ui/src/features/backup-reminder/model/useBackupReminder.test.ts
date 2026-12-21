@@ -94,7 +94,7 @@ describe('useBackupReminder', () => {
 
   it('shows no reminder once the backup is made, though it was due', async () => {
     const phone = await createPhone('notBackedUp')
-    await phone.identity.confirmWords([
+    await phone.identity.backup.confirmWords([
       { position: 3, word: 'thank' },
       { position: 7, word: 'worth' },
       { position: 11, word: 'orbit' },

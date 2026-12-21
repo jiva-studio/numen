@@ -56,7 +56,7 @@ func TestSearchSettingsFilterNarrowsTheReadWithOuterBearerWhitespace(t *testing.
 	})
 	out := httptest.NewRecorder()
 
-	limitSettingsCalls("search", token, upstream).ServeHTTP(out, req)
+	limitSettingsCalls(newPhoneSettingKeys(phonePlugins{sync: "sync", agent: "agent", search: "search"}), token, upstream).ServeHTTP(out, req)
 
 	body := out.Body.String()
 	if out.Code != http.StatusOK || !strings.Contains(body, "search") || strings.Contains(body, "other") {

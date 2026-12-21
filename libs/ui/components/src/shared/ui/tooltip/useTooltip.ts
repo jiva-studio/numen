@@ -1,12 +1,14 @@
 import { computed, ref, useId, watch } from 'vue'
 import { measureRect } from '@/shared/api/dom'
-import type { Box } from '@/shared/lib/dom/place'
+import type { TooltipAnchor } from './placement'
 
 const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const
 
 /**
- * The state of one tooltip beside the element that raises it: where it is drawn while it is open,
- * the text it shows when several elements share it, and the id the element points to it with.
+ * The state of one tooltip of the element that raises it: what it is placed against while it is
+ * open, the text it shows when several elements share it, and the id the element points to it with.
+ * Raised by the pointer, it is placed against the tip of the pointer; raised by focus, against the
+ * element.
  *
  * It closes when the element leaves the document, on a key press, a click or a wheel turn, when the
  * window loses focus, and when the document or an ancestor of the element scrolls. The blur or the
@@ -14,7 +16,7 @@ const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const
  */
 export function useTooltip() {
   const id = useId()
-  const at = ref<Box | null>(null)
+  const at = ref<TooltipAnchor | null>(null)
   const source = ref<string | (() => string)>('')
   const text = computed(() => (typeof source.value === 'function' ? source.value() : source.value))
   const describedBy = computed(() => (at.value ? id : undefined))
@@ -28,8 +30,7 @@ export function useTooltip() {
     }
     const element = (event.currentTarget ?? event.target) as HTMLElement | null
     anchor = element
-    const rect = measureRect(element)
-    at.value = rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
+    at.value = getAnchor(event, element)
     source.value = label
   }
 
@@ -62,4 +63,10 @@ export function useTooltip() {
   })
 
   return { id, at, text, describedBy, open, close }
+}
+
+function getAnchor(event: Event, element: HTMLElement | null): TooltipAnchor | null {
+  if (event instanceof MouseEvent) return { x: event.clientX, y: event.clientY }
+  const rect = measureRect(element)
+  return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
 }

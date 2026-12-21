@@ -3,7 +3,8 @@
  * editor a kind is opened as, and a registration replaced under the same id.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { mount } from '@vue/test-utils'
+import { computed, h, type Component } from 'vue'
 import { createMockManifest } from '@numen/core-client/testing'
 import { APP_COMMAND_OWNER } from '../commandId'
 import { disposePluginEntry } from './registry'
@@ -29,8 +30,19 @@ const declaring = (pluginId: string) =>
     settingsViews: ['floor'],
   })
 
-const COMPONENT_A = { name: 'A' }
-const COMPONENT_B = { name: 'B' }
+const COMPONENT_A = { name: 'A', render: () => h('p', 'A') }
+const COMPONENT_B = { name: 'B', render: () => h('p', 'B') }
+
+type TestHost = ReturnType<typeof createTestPluginHost>
+
+const drawSettingsView = (host: TestHost, pluginId: string): string => {
+  const view = host.registered.getRegisteredSettingsViews(pluginId).get('floor')
+  if (view === undefined) return ''
+  const wrapper = mount(view.component as Component)
+  const text = wrapper.text()
+  wrapper.unmount()
+  return text
+}
 
 describe('a command run by its id', () => {
   it('is found under its full id, and nothing else is', async () => {
@@ -233,12 +245,8 @@ describe('the settings views of a plugin', () => {
     expect([...host.registered.getRegisteredSettingsViews('first.plugin').keys()]).toStrictEqual([
       'floor',
     ])
-    expect(host.registered.getRegisteredSettingsViews('first.plugin').get('floor')?.component).toBe(
-      COMPONENT_A,
-    )
-    expect(
-      host.registered.getRegisteredSettingsViews('second.plugin').get('floor')?.component,
-    ).toBe(COMPONENT_B)
+    expect(drawSettingsView(host, 'first.plugin')).toBe('A')
+    expect(drawSettingsView(host, 'second.plugin')).toBe('B')
     expect(host.registered.getRegisteredSettingsViews('missing.plugin').size).toBe(0)
   })
 
@@ -262,9 +270,27 @@ describe('the settings views of a plugin', () => {
 
     first.dispose()
 
-    expect(
-      host.registered.getRegisteredSettingsViews('sample.plugin').get('floor')?.component,
-    ).toBe(COMPONENT_B)
+    expect(drawSettingsView(host, 'sample.plugin')).toBe('B')
+  })
+
+  it('are drawn with the stylesheet of their plugin, until they are taken away', () => {
+    const host = createTestPluginHost(createDeps())
+    host.slotViews.styles.register(
+      'org.example.ledger',
+      '/plugins/org.example.ledger/dist/styles.css',
+    )
+    host.lifecycle
+      .createContext('org.example.ledger', declaring('org.example.ledger'))
+      .plugin.register.addSettingsView({ id: 'floor', component: COMPONENT_A })
+    const view = host.registered.getRegisteredSettingsViews('org.example.ledger').get('floor')
+
+    const wrapper = mount(view?.component as Component, { attachTo: document.body })
+
+    const link = document.querySelector('link[data-plugin-id="org.example.ledger"]')
+    expect(link?.getAttribute('href')).toBe('/plugins/org.example.ledger/dist/styles.css')
+    expect(wrapper.text()).toBe('A')
+    wrapper.unmount()
+    expect(document.querySelector('link[data-plugin-id="org.example.ledger"]')).toBeNull()
   })
 
   it('are removed with the plugin and with the host', () => {

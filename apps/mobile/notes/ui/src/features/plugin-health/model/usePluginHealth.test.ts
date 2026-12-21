@@ -40,7 +40,9 @@ describe('the health items of the plugins', () => {
 
     isShown.value = true
     await flushPromises()
-    expect(health?.lines.value).toStrictEqual([{ id: 'org.example.compute/chat-limit', text: LIMIT.text }])
+    expect(health?.lines.value).toStrictEqual([
+      { id: 'org.example.compute/chat-limit', text: LIMIT.text, severity: 'error' },
+    ])
 
     isShown.value = false
     await flushPromises()

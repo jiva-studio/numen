@@ -7,6 +7,8 @@ describe('the page of an app setting', () => {
     ['editor.fontSize', 'editor'],
     ['search.limit', 'search'],
     ['indexing.paused', 'system'],
+    ['history.size', 'system'],
+    ['history.mergeSeconds', 'system'],
     ['editorial', 'system'],
   ])('puts %s on %s', (key, page) => {
     expect(getAppSettingPage(key)).toBe(page)

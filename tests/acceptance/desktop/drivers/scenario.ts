@@ -21,6 +21,7 @@ import {
 import type { EnvironmentSetting } from './environment.js'
 import { Palette } from './components/Palette.js'
 import type { IdentityComputer, IdentitySeed } from './identity-seed.js'
+import { isPublicHost, recordRequest } from './production-guard.js'
 import { Server } from './server.js'
 import { World } from './world.js'
 
@@ -179,6 +180,13 @@ export class Scenario {
     })
     // A link without a copy embeds the player of the site, which a run offline does not reach.
     await context.route(/youtube-nocookie\.com/, (route) => route.abort())
+    await context.route(
+      (address) => isPublicHost(address.host),
+      (route) => {
+        recordRequest(new URL(route.request().url()).host, route.request().url())
+        return route.abort()
+      },
+    )
     this.currentPage = await context.newPage()
     await this.recording?.onPage(this.currentPage)
     this.hasWorkspace = false

@@ -20,7 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 )
 
-const syncPlugin = "md.numen.tools.sync"
+const syncPlugin = "md.numen.sync"
 
 func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[string]*v1.Entry {
 	t.Helper()

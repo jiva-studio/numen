@@ -92,6 +92,16 @@ export type {
 } from './texts'
 export type { ExtensionStats, IndexStats, IndexStatsErrorCode, SearchHost } from './search'
 export type {
+  HistoryChange,
+  HistoryErrorCode,
+  HistoryHost,
+  HistoryKind,
+  HistoryQuery,
+  HistorySource,
+  RestoreErrorCode,
+  UndoRunOutcome,
+} from './history'
+export type {
   ConnectionErrorCode,
   ConnectionError,
   ConnectionPreferredRow,

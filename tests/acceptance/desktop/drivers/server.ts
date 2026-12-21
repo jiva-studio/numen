@@ -20,6 +20,7 @@ import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentityS
 import * as platform from './platform.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
+import { getPinnedServers, recordRequest } from './production-guard.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
@@ -64,6 +65,7 @@ const startPageProxy = async (readPageText: (address: string) => string | undefi
   const proxy = http.createServer((request, response) => {
     const host = (request.headers.host ?? '').replace(/:\d+$/, '')
     if (host !== 'numen.dev') {
+      recordRequest(host, `http://${request.headers.host ?? ''}${request.url ?? ''}`)
       response.writeHead(404).end()
       return
     }
@@ -71,6 +73,11 @@ const startPageProxy = async (readPageText: (address: string) => string | undefi
     const text = readPageText(request.url ?? '')
     const body = text === undefined ? page : page.replace(/<p>[\s\S]*?<\/p>/, () => `<p>${escapeHtml(text)}</p>`)
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(body)
+  })
+  proxy.on('connect', (request: http.IncomingMessage, socket: net.Socket) => {
+    const target = request.url ?? ''
+    recordRequest(target, `https://${target}`)
+    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
   })
   await new Promise<void>((resolve, reject) => {
     proxy.once('error', reject)
@@ -318,7 +325,8 @@ export class Server {
         : {}),
     }
     const keyFile = this.options.hasPlaintextKeyFile || this.options.identity !== undefined ? KEY_FILE_SETTINGS : {}
-    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings }, null, 2))
+    const servers = standIns === undefined ? {} : getPinnedServers(this.options.pluginSettings)
+    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings, ...servers }, null, 2))
   }
 
   private getLiveSettings() {
@@ -337,10 +345,8 @@ export class Server {
     const certificate = path.join(this.state, 'cert.pem')
     const log = fs.openSync(path.join(this.state, 'server.log'), 'a')
     const proxyAddress = this.services.proxy?.address() as net.AddressInfo | undefined
-    const editorEnv =
-      this.options.application === 'editor' && proxyAddress !== undefined
-        ? { HTTP_PROXY: `http://${HOST}:${proxyAddress.port}`, NO_PROXY: HOST }
-        : {}
+    const proxy = proxyAddress === undefined ? undefined : `http://${HOST}:${proxyAddress.port}`
+    const proxyEnv = proxy === undefined ? {} : { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, NO_PROXY: HOST }
     const child = spawn(BINARIES[this.options.application], [`-debug-http-addr=${HOST}:0`, ...flags], {
       stdio: ['ignore', 'pipe', log],
       env: {
@@ -354,7 +360,7 @@ export class Server {
         // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
         XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
         DBUS_SESSION_BUS_ADDRESS: '',
-        ...editorEnv,
+        ...proxyEnv,
         ...(this.options.isLive
           ? { NUMEN_MODELS_DIR: process.env.NUMEN_MODELS_DIR ?? LIVE_MODELS_DIR }
           : { NUMEN_TEST_MOCK_EMBED_HOLD_FILE: path.join(this.state, 'embedding-hold') }),

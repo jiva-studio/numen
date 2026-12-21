@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { StopReason } from '../../lib/stop'
 import { getErrorWords } from '../../lib/wire/errors'
 import { formatStopReasonMessage } from '../../lib/wire/stop'

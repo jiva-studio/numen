@@ -6,8 +6,8 @@ import "strings"
 
 // Endpoints of the release feeds of the two channels.
 const (
-	StableEndpoint  = "https://dl.numen.md/latest/latest.json"
-	NightlyEndpoint = "https://dl.numen.md/nightly/latest.json"
+	StableEndpoint  = "https://dl.numen.md/releases/latest/latest.json"
+	NightlyEndpoint = "https://dl.numen.md/releases/nightly/latest.json"
 )
 
 // channelNightly is the value of the channel setting that selects the nightly feed.
@@ -28,12 +28,15 @@ func newSelection(values map[string]string) selection {
 	return selection{channel: strings.TrimSpace(values["channel"]), endpoint: strings.TrimSpace(values["endpoint"])}
 }
 
-func (s selection) getEndpoint(version string) string {
-	channel := s.channel
-	if channel == "" {
-		channel = getBuildChannel(version)
+func (s selection) getChannel(version string) string {
+	if s.channel == "" {
+		return getBuildChannel(version)
 	}
-	switch channel {
+	return s.channel
+}
+
+func (s selection) getEndpoint(version string) string {
+	switch s.getChannel(version) {
 	case channelCustom:
 		return s.endpoint
 	case channelNightly:

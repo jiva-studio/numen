@@ -95,6 +95,16 @@ A change to a wire message affects both the Go side and the generated TypeScript
 - Compound conditions inverted: `!a && b` where `!(a && b)` was meant.
 - A `switch` with no default where a new case is plausible; a fallthrough nobody intended.
 
+### 9. Requests the person did not choose
+
+A plugin reaches a server only after the person chose its service ([`architecture.md`](../../../rules/architecture.md) §11 (o)). Each of these is a blocking finding:
+
+- Code that runs at plugin start or on an identity change calls a server: sign-in, a token refresh, a model list, any request.
+- A boolean setting defaults to `true` and its effect, followed through the code, is a request to a server before the person turned the service on.
+- The identity is sent to a server on a path that no action of the person starts.
+
+Follow every new network call back to what starts it. The chain ends at an action of the person in the service's own interface; one that ends at start, at an identity event or at a default value is the finding.
+
 ---
 
 ## Output integration

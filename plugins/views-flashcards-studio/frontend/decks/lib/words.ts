@@ -1,5 +1,5 @@
 /** Interface copy for a preset on this screen: its goal, its day, and why it schedules nothing. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import { StopReason } from '../../lib/stop'
 import { formatStopReasonMessage } from '../../lib/wire/stop'
 import { formatCount, formatPercent } from '@numen/ui'

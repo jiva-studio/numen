@@ -69,6 +69,26 @@ describe('a QR scanner', () => {
     }
   })
 
+  it('waits as long as the person takes to answer when the phone asks for the camera', async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(navigator, 'permissions', {
+      value: { query: () => Promise.resolve({ state: 'prompt' }) },
+      configurable: true,
+    })
+    try {
+      const { stream } = makeStream()
+      const camera = () =>
+        new Promise<MediaStream>((resolve) => setTimeout(() => resolve(stream), 30_000))
+      const scanner = mount(QrScanner, { props: { words: WORDS, camera } })
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(scanner.find('[role="alert"]').exists()).toBe(false)
+      expect(scanner.emitted('unavailable')).toBeUndefined()
+    } finally {
+      Reflect.deleteProperty(navigator, 'permissions')
+      vi.useRealTimers()
+    }
+  })
+
   it.each(['NotFoundError', 'OverconstrainedError'])(
     'reports that no camera was found after asking again when the cause is %s',
     async (name) => {

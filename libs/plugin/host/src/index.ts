@@ -18,10 +18,12 @@ export {
   type PluginStatus,
 } from './loading'
 export { createPluginStyles } from './styles'
+export { setWire, type Wire } from '@numen/plugin-sdk/wire'
 export { SlotViewHost, usePluginStyles } from './slot-views'
 export { createAppInfo } from './appInfo'
 export { createPluginConnections } from './pluginConnections'
 export { createPluginSearch } from './pluginSearch'
+export { createPluginHistory } from './pluginHistory'
 export { createPluginTexts } from './pluginTexts'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
 export {
@@ -134,6 +136,7 @@ export {
 export { requireMountAccess } from './plugin-context'
 export {
   createCustomTabKind,
+  getReaderKindId,
   pickCustomTabParts,
   useCapturedError,
   type AnyTabKind,

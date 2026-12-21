@@ -122,12 +122,19 @@ func (c *AccountClient) MarkBackedUp(ctx context.Context) (time.Time, error) {
 }
 
 // DeleteAccount deletes the account of the session; nothing restores it. signature is the signature of the device of the
-// session over the message of a challenge from SignInClient.GetAccountDeleteChallenge.
+// session over the message of a challenge from SignInClient.GetAccountDeleteChallenge. A deletion the server recorded and
+// finishes by itself, which it answers as pending, is deleted for the caller as well: the server ended the sessions of the account.
 func (c *AccountClient) DeleteAccount(ctx context.Context, challengeID, signature []byte) error {
-	if _, err := c.rpc.DeleteAccount(ctx, connect.NewRequest(&accountv1.DeleteAccountRequest{ChallengeId: challengeID, Signature: signature})); err != nil {
-		return accountprotocol.ReadAccountError(err)
+	_, err := c.rpc.DeleteAccount(ctx, connect.NewRequest(&accountv1.DeleteAccountRequest{ChallengeId: challengeID, Signature: signature}))
+	if err == nil || isDeletionPending(err) {
+		return nil
 	}
-	return nil
+	return accountprotocol.ReadAccountError(err)
+}
+
+func isDeletionPending(err error) bool {
+	failure, ok := errors.AsType[*connect.Error](err)
+	return ok && failure.Code() == connect.CodeUnavailable && failure.Meta().Get(accountprotocol.HeaderDeletionState) == "pending"
 }
 
 // ExportAccount reads the stream of the JSON document of what the servers hold of the account of the session and

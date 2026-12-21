@@ -70,11 +70,18 @@ const assertAgentInit = (events) => {
 const isPermissionDenial = (event) =>
   event.type === 'permission_denied' || event.subtype === 'permission_denied'
 
+const describeDenial = (denial) =>
+  `${denial.tool_name ?? 'unknown tool'} ${JSON.stringify(denial.tool_input ?? {})}`
+
 const readAgentResult = (events) => {
   const result = events.findLast((event) => event.type === 'result')
   if (!result) throw new Error('Claude CLI stream has no result event')
-  if ((result.permission_denials ?? []).length > 0 || events.some(isPermissionDenial)) {
-    throw new Error('Claude agent was denied a tool call; the audit is incomplete')
+  const denials = result.permission_denials ?? []
+  if (denials.length > 0 || events.some(isPermissionDenial)) {
+    const calls = denials.map(describeDenial).join('; ')
+    throw new Error(
+      `Claude agent was denied a tool call; the audit is incomplete${calls ? `: ${calls}` : ''}`,
+    )
   }
   if (result.is_error || typeof result.result !== 'string' || result.result.trim() === '') {
     throw new Error(`Claude CLI run ended without a result (${result.subtype ?? 'unknown'})`)

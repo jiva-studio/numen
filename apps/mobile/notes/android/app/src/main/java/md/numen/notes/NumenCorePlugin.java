@@ -2,17 +2,22 @@ package md.numen.notes;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
+import android.webkit.MimeTypeMap;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.OutOfQuotaPolicy;
 import androidx.work.WorkManager;
 
+import java.io.File;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,7 +34,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 /**
  * NumenCorePlugin starts the Go core and says where the page may reach it. It asks for the screen lock before the page
- * shows the recovery words the core keeps, and hands text to the share sheet and the clipboard.
+ * shows the recovery words the core keeps, hands text to the share sheet and the clipboard, and opens a file of a vault
+ * in another app.
  */
 @CapacitorPlugin(name = "NumenCore", permissions = {
         @Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})
@@ -39,6 +45,7 @@ public class NumenCorePlugin extends Plugin {
     private static final String TAG = "NumenCore";
     private static final String MICROPHONE = "microphone";
     private static final String MICROPHONE_DENIED = "microphone-denied";
+    private static final String NO_APP = "no-app";
     private static final String SUSPEND_WORK = "md.numen.notes.suspend";
 
     private static final CoreHolder<core.Core_> CORE_HOLDER = new CoreHolder<>(core.Core::newCore);
@@ -82,6 +89,9 @@ public class NumenCorePlugin extends Plugin {
                 said.put("token", core.token());
                 said.put("dir", dir);
                 said.put("syncService", core.syncService());
+                said.put("accountService", core.accountService());
+                said.put("termsUrl", core.getLegalURL("terms"));
+                said.put("privacyUrl", core.getLegalURL("privacy"));
                 call.resolve(said);
             } catch (Exception why) {
                 call.reject(why.getMessage(), why);
@@ -256,6 +266,37 @@ public class NumenCorePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             getActivity().startActivity(Intent.createChooser(send, null));
             call.resolve();
+        });
+    }
+
+    /**
+     * Shows the file at the absolute path in the app of the phone for its kind. Rejects with "no-app" when no app takes
+     * it, and with the reason when the file is outside the vaults the file provider serves.
+     */
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        String path = call.getString("path", "");
+        File file = new File(path);
+        Uri uri;
+        try {
+            uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+        } catch (IllegalArgumentException why) {
+            call.reject(why.getMessage(), why);
+            return;
+        }
+        String name = file.getName();
+        String extension = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+        Intent view = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, type != null ? type : "*/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(view);
+                call.resolve();
+            } catch (ActivityNotFoundException why) {
+                call.reject(why.getMessage(), NO_APP);
+            }
         });
     }
 

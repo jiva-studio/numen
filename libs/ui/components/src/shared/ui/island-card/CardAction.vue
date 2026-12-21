@@ -1,21 +1,33 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { Tooltip, useTooltip } from '../tooltip'
 import type { CardActionProps } from './CardAction.types'
 
 /**
  * An action in the header of an island card: an icon in the default slot and the label beside it. The
  * label hides when the card gets narrow, and then names the button as its tooltip; the accessible name is always the label.
+ * A disabled action with a reason is marked `aria-disabled` instead of `disabled`, so the pointer and the focus still
+ * reach it and its tooltip says the reason; a press on it emits nothing.
  */
 
-/* --------------------------------- Props ---------------------------------- */
+/* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<CardActionProps>()
 
+const emit = defineEmits<{ (e: 'click', event: MouseEvent): void }>()
+
+/* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
 const button = useTemplateRef<HTMLButtonElement>('button')
+const isHeld = computed(() => props.isDisabled === true && props.disabledReason !== undefined)
+
+/* -------------------------------- Handlers -------------------------------- */
+function onClick(event: MouseEvent): void {
+  if (!isHeld.value) emit('click', event)
+}
 
 function getTip(): string {
+  if (isHeld.value) return props.disabledReason ?? ''
   const shown = button.value?.querySelector<HTMLElement>('.card-action__label')
   return shown && getComputedStyle(shown).display !== 'none' ? '' : props.label
 }
@@ -33,9 +45,11 @@ function getTip(): string {
       'card-action--more': isMore,
       'card-action--kept': isLabelKept,
     }"
-    :disabled="isDisabled"
+    :disabled="isDisabled && !isHeld"
+    :aria-disabled="isHeld ? 'true' : undefined"
     :aria-label="label"
     :aria-describedby="tip.describedBy.value"
+    @click="onClick"
     @mouseenter="tip.open($event, getTip)"
     @mouseleave="tip.close"
     @focus="tip.open($event, getTip)"
@@ -74,7 +88,7 @@ function getTip(): string {
   transition: color var(--numen-motion-hover) var(--numen-easing);
 }
 
-.card-action:hover {
+.card-action:hover:not([aria-disabled='true']) {
   color: var(--numen-ink);
 }
 
@@ -95,7 +109,7 @@ function getTip(): string {
   color: var(--numen-accent);
 }
 
-.card-action--primary:hover {
+.card-action--primary:hover:not([aria-disabled='true']) {
   color: color-mix(in oklab, var(--numen-accent), var(--numen-ink) 25%);
 }
 
@@ -108,7 +122,8 @@ function getTip(): string {
   outline: none;
 }
 
-.card-action:disabled {
+.card-action:disabled,
+.card-action[aria-disabled='true'] {
   cursor: default;
   opacity: 0.5;
 }

@@ -157,6 +157,10 @@ jobs:
         if: ${{ !cancelled() && inputs.references }}
         run: node --test tools/shoot/*.test.mjs
 
+      - name: Test the Play listing screenshot tool
+        if: ${{ !cancelled() && inputs.references }}
+        run: node --test tools/store-shots/*.test.mjs
+
       - name: Verify the screenshots
         if: ${{ !cancelled() && inputs.references }}
         run: node tools/shoot/check.mjs

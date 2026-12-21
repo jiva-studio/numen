@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { SheetStatus } from '@numen/mobile-ui'
 import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
   isLoading: boolean
   problem: string
+  detail: string
   isEmpty: boolean
 }>()
-
-/* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ retry: [] }>()
 </script>
 
 <template>
@@ -25,12 +24,7 @@ const emit = defineEmits<{ retry: [] }>()
       <span class="vault-list-status__name" />
     </div>
   </div>
-  <div v-else-if="problem" class="vault-list-status">
-    <p role="alert">{{ problem }}</p>
-    <button type="button" class="vault-list-status__retry" @click="emit('retry')">
-      {{ WORDS.retry }}
-    </button>
-  </div>
+  <SheetStatus v-else-if="problem" :title="problem" :detail="detail" />
   <p v-else-if="isEmpty" class="vault-list-status" role="status">{{ WORDS.empty }}</p>
 </template>
 
@@ -63,16 +57,6 @@ const emit = defineEmits<{ retry: [] }>()
   inline-size: 7rem;
   block-size: 0.75rem;
   border-radius: var(--numen-radius-sheet-row);
-}
-
-.vault-list-status__retry {
-  min-block-size: var(--numen-sheet-row);
-  padding-inline: 0.75rem;
-  border: 0;
-  border-radius: var(--numen-radius-sheet-row);
-  background: var(--numen-rule);
-  color: var(--numen-ink);
-  font: inherit;
 }
 
 @keyframes vault-list-pulse {

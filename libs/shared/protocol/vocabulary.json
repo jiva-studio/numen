@@ -53,6 +53,14 @@
       "about": "reading and watching the structured log entries of the application, the database, the windows and the plugins"
     },
     {
+      "name": "history:read",
+      "about": "reading the history of the vaults: which file each write through the core changed, when, and which plugin or agent run made it"
+    },
+    {
+      "name": "history:write",
+      "about": "restoring the state of a file before one change of the history and undoing the writes of an agent run, as writes of the person"
+    },
+    {
       "name": "identity",
       "about": "asking the host to sign with the key of this device, under the id of the plugin, and reading what is public of the identity of this device. The plugin never holds a secret key"
     },

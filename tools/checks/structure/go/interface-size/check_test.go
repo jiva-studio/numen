@@ -63,9 +63,8 @@ type Service interface {
 	}
 }
 
-// The rule counts the kernel, the notes library, the plugin SDK, the applications and the plugins, and no
-// other library and no tool.
-func TestInterfaceSizeRule_CountsNoToolAndNoOtherLibrary(t *testing.T) {
+// The rule counts every library, a new one included, every application and every plugin, and no tool.
+func TestInterfaceSizeRule_CountsEveryLibraryAndNoTool(t *testing.T) {
 	for _, tc := range []struct {
 		rel       string
 		isCounted bool
@@ -78,11 +77,12 @@ func TestInterfaceSizeRule_CountsNoToolAndNoOtherLibrary(t *testing.T) {
 		{"apps/desktop/build/tools", true},
 		{"apps/mobile/notes", true},
 		{"tools/lint-comments", false},
-		{"libs/plugin/catalog", false},
-		{"libs/shared/protocol", false},
+		{"libs/plugin/catalog", true},
+		{"libs/shared/newlibrary", true},
+		{"libs/shared/protocol", true},
 		{"plugins/agents-acp", true},
 		{"plugins/views-flashcards-studio", true},
-		{"libs/plugin/sdk-golang", false},
+		{"libsearch/sdk-go", false},
 	} {
 		if got := isInterfaceSizeScope(tc.rel); got != tc.isCounted {
 			t.Errorf("%s is counted: %v, want %v", tc.rel, got, tc.isCounted)

@@ -76,6 +76,16 @@ export function createVaultsCore(
       synced.splice(synced.indexOf(target), 1, { ...target, vaultId: made.id })
       return { vaultId: made.id }
     },
+    RemoveVaultCopy: (body) => {
+      if (body.vaultId === openId) return { error: 'ERROR_CODE_VAULT_CURRENT', detail: 'the vault is open' }
+      const target = list.find((one) => one.id === body.vaultId)
+      const remote = synced.find((one) => one.vaultId === body.vaultId)
+      if (target === undefined || remote === undefined)
+        return { error: 'ERROR_CODE_UNAVAILABLE', detail: 'the vault is not connected to a synced vault' }
+      list.splice(list.indexOf(target), 1)
+      synced.splice(synced.indexOf(remote), 1, { ...remote, vaultId: '' })
+      return {}
+    },
   }
 
   return {

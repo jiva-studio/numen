@@ -4,7 +4,7 @@ import type { PluginCheckStatus } from './report'
 import type { PluginState } from './state'
 import { PERMISSION, type PermissionName } from './vocabulary.ts'
 
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 const countFiles = (files: number): string => (files === 1 ? '1 file' : `${files} files`)
 
 const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {
@@ -18,6 +18,8 @@ const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {
   [PERMISSION.windowFocus]: 'Bring a note or a file into view, and list the open tabs.',
   [PERMISSION.pluginsRead]: 'List the running plugins and their health.',
   [PERMISSION.logsRead]: 'Read the application log.',
+  [PERMISSION.historyRead]: 'Read the history of changes to your files.',
+  [PERMISSION.historyWrite]: 'Undo changes to your files from their history.',
   [PERMISSION.dependencyFetch]:
     'Download files from addresses it names into the shared folder of downloaded models.',
   [PERMISSION.identity]: 'Use the identity of this device to sign in to Numen services.',

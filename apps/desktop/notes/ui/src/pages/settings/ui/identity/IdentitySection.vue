@@ -66,7 +66,9 @@ const toast = computed(() => {
   return kit.isSaved.value ? words.kitSaved : ''
 })
 
-const noneActions = computed(() => getNoneActions(call.isBusy.value))
+const noneActions = computed(() =>
+  getNoneActions(call.isBusy.value, props.identity.account.isEnabled.value),
+)
 
 /* --------------------------------- Hooks ---------------------------------- */
 watchBackupRequest(() => props.backupRequest, current, {
@@ -209,7 +211,6 @@ function onLoadLinkedIdentity(): void {
   <JoinDialog
     v-if="join"
     :state="join.state.value"
-    :account="identity.account"
     @change="join.setText"
     @scanned="join.scan"
     @extra="join.pressExtra"

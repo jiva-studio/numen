@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** The words the task status writes. */
 export const WORDS = {
   idle: 'Idle',

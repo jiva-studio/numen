@@ -8,6 +8,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
@@ -48,7 +50,10 @@ func run() (code int) {
 		}
 	}()
 
-	ctx := context.Background()
+	// The first interrupt or SIGTERM ends the command, serve among them; a second one kills the process.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	context.AfterFunc(ctx, stop)
 	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "numen:", err)

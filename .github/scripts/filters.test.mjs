@@ -288,7 +288,7 @@ describe('the filters of the changed areas', () => {
 
   it('runs the legal-pages check for a change under legal/', () => {
     assert.deepEqual(getAreas('legal/privacy.md'), ['legal', 'narrative'])
-    assert.ok(getAreas('plugins/tools-sync/manifest.json').includes('legal'))
+    assert.ok(getAreas('plugins/numen-sync/manifest.json').includes('legal'))
   })
 
   it('marks every area wired in ci.yml', () => {

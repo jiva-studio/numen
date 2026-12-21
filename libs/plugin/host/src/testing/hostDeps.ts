@@ -112,6 +112,7 @@ const MEMBERS: GroupMembers = {
     getBuffers: true,
     getTexts: true,
     getSearch: true,
+    getHistory: true,
     resolveLink: true,
   },
   work: {

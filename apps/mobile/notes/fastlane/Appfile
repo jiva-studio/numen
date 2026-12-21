@@ -1,0 +1,4 @@
+for_platform :android do
+  package_name("md.numen.notes")
+  json_key_data_raw(ENV["GOOGLE_PLAY_JSON_KEY"])
+end

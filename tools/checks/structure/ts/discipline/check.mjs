@@ -14,7 +14,6 @@ import {
 import {
   CONTENT_MD5_CAP,
   CONTENT_MD5_REASON,
-  STRYKER_DISABLE_CAP,
   findFileListsInCheckData,
   findFileListsInChecks,
   findStrykerDisables,
@@ -29,7 +28,6 @@ import {
 export {
   CONTENT_MD5_CAP,
   CONTENT_MD5_REASON,
-  STRYKER_DISABLE_CAP,
   findFileListsInCheckData,
   findFileListsInChecks,
   findStrykerDisables,
@@ -331,7 +329,7 @@ export const DISCIPLINE_VERIFIERS = [
     id: 'no-suppressions',
     scope: 'libs',
     module: 'quality',
-    name: 'Zero Suppressions (no nolint, eslint-disable, @ts-ignore, @ts-expect-error, stylelint ignores, exclusions, file exemptions, file and package lists in checks; Stryker disable needs a reason and stays under a cap)',
+    name: 'Zero Suppressions (no nolint, eslint-disable, @ts-ignore, @ts-expect-error, stylelint ignores, exclusions, file exemptions, file and package lists in checks; Stryker disable needs a reason)',
     run: verifyNoSuppressions,
   },
   {

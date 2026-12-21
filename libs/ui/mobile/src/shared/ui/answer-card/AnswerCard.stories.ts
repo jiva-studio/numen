@@ -74,6 +74,14 @@ export const Streaming: Story = {
 /** A reply far too long keeps its end in view. */
 export const FarTooLong: Story = { args: { text: `${LONG} ${LONG} ${LONG}` } }
 
+/** A short reply with its action in a row under the text. */
+export const WithAnAction: Story = { args: { text: 'Added a row to Seeds', actionLabel: 'Undo' } }
+
+/** A long reply takes the width beside Close, with its action under it. */
+export const ALongOneWithAnAction: Story = {
+  args: { text: `${LONG} ${LONG}`, actionLabel: 'Undo' },
+}
+
 /** Cyrillic. */
 export const OtherScripts: Story = { args: { text: RUSSIAN } }
 

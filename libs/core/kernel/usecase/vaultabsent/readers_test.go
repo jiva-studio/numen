@@ -24,7 +24,7 @@ const guidePath = "Books/Guide.pdf"
 func getGuide() vault.AbsentFile {
 	return vault.AbsentFile{
 		Path: guidePath, Size: 5 << 20, Mtime: time.Date(2026, time.November, 20, 9, 30, 0, 0, time.UTC),
-		Hash: "ab12", Provider: "tools-sync",
+		Hash: "ab12", Provider: "numen-sync",
 	}
 }
 
@@ -99,7 +99,7 @@ func TestListShowsAnAbsentFileInItsFolder(t *testing.T) {
 	var names []string
 	for _, entry := range entries {
 		names = append(names, entry.Name)
-		if entry.Path == guidePath && (!entry.IsAbsent || entry.Provider != "tools-sync") {
+		if entry.Path == guidePath && (!entry.IsAbsent || entry.Provider != "numen-sync") {
 			t.Fatalf("got %+v, want an absent entry that names its provider", entry)
 		}
 	}

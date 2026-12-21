@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 )
 
@@ -18,10 +17,10 @@ type Directory struct {
 	path string
 }
 
-// GetDefaultDirectory returns the profiles folder in the data directory of the plugin; it is empty
+// GetDefaultDirectory returns the profiles folder in the data directory getDir returns; it is empty
 // when the host grants none.
-func GetDefaultDirectory() Directory {
-	dir, err := cache.GetDataDir()
+func GetDefaultDirectory(getDir func() (string, error)) Directory {
+	dir, err := getDir()
 	if err != nil {
 		return Directory{path: ""}
 	}

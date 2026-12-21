@@ -470,6 +470,47 @@ func TestEveryPluginHasAReadme(t *testing.T) {
 	}
 }
 
+func listEntrypointIssues(folder, entrypoint string) []string {
+	want := "bin/" + folder
+	if entrypoint == want {
+		return nil
+	}
+	return []string{fmt.Sprintf("entrypoint %q, want %q", entrypoint, want)}
+}
+
+// The Makefile every plugin shares builds the backend into bin/<folder of the plugin>.
+func TestEveryBackendEntrypointIsTheBinaryTheMakefileBuilds(t *testing.T) {
+	checked := 0
+	for _, one := range getPluginManifests(t) {
+		if _, err := os.Stat(filepath.Join(one.Dir, "backend")); err != nil {
+			continue
+		}
+		checked++
+		for _, issue := range listEntrypointIssues(filepath.Base(one.Dir), one.Backend.Entrypoint) {
+			t.Errorf("%s: %s", one.Dir, issue)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no plugin with a backend found: the rule checked nothing")
+	}
+}
+
+func TestEntrypointRule_ReportsEntrypointIssues(t *testing.T) {
+	for name, one := range map[string]struct {
+		folder     string
+		entrypoint string
+		issues     int
+	}{
+		"binary named after the folder": {"numen-account", "bin/numen-account", 0},
+		"binary of the old folder":      {"numen-account", "bin/account", 1},
+		"binary outside bin":            {"numen-account", "numen-account", 1},
+	} {
+		if got := listEntrypointIssues(one.folder, one.entrypoint); len(got) != one.issues {
+			t.Errorf("%s: issues = %v, want %d", name, got, one.issues)
+		}
+	}
+}
+
 func listValidPluginKinds() []string {
 	return []string{
 		"agents",
@@ -480,12 +521,17 @@ func listValidPluginKinds() []string {
 		"connections",
 		"tools",
 		"themes",
+		numenServiceKind,
 	}
 }
 
 func listDomainPlugins() []string {
-	return []string{"account", "notes", "todos"}
+	return []string{"notes", "todos"}
 }
+
+// numenServiceKind is the kind of the plugins of the Numen services. Their folder is numen-<name> and their id
+// md.numen.<name>: the md.numen prefix already names the kind.
+const numenServiceKind = "numen"
 
 func getKebabName(id string) string {
 	var out strings.Builder
@@ -509,11 +555,15 @@ func listPluginNamingIssues(folder, id string) []string {
 		issues = append(issues, fmt.Sprintf("id %q does not start with md.numen.", id))
 	}
 	dotFolder := strings.ReplaceAll(folder, "-", ".")
+	parts := strings.Split(dotFolder, ".")
 	name, hasPrefix := strings.CutPrefix(id, "md.numen.")
-	if !hasPrefix || getKebabName(name) != strings.ReplaceAll(folder, ".", "-") {
+	wantFolder := getKebabName(name)
+	if parts[0] == numenServiceKind {
+		wantFolder = numenServiceKind + "-" + wantFolder
+	}
+	if !hasPrefix || wantFolder != strings.ReplaceAll(folder, ".", "-") {
 		issues = append(issues, fmt.Sprintf("folder %q differs from id %q without md.numen.", folder, id))
 	}
-	parts := strings.Split(dotFolder, ".")
 	if slices.Contains(listDomainPlugins(), dotFolder) {
 		return issues
 	}
@@ -545,6 +595,9 @@ func TestPluginNamingRule_ReportsNamingIssues(t *testing.T) {
 		"missing md.numen prefix": {"views-file-tree", "views.file.tree", 2},
 		"no name segment":         {"views", "md.numen.views", 1},
 		"domain plugin":           {"notes", "md.numen.notes", 0},
+		"numen service plugin":    {"numen-sync", "md.numen.sync", 0},
+		"numen kind in the id":    {"numen-sync", "md.numen.numen.sync", 1},
+		"numen kind without name": {"numen", "md.numen.numen", 2},
 		"camelCase segment":       {"views-title-bar", "md.numen.views.titleBar", 0},
 		"camelCase folder":        {"views-titleBar", "md.numen.views.titleBar", 1},
 	} {

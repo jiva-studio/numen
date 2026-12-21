@@ -124,7 +124,7 @@ func TestAddVaultOfFolderInsideVaultReturnsTheCoreText(t *testing.T) {
 func TestAddManagedVaultJoinsTheListWithItsManager(t *testing.T) {
 	physics := hosttest.New("Physics")
 
-	added, err := physics.AddManagedVault(t.Context(), "/shared/Food", "Food", "md.numen.tools.sync")
+	added, err := physics.AddManagedVault(t.Context(), "/shared/Food", "Food", "md.numen.sync")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,12 +133,12 @@ func TestAddManagedVaultJoinsTheListWithItsManager(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if added.ManagedBy != "md.numen.tools.sync" {
+	if added.ManagedBy != "md.numen.sync" {
 		t.Errorf("added = %+v, want the manager set", added)
 	}
 	managed := 0
 	for _, entry := range listed {
-		if entry.ManagedBy == "md.numen.tools.sync" {
+		if entry.ManagedBy == "md.numen.sync" {
 			managed++
 		}
 	}
@@ -150,7 +150,7 @@ func TestAddManagedVaultJoinsTheListWithItsManager(t *testing.T) {
 func TestAddManagedVaultRefusesAFolderInsideAnotherVault(t *testing.T) {
 	physics := hosttest.New("Physics")
 
-	if _, err := physics.AddManagedVault(t.Context(), "/vaults/Physics/inner", "inner", "md.numen.tools.sync"); !errors.Is(err, host.ErrVaultOverlaps) {
+	if _, err := physics.AddManagedVault(t.Context(), "/vaults/Physics/inner", "inner", "md.numen.sync"); !errors.Is(err, host.ErrVaultOverlaps) {
 		t.Errorf("error = %v, want ErrVaultOverlaps", err)
 	}
 }

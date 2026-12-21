@@ -14,10 +14,10 @@ A phone showing one of its vaults. The core is the one the window uses: `gomobil
 
 ## Building
 
-The toolchain: a JDK 21, an Android SDK holding build-tools 35 and an NDK, and `gomobile` on `PATH`.
+The toolchain: a JDK 21, an Android SDK holding platform 36, build-tools 35 and an NDK, and `gomobile` on `PATH`.
 
 ```
-export ANDROID_SDK_ROOT=…      # holds ndk/ and build-tools/35.0.0
+export ANDROID_SDK_ROOT=…      # holds ndk/, platforms/android-36 and build-tools/35.0.0
 export JAVA_HOME=…             # a JDK 21
 make run                       # binds, builds, installs, opens
 ```
@@ -30,7 +30,7 @@ make run                       # binds, builds, installs, opens
 eval "$(tests/server/stack.sh fresh numen-dev)"     # the local sync server and account server
 export NUMEN_DEV_DIR=~/.cache/numen/mobile-dev && mkdir -p "$NUMEN_DEV_DIR"
 jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg signIn "$NUMEN_ACCOUNT_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
-  '{v:1,"md.numen.tools.sync":{server:$url,signInServer:$signIn,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
+  '{v:1,"md.numen.sync":{server:$url,signInServer:$signIn,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
   > "$NUMEN_DEV_DIR/numen.json"
 (cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build)
 cd apps/mobile/notes/ui && npm run dev
@@ -52,9 +52,11 @@ Three things are still to be checked on a device: that the style attributes the 
 
 ## Sync on the phone
 
-The phone syncs through the cloud only, with the same protocol and the same `tools-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. On Android 12 and later one expedited job per leave keeps the application awake until that last pass ends. There is no foreground service, no periodic job and no push channel.
+The phone syncs through the cloud only, with the same protocol and the same `numen-sync` code as the computers, while the application is on the screen. When it leaves the screen it sends what the person wrote within 20 seconds and then stops; when it returns it runs one pass at once and opens the stream again. On Android 12 and later one expedited job per leave keeps the application awake until that last pass ends. There is no foreground service, no periodic job and no push channel.
 
 A file of a synced vault that is not a note and not an image of 5 MiB or less is listed with the text "Not downloaded" and is downloaded when the person opens it. Removing a download frees the space and keeps the file in the vault.
+
+A device joins the identity of the phone, or the phone joins the identity of another device, by a QR code, with the link calls of `IdentityService` the computer makes; the plugin Numen Account carries the link through the account server. "Link a new device" shows the code of the phone; "Use existing" reads the code of another device with the camera, through `getUserMedia` of the WebView and the scanner of `@numen/ui`. Capacitor's `BridgeWebChromeClient` asks Android for the permission `CAMERA` when the page asks for the camera, and grants the page the camera once the person allowed it.
 
 ### Checks
 

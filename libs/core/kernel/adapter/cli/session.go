@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -17,6 +18,7 @@ import (
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Locations are the paths a user may set for this installation, as typed. An
@@ -26,6 +28,7 @@ type Locations struct {
 	Registry   string
 	ServiceDir string
 	SafeMode   bool
+	Socket     string
 }
 
 // Session is the installation one run of the terminal works with. A command opens only its own machinery
@@ -33,32 +36,43 @@ type Locations struct {
 // the index and everything a command opens is closed by Close, once, when the run ends. Close returns what
 // the background work of the run reported as failed, one line each, and the failure to close.
 type Session struct {
-	openVaults        func() (Vaults, error)
-	openIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
-	getPluginCommands func() PluginCommands
-	tasks             *run.Tasks
-	close             func() error
+	open  Openers
+	tasks *run.Tasks
+	close func() error
 }
 
-// NewSession takes no nil function and no nil tasks, the list the background work of the run reports into: the
+// Openers are what the commands of one run open, each when a command first needs it. Serve opens a vault as the
+// window opens it, with no window, and Socket is where serve answers.
+type Openers struct {
+	OpenVaults        func() (Vaults, error)
+	OpenIndexed       func(ctx context.Context, options IndexOptions) (IndexRun, error)
+	GetPluginCommands func() PluginCommands
+	OpenIdentity      func() (Identity, error)
+	Serve             func(ctx context.Context, v domain.Vault, out io.Writer) (LiveVault, error)
+	Socket            string
+}
+
+// NewSession takes openers with no nil function and no nil tasks, the list the background work of the run reports into: the
 // methods of Session use them without a check.
-func NewSession(
-	openVaults func() (Vaults, error),
-	openIndexed func(ctx context.Context, options IndexOptions) (IndexRun, error),
-	getPluginCommands func() PluginCommands,
-	tasks *run.Tasks,
-	closeRun func() error,
-) Session {
-	return Session{openVaults: openVaults, openIndexed: openIndexed, getPluginCommands: getPluginCommands, tasks: tasks, close: closeRun}
+func NewSession(open Openers, tasks *run.Tasks, closeRun func() error) Session {
+	return Session{open: open, tasks: tasks, close: closeRun}
 }
 
-func (s Session) OpenVaults() (Vaults, error) { return s.openVaults() }
+func (s Session) OpenVaults() (Vaults, error) { return s.open.OpenVaults() }
 
 func (s Session) OpenIndexed(ctx context.Context, options IndexOptions) (IndexRun, error) {
-	return s.openIndexed(ctx, options)
+	return s.open.OpenIndexed(ctx, options)
 }
 
-func (s Session) GetPluginCommands() PluginCommands { return s.getPluginCommands() }
+func (s Session) GetPluginCommands() PluginCommands { return s.open.GetPluginCommands() }
+
+func (s Session) OpenIdentity() (Identity, error) { return s.open.OpenIdentity() }
+
+func (s Session) Serve(ctx context.Context, v domain.Vault, out io.Writer) (LiveVault, error) {
+	return s.open.Serve(ctx, v, out)
+}
+
+func (s Session) GetSocket() string { return s.open.Socket }
 
 func (s Session) Close() (failures []string, err error) {
 	err = s.close()
@@ -96,6 +110,7 @@ type Vaults struct {
 	Add        vault.Add
 	Known      registry.GetKnownVaults
 	RecordOpen vault.RecordOpenByName
+	Show       registry.GetVaultToShow
 }
 
 func formatVaultError(err error) error {

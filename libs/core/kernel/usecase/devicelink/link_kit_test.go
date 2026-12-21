@@ -48,7 +48,7 @@ func (s *fakeChainStore) Delete(context.Context) error {
 // publisherID is the plugin that carries the chain to the server, and syncID a plugin that keeps logs of the account and answers a revoke.
 const (
 	publisherID = "md.numen.account"
-	syncID      = "md.numen.tools.sync"
+	syncID      = "md.numen.sync"
 )
 
 // answererList is the enabled plugins with the permission identity:revoke.
@@ -131,6 +131,14 @@ func (d *linkDevice) createAccount(tb testing.TB) identitydomain.Identity {
 	}
 	d.words = words
 	return made
+}
+
+func (d *linkDevice) backUp(tb testing.TB) {
+	tb.Helper()
+	answers := []identitydomain.WordAnswer{{Position: 1, Word: d.words[0]}, {Position: 5, Word: d.words[4]}, {Position: 12, Word: d.words[11]}}
+	if err := identity.NewConfirmRecoveryWords(d.deps).Execute(tb.Context(), answers); err != nil {
+		tb.Fatalf("confirm the recovery words: %v", err)
+	}
 }
 
 func (d *linkDevice) getRecoveryKey(tb testing.TB) identitylib.RecoveryKey {

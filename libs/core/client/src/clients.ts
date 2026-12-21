@@ -13,6 +13,7 @@ import {
   FileDialogService,
   FlushResult,
   HistoryService,
+  HistorySource,
   IdentityService,
   KeyFileService,
   LicenseService,
@@ -104,6 +105,8 @@ export type FlushResultCode = FlushResult
 export const SEARCH_MODE = SearchMode
 export type SearchModeCode = SearchMode
 
+export const HISTORY_SOURCE = HistorySource
+
 export const TASK_KIND = TaskKind
 export const TASK_UNIT = Unit
 export type TaskUnitCode = Unit
@@ -122,6 +125,12 @@ export type NoteErrorCodeValue = ProtoErrorCode
 
 /** The calls of TextService the texts are read and edited through. */
 export type TextClient = Pick<Client<typeof TextService>, 'readLiveText' | 'createTextEdit'>
+
+/** The calls of HistoryService the history of the vaults is listed, restored and undone through. */
+export type HistoryClient = Pick<
+  Client<typeof HistoryService>,
+  'listChanges' | 'restoreChange' | 'undoRun'
+>
 
 /** The call of SearchService the statistics of the search index are read through. */
 export type IndexStatsClient = Pick<Client<typeof SearchService>, 'getIndexStats'>

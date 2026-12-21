@@ -10,6 +10,8 @@ import type { Scenario } from './scenario.js'
 const OPEN_SETTINGS = 'Open settings'
 /** The settings of the window on the page Appearance; the others are on System. */
 const APPEARANCE_SETTINGS = new Set(['Theme', 'Light or dark', 'Interface size', 'Reading size'])
+/** How long a read of the options waits on the row before it reads the row again: the menu of a setting becomes one fixed value when a plugin takes away all its other options. */
+const ROW_CHANGE_MS = 2_000
 
 const parseSwitch = (name: string, value: string): boolean => {
   if (value !== 'On' && value !== 'Off') throw new Error(`the setting "${name}" is a switch: its value is "On" or "Off", not "${value}"`)
@@ -101,16 +103,24 @@ export class SettingsDriver {
     else await expect(this.settings.getValueInput(row)).toHaveValue(value)
   }
 
-  private async countOptions(row: Locator, option: string): Promise<number> {
+  private async countOptions(row: Locator, option: string): Promise<number | undefined> {
     const pattern = new RegExp(escapeRegExp(option))
     const choice = this.settings.getChoice(row)
+    const fixed = this.settings.getFixedValue(row)
+    await expect(choice.or(fixed), 'the setting has neither a menu of options nor one fixed option').toHaveCount(1)
     if ((await choice.count()) === 0) {
-      const fixed = this.settings.getFixedValue(row)
-      await expect(fixed, 'the setting has neither a menu of options nor one fixed option').toHaveCount(1)
-      return pattern.test(await fixed.innerText()) ? 1 : 0
+      const text = await fixed.innerText({ timeout: ROW_CHANGE_MS }).catch(() => undefined)
+      if (text === undefined) return undefined
+      return pattern.test(text) ? 1 : 0
     }
-    await choice.click()
-    await expect(this.settings.getAnyOption()).toBeVisible()
+    const isOpen = await choice
+      .click({ timeout: ROW_CHANGE_MS })
+      .then(() => expect(this.settings.getAnyOption()).toBeVisible({ timeout: ROW_CHANGE_MS }))
+      .then(
+        () => true,
+        () => false,
+      )
+    if (!isOpen) return undefined
     const count = await this.settings.getOptions(pattern).count()
     await this.scenario.page.keyboard.press('Escape')
     return count

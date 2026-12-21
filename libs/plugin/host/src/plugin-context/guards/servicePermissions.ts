@@ -22,6 +22,7 @@ import type {
   PluginVault,
   PluginWork,
   SearchHost,
+  HistoryHost,
 } from '@numen/plugin-sdk'
 import { PERMISSION } from '@numen/core-client'
 import type { Failure } from '@numen/result'
@@ -40,6 +41,10 @@ const INDEX_READ = PERMISSION.indexRead
 const PLUGINS_READ = PERMISSION.pluginsRead
 /** Reading the structured application logs of the installation. */
 const LOGS_READ = PERMISSION.logsRead
+/** Reading the history of the vaults: which files changed, when and by which plugin or agent run. */
+const HISTORY_READ = PERMISSION.historyRead
+/** Restoring a change of the history and undoing an agent run, written as the person. */
+const HISTORY_WRITE = PERMISSION.historyWrite
 /** A model call uses the connections the plugin names in its own settings; the person granted them there. */
 const CONNECTION_GRANT = `the rows of the plugin's own settings are the grant`
 
@@ -152,6 +157,7 @@ export interface GuardedParts {
   readonly work: PluginWork
   readonly health: HealthHost
   readonly search: SearchHost
+  readonly history: HistoryHost
 }
 
 const EDITOR_LIST = explain(
@@ -372,5 +378,10 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
   },
   search: {
     getIndexStats: requirePermissionsResult(INDEX_READ),
+  },
+  history: {
+    listChanges: requirePermissionsResult(HISTORY_READ),
+    restoreChange: requirePermissionsResult(HISTORY_WRITE),
+    undoRun: requirePermissionsResult(HISTORY_WRITE),
   },
 }

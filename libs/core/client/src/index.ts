@@ -40,6 +40,7 @@ export {
   type FlushResultCode,
   SEARCH_MODE,
   type SearchModeCode,
+  HISTORY_SOURCE,
   TASK_KIND,
   TASK_UNIT,
   WIRE_ERROR_CODE,
@@ -51,6 +52,7 @@ export {
   type NoteErrorCodeValue,
   type TextClient,
   type IndexStatsClient,
+  type HistoryClient,
 } from './clients'
 export {
   type CatalogEntry,

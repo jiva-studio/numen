@@ -11,7 +11,7 @@ import type { Vault } from '@/entities/vault'
 import { ChatPage, ModelSheet } from '@/features/agent-chat'
 import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
-import { PluginHealthLines, usePluginHealth } from '@/features/plugin-health'
+import { PluginHealthStatus, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile, getAgentScreen } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
@@ -30,11 +30,7 @@ import type { FootPage } from '../HomeFoot/HomeFoot.types'
 import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<HomeScreenProps>(), {
-  chats: () => [],
-  requested: null,
-  plexPath: null,
-})
+const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
 
 const message = defineModel<string>('message', { default: '' })
 
@@ -51,7 +47,6 @@ const isVaultsOpen = ref(false)
 const health = usePluginHealth(props.menu.health, isVaultsOpen)
 const isSwitching = ref(false)
 const notice = useNotice(props.device.timer)
-const search = useSearch(props.files, props.device.timer, notice.show)
 const pages = usePage()
 const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
@@ -59,12 +54,12 @@ const items = useVaultItems({
   files: props.files,
   notes: props.notes,
   watch: props.watchVault,
-  view,
   pages,
   onOpenNote: recent.remember,
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
 })
+const search = useSearch(props.files, items.files, props.device.timer, notice.show)
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,
@@ -96,7 +91,7 @@ const footPage = computed<FootPage>(() => ({
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
   () => props.requested,
-  (asked) => asked && onOpenItem(asked.path),
+  (asked) => asked && ('path' in asked ? onOpenItem(asked.path) : newNote.ask()),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -129,6 +124,7 @@ function onBack(): void {
       <HomeViews
         v-model="view"
         :files="items.files.value"
+        :is-listing="items.isListing.value"
         :recent="recent.recent.value"
         :fresh="recent.fresh.value"
         :query="search.query.value"
@@ -137,9 +133,11 @@ function onBack(): void {
         :downloading="items.downloading.value"
         :new-title="newNote.title.value"
         :chats="talk.chats.value"
+        :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
+        @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
       >
         <slot name="plex" />
@@ -172,11 +170,12 @@ function onBack(): void {
         @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
-        <slot name="sync" :dictation="pages.dictation" />
+        <slot name="sync" :start="pages.page.value.start ?? []" :close="onBack" />
       </div>
     </template>
   </ScreenSwitch>
   <HomeFoot
+    v-if="pages.page.value?.kind !== 'sync'"
     v-model:view="view"
     v-model:query="search.query.value"
     v-model:searching="search.isSearching.value"
@@ -213,7 +212,7 @@ function onBack(): void {
     @open-settings="pages.open({ kind: 'sync' })"
   >
     <template v-if="health.lines.value.length > 0" #health>
-      <PluginHealthLines :lines="health.lines.value" />
+      <PluginHealthStatus :lines="health.lines.value" />
     </template>
   </VaultSheet>
   <ModelSheet
@@ -230,7 +229,7 @@ function onBack(): void {
     :storage="device.storage"
     :is-allowed="!pages.page.value && !notice.text.value && !device.dictation?.isFinishing"
     :dictation-error="device.dictation?.error"
-    @back-up="pages.open({ kind: 'sync' })"
+    @back-up="pages.open({ kind: 'sync', start: ['account'] })"
   />
 </template>
 
@@ -241,9 +240,6 @@ function onBack(): void {
 }
 
 .home-screen__panel {
-  box-sizing: border-box;
   block-size: 100%;
-  overflow-y: auto;
-  padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }
 </style>

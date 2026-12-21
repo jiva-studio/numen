@@ -386,7 +386,7 @@ export const OnWindows: Story = {
       notePath: 'Physics/Entropy.md',
       platform: 'windows',
     },
-    screenshot: [{ name: 'sync-note-plex-windows', plugin: 'tools-sync' }],
+    screenshot: [{ name: 'sync-note-plex-windows', plugin: 'numen-sync' }],
   },
   render: () => ({
     components: { Plex },

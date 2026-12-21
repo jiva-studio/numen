@@ -19,12 +19,12 @@ import (
 )
 
 const (
-	syncPlugin = "md.numen.tools.sync"
+	syncPlugin = "md.numen.sync"
 	// insecureServerKey is the key of the health item Numen Sync reports when its server address is plain http to
 	// another computer.
 	insecureServerKey = "insecure-server"
 	// plainServerSettings names a server Numen Sync refuses, so the setting shows as a health item the page reads.
-	plainServerSettings = `{"v":1,"md.numen.tools.sync":{"server":"http://sync.example.test"}}`
+	plainServerSettings = `{"v":1,"md.numen.sync":{"server":"http://sync.example.test"}}`
 )
 
 func TestCoreAppliesTheSettingsFileToPlugins(t *testing.T) {
@@ -95,7 +95,7 @@ func TestNumenSyncRecordsWhetherItKeepsRunningOnAPhoneWithoutANamedSettingsFile(
 		t.Fatalf("Numen Sync recorded nothing in the settings of the phone: %v", err)
 	}
 	var settings struct {
-		Sync map[string]any `json:"md.numen.tools.sync"`
+		Sync map[string]any `json:"md.numen.sync"`
 	}
 	if err := json.Unmarshal(content, &settings); err != nil {
 		t.Fatalf("the settings of the phone are %q: %v", content, err)
@@ -212,4 +212,35 @@ func (p platformKeys) Set(name, value string) error {
 func (p platformKeys) Delete(name string) error {
 	delete(p, name)
 	return nil
+}
+
+func expectNoStart(t *testing.T, running *core.Core, dir, settings string) {
+	t.Helper()
+	for _, named := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(named, os.Getenv(named))
+	}
+	port, err := running.Start(dir)
+	if err == nil {
+		http.DefaultClient.CloseIdleConnections()
+		if err := running.Stop(); err != nil {
+			t.Error(err)
+		}
+		t.Fatalf("the core started on the settings file %s it cannot read", settings)
+	}
+	if port != 0 {
+		t.Errorf("a start that failed answered the port %d", port)
+	}
+}
+
+func TestACoreDoesNotStartOnANamedSettingsFileItCannotRead(t *testing.T) {
+	dir := t.TempDir()
+	writeSettingsFile(t, dir, plainServerSettings)
+	named := filepath.Join(t.TempDir(), "phone.json")
+	if err := os.WriteFile(named, []byte(`{"v":1,`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	running := core.NewCore()
+	running.SetSettingsFile(named)
+
+	expectNoStart(t, running, dir, named)
 }

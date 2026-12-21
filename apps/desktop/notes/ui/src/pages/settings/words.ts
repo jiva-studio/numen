@@ -1,7 +1,7 @@
 import { PLUGIN_WORDS } from '@numen/plugin-manager'
 
 /** UI copy of the settings tab: group headings, setting titles and descriptions. */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   ...PLUGIN_WORDS,
   processDetails: 'Details',
@@ -24,6 +24,7 @@ export const WORDS = {
   identityRestoreTypeDetail: 'Type the words of two sheets',
   identityJoin: 'Use existing',
   identityLinkDevice: 'Link a new device',
+  identityLinkNeedsAccount: 'Turn on the Numen Account plugin to link a device.',
   identityAccount: 'Identity fingerprint',
   identityAccountDetail: 'Compare it when you link a device',
   identityThisDevice: 'This device',

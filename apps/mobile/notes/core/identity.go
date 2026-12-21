@@ -14,7 +14,15 @@ func isPhoneIdentityCall(path string) bool {
 		numenv1connect.IdentityServiceCreateIdentityProcedure,
 		numenv1connect.IdentityServiceStartRestoreProcedure,
 		numenv1connect.IdentityServiceGetRecoveryWordsProcedure,
-		numenv1connect.IdentityServiceConfirmRecoveryWordsProcedure:
+		numenv1connect.IdentityServiceConfirmRecoveryWordsProcedure,
+		numenv1connect.IdentityServiceStartLinkProcedure,
+		numenv1connect.IdentityServiceGetLinkProcedure,
+		numenv1connect.IdentityServiceDecideLinkProcedure,
+		numenv1connect.IdentityServiceConfirmJoinProcedure,
+		numenv1connect.IdentityServiceCancelLinkProcedure,
+		numenv1connect.IdentityServiceListDevicesProcedure,
+		numenv1connect.IdentityServiceRevokeDeviceProcedure,
+		numenv1connect.IdentityServiceDeleteIdentityProcedure:
 		return true
 	}
 	return false

@@ -1,0 +1,111 @@
+/**
+ * The subscription of Numen Account as the settings show it, read from the answers of the plugin: the plans with
+ * their sizes and prices, and the state of the subscription with its date. A size is in GB, where 1 GB is 2^30 bytes,
+ * and in MB below 0.05 GB; a price is "$4" or "4.50 CHF"; a date is "12 March 2027", empty for a time not read.
+ */
+import { WORDS } from '../words'
+
+/** A plan Numen Account sells, for one period: its id, its storage, and its price for the period. */
+export interface SubscriptionPlan {
+  readonly id: string
+  readonly size: string
+  readonly quotaBytes: number
+  readonly isYearly: boolean
+  readonly price: string
+  readonly priceCents: number
+}
+
+/**
+ * The subscription of the identity in Numen Account: its plan, the date it renews or ends, the space used, and its
+ * state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
+ * expired one leaves the vaults in the cloud read only.
+ */
+export interface Subscription {
+  readonly planId: string
+  readonly date: string
+  readonly storage: string
+  readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
+}
+
+/** A plan as the plugin answers it: the price is for one period in cents of the currency. */
+export interface ServedPlan {
+  readonly id: string
+  readonly quotaBytes: number
+  readonly priceCents: number
+  readonly currency: string
+  readonly period: 'month' | 'year'
+}
+
+/** The subscription as the plugin answers it; a time is RFC 3339. */
+export interface ServedSubscription {
+  readonly hasIdentity: boolean
+  readonly phase: 'none' | 'active' | 'grace' | 'readOnly' | 'deleted' | ''
+  readonly periodEndAt: string
+  readonly writesEndAt: string
+  readonly deleteAt: string
+  readonly plan: string
+  readonly quotaBytes: number
+  readonly usedBytes: number
+  readonly isCanceled?: boolean | undefined
+}
+
+const BYTES_IN_GB = 2 ** 30
+const BYTES_IN_MB = 2 ** 20
+const CENTS_IN_UNIT = 100
+const CURRENCY_SYMBOLS: Readonly<Partial<Record<string, string>>> = { USD: '$', EUR: '€', GBP: '£' }
+const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+function formatSize(bytes: number): string {
+  if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) return `${Number((bytes / BYTES_IN_MB).toFixed(1))} MB`
+  return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
+}
+
+function formatPrice(cents: number, currency: string): string {
+  const units = cents / CENTS_IN_UNIT
+  const amount = Number.isInteger(units) ? String(units) : units.toFixed(2)
+  const symbol = CURRENCY_SYMBOLS[currency]
+  return symbol === undefined ? `${amount} ${currency}` : `${symbol}${amount}`
+}
+
+function formatDate(time: string): string {
+  const at = Date.parse(time)
+  return Number.isNaN(at) ? '' : LONG_DATE.format(at)
+}
+
+/** The plans for the settings, each with its price for its period. */
+export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPlan[] {
+  return plans.map((one) => {
+    const price = formatPrice(one.priceCents, one.currency)
+    return {
+      id: one.id,
+      size: formatSize(one.quotaBytes),
+      quotaBytes: one.quotaBytes,
+      isYearly: one.period === 'year',
+      price: one.period === 'year' ? WORDS.pricePerYear(price) : WORDS.pricePerMonth(price),
+      priceCents: one.priceCents,
+    }
+  })
+}
+
+const readState = (served: ServedSubscription): Subscription['state'] | undefined => {
+  if (served.phase === 'active') return served.isCanceled === true ? 'cancelled' : 'active'
+  if (served.phase === 'grace') return 'paymentFailed'
+  return served.phase === 'readOnly' ? 'expired' : undefined
+}
+
+const readDate = (served: ServedSubscription, state: Subscription['state']): string => {
+  if (state === 'paymentFailed') return formatDate(served.writesEndAt)
+  return formatDate(state === 'expired' ? served.deleteAt : served.periodEndAt)
+}
+
+/** The subscription of the identity, or null with none to show: no identity, no plan bought, or one deleted. */
+export function readSubscription(served: ServedSubscription): Subscription | null {
+  const state = served.hasIdentity ? readState(served) : undefined
+  if (state === undefined) return null
+  return {
+    planId: served.plan,
+    date: readDate(served, state),
+    storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
+    state,
+  }
+}

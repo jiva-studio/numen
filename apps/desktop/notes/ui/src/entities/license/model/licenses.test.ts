@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LicenseClient } from '@numen/core-client'
 import type { Result } from '@numen/result'
 import type { LicenseFailure, LicenseInfo } from '../lib/types'
@@ -70,6 +70,10 @@ const createStore = (client: LicenseClient) => {
 }
 
 describe('createLicenseStore', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('loads declared licenses and clears any notice', async () => {
     const { notify, store } = createStore(createClient())
     expect(store.licenses.value).toStrictEqual([])
@@ -109,8 +113,40 @@ describe('createLicenseStore', () => {
   })
 
   it('updates licenses from the watch stream', async () => {
-    const { store } = createStore(createClient())
-    await store.watch(new AbortController().signal)
+    const watching = new AbortController()
+    const { store } = createStore(
+      createClient({
+        watch: async function* () {
+          yield [createSampleLicense({ status: 'expired', hasKey: true, keyHint: '••••-814A' })]
+          watching.abort()
+        },
+      }),
+    )
+    await store.watch(watching.signal)
     expect(store.licenses.value[0]?.status).toBe('expired')
+  })
+
+  it('takes the licenses from the watch stream again after it resumed', async () => {
+    vi.useFakeTimers()
+    let opens = 0
+    const watching = new AbortController()
+    const { store } = createStore(
+      createClient({
+        watch: async function* () {
+          opens += 1
+          if (opens === 1) {
+            yield [createSampleLicense({ status: 'expired', hasKey: true, keyHint: '••••-814A' })]
+            return
+          }
+          yield [createSampleLicense({ status: 'active', isActive: true, hasKey: true })]
+          watching.abort()
+        },
+      }),
+    )
+    const watched = store.watch(watching.signal)
+    await vi.advanceTimersByTimeAsync(1000)
+    await watched
+    expect(opens).toBe(2)
+    expect(store.licenses.value[0]?.status).toBe('active')
   })
 })

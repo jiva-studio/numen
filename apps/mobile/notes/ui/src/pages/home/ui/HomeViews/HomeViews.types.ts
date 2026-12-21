@@ -4,6 +4,7 @@ import type { Chat } from '@/features/agent-chat'
 /** What the views of a vault are drawn from. */
 export interface HomeViewsProps {
   readonly files: readonly VaultFile[]
+  readonly isListing?: boolean
   readonly recent: readonly string[]
   readonly fresh: string
   readonly query: string
@@ -12,4 +13,5 @@ export interface HomeViewsProps {
   readonly downloading: string
   readonly newTitle: string
   readonly chats: readonly Chat[]
+  readonly isSimpleTransition?: boolean | undefined
 }

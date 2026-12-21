@@ -44,6 +44,8 @@ func newCommandRegistry(session Session) commandRegistry {
 func getBuiltinCommands(session Session) []command {
 	return []command{
 		newVaultCommand(session),
+		newIdentityCommand(session),
+		serveCommand{session: session},
 		scanCommand{session: session},
 		searchCommand{session: session},
 		queryCommand{session: session},

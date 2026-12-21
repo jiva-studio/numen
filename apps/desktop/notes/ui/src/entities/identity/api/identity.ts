@@ -3,7 +3,13 @@
  * from them or from the sheets of a recovery kit, saving a new kit as a PDF, and deleting it from this
  * device; the link of a device; the devices of the identity.
  */
-import type { AccountClient, BackupClient, DevicesClient, LinkClient } from '@numen/core-client'
+import type {
+  AccountClient,
+  BackupClient,
+  DevicesClient,
+  IdentityClient,
+  LinkClient,
+} from '@numen/core-client'
 import type { Result } from '@numen/result'
 import type {
   IdentityFailure,
@@ -14,8 +20,7 @@ import type {
   WordAnswer,
 } from '../lib/types'
 
-/** The calls that keep the identity of this device. */
-export const createAccountApi = (identity: AccountClient) => ({
+const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
     const found = await identity.get()
@@ -57,8 +62,12 @@ export const createAccountApi = (identity: AccountClient) => ({
     identity.startRestoreFromKit(sheets, isUnmarkedConfirmed, isUnsavedReplaced),
 })
 
-/** The calls of a link of this device to an account. */
-export const createDeviceLinkApi = (identity: LinkClient) => ({
+const createIdentityChangesApi = (identity: Pick<AccountClient, 'watch'>) => ({
+  /** Yields when the identity of this device may have changed, until `signal` aborts. */
+  watchIdentity: (signal: AbortSignal): AsyncGenerator<void> => identity.watch(signal),
+})
+
+const createDeviceLinkApi = (identity: LinkClient) => ({
   /** Starts a link of this device: the host that has the account, or the joiner that has none. */
   startLink: (role: LinkRole, mode: LinkMode, scannedText: string) =>
     identity.startLink(role, mode, scannedText),
@@ -76,8 +85,7 @@ export const createDeviceLinkApi = (identity: LinkClient) => ({
   cancelLink: () => identity.cancelLink(),
 })
 
-/** The calls of the devices of the identity. */
-export const createDevicesApi = (identity: DevicesClient) => ({
+const createDevicesApi = (identity: DevicesClient) => ({
   /** The devices of the identity. */
   listDevices: () => identity.listDevices(),
 
@@ -85,8 +93,7 @@ export const createDevicesApi = (identity: DevicesClient) => ({
   revokeDevice: (fingerprint: string) => identity.revokeDevice(fingerprint),
 })
 
-/** The calls of the backup of the recovery words this device keeps until then. */
-export const createBackupApi = (identity: BackupClient) => ({
+const createBackupApi = (identity: BackupClient) => ({
   /** The kept words, once the check of the system passed. */
   getWords: () => identity.getWords(),
 
@@ -97,11 +104,22 @@ type AccountApi = ReturnType<typeof createAccountApi>
 export type LinkApi = ReturnType<typeof createDeviceLinkApi>
 export type DevicesApi = ReturnType<typeof createDevicesApi>
 type BackupApi = ReturnType<typeof createBackupApi>
+type ChangesApi = ReturnType<typeof createIdentityChangesApi>
 
-/** The calls of the identity of this device, in the four groups the store keeps apart. */
+/** The calls of the identity of this device, in the five groups the store keeps apart. */
 export interface IdentityApi {
   readonly account: AccountApi
   readonly link: LinkApi
   readonly devices: DevicesApi
   readonly backup: BackupApi
+  readonly changes: ChangesApi
 }
+
+/** The calls of the identity over the identity client of the core. */
+export const createIdentityApi = (client: IdentityClient): IdentityApi => ({
+  account: createAccountApi(client.account),
+  link: createDeviceLinkApi(client.link),
+  devices: createDevicesApi(client.devices),
+  backup: createBackupApi(client.backup),
+  changes: createIdentityChangesApi(client.account),
+})

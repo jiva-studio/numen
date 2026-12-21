@@ -4,7 +4,7 @@
  * Contains no decisions. `types.ts` defines what a command is and
  * `lib/table.ts` lists which commands exist; this file holds only their text.
  */
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 import type { Keystroke } from '@numen/ui'
 import type { EmptyWords } from './lib/search/types'
 

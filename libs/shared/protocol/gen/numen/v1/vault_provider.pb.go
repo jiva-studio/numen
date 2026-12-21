@@ -262,6 +262,87 @@ func (*ConnectRemoteVaultResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_vault_provider_proto_rawDescGZIP(), []int{4}
 }
 
+type DisconnectRemoteVaultRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The vault of this device to disconnect from its remote vault.
+	VaultId       string `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectRemoteVaultRequest) Reset() {
+	*x = DisconnectRemoteVaultRequest{}
+	mi := &file_numen_v1_vault_provider_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectRemoteVaultRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectRemoteVaultRequest) ProtoMessage() {}
+
+func (x *DisconnectRemoteVaultRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_vault_provider_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectRemoteVaultRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectRemoteVaultRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_vault_provider_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DisconnectRemoteVaultRequest) GetVaultId() string {
+	if x != nil {
+		return x.VaultId
+	}
+	return ""
+}
+
+type DisconnectRemoteVaultResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectRemoteVaultResponse) Reset() {
+	*x = DisconnectRemoteVaultResponse{}
+	mi := &file_numen_v1_vault_provider_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectRemoteVaultResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectRemoteVaultResponse) ProtoMessage() {}
+
+func (x *DisconnectRemoteVaultResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_vault_provider_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectRemoteVaultResponse.ProtoReflect.Descriptor instead.
+func (*DisconnectRemoteVaultResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_vault_provider_proto_rawDescGZIP(), []int{6}
+}
+
 var File_numen_v1_vault_provider_proto protoreflect.FileDescriptor
 
 const file_numen_v1_vault_provider_proto_rawDesc = "" +
@@ -279,10 +360,14 @@ const file_numen_v1_vault_provider_proto_rawDesc = "" +
 	"\x19ConnectRemoteVaultRequest\x12\x1b\n" +
 	"\tremote_id\x18\x01 \x01(\tR\bremoteId\x12\x19\n" +
 	"\bvault_id\x18\x02 \x01(\tR\avaultId\"\x1c\n" +
-	"\x1aConnectRemoteVaultResponse2\xd2\x01\n" +
+	"\x1aConnectRemoteVaultResponse\"9\n" +
+	"\x1cDisconnectRemoteVaultRequest\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\"\x1f\n" +
+	"\x1dDisconnectRemoteVaultResponse2\xbc\x02\n" +
 	"\x14VaultProviderService\x12Y\n" +
 	"\x10ListRemoteVaults\x12!.numen.v1.ListRemoteVaultsRequest\x1a\".numen.v1.ListRemoteVaultsResponse\x12_\n" +
-	"\x12ConnectRemoteVault\x12#.numen.v1.ConnectRemoteVaultRequest\x1a$.numen.v1.ConnectRemoteVaultResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\x12ConnectRemoteVault\x12#.numen.v1.ConnectRemoteVaultRequest\x1a$.numen.v1.ConnectRemoteVaultResponse\x12h\n" +
+	"\x15DisconnectRemoteVault\x12&.numen.v1.DisconnectRemoteVaultRequest\x1a'.numen.v1.DisconnectRemoteVaultResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_vault_provider_proto_rawDescOnce sync.Once
@@ -296,22 +381,26 @@ func file_numen_v1_vault_provider_proto_rawDescGZIP() []byte {
 	return file_numen_v1_vault_provider_proto_rawDescData
 }
 
-var file_numen_v1_vault_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_numen_v1_vault_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numen_v1_vault_provider_proto_goTypes = []any{
-	(*RemoteVault)(nil),                // 0: numen.v1.RemoteVault
-	(*ListRemoteVaultsRequest)(nil),    // 1: numen.v1.ListRemoteVaultsRequest
-	(*ListRemoteVaultsResponse)(nil),   // 2: numen.v1.ListRemoteVaultsResponse
-	(*ConnectRemoteVaultRequest)(nil),  // 3: numen.v1.ConnectRemoteVaultRequest
-	(*ConnectRemoteVaultResponse)(nil), // 4: numen.v1.ConnectRemoteVaultResponse
+	(*RemoteVault)(nil),                   // 0: numen.v1.RemoteVault
+	(*ListRemoteVaultsRequest)(nil),       // 1: numen.v1.ListRemoteVaultsRequest
+	(*ListRemoteVaultsResponse)(nil),      // 2: numen.v1.ListRemoteVaultsResponse
+	(*ConnectRemoteVaultRequest)(nil),     // 3: numen.v1.ConnectRemoteVaultRequest
+	(*ConnectRemoteVaultResponse)(nil),    // 4: numen.v1.ConnectRemoteVaultResponse
+	(*DisconnectRemoteVaultRequest)(nil),  // 5: numen.v1.DisconnectRemoteVaultRequest
+	(*DisconnectRemoteVaultResponse)(nil), // 6: numen.v1.DisconnectRemoteVaultResponse
 }
 var file_numen_v1_vault_provider_proto_depIdxs = []int32{
 	0, // 0: numen.v1.ListRemoteVaultsResponse.vaults:type_name -> numen.v1.RemoteVault
 	1, // 1: numen.v1.VaultProviderService.ListRemoteVaults:input_type -> numen.v1.ListRemoteVaultsRequest
 	3, // 2: numen.v1.VaultProviderService.ConnectRemoteVault:input_type -> numen.v1.ConnectRemoteVaultRequest
-	2, // 3: numen.v1.VaultProviderService.ListRemoteVaults:output_type -> numen.v1.ListRemoteVaultsResponse
-	4, // 4: numen.v1.VaultProviderService.ConnectRemoteVault:output_type -> numen.v1.ConnectRemoteVaultResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	5, // 3: numen.v1.VaultProviderService.DisconnectRemoteVault:input_type -> numen.v1.DisconnectRemoteVaultRequest
+	2, // 4: numen.v1.VaultProviderService.ListRemoteVaults:output_type -> numen.v1.ListRemoteVaultsResponse
+	4, // 5: numen.v1.VaultProviderService.ConnectRemoteVault:output_type -> numen.v1.ConnectRemoteVaultResponse
+	6, // 6: numen.v1.VaultProviderService.DisconnectRemoteVault:output_type -> numen.v1.DisconnectRemoteVaultResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -328,7 +417,7 @@ func file_numen_v1_vault_provider_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_vault_provider_proto_rawDesc), len(file_numen_v1_vault_provider_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

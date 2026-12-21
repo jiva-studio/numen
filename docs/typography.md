@@ -71,7 +71,7 @@ The typed message, its hidden mirror and its placeholder inherit `--numen-prose-
 | `plugins/views-media-viewer/.../MediaRecordingActions.vue`, `MediaRecordingPreview.vue`       | buttons 0.9375rem, save 0.8125rem, time 0.8125rem, title 0.9375rem | `--numen-font-size`                       |
 | `plugins/views-media-viewer/.../MediaRecordingTab.vue`                                        | title 1.25rem, status 0.75rem, error 0.875rem                      | `--numen-title-size`, `--numen-font-size` |
 | `plugins/views-plex-related-names/.../RelatedNames.vue`                                       | 0.7rem                                                             | `--numen-text-1`                          |
-| `plugins/tools-index-stats`, `tools-plugin-stats`, `tools-sync`, `tools-updater` `styles.css` | chip and close 0.75rem                                             | `--numen-chrome-text-2` (see the chrome)  |
+| `plugins/tools-index-stats`, `tools-plugin-stats`, `numen-sync`, `tools-updater` `styles.css` | chip and close 0.75rem                                             | `--numen-chrome-text-2` (see the chrome)  |
 | `plugins/readers-pdf/.../DocumentTab.vue`                                                     | message 0.875rem                                                   | `--numen-font-size`                       |
 | `plugins/notes/.../MarkdownNoteEditor.vue`                                                    | dismiss glyph 1.125rem                                             | `--numen-title-size`                      |
 

@@ -151,6 +151,7 @@ export const createInstallation = (overrides: InstallationOverrides = {}): Insta
     identity: ref(undefined),
     writeMessage: fn(),
     load: fn(() => Promise.resolve()),
+    watch: fn(() => Promise.resolve()),
     create: fn(() => Promise.resolve(asFailure('Not kept.'))),
     delete: fn(() => Promise.resolve(asFailure('Not deleted.'))),
     recovery: {

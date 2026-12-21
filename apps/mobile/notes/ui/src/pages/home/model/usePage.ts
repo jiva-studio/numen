@@ -11,24 +11,12 @@ export function usePage() {
     shown.value = next
   }
 
-  const isDictationOpen = computed(
-    () => page.value?.kind === 'sync' && page.value.section === 'dictation',
-  )
-
   return {
     page,
     shown,
     layer: computed(() => (page.value === null ? 'views' : 'page')),
     open,
-    dictation: {
-      isOpen: isDictationOpen,
-      open: (): void => open({ kind: 'sync', section: 'dictation' }),
-    },
     back: (): void => {
-      if (isDictationOpen.value) {
-        open({ kind: 'sync' })
-        return
-      }
       page.value = null
     },
   }

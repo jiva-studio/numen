@@ -21,7 +21,7 @@ import (
 	"syscall"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/core"
-	toolssync "github.com/jiva-studio/numen/plugins/tools-sync"
+	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 )
 
 const defaultOrigin = "http://localhost:5173"
@@ -40,10 +40,13 @@ type options struct {
 
 // servingLine is the line the command writes once the core serves.
 type servingLine struct {
-	Port        int    `json:"port"`
-	Token       string `json:"token"`
-	Dir         string `json:"dir"`
-	SyncService string `json:"syncService"`
+	Port           int    `json:"port"`
+	Token          string `json:"token"`
+	Dir            string `json:"dir"`
+	SyncService    string `json:"syncService"`
+	AccountService string `json:"accountService"`
+	TermsURL       string `json:"termsUrl"`
+	PrivacyURL     string `json:"privacyUrl"`
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -82,7 +85,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}()
 
-	line, err := json.Marshal(servingLine{Port: port, Token: core.Token(), Dir: opts.dir, SyncService: core.SyncService()})
+	line, err := json.Marshal(servingLine{
+		Port: port, Token: core.Token(), Dir: opts.dir, SyncService: core.SyncService(), AccountService: core.AccountService(),
+		TermsURL: core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"),
+	})
 	if err == nil {
 		_, err = fmt.Fprintf(stdout, "%s\n", line)
 	}
@@ -136,7 +142,7 @@ func writeMissingSettings(stderr io.Writer, path string, err error) {
 	var manifest struct {
 		ID string `json:"id"`
 	}
-	if err := json.Unmarshal(toolssync.Manifest, &manifest); err != nil {
+	if err := json.Unmarshal(numensync.Manifest, &manifest); err != nil {
 		writeLine(stderr, "dev:", err)
 		return
 	}

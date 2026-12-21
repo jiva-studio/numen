@@ -1,7 +1,7 @@
 import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
-import type { NoteApi, RecentStorage } from '@/entities/note'
+import type { NoteApi, NoteRequest, RecentStorage } from '@/entities/note'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Agent, Chat } from '@/features/agent-chat'
 import type { FileTextApi } from '@/features/file-text'
@@ -13,6 +13,7 @@ interface HomeDevice {
   readonly keyboard: Keyboard
   readonly storage: RecentStorage
   readonly dictation?: DictationStatus
+  readonly isSimpleTabTransition?: boolean
 }
 
 /** What the sheet of vaults reads: the vaults of the phone and the health items of the plugins. */
@@ -32,6 +33,6 @@ export interface HomeScreenProps {
   readonly device: HomeDevice
   readonly agent: Agent
   readonly chats?: readonly Chat[]
-  readonly requested?: { readonly path: string } | null
+  readonly requested?: NoteRequest | null
   readonly plexPath?: string | null
 }

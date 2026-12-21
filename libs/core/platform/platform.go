@@ -38,6 +38,9 @@ func GetConfig() container.Config {
 	if path, err := GetIndexPath(); err == nil {
 		cfg.IndexPath = path
 	}
+	if path, err := settings.GetPath(); err == nil {
+		cfg.SocketPath = filepath.Join(filepath.Dir(path), "serve.sock")
+	}
 	return cfg
 }
 

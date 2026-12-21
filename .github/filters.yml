@@ -212,15 +212,15 @@ mobile:
   - apps/mobile/notes/core/**
   - apps/mobile/notes/cmd/**
   - apps/mobile/notes/internal/**
-  - plugins/account/*.go
-  - plugins/account/manifest.json
-  - plugins/account/go.mod
-  - plugins/account/backend/**
+  - plugins/numen-account/*.go
+  - plugins/numen-account/manifest.json
+  - plugins/numen-account/go.mod
+  - plugins/numen-account/backend/**
   - *accountprotocol_lib
-  - plugins/tools-sync/*.go
-  - plugins/tools-sync/manifest.json
-  - plugins/tools-sync/go.mod
-  - plugins/tools-sync/backend/**
+  - plugins/numen-sync/*.go
+  - plugins/numen-sync/manifest.json
+  - plugins/numen-sync/go.mod
+  - plugins/numen-sync/backend/**
   - plugins/tools-updater/*.go
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
@@ -233,14 +233,22 @@ mobile:
   - plugins/agents-tools-vault/manifest.json
   - plugins/agents-tools-vault/go.mod
   - plugins/agents-tools-vault/backend/**
-  - plugins/connections-compute/*.go
-  - plugins/connections-compute/manifest.json
-  - plugins/connections-compute/go.mod
-  - plugins/connections-compute/backend/**
+  - plugins/numen-compute/*.go
+  - plugins/numen-compute/manifest.json
+  - plugins/numen-compute/go.mod
+  - plugins/numen-compute/backend/**
   - plugins/engines-embeddings/*.go
   - plugins/engines-embeddings/manifest.json
   - plugins/engines-embeddings/go.mod
   - plugins/engines-embeddings/backend/**
+  - plugins/views-plex-graph/*.go
+  - plugins/views-plex-graph/manifest.json
+  - plugins/views-plex-graph/go.mod
+  - plugins/views-plex-graph/backend/**
+  - plugins/tools-taxonomy/*.go
+  - plugins/tools-taxonomy/manifest.json
+  - plugins/tools-taxonomy/go.mod
+  - plugins/tools-taxonomy/backend/**
   - libs/shared/onnx/**
   - libs/shared/tokenizer/**
   - apps/mobile/notes/*.go
@@ -354,7 +362,7 @@ docs:
   - *docs_sources
   - .github/actions/deploy-bunny/**
   - .github/workflows/docs.yml
-# The manual's generated pages, and the screenshots the stories declare with the files they write.
+# The manual's generated pages, the screenshots the stories declare with the files they write, and the scenes of the Play listing.
 references:
   - *ci_router
   - *node_lock
@@ -368,6 +376,7 @@ references:
   - plugins/themes-presets/themes/**
   - tools/ci-stories/**
   - tools/shoot/**
+  - tools/store-shots/**
 
 # ---------------------------------------------------------------- Repository
 

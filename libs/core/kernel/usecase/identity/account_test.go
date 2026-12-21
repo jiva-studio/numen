@@ -11,7 +11,7 @@ import (
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const syncPlugin = "md.numen.tools.sync"
+const syncPlugin = "md.numen.sync"
 
 type accountKit struct {
 	kit

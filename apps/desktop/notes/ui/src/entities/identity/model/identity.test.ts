@@ -39,6 +39,9 @@ const createSampleIdentity = (overrides: Partial<IdentityInfo> = {}): IdentityIn
 
 const createClient = (overrides: Partial<IdentityCalls> = {}): IdentityCalls => ({
   get: () => Promise.resolve(asValue(undefined)),
+  watch: async function* () {
+    yield* []
+  },
   generateWords: () => Promise.resolve(WORDS),
   create: () => Promise.resolve(asValue(createSampleIdentity())),
   startRestore: () => Promise.resolve(asStarted()),
@@ -74,6 +77,78 @@ describe('the identity store', () => {
     )
     await store.load()
     expect(store.identity.value).toStrictEqual(createSampleIdentity())
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('reads the identity again after the core marks this device revoked', async () => {
+    let held = createSampleIdentity()
+    const watching = new AbortController()
+    const { store } = createStore(
+      createClient({
+        get: () => Promise.resolve(asValue(held)),
+        watch: async function* () {
+          yield
+          held = createSampleIdentity({ isRevoked: true })
+          yield
+          watching.abort()
+        },
+      }),
+    )
+    await store.watch(watching.signal)
+    expect(store.identity.value).toStrictEqual(createSampleIdentity({ isRevoked: true }))
+  })
+
+  it('reads the identity again when the watch resumes after it ended', async () => {
+    vi.useFakeTimers()
+    let held = createSampleIdentity()
+    let opens = 0
+    const watching = new AbortController()
+    const { store } = createStore(
+      createClient({
+        get: () => Promise.resolve(asValue(held)),
+        watch: async function* () {
+          opens += 1
+          if (opens === 1) {
+            yield
+            held = createSampleIdentity({ isRevoked: true })
+            return
+          }
+          yield
+          watching.abort()
+        },
+      }),
+    )
+    const watched = store.watch(watching.signal)
+    await vi.advanceTimersByTimeAsync(1000)
+    await watched
+    expect(opens).toBe(2)
+    expect(store.identity.value).toStrictEqual(createSampleIdentity({ isRevoked: true }))
+  })
+
+  it('says that the identity could not be read when the watch fails', async () => {
+    vi.useFakeTimers()
+    let opens = 0
+    const watching = new AbortController()
+    const { store, notify } = createStore(
+      createClient({
+        watch: async function* () {
+          opens += 1
+          yield* []
+          if (opens > 1) {
+            watching.abort()
+            return
+          }
+          throw new Error('the core is gone')
+        },
+      }),
+    )
+    const watched = store.watch(watching.signal)
+    await vi.advanceTimersByTimeAsync(1000)
+    await watched
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining(IDENTITY_WORDS.loadFailed), 'error')
   })
 
   it('holds no identity when the core has none', async () => {

@@ -536,6 +536,8 @@ jobs:
           done
           (cd apps/desktop/build/pgonorm && go build -o /dev/null .)
           tests/e2e/cli/plugin-commands.sh
+          tests/e2e/cli/identity.sh
+          tests/e2e/cli/serve.sh
 
       - name: Test the mobile app
         if: ${{ !cancelled() && inputs.mobile }}

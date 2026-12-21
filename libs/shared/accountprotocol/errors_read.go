@@ -132,42 +132,42 @@ func ReadEndDeviceSessionsError(err error) error {
 // ReadSubscriptionError is ReadError for the calls of the subscription service: it also maps an account that has a
 // subscription to ErrAlreadySubscribed and a server that sells none to ErrBillingUnavailable.
 func ReadSubscriptionError(err error) error {
-	if failure, ok := errors.AsType[*connect.Error](err); ok {
-		switch failure.Code() {
-		case connect.CodeAlreadyExists:
-			return refusalError{sentinel: ErrAlreadySubscribed, cause: failure}
-		case connect.CodeUnimplemented:
-			return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
-		case connect.CodeInvalidArgument:
-			return refusalError{sentinel: ErrUnknownPlan, cause: failure}
-		default:
-			return ReadError(err)
-		}
+	failure, ok := errors.AsType[*connect.Error](err)
+	// gomutants:disable-next-line BRANCH_IF reason="Code of a nil connect.Error is CodeUnknown, which the default case reads with ReadError"
+	if !ok {
+		return ReadError(err)
 	}
-	return ReadError(err)
+	switch failure.Code() {
+	case connect.CodeAlreadyExists:
+		return refusalError{sentinel: ErrAlreadySubscribed, cause: failure}
+	case connect.CodeUnimplemented:
+		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+	case connect.CodeInvalidArgument:
+		return refusalError{sentinel: ErrUnknownPlan, cause: failure}
+	default:
+		return ReadError(err)
+	}
 }
 
 // ReadChangePlanError is ReadError for the call of ChangePlan: a server of another version stays ErrUpdateRequired, and it maps FAILED_PRECONDITION to ErrNoActiveSubscription,
 // ALREADY_EXISTS to ErrSamePlan, INVALID_ARGUMENT to ErrUnknownPlan and a server that sells none to ErrBillingUnavailable.
 func ReadChangePlanError(err error) error {
-	if errors.Is(err, ErrUpdateRequired) {
+	failure, ok := errors.AsType[*connect.Error](err)
+	if !ok || errors.Is(err, ErrUpdateRequired) {
 		return ReadError(err)
 	}
-	if failure, ok := errors.AsType[*connect.Error](err); ok {
-		switch failure.Code() {
-		case connect.CodeFailedPrecondition:
-			return refusalError{sentinel: ErrNoActiveSubscription, cause: failure}
-		case connect.CodeAlreadyExists:
-			return refusalError{sentinel: ErrSamePlan, cause: failure}
-		case connect.CodeInvalidArgument:
-			return refusalError{sentinel: ErrUnknownPlan, cause: failure}
-		case connect.CodeUnimplemented:
-			return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
-		default:
-			return ReadError(err)
-		}
+	switch failure.Code() {
+	case connect.CodeFailedPrecondition:
+		return refusalError{sentinel: ErrNoActiveSubscription, cause: failure}
+	case connect.CodeAlreadyExists:
+		return refusalError{sentinel: ErrSamePlan, cause: failure}
+	case connect.CodeInvalidArgument:
+		return refusalError{sentinel: ErrUnknownPlan, cause: failure}
+	case connect.CodeUnimplemented:
+		return refusalError{sentinel: ErrBillingUnavailable, cause: failure}
+	default:
+		return ReadError(err)
 	}
-	return ReadError(err)
 }
 
 // ReadResumeError is ReadSubscriptionError for the call of ResumeSubscription: it also maps FAILED_PRECONDITION, a subscription
@@ -186,6 +186,7 @@ func readStaleRefusal(err error) (error, bool) {
 	}
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="a detail that does not decode has a nil value, which no case of the switch matches"
 		if valueErr != nil {
 			continue
 		}
@@ -239,6 +240,7 @@ func ReadLinkError(err error) error {
 		return err
 	}
 	failure, ok := errors.AsType[*connect.Error](err)
+	// gomutants:disable-next-line BRANCH_IF reason="Code of a nil connect.Error is CodeUnknown, which the default case returns as it came"
 	if !ok {
 		return err
 	}
@@ -262,6 +264,7 @@ func ReadLinkError(err error) error {
 func readLinkRefusal(failure *connect.Error) error {
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="a detail that does not decode has a nil value, which matches no LinkRefused"
 		if valueErr != nil {
 			continue
 		}
@@ -280,14 +283,17 @@ func readLinkRefusal(failure *connect.Error) error {
 
 // ReadBusyAnswer returns the RateLimitedError of an answer of the server that takes no call for now: 429 or 503 with a
 // Retry-After in seconds, such as the answer of its limit of calls of one account at once. Such an answer has no
-// Connect body, so the wait would be lost on the way to the caller.
+// Connect body, so the wait and the X-Request-ID would be lost on the way to the caller; the error keeps both. The answer
+// of a deletion that is pending names a wait too, and is not busy.
 func ReadBusyAnswer(status int, header http.Header) (RateLimitedError, bool) {
-	if status != http.StatusServiceUnavailable && status != http.StatusTooManyRequests {
+	if (status != http.StatusServiceUnavailable && status != http.StatusTooManyRequests) || header.Get(HeaderDeletionState) != "" {
 		return RateLimitedError{}, false
 	}
 	wait, isNamed := readRetryAfter(header.Get(HeaderRetryAfter))
 	if !isNamed {
 		return RateLimitedError{}, false
 	}
-	return RateLimitedError{RetryAfter: wait, cause: fmt.Errorf("the server answered %d", status)}, true
+	answer := connect.NewError(connect.CodeUnavailable, fmt.Errorf("the server answered %d", status))
+	answer.Meta().Set(HeaderRequestID, header.Get(HeaderRequestID))
+	return RateLimitedError{RetryAfter: wait, cause: answer}, true
 }

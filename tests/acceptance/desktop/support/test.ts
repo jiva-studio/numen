@@ -5,6 +5,7 @@
  */
 import { test as bdd } from 'playwright-bdd'
 import { Person } from '../drivers/person.js'
+import { expectNoPublicRequests, takePublicRequests } from '../drivers/production-guard.js'
 import { createVideoRecorder, isVideoOn } from './video.js'
 
 export const test = bdd.extend<{ person: Person }>({
@@ -13,6 +14,7 @@ export const test = bdd.extend<{ person: Person }>({
     const isStand = testInfo.tags.includes('@stand')
     const isLive = testInfo.tags.includes('@live')
     const person = new Person(page, viewport, recorder?.videoRecording, isLive)
+    takePublicRequests()
     try {
       if (isStand) await person.sync.prepareStand()
       await use(person)
@@ -27,6 +29,7 @@ export const test = bdd.extend<{ person: Person }>({
       } finally {
         await recorder?.attachVideos()
       }
+      expectNoPublicRequests()
     }
   },
 })

@@ -3,6 +3,7 @@
  * wire is a stand-in for `fetch`, which answers in the protocol's JSON encoding.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { NOTE_ERROR_CODE, createBearerTransport } from '@numen/core-client'
 import { formatErrorCodeMessage } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
@@ -54,6 +55,24 @@ describe('createOpeningPathReader', () => {
     const { api } = answerWith({})
 
     expect(await createOpeningPathReader(api)()).toBe('')
+  })
+
+  it('takes the note read as the focus while the focus names no note', async () => {
+    const { api } = answerWith({ note: { path: 'Physics.md' } })
+    const focus = ref<string | null>('')
+
+    await createOpeningPathReader(api, focus)()
+
+    expect(focus.value).toBe('Physics.md')
+  })
+
+  it('keeps the note in focus', async () => {
+    const { api } = answerWith({ note: { path: 'Physics.md' } })
+    const focus = ref<string | null>('Optics.md')
+
+    await createOpeningPathReader(api, focus)()
+
+    expect(focus.value).toBe('Optics.md')
   })
 })
 
@@ -172,9 +191,9 @@ describe('createNoteApi.createRelatedNote', () => {
   it('fails when every untitled name is taken', async () => {
     const { api } = answerWith({ isNameExhausted: true })
 
-    const answer = await api.createRelatedNote('Garden.md', 'jump', '')
-
-    expect(answer.ok).toBe(false)
-    expect(answer.ok ? '' : answer.error).not.toBe('')
+    expect(await api.createRelatedNote('Garden.md', 'jump', '')).toStrictEqual({
+      ok: false,
+      error: 'every untitled name is taken',
+    })
   })
 })

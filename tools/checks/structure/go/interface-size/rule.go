@@ -108,7 +108,7 @@ func (c *interfaceCount) addSpec(pkg *packages.Package, spec *ast.TypeSpec, limi
 }
 
 func isInterfaceSizeScope(rel string) bool {
-	return slices.ContainsFunc([]string{"libs/core/kernel", "libs/shared/note", "libs/plugin/sdk-go", "apps", "plugins"}, func(root string) bool {
+	return slices.ContainsFunc([]string{"libs", "apps", "plugins"}, func(root string) bool {
 		return load.IsWithin(filepath.ToSlash(rel), root)
 	})
 }

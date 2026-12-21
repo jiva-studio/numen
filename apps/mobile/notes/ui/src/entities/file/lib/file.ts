@@ -25,6 +25,8 @@ export interface FileApi {
   fetchFile(path: string): Promise<Result<null>>
   /** Removes the bytes of a file from the phone; the vault keeps the file. */
   dropDownload(path: string): Promise<Result<null>>
+  /** Opens a file on the phone in the app of the phone that shows its kind; returns whether an app opened it. */
+  openInPhoneApp(path: string): Promise<Result<boolean>>
   /** The matching file paths and their best excerpts, in search order. */
   findText(
     query: string,

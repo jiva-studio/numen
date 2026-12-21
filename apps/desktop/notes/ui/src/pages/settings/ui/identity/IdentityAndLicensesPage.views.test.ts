@@ -82,11 +82,11 @@ const openPage = async (options: {
 describe('the views of plugins on the page "Identity and licenses"', () => {
   it('draws the view of a plugin and gives it the id of the plugin', async () => {
     const tab = await openPage({
-      views: [{ pluginId: 'md.numen.tools.sync', id: 'subscription' }],
+      views: [{ pluginId: 'md.numen.sync', id: 'subscription' }],
       licenses: [],
     })
 
-    expect(tab.get('[data-testid="plugin-view"]').text()).toBe('Card of md.numen.tools.sync')
+    expect(tab.get('[data-testid="plugin-view"]').text()).toBe('Card of md.numen.sync')
   })
 
   it('draws the views in the order the installation lists them', async () => {

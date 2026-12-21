@@ -40,11 +40,12 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
     async listSyncedVaults() {
       const listed = await clients.remoteVaults.listRemoteVaults()
       if (!listed.ok) return asFailure(listed.error.message)
-      return asValue(
-        listed.value
+      return asValue({
+        away: listed.value
           .filter((one) => one.vaultId === '')
           .map((one): SyncedVault => ({ remoteId: one.remoteId, name: one.name })),
-      )
+        syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.vaultId),
+      })
     },
 
     async openVault(id) {
@@ -70,6 +71,11 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       if (!path.ok) return path
       const opened = await clients.remoteVaults.openRemoteVault(vault.remoteId, path.value)
       return opened.ok ? opened : asFailure(opened.error.message)
+    },
+
+    async removeVaultCopy(id) {
+      const removed = await clients.remoteVaults.removeVaultCopy(id)
+      return removed.ok ? removed : asFailure(removed.error.message)
     },
   }
 }

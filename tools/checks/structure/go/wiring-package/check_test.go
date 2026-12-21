@@ -2,6 +2,7 @@ package wiringpackage
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -121,6 +122,25 @@ func TestCompositionRootRule_ExemptsTheContainerAndTheApplicationRoots(t *testin
 		if got := isCompositionRoot(tc.path); got != tc.isExempt {
 			t.Errorf("%s is exempt: %v, want %v", tc.path, got, tc.isExempt)
 		}
+	}
+}
+
+// A new application is checked without an edit of the rule: every module of the workspace under apps/ is read.
+func TestWiringPackageRule_ChecksEveryApplicationModule(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dirs := []string{
+		filepath.Join(root, "libs", "core", "kernel"),
+		filepath.Join(root, "apps", "desktop"),
+		filepath.Join(root, "apps", "garden", "notes"),
+		filepath.Join(root, "plugins", "todos"),
+		filepath.Join(root, "tools", "checks", "structure", "go"),
+	}
+	got, err := listCheckedModules(root, dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"libs/core/kernel", "apps/desktop", "apps/garden/notes"}; !slices.Equal(got, want) {
+		t.Errorf("the rule reads %v, want %v", got, want)
 	}
 }
 

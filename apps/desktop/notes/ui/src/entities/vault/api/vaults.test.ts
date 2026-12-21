@@ -54,7 +54,7 @@ describe('a vault requested for', () => {
     const vaults = getVaults()
     requestLog.listVaults.mockResolvedValue({
       vaults: [
-        { id: 'v1', name: 'Food', path: '/v1', isMissing: false, managedBy: 'md.numen.tools.sync' },
+        { id: 'v1', name: 'Food', path: '/v1', isMissing: false, managedBy: 'md.numen.sync' },
         { id: 'v2', name: 'Home', path: '/v2', isMissing: false, managedBy: '' },
       ],
     })

@@ -47,11 +47,11 @@ func (r faultyRecord) ReadIdentity(ctx context.Context) (identitydomain.Identity
 	return me, err
 }
 
-func (r faultyRecord) CheckAbsent(ctx context.Context) error {
+func (r faultyRecord) CheckReplaceable(ctx context.Context) error {
 	if r.absent != nil {
 		return r.absent
 	}
-	return r.IdentityRecord.CheckAbsent(ctx)
+	return r.IdentityRecord.CheckReplaceable(ctx)
 }
 
 func (r faultyRecord) AdoptChain(ctx context.Context, state identitylib.State, chain identitylib.Chain) (identitylib.State, error) {
@@ -940,7 +940,7 @@ func TestBoundariesNeedTheStateAndTheKeys(t *testing.T) {
 	for name, record := range map[string]faultyRecord{"the state": {read: errFaulty}, "the keys": {state: &noKeys}} {
 		record.IdentityRecord = a.record
 
-		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false)
+		chain, err := NewPutRevokeBoundaries(a.withRecord(record)).Execute(t.Context(), "md.numen.sync", a.joiner.Public().Sign, nil, false)
 
 		if err == nil || chain != nil || (name == "the state" && !errors.Is(err, errFaulty)) {
 			t.Errorf("%s: the chain is %x and the error %v, want none and a failure", name, chain, err)
@@ -1120,7 +1120,7 @@ func TestTheBoundariesOfARevokeAreAChangeOfTheLinks(t *testing.T) {
 	changes := 0
 	a.signal.subscribe(func() { changes++ })
 
-	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), "md.numen.tools.sync", a.joiner.Public().Sign, nil, false); err != nil {
+	if _, err := NewPutRevokeBoundaries(a.deps).Execute(t.Context(), "md.numen.sync", a.joiner.Public().Sign, nil, false); err != nil {
 		t.Fatal(err)
 	}
 

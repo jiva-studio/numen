@@ -81,6 +81,7 @@ type Plugins struct {
 	RemoteVaults    vaultusecase.RemoteVaultProvider
 	NewVaultsFolder vaultusecase.NewVaultsFolder
 	ReaderTypes     contenttypeport.ReaderTypes
+	GetPluginName   func(pluginID string) string
 }
 
 // Search is what the search of one window reads: its index, its search source and the kinds of its tabs.
@@ -146,9 +147,9 @@ func Build(
 	window.Installation.Mount(editor.NewRoute(windowstate.NewRoute(window.Page.Window, window.Page.Gate.CountQuestions())))
 	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake})
 	mountNote(window, &notes, db, plugins.Kinds.List, writeWake)
-	mountHistory(window, ports, vaultDeps, db, &notes.Place)
+	mountHistory(window, ports, vaultDeps, db, &notes.Place, plugins.GetPluginName)
 	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
-	mountRemoteVaults(window, ports, moves.Change.Add, plugins, vaultDeps.Clock)
+	mountRemoteVaults(window, ports, moves.Change, vaultwiring.CreateIdentity(vaultDeps.Options), plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{
 		WriteWake: writeWake, Notes: pluginNotes, Vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
 	}

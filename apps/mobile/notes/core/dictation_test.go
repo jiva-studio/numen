@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
 func TestStreamPhoneDictationThroughCompute(t *testing.T) {

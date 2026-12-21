@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	sealPluginID = "md.numen.tools.sync"
+	sealPluginID = "md.numen.sync"
 	sealContext  = "numen-sync/catalog/v1"
 )
 

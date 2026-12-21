@@ -77,7 +77,7 @@ func (c *LinkClient) SendMessage(ctx context.Context, channelID []byte, to LinkS
 // A second wait on the same side is ErrLinkBusy.
 func (c *LinkClient) WaitMessages(ctx context.Context, channelID []byte, reader LinkSide, afterSeq uint32, wait time.Duration) (LinkMessages, error) {
 	response, err := c.rpc.WaitMessages(ctx, connect.NewRequest(&accountv1.WaitMessagesRequest{
-		ChannelId: channelID, Reader: writeLinkSide(reader), AfterSeq: afterSeq, WaitSeconds: checkedint.ClampUint32(int(max(wait, 0) / time.Second)),
+		ChannelId: channelID, Reader: writeLinkSide(reader), AfterSeq: afterSeq, WaitSeconds: checkedint.ClampUint32(int(wait / time.Second)),
 	}))
 	if err != nil {
 		return LinkMessages{}, readLinkError(err)
@@ -104,25 +104,24 @@ func writeLinkSide(side LinkSide) accountv1.LinkSide {
 	if side == LinkSideScanner {
 		return accountv1.LinkSide_LINK_SIDE_SCANNER
 	}
+	// gomutants:disable-next-line RETURN_ZERO reason="the zero value of accountv1.LinkSide is LINK_SIDE_UNSPECIFIED"
 	return accountv1.LinkSide_LINK_SIDE_UNSPECIFIED
 }
 
 func readLinkError(err error) error {
-	failure, ok := errors.AsType[*connect.Error](err)
-	if !ok {
-		return accountprotocol.ReadError(err)
-	}
-	switch failure.Code() {
-	case connect.CodeNotFound:
+	failure, isFailure := errors.AsType[*connect.Error](err)
+	if isFailure && failure.Code() == connect.CodeNotFound {
 		return accountprotocol.NewLinkRefusal(accountprotocol.ErrChannelGone, failure)
-	case connect.CodeAborted:
-		return accountprotocol.NewLinkRefusal(accountprotocol.ErrLinkBusy, failure)
-	case connect.CodeResourceExhausted:
-		if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](accountprotocol.ReadError(err)); isLimited {
-			return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, limited)
-		}
-		return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, failure)
-	default:
-		return accountprotocol.ReadError(err)
 	}
+	if isFailure && failure.Code() == connect.CodeAborted {
+		return accountprotocol.NewLinkRefusal(accountprotocol.ErrLinkBusy, failure)
+	}
+	read := accountprotocol.ReadError(err)
+	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](read); isLimited {
+		return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, limited)
+	}
+	if isFailure && failure.Code() == connect.CodeResourceExhausted {
+		return accountprotocol.NewLinkRefusal(accountprotocol.ErrRateLimited, failure)
+	}
+	return read
 }

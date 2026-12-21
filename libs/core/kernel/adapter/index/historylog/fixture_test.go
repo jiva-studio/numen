@@ -33,6 +33,7 @@ type historyFixture struct {
 	vault   domain.Vault
 	objects *historyobjects.Objects
 	clock   *testsupport.ManualClock
+	limits  *testsupport.HistoryLimits
 	writers vaultwriter.VaultWriters
 }
 
@@ -47,9 +48,10 @@ func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 	testsupport.CloseAfter(t, db)
 	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"))
 	clock := testsupport.NewClock()
-	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock)
+	limits := testsupport.NewHistoryLimits()
+	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, limits)
 	return historyFixture{
-		db: db, vault: v, objects: objects, clock: clock,
+		db: db, vault: v, objects: objects, clock: clock, limits: limits,
 		writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks(), History: recorder},
 	}
 }

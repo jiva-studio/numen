@@ -28,9 +28,9 @@ func CheckPaymentAddress(serverAddress, address string) error {
 	if err != nil || parsed.Hostname() == "" {
 		return fmt.Errorf("%w: it is not an address", errPaymentAddress)
 	}
-	host := strings.ToLower(parsed.Hostname())
+	host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
 	serverHost := getServerHost(serverAddress)
-	isDevelopment := serverHost != "" && netaddr.IsLoopbackHost(serverHost)
+	isDevelopment := netaddr.IsLoopbackHost(serverHost)
 	isLoopback := netaddr.IsLoopbackHost(host)
 	if parsed.Scheme != schemeHTTPS && !(parsed.Scheme == schemeHTTP && isLoopback && isDevelopment) {
 		return fmt.Errorf("%w: %q is not https", errPaymentAddress, parsed.Scheme)
@@ -46,7 +46,7 @@ func getServerHost(serverAddress string) string {
 	if err != nil {
 		return ""
 	}
-	return strings.ToLower(server.Hostname())
+	return strings.TrimSuffix(strings.ToLower(server.Hostname()), ".")
 }
 
 func isPaymentHost(serverHost, host string) bool {

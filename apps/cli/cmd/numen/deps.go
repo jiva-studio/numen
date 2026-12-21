@@ -17,6 +17,9 @@ func configureLocations(
 	}
 	cfg.RegistryPath = where.Registry
 	cfg.ServiceDir = where.ServiceDir
+	if where.Socket != "" {
+		cfg.SocketPath = where.Socket
+	}
 	cfg.SafeMode = where.SafeMode
 	execution.Runtime.SetSafeMode(cfg.SafeMode)
 	if applied, err := cfg.OpenApplySettings(execution, preferences, res).Execute(ctx); err == nil {

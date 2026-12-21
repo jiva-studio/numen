@@ -17,8 +17,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/domain/embedding"
-	"github.com/jiva-studio/numen/plugins/connections-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/embedding"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
 // searchCapability is the capability the window finds the plugin of semantic search by.
@@ -28,7 +28,7 @@ const searchCapability = "search.source"
 const searchPlugin = "md.numen.engines.embeddings"
 
 // computeConnection is the connection to Numen Compute the phone detects.
-const computeConnection = "md.numen.connections.compute/numen-compute/Numen Compute"
+const computeConnection = "md.numen.compute/numen-compute/Numen Compute"
 
 // heronNote is a note long enough to be embedded.
 const heronNote = "# Heron\n\nThe heron stands still in the shallow water by the reeds at dawn.\n"
@@ -243,9 +243,9 @@ func TestSemanticSearchThroughComputeCreatesTheIdentityAtItsFirstEmbedding(t *te
 	}
 }
 
-// The window of the phone reads the settings of the plugin of semantic search alone, and writes only whether
-// semantic search is on and the connection it embeds through.
-func TestThePhoneWritesOnlyTheSettingsOfSemanticSearch(t *testing.T) {
+// The window of the phone reads and writes only whether semantic search is on, the connection it embeds through, and
+// the settings its settings screen lists.
+func TestThePhoneReadsAndWritesOnlyTheSettingsItShows(t *testing.T) {
 	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
 	clients := newPhoneClients(p)
 	plugin := findSearchPlugin(t.Context(), t, clients)
@@ -254,23 +254,33 @@ func TestThePhoneWritesOnlyTheSettingsOfSemanticSearch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSettings: %v", err)
 	}
-	if plugins := answer.Msg.GetPlugins(); len(plugins) != 1 || answer.Msg.GetPath() != "" {
-		t.Errorf("GetSettings answered %d plugins and the path %q, want the plugin of semantic search alone", len(plugins), answer.Msg.GetPath())
+	isShown := readShownSettings(t, plugin.GetId())
+	if answer.Msg.GetPath() != "" {
+		t.Errorf("GetSettings answered the path %q", answer.Msg.GetPath())
 	}
-	var owners map[string]any
+	for _, one := range answer.Msg.GetPlugins() {
+		for _, setting := range one.GetSettings() {
+			if !isShown(one.GetId(), setting.GetKey()) {
+				t.Errorf("GetSettings declared the setting %s of %s", setting.GetKey(), one.GetId())
+			}
+		}
+	}
+	var owners map[string]map[string]any
 	if err := json.Unmarshal([]byte(answer.Msg.GetSettingsJson()), &owners); err != nil {
 		t.Fatal(err)
 	}
-	for owner := range owners {
-		if owner != plugin.GetId() {
-			t.Errorf("GetSettings answered the settings of %s", owner)
+	for owner, values := range owners {
+		for key := range values {
+			if !isShown(owner, key) {
+				t.Errorf("GetSettings answered the setting %s of %s", key, owner)
+			}
 		}
 	}
 
 	for _, path := range [][]string{
 		{plugin.GetId(), "model"},
-		{plugin.GetId(), "minChunkLength"},
-		{"md.numen.connections.compute", "server"},
+		{"md.numen.sync", "server"},
+		{"md.numen.compute", "server"},
 		{"app", "theme"},
 	} {
 		status, body := p.send(t, numenv1connect.SettingsServiceWriteSettingsProcedure, map[string]any{
@@ -279,6 +289,12 @@ func TestThePhoneWritesOnlyTheSettingsOfSemanticSearch(t *testing.T) {
 		if status != http.StatusForbidden {
 			t.Errorf("writing %v answered %d: %s", path, status, body)
 		}
+	}
+	status, body := p.send(t, numenv1connect.SettingsServiceWriteSettingsProcedure, map[string]any{
+		"settings": []map[string]any{{"keyPath": []string{"md.numen.sync", "syncIntervalSeconds"}, "value": "300"}},
+	}, true)
+	if status != http.StatusOK || !strings.Contains(string(body), `\"syncIntervalSeconds\":300`) {
+		t.Errorf("writing the sync interval answered %d: %s", status, body)
 	}
 	for _, procedure := range []string{
 		numenv1connect.SettingsServiceChoosePluginPathProcedure,
@@ -291,4 +307,33 @@ func TestThePhoneWritesOnlyTheSettingsOfSemanticSearch(t *testing.T) {
 	if status, _ := p.send(t, numenv1connect.SettingsServiceGetSettingsProcedure, map[string]any{}, false); status == http.StatusOK {
 		t.Error("GetSettings answered a caller without the token")
 	}
+}
+
+func readShownSettings(t *testing.T, searchID string) func(owner, key string) bool {
+	t.Helper()
+	text, err := os.ReadFile("../ui/src/pages/settings/sections.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Sections []struct {
+			Groups []struct {
+				Settings []struct {
+					Setting string `json:"setting"`
+				} `json:"settings"`
+			} `json:"groups"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal(text, &file); err != nil {
+		t.Fatal(err)
+	}
+	shown := []string{searchID + "/enabled", searchID + "/source", searchID + "/connections"}
+	for _, section := range file.Sections {
+		for _, group := range section.Groups {
+			for _, one := range group.Settings {
+				shown = append(shown, one.Setting)
+			}
+		}
+	}
+	return func(owner, key string) bool { return slices.Contains(shown, owner+"/"+key) }
 }

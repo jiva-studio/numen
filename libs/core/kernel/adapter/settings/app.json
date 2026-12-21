@@ -7,7 +7,8 @@
     { "id": "reranking", "title": "Reranking limits" },
     { "id": "results", "title": "Results" },
     { "id": "limits", "title": "Query limits" },
-    { "id": "performance", "title": "Performance" }
+    { "id": "performance", "title": "Performance" },
+    { "id": "history", "title": "History" }
   ],
   "settings": [
     {
@@ -397,6 +398,50 @@
       "default": 16384,
       "min": 256,
       "max": 65536,
+      "step": 1
+    },
+    {
+      "key": "history.size",
+      "group": "history",
+      "type": "number",
+      "title": "Space for versions",
+      "description": "Most megabytes the kept versions of notes take",
+      "default": 500,
+      "min": 10,
+      "max": 100000,
+      "step": 1
+    },
+    {
+      "key": "history.days",
+      "group": "history",
+      "type": "number",
+      "title": "Days kept",
+      "description": "Days a change stays in the history, 0 for no limit",
+      "default": 0,
+      "min": 0,
+      "max": 3650,
+      "step": 1
+    },
+    {
+      "key": "history.mergeSeconds",
+      "group": "history",
+      "type": "number",
+      "title": "Merge window",
+      "description": "Seconds within which saves of one note make one version",
+      "default": 10,
+      "min": 0,
+      "max": 3600,
+      "step": 1
+    },
+    {
+      "key": "history.maxNoteSize",
+      "group": "history",
+      "type": "number",
+      "title": "Largest note kept",
+      "description": "Most megabytes of a note whose versions are kept",
+      "default": 1,
+      "min": 1,
+      "max": 100,
       "step": 1
     }
   ]

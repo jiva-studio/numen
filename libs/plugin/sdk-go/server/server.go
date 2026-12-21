@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
@@ -65,7 +66,7 @@ const readHeaderTimeout = 5 * time.Second
 // Server coordinates the lifecycle, authentication, and HTTP/2 transport of a plugin.
 type Server struct {
 	token           string
-	getHostEndpoint func() (hostcall.Endpoint, error)
+	linkedVars      map[string]string
 	shutdownTimeout time.Duration
 	onEvent         EventHandler
 	lifecycle       *LifecycleServer
@@ -94,8 +95,7 @@ func NewLinkedHandlerWithOptions(vars map[string]string, mount func(*Server) err
 		return nil, errors.New("empty auth token")
 	}
 	s := newServer(0, token, opts, true)
-	endpoint, endpointErr := hostcall.ReadVars(vars)
-	s.getHostEndpoint = func() (hostcall.Endpoint, error) { return endpoint, endpointErr }
+	s.linkedVars = vars
 	if err := mount(s); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
@@ -137,8 +137,7 @@ func run(errOut io.Writer, mount func(*Server) error, opts ...Option) int {
 
 func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s := &Server{
-		token:           token,
-		getHostEndpoint: hostcall.ReadEnv,
+		token: token,
 		process: &processio.Process{
 			Port:    port,
 			Stdout:  os.Stdout,
@@ -169,7 +168,23 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 // GetHostEndpoint returns the address and credentials for callbacks to the host.
 // A linked server receives them at registration. A plugin process reads its launch environment.
 func (s *Server) GetHostEndpoint() (hostcall.Endpoint, error) {
-	return s.getHostEndpoint()
+	if s.linkedVars == nil {
+		return hostcall.ReadEnv()
+	}
+	return hostcall.ReadVars(s.linkedVars)
+}
+
+// GetDataDir returns the data directory the host granted the plugin, as cache.GetDataDir does for a plugin process. A
+// linked server reads it from the variables of its registration, so plugins linked into one binary keep apart.
+func (s *Server) GetDataDir() (string, error) {
+	if s.linkedVars == nil {
+		return cache.GetDataDir()
+	}
+	dataDir := s.linkedVars[cache.EnvDataDir]
+	if dataDir == "" {
+		return "", fmt.Errorf("the host granted no directory: %s is not set", cache.EnvDataDir)
+	}
+	return dataDir, nil
 }
 
 // AddCloser adds what Close runs. A server that serves on a port runs it when Serve returns; a linked

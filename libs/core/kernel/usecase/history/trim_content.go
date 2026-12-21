@@ -25,23 +25,52 @@ type ContentStore interface {
 	RemoveContent(ctx context.Context, hash string) error
 }
 
-// TrimContent drops contents of the history: those no entry references, and past the limit the oldest ones. The
-// entries stay; a version whose content was dropped reads as not kept.
+// OldEntries are the entries of the history by the time they were recorded.
+type OldEntries interface {
+	RemoveEntriesBefore(ctx context.Context, before time.Time) error
+}
+
+// Limits are the limits of the history in force when a trim runs.
+type Limits interface {
+	GetLimits() historydomain.Limits
+}
+
+// TrimContent drops the entries older than the age limit, then contents of the history: those no entry references,
+// and past the size limit the oldest ones. The entries within the age stay; a version whose content was dropped
+// reads as not kept.
 type TrimContent struct {
 	references ContentReferences
+	entries    OldEntries
 	contents   ContentStore
 	clock      machineport.Clock
-	limit      int64
+	limits     Limits
 }
 
-// NewTrimContent returns the use case that keeps the contents within limit bytes.
-func NewTrimContent(references ContentReferences, contents ContentStore, clock machineport.Clock, limit int64) *TrimContent {
-	return &TrimContent{references: references, contents: contents, clock: clock, limit: limit}
+// TrimContentDeps are the parts the trim reads and drops.
+type TrimContentDeps struct {
+	References ContentReferences
+	Entries    OldEntries
+	Contents   ContentStore
+	Clock      machineport.Clock
+	Limits     Limits
 }
 
-// Execute removes the contents no entry references that are older than an hour, then the contents of the oldest
-// versions until the rest fits the limit.
+// NewTrimContent returns the use case that keeps the history within the limits in force.
+func NewTrimContent(deps TrimContentDeps) *TrimContent {
+	return &TrimContent{
+		references: deps.References, entries: deps.Entries, contents: deps.Contents, clock: deps.Clock, limits: deps.Limits,
+	}
+}
+
+// Execute removes the entries older than the age limit, then the contents no entry references that are older than
+// an hour, then the contents of the oldest versions until the rest fits the size limit.
 func (u *TrimContent) Execute(ctx context.Context) error {
+	limits := u.limits.GetLimits()
+	if limits.Age > 0 {
+		if err := u.entries.RemoveEntriesBefore(ctx, u.clock.Now().Add(-limits.Age)); err != nil {
+			return fmt.Errorf("trim the history: %w", err)
+		}
+	}
 	stored, err := u.contents.ListContents(ctx)
 	if err != nil {
 		return fmt.Errorf("trim the history: %w", err)
@@ -56,7 +85,7 @@ func (u *TrimContent) Execute(ctx context.Context) error {
 	}
 	total := left.total
 	for _, hash := range referenced {
-		if total <= u.limit {
+		if total <= limits.Size {
 			return nil
 		}
 		size, ok := left.sizes[hash]

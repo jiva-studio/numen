@@ -15,6 +15,7 @@ import type { NoticeHost } from './notices'
 import type { PickerHost } from './picker'
 import type { ProcessHost } from './processes'
 import type { ReaderRegistration } from './readers'
+import type { HistoryHost } from './history'
 import type { SearchHost } from './search'
 import type { SlotHost } from './slots'
 import type { TabKindRegistration } from './tabKind'
@@ -173,8 +174,8 @@ export interface PluginContext {
 }
 
 // HostServices is what the host lends an activated plugin: the vault, the tabs, the window, the
-// background work, the events and the search index. The search index is left out where the window
-// offers none.
+// background work, the events, the search index and the history. The search index and the history
+// are left out where the window offers none.
 export interface HostServices {
   readonly vault: PluginVault
   readonly tabs: PluginTabs
@@ -183,4 +184,5 @@ export interface HostServices {
   readonly events: PluginEvents
   readonly editor?: EditorExtensionHost
   readonly search?: SearchHost
+  readonly history?: HistoryHost
 }

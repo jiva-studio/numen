@@ -4,11 +4,9 @@ export const WORDS = {
   identityExists: 'This device already has an identity.',
   keyStoreFailed: 'The identity could not be saved. Check the screen lock of the phone.',
   noKeptWords: 'This device keeps no recovery words.',
-  readFailed: (reason: string): string => `The identity could not be read: ${reason}`,
-  wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
-  nobodyRecovers:
-    'Neither Numen nor support can recover these words. If you lose the words and all your devices, you lose access to your cloud vaults.',
-  share: 'Save',
-  copy: 'Copy',
-  recoveryWords: 'Recovery words',
+  linkTextInvalid: 'This code is not a link of Numen.',
+  linkActive: 'Another link is in progress.',
+  lastDevice: 'The last device of the identity cannot be revoked.',
+  revokeRaced: 'A device was added while you revoked. Check the list.',
+  notAllowedThisDevice: 'This device cannot revoke itself.',
 } as const

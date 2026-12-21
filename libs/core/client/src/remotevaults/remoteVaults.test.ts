@@ -4,6 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import {
   ErrorCode as ProtoErrorCode,
   OpenRemoteVaultResponseSchema,
+  RemoveVaultCopyResponseSchema,
   RemoteVaultSchema,
   RemoteVaultServiceListRemoteVaultsResponseSchema,
   SuggestVaultPathResponseSchema,
@@ -34,6 +35,7 @@ const createCalls = (overrides: Partial<RemoteVaultCalls> = {}): RemoteVaultCall
       }),
     ),
   openRemoteVault: () => Promise.resolve(create(OpenRemoteVaultResponseSchema, { vaultId: 'v-9' })),
+  removeVaultCopy: () => Promise.resolve(create(RemoveVaultCopyResponseSchema, {})),
   ...overrides,
 })
 
@@ -210,6 +212,36 @@ describe('createRemoteVaultClient', () => {
     expect(await client.openRemoteVault('r-1', '/docs/Notes')).toEqual({
       ok: false,
       error: { error: 'failed', message: 'unexpected' },
+    })
+  })
+
+  it('removes the copy of a vault and answers a refusal with its reason', async () => {
+    const sent: unknown[] = []
+    const removed = createRemoteVaultClient(
+      createCalls({
+        removeVaultCopy: (request) => {
+          sent.push(request)
+          return Promise.resolve(create(RemoveVaultCopyResponseSchema, {}))
+        },
+      }),
+    )
+    const refused = createRemoteVaultClient(
+      createCalls({
+        removeVaultCopy: () =>
+          Promise.resolve(
+            create(RemoveVaultCopyResponseSchema, {
+              error: ProtoErrorCode.UNAVAILABLE,
+              detail: 'Changes of this vault have not reached the cloud yet.',
+            }),
+          ),
+      }),
+    )
+
+    expect(await removed.removeVaultCopy('v-1')).toEqual({ ok: true, value: undefined })
+    expect(sent).toEqual([expect.objectContaining({ vaultId: 'v-1' })])
+    expect(await refused.removeVaultCopy('v-1')).toEqual({
+      ok: false,
+      error: { error: 'unavailable', message: 'Changes of this vault have not reached the cloud yet.' },
     })
   })
 })

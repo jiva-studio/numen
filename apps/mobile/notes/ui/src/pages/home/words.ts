@@ -17,7 +17,9 @@ export const WORDS = {
   absentMeta: 'not downloaded',
   downloading: 'downloading',
   noMatch: 'No matches',
-  noFiles: 'No files yet',
+  emptyTitle: 'No notes in this vault',
+  emptyHint: 'Create a note to see it here.',
+  emptyCreate: 'Create note',
   results: 'Results',
   dismiss: 'Dismiss',
   switchVault: 'switch vault',
@@ -41,4 +43,9 @@ export function getBarWords(vault: string): FloatingBarWords {
       cancelLabel: 'Cancel recording',
     },
   }
+}
+
+/** The notice of a file that no app of the phone shows. */
+export function getNoAppWords(title: string): string {
+  return `No app on this phone opens ${title}.`
 }

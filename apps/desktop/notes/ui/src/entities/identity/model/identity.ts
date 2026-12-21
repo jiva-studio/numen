@@ -6,6 +6,7 @@
 import { shallowRef } from 'vue'
 import type { Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
+import { createStreamReader } from '@/shared/api/stream'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { IdentityApi } from '../api/identity'
@@ -27,6 +28,22 @@ export type RetryAfterAsking = <T>(
 ) => Promise<Result<T, string>>
 
 const retryNever: RetryAfterAsking = (call) => call()
+
+const followChanges = (
+  api: IdentityApi,
+  signal: AbortSignal,
+  load: () => Promise<void>,
+  notify: MessageWriter,
+): Promise<void> =>
+  createStreamReader({
+    isOpen: () => !signal.aborted,
+    setLost: (message) => {
+      if (message !== '') notify(`${IDENTITY_WORDS.loadFailed} ${message}`, 'error')
+    },
+  })(
+    () => api.changes.watchIdentity(signal),
+    () => load(),
+  )
 
 type Settle = <T>(
   call: () => Promise<Result<T, IdentityFailure>>,
@@ -124,6 +141,7 @@ export function createIdentityStore(
     identity,
     devices,
     load,
+    watch: (signal: AbortSignal) => followChanges(api, signal, load, notify),
     create,
     delete: remove,
     recovery: { generateWords, restore },

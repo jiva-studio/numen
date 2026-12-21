@@ -43,17 +43,21 @@ type Listings struct {
 }
 
 // listingCache keeps the ListTools answer of every plugin by plugin id, the revision of the plugin's configuration
-// and the revision of the catalog of search functions the tool descriptions name, in memory and in files.
+// and the revision of the catalog of search functions the tool descriptions name, in memory and in files. drops
+// counts the listings each plugin dropped, so a listing asked before a drop is not kept after it.
 type listingCache struct {
 	files       ListingFiles
 	configs     ConfigRevisions
 	getRevision func() string
 	mu          sync.Mutex
 	byPlugin    map[string]toolList
+	drops       map[string]int
 }
 
 func newListingCache(inputs Listings) *listingCache {
-	return &listingCache{files: inputs.Files, configs: inputs.Configs, getRevision: inputs.Revision, byPlugin: map[string]toolList{}}
+	return &listingCache{
+		files: inputs.Files, configs: inputs.Configs, getRevision: inputs.Revision, byPlugin: map[string]toolList{}, drops: map[string]int{},
+	}
 }
 
 func (l *listingCache) getKey(pluginID string) (string, bool) {
@@ -78,15 +82,40 @@ func (l *listingCache) get(pluginID, key string) (*v1.ListToolsResponse, bool) {
 	return read.tools, true
 }
 
-func (l *listingCache) put(pluginID, key string, tools *v1.ListToolsResponse) {
+func (l *listingCache) getDrops(pluginID string) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.drops[pluginID]
+}
+
+func (l *listingCache) drop(pluginID string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.drops[pluginID]++
+	delete(l.byPlugin, pluginID)
+	// The file keeps the tools under a key no configuration has, so the tools stay readable as the last listed and the
+	// next listing, in this process or another, asks the plugin again.
+	if read, isRead := readListing(l.files, pluginID); isRead {
+		l.write(pluginID, toolList{key: "", tools: read.tools})
+	}
+}
+
+func (l *listingCache) put(pluginID, key string, drops int, tools *v1.ListToolsResponse) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.drops[pluginID] != drops {
+		return
+	}
 	l.byPlugin[pluginID] = toolList{key: key, tools: tools}
-	encoded, err := protojson.Marshal(tools)
+	l.write(pluginID, l.byPlugin[pluginID])
+}
+
+func (l *listingCache) write(pluginID string, kept toolList) {
+	encoded, err := protojson.Marshal(kept.tools)
 	if err != nil {
 		return
 	}
-	content, err := json.Marshal(listingFile{Key: key, Listing: encoded})
+	content, err := json.Marshal(listingFile{Key: kept.key, Listing: encoded})
 	if err != nil {
 		return
 	}

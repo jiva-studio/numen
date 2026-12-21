@@ -1,0 +1,70 @@
+package subscriptionwire_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/api"
+	sessiondomain "github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
+	usecase "github.com/jiva-studio/numen/plugins/numen-account/backend/usecase/subscription"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/subscriptionwire"
+)
+
+// shelf is the plans the server sells.
+type shelf struct {
+	ports.Subscriptions
+	plans []subscription.Plan
+	err   error
+	asked int
+}
+
+func (s *shelf) ListPlans(context.Context) ([]subscription.Plan, error) {
+	s.asked++
+	return s.plans, s.err
+}
+
+func newPlanMethods(id identity, plans *shelf) *subscriptionwire.Subscription {
+	return subscriptionwire.New(id, subscriptionwire.UseCases{List: usecase.NewListPlans(usecase.Deps{Subscriptions: plans})})
+}
+
+func TestListPlans_AnswersThePlansOfTheServer(t *testing.T) {
+	plans := &shelf{plans: []subscription.Plan{
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: subscription.PeriodMonth},
+		{ID: "basic-year", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 5000, Currency: "USD", Period: subscription.PeriodYear},
+	}}
+
+	got, err := newPlanMethods(identity{}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
+
+	want := []api.Plan{
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: api.PeriodMonth},
+		{ID: "basic-year", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 5000, Currency: "USD", Period: api.PeriodYear},
+	}
+	if err != nil || !reflect.DeepEqual(got.Plans, want) {
+		t.Errorf("ListPlans = %+v, %v; want %+v", got.Plans, err, want)
+	}
+}
+
+func TestListPlans_ReturnsTheFailureOfTheServerWithNoPlans(t *testing.T) {
+	down := errors.New("the account server is down")
+	plans := &shelf{plans: []subscription.Plan{{ID: "basic", Period: subscription.PeriodMonth}}, err: down}
+
+	got, err := newPlanMethods(identity{}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
+
+	if !errors.Is(err, down) || got.Plans != nil {
+		t.Errorf("ListPlans = %+v, %v; want no plans and the failure of the server", got.Plans, err)
+	}
+}
+
+func TestListPlans_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
+	plans := &shelf{}
+
+	_, err := newPlanMethods(identity{err: sessiondomain.ErrNoIdentity}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
+
+	if !errors.Is(err, sessiondomain.ErrNoIdentity) || plans.asked != 0 {
+		t.Errorf("ListPlans = %v after %d calls, want ErrNoIdentity and no call", err, plans.asked)
+	}
+}

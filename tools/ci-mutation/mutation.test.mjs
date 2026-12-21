@@ -26,6 +26,7 @@ import {
   isTargetIssue,
   planIssue,
   readCount,
+  readFollows,
   readKeys,
   renderBody,
   renderComment,
@@ -55,6 +56,7 @@ import {
   isMutatedGoFile,
   isMutatedSource,
   keepOnly,
+  listImportedFiles,
   nameTargets,
   parsePackages,
   pickShard,
@@ -235,6 +237,25 @@ test('a folder a test helper reads outside the package is kept whole', () => {
   ]
   const folders = new Set(['apps', 'apps/desktop', 'apps/desktop/notes/ui', 'plugins'])
   assert.deepEqual(findTestdata('apps/desktop/notes/ui', tests, folders), ['plugins'])
+})
+
+test('the files a Vitest config reaches through its imports are read for the test data they need', () => {
+  const files = new Map([
+    ['apps/phone/vitest.config.ts', "import { storyAliases } from './.storybook/vite.config'"],
+    ['apps/phone/.storybook/vite.config.ts', "import { createPlugin } from '../../../libs/sdk/stories/.storybook/utilities'"],
+    ['libs/sdk/stories/.storybook/utilities.ts', "import { getCss } from '../../src/css.ts'"],
+    ['libs/sdk/src/css.ts', "import { readFileSync } from 'node:fs'"],
+  ])
+  const found = listImportedFiles('apps/phone/vitest.config.ts', new Set(files.keys()), (path) => files.get(path))
+
+  assert.deepEqual(found.map((one) => one.path).sort(), [...files.keys()].sort())
+  assert.deepEqual(findTestdata('apps/phone', found), ['libs/sdk/src', 'libs/sdk/stories/.storybook'])
+})
+
+test('the phone keeps the Storybook utilities its Vitest config imports through its Storybook config', () => {
+  const phone = getTargets().find((one) => one.at === 'apps/mobile/notes/ui')
+  assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/stories/.storybook'))
+  assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/src'))
 })
 
 test('the editor keeps the plugins folder its test helpers read', () => {
@@ -530,17 +551,32 @@ test('no survivors left: an open issue is closed, a closed one is left alone', (
   assert.equal(planIssue(undefined, []).action, 'none')
 })
 
-test('a survivor on a closed issue reopens it', () => {
-  assert.equal(
-    planIssue({ state: 'CLOSED', body: bodyWith([]) }, [survivor('aaaaaa1111')]).action,
-    'reopen',
-  )
+test('a survivor after the issue was closed opens a new issue that follows the closed one', () => {
+  const closed = { number: 12, state: 'CLOSED', body: bodyWith([]) }
+  const plan = planIssue(closed, [survivor('aaaaaa1111')])
+  assert.equal(plan.action, 'create')
+  assert.equal(plan.follows, 12)
+})
+
+test('a new issue names the closed issue it follows', () => {
+  const body = renderBody({
+    name: ts.name,
+    summary: { counts: { Survived: 1 }, total: 1, efficacy: 0 },
+    survivors: [survivor('aaaaaa1111')],
+    link,
+    runUrl: 'https://example.test/runs/1',
+    follows: 12,
+  })
+  assert.ok(body.includes('Follows #12.'))
+  assert.ok(!bodyWith(['aaaaaa1111']).includes('Follows #'))
+  assert.equal(readFollows(body), 12)
+  assert.equal(readFollows(bodyWith(['aaaaaa1111'])), null)
 })
 
 test('reaching the efficacy threshold closes an open issue and leaves others untouched', () => {
   const one = [survivor('aaaaaa1111')]
   const open = { state: 'OPEN', body: bodyWith(['aaaaaa1111']) }
-  const closed = { state: 'CLOSED', body: bodyWith(['aaaaaa1111']) }
+  const closed = { number: 7, state: 'CLOSED', body: bodyWith(['aaaaaa1111']) }
 
   assert.equal(planIssue(open, one, MIN_EFFICACY).action, 'close')
   assert.equal(planIssue(closed, one, MIN_EFFICACY).action, 'none')
@@ -548,7 +584,11 @@ test('reaching the efficacy threshold closes an open issue and leaves others unt
   assert.equal(planIssue(open, one, MIN_EFFICACY + 5).action, 'close')
 
   assert.equal(planIssue(open, one, MIN_EFFICACY - 0.1).action, 'update')
-  assert.equal(planIssue(closed, one, MIN_EFFICACY - 0.1).action, 'reopen')
+  assert.deepEqual(planIssue(closed, one, MIN_EFFICACY - 0.1), {
+    action: 'create',
+    fresh: [],
+    follows: 7,
+  })
   assert.equal(planIssue(undefined, one, MIN_EFFICACY - 0.1).action, 'create')
 })
 

@@ -2,9 +2,13 @@
 /**
  * The files of a vault: the ones opened lately, then all of them by title, with a note just made marked `fresh`. A
  * query ranks files by title and text, shows excerpts from the text matches, and hides the recent
- * ones, and with a `newTitle` offers a row that makes a note called so, emitted as `create`.
+ * ones, and with a `newTitle` offers a row that makes a note called so, emitted as `create`. A vault with no files,
+ * once listed, says so and offers to make the first note, emitted as `new-note`; a query that finds nothing says so
+ * quietly.
  */
 import { computed } from 'vue'
+import { Inbox } from '@lucide/vue'
+import { EmptyState } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { NewNoteRow } from '@/features/note-create'
 import { findRecent, getItemMeta } from '../../lib/home'
@@ -17,7 +21,12 @@ import type { NotesViewProps } from './NotesView.types'
 const props = defineProps<NotesViewProps>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; drop: [path: string]; create: [] }>()
+const emit = defineEmits<{
+  open: [path: string]
+  drop: [path: string]
+  create: []
+  'new-note': []
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
@@ -29,7 +38,10 @@ const showCreate = computed(() => props.newTitle && (!props.isSearchPending || f
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
-const emptyText = computed(() => (props.query.trim() ? WORDS.noMatch : WORDS.noFiles))
+const isVaultEmpty = computed(() => !props.isListing && props.files.length === 0 && !hasQuery.value)
+const isNoMatch = computed(
+  () => hasQuery.value && !props.isSearchPending && found.value.length === 0 && !showCreate.value,
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
@@ -44,6 +56,10 @@ function onCreate(): void {
   emit('create')
 }
 
+function onNewNote(): void {
+  emit('new-note')
+}
+
 /* -------------------------------- Helpers --------------------------------- */
 function getMeta(file: VaultFile): string {
   return getItemMeta(file, MARKS, file.path === props.downloading)
@@ -51,14 +67,18 @@ function getMeta(file: VaultFile): string {
 </script>
 
 <template>
-  <div class="notes-view">
-    <p
-      v-if="!isSearchPending && found.length === 0 && !showCreate"
-      class="notes-view__none"
+  <div class="notes-view" :class="{ 'notes-view--empty': isVaultEmpty }">
+    <EmptyState
+      v-if="isVaultEmpty"
+      :title="WORDS.emptyTitle"
+      :hint="WORDS.emptyHint"
+      :action-label="WORDS.emptyCreate"
       data-testid="notes-empty"
+      @act="onNewNote"
     >
-      {{ emptyText }}
-    </p>
+      <template #icon><Inbox /></template>
+    </EmptyState>
+    <EmptyState v-else-if="isNoMatch" :title="WORDS.noMatch" data-testid="notes-no-match" />
     <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="WORDS.recent">
       <h2 class="notes-view__heading">{{ WORDS.recent }}</h2>
       <FileRow
@@ -119,10 +139,9 @@ function getMeta(file: VaultFile): string {
   padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }
 
-.notes-view__none {
-  margin: 0;
-  padding: 0.5rem var(--numen-sheet-row-pad) 0.5rem var(--numen-sheet-text-start);
-  color: var(--numen-hushed);
+/* Plex draws its empty state in the middle of the whole screen, so the notes draw theirs there too. */
+.notes-view--empty {
+  padding-block: 0;
 }
 
 .notes-view__section {

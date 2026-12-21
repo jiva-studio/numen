@@ -47,6 +47,10 @@ export const PERMISSION = {
   pluginsRead: 'plugins:read',
   // Allows reading and watching the structured log entries of the application, the database, the windows and the plugins.
   logsRead: 'logs:read',
+  // Allows reading the history of the vaults: which file each write through the core changed, when, and which plugin or agent run made it.
+  historyRead: 'history:read',
+  // Allows restoring the state of a file before one change of the history and undoing the writes of an agent run, as writes of the person.
+  historyWrite: 'history:write',
   // Allows asking the host to sign with the key of this device, under the id of the plugin, and reading what is public of the identity of this device. The plugin never holds a secret key.
   identity: 'identity',
   // Allows carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the account server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The plugin never sees the QR text or the confirmation code.

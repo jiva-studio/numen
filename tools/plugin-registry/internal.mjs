@@ -5,7 +5,6 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MANIFEST_FILE, readManifestFile } from '../shared/manifests.mjs'
-import { readPluginVersion } from '../plugin-versions/version.mjs'
 import { readInternalHistory } from './changelog.mjs'
 import {
   checkAddedPermissions,
@@ -84,20 +83,23 @@ export const listCommitAccounts = async (github, repo, path) => {
   }
 }
 
-const SIGNATURE_FILE = /\.(sigstore\.json|intoto\.jsonl|sha256|asc|sig|txt|md)$/i
+/** The feed of the newest stable release, which names every build and its address. */
+export const RELEASE_FEED = 'https://dl.numen.md/releases/latest/latest.json'
 
-const readVersionAtCommit = (root, commit, folder) => {
+const readReleaseFeed = async (github) => {
   try {
-    return readPluginVersion(root, folder, commit)
-  } catch {
-    // A commit this clone does not have, or one before the plugin, gives no version.
-    return null
+    return { feed: JSON.parse((await github.getBytes(RELEASE_FEED)).toString('utf8')) }
+  } catch (error) {
+    return { error: error.message }
   }
 }
 
 /**
- * Verifies the build provenance of every installable artifact in the latest Numen release once
- * per registry run. Internal plugins whose version matches that release inherit its provenance.
+ * The commit the latest Numen release was built from, and the build provenance of every installable
+ * artifact of that release, verified once per registry run. An internal plugin of the release is
+ * listed at the version that commit gives it, and inherits that provenance.
+ *
+ * @returns {Promise<{ commit: string | null, check: object, provenance: object | null }>}
  */
 export const verifyInternalRelease = async ({
   github,
@@ -106,34 +108,77 @@ export const verifyInternalRelease = async ({
   runnerEnvironments,
   verifiers = DEFAULT_VERIFIERS,
 }) => {
+  const latest = await github.getJson(`/repos/${INTERNAL_REPO}/releases/latest`)
+  if (latest.status !== 200 || !latest.body) {
+    return {
+      commit: null,
+      check: createCheck('attestation', 'skipped', 'No published Numen release.'),
+      provenance: null,
+    }
+  }
+  const release = latest.body
+  const commitSha = await resolveTagCommit(INTERNAL_REPO, release.tag_name, github)
+  if (!commitSha) throw new Error(`the tag ${release.tag_name} resolves to no commit`)
+  const verified = await verifyReleaseBuilds({
+    github,
+    release,
+    commitSha,
+    trustedSigners,
+    predicateTypes,
+    runnerEnvironments,
+    verifiers,
+  })
+  return { commit: commitSha, ...verified }
+}
+
+const verifyReleaseBuilds = async ({
+  github,
+  release,
+  commitSha,
+  trustedSigners,
+  predicateTypes,
+  runnerEnvironments,
+  verifiers,
+}) => {
   if (!verifiers.canVerifyAttestation()) {
     return {
       check: createCheck('attestation', 'skipped', 'gh is not installed.'),
       provenance: null,
     }
   }
-  const latest = await github.getJson(`/repos/${INTERNAL_REPO}/releases/latest`)
-  if (latest.status !== 200 || !latest.body) {
+  const { feed, error } = await readReleaseFeed(github)
+  if (!feed) {
     return {
-      check: createCheck('attestation', 'skipped', 'No published Numen release.'),
+      check: createCheck('attestation', 'fail', `The release feed could not be read: ${error}`),
       provenance: null,
     }
   }
-  const release = latest.body
-  const assets = (release.assets ?? []).filter((one) => !SIGNATURE_FILE.test(one.name))
+  if (`v${feed.version}` !== release.tag_name) {
+    return {
+      check: createCheck(
+        'attestation',
+        'skipped',
+        `The release feed names ${feed.version}, not ${release.tag_name}.`,
+      ),
+      provenance: null,
+    }
+  }
+  const assets = (feed.files ?? []).map((one) => ({
+    name: one.url.split('/').at(-1),
+    url: one.url,
+  }))
   if (assets.length === 0) {
     return {
       check: createCheck('attestation', 'skipped', 'No release artifact to verify.'),
       provenance: null,
     }
   }
-  const commitSha = await resolveTagCommit(INTERNAL_REPO, release.tag_name, github)
   const work = mkdtempSync(join(tmpdir(), 'numen-release-'))
   try {
     let provenance = null
     for (const asset of assets) {
       const file = join(work, asset.name)
-      writeFileSync(file, await github.getBytes(asset.browser_download_url))
+      writeFileSync(file, await github.getBytes(asset.url))
       const verified = await verifiers.verifyAttestation({
         repo: INTERNAL_REPO,
         file,
@@ -201,11 +246,14 @@ export const collectInternal = async (folder, context) => {
   const dir = join(context.root, 'plugins', folder)
   const { manifest, warnings } = readManifestFile(join(dir, MANIFEST_FILE))
   const accounts = await context.getCommitAccounts(`plugins/${folder}`)
-  const { version, changelog, updatedAt, contributors } = readInternalHistory(
-    context.root,
-    folder,
-    accounts,
-  )
+  const releaseCommit = context.internalRelease?.commit ?? null
+  const released = releaseCommit
+    ? readInternalHistory(context.root, folder, accounts, releaseCommit)
+    : null
+  const isInRelease = released !== null && released.version !== null
+  const { version, changelog, updatedAt, contributors } = isInRelease
+    ? released
+    : readInternalHistory(context.root, folder, accounts)
   if (version === null) throw new Error(`plugins/${folder} has no commit`)
   manifest.version = version
   const json = toManifestJson(manifest)
@@ -232,15 +280,10 @@ export const collectInternal = async (folder, context) => {
     json,
     readers: context.readers,
   })
-  const releaseProvenance = context.internalRelease?.provenance ?? null
-  const shippedVersion = releaseProvenance
-    ? readVersionAtCommit(context.root, releaseProvenance.commit, folder)
-    : null
-  const isInVerifiedRelease = shippedVersion !== null && shippedVersion === fields.version
-  const internalProvenance = isInVerifiedRelease ? releaseProvenance : null
+  const internalProvenance = isInRelease ? (context.internalRelease.provenance ?? null) : null
   const internalAttestation =
     context.internalRelease?.check &&
-    (context.internalRelease.check.status !== 'pass' || isInVerifiedRelease)
+    (context.internalRelease.check.status !== 'pass' || isInRelease)
       ? context.internalRelease.check
       : null
   return {

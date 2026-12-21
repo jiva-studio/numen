@@ -79,10 +79,12 @@ require (
 	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
-	github.com/jiva-studio/numen/plugins/account v0.0.0
-	github.com/jiva-studio/numen/plugins/connections-compute v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
-	github.com/jiva-studio/numen/plugins/tools-sync v0.0.0
+	github.com/jiva-studio/numen/plugins/numen-account v0.0.0
+	github.com/jiva-studio/numen/plugins/numen-compute v0.0.0
+	github.com/jiva-studio/numen/plugins/numen-sync v0.0.0
+	github.com/jiva-studio/numen/plugins/tools-taxonomy v0.0.0
+	github.com/jiva-studio/numen/plugins/views-plex-graph v0.0.0
 	golang.org/x/sys v0.50.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/libc v1.83.2
@@ -97,9 +99,9 @@ replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/ag
 
 replace github.com/jiva-studio/numen/plugins/agents-tools-vault => ../../../plugins/agents-tools-vault
 
-replace github.com/jiva-studio/numen/plugins/account => ../../../plugins/account
+replace github.com/jiva-studio/numen/plugins/numen-account => ../../../plugins/numen-account
 
-replace github.com/jiva-studio/numen/plugins/connections-compute => ../../../plugins/connections-compute
+replace github.com/jiva-studio/numen/plugins/numen-compute => ../../../plugins/numen-compute
 
 replace github.com/jiva-studio/numen/plugins/engines-embeddings => ../../../plugins/engines-embeddings
 
@@ -107,7 +109,9 @@ replace github.com/jiva-studio/numen/libs/shared/onnx => ../../../libs/shared/on
 
 replace github.com/jiva-studio/numen/libs/shared/tokenizer => ../../../libs/shared/tokenizer
 
-replace github.com/jiva-studio/numen/plugins/tools-sync => ../../../plugins/tools-sync
+replace github.com/jiva-studio/numen/plugins/numen-sync => ../../../plugins/numen-sync
+
+replace github.com/jiva-studio/numen/plugins/views-plex-graph => ../../../plugins/views-plex-graph
 
 replace github.com/jiva-studio/numen/libs/shared/identity => ../../../libs/shared/identity
 
@@ -118,3 +122,5 @@ replace github.com/jiva-studio/numen/libs/shared/licensing => ../../../libs/shar
 replace github.com/jiva-studio/numen/libs/shared/accountprotocol => ../../../libs/shared/accountprotocol
 
 replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../../libs/shared/syncprotocol
+
+replace github.com/jiva-studio/numen/plugins/tools-taxonomy => ../../../plugins/tools-taxonomy

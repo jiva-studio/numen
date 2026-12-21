@@ -169,11 +169,14 @@
   background: var(--card-bg);
   box-shadow: var(--offset-shadow);
   list-style: none;
+  display: grid;
+  grid-template-columns: max-content 1fr auto;
 }
 
 .st-incident {
   display: grid;
-  grid-template-columns: 7rem 1fr auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   gap: 0.25rem 1.25rem;
   align-items: baseline;
   padding: 0.9rem 1.25rem;
@@ -197,6 +200,7 @@
 
 .st-incident__name {
   font-weight: var(--numen-weight-heavy);
+  white-space: nowrap;
 }
 
 .st-incident__what {
@@ -222,7 +226,7 @@
 }
 
 @media (max-width: 40rem) {
-  .st-incident {
+  .st-incidents__list {
     grid-template-columns: 1fr auto;
   }
 

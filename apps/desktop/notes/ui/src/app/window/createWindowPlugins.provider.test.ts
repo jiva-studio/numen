@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createWindowTransport, getWindowParts, mountWindow, settle } from '@/testing/window'
 import { APP_COMMAND_OWNER } from '@numen/plugin-host'
 
-const SYNC_PROVIDER = 'md.numen.tools.sync'
+const SYNC_PROVIDER = 'md.numen.sync'
 
 const absentEntry = {
   path: 'Lecture.mp4',

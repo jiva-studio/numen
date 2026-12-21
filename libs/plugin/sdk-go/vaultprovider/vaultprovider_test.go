@@ -16,9 +16,10 @@ import (
 )
 
 type recorder struct {
-	vaults    []RemoteVault
-	connected []string
-	err       error
+	vaults       []RemoteVault
+	connected    []string
+	disconnected []domain.VaultID
+	err          error
 }
 
 func (r *recorder) ListRemoteVaults(context.Context) ([]RemoteVault, error) {
@@ -27,6 +28,11 @@ func (r *recorder) ListRemoteVaults(context.Context) ([]RemoteVault, error) {
 
 func (r *recorder) ConnectRemoteVault(_ context.Context, remoteID string, vaultID domain.VaultID) error {
 	r.connected = append(r.connected, remoteID+" "+string(vaultID))
+	return r.err
+}
+
+func (r *recorder) DisconnectRemoteVault(_ context.Context, vaultID domain.VaultID) error {
+	r.disconnected = append(r.disconnected, vaultID)
 	return r.err
 }
 
@@ -80,6 +86,32 @@ func TestAFailureOfThePluginReachesTheClientWithItsCodeAndMessage(t *testing.T) 
 
 	var failure *connect.Error
 	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "The vault is connected already" {
+		t.Errorf("the call failed with %v", err)
+	}
+}
+
+func TestTheHandlerPassesTheVaultToDisconnectToThePlugin(t *testing.T) {
+	plugin := &recorder{}
+	client := serve(t, plugin)
+
+	_, err := client.DisconnectRemoteVault(t.Context(), connect.NewRequest(&v1.DisconnectRemoteVaultRequest{VaultId: "v-4"}))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plugin.disconnected) != 1 || plugin.disconnected[0] != "v-4" {
+		t.Errorf("the plugin was called with %q", plugin.disconnected)
+	}
+}
+
+func TestARefusedDisconnectionReachesTheClientWithItsCodeAndMessage(t *testing.T) {
+	plugin := &recorder{err: rpcerror.New(rpcerror.FailedPrecondition, errors.New("2 notes have not reached the cloud"))}
+	client := serve(t, plugin)
+
+	_, err := client.DisconnectRemoteVault(t.Context(), connect.NewRequest(&v1.DisconnectRemoteVaultRequest{VaultId: "v-4"}))
+
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "2 notes have not reached the cloud" {
 		t.Errorf("the call failed with %v", err)
 	}
 }

@@ -42,6 +42,8 @@ const mountView = (
     query: string
     textHits: TextSearchHits
     isSearchPending: boolean
+    isListing: boolean
+    files: readonly VaultFile[]
     downloading: string
     newTitle: string
   }> = {},
@@ -86,7 +88,7 @@ describe('the notes of a vault', () => {
   it('shows each ready result before other searches finish', async () => {
     const view = mountView({ query: 'pea', isSearchPending: true })
     expect(getTitles(view)).toEqual([])
-    expect(view.find('[data-testid="notes-empty"]').exists()).toBe(false)
+    expect(view.find('[data-testid="notes-no-match"]').exists()).toBe(false)
 
     await view.setProps({
       textHits: new Map([['catalog.pdf', excerpt('Plant peas in early spring.')]]),
@@ -121,11 +123,20 @@ describe('the notes of a vault', () => {
     expect(view.emitted('create')).toHaveLength(1)
   })
 
-  it('says so when the vault has no files', () => {
-    const view = mount(NotesView, {
-      props: { ...EMPTY, files: [] },
-    })
-    expect(view.text()).toContain('No files yet')
+  it('says a vault with no files has no notes, and asks for a new note on Create note', async () => {
+    const view = mountView({ files: [] })
+    const empty = view.get('[data-testid="notes-empty"]')
+    expect(empty.text()).toContain('No notes in this vault')
+    expect(empty.text()).toContain('Create a note to see it here.')
+
+    await empty.get('button').trigger('click')
+
+    expect(view.emitted('new-note')).toHaveLength(1)
+  })
+
+  it('says nothing of an empty vault while its files are being listed', () => {
+    const view = mountView({ files: [], isListing: true })
+    expect(view.find('[data-testid="notes-empty"]').exists()).toBe(false)
   })
 
   it('passes the path of a row pressed on', async () => {

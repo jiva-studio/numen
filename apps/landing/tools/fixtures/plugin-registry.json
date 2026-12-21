@@ -135,7 +135,7 @@
       }
     },
     {
-      "id": "md.numen.tools.sync",
+      "id": "md.numen.sync",
       "name": "Numen Sync",
       "version": "2026.11.1",
       "description": "Synchronizes your vaults across devices",
@@ -170,8 +170,8 @@
       "source": {
         "kind": "internal",
         "repo": "jiva-studio/numen",
-        "path": "plugins/tools-sync",
-        "url": "https://github.com/jiva-studio/numen/tree/main/plugins/tools-sync"
+        "path": "plugins/numen-sync",
+        "url": "https://github.com/jiva-studio/numen/tree/main/plugins/numen-sync"
       },
       "author": "Jiva Studio",
       "contributors": [],

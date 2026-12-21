@@ -25,6 +25,6 @@ The first check runs five minutes after the window opens. The plugin checks with
 
 ## How It Works
 
-An application installed from the Microsoft Store, the Snap Store or Flatpak is updated by its store: the backend requests no feed and the window shows nothing.
+An application installed from the Microsoft Store or the Snap Store is updated by its store: the backend requests no feed and the window shows nothing. A snap installed from a file and a Flatpak are not, so they check the feed. On Linux an AppImage, a Flatpak or a snap installed from a file is offered the AppImage, `.flatpak` or `.snap` of its architecture, and any other build, or one whose package the release lacks, the download page.
 
-The plugin's backend requests the release feed and compares its build number with the running build; where the running build has no number, versions are compared. The window shows the result in the title bar. Its service `md.numen.tools.updater` has the methods `Check` and `GetStatus`; a check runs only after the application has configured the plugin with its settings. The backend starts with the first check, not with the window.
+The plugin's backend requests the release feed, naming itself `Numen/<version> (<os>-<arch>; <channel>)` in the `User-Agent` header, and compares its build number with the running build; where the running build has no number, versions are compared. The window shows the result in the title bar. Its service `md.numen.tools.updater` has the methods `Check` and `GetStatus`; a check runs only after the application has configured the plugin with its settings. The backend starts with the first check, not with the window.

@@ -56,6 +56,10 @@ Any claim about scoping is tested with two vaults whose notes share no words, as
 - A chunk identified by its text is the same identifier on either platform.
 - The pure core of a component gives the same numbers on any machine on any day: run it twice with the same props and a fixed clock.
 
+### 5. No request before the choice
+
+For a plugin that talks to a server, point its server address at a local test server that counts requests. Start the plugin with its default settings and an identity, then change the identity. The count stays zero. Turn the service on through its own interface and the first request arrives.
+
 ---
 
 ## Execution protocol

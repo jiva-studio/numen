@@ -11,12 +11,7 @@ import {
   createFileApi,
   createTextFileApi,
 } from '@/entities/file'
-import {
-  createAccountApi,
-  createBackupApi,
-  createDevicesApi,
-  createDeviceLinkApi,
-} from '@/entities/identity'
+import { createIdentityApi } from '@/entities/identity'
 import { createKeyFileApi } from '@/entities/key-file'
 import { createLicenseApi } from '@/entities/license'
 import { createLinkApi, createNoteApi } from '@/entities/note'
@@ -109,6 +104,7 @@ export function createWindowApi(transports: WindowTransports) {
       pluginHost: createPluginHostApi({
         texts: vaultClients.texts,
         search: vaultClients.search,
+        history: vaultClients.history,
         connectionCalls: pluginClients.connectionCalls,
       }),
       health: createHealthApi(pluginClients.pluginHealth),
@@ -125,12 +121,7 @@ export function createWindowApi(transports: WindowTransports) {
       license: createLicenseApi(settingsClients.licenses),
       keyFile: createKeyFileApi(settingsClients.keyFile),
       vectorRecipes: createVectorRecipesApi(settingsClients.vectorRecipes),
-      identity: {
-        account: createAccountApi(settingsClients.identity.account),
-        link: createDeviceLinkApi(settingsClients.identity.link),
-        devices: createDevicesApi(settingsClients.identity.devices),
-        backup: createBackupApi(settingsClients.identity.backup),
-      },
+      identity: createIdentityApi(settingsClients.identity),
       settings: createSettingsApi(
         settingsClients.settingsService,
         pluginClients.pluginProcessService,

@@ -13,17 +13,28 @@ export interface SyncedVault {
   readonly name: string
 }
 
+/** The synced vaults of the identity: those not on the phone yet, and the ids of the vaults of the phone that sync. */
+export interface SyncedVaults {
+  readonly away: readonly SyncedVault[]
+  readonly syncingIds: readonly string[]
+}
+
 /** The vaults of the phone, the one it shows, and the calls that open another. A failure is the text to show. */
 export interface VaultApi {
   getOpenVault(): Promise<Result<Vault, string>>
   listVaults(): Promise<Result<readonly Vault[], string>>
-  /** The synced vaults of the identity that are not on the phone; none while Numen Sync is not connected. */
-  listSyncedVaults(): Promise<Result<readonly SyncedVault[], string>>
+  /** The synced vaults of the identity and the vaults of the phone that sync; none while Numen Sync is not connected. */
+  listSyncedVaults(): Promise<Result<SyncedVaults, string>>
   openVault(id: string): Promise<Result<undefined, string>>
   /** Makes an empty vault in a new folder of the phone and returns its id. */
   createVault(name: string): Promise<Result<string, string>>
   /** Makes a vault in a new folder of the phone, connects it to the synced vault and returns its id. */
   createSyncedVault(vault: SyncedVault): Promise<Result<string, string>>
+  /**
+   * Removes a vault of the phone that syncs from the phone: its folder is deleted and the synced vault stays, offered
+   * again as not on the phone. The open vault and a vault with changes the cloud does not hold are refused.
+   */
+  removeVaultCopy(id: string): Promise<Result<undefined, string>>
 }
 
 const HUES: readonly Hue[] = [1, 2, 3, 4, 5, 6, 7, 8]

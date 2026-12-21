@@ -1,11 +1,14 @@
 /**
  * The IdentityService of the core, in memory, behind the real identity client: the words it makes, the identity it
  * keeps with its words until the check of three of them makes the backup, and a restore that writes the identity of the
- * words at once. A restore takes the place of an identity without backup only when it is asked to. It counts every
+ * words at once, the deletion of the identity, its devices (`devicesCore.ts`) and the link of a device by a QR code
+ * (`linkCore.ts`). A restore takes the place of an identity without backup only when it is asked to. It counts every
  * call it gets.
  */
 import { WIRE_ERROR_CODE, createIdentityRpc } from '@numen/core-client'
 import { createCoreTransport, createLostConnection } from '@numen/core-client/testing'
+import { createDevicesCore } from './devicesCore'
+import { createLinkCore, type LinkCoreOptions } from './linkCore'
 
 /** The 12 recovery words the core makes. */
 export const RECOVERY_WORDS = [
@@ -25,12 +28,12 @@ export const RECOVERY_WORDS = [
 
 /** The identity the words of the computer belong to. */
 export const COMPUTER_IDENTITY = {
-  accountFingerprint: '3F2A 91C0 0000 1111 2222 3333 4444 5555',
+  accountFingerprint: '5B8E 20D4 0000 1111 2222 3333 4444 5555',
   deviceFingerprint: 'AAAA BBBB CCCC DDDD 0000 1111 2222 3333',
 } as const
 
 const NEW_IDENTITY = {
-  accountFingerprint: '7C1D 0E2B 6666 7777 8888 9999 AAAA BBBB',
+  accountFingerprint: '3F2A 91C0 7D4E 1B88 5A60 C2F7 0E39 84D1',
   deviceFingerprint: '1234 5678 9ABC DEF0 1234 5678 9ABC DEF0',
 } as const
 
@@ -49,7 +52,9 @@ export const COMPUTER_WORDS = [
   'access',
   'accident',
 ] as const
+
 interface IdentityCoreOptions {
+  readonly link?: LinkCoreOptions
   readonly failingCalls?: {
     readonly getIdentity?: number
     readonly generateRecoveryWords?: number
@@ -70,6 +75,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     startRestore: 0,
     getRecoveryWords: 0,
     confirmRecoveryWords: 0,
+    deleteIdentity: 0,
   }
   const sent = {
     created: [] as string[][],
@@ -79,6 +85,17 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   let identity: Fingerprints | undefined
   let keptWords: readonly string[] | undefined
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
+  const devices = createDevicesCore(() => identity?.deviceFingerprint)
+  const link = createLinkCore(
+    {
+      getAccountFingerprint: () => identity?.accountFingerprint,
+      join: (accountFingerprint) => {
+        identity = { ...COMPUTER_IDENTITY, accountFingerprint }
+      },
+      addDevice: devices.addDevice,
+    },
+    options.link,
+  )
 
   const isValid = (words: readonly string[], valid: readonly string[]): boolean =>
     words.length === 12 && words.every((word, index) => word === valid[index])
@@ -92,6 +109,8 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
 
   const transport = createCoreTransport({
     identity: {
+      ...link.handlers,
+      ...devices.handlers,
       getIdentity: () => {
         calls.getIdentity += 1
         if (calls.getIdentity <= failing.getIdentity) throw createLostConnection('the core stopped')
@@ -159,6 +178,12 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
         keptWords = undefined
         return {}
       },
+      deleteIdentity: () => {
+        calls.deleteIdentity += 1
+        identity = undefined
+        keptWords = undefined
+        return {}
+      },
     },
   })
 
@@ -168,6 +193,8 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     sent,
     getIdentity: () => identity,
     getKeptWords: () => keptWords,
+    /** The link calls the core got, and the other device of a link. */
+    link,
     /** Makes the next call of `name` fail as a lost connection. */
     failNext: (name: keyof typeof failing): void => {
       failing[name] = calls[name] + 1

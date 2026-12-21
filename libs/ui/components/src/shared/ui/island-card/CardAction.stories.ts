@@ -1,7 +1,7 @@
 /** One action of a card header: an icon, its label and the states the label and the button take. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { Plus } from '@lucide/vue'
-import { expect, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import CardAction from './CardAction.vue'
 
 const meta: Meta<typeof CardAction> = {
@@ -53,5 +53,21 @@ export const Disabled: Story = {
   args: { isDisabled: true },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('button', { name: 'Create' })).toBeDisabled()
+  },
+}
+
+/** A disabled action with a reason says the reason on hover and takes no press. */
+export const DisabledWithReason: Story = {
+  args: { isDisabled: true, disabledReason: 'Turn on the Garden plugin to create.', onClick: fn() },
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    const button = body.getByRole('button', { name: 'Create' })
+    await expect(button).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.hover(button)
+    await waitFor(() =>
+      expect(body.getByRole('tooltip')).toHaveTextContent('Turn on the Garden plugin to create.'),
+    )
+    await userEvent.click(button)
+    await expect(args.onClick).not.toHaveBeenCalled()
   },
 }

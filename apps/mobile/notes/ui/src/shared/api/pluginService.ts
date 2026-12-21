@@ -97,6 +97,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Ser
       const chunk = await reader.read()
       if (chunk.done) return
       const blocks = (pending + decoder.decode(chunk.value, { stream: true })).split('\n\n')
+      // Stryker disable next-line StringLiteral: split returns at least one part, so pop never falls back to the empty text
       pending = blocks.pop() ?? ''
       yield* readBlockEvents(blocks)
     }

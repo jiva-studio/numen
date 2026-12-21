@@ -97,6 +97,15 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `credentialsFile` | text | without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files.. One of `unset`, `passphrase`, `plaintext`. |
 
+### `app.history`
+
+| | | |
+| --- | --- | --- |
+| `size` | a number | most megabytes the kept versions of notes take. From 10 to 100000. |
+| `days` | a number | days a change stays in the history, 0 for no limit. From 0 to 3650. |
+| `mergeSeconds` | a number | seconds within which saves of one note make one version. From 0 to 3600. |
+| `maxNoteSize` | a number | most megabytes of a note whose versions are kept. From 1 to 100. |
+
 ### `md.numen.account`
 
 The settings of the plugin Numen Account.
@@ -160,7 +169,7 @@ The settings of the plugin Numen Agent.
 | `maxTokens` | a number | most tokens one answer may have. From 256 to 128000. |
 | `maxSteps` | a number | most model requests one task may make. From 1 to 1000. |
 
-### `md.numen.connections.compute`
+### `md.numen.compute`
 
 The settings of the plugin Numen Compute.
 
@@ -169,7 +178,7 @@ The settings of the plugin Numen Compute.
 | `server` | text | address of the Numen Compute server. |
 | `signInServer` | text | address of the server this device signs in to for Compute. |
 | `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice. |
-| `offerTranscriptionToAgent` | yes or no | let the agent transcribe recordings with Numen Compute. |
+| `offerTranscriptionToAgent` | yes or no | the agent transcribes recordings in Numen Compute instead of on this device. |
 
 ### `md.numen.connections.llm`
 
@@ -220,6 +229,19 @@ The settings of the plugin PDF Reader.
 | --- | --- | --- |
 | `defaultZoom` | text | zoom a PDF opens at. One of `page`, `width`, `100%`. |
 
+### `md.numen.sync`
+
+The settings of the plugin Numen Sync.
+
+| | | |
+| --- | --- | --- |
+| `server` | text | address of the server this device syncs with. |
+| `signInServer` | text | address of the server this device signs in to. |
+| `syncIntervalSeconds` | a number | seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour. |
+| `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
+| `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
+| `downloadOnDemand` | yes or no | notes and small images are downloaded at once. Files already on this device stay. |
+
 ### `md.numen.todos`
 
 The settings of the plugin Todos.
@@ -267,19 +289,6 @@ The settings of the plugin Saved Search.
 | --- | --- | --- |
 | `refreshMinutes` | a number | minutes a saved search whose tab is closed waits after its last run before an index change runs it again; 0 runs it at once. A saved search whose tab is open, and a change of its query, run at once. |
 | `defaultFolder` | text | folder of the vault, relative to the vault folder, that saved_search_create puts a note in when the agent names no folder; empty is the vault folder. |
-
-### `md.numen.tools.sync`
-
-The settings of the plugin Numen Sync.
-
-| | | |
-| --- | --- | --- |
-| `server` | text | address of the server this device syncs with. |
-| `signInServer` | text | address of the server this device signs in to. |
-| `syncIntervalSeconds` | a number | seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour. |
-| `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
-| `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
-| `downloadOnDemand` | yes or no | notes and small images are downloaded at once. Files already on this device stay. |
 
 ### `md.numen.tools.templates`
 

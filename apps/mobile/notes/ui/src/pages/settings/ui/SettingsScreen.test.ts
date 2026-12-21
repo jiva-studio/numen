@@ -1,0 +1,443 @@
+/**
+ * The settings screen of the phone over a phone kept in memory: the identity made, checked and restored there, the
+ * vault of the phone synced with a vault in the cloud, the subscription bought or switched, and a setting a plugin
+ * declares written. The native half is the NumenCore plugin of Capacitor.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import type * as Capacitor from '@capacitor/core'
+import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
+import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
+import SettingsScreen from './SettingsScreen.vue'
+
+const numenCore = vi.hoisted(() => ({
+  checkScreenLock: vi.fn(async () => undefined),
+  shareText: vi.fn(async (_text: { text: string }) => undefined),
+  copySensitiveText: vi.fn(async (_text: { text: string }) => undefined),
+}))
+
+vi.mock('@capacitor/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof Capacitor>()),
+  registerPlugin: () => numenCore,
+}))
+
+const mounted: VueWrapper[] = []
+
+async function openSettings(setup: PhoneSetup = {}, start: readonly string[] = []) {
+  const phone = await createSettingsPhone({ words: createRecoveryWordsApi(), ...setup })
+  const screen = mount(SettingsScreen, {
+    props: { apis: phone.apis, start },
+    attachTo: document.body,
+  })
+  mounted.push(screen)
+  await flushPromises()
+  return { ...phone, screen }
+}
+
+const getButton = (name: string | RegExp): HTMLButtonElement => {
+  const found = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => {
+    const text = button.getAttribute('aria-label') ?? button.textContent?.trim() ?? ''
+    return typeof name === 'string' ? text === name : name.test(text)
+  })
+  if (!found) throw new Error(`no button ${String(name)}`)
+  return found
+}
+
+async function tap(name: string | RegExp): Promise<void> {
+  getButton(name).click()
+  await flushPromises()
+}
+
+const getTitle = (screen: VueWrapper): string => screen.get('h1').text()
+
+async function writeCheckedWords(screen: VueWrapper, words: readonly string[]): Promise<void> {
+  for (const field of screen.findAll('input')) {
+    const position = Number((field.attributes('aria-label') ?? '').replace('Word ', ''))
+    await field.setValue(words[position - 1] ?? '')
+  }
+}
+
+beforeEach(() => {
+  numenCore.checkScreenLock.mockReset().mockResolvedValue(undefined)
+  numenCore.shareText.mockReset().mockResolvedValue(undefined)
+  numenCore.copySensitiveText.mockReset().mockResolvedValue(undefined)
+})
+
+afterEach(() => {
+  for (const screen of mounted.splice(0)) screen.unmount()
+  document.body.innerHTML = ''
+})
+
+describe('SettingsScreen', () => {
+  it('closes on Back on its first page and goes back one page elsewhere', async () => {
+    const { screen } = await openSettings({}, ['sync'])
+    expect(getTitle(screen)).toBe('Sync')
+
+    await tap('Back')
+    expect(getTitle(screen)).toBe('Settings')
+    expect(screen.emitted('close')).toBeUndefined()
+    await tap('Back')
+    expect(screen.emitted('close')).toHaveLength(1)
+  })
+
+  it('names the identity and the plan of the subscription on its first page', async () => {
+    const { screen } = await openSettings()
+
+    expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 3F2A … 84D1')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('100 GB yearly')
+  })
+
+  it('lists the sections of the plugins on its first page once their settings are read', async () => {
+    const { screen } = await openSettings()
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.find('[data-testid="settings-plex"]').exists()).toBe(true)
+      expect(screen.find('[data-testid="settings-agent"]').exists()).toBe(true)
+    })
+  })
+})
+
+describe('SettingsScreen making an identity', () => {
+  it('offers to create an identity or to restore one from words', async () => {
+    const { screen } = await openSettings({ hasIdentity: false }, ['account'])
+
+    expect(screen.find('[data-testid="create-identity"]').exists()).toBe(true)
+    expect(screen.find('[data-testid="restore-from-words"]').exists()).toBe(true)
+  })
+
+  it('shows the new words, creates the identity once they are written down, and asks for three of them', async () => {
+    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Create identity/)
+    expect(screen.get('[data-testid="recovery-words"]').text()).toContain(RECOVERY_WORDS[0])
+    expect(core.sent.created).toEqual([])
+
+    await tap('Written down')
+
+    expect(core.sent.created).toEqual([[...RECOVERY_WORDS]])
+    expect(getTitle(screen)).toBe('Check the words')
+    expect(screen.findAll('input')).toHaveLength(3)
+  })
+
+  it('shares and copies the new words from the foot of the page', async () => {
+    await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Create identity/)
+
+    await tap('Save')
+    await tap('Copy')
+
+    expect(numenCore.shareText).toHaveBeenCalledWith({ text: expect.stringContaining('1. legal') })
+    expect(numenCore.copySensitiveText).toHaveBeenCalledWith({ text: expect.stringContaining('12. yellow') })
+  })
+
+  it('makes the backup with the three right words and goes back to the identity', async () => {
+    const { screen } = await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Create identity/)
+    await tap('Written down')
+
+    await writeCheckedWords(screen, RECOVERY_WORDS)
+    await tap('Continue')
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(screen.text()).toContain('Recovery words checked')
+  })
+
+  it('stays on the check and says so when a word is wrong', async () => {
+    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Create identity/)
+    await tap('Written down')
+
+    await writeCheckedWords(screen, RECOVERY_WORDS.map(() => 'river'))
+    await tap('Continue')
+
+    expect(getTitle(screen)).toBe('Check the words')
+    expect(screen.get('[role="alert"]').text()).toBe('Some words are not valid.')
+    expect(core.sent.confirmed).toEqual([])
+  })
+
+  it('restores the identity of the computer from its 12 words', async () => {
+    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Restore from words/)
+    await screen.get('textarea').setValue(COMPUTER_WORDS.join(' '))
+    await tap('Restore')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        expect(getTitle(screen)).toBe('Account')
+      },
+      { timeout: 5000 },
+    )
+
+    expect(core.sent.restored.map((one) => one.words)).toEqual([[...COMPUTER_WORDS]])
+    expect(screen.text()).toContain('5B8E 20D4')
+  })
+
+  it('replaces an identity without backup by the one of the computer once the person agrees', async () => {
+    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
+    await tap(/Restore from words/)
+    expect(document.body.textContent).toContain('Replace the identity of this device?')
+    expect(getTitle(screen)).toBe('Account')
+
+    await tap('Replace')
+    await screen.get('textarea').setValue(COMPUTER_WORDS.join(' '))
+    await tap('Restore')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        expect(getTitle(screen)).toBe('Account')
+      },
+      { timeout: 5000 },
+    )
+
+    expect(core.sent.restored.map((one) => one.replaceUnsavedIdentity)).toEqual([true])
+    expect(screen.text()).toContain('5B8E 20D4')
+  })
+
+  it('keeps the identity without backup when the person cancels the replace', async () => {
+    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
+    await tap(/Restore from words/)
+
+    await tap('Cancel')
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(core.sent.restored).toEqual([])
+    expect(screen.find('textarea').exists()).toBe(false)
+  })
+
+  it('counts the words typed for a restore', async () => {
+    const { screen } = await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Restore from words/)
+
+    await screen.get('textarea').setValue(COMPUTER_WORDS.slice(0, 11).join(' '))
+
+    expect(screen.text()).toContain('11 of 12 words')
+  })
+})
+
+describe('SettingsScreen with the devices of the identity', () => {
+  async function openAccount() {
+    const opened = await openSettings({}, ['account'])
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(opened.screen.findAll('[data-testid="device"]')).toHaveLength(2)
+    })
+    return opened
+  }
+
+  it('shows the fingerprint of the identity in two lines of four groups', async () => {
+    const { screen } = await openAccount()
+
+    expect(screen.get('.code-heading__code').text()).toBe('3F2A 91C0 7D4E 1B88\n5A60 C2F7 0E39 84D1')
+  })
+
+  it('lists this phone and the other device of the identity, with the day the other was linked', async () => {
+    const { screen } = await openAccount()
+
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
+      expect.stringContaining('This device'),
+      expect.stringContaining('Linked 12 March'),
+    ])
+  })
+
+  it('shows the first and the last group of the fingerprint of each device, this phone marked', async () => {
+    const { screen } = await openAccount()
+
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
+      'Pixel 8This device1234 … DEF0',
+      'MacBook AirLinked 12 March09B4 E71A',
+    ])
+  })
+
+  it('removes the other device after the sheet asks', async () => {
+    const { screen } = await openAccount()
+
+    await tap(/MacBook Air/)
+    await tap('Remove')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.findAll('[data-testid="device"]')[1]?.text()).toContain('Removing')
+    })
+  })
+
+  it('deletes the identity from the phone after the sheet asks and forgets its subscription', async () => {
+    const { screen, core } = await openAccount()
+
+    await tap(/Delete identity/)
+    await tap('Delete')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(core.calls.deleteIdentity).toBe(1)
+      expect(screen.find('[data-testid="create-identity"]').exists()).toBe(true)
+    })
+    await tap('Back')
+    await flushPromises()
+    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('100 GB yearly')
+  })
+})
+
+describe('SettingsScreen with an identity without backup', () => {
+  it('stacks the backup first and opens the kept words once the screen lock passed', async () => {
+    const { screen } = await openSettings({ isBackedUp: false })
+    expect(screen.text()).toContain('Back up your identity')
+
+    await tap(/Back up your identity/)
+
+    expect(getTitle(screen)).toBe('Recovery words')
+    expect(screen.get('[data-testid="recovery-words"]').text()).toContain(RECOVERY_WORDS[11])
+  })
+
+  it('shows no word and says why when the screen lock does not pass', async () => {
+    numenCore.checkScreenLock.mockRejectedValue(new Error('the screen lock was cancelled'))
+    const { screen } = await openSettings({ isBackedUp: false })
+
+    await tap(/Back up your identity/)
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(screen.find('[data-testid="recovery-words"]').exists()).toBe(false)
+  })
+})
+
+describe('SettingsScreen syncing the vaults of the phone', () => {
+  async function openSync(setup: PhoneSetup = {}) {
+    const opened = await openSettings(setup, ['sync'])
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(opened.screen.find('[data-vault-name="Reading"]').exists()).toBe(true)
+    })
+    return opened
+  }
+
+  it('lists every vault of the phone with how it syncs, and the vaults in the cloud not on it', async () => {
+    const { screen } = await openSync()
+
+    const phone = screen.findAll('[data-testid="phone-vault"]').map((row) => row.text())
+    expect(phone).toEqual([
+      expect.stringContaining('Garden'),
+      expect.stringContaining('Recipes'),
+      expect.stringContaining('Only on this phone'),
+    ])
+    expect(screen.findAll('[data-testid="remote-vault"]').map((row) => row.attributes('data-vault-name'))).toEqual([
+      'Work',
+      'Reading',
+    ])
+  })
+
+  it('turns sync on for a vault of the phone after the sheet confirms it', async () => {
+    const { screen, plugin } = await openSync()
+
+    await screen.get('[data-vault-name="Journal"]').trigger('click')
+    await flushPromises()
+    await tap('Turn on sync')
+
+    expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
+      { vaultId: 'vault-journal', mode: 'new' },
+    ])
+  })
+
+  it('gets a vault in the cloud onto the phone after the sheet confirms it', async () => {
+    const { screen } = await openSync()
+
+    await screen.get('[data-testid="remote-vault"][data-vault-name="Reading"]').trigger('click')
+    await flushPromises()
+    await tap('Turn on sync')
+
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Reading"]').exists()).toBe(true)
+    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Reading"]').exists()).toBe(false)
+  })
+
+  it('removes a synced vault from the phone after the sheet asks, and offers it again in the cloud', async () => {
+    const { screen } = await openSync()
+
+    await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
+    await flushPromises()
+    await tap('Remove from this phone')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.find('[data-testid="phone-vault"][data-vault-name="Recipes"]').exists()).toBe(false)
+    })
+    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Recipes"]').exists()).toBe(true)
+  })
+
+  it('opens another vault of the phone before it removes the open one', async () => {
+    const { screen, shown } = await openSync()
+
+    await screen.get('[data-testid="phone-vault"][data-vault-name="Garden"]').trigger('click')
+    await flushPromises()
+    await tap('Remove from this phone')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(shown.map((one) => one.name)).toEqual(['Recipes'])
+    })
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Garden"]').exists()).toBe(false)
+  })
+
+  it('makes a new synced vault under the name given at the foot of the page', async () => {
+    const { screen, plugin } = await openSync()
+
+    await tap('New vault')
+    const name = document.body.querySelector<HTMLInputElement>('input[aria-label="Vault"]')
+    if (!name) throw new Error('no name field')
+    name.value = 'Seeds'
+    name.dispatchEvent(new Event('input'))
+    await tap('Create')
+
+    expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
+      { vaultId: 'vault-seeds', mode: 'new' },
+    ])
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Seeds"]').exists()).toBe(true)
+  })
+})
+
+describe('SettingsScreen with the subscription', () => {
+  it('shows the prices of the period chosen', async () => {
+    const { screen } = await openSettings({ subscription: createSubscription('none') }, ['subscription'])
+    expect(screen.text()).toContain('$5 / month')
+
+    screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+
+    expect(screen.text()).toContain('$50 / year')
+    expect(screen.text()).not.toContain('$5 / month')
+    expect(screen.text()).toContain('Save 17%')
+  })
+
+  it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
+    const { screen } = await openSettings({}, ['subscription'])
+
+    expect(screen.text()).toContain('100 GB yearly')
+    expect(screen.text()).toContain('12 March 2027')
+    expect(screen.text()).toContain('12.4 GB of 100 GB')
+  })
+
+  it('opens the terms and the privacy policy in the browser', async () => {
+    const { opened } = await openSettings({}, ['subscription'])
+
+    await tap(/Terms of Use/)
+    await tap(/Privacy Policy/)
+
+    expect(opened).toEqual(['https://example.com/terms', 'https://example.com/privacy'])
+  })
+})
+
+describe('SettingsScreen with the settings of the plugins', () => {
+  it('writes the option chosen for a setting and shows it in its row', async () => {
+    const { screen } = await openSettings({}, ['sync'])
+
+    await tap(/Sync interval/)
+    await tap('5 minutes')
+
+    expect(screen.text()).toContain('5 minutes')
+  })
+
+  it('shows the settings of the plex the core of the phone serves', async () => {
+    const { screen } = await openSettings({}, ['plex'])
+
+    expect(getTitle(screen)).toBe('Plex')
+    expect(screen.text()).toContain('Line thickness')
+  })
+})

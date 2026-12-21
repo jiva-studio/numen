@@ -14,7 +14,7 @@ import (
 // the container fills with a use case call, nor by holding a value of a use case type. The role is the one `go/adapter-role` reads.
 func TestNoDrivenAdapterRunsAUseCase(t *testing.T) {
 	if testing.Short() {
-		t.Skip("loads and type-checks libs/core/kernel, apps/desktop and apps/cli")
+		t.Skip("loads and type-checks libs/core/kernel and the applications")
 	}
 	adapters, core := load.LoadAdapterUniverse(t)
 	driven := 0

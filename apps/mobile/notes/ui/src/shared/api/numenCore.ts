@@ -1,16 +1,30 @@
 /**
  * The native half of the application: the NumenCore plugin of Capacitor, which starts the core, asks for the screen
- * lock of the phone before the recovery words are shown, and hands text to the share sheet and the clipboard. In a
+ * lock of the phone before the recovery words are shown, hands text to the share sheet and the clipboard, and opens a
+ * file in another app of the phone. In a
  * desktop browser under `npm run dev` the dev core replaces it; a release build has no such code.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
+/** The code the native plugin rejects `openFile` with when no app of the phone shows the file. */
+export const NO_APP = 'no-app'
+
 export interface NumenCorePlugin {
-  start(): Promise<{ port: number; dir: string; token: string; syncService: string }>
+  start(): Promise<{
+    port: number
+    dir: string
+    token: string
+    syncService: string
+    accountService: string
+    termsUrl: string
+    privacyUrl: string
+  }>
   /** Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass. */
   checkScreenLock(): Promise<void>
   shareText(request: { text: string }): Promise<void>
   copySensitiveText(request: { text: string }): Promise<void>
+  /** Shows the file at the absolute `path` in the app of the phone for its kind; rejects with `NO_APP` when none takes it. */
+  openFile(request: { path: string }): Promise<void>
   openAudio(): Promise<{ sourceId: string }>
   closeAudio(request: { sourceId: string; shouldDiscard: boolean }): Promise<void>
   addListener(

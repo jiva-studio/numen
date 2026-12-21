@@ -1,18 +1,16 @@
 /**
  * The calls of the identity the phone makes: reading it, making recovery words, creating the identity from them,
- * starting a restore from the words of another device, and the backup: the words the core keeps until then and the
- * check of three of them.
+ * starting a restore from the words of another device, deleting it from the phone; its backup (`backup`), the link of a
+ * device to it by a QR code (`link`) and its devices (`devices`).
  */
-import {
-  createIdentityClient,
-  type IdentityFailure,
-  type IdentityInfo,
-} from '@numen/core-client'
+import { createIdentityClient, type IdentityInfo } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
 import type { MobileClients } from '@/shared/api/clients'
-import type { PhoneIdentity, WordAnswer } from '../lib/identity'
-import { WORDS } from '../words'
+import type { PhoneIdentity } from '../lib/identity'
+import { type BackupApi, createBackupApi } from './backup'
+import { createDevicesApi, type DevicesApi } from './devices'
+import { describeFailure, runCall } from './failure'
+import { createLinkApi, type LinkApi } from './link'
 
 export interface IdentityApi {
   /** The identity of the phone, or undefined while it has none. */
@@ -24,21 +22,12 @@ export interface IdentityApi {
    * once.
    */
   startRestore(words: readonly string[]): Promise<Result<undefined, string>>
-  /** The recovery words the core keeps until the backup of the identity is made. */
-  getWords(): Promise<Result<readonly string[], string>>
-  /** Makes the backup when the three words are right; the core then deletes the words. */
-  confirmWords(answers: readonly WordAnswer[]): Promise<Result<undefined, string>>
+  /** Deletes the identity from the phone: its keys and its chain. */
+  delete(): Promise<Result<undefined, string>>
+  readonly backup: BackupApi
+  readonly link: LinkApi
+  readonly devices: DevicesApi
 }
-
-const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>> = {
-  invalidWords: WORDS.invalidWords,
-  identityExists: WORDS.identityExists,
-  keyStoreFailed: WORDS.keyStoreFailed,
-  noKeptWords: WORDS.noKeptWords,
-}
-
-const describeFailure = (failure: IdentityFailure): string =>
-  FAILURE_TEXTS[failure.error] ?? failure.message
 
 const readIdentity = (info: IdentityInfo): PhoneIdentity => ({
   accountFingerprint: info.accountFingerprint,
@@ -46,16 +35,8 @@ const readIdentity = (info: IdentityInfo): PhoneIdentity => ({
   isBackedUp: info.isBackedUp,
 })
 
-async function runCall<T>(call: () => Promise<Result<T, string>>): Promise<Result<T, string>> {
-  try {
-    return await call()
-  } catch (error) {
-    return asFailure(formatError(error))
-  }
-}
-
 export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
-  const { account, backup } = createIdentityClient(rpc)
+  const { account } = createIdentityClient(rpc)
   return {
     getIdentity: () =>
       runCall(async () => {
@@ -76,15 +57,13 @@ export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
         const started = await account.startRestore(words, true, true)
         return started.ok ? asValue(undefined) : asFailure(describeFailure(started.error))
       }),
-    getWords: () =>
+    delete: () =>
       runCall(async () => {
-        const kept = await backup.getWords()
-        return kept.ok ? asValue(kept.value) : asFailure(describeFailure(kept.error))
+        await account.delete()
+        return asValue(undefined)
       }),
-    confirmWords: (answers) =>
-      runCall(async () => {
-        const confirmed = await backup.confirmWords(answers)
-        return confirmed.ok ? asValue(undefined) : asFailure(describeFailure(confirmed.error))
-      }),
+    backup: createBackupApi(rpc),
+    link: createLinkApi(rpc),
+    devices: createDevicesApi(rpc),
   }
 }

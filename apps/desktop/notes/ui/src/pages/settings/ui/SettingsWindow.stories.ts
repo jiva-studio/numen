@@ -299,13 +299,13 @@ export const SettingsContributesOfAPlugin: Story = {
         createShippedInstallation(undefined, (pluginId) =>
           Promise.resolve(
             asValue(
-              pluginId === 'md.numen.tools.sync'
+              pluginId === 'md.numen.sync'
                 ? createMockReport()
                 : createMockReport({ downloads: [], artifacts: [] }),
             ),
           ),
         ),
-        { initialPluginId: ref('md.numen.tools.sync') },
+        { initialPluginId: ref('md.numen.sync') },
       ),
     }),
     template: `

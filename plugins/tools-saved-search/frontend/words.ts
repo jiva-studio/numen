@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** Words of the saved search tab. */
 export const WORDS = {
   computing: 'Computing',

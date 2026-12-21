@@ -23,6 +23,7 @@ options:
   --index <path>        where the index lives (default: platform cache directory)
   --registry <path>     where the vault list lives (default: platform config directory)
   --service-dir <name>  the folder a vault keeps its identity in (default: .numen)
+  --socket <path>       where serve answers and plugin call asks (default: beside the settings)
 `
 
 // Execute runs the command line and returns a process exit code. open supplies the
@@ -52,6 +53,7 @@ func ParseLocations(args []string) (Locations, []string, error) {
 	// Empty is the folder this installation writes into a vault by default,
 	// which is the answer for every other location here too.
 	fs.StringVar(&where.ServiceDir, "service-dir", "", "vault service folder")
+	fs.StringVar(&where.Socket, "socket", "", "where serve answers and plugin call asks")
 	fs.BoolVar(&where.SafeMode, "safe-mode", false, "disable plugins for emergency recovery")
 
 	// A plain parse: it stops at the first argument that is not a flag, which

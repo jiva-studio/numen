@@ -34,9 +34,7 @@ func (t *Trims) Start(ctx context.Context) {
 		}
 	})
 	t.running.Go(func() {
-		if err := t.keep.Execute(ctx); err != nil {
-			t.report(err)
-		}
+		t.keep.Execute(ctx, t.report)
 	})
 }
 

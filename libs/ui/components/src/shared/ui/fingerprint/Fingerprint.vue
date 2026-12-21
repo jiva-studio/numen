@@ -43,7 +43,6 @@ const tip = useTooltip()
         v-if="tip.at.value"
         :id="tip.id"
         :at="tip.at.value"
-        side="below"
         class="fingerprint__tip"
       >
         {{ value }}

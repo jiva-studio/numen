@@ -34,6 +34,8 @@ func TestTheErrorsOfAMissingKeychainAreAbsent(t *testing.T) {
 		"name has no owner":    fmt.Errorf("get: %w", dbus.Error{Name: "org.freedesktop.DBus.Error.NameHasNoOwner"}),
 		"not supported":        dbus.Error{Name: "org.freedesktop.DBus.Error.NotSupported"},
 		"access denied":        dbus.Error{Name: "org.freedesktop.DBus.Error.AccessDenied"},
+		"service exits":        dbus.Error{Name: "org.freedesktop.DBus.Error.Spawn.ChildExited"},
+		"service fails to run": dbus.Error{Name: "org.freedesktop.DBus.Error.Spawn.ExecFailed"},
 	} {
 		if !isKeychainAbsent(err) {
 			t.Errorf("%s: the keychain is not reported absent", name)

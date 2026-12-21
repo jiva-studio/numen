@@ -1,0 +1,36 @@
+{
+  "id": "md.numen.account",
+  "name": "Numen Account",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "Restores your identity, links your devices and manages your subscription on the account server",
+  "targets": ["desktop.notes", "mobile.notes"],
+  "contributes": {
+    "category": "connections",
+    "icon": "user-round"
+  },
+  "permissions": ["identity", "identity:link", "link:open"],
+  "services": ["md.numen.account"],
+  "backend": {
+    "entrypoint": "bin/numen-account",
+    "lifecycle": "persistent",
+    "requires": ["identity"]
+  },
+  "settings": [
+    {
+      "key": "server",
+      "type": "string",
+      "title": "Account server",
+      "description": "Address of the account server this device signs in to",
+      "default": "https://account.numen.md"
+    }
+  ],
+  "settingsViews": [{ "id": "subscription", "title": "Subscription", "page": "identity" }],
+  "legal": [
+    { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
+    { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" },
+    { "id": "refunds", "title": "Refunds", "url": "https://numen.md/sync/refunds" },
+    { "id": "support", "title": "Support", "url": "https://numen.md/sync/support" }
+  ],
+  "frontend": {}
+}

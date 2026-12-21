@@ -10,6 +10,7 @@ const RUNNABLE_APP_COMMANDS: ReadonlySet<string> = new Set([
   'app:vault.create',
   'app:settings.open',
   'app:file.reveal',
+  'app:note.create',
 ])
 
 /** Any text is a value of the argument. */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The three views of a vault side by side like desktops: Plex, the default slot, then the notes, then the chats.
- * A swipe sideways goes to the next view.
+ * A swipe sideways goes to the next view. Create note in an empty vault is emitted as `new-note`.
  */
 import { ScreenSwitch } from '@numen/mobile-ui'
 import { ChatsView } from '@/features/agent-chat'
@@ -19,6 +19,7 @@ const emit = defineEmits<{
   'open-item': [path: string]
   'drop-item': [path: string]
   'create-note': []
+  'new-note': []
   'open-chat': [id: string]
 }>()
 
@@ -35,17 +36,27 @@ function onCreateNote(): void {
   emit('create-note')
 }
 
+function onNewNote(): void {
+  emit('new-note')
+}
+
 function onOpenChat(id: string): void {
   emit('open-chat', id)
 }
 </script>
 
 <template>
-  <ScreenSwitch v-model="view" :screens="VIEWS">
+  <ScreenSwitch
+    v-model="view"
+    class="home-views"
+    :screens="VIEWS"
+    :motion="isSimpleTransition ? 'simple' : 'standard'"
+  >
     <template #plex><slot /></template>
     <template #notes>
       <NotesView
         :files="files"
+        :is-listing="isListing"
         :recent="recent"
         :fresh="fresh"
         :query="query"
@@ -56,8 +67,16 @@ function onOpenChat(id: string): void {
         @open="onOpenItem"
         @drop="onDropItem"
         @create="onCreateNote"
+        @new-note="onNewNote"
       />
     </template>
     <template #chats><ChatsView :chats="chats" @open="onOpenChat" /></template>
   </ScreenSwitch>
 </template>
+
+<style scoped>
+.home-views {
+  --screen-duration: 550ms;
+  --screen-scale: 0.91;
+}
+</style>

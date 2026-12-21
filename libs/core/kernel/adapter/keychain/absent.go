@@ -16,7 +16,9 @@ func isKeychainAbsent(err error) bool {
 		case "org.freedesktop.DBus.Error.ServiceUnknown",
 			"org.freedesktop.DBus.Error.NameHasNoOwner",
 			"org.freedesktop.DBus.Error.NotSupported",
-			"org.freedesktop.DBus.Error.AccessDenied":
+			"org.freedesktop.DBus.Error.AccessDenied",
+			"org.freedesktop.DBus.Error.Spawn.ChildExited",
+			"org.freedesktop.DBus.Error.Spawn.ExecFailed":
 			return true
 		}
 		return false

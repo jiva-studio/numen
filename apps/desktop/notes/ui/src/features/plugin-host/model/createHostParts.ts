@@ -71,13 +71,13 @@ export function createTabActionParts(deps: {
   }
 }
 
-/** The notes, files, buffers, vaults, texts and search index, and the workspace, commands and frame the window gives a plugin. */
+/** The notes, files, buffers, vaults, texts, search index and history, and the workspace, commands and frame the window gives a plugin. */
 export function createVaultServiceParts(deps: {
   readonly services: Pick<
     PluginServices,
     'workspace' | 'notes' | 'relations' | 'files' | 'buffers' | 'commands' | 'vaults' | 'window'
   >
-  readonly api: Pick<PluginHostApi, 'getPluginTexts' | 'getPluginSearch'>
+  readonly api: Pick<PluginHostApi, 'getPluginTexts' | 'getPluginSearch' | 'getPluginHistory'>
 }): HostParts {
   const { services } = deps
   return {
@@ -94,6 +94,7 @@ export function createVaultServiceParts(deps: {
       getVaults: () => services.vaults,
       getTexts: (pluginId) => deps.api.getPluginTexts(pluginId),
       getSearch: () => deps.api.getPluginSearch(),
+      getHistory: () => deps.api.getPluginHistory(),
     },
   }
 }

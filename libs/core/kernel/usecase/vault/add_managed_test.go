@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const managingPlugin = "md.numen.tools.sync"
+const managingPlugin = "md.numen.sync"
 
 func TestAManagedVaultKeepsItsManagerOnTheList(t *testing.T) {
 	t.Parallel()

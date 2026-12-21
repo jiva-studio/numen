@@ -278,6 +278,7 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
   const { pluginId } = target
   const rules = SERVICE_RULES
   const search = host.vault.getSearch()
+  const history = host.vault.getHistory()
   return pickDefinedParts<HostServices>({
     vault: guardService(createVault(pluginId, host, add), rules.vault, { check }),
     tabs: guardService(createTabs(host), rules.tabs, { check }),
@@ -288,6 +289,7 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
       check,
     }),
     search: search && guardService(search, rules.search, { check, path: 'search' }),
+    history: history && guardService(history, rules.history, { check, path: 'history' }),
   })
 }
 

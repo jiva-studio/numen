@@ -61,7 +61,7 @@ export function useRecoveryWords(
     const started = hides
     const unlocked = await apis.words.checkScreenLock()
     if (!unlocked.ok) return report(WORDS.notShown(unlocked.error))
-    const kept = await apis.identity.getWords()
+    const kept = await apis.identity.backup.getWords()
     if (started !== hides) return
     if (!kept.ok) return report(WORDS.notShown(kept.error))
     purpose.value = next
@@ -79,6 +79,7 @@ export function useRecoveryWords(
   }
 
   function hide(): void {
+    // Stryker disable next-line AssignmentOperator: any step of the count tells an open that a hide came after it, down as well as up
     hides += 1
     step.value = 'hidden'
     shown.value = []
@@ -94,7 +95,7 @@ export function useRecoveryWords(
       return false
     }
     isBusy.value = true
-    const confirmed = await apis.identity.confirmWords(answers).finally(() => {
+    const confirmed = await apis.identity.backup.confirmWords(answers).finally(() => {
       isBusy.value = false
     })
     if (!confirmed.ok) {

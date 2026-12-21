@@ -60,6 +60,7 @@ const IDLE: PluginContextHost = {
     getVaults: () => undefined,
     getTexts: () => undefined,
     getSearch: () => undefined,
+    getHistory: () => undefined,
   },
   ui: {
     window: {

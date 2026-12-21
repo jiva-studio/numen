@@ -11,7 +11,7 @@ import type { Scenario } from './scenario.js'
 import { readFileTarget, readRemoteVaultId, type FileTarget } from './syncRemoval.js'
 import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 
-export const SYNC_PLUGIN = 'md.numen.tools.sync'
+export const SYNC_PLUGIN = 'md.numen.sync'
 const ACCOUNT_PLUGIN = 'md.numen.account'
 /** The address the plugin signs in to is the one the server names as its own, and the key it trusts for the epochs of that server. */
 const SETTING_SERVER = 'server'
@@ -31,7 +31,7 @@ const COMMIT_LIMIT_MS = 30_000
 
 /** The plugins a scenario names, by the name a person reads: the id of the manifest and the file of the backend. */
 const PLUGINS: Readonly<Partial<Record<string, { readonly id: string; readonly backend: string }>>> = {
-  'Numen Sync': { id: SYNC_PLUGIN, backend: 'tools-sync' },
+  'Numen Sync': { id: SYNC_PLUGIN, backend: 'numen-sync' },
 }
 
 interface ProcessRow {
@@ -330,7 +330,7 @@ export class SyncDriver {
     await expect.poll(() => stand.readExpiredPaidSubscription(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toBe(subscription)
 
     const since = new Date()
-    await stand.restartServer()
+    await stand.restartAccountServer()
     try {
       await expect.poll(() => stand.readRetentionState(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toEqual({ hasErasure: true, vaultCount: 0 })
     } catch (failure) {
@@ -368,6 +368,10 @@ export class SyncDriver {
 
   async pause(): Promise<void> {
     await this.controlStand('stop the server').stopServer()
+  }
+
+  async pauseAccount(): Promise<void> {
+    await this.controlStand('stop the account server').stopAccountServer()
   }
 
   async resume(): Promise<void> {

@@ -1,4 +1,4 @@
-// Stryker disable StringLiteral: interface copy
+// Stryker disable StringLiteral: interface copy that code never compares
 /** Words used across the running plugins frontend. */
 export const WORDS = {
   title: 'Running plugins',

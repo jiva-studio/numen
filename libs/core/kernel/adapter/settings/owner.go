@@ -137,7 +137,7 @@ func (f *File) resetApp(declared manifest.Setting) {
 	case keyDevice:
 		f.Compute.Device = getAppString(keyDevice)
 	default:
-		f.Editor.reset(declared.Key)
+		f.Sections.reset(declared.Key)
 		f.Search.reset(declared.Key)
 	}
 }

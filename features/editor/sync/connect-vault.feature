@@ -39,10 +39,12 @@ Feature: Connect a vault to Numen Sync
   Rule: The title bar offers to sync the open vault that does not sync
 
     Scenario: The title bar shows that the open vault does not sync
+      Given the person opens the sync settings
       Then the title bar offers to sync the vault "Test"
 
     Scenario: A vault syncs from the title bar
-      Given the title bar lists the vault "Test" as "Click to start syncing"
+      Given the person opens the sync settings
+      And the title bar lists the vault "Test" as "Click to start syncing"
       When the person syncs the vault "Test" from the title bar
       Then the title bar lists the vault "Test" as synced
       And the sync settings list the synced vault "Test"

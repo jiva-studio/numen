@@ -87,7 +87,7 @@ describe('fetchFile and dropDownload', () => {
           fetchFile: () =>
             create(FetchFileResponseSchema, {
               error: ErrorCode.UNAVAILABLE,
-              detail: 'plugin md.numen.tools.sync is not started: it requires identity',
+              detail: 'plugin md.numen.sync is not started: it requires identity',
               unmetRequirement: 'identity',
             }),
         },
@@ -99,7 +99,7 @@ describe('fetchFile and dropDownload', () => {
     expect(result).toStrictEqual({
       ok: false,
       error: {
-        message: 'plugin md.numen.tools.sync is not started: it requires identity',
+        message: 'plugin md.numen.sync is not started: it requires identity',
         unmetRequirement: 'identity',
       },
     })

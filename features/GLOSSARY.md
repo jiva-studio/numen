@@ -598,20 +598,20 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: What the person buys to sync their vaults with Numen Sync, for the identity and not for one computer. Numen Account sells and shows it; the account server tells where it stands: no subscription, active, ended with changes still sent, read only, or deleted; the app only shows it.
 - States: no identity ("Needs an identity" as the badge, the card says what the subscription does), no subscription (the links "Choose a plan" and "I have a key", no badge), active (rows Plan, Renews, Storage), paid by a license key (rows Billing "Paid and managed by the owner of the license key", Plan, Active until, Storage), Payment failed (changes keep syncing until a date, the button "Update payment method"), Read only (changes stay on this device, the cloud deletes the vaults on a date, the plan row ends with "— ended <date>", the button "Renew <size> <period>" and the links "Choose another plan" and "I have a key"), Deleted.
 - Actions: "Subscribe" in the dialog "Choose a plan" of the card "Subscription" of Numen Account on the page "Identity and licenses"; it opens the payment page in the system browser and the card follows the payment. An active subscription changes its plan from "Change plan" of the "..." menu of the card: the dialog "Choose a plan" opens on the period of the current plan with nothing picked, the tile of the current plan tagged "Current plan" and not to pick, and the button reads "Change plan"; choosing another plan asks "Switch to 250 GB monthly?" with "Now", "New plan", "Charged now" (the difference for the rest of this period, to the card on file) or "Next invoice" when the adjustment is deferred, answered "Switch to 250 GB monthly" or "Cancel". The plan changes only after "Switch to 250 GB monthly".
-- Texts: "Sync needs a subscription", "Subscription ended: changes are sent until <date>", "Subscription ended: changes stay on this device" (plugins/tools-sync/backend/usecase/subscription/warn.go, plugins/tools-sync/frontend/words.ts).
+- Texts: "Sync needs a subscription", "Subscription ended: changes are sent until <date>", "Subscription ended: changes stay on this device" (plugins/numen-sync/backend/usecase/subscription/warn.go, plugins/numen-sync/frontend/words.ts).
 - Not: not a license key; there is no key to enter. Nothing about a payment or a card is kept in the app.
 
 ### sync server and session
 
 - Is: The sync server is the program plugin "Numen Sync" syncs the vaults with; its address is the setting "Sync server" of the plugin. Numen Sync signs in with the identity of this device at the account server, whose address is the setting "Sign-in server" of the plugin, and the sync server takes the session the account server opened. A session is what the account server gives a device that signed in. Numen Sync keeps it in memory, signs in again before it ends, and and tries again at a fixed interval where it cannot sign in. It signs in again only when the renewal comes due, not at the moment the server ends the session.
 - States: signed in; not signed in, with the plugin warning about why; no identity on this device, with no warning, since such a device does not use Numen Sync.
-- Texts: "Could not reach the sync server", "Update Numen", "Could not sign in", "Could not read this device's identity. Check the system keychain." (plugins/tools-sync/backend/usecase/session/failure/failure.go).
+- Texts: "Could not reach the sync server", "Update Numen", "Could not sign in", "Could not read this device's identity. Check the system keychain." (plugins/numen-sync/backend/usecase/session/failure/failure.go).
 - Not: not a login and not a password. A session is not the identity, and the server sees the public signing key of the device and its signed device chain, and never the recovery words or a private key of the identity.
 
 ### sync status
 
 - Is: The item of Numen Sync in the title bar, shown only on a device with an identity where Numen Sync is chosen. It says the state of the synced vaults ("Syncing…", "Synced") and opens the list "Synced vaults". While the open vault does not sync, the item shows the square of a vault that does not sync and "Not syncing", and the list "Synced vaults" names the open vault first with "Click to start syncing"; a click on that row syncs the open vault, with the same questions, and the row then shows the vault as the other synced vaults.
-- Texts: "Syncing…", "Synced", "Not syncing", "Click to start syncing" (plugins/tools-sync/frontend/words.ts).
+- Texts: "Syncing…", "Synced", "Not syncing", "Click to start syncing" (plugins/numen-sync/frontend/words.ts).
 - Not: not the card "Synced vaults" of the settings. The badge shows no percent; the ring of each vault in the list shows its progress.
 
 ### share
@@ -619,19 +619,19 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Is: A folder of a synced vault that its owner lets other people read. The folder is chosen with "Share..." on a folder of the file tree; the readers get changes of the folder only, never the rest of the vault.
 - States: shared with its readers; ended (the owner stopped sharing, or removed the reader).
 - Actions: "Share...", "Share", "Remove", "Stop sharing".
-- Texts: "A folder inside a shared folder cannot be shared", "A folder containing a shared folder cannot be shared" (plugins/tools-sync/frontend/words.ts).
+- Texts: "A folder inside a shared folder cannot be shared", "A folder containing a shared folder cannot be shared" (plugins/numen-sync/frontend/words.ts).
 - Not: not a synced vault and not a copy. A person removed from a share keeps what they already have.
 
 ### reader
 
-- Is: A person who reads a share, with an identity of their own. A reader needs no subscription. An identity that only reads shares holds nothing paid: when it is not used, the account server deletes it at most 12 months after its last use, and it loses its shares. The owner sends a link, and allows the device that opens it after comparing the confirmation code on both screens. The owner sees the device by its name and identity fingerprint.
-- Texts: "Devices that can read this folder", "Remove access", "Code" (plugins/tools-sync/frontend/words.ts).
+- Is: A person who reads a share, with an identity of their own. A reader needs no subscription. When an identity that only reads shares is not used, the account server deletes it 12 months after its last use, and it loses its shares. The owner sends a link, and allows the device that opens it after comparing the confirmation code on both screens. The owner sees the device by its name and identity fingerprint.
+- Texts: "Devices that can read this folder", "Remove access", "Code" (plugins/numen-sync/frontend/words.ts).
 - Not: not a collaborator: a reader never writes.
 
 ### invitation
 
 - Is: A text the owner sends to a reader after "Share". It is not secret, and only the reader it was made for can use it. The reader pastes it into "Receive" of the plugin Numen Sync, and the shared folder arrives as a shared vault.
-- Texts: "Invitation", "Paste the invitation here", "Receive", "This invitation is for another person" (plugins/tools-sync/frontend/words.ts).
+- Texts: "Invitation", "Paste the invitation here", "Receive", "This invitation is for another person" (plugins/numen-sync/frontend/words.ts).
 
 ### shared vault
 

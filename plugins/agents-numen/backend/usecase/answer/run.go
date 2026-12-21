@@ -6,11 +6,16 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 )
+
+// maxConcurrentCalls is how many adjacent read-only tool calls of one answer run at once. A call of any
+// other tool runs alone, after the calls before it end.
+const maxConcurrentCalls = 3
 
 // errChat is a turn the model could not be asked for. It stops the run.
 var errChat = errors.New("the model could not be asked")
@@ -96,20 +101,95 @@ func cleanToolCalls(calls []conversation.ToolCall) {
 }
 
 func (r *run) runToolCalls(ctx context.Context, messages []conversation.Message, calls []conversation.ToolCall) ([]conversation.Message, error) {
-	for _, call := range calls {
-		result, err := r.callTool(ctx, call)
+	for start := 0; start < len(calls); {
+		end := start + 1
+		if r.isReadOnly(calls[start]) {
+			for end < len(calls) && r.isReadOnly(calls[end]) {
+				end++
+			}
+		}
+		results, err := r.runBatch(ctx, calls[start:end])
 		if err != nil {
 			return messages, err
 		}
-		messages = append(messages, conversation.Message{Role: "tool", ToolCallID: call.ID, Text: result, ToolCalls: nil})
+		for i, call := range calls[start:end] {
+			messages = append(messages, conversation.Message{Role: "tool", ToolCallID: call.ID, Text: results[i], ToolCalls: nil})
+		}
+		start = end
 	}
 	return messages, nil
 }
 
-func (r *run) callTool(ctx context.Context, call conversation.ToolCall) (string, error) {
-	if err := r.send(&acp.TaskFrame{Update: &acp.TaskFrame_ToolCall{ToolCall: describeCall(r.listed, call)}}); err != nil {
-		return "", err
+func (r *run) isReadOnly(call conversation.ToolCall) bool {
+	tool, isListed := r.listed[call.Name]
+	return isListed && tool.IsReadOnly
+}
+
+func (r *run) runBatch(ctx context.Context, calls []conversation.ToolCall) ([]string, error) {
+	for _, call := range calls {
+		if err := r.send(&acp.TaskFrame{Update: &acp.TaskFrame_ToolCall{ToolCall: describeCall(r.listed, call)}}); err != nil {
+			return nil, err
+		}
 	}
+	batchCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	batch := &callBatch{mu: sync.Mutex{}, sendMu: sync.Mutex{}, results: make([]string, len(calls)), failure: nil, cancel: cancel}
+	slots := make(chan struct{}, maxConcurrentCalls)
+	var running sync.WaitGroup
+	for i, call := range calls {
+		if !acquireSlot(batchCtx, slots) {
+			break
+		}
+		running.Go(func() {
+			defer func() { <-slots }()
+			text, err := r.callTool(batchCtx, call, &batch.sendMu)
+			batch.finish(i, text, err)
+		})
+	}
+	running.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if batch.failure != nil {
+		return nil, batch.failure
+	}
+	return batch.results, nil
+}
+
+func acquireSlot(ctx context.Context, slots chan struct{}) bool {
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return false
+	}
+	if ctx.Err() != nil {
+		<-slots
+		return false
+	}
+	return true
+}
+
+// callBatch collects the results of calls that run side by side, in the order of the calls, and the first
+// failure among them, which cancels the calls still running.
+type callBatch struct {
+	mu      sync.Mutex
+	sendMu  sync.Mutex
+	results []string
+	failure error
+	cancel  context.CancelFunc
+}
+
+func (b *callBatch) finish(index int, text string, err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.results[index] = text
+	if err != nil && b.failure == nil && !errors.Is(err, context.Canceled) {
+		b.failure = err
+		b.cancel()
+	}
+}
+
+func (r *run) callTool(ctx context.Context, call conversation.ToolCall, sendMu *sync.Mutex) (string, error) {
 	result := conversation.ToolResult{Text: "error: there is no tool " + strconv.Quote(call.Name), IsError: true}
 	if _, isListed := r.listed[call.Name]; isListed {
 		result = r.tools.CallTool(ctx, call.Name, call.Arguments, r.scope)
@@ -121,6 +201,8 @@ func (r *run) callTool(ctx context.Context, call conversation.ToolCall) (string,
 	if result.IsError {
 		status = acp.ToolCallStatus_TOOL_CALL_STATUS_FAILED
 	}
+	sendMu.Lock()
+	defer sendMu.Unlock()
 	if err := r.send(&acp.TaskFrame{Update: &acp.TaskFrame_ToolCallUpdate{
 		ToolCallUpdate: &acp.ToolCallUpdate{ToolCallId: call.ID, Status: &status},
 	}}); err != nil {

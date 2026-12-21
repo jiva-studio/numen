@@ -50,7 +50,9 @@ check_libc: libc
 ## the Android project.
 interface:
 	cd ../../../libs/ui/components && npm run build
+	cd ../../../libs/ui/mobile && npm run build
 	cd ../../../plugins/views-plex-graph && npm run build
+	cd ../../../plugins/tools-taxonomy && npm run build
 	cd ui && npm run build && npx cap sync android
 
 ## apk builds the debug application.

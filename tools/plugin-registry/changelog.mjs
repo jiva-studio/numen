@@ -12,9 +12,9 @@ export const CHANGELOG_VERSIONS = 30
 const runGit = (root, args) =>
   execTool('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
-/** The commits that touched `path`, newest first: hash, committer date and subject. */
-export const readCommits = (root, path) =>
-  runGit(root, ['log', '--format=%H%x09%cI%x09%s', '--', path])
+/** The commits up to `ref` that touched `path`, newest first: hash, committer date and subject. */
+export const readCommits = (root, path, ref = 'HEAD') =>
+  runGit(root, ['log', '--format=%H%x09%cI%x09%s', ref, '--', path])
     .split('\n')
     .filter(Boolean)
     .map((line) => {
@@ -83,12 +83,12 @@ export const countContributors = (authors, accounts = new Map()) => {
 }
 
 /**
- * The author of each commit that touched `path`, newest first, as `.mailmap` names them.
+ * The author of each commit up to `ref` that touched `path`, newest first, as `.mailmap` names them.
  *
  * @returns {{ hash: string, name: string, email: string }[]}
  */
-export const readAuthors = (root, path) =>
-  runGit(root, ['log', '--format=%H%x09%aN%x09%aE', '--', path])
+export const readAuthors = (root, path, ref = 'HEAD') =>
+  runGit(root, ['log', '--format=%H%x09%aN%x09%aE', ref, '--', path])
     .split('\n')
     .filter(Boolean)
     .map((line) => {
@@ -98,23 +98,24 @@ export const readAuthors = (root, path) =>
 
 /**
  * The version, changelog, last change date and contributors of the plugin folder `folder` under
- * `plugins/`. The last change is the newer of the last commit to the folder and the last version,
- * which a commit to a module the plugin is built from can give; the contributors are those of the
- * folder.
+ * `plugins/` up to `ref`. The last change is the newer of the last commit to the folder and the last
+ * version, which a commit to a module the plugin is built from can give; the contributors are those
+ * of the folder.
  *
  * @param {string} root - the repository root
  * @param {string} folder - the plugin folder name
  * @param {Map<string, { login: string, avatarUrl: string | null }>} [accounts] - GitHub accounts by commit hash
+ * @param {string} [ref] - the commit the history ends at
  * @returns {{ version: string | null, changelog: { version: string, date: string, changes: string[] }[], updatedAt: string | null, contributors: { name: string, commits: number, login: string | null, avatarUrl: string | null }[] }}
  */
-export const readInternalHistory = (root, folder, accounts = new Map()) => {
-  const commits = readCommits(root, `plugins/${folder}`)
-  const versions = listPluginVersions(root, folder)
+export const readInternalHistory = (root, folder, accounts = new Map(), ref = 'HEAD') => {
+  const commits = readCommits(root, `plugins/${folder}`, ref)
+  const versions = listPluginVersions(root, folder, ref)
   const dates = [commits[0]?.date, versions.at(-1)?.date].filter(Boolean)
   return {
     version: versions.at(-1)?.version ?? null,
     changelog: listChangelog(versions),
     updatedAt: dates.sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null,
-    contributors: countContributors(readAuthors(root, `plugins/${folder}`), accounts),
+    contributors: countContributors(readAuthors(root, `plugins/${folder}`, ref), accounts),
   }
 }

@@ -4,6 +4,7 @@ export {
   getVaultAvatar,
   getVaultTitle,
   type SyncedVault,
+  type SyncedVaults,
   type Vault,
   type VaultApi,
 } from './lib/vault'

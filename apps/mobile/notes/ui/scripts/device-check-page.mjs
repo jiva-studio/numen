@@ -96,23 +96,28 @@ async function openView(page, name) {
   await waitFor(`the ${name} view`, () => isCurrent(page, name))
 }
 
-/** @param {Page} page */
-async function openSyncScreen(page) {
-  const screen = page.locator(byTestId('sync-screen'))
-  if (await isShown(screen)) return
+const SETTINGS = byTestId('settings-screen')
+
+/**
+ * Opens the settings from the vault sheet, then the page of the section.
+ * @param {Page} page
+ * @param {string} section
+ */
+async function openSettings(page, section) {
   await openView(page, 'Notes')
   await page.locator(AVATAR).click()
   await page.locator(`[role="dialog"] ${byTestId('open-settings')}`).click()
-  await waitFor('the Numen Sync screen', () => isShown(screen))
+  await waitFor('the settings', () => isShown(page.locator(SETTINGS)))
+  await page.locator(byTestId(`settings-${section}`)).click()
 }
 
 /** @param {Page} page */
-async function closeSyncScreen(page) {
-  await page.locator(byTestId('back')).click()
-  await waitFor(
-    'the Numen Sync screen to close',
-    async () => !(await isShown(page.locator(byTestId('sync-screen')))),
-  )
+async function closeSettings(page) {
+  const back = page.locator(`button[aria-label="Back"]`).last()
+  while (await isShown(page.locator(SETTINGS))) {
+    await back.click()
+    await page.waitForTimeout(400)
+  }
 }
 
 /**
@@ -166,17 +171,13 @@ async function openFile(page, path) {
   await row.click()
 }
 
-// A note opens on its page. Any other file is downloaded and brings Plex forward; the plex draws notes only, so it
-// keeps its focus.
 /**
  * @param {Page} page
  * @param {string} path
  */
 async function waitForShown(page, path) {
-  await waitFor(`${path} to be shown`, async () =>
-    path.endsWith('.md')
-      ? isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`))
-      : (await isCurrent(page, 'Views')) && (await isCurrent(page, 'Plex')),
+  await waitFor(`${path} to be shown`, () =>
+    isShown(page.locator(`${byTestId('note-page')}[data-path="${path}"]`)),
   )
 }
 
@@ -187,31 +188,35 @@ const actions = {
   },
 
   async restore(page, words) {
-    await openSyncScreen(page)
+    await openSettings(page, 'account')
     await page.locator(byTestId('restore-from-words')).click()
-    await page.locator(byTestId('recovery-words')).fill(words)
-    await page.locator(byTestId('restore')).click()
-    await waitFor('the vaults of the restored identity', async () => {
+    await page.locator(`${byTestId('restore-words')} textarea`).fill(words)
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await waitFor('the restored identity', async () => {
       if (await isShown(page.locator(byTestId('invalid-words'))))
         throw new WaitError('the recovery words were refused')
-      return isShown(page.locator(byTestId('remote-vault')))
+      return !(await isShown(page.locator(byTestId('restore-words'))))
     })
-    await closeSyncScreen(page)
+    await closeSettings(page)
   },
 
   async connect(page, vault) {
-    await openSyncScreen(page)
+    await openSettings(page, 'sync')
     const row = page.locator(`${byTestId('remote-vault')}[data-vault-name="${vault}"]`)
-    await waitFor(`the vault ${vault} on the Numen Sync screen`, () => isShown(row))
-    await row.locator(byTestId('connect-vault')).click()
-    const confirm = page.locator(byTestId('confirm-connect'))
-    if (await confirm.isVisible({ timeout: 2_000 }).catch(() => false)) await confirm.click()
-    const status = page.locator(byTestId('vault-status'))
+    await waitFor(`the vault ${vault} in the settings of Numen Sync`, () => isShown(row))
+    await row.click()
+    await page.getByRole('button', { name: 'Turn on sync', exact: true }).click()
+    const status = page.locator(`${byTestId('phone-vault')}[data-vault-name="${vault}"]`)
     await waitFor(
       `the status Synced of ${vault}`,
       async () => (await isShown(status)) && (await status.first().innerText()).includes('Synced'),
     )
-    await closeSyncScreen(page)
+    await closeSettings(page)
+    await page.locator(AVATAR).click()
+    await page.locator('[role="dialog"] button', { hasText: vault }).first().click()
+    await waitFor(`the vault ${vault} open`, async () =>
+      ((await page.locator(AVATAR).getAttribute('aria-label')) ?? '').startsWith(vault),
+    )
   },
 
   'expect-listed': (page, path) =>
@@ -230,7 +235,9 @@ const actions = {
 
   async open(page, path) {
     await openFile(page, path)
-    await waitForShown(page, path)
+    // A file that is not a note opens in another app, which the page does not see; device-check.sh reads its start
+    // from the log of the phone.
+    if (path.endsWith('.md')) await waitForShown(page, path)
   },
 
   'expect-shown': (page, path) => waitForShown(page, path),

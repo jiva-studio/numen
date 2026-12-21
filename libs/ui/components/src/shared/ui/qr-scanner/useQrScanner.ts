@@ -3,6 +3,7 @@ import {
   FRAMES_PER_SECOND,
   getCameraFailure,
   getRememberedCamera,
+  isCameraAsked,
   isMissingCamera,
   readStreamCamera,
   rememberCamera,
@@ -18,7 +19,7 @@ import { useCameraList } from './useCameraList'
 /** How long a code that stays in front of the camera is not reported again. */
 const SAME_CODE_PAUSE_MS = 2000
 
-/** How long the camera may take to open before the scanner reports it unavailable. */
+/** How long the camera may take to open before the scanner reports it unavailable, unless the person is asked for it first. */
 const CAMERA_OPEN_MS = 10_000
 
 /** The pauses before each new try when the machine says it has no camera: it may not have listed its devices yet. */
@@ -35,11 +36,20 @@ function openInTime(open: ScannerCamera, deviceId: string): OpeningCamera {
   let cancel = (): void => undefined
   const stream = new Promise<MediaStream>((resolve, reject) => {
     let isLate = false
-    const timer = setTimeout(() => {
-      isLate = true
-      reject(new Error('The camera did not open in time.'))
-    }, CAMERA_OPEN_MS)
+    let isSettled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    runInBackground(
+      isCameraAsked().then((isAsked) => {
+        if (isAsked || isLate || isSettled) return
+        timer = setTimeout(() => {
+          isLate = true
+          reject(new Error('The camera did not open in time.'))
+        }, CAMERA_OPEN_MS)
+      }),
+      () => undefined,
+    )
     const fail = (cause: unknown): void => {
+      isSettled = true
       clearTimeout(timer)
       reject(cause)
     }
@@ -49,6 +59,7 @@ function openInTime(open: ScannerCamera, deviceId: string): OpeningCamera {
     }
     try {
       open(deviceId === '' ? undefined : deviceId).then((opened) => {
+        isSettled = true
         clearTimeout(timer)
         if (isLate) stopStream(opened)
         else resolve(opened)

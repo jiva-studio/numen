@@ -34,18 +34,18 @@ The Go shards read the build cache their module's own CI saves (`go-build-core-u
 
 ## The issues
 
-Each target has one issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The issue closes when efficacy reaches 85% (or no survivor is left) and reopens when efficacy drops below 85%. A target with a shard that did not finish keeps its issue unchanged.
+Each target has at most one open issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The issue closes when efficacy reaches 85% (or no survivor is left). A closed issue is never reopened: when efficacy drops below 85% again, a new issue opens and names the closed one (`Follows #N`). A target with a shard that did not finish keeps its issue unchanged.
 
 A survivor is killed by a new or stronger test. For the survivor `budget.go:42 CONDITIONALS_BOUNDARY: a > b → a >= b`, a test calls the function with `a == b` and asserts the result; the pull request is `test(flashcards-studio): ...` and changes `budget_test.go` only.
 
 When no test can kill a survivor, the mutant is equivalent or the code is dead:
 
-- an equivalent mutant behaves like the code on every input. It gets an inline directive with the reason, in the test pull request. Stryker reads `// Stryker disable next-line <Mutator>: <reason>` (also `disable all` and `restore`); gomutants reads `// gomutants:disable <MUTATOR> reason="<reason>"` on the same line, the next line, a function doc comment, or as a regexp.
+- an equivalent mutant behaves like the code on every input. It gets an inline directive with the reason, in the test pull request. Stryker reads `// Stryker disable next-line <Mutator>: <reason>` (also `disable all` and `restore`); gomutants reads `// gomutants:disable <MUTATOR> reason="<reason>"` on the same line, the next line, a function doc comment, or as a regexp. A directive whose reason is under three words or admits a missing test fails the checks `go/lint-config` and `ts/discipline`; the number of directives has no ceiling.
 - dead code is removed in a separate `refactor` pull request, which leaves the test pull request as it is.
 
 Production code does not change in a test pull request. CI fails a pull request of type `test` that changes a file other than tests, test support, `testdata`, `tests/`, `features/` and the Stryker config; a diff that only adds directives, or only changes the `"version"` of a `manifest.json` or `package.json`, passes (`tools/git-hooks/check-test-files.mjs`).
 
-Interface copy is not mutated: each `words.ts` file opens with `// Stryker disable StringLiteral: interface copy`. Code that decides on strings lives outside `words.ts`; a string in a `words.ts` that code compares or passes on, such as a `case` label or an identifier, has `// Stryker restore next-line StringLiteral` on the line above it.
+Interface copy is not mutated: each `words.ts` file opens with `// Stryker disable StringLiteral: interface copy that code never compares`. Code that decides on strings lives outside `words.ts`; a string in a `words.ts` that code compares or passes on, such as a `case` label or an identifier, has `// Stryker restore next-line StringLiteral` on the line above it.
 
 Test support is not mutated: files under `testing/`, `testsupport/` and `fixtures/` folders, `*_test.go`, `*.test.ts`, `*.stories.ts` and `testdata/`.
 

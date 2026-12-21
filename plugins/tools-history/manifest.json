@@ -1,0 +1,29 @@
+{
+  "id": "md.numen.tools.history",
+  "name": "History",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "The changes made to the files of a vault, by you, by agents and by plugins, with undo",
+  "targets": ["desktop.notes"],
+  "contributes": {
+    "category": "tools",
+    "feature": "vault history",
+    "tabKinds": [
+      {
+        "kind": "history",
+        "title": "History",
+        "icon": "rotate-ccw-clock"
+      }
+    ],
+    "commands": [
+      {
+        "id": "history.open",
+        "title": "Open history",
+        "icon": "rotate-ccw-clock"
+      }
+    ]
+  },
+  "permissions": ["history:read", "history:write", "vault:read"],
+  "frontend": {},
+  "isOffByDefault": true
+}

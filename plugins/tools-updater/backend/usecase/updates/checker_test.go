@@ -15,10 +15,12 @@ type fakeFetcher struct {
 	manifest  release.Manifest
 	err       error
 	requested []string
+	callers   []Caller
 }
 
-func (f *fakeFetcher) Fetch(_ context.Context, endpoint string) (release.Manifest, error) {
+func (f *fakeFetcher) Fetch(_ context.Context, endpoint string, caller Caller) (release.Manifest, error) {
 	f.requested = append(f.requested, endpoint)
+	f.callers = append(f.callers, caller)
 	return f.manifest, f.err
 }
 
@@ -27,7 +29,7 @@ func newManifest() release.Manifest {
 		Version: "2026.10.1", Build: 950, Commit: "abc1234", Stamp: "", Channel: "stable",
 		Notes: "", Released: "2026-10-15T12:00:00Z",
 		Files: []release.File{
-			{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/setup.exe", Size: 10, SHA256: "hash"},
+			{Name: "numen-windows-setup.exe", Platform: "windows", Arch: "amd64", Kind: "exe", URL: "https://dl.numen.md/releases/v2026.10.1/setup.exe", Size: 10, SHA256: "hash"},
 		},
 	}
 }
@@ -63,7 +65,7 @@ func TestACheckOfANewerBuildReportsTheUpdate(t *testing.T) {
 	if status.State != StateAvailable || status.Update == nil {
 		t.Fatalf("status = %+v", status)
 	}
-	if status.Update.Version != "2026.10.1" || status.Update.DownloadURL != "https://dl.numen.md/setup.exe" {
+	if status.Update.Version != "2026.10.1" || status.Update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/setup.exe" {
 		t.Errorf("update = %+v", status.Update)
 	}
 	if status.Update.File == nil || status.Update.File.SHA256 != "hash" {
@@ -226,10 +228,10 @@ func TestACheckOfAStoreInstallRequestsNothingAndReportsNoUpdate(t *testing.T) {
 func TestACheckFromAnAppImageReportsTheAppImageOfItsArchitecture(t *testing.T) {
 	manifest := newManifest()
 	manifest.Files = append(manifest.Files,
-		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/numen.tar.gz", Size: 10, SHA256: "tar"},
-		release.File{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/numen-arm64.AppImage", Size: 10, SHA256: "image"},
+		release.File{Name: "numen-linux-amd64.tar.gz", Platform: "linux", Arch: "amd64", Kind: "tar.gz", URL: "https://dl.numen.md/releases/v2026.10.1/numen.tar.gz", Size: 10, SHA256: "tar"},
+		release.File{Name: "numen-linux-arm64.AppImage", Platform: "linux", Arch: "arm64", Kind: "appimage", URL: "https://dl.numen.md/releases/v2026.10.1/numen-arm64.AppImage", Size: 10, SHA256: "image"},
 	)
-	c := NewChecker(&fakeFetcher{manifest: manifest}, Installation{Store: "", Arch: "arm64", IsAppImage: true})
+	c := NewChecker(&fakeFetcher{manifest: manifest}, Installation{Store: "", Arch: "arm64", Package: release.PackageAppImage})
 	c.Configure(map[string]string{})
 
 	status, err := c.Check(t.Context(), App{Version: "2026.9.0", Build: 900, Platform: "linux"})
@@ -237,7 +239,35 @@ func TestACheckFromAnAppImageReportsTheAppImageOfItsArchitecture(t *testing.T) {
 	if err != nil || status.State != StateAvailable || status.Update == nil {
 		t.Fatalf("Check = %+v, %v", status, err)
 	}
-	if status.Update.DownloadURL != "https://dl.numen.md/numen-arm64.AppImage" || status.Update.File == nil || status.Update.File.SHA256 != "image" {
+	if status.Update.DownloadURL != "https://dl.numen.md/releases/v2026.10.1/numen-arm64.AppImage" || status.Update.File == nil || status.Update.File.SHA256 != "image" {
 		t.Errorf("update = %+v, want the arm64 AppImage", status.Update)
+	}
+}
+
+func TestACheckNamesTheRunningBuildAndTheChannelItAsks(t *testing.T) {
+	cases := []struct {
+		name     string
+		settings map[string]string
+		version  string
+		want     Caller
+	}{
+		{"no channel on a nightly build", map[string]string{}, "2026.11.5-nightly.2113",
+			Caller{Version: "2026.11.5-nightly.2113", Platform: "linux", Arch: "arm64", Channel: "nightly"}},
+		{"no channel on a stable build", map[string]string{}, "2026.11.5",
+			Caller{Version: "2026.11.5", Platform: "linux", Arch: "arm64", Channel: "stable"}},
+		{"the stable channel on a nightly build", map[string]string{"channel": "stable"}, "2026.11.5-nightly.2113",
+			Caller{Version: "2026.11.5-nightly.2113", Platform: "linux", Arch: "arm64", Channel: "stable"}},
+	}
+	for _, c := range cases {
+		fetcher := &fakeFetcher{manifest: newManifest()}
+		checker := NewChecker(fetcher, Installation{Arch: "arm64"})
+		checker.Configure(c.settings)
+
+		if _, err := checker.Check(t.Context(), App{Version: c.version, Build: 900, Platform: "linux"}); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if len(fetcher.callers) != 1 || fetcher.callers[0] != c.want {
+			t.Errorf("%s: callers %+v, want %+v", c.name, fetcher.callers, c.want)
+		}
 	}
 }

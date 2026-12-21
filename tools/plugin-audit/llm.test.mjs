@@ -212,7 +212,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     const largeSource = `export const payload = "${'a'.repeat(500_000)}"\n`
     const review = await provider.reviewFiles({
       system: SYSTEM_PROMPT,
-      user: 'Audit md.numen.tools-sync',
+      user: 'Audit md.numen.sync',
       mode: 'diff',
       files: [
         { path: 'src/big.ts', content: largeSource },
@@ -253,7 +253,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(existsSync(capturedEnv.HOME), false)
     assert.equal(existsSync(capturedCwd), false)
 
-    assert.equal(capturedInput, 'Audit md.numen.tools-sync')
+    assert.equal(capturedInput, 'Audit md.numen.sync')
     assert.equal(parseLlmResponse(review.result).status, 'pass')
     assert.equal(review.maxTurns, 20)
   })
@@ -271,7 +271,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     )
   })
 
-  it('refuses an agent run in which a tool call was denied', async () => {
+  it('refuses an agent run in which a tool call was denied and names the call', async () => {
     const provider = createLlmProvider(
       { CLAUDE_CODE_OAUTH_TOKEN: 'token' },
       {
@@ -286,7 +286,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     )
     await assert.rejects(
       provider.reviewFiles({ system: 's', user: 'u', files: [] }),
-      /denied a tool call/,
+      /denied a tool call; the audit is incomplete: Read \{"file_path":"\/proc\/self\/environ"\}/,
     )
   })
 

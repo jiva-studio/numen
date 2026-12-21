@@ -1,0 +1,10 @@
+{
+  "plex": { "en-US": "See how your\nideas connect" },
+  "chat": { "en-US": "Ask your notes\nanything" },
+  "dictation": { "en-US": "Speak, and it's\nwritten down" },
+  "note": { "en-US": "Your notes stay\nplain Markdown" },
+  "notes": { "en-US": "Every note close\nat hand" },
+  "search": { "en-US": "Find notes by\nwhat they say" },
+  "vaults": { "en-US": "Keep work and\nfamily apart" },
+  "sync": { "en-US": "Encrypted sync,\nno password" }
+}
