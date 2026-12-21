@@ -17,9 +17,11 @@ export function useAccountSteps(sync: SyncState, nav: SettingsNav) {
     if (sync.stage.value === 'create') nav.open('create')
   }
 
-  function startRestore(): void {
-    steps.startRestore()
-    nav.open('restore')
+  /** Opens the restore; over an identity without backup, only once the person agreed to replace it. */
+  function startRestore(isReplaceAgreed = false): void {
+    if (isReplaceAgreed) steps.confirmReplace()
+    else steps.startRestore()
+    if (sync.stage.value === 'restore') nav.open('restore')
   }
 
   async function openWords(): Promise<void> {

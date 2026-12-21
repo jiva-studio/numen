@@ -10,7 +10,7 @@ import { LinkScanner } from '@/features/device-link'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_IDENTITY } from '@/shared/testing/identityCore'
 import { LINK_TEXT, NEW_DEVICE } from '@/shared/testing/linkCore'
-import { createSettingsPhone } from '@/testing/settings/phone'
+import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
 
 const mounted: VueWrapper[] = []
@@ -19,8 +19,13 @@ const SCALE = 6
 const refuseCamera = (): Promise<MediaStream> =>
   Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
 
-async function openAccount(hasIdentity: boolean) {
-  const phone = await createSettingsPhone({ hasIdentity, words: createRecoveryWordsApi(), camera: refuseCamera })
+async function openAccount(hasIdentity: boolean, setup: PhoneSetup = {}) {
+  const phone = await createSettingsPhone({
+    hasIdentity,
+    words: createRecoveryWordsApi(),
+    camera: refuseCamera,
+    ...setup,
+  })
   const screen = mount(SettingsScreen, {
     props: { apis: phone.apis, vaultName: 'Garden', start: ['account'] },
     attachTo: document.body,
@@ -136,6 +141,29 @@ describe('SettingsScreen using an existing identity', () => {
     expect(core.link.sent.joined).toStrictEqual([true])
     expect(getTitle(screen)).toBe('Account')
     expect(screen.text()).toContain(COMPUTER_IDENTITY.accountFingerprint)
+  })
+
+  it('reads the subscription of the identity it joined', async () => {
+    let reads = 0
+    const { screen, core } = await openAccount(false, {
+      answers: {
+        GetSubscription: () => {
+          reads += 1
+          return createSubscription('active')
+        },
+      },
+    })
+    expect(reads).toBe(0)
+
+    await tapRow(screen, 'use-existing')
+    screen.getComponent(LinkScanner).vm.$emit('scanned', LINK_TEXT)
+    await flushPromises()
+    core.link.offerAccount()
+    await readLink()
+    await tap('Use identity')
+    await readLink()
+
+    expect(reads).toBe(1)
   })
 
   it('says the camera is not allowed when the person refused it', async () => {

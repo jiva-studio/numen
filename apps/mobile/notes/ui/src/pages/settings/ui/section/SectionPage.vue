@@ -32,6 +32,8 @@ const emit = defineEmits<{
   restore: []
   scan: []
   link: []
+  replace: []
+  keep: []
   'open-problem': [id: string]
 }>()
 
@@ -76,10 +78,13 @@ function onChooseTransition(id: string): void {
     <AccountPage
       v-if="block === 'account'"
       :identity="sync.phoneIdentity.value"
+      :is-replace-asked="sync.stage.value === 'replace'"
       @create="emit('create')"
       @restore="emit('restore')"
       @scan="emit('scan')"
       @link="emit('link')"
+      @replace="emit('replace')"
+      @keep="emit('keep')"
     />
     <SubscriptionPage
       v-else-if="block === 'subscription'"

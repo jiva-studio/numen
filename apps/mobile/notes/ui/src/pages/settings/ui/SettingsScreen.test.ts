@@ -163,6 +163,38 @@ describe('SettingsScreen making an identity', () => {
     expect(screen.text()).toContain('3F2A 91C0')
   })
 
+  it('replaces an identity without backup by the one of the computer once the person agrees', async () => {
+    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
+    await tap(/Restore from words/)
+    expect(document.body.textContent).toContain('Replace the identity of this device?')
+    expect(getTitle(screen)).toBe('Account')
+
+    await tap('Replace')
+    await screen.get('textarea').setValue(COMPUTER_WORDS.join(' '))
+    await tap('Restore')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        expect(getTitle(screen)).toBe('Account')
+      },
+      { timeout: 5000 },
+    )
+
+    expect(core.sent.restored.map((one) => one.replaceUnsavedIdentity)).toEqual([true])
+    expect(screen.text()).toContain('3F2A 91C0')
+  })
+
+  it('keeps the identity without backup when the person cancels the replace', async () => {
+    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
+    await tap(/Restore from words/)
+
+    await tap('Cancel')
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(core.sent.restored).toEqual([])
+    expect(screen.find('textarea').exists()).toBe(false)
+  })
+
   it('counts the words typed for a restore', async () => {
     const { screen } = await openSettings({ hasIdentity: false }, ['account'])
     await tap(/Restore from words/)

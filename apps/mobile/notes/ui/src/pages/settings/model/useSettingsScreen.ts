@@ -1,8 +1,9 @@
 /**
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the link of a device, the
- * settings of the plugins, the subscription, the problems they make, and whether semantic search is on.
+ * settings of the plugins, the subscription, read again whenever the phone has another identity, the problems they
+ * make, and whether semantic search is on.
  */
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
@@ -30,7 +31,13 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   )
   const isSearchOn = shallowRef<boolean | undefined>()
   runInBackground(settings.load(), reportFailure)
-  runInBackground(subscription.load(), reportFailure)
+  watch(
+    () => sync.phoneIdentity.value?.accountFingerprint,
+    (fingerprint) => {
+      if (fingerprint !== undefined) runInBackground(subscription.load(), reportFailure)
+    },
+    { immediate: true },
+  )
   return {
     nav,
     sync,

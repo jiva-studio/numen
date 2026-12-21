@@ -94,6 +94,10 @@ function onFootAct(id: string): void {
   else if (id === 'scan-again') runInBackground(link.scanAgain(), reportFailure)
 }
 
+function onKeepIdentity(): void {
+  runInBackground(sync.steps.cancelRestore(), reportFailure)
+}
+
 function onScan(): void {
   runInBackground(link.scan(), reportFailure)
 }
@@ -147,7 +151,9 @@ function getLanguageName(code: string): string {
         :vault-name="vaultName"
         @open="nav.open"
         @create="account.startCreate"
-        @restore="account.startRestore"
+        @restore="account.startRestore()"
+        @replace="account.startRestore(true)"
+        @keep="onKeepIdentity"
         @scan="onScan"
         @link="onLink"
         @open-problem="onOpenProblem"

@@ -51,6 +51,9 @@ export const WORDS = {
   restoreFromWordsDetail: 'Type the 12 words',
   restoreHint: 'Enter your 12 recovery words.',
   restore: 'Restore',
+  replaceTitle: 'Replace the identity of this device?',
+  replaceText: 'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
+  replace: 'Replace',
   yourWords: 'Your recovery words',
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
   nobodyRecovers:
