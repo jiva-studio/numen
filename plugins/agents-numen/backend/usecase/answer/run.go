@@ -13,7 +13,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 )
 
-// maxConcurrentCalls is how many read-only tool calls of one answer run at once.
+// maxConcurrentCalls is how many adjacent read-only tool calls of one answer run at once. A call of any
+// other tool runs alone, after the calls before it end.
 const maxConcurrentCalls = 3
 
 // errChat is a turn the model could not be asked for. It stops the run.
@@ -119,15 +120,11 @@ func (r *run) runToolCalls(ctx context.Context, messages []conversation.Message,
 	return messages, nil
 }
 
-// isReadOnly tells whether the tool of the call is listed as one that changes nothing. Any other call runs
-// alone, after the calls before it and before the calls after it.
 func (r *run) isReadOnly(call conversation.ToolCall) bool {
 	tool, isListed := r.listed[call.Name]
 	return isListed && tool.IsReadOnly
 }
 
-// runBatch runs calls side by side, at most maxConcurrentCalls at once, and returns their results in the
-// order of the calls. The first frame that cannot be sent cancels the calls still running.
 func (r *run) runBatch(ctx context.Context, calls []conversation.ToolCall) ([]string, error) {
 	for _, call := range calls {
 		if err := r.send(&acp.TaskFrame{Update: &acp.TaskFrame_ToolCall{ToolCall: describeCall(r.listed, call)}}); err != nil {
@@ -159,7 +156,6 @@ func (r *run) runBatch(ctx context.Context, calls []conversation.ToolCall) ([]st
 	return batch.results, nil
 }
 
-// acquireSlot takes a free slot, or reports false once ctx is canceled.
 func acquireSlot(ctx context.Context, slots chan struct{}) bool {
 	select {
 	case slots <- struct{}{}:
@@ -173,7 +169,8 @@ func acquireSlot(ctx context.Context, slots chan struct{}) bool {
 	return true
 }
 
-// callBatch collects the results of calls that run side by side and the first failure among them.
+// callBatch collects the results of calls that run side by side, in the order of the calls, and the first
+// failure among them, which cancels the calls still running.
 type callBatch struct {
 	mu      sync.Mutex
 	sendMu  sync.Mutex

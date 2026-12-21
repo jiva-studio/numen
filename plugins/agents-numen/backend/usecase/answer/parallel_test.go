@@ -74,7 +74,7 @@ func (h *heldTools) open(name string) {
 	close(h.gates[name])
 }
 
-func (h *heldTools) waitStarted(t *testing.T, count int) []string {
+func (h *heldTools) waitForStarts(t *testing.T, count int) []string {
 	t.Helper()
 	var names []string
 	for len(names) < count {
@@ -133,7 +133,7 @@ func TestSearchesOfOneAnswerRunWhileTheFirstIsHeld(t *testing.T) {
 	tools := newHeldTools("ferry")
 	ended := startTask(t.Context(), newParallelAnswerer(t, chat, tools), "when does the ferry leave")
 
-	started := tools.waitStarted(t, 3)
+	started := tools.waitForStarts(t, 3)
 	tools.open("ferry")
 	end := <-ended
 
@@ -155,7 +155,7 @@ func TestTheModelReadsOneResultPerCallInTheOrderOfTheCalls(t *testing.T) {
 	tools.failing = "harbor"
 	ended := startTask(t.Context(), newParallelAnswerer(t, chat, tools), "what is on the coast")
 
-	tools.waitStarted(t, 3)
+	tools.waitForStarts(t, 3)
 	tools.open("lighthouse")
 	tools.open("harbor")
 	tools.open("ferry")
@@ -224,7 +224,7 @@ func TestACanceledTaskStopsEveryRunningReadAndStartsNoMore(t *testing.T) {
 	tools := newHeldTools("ferry", "harbor", "lighthouse", "pier")
 	ended := startTask(ctx, newParallelAnswerer(t, chat, tools), "what is on the coast")
 
-	started := tools.waitStarted(t, 3)
+	started := tools.waitForStarts(t, 3)
 	cancel()
 	end := <-ended
 
