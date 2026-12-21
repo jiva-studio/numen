@@ -470,7 +470,6 @@ func TestEveryPluginHasAReadme(t *testing.T) {
 	}
 }
 
-// The Makefile every plugin shares builds the backend into bin/<folder of the plugin>.
 func listEntrypointIssues(folder, entrypoint string) []string {
 	want := "bin/" + folder
 	if entrypoint == want {
@@ -479,14 +478,20 @@ func listEntrypointIssues(folder, entrypoint string) []string {
 	return []string{fmt.Sprintf("entrypoint %q, want %q", entrypoint, want)}
 }
 
+// The Makefile every plugin shares builds the backend into bin/<folder of the plugin>.
 func TestEveryBackendEntrypointIsTheBinaryTheMakefileBuilds(t *testing.T) {
+	checked := 0
 	for _, one := range getPluginManifests(t) {
 		if _, err := os.Stat(filepath.Join(one.Dir, "backend")); err != nil {
 			continue
 		}
+		checked++
 		for _, issue := range listEntrypointIssues(filepath.Base(one.Dir), one.Backend.Entrypoint) {
 			t.Errorf("%s: %s", one.Dir, issue)
 		}
+	}
+	if checked == 0 {
+		t.Fatal("no plugin with a backend found: the rule checked nothing")
 	}
 }
 
