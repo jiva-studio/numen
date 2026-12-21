@@ -3,114 +3,17 @@
  * chat opened over them, and the floating bar. The notes, files and vaults come from a core held in memory through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it.
  * Everything can be used: the capsule and a swipe switch the views, a row opens its note, the agent button opens the
- * message field (hold it to talk), an answer opens its chat, and the avatar opens the vaults. A phone with one empty
- * vault shows what Plex and the notes say then, and its first note made from there.
+ * message field (hold it to talk), an answer opens its chat, and the avatar opens the vaults.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref, shallowRef } from 'vue'
-import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import type { Vault } from '@/entities/vault'
-import { PlexTab } from '@/pages/plex'
-import {
-  CHATS,
-  EMPTY_VAULTS,
-  COMPUTE_LIMIT,
-  SYNC_FAILURE,
-  type StoryTrouble,
-  type StoryVault,
-  agent,
-  createStoryPhone,
-  startPlex,
-  useListeningStandIn,
-} from '@/testing/home'
-import { HomeScreen } from '@/pages/home'
-import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { COMPUTE_LIMIT, SYNC_FAILURE } from '@/testing/home'
+import { PHONE_STORY, getButton, openView } from '@/testing/home/phoneStory'
 
-const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVault[]) => {
-  const phone = createStoryPhone(trouble, onPhone)
-  const vault = shallowRef<Vault>(phone.getVault())
-  const lastPath = ref<string | null>(null)
-  const plexPath = ref<string | null>(null)
-  const requested = shallowRef<{ readonly path: string } | null>(null)
-  const newNoteRequest = shallowRef<object | null>(null)
-  const plex = await startPlex({
-    clients: phone.clients,
-    lastPath,
-    plexPath,
-    open: (path) => {
-      requested.value = { path }
-    },
-    askNewNote: () => {
-      newNoteRequest.value = {}
-    },
-  })
-  const device = { timer: browserTimer, keyboard: browserKeyboard, storage: createMemoryStorage() }
-  return { ...phone, vault, lastPath, plexPath, requested, newNoteRequest, device, ...plex }
-}
-
-type Phone = Awaited<ReturnType<typeof loadPhone>>
-
-const meta: Meta = {
-  title: 'Phone/Home screen',
-  loaders: [
-    async ({ parameters }) => ({
-      phone: await loadPhone(
-        parameters['trouble'] as StoryTrouble | undefined,
-        parameters['onPhone'] as readonly StoryVault[] | undefined,
-      ),
-    }),
-  ],
-  render: (_args, { loaded }) => ({
-    components: { HomeScreen, PlexTab },
-    setup: () => {
-      const phone = loaded['phone'] as Phone
-      const message = ref('')
-      const onVaultOpened = (opened: Vault) => {
-        phone.lastPath.value = null
-        phone.plexPath.value = null
-        phone.requested.value = null
-        phone.vault.value = opened
-      }
-      return {
-        ...phone,
-        message,
-        chats: CHATS,
-        agent,
-        listen: useListeningStandIn(message),
-        onVaultOpened,
-      }
-    },
-    template: `
-      <div style="position: relative; block-size: 100dvh; overflow: hidden">
-        <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health }" :identity="identity" :watch-vault="watch" :device="device" :chats="chats" :agent="agent" :requested="requested" :plex-path="plexPath"
-          :new-note-request="newNoteRequest"
-          @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
-          <template #plex>
-            <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
-              :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
-          </template>
-        </HomeScreen>
-      </div>
-    `,
-  }),
-}
+const meta: Meta = { title: 'Phone/Home screen', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
-
-const getButton = (canvas: HTMLElement, name: string | RegExp) =>
-  within(canvas).getByRole('button', { name })
-
-const openView = async (canvas: HTMLElement, name: string) => {
-  await userEvent.click(within(canvas).getByRole('button', { name }))
-  await waitFor(() =>
-    expect(within(canvas).getAllByRole('region', { name, hidden: true })[0]).not.toHaveAttribute(
-      'inert',
-    ),
-  )
-}
 
 /** Plex around the garden: the real plugin draws the note in focus with its children and its jump. */
 export const APhone: Story = {
@@ -253,35 +156,6 @@ export const Dark: Story = {
   },
 }
 
-const EMPTY = { onPhone: EMPTY_VAULTS }
-
-const typeTitle = async (canvas: HTMLElement, title: string) => {
-  const field = within(canvas).getByRole('searchbox')
-  await waitFor(() => expect(field).toHaveFocus())
-  await userEvent.type(field, title)
-}
-
-/** A vault with no notes yet: Plex says so and offers to make the first note. */
-export const AnEmptyVault: Story = {
-  parameters: EMPTY,
-  play: async ({ canvasElement }) => {
-    const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
-    await expect(await plex.findByText('No notes in this vault')).toBeVisible()
-    await expect(plex.getByRole('button', { name: 'Create note' })).toBeVisible()
-  },
-}
-
-/** The notes of a vault with none say so in the same way. */
-export const TheNotesOfAnEmptyVault: Story = {
-  parameters: EMPTY,
-  play: async ({ canvasElement }) => {
-    await openView(canvasElement, 'Notes')
-    const empty = await within(canvasElement).findByTestId('notes-empty')
-    await expect(empty).toHaveTextContent('No notes in this vault')
-    await expect(within(empty).getByRole('button', { name: 'Create note' })).toBeVisible()
-  },
-}
-
 /** A search that finds nothing in the notes offers to make a note of that title. */
 export const ASearchThatFindsNothing: Story = {
   play: async ({ canvasElement }) => {
@@ -292,40 +166,5 @@ export const ASearchThatFindsNothing: Story = {
     const list = await canvas.findByTestId('note-list')
     await waitFor(() => expect(within(list).queryAllByTestId('file-row')).toHaveLength(0))
     await expect(within(list).getByTestId('create-note')).toHaveTextContent('Blueberries')
-  },
-}
-
-/** Create note on the empty Plex asks for the title in the search; the note made is drawn in the middle. */
-export const TheFirstNoteOnThePlex: Story = {
-  parameters: EMPTY,
-  play: async ({ canvasElement }) => {
-    const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
-    await userEvent.click(await plex.findByRole('button', { name: 'Create note' }))
-    await typeTitle(canvasElement, 'First steps')
-    const results = await within(canvasElement).findByRole('region', { name: 'Results' })
-    await userEvent.click(within(results).getByTestId('create-note'))
-    await waitFor(() => expect(plex.getAllByText('First steps').length).toBeGreaterThan(0))
-    await expect(plex.queryByText('No notes in this vault')).toBeNull()
-  },
-}
-
-/** Create note in the empty notes asks for the title in the search; the note made is listed. */
-export const TheFirstNoteInTheNotes: Story = {
-  parameters: EMPTY,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await openView(canvasElement, 'Notes')
-    const empty = await canvas.findByTestId('notes-empty')
-    await userEvent.click(within(empty).getByRole('button', { name: 'Create note' }))
-    await typeTitle(canvasElement, 'First steps')
-    await userEvent.click(within(await canvas.findByTestId('note-list')).getByTestId('create-note'))
-    await waitFor(() =>
-      expect(
-        within(canvas.getByTestId('note-list'))
-          .getAllByTestId('file-row')
-          .map((row) => row.dataset['path']),
-      ).toStrictEqual(['First steps.md']),
-    )
-    await expect(canvas.queryByTestId('notes-empty')).toBeNull()
   },
 }

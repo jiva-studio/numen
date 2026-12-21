@@ -2,8 +2,7 @@
 /**
  * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
  * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
- * When the phone has no identity, sending a message opens Sync and keeps the draft. A `newNoteRequest`, Create note of
- * the plex of an empty vault, opens the search for the title of the note.
+ * When the phone has no identity, sending a message opens Sync and keeps the draft.
  */
 import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
@@ -31,12 +30,7 @@ import type { FootPage } from '../HomeFoot/HomeFoot.types'
 import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<HomeScreenProps>(), {
-  chats: () => [],
-  requested: null,
-  plexPath: null,
-  newNoteRequest: null,
-})
+const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
 
 const message = defineModel<string>('message', { default: '' })
 
@@ -71,6 +65,7 @@ const newNote = useNewNote({
   files: () => items.files.value,
   search,
   focus: () => props.plexPath || items.openingPath.value,
+  request: () => props.newNoteRequest,
   onCreated: recent.add,
   onFocus: (path) => emit('focus', path),
   onError: notice.show,
@@ -98,10 +93,6 @@ const footPage = computed<FootPage>(() => ({
 watch(
   () => props.requested,
   (asked) => asked && onOpenItem(asked.path),
-)
-watch(
-  () => props.newNoteRequest,
-  (asked) => asked && newNote.ask(),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
