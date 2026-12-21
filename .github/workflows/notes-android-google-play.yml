@@ -1,4 +1,4 @@
-name: Google Play
+name: Numen Notes / Android / Google Play
 run-name: Numen Notes for Android to Google Play internal testing
 
 # Numen Notes for Android as a bundle signed with the upload key, kept as an
@@ -38,7 +38,8 @@ jobs:
           persist-credentials: false
 
       # Play takes a version code only once and only above every code it holds; the run number of this workflow
-      # rises with every run, on every branch and tag.
+      # rises with every run, on every branch and tag. It began again at 1 when the workflow was renamed from play.yml,
+      # whose runs left codes up to 7 in Play, so 100 is added.
       - id: version
         env:
           RUN: ${{ github.run_number }}
@@ -52,7 +53,7 @@ jobs:
             name="$(date -u +%Y.%-m).$RUN"
           fi
           {
-            echo "code=$RUN"
+            echo "code=$((RUN + 100))"
             echo "name=$name"
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
