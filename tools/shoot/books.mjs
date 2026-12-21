@@ -1,9 +1,9 @@
 /**
  * The Storybooks a camera's shots are drawn in, started for the run and
- * stopped again: the components' own, the shell's, the editor's or the
- * plugins'. Only the ones named are started. `STORYBOOK_PORT`, `STORYBOOK_SHELL_PORT`,
- * `STORYBOOK_EDITOR_PORT` and `STORYBOOK_PLUGINS_PORT` name one already
- * running instead.
+ * stopped again: the components' own, the shell's, the editor's, the phone
+ * screens' or the plugins'. Only the ones named are started. `STORYBOOK_PORT`,
+ * `STORYBOOK_SHELL_PORT`, `STORYBOOK_EDITOR_PORT`, `STORYBOOK_PHONE_SCREENS_PORT` and
+ * `STORYBOOK_PLUGINS_PORT` name one already running instead.
  */
 import { join } from 'node:path'
 import { root } from '../shared/modules.mjs'
@@ -16,6 +16,7 @@ const PORTS = {
   shell: { given: 'STORYBOOK_SHELL_PORT', port: 6097 },
   editor: { given: 'STORYBOOK_EDITOR_PORT', port: 6095 },
   plugins: { given: 'STORYBOOK_PLUGINS_PORT', port: 6096 },
+  phoneScreens: { given: 'STORYBOOK_PHONE_SCREENS_PORT', port: 6094 },
 }
 
 /** How long a Storybook is given to answer before the run gives up. */

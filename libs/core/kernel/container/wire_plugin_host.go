@@ -25,7 +25,7 @@ type PluginHostRequest struct {
 }
 
 // BuiltInRegistrar registers a plugin linked into the application from its manifest.json and what makes the handler
-// of its backend.
+// of its backend, nil for a plugin without one.
 type BuiltInRegistrar interface {
 	RegisterBuiltIn(manifestJSON []byte, serve plugin.BuiltInServer) error
 }

@@ -241,6 +241,14 @@ mobile:
   - plugins/engines-embeddings/manifest.json
   - plugins/engines-embeddings/go.mod
   - plugins/engines-embeddings/backend/**
+  - plugins/views-plex-graph/*.go
+  - plugins/views-plex-graph/manifest.json
+  - plugins/views-plex-graph/go.mod
+  - plugins/views-plex-graph/backend/**
+  - plugins/tools-taxonomy/*.go
+  - plugins/tools-taxonomy/manifest.json
+  - plugins/tools-taxonomy/go.mod
+  - plugins/tools-taxonomy/backend/**
   - libs/shared/onnx/**
   - libs/shared/tokenizer/**
   - apps/mobile/notes/*.go
@@ -354,7 +362,7 @@ docs:
   - *docs_sources
   - .github/actions/deploy-bunny/**
   - .github/workflows/docs.yml
-# The manual's generated pages, and the screenshots the stories declare with the files they write.
+# The manual's generated pages, the screenshots the stories declare with the files they write, and the scenes of the Play listing.
 references:
   - *ci_router
   - *node_lock
@@ -368,6 +376,7 @@ references:
   - plugins/themes-presets/themes/**
   - tools/ci-stories/**
   - tools/shoot/**
+  - tools/store-shots/**
 
 # ---------------------------------------------------------------- Repository
 

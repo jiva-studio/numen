@@ -52,6 +52,7 @@ use (
 	./plugins/tools-updater
 	./plugins/views-flashcards-studio
 	./plugins/views-media-viewer
+	./plugins/views-plex-graph
 	./tools/checks/structure/go
 	./tools/checks/style/comments
 	./tools/checks/test/no-sleep

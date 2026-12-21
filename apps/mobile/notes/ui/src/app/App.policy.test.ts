@@ -19,6 +19,7 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
       dir: '/data',
       token: 't0ken',
       syncService: 'test.sync.service',
+      accountService: 'test.account.service',
     }),
   }),
 }))

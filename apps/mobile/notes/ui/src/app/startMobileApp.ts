@@ -12,7 +12,13 @@ import {
   type NoteRequest,
   type RecentStorage,
 } from '@/entities/note'
+import {
+  createPluginSettingsApi,
+  createPluginSettingValues,
+  type PluginSettingsApi,
+} from '@/entities/plugin-settings'
 import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
+import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
@@ -59,6 +65,11 @@ interface MobileServices {
   readonly words: RecoveryWordsApi
   readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
   readonly searchSettings: SearchSettingsApi
+  readonly account: {
+    readonly settings: PluginSettingsApi
+    readonly subscription: SubscriptionApi
+    readonly legal: { readonly terms: string; readonly privacy: string }
+  }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
@@ -97,7 +108,7 @@ function createFocus() {
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, syncService, dir } = await startCore()
+  const { transport, plugins, wire, syncService, accountService, dir, legal } = await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
   const vaults = createVaultApi(clients, dir)
@@ -105,6 +116,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
+  const pluginSettings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -121,12 +133,17 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     notes: createPhoneVaultNotes(clients.notes, notes),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
+    settings: pluginSettings,
+    wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
   const shipped = JSON.parse(
     String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
   ) as readonly string[]
-  runInBackground(startPhonePlugins(phone, shipped), reportFailure)
+  runInBackground(
+    pluginSettings.api.read().then(() => startPhonePlugins(phone, shipped)),
+    reportFailure,
+  )
   return {
     notes,
     files: {
@@ -152,6 +169,11 @@ export async function startMobileApp(): Promise<MobileServices> {
       search: clients.search,
       vault: clients.vault,
     }),
+    account: {
+      settings: pluginSettings.api,
+      subscription: createSubscriptionApi(plugins, accountService),
+      legal,
+    },
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
   }
 }

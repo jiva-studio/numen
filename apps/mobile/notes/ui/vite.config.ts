@@ -10,14 +10,17 @@ import { createShipPluginsPlugin } from './scripts/shipPlugins'
 import { createHostModuleServer } from './scripts/serveHostModules'
 
 /** The folders under `plugins/` whose frontends the page package carries. */
-const SHIPPED_PLUGINS = ['views-plex-graph']
+const SHIPPED_PLUGINS = ['views-plex-graph', 'tools-taxonomy']
 
 export default defineConfig({
   plugins: [
     vue(),
     createHostModuleEntries(),
     createHostModuleServer(),
-    createShipPluginsPlugin(fileURLToPath(new URL('../../../..', import.meta.url)), SHIPPED_PLUGINS),
+    createShipPluginsPlugin(
+      fileURLToPath(new URL('../../../..', import.meta.url)),
+      SHIPPED_PLUGINS,
+    ),
   ],
   resolve: {
     alias: {

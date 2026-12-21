@@ -1,0 +1,77 @@
+<script setup lang="ts">
+/**
+ * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
+ * the plans. With one: its plan, the date it renews or ends and the space used; then changing the plan (a page), or
+ * renewing a cancelled one, managing it in the store, and cancelling it, which asks first. A failed payment adds
+ * updating the payment method. Always: restoring a purchase made with the store account, and the terms and the privacy
+ * policy, which open in the browser. No payment is connected yet: buying, changing, renewing, managing, cancelling and
+ * restoring only show their rows and sheets.
+ */
+import { computed, ref } from 'vue'
+import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import type { SubscriptionState } from '../../model/useSubscription'
+import { WORDS } from '../../words'
+import SubscriptionPlans from './SubscriptionPlans.vue'
+
+/* --------------------------------- Props ---------------------------------- */
+const props = defineProps<{ sub: SubscriptionState; legal: { readonly terms: string; readonly privacy: string } }>()
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const current = computed(() => props.sub.state.subscription.value)
+const isBuying = computed(() => !current.value || current.value.state === 'expired')
+const isCancelAsked = ref(false)
+const planName = computed(() => {
+  const plan = props.sub.plan.value
+  return plan ? WORDS.planName(plan.size, plan.isYearly) : ''
+})
+</script>
+
+<template>
+  <template v-if="isBuying">
+    <PageNote>{{ WORDS.noSubscriptionText }}</PageNote>
+    <SubscriptionPlans :sub="sub" />
+  </template>
+
+  <template v-else-if="current">
+    <SettingsGroup :title="WORDS.currentPlan">
+      <ValueRow :title="WORDS.plan" :value="planName" is-static />
+      <ValueRow
+        :title="current.state === 'cancelled' ? WORDS.ends : WORDS.renews"
+        :detail="current.state === 'cancelled' ? WORDS.wontRenew : ''"
+        :value="current.date"
+        is-static
+      />
+      <ValueRow :title="WORDS.storage" :detail="WORDS.storageDetail" :value="current.storage" is-static />
+    </SettingsGroup>
+    <SettingsGroup>
+      <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
+      <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />
+      <ValueRow v-else :title="WORDS.changePlan" @open="emit('open', 'plans')" />
+      <ValueRow :title="WORDS.manageInStore" />
+      <ValueRow v-if="current.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
+    </SettingsGroup>
+  </template>
+
+  <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
+
+  <SettingsGroup>
+    <ValueRow :title="WORDS.restorePurchases" :detail="WORDS.restorePurchasesDetail" data-testid="restore-purchases" />
+  </SettingsGroup>
+  <SettingsGroup>
+    <ValueRow :title="WORDS.termsOfUse" @open="emit('open-link', legal.terms)" />
+    <ValueRow :title="WORDS.privacyPolicy" @open="emit('open-link', legal.privacy)" />
+  </SettingsGroup>
+
+  <ActionSheet
+    v-model:open="isCancelAsked"
+    :title="WORDS.cancelQuestion"
+    :detail="WORDS.cancelText(current?.date ?? '')"
+    :items="[]"
+    :cancel-label="WORDS.keepSubscription"
+    :done-label="WORDS.cancelSubscription"
+    done-tone="alarm"
+  />
+</template>

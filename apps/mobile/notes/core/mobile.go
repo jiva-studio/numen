@@ -36,12 +36,16 @@ import (
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	account "github.com/jiva-studio/numen/plugins/numen-account"
+	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	accountservice "github.com/jiva-studio/numen/plugins/numen-account/backend/service"
 	numencompute "github.com/jiva-studio/numen/plugins/numen-compute"
 	computeservice "github.com/jiva-studio/numen/plugins/numen-compute/backend/service"
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	syncservice "github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
+	taxonomy "github.com/jiva-studio/numen/plugins/tools-taxonomy"
+	taxonomyservice "github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
+	plexgraph "github.com/jiva-studio/numen/plugins/views-plex-graph"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
@@ -81,7 +85,7 @@ type mobilePlugins struct {
 	lifecycleServices []string
 	fileTextPluginID  string
 	followAccount     func(context.Context)
-	searchPluginID    string
+	settingPlugins    phonePlugins
 	stopSettings      func()
 }
 
@@ -163,7 +167,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	listener, err := listenLocal(ctx)
 	if err != nil {
 		stop()
-		return 0, errors.Join(err, opened.Close(), plugins.stop(context.Background()))
+		return 0, errors.Join(err, plugins.stop(context.Background()), opened.Close())
 	}
 
 	return c.startLocalServer(listener, stop, opened, plugins, res, filepath.Join(dir, vaultsFolder))
@@ -204,7 +208,7 @@ func (c *Core) startLocalServer(
 	// copy of a synced vault.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
-	limited := limitSettingsCalls(plugins.searchPluginID, token, limitVaultCalls(vaultsDir, token, handler))
+	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(vaultsDir, token, handler))
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
@@ -279,7 +283,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
 	}
 	var followAccount func(context.Context)
-	searchPluginID, err := readPluginID(embeddings.Manifest)
+	settingPlugins, err := readPhonePlugins()
 	if err != nil {
 		return mobilePlugins{}, err
 	}
@@ -293,6 +297,8 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, newVaultToolsServer(res.ErrorHandler)),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin),
+				registrar.RegisterBuiltIn(plexgraph.Manifest, nil),
+				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin),
 			)
 		},
@@ -310,7 +316,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		lifecycleServices: []string{syncapi.Service},
 		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
-		searchPluginID:    searchPluginID,
+		settingPlugins:    settingPlugins,
 		stopSettings:      container.OpenStopFollowingSettings(preferences, res).Execute,
 	}, nil
 }
@@ -353,11 +359,11 @@ func (c *Core) closeServer() error {
 	err := shutdownServer(ctx, current.server)
 	current.inFlight.Wait()
 	current.stop()
-	err = errors.Join(err, current.opened.Close())
+	// The plugins take the changes still queued for them as they stop, and read them from the vault.
 	if current.stopPlugins != nil {
 		err = errors.Join(err, current.stopPlugins(context.Background()))
 	}
-	return err
+	return errors.Join(err, current.opened.Close())
 }
 
 func shutdownServer(ctx context.Context, httpServer *http.Server) error {
@@ -468,6 +474,11 @@ func (c *Core) SyncService() string {
 	return syncapi.Service
 }
 
+// AccountService returns the RPC service name of the Numen Account plugin, so the frontend carries no plugin id.
+func (c *Core) AccountService() string {
+	return accountapi.Service
+}
+
 // Token returns the secret every request to the server must carry as a bearer credential, or the
 // empty string when none is running. It is new on every start.
 func (c *Core) Token() string {
@@ -576,4 +587,12 @@ func allowOrigin(origin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func readPhonePlugins() (phonePlugins, error) {
+	syncID, syncErr := readPluginID(numensync.Manifest)
+	agentID, agentErr := readPluginID(agentsnumen.Manifest)
+	plexID, plexErr := readPluginID(plexgraph.Manifest)
+	searchID, searchErr := readPluginID(embeddings.Manifest)
+	return phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID}, errors.Join(syncErr, agentErr, plexErr, searchErr)
 }

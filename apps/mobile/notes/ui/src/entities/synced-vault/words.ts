@@ -2,6 +2,7 @@
 export const WORDS = {
   syncing: 'Syncing…',
   synced: 'Synced',
+  syncedAt: (time: string): string => `Synced at ${time}`,
   notSyncing: 'Not syncing',
   connecting: 'Connecting…',
   needsAttention: 'Needs attention',

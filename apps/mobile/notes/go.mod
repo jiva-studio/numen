@@ -83,6 +83,8 @@ require (
 	github.com/jiva-studio/numen/plugins/numen-account v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-compute v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-sync v0.0.0
+	github.com/jiva-studio/numen/plugins/tools-taxonomy v0.0.0
+	github.com/jiva-studio/numen/plugins/views-plex-graph v0.0.0
 	golang.org/x/sys v0.50.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/libc v1.83.2
@@ -109,6 +111,8 @@ replace github.com/jiva-studio/numen/libs/shared/tokenizer => ../../../libs/shar
 
 replace github.com/jiva-studio/numen/plugins/numen-sync => ../../../plugins/numen-sync
 
+replace github.com/jiva-studio/numen/plugins/views-plex-graph => ../../../plugins/views-plex-graph
+
 replace github.com/jiva-studio/numen/libs/shared/identity => ../../../libs/shared/identity
 
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../../libs/shared/rerank
@@ -118,3 +122,5 @@ replace github.com/jiva-studio/numen/libs/shared/licensing => ../../../libs/shar
 replace github.com/jiva-studio/numen/libs/shared/accountprotocol => ../../../libs/shared/accountprotocol
 
 replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../../libs/shared/syncprotocol
+
+replace github.com/jiva-studio/numen/plugins/tools-taxonomy => ../../../plugins/tools-taxonomy

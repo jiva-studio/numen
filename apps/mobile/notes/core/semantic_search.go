@@ -19,8 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// maxSettingsRequestBytes is the largest request to write settings that the phone reads: three settings of one
-// plugin.
+// maxSettingsRequestBytes is the largest request to write settings that the phone reads.
 const maxSettingsRequestBytes = 64 << 10
 
 const (
@@ -58,9 +57,9 @@ func serveSearchPlugin(vars map[string]string) (http.Handler, error) {
 	return server.NewLinkedHandler(vars, embeddingsservice.Mount)
 }
 
-func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler {
-	// The settings file holds what other plugins keep, which no caller of the phone reads out: the window gets the
-	// settings of the search plugin alone and writes only those of semantic search.
+func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) http.Handler {
+	// The settings file holds what other plugins keep, such as the addresses of servers, which no caller of the phone
+	// reads out: the window reads and writes only the settings allowed names.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/"+numenv1connect.SettingsServiceName+"/") {
 			next.ServeHTTP(w, r)
@@ -74,18 +73,18 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 		switch r.URL.Path {
 		case numenv1connect.SettingsServiceGetSettingsProcedure:
 			serveNarrowed(w, r, next, &v1.GetSettingsResponse{}, func(answer *v1.GetSettingsResponse) error {
-				narrowed, err := getOwnSettings(answer.GetSettingsJson(), pluginID)
-				answer.SettingsJson, answer.Path, answer.App, answer.AppGroups = narrowed, "", nil, nil
-				answer.Plugins = slices.DeleteFunc(answer.GetPlugins(), func(one *v1.PluginInfo) bool { return one.GetId() != pluginID })
+				filtered, err := allowed.filterSettings(answer.GetSettingsJson())
+				answer.SettingsJson, answer.Path, answer.App, answer.AppGroups = filtered, "", nil, nil
+				answer.Plugins = allowed.filterPlugins(answer.GetPlugins())
 				return err
 			})
 		case numenv1connect.SettingsServiceWriteSettingsProcedure:
-			if !isSearchSettingsWrite(w, r, pluginID) {
+			if !isAllowedSettingsWrite(w, r, allowed) {
 				return
 			}
 			serveNarrowed(w, r, next, &v1.WriteSettingsResponse{}, func(answer *v1.WriteSettingsResponse) error {
-				narrowed, err := getOwnSettings(answer.GetSettingsJson(), pluginID)
-				answer.SettingsJson = narrowed
+				filtered, err := allowed.filterSettings(answer.GetSettingsJson())
+				answer.SettingsJson = filtered
 				return err
 			})
 		default:
@@ -94,7 +93,7 @@ func limitSettingsCalls(pluginID, token string, next http.Handler) http.Handler 
 	})
 }
 
-func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID string) bool {
+func isAllowedSettingsWrite(w http.ResponseWriter, r *http.Request, allowed settingKeys) bool {
 	// gomutants:disable-next-line INTEGER_INCREMENT reason="a read limit of two bytes over the largest request reads a body the size check below refuses just the same"
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSettingsRequestBytes+1))
 	if err != nil {
@@ -116,8 +115,8 @@ func isSearchSettingsWrite(w http.ResponseWriter, r *http.Request, pluginID stri
 	}
 	for _, setting := range request.GetSettings() {
 		path := setting.GetKeyPath()
-		if len(path) != 2 || path[0] != pluginID || !isSearchSettingKey(path[1]) {
-			http.Error(w, "the phone writes only the settings of semantic search", http.StatusForbidden)
+		if !allowed.has(path) {
+			http.Error(w, "the phone does not write this setting", http.StatusForbidden)
 			return false
 		}
 	}
@@ -190,20 +189,6 @@ func rewriteAnswer[T proto.Message](isBinary bool, body []byte, answer T, narrow
 	return protojson.Marshal(answer)
 }
 
-func getOwnSettings(settingsJSON, pluginID string) (string, error) {
-	var owners map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(settingsJSON), &owners); err != nil {
-		return "", err
-	}
-	kept := map[string]json.RawMessage{}
-	if own, isSet := owners[pluginID]; isSet {
-		kept[pluginID] = own
-	}
-	narrowed, err := json.Marshal(kept)
-	// gomutants:disable-next-line RETURN_ERROR_NIL reason="the map holds only values json.Unmarshal has just read, so Marshal of it never fails"
-	return string(narrowed), err
-}
-
 // heldResponse keeps an answer to be read before it is written.
 type heldResponse struct {
 	header http.Header
@@ -216,8 +201,3 @@ func (h *heldResponse) Header() http.Header { return h.header }
 func (h *heldResponse) WriteHeader(status int) { h.status = status }
 
 func (h *heldResponse) Write(data []byte) (int, error) { return h.body.Write(data) }
-
-func isSearchSettingKey(key string) bool {
-	// The window writes whether semantic search is on and the connection it embeds through.
-	return key == "enabled" || key == "source" || key == "connections"
-}

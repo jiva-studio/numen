@@ -118,6 +118,7 @@ build_debug_apk() {
   (cd "${REPO}/libs/ui/workbench" && npm run build)
   (cd "${REPO}/libs/ui/mobile" && npm run build)
   (cd "${REPO}/plugins/views-plex-graph" && npm run build)
+  (cd "${REPO}/plugins/tools-taxonomy" && npm run build)
   make -C "${MOBILE}" core TARGETS=android/arm64 ANDROID_NDK_HOME="${ANDROID_NDK_HOME}"
   (cd "${MOBILE}/ui" && npm run build && npx cap sync android)
   (cd "${MOBILE}/android" && ./gradlew assembleDebug)

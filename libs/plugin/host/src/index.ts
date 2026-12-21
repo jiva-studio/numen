@@ -18,6 +18,7 @@ export {
   type PluginStatus,
 } from './loading'
 export { createPluginStyles } from './styles'
+export { setWire, type Wire } from '@numen/plugin-sdk/wire'
 export { SlotViewHost, usePluginStyles } from './slot-views'
 export { createAppInfo } from './appInfo'
 export { createPluginConnections } from './pluginConnections'

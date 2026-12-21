@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1460,5 +1461,37 @@ func TestStop_CancelsAnEventStreamWithoutTimingOut(t *testing.T) {
 func TestThePhoneKeepsAtMostAHundredMebibytesOfVaultHistory(t *testing.T) {
 	if got := makeConfig(t.TempDir()).HistorySize; got != 100*1024*1024 {
 		t.Errorf("the phone keeps %d bytes of vault history, want 100 MiB", got)
+	}
+}
+
+type recordingCloser struct {
+	order *[]string
+}
+
+func (c recordingCloser) Execute(context.Context) error {
+	*c.order = append(*c.order, "vault")
+	return nil
+}
+
+// The plugins take the changes still queued for them when they stop, and a plugin such as Taxonomy reads them from
+// the change feed of the vault.
+func TestStopStopsThePluginsBeforeItClosesTheVault(t *testing.T) {
+	var order []string
+	core := &Core{running: &runningCore{
+		server: &http.Server{ReadHeaderTimeout: readHeaderTimeout},
+		stop:   func() {},
+		opened: editor.NewInstallation(nil, editor.Lifecycle{Close: recordingCloser{order: &order}}, nil, nil),
+		stopPlugins: func(context.Context) error {
+			order = append(order, "plugins")
+			return nil
+		},
+		audio: newAudioInput(),
+	}}
+
+	if err := core.Stop(); err != nil {
+		t.Fatalf("Stop() = %v", err)
+	}
+	if !slices.Equal(order, []string{"plugins", "vault"}) {
+		t.Errorf("Stop closed %v, want the plugins stopped before the vault closes", order)
 	}
 }

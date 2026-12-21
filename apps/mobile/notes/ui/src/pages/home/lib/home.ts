@@ -6,7 +6,7 @@ export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
   | { readonly kind: 'recording'; readonly path: string; readonly title: string }
   | { readonly kind: 'chat'; readonly id: string }
-  | { readonly kind: 'sync'; readonly section?: 'dictation' }
+  | { readonly kind: 'sync'; readonly start?: readonly string[] }
 
 export function getAgentScreen(
   view: string,

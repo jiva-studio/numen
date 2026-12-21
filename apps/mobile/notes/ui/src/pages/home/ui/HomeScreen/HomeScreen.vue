@@ -170,11 +170,12 @@ function onBack(): void {
         @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
-        <slot name="sync" :dictation="pages.dictation" />
+        <slot name="sync" :start="pages.page.value.start ?? []" :close="onBack" />
       </div>
     </template>
   </ScreenSwitch>
   <HomeFoot
+    v-if="pages.page.value?.kind !== 'sync'"
     v-model:view="view"
     v-model:query="search.query.value"
     v-model:searching="search.isSearching.value"
@@ -228,7 +229,7 @@ function onBack(): void {
     :storage="device.storage"
     :is-allowed="!pages.page.value && !notice.text.value && !device.dictation?.isFinishing"
     :dictation-error="device.dictation?.error"
-    @back-up="pages.open({ kind: 'sync' })"
+    @back-up="pages.open({ kind: 'sync', start: ['account'] })"
   />
 </template>
 
@@ -239,9 +240,6 @@ function onBack(): void {
 }
 
 .home-screen__panel {
-  box-sizing: border-box;
   block-size: 100%;
-  overflow-y: auto;
-  padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }
 </style>

@@ -3,7 +3,7 @@
  * in Numen Sync, or one empty vault, the chats with an agent that answers from a few rules, and the real Plex plugin.
  */
 import { createFileApi } from '@/entities/file'
-import type { IdentityApi } from '@/entities/identity'
+import type { IdentityApi, PhoneLink } from '@/entities/identity'
 import { createNoteApi } from '@/entities/note'
 import { createVaultApi, type WatchVaultChanges } from '@/entities/vault'
 import { createFileTextApi } from '@/features/file-text'
@@ -16,8 +16,9 @@ import { VAULTS, type StoryVault } from './fixtures/vaults'
 
 export { CHATS, agent } from './fixtures/chats'
 export { COMPUTE_LIMIT, SYNC_FAILURE, type StoryTrouble } from './fixtures/core'
-export { useListeningStandIn } from './fixtures/listening'
+export { HEARD, useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
+export { focusInPlex, getButton, openNote, openView, sendMessage } from './fixtures/steps'
 export { EMPTY_VAULTS, type StoryVault } from './fixtures/vaults'
 
 function watchCore(listen: (handler: (event: VaultChangeEvent) => void) => () => void) {
@@ -47,16 +48,27 @@ function watchCore(listen: (handler: (event: VaultChangeEvent) => void) => () =>
   return watch
 }
 
+/** The link of a new device while the phone shows its QR code; the account server gave it a channel. */
+const LINK_CODE: PhoneLink = {
+  phase: 'waitingForPeer',
+  qrText: 'numen://link?v=1&c=4b7e-2c91-d05a',
+  peerName: '',
+  peerFingerprint: '',
+  accountFingerprint: '8E41 C07A 5D92 3B16 F0A4 27CE 61D8 9B03',
+  reason: undefined,
+}
+
 /**
  * The phone already has its identity with its backup, as the vault in Numen Sync implies; making, restoring or backing
- * up one, linking a device, listing or revoking devices, or deleting the identity, is refused.
+ * up one, listing or revoking devices, or deleting the identity, is refused. Linking a new device shows the QR code of
+ * the phone and waits for the other device.
  */
 const IDENTITY: IdentityApi = {
   getIdentity: () =>
     Promise.resolve(
       asValue({
-        accountFingerprint: 'story-account',
-        deviceFingerprint: 'story-phone',
+        accountFingerprint: '8E41 C07A 5D92 3B16 F0A4 27CE 61D8 9B03',
+        deviceFingerprint: '2B7F 90D3 A16E 4C58 D02A 7E91 35BC 0F64',
         isBackedUp: true,
       }),
     ),
@@ -69,12 +81,12 @@ const IDENTITY: IdentityApi = {
     confirmWords: () => Promise.resolve(asFailure('not in the story')),
   },
   link: {
-    showCode: () => Promise.resolve(asFailure('not in the story')),
+    showCode: () => Promise.resolve(asValue(LINK_CODE)),
     readCode: () => Promise.resolve(asFailure('not in the story')),
-    getLink: () => Promise.resolve(asFailure('not in the story')),
+    getLink: () => Promise.resolve(asValue(LINK_CODE)),
     decide: () => Promise.resolve(asFailure('not in the story')),
     confirmJoin: () => Promise.resolve(asFailure('not in the story')),
-    cancel: () => Promise.resolve(asFailure('not in the story')),
+    cancel: () => Promise.resolve(asValue(undefined)),
   },
   devices: {
     list: () => Promise.resolve(asFailure('not in the story')),
@@ -84,7 +96,7 @@ const IDENTITY: IdentityApi = {
 
 /**
  * The calls the home screen makes, answered by a core in memory that opens with the first vault on the phone, the
- * garden by default, and has the trouble.
+ * notebook by default, and has the trouble.
  */
 export function createStoryPhone(
   trouble: StoryTrouble = {},

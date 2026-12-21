@@ -136,8 +136,8 @@ func (v setView) enabled() []manifest.DiscoveredPlugin {
 }
 
 func (v setView) hasBackend(p manifest.DiscoveredPlugin) bool {
-	_, isBuiltIn := v.set.builtIns[p.Manifest.ID]
-	return isBuiltIn || p.Manifest.Backend.HasEntrypoint()
+	builtIn, isBuiltIn := v.set.builtIns[p.Manifest.ID]
+	return (isBuiltIn && builtIn.serve != nil) || p.Manifest.Backend.HasEntrypoint()
 }
 
 func (s *PluginSet) getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool) {

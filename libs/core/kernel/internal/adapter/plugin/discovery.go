@@ -142,7 +142,7 @@ type BuiltInServer func(vars map[string]string) (http.Handler, error)
 // RegisterBuiltIn registers a plugin linked into this binary from its manifest.json and what
 // makes the handler of its backend. serve is called at each activation with the variables a
 // launched process of the plugin is given: the host variables a process is launched with and the
-// launch variables. A plugin of the same id found on disk is registered
+// launch variables; a nil serve registers a plugin without a backend. A plugin of the same id found on disk is registered
 // over it, and the built-in takes its place again when that one leaves the disk.
 func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer) error {
 	parsed, err := manifestjson.Read(bytes.NewReader(manifestJSON))
