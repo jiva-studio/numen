@@ -91,6 +91,7 @@ func NewPush(deps Deps) *Push {
 // refused a revision sealed under an old key of a share, it reads the shares again and sends once more.
 func (u *Push) Execute(ctx context.Context, in ports.PushInput) (ports.PushResult, error) {
 	p := newPass(in.VaultID, in.Shares, in.Conflicts)
+	p.isSettlingListed = in.IsSettlingListed
 	isRetry, err := u.execute(ctx, p)
 	return p.getResult(isRetry), err
 }
@@ -127,7 +128,7 @@ func (u *Push) readChanges(ctx context.Context, p *pass, isSettlingListed bool) 
 }
 
 func (u *Push) push(ctx context.Context, p *pass) (bool, error) {
-	found, err := u.readChanges(ctx, p, false)
+	found, err := u.readChanges(ctx, p, p.isSettlingListed)
 	if err != nil {
 		return false, err
 	}

@@ -36,6 +36,7 @@ LEAVE_S=25
 WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/device-check.XXXXXX")" && pwd -P)"
 COMPUTER_VAULT="${WORK}/computer/Test"
 SYNC_PLUGIN="md.numen.tools.sync"
+ACCOUNT_PLUGIN="md.numen.account"
 export CDP_PORT PACKAGE
 
 EMULATOR_PID=""
@@ -175,10 +176,13 @@ seed_account() {
   WORDS="$(jq -r '.words | join(" ")' "${WORK}/seed/identity.json")"
 }
 
-# Prints the sync settings both devices have: the server, the sign-in server, the root key, and a short interval and removal delay.
+# Prints the settings both devices have: for Numen Sync the server, the sign-in server, the root key, and a short
+# interval and removal delay; for Numen Account, which completes a restore from the words, the account server.
 write_sync_settings() {
-  jq -n --arg server "${SERVER_URL}" --arg signIn "${ACCOUNT_URL}" --arg root "${NUMEN_SYNC_TEST_ROOT_KEY}" --arg plugin "${SYNC_PLUGIN}" \
-    '{v: 1, ($plugin): {server: $server, signInServer: $signIn, epochRootKey: $root, syncIntervalSeconds: 1, removalDelaySeconds: 1}}'
+  jq -n --arg server "${SERVER_URL}" --arg signIn "${ACCOUNT_URL}" --arg root "${NUMEN_SYNC_TEST_ROOT_KEY}" \
+    --arg plugin "${SYNC_PLUGIN}" --arg account "${ACCOUNT_PLUGIN}" \
+    '{v: 1, ($plugin): {server: $server, signInServer: $signIn, epochRootKey: $root, syncIntervalSeconds: 1, removalDelaySeconds: 1},
+      ($account): {server: $signIn}}'
 }
 
 get_computer_settings_folder() {

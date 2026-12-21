@@ -16,24 +16,26 @@ import (
 // revision sealed under an old key of a share, the files whose names clash, and the files whose body the storage
 // rejected, as the link keeps them and as they are now, and the files whose bytes the progress of the vault counts.
 type pass struct {
-	id           domain.VaultID
-	shares       []share.Root
-	conflicts    []string
-	isSent       bool
-	isAccepted   bool
-	isStaleEpoch bool
-	clashes      []string
-	failures     []vaultlink.UploadFailure
-	kept         []vaultlink.UploadFailure
-	unread       []error
-	counted      map[string]bool
+	id               domain.VaultID
+	shares           []share.Root
+	conflicts        []string
+	isSent           bool
+	isAccepted       bool
+	isStaleEpoch     bool
+	clashes          []string
+	failures         []vaultlink.UploadFailure
+	kept             []vaultlink.UploadFailure
+	unread           []error
+	counted          map[string]bool
+	isSettlingListed bool
 }
 
 func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 	return &pass{
 		id: id, shares: shares, conflicts: conflicts, isSent: false, isAccepted: false, isStaleEpoch: false, clashes: nil, failures: nil, kept: nil,
-		unread:  nil,
-		counted: map[string]bool{},
+		unread:           nil,
+		counted:          map[string]bool{},
+		isSettlingListed: false,
 	}
 }
 

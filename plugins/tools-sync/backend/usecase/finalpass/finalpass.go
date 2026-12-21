@@ -17,9 +17,9 @@ import (
 // Grace is how long the final pass may take.
 const Grace = 20 * time.Second
 
-// Pass is one pass over one vault.
+// Pass is the last pass over one vault, which also sends the notes and removals that still settle.
 type Pass interface {
-	Execute(ctx context.Context, id domain.VaultID) error
+	Flush(ctx context.Context, id domain.VaultID) error
 }
 
 // Deps are what the use case needs.
@@ -49,7 +49,7 @@ func (u *FinalPass) Execute(ctx context.Context) error {
 	failures := make(chan error, len(ids))
 	var passes sync.WaitGroup
 	for _, id := range ids {
-		passes.Go(func() { failures <- u.deps.Pass.Execute(flushCtx, id) })
+		passes.Go(func() { failures <- u.deps.Pass.Flush(flushCtx, id) })
 	}
 	ended := make(chan struct{})
 	go func() {

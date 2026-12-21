@@ -202,13 +202,14 @@ func (u *Keep) Wake() {
 // when the session changed since. Callers of the same moment share one sign-in, which stops only when every caller ended.
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure, unless it holds a session other than the failed one: the loop tries again after its backoff.
+// A loop that found no identity asked the server nothing, so Refresh signs in, as after a restore the loop still waits for.
 // A sign-in refused because the account was deleted leaves the forget of the account to the loop, and until it is done
 // Refresh signs in to nothing and returns domain.ErrAccountDeleted.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	if u.forget != nil && u.forget.isUnfinished() {
 		return domain.ErrAccountDeleted
 	}
-	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() {
+	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() && !errors.Is(cause, domain.ErrNoIdentity) {
 		if u.isReplaced(failed) {
 			return nil
 		}
