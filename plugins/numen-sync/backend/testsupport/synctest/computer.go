@@ -458,7 +458,7 @@ func (c *Computer) ShareSources() groups.Shares {
 			States: c.State, Positions: syncformat.New(), Codec: syncformat.New(), Random: rand.Reader,
 		},
 		ReaderChains: cloud.NewReaderChains(c.Cloud), Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Entries: syncformat.New(), Chain: c.Cloud,
-		Health: c.NewHealth(), Clock: c.Clock,
+		Health: c.NewHealth(), Clock: c.Clock, Locker: c.State,
 	}
 }
 

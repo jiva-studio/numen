@@ -19,12 +19,13 @@ type unitSources struct {
 	Chain          ports.Chain
 	Health         ports.Health
 	Clock          ports.Clock
+	Locker         ports.VaultLocker
 }
 
 func (s unitSources) wire() Deps {
 	return Deps{
 		Reader: newReadShares(s), Writer: newWriter(s), Rotation: newRotation(s), Rewrap: newRewrap(s), Format: s.Read.ShareFormat, States: s.Read.States,
-		Identity: s.Read.Identity, Random: s.Read.Random,
+		Identity: s.Read.Identity, Locker: s.Locker, Random: s.Read.Random,
 	}
 }
 
