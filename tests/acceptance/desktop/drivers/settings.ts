@@ -103,7 +103,6 @@ export class SettingsDriver {
     else await expect(this.settings.getValueInput(row)).toHaveValue(value)
   }
 
-  /** The number of options of the setting that match option, or undefined when the row changed while it was read. */
   private async countOptions(row: Locator, option: string): Promise<number | undefined> {
     const pattern = new RegExp(escapeRegExp(option))
     const choice = this.settings.getChoice(row)
