@@ -3,8 +3,7 @@
  * value. A failed write puts the value in force back and says why.
  */
 import { reactive, ref, shallowRef } from 'vue'
-import type { PluginSettingsApi } from '../api/pluginSettings'
-import type { DeclaringPlugin, SettingValue } from '../lib/settings'
+import type { DeclaringPlugin, PluginSettingsApi, SettingValue } from '@/entities/plugin-settings'
 
 export function usePluginSettings(api: PluginSettingsApi) {
   const plugins = shallowRef<readonly DeclaringPlugin[]>([])

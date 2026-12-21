@@ -1,9 +1,33 @@
 /**
  * The subscription of Numen Account as the settings show it, read from the answers of the plugin: the plans with
- * their sizes and prices, the saving of a year, and the state of the subscription with its date.
+ * their sizes and prices, and the state of the subscription with its date. A size is in GB, where 1 GB is 2^30 bytes,
+ * and in MB below 0.05 GB; a price is "$4" or "4.50 CHF"; a date is "12 March 2027", empty for a time not read.
  */
-import type { Subscription, SubscriptionPlan } from './settings'
 import { WORDS } from '../words'
+
+/** A plan Numen Account sells, for one period: its id, its storage, and its price for the period. */
+export interface SubscriptionPlan {
+  readonly id: string
+  readonly size: string
+  readonly quotaBytes: number
+  readonly isYearly: boolean
+  readonly price: string
+  readonly priceCents: number
+}
+
+/**
+ * The subscription of the identity in Numen Account: its plan, the date it renews or ends, the space used, and its
+ * state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
+ * expired one leaves the vaults in the cloud read only.
+ */
+export interface Subscription {
+  readonly planId: string
+  readonly date: string
+  readonly storage: string
+  readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
+  readonly canResume: boolean
+  readonly canChangePlan: boolean
+}
 
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
 export interface ServedPlan {
@@ -31,17 +55,14 @@ export interface ServedSubscription {
 const BYTES_IN_GB = 2 ** 30
 const BYTES_IN_MB = 2 ** 20
 const CENTS_IN_UNIT = 100
-const MONTHS_IN_YEAR = 12
 const CURRENCY_SYMBOLS: Readonly<Partial<Record<string, string>>> = { USD: '$', EUR: '€', GBP: '£' }
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
-/** The size in GB, where 1 GB is 2^30 bytes, such as "10 GB"; below 0.05 GB in MB. */
 function formatSize(bytes: number): string {
   if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) return `${Number((bytes / BYTES_IN_MB).toFixed(1))} MB`
   return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
 }
 
-/** The price such as "$4" or "4.50 CHF". */
 function formatPrice(cents: number, currency: string): string {
   const units = cents / CENTS_IN_UNIT
   const amount = Number.isInteger(units) ? String(units) : units.toFixed(2)
@@ -49,7 +70,6 @@ function formatPrice(cents: number, currency: string): string {
   return symbol === undefined ? `${amount} ${currency}` : `${symbol}${amount}`
 }
 
-/** The day of a time, such as "12 March 2027"; empty for a time that cannot be read. */
 function formatDate(time: string): string {
   const at = Date.parse(time)
   return Number.isNaN(at) ? '' : LONG_DATE.format(at)
@@ -68,22 +88,6 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
       priceCents: one.priceCents,
     }
   })
-}
-
-/**
- * How much a year costs less than twelve months, such as "Save 20%": the smallest saving of a size, in whole percent.
- * Empty unless every size is sold by the month and by the year and every size saves.
- */
-export function getSavingText(plans: readonly SubscriptionPlan[]): string {
-  const sizes = [...new Set(plans.map((plan) => plan.quotaBytes))]
-  const shares = sizes.map((quotaBytes) => {
-    const month = plans.find((plan) => plan.quotaBytes === quotaBytes && !plan.isYearly)
-    const year = plans.find((plan) => plan.quotaBytes === quotaBytes && plan.isYearly)
-    if (month === undefined || year === undefined || month.priceCents === 0) return 0
-    return Math.round((1 - year.priceCents / (MONTHS_IN_YEAR * month.priceCents)) * 100)
-  })
-  const saving = Math.min(...shares)
-  return sizes.length > 0 && saving > 0 ? WORDS.saveShare(saving) : ''
 }
 
 const readState = (served: ServedSubscription): Subscription['state'] | undefined => {

@@ -1,6 +1,7 @@
 /** Which problems the settings show: the worst first, and none the person dismissed while it stays the same. */
 import type { PhoneIdentity } from '@/entities/identity'
-import type { SettingsProblem, Subscription } from './settings'
+import type { Subscription } from '@/entities/subscription'
+import type { SettingsProblem } from './settings'
 import { WORDS } from '../words'
 
 /** What does not work: the sync of the phone, the backup of an identity whose words are not checked, the subscription. */

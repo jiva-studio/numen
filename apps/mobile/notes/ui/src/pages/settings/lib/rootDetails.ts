@@ -1,6 +1,6 @@
 /** The line under each section on the first page of the settings: what the section holds now. */
 import type { PhoneIdentity } from '@/entities/identity'
-import type { SubscriptionPlan } from './settings'
+import type { SubscriptionPlan } from '@/entities/subscription'
 import { WORDS } from '../words'
 
 /** What the first page shows of each section; a value unknown yet is undefined. */

@@ -106,8 +106,6 @@ export const WORDS = {
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',
-  pricePerMonth: (price: string): string => `${price} / month`,
-  pricePerYear: (price: string): string => `${price} / year`,
   saveShare: (percent: number): string => `Save ${percent}%`,
   subscribe: 'Subscribe',
   switchQuestion: (name: string): string => `Switch to ${name}?`,

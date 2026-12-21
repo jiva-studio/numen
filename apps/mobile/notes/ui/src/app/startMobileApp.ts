@@ -11,7 +11,9 @@ import {
   type NoteApi,
   type RecentStorage,
 } from '@/entities/note'
+import { createPluginSettingsApi, type PluginSettingsApi } from '@/entities/plugin-settings'
 import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
+import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import {
   createVaultApi,
@@ -36,12 +38,6 @@ import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import {
-  createPluginSettingsApi,
-  createSubscriptionApi,
-  type PluginSettingsApi,
-  type SubscriptionApi,
-} from '@/pages/settings'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'

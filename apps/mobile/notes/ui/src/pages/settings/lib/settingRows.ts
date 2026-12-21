@@ -6,14 +6,8 @@
  * has none is an error in `sections.json`. Every row has a second line: the one `sections.json` gives, else the
  * description in the manifest; a listed setting with neither is an error in `sections.json` too.
  */
-import type {
-  DeclaringPlugin,
-  DeclaredSetting,
-  ListedOption,
-  ListedSetting,
-  SettingEditor,
-  SettingValue,
-} from './settings'
+import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
+import type { ListedOption, ListedSetting, SettingEditor } from './settings'
 
 /** One option of a setting, as its sheet lists it. */
 interface RowOption {

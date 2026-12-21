@@ -1,34 +1,5 @@
-/** What the settings screen of the phone shows: the problems, the sections and the settings the plugins declare. */
-
-/** A value a plugin setting holds. */
-export type SettingValue = string | number | boolean | null | readonly unknown[] | object
-
-/** One choice of a setting that holds one of its options. */
-interface SettingOption {
-  readonly value: string
-  readonly title?: string
-}
-
-/** One setting as the manifest of its plugin declares it, with the value it holds now. */
-export interface DeclaredSetting {
-  readonly key: string
-  readonly type: string
-  readonly title: string
-  readonly description?: string
-  readonly default?: SettingValue
-  readonly options?: readonly SettingOption[] | null
-  readonly min?: number | null
-  readonly max?: number | null
-  readonly step?: number | null
-  readonly value?: SettingValue
-}
-
-/** A plugin as the settings read it: its id, its manifest name and its declared settings with their values. */
-export interface DeclaringPlugin {
-  readonly id: string
-  readonly name: string
-  readonly settings: readonly DeclaredSetting[]
-}
+/** What the settings screen of the phone shows: the problems and the sections with the settings they list. */
+import type { SettingValue } from '@/entities/plugin-settings'
 
 /** How a setting is changed: a switch in its row, or a sheet of options. */
 export type SettingEditor = 'switch' | 'options'
@@ -82,28 +53,4 @@ export interface SettingsProblem {
   readonly section: string
   readonly detail: string
   readonly page?: string
-}
-
-/** A plan Numen Account sells, for one period: its id, its storage, and its price for the period. */
-export interface SubscriptionPlan {
-  readonly id: string
-  readonly size: string
-  readonly quotaBytes: number
-  readonly isYearly: boolean
-  readonly price: string
-  readonly priceCents: number
-}
-
-/**
- * The subscription of the identity in Numen Account: its plan, the date it renews or ends, the space used, and its
- * state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
- * expired one leaves the vaults in the cloud read only.
- */
-export interface Subscription {
-  readonly planId: string
-  readonly date: string
-  readonly storage: string
-  readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
-  readonly canResume: boolean
-  readonly canChangePlan: boolean
 }

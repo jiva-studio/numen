@@ -8,7 +8,7 @@
 import { computed } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import type { SubscriptionState } from '../../model/useSubscription'
-import type { SubscriptionPlan } from '../../lib/settings'
+import type { SubscriptionPlan } from '@/entities/subscription'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -65,7 +65,7 @@ function isCurrent(plan: SubscriptionPlan): boolean {
     :cancel-label="WORDS.cancel"
     :done-label="isChange ? WORDS.switchTo(askedName) : WORDS.subscribe"
     @update:open="asked = null"
-    @done="sub.buyPlan"
+    @done="sub.applyAskedPlan"
   />
 </template>
 

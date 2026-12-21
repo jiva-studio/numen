@@ -5,9 +5,8 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import type { Result } from '@numen/result'
-import type { SubscriptionApi } from '../api/subscription'
-import { getSavingText } from '../lib/subscription'
-import type { Subscription, SubscriptionPlan } from '../lib/settings'
+import type { Subscription, SubscriptionApi, SubscriptionPlan } from '@/entities/subscription'
+import { getSavingText } from '../lib/saving'
 
 export function useSubscription(api: SubscriptionApi, openLink: (url: string) => void) {
   const subscription = shallowRef<Subscription | null>(null)
@@ -32,7 +31,7 @@ export function useSubscription(api: SubscriptionApi, openLink: (url: string) =>
   }
 
   /** Buys the plan asked about, or switches the subscription to it. */
-  async function buyPlan(): Promise<void> {
+  async function applyAskedPlan(): Promise<void> {
     const one = asked.value
     asked.value = null
     if (!one) return
@@ -45,7 +44,7 @@ export function useSubscription(api: SubscriptionApi, openLink: (url: string) =>
     plan,
     saving,
     load,
-    buyPlan,
+    applyAskedPlan,
     renew: async (): Promise<void> => take(await api.resume(), (value) => (subscription.value = value)),
     manage: async (): Promise<void> => take(await api.createPortal(), openLink),
   }

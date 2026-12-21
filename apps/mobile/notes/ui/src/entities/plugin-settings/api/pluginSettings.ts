@@ -5,7 +5,7 @@
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
-import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/settings'
+import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
 
 type ServedSettings = Awaited<ReturnType<SettingsClients['settings']['getSettings']>>
 type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]

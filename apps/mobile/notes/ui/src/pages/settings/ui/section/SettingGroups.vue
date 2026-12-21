@@ -6,7 +6,8 @@
 import { computed, ref } from 'vue'
 import { ActionSheet, SettingsGroup, SwitchRow, ValueRow } from '@numen/mobile-ui'
 import { formatValue, getSettingRows, readOption, readValue } from '../../lib/settingRows'
-import type { DeclaringPlugin, SectionGroup, SettingValue } from '../../lib/settings'
+import type { DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
+import type { SectionGroup } from '../../lib/settings'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */

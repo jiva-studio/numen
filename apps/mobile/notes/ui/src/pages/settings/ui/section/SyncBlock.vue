@@ -20,14 +20,13 @@ const { connect, isConnectable, label } = props.sync.connection
 const asked = shallowRef<RemoteVault | 'phone' | null>(null)
 const cloud = computed(() => connect.remote.value.filter((one) => !one.isConnected))
 const question = connect.confirmation.question
-const isQuestionOpen = computed({
-  get: () => question.value !== '',
-  set: (isOpen) => {
-    if (!isOpen) connect.confirmation.cancel()
-  },
-})
+const isQuestionOpen = computed(() => question.value !== '')
 
 /* -------------------------------- Handlers -------------------------------- */
+function onQuestionOpen(isOpen: boolean): void {
+  if (!isOpen) connect.confirmation.cancel()
+}
+
 function onConnect(): void {
   const one = asked.value
   asked.value = null
@@ -75,11 +74,12 @@ function onConnect(): void {
     @done="onConnect"
   />
   <ActionSheet
-    v-model:open="isQuestionOpen"
+    :open="isQuestionOpen"
     :title="question"
     :items="[]"
     :cancel-label="WORDS.cancel"
     :done-label="WORDS.getAnyway"
+    @update:open="onQuestionOpen"
     @done="connect.confirmation.confirm"
   />
 </template>

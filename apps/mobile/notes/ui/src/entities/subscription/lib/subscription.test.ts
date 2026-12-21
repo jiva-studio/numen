@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getSavingText, readPlans, readSubscription, type ServedSubscription } from './subscription'
+import { readPlans, readSubscription, type ServedSubscription } from './subscription'
 
 const GB = 2 ** 30
 
@@ -27,27 +27,6 @@ describe('readPlans', () => {
       ['100 GB', '$5 / month', false],
       ['100 GB', '48.50 CHF / year', true],
     ])
-  })
-})
-
-describe('getSavingText', () => {
-  it('says the smallest saving of a year among the sizes', () => {
-    const plans = readPlans([
-      { id: 'a-month', quotaBytes: 10 * GB, priceCents: 200, currency: 'USD', period: 'month' },
-      { id: 'a-year', quotaBytes: 10 * GB, priceCents: 1900, currency: 'USD', period: 'year' },
-      { id: 'b-month', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-      { id: 'b-year', quotaBytes: 100 * GB, priceCents: 4800, currency: 'USD', period: 'year' },
-    ])
-
-    expect(getSavingText(plans)).toBe('Save 20%')
-  })
-
-  it('says nothing when a size is not sold by the year', () => {
-    const plans = readPlans([
-      { id: 'a-month', quotaBytes: 10 * GB, priceCents: 200, currency: 'USD', period: 'month' },
-    ])
-
-    expect(getSavingText(plans)).toBe('')
   })
 })
 

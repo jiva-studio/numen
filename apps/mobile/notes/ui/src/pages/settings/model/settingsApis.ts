@@ -5,8 +5,8 @@ import type { SyncApi } from '@/entities/synced-vault'
 import type { useDictationLanguage } from '@/features/dictation'
 import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import type { PluginSettingsApi } from '../api/pluginSettings'
-import type { SubscriptionApi } from '../api/subscription'
+import type { PluginSettingsApi } from '@/entities/plugin-settings'
+import type { SubscriptionApi } from '@/entities/subscription'
 
 /** What the settings of the phone read and change, and the opener of a web page in the browser of the phone. */
 export interface SettingsApis {

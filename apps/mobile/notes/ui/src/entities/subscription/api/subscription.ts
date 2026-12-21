@@ -10,8 +10,9 @@ import {
   readSubscription,
   type ServedPlan,
   type ServedSubscription,
+  type Subscription,
+  type SubscriptionPlan,
 } from '../lib/subscription'
-import type { Subscription, SubscriptionPlan } from '../lib/settings'
 
 export interface SubscriptionApi {
   getSubscription(): Promise<Result<Subscription | null, string>>
