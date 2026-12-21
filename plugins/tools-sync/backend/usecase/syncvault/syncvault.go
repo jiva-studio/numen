@@ -198,7 +198,7 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 		p.isKeyPending = true
 		return u.writeEarlierStatus(ctx, p)
 	}
-	sent, err := u.push(ctx, p)
+	sent, err := sendChanges(ctx, u.deps.Steps.Push, u.deps.Steps.VaultKey, p)
 	if keepErr := keepSent(ctx, u.deps.Steps.Reports, p, sent); keepErr != nil {
 		return keepErr
 	}
@@ -216,12 +216,12 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
 }
 
-func (u *SyncVault) push(ctx context.Context, p *pass) (ports.PushResult, error) {
-	sent, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
+func sendChanges(ctx context.Context, pusher Pusher, vaultKey VaultKey, p *pass) (ports.PushResult, error) {
+	sent, err := pusher.Execute(ctx, p.getPushInput())
 	if !errors.Is(err, transfer.ErrInvalidRevision) {
 		return sent, err
 	}
-	key, keyErr := u.deps.Steps.VaultKey.RotateVault(ports.WithFreshReads(ctx), p.id)
+	key, keyErr := vaultKey.RotateVault(ports.WithFreshReads(ctx), p.id)
 	switch {
 	case keyErr != nil:
 		return sent, errors.Join(err, keyErr)
@@ -232,7 +232,7 @@ func (u *SyncVault) push(ctx context.Context, p *pass) (ports.PushResult, error)
 		return sent, err
 	}
 	p.shares = sent.Shares
-	again, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
+	again, err := pusher.Execute(ctx, p.getPushInput())
 	again.IsSent, again.IsAccepted, again.IsRetry = again.IsSent || sent.IsSent, again.IsAccepted || sent.IsAccepted, again.IsRetry || sent.IsRetry
 	return again, err
 }
