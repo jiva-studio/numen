@@ -156,8 +156,8 @@ func TestAListingInAProcessJustStartedListsTheFirstAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listing.GetTools()) != 1 || listing.GetTools()[0].GetName() != "transcript_create" {
-		t.Errorf("the first listing gave %v, want transcript_create once the sign-in server gave a session", listing.GetTools())
+	if len(listing.Tools) != 1 || listing.Tools[0].GetName() != "transcript_create" {
+		t.Errorf("the first listing gave %v, want transcript_create once the sign-in server gave a session", listing.Tools)
 	}
 }
 
