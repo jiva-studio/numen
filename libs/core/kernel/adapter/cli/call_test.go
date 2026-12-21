@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -37,12 +38,15 @@ func startServe(t *testing.T, answer []string, failure *v1.CallFailure) *running
 	serve := &runningServe{socket: getSocketPath(t), answer: answer, failure: failure}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/md.numen.bees/CountHives", func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		_, _ = io.WriteString(w, `{"hives":3,"asked":`+string(body)+`}`)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		http.Error(w, `{"hives":3,"asked":`+string(body)+`}`, http.StatusOK)
 	})
 	mux.HandleFunc("/md.numen.bees/OpenHive", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"code":"not_found","message":"no hive 9"}`)
+		http.Error(w, `{"code":"not_found","message":"no hive 9"}`, http.StatusNotFound)
 	})
 	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(serve))
 	var config net.ListenConfig
@@ -51,8 +55,13 @@ func startServe(t *testing.T, answer []string, failure *v1.CallFailure) *running
 		t.Fatal(err)
 	}
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = server.Serve(listener) }()
-	t.Cleanup(func() { _ = server.Close() })
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(listener) }()
+	t.Cleanup(func() {
+		if err := errors.Join(server.Close(), <-served); !errors.Is(err, http.ErrServerClosed) {
+			t.Error(err)
+		}
+	})
 	return serve
 }
 
