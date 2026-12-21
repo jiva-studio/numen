@@ -106,12 +106,12 @@ checkout=$(account_call first CreateCheckout "{\"plan\":\"$plan\",\"requestId\":
 [ -n "$checkout" ] || fail "CreateCheckout gave no payment page"
 curl --silent --show-error --fail -X POST "$NUMEN_SYNC_TEST_PAYMENT_URL/pay?checkout=$checkout&period_end=$(($(date +%s) + 30 * 24 * 3600))" >/dev/null
 wait_for '"phase":"active"' account_call first GetSubscription
-# The sync server learns of the payment from the webhook of the payment stand-in, after the account server.
-wait_for '"phase":"active"' sync_call first GetSubscription
 
 echo "\$ md.numen.sync ConnectVault (first computer, new)"
 vault=$(sync_call first ListVaults | jq -r '.vaults[] | select(.name == "meadow") | .id')
-sync_call first ConnectVault "{\"vaultId\":\"$vault\",\"mode\":\"new\"}"
+# The first ConnectVault chooses Numen Sync and wakes its sign-in; it answers that the plan does not allow syncing until
+# the sign-in has read the paid plan.
+wait_for "{}" sync_call first ConnectVault "{\"vaultId\":\"$vault\",\"mode\":\"new\"}"
 wait_for '"state":"connected"' sync_call first ListVaults
 
 echo "\$ numen identity restore (second computer)"
@@ -123,7 +123,7 @@ echo "\$ md.numen.sync ConnectVault (second computer, existing)"
 remote=$(wait_for meadow sync_call second ListRemoteVaults | tail -n 1 | jq -r '.vaults[] | select(.name == "meadow") | .remoteId')
 [ -n "$remote" ] || fail "the second computer does not see the synced vault"
 local_vault=$(sync_call second ListVaults | jq -r '.vaults[] | select(.name == "meadow") | .id')
-sync_call second ConnectVault "{\"vaultId\":\"$local_vault\",\"mode\":\"existing\",\"remoteId\":\"$remote\"}"
+wait_for "{}" sync_call second ConnectVault "{\"vaultId\":\"$local_vault\",\"mode\":\"existing\",\"remoteId\":\"$remote\"}"
 wait_for "clover" cat "$work/second/vault/Meadow.md"
 
 echo "\$ Hives.md written on the first computer"
