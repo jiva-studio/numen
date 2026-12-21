@@ -44,7 +44,7 @@ func TestAListWithoutTheDefaultOrFreeModelsKeepsItsOrder(t *testing.T) {
 }
 
 func TestTheBundledListIsTheDefaultModelNamedByItsID(t *testing.T) {
-	want := []chatmodel.Model{{ID: chatmodel.DefaultID, Title: chatmodel.DefaultID}}
+	want := []chatmodel.Model{{ID: chatmodel.DefaultID, Title: chatmodel.DefaultID, IsFree: true}}
 
 	if got := chatmodel.ListBundled(); !slices.Equal(got, want) {
 		t.Errorf("bundled = %v, want %v", got, want)
