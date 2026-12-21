@@ -231,7 +231,7 @@ func TestAnErrorStatusOfTheServerIsReadAsItsError(t *testing.T) {
 	}
 }
 
-func TestAModelOutsideThePlanIsReadAsItsRefusalAndNotAsARefusedSession(t *testing.T) {
+func TestAModelOutsideThePlanIsNotARefusedSession(t *testing.T) {
 	err := embedAt(t, answerWith(t, http.StatusForbidden, `{"error":{"code":"MODEL_NOT_IN_PLAN","message":"the model is not in the plan of the account"}}`))
 
 	if !errors.Is(err, session.ErrModelNotInPlan) || errors.Is(err, session.ErrUnauthenticated) {

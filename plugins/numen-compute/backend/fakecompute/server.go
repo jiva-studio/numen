@@ -161,13 +161,16 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, answer)
 }
 
+// codeField is the field of an error that names its code.
+const codeField = "code"
+
 func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]any{"error": map[string]any{"message": message, "code": status}})
+	writeJSON(w, status, map[string]any{"error": map[string]any{"message": message, codeField: status}})
 }
 
 func writeLimit(w http.ResponseWriter) {
 	writeJSON(w, http.StatusTooManyRequests, map[string]any{
-		"error":    map[string]any{"message": "the limit is reached", "code": http.StatusTooManyRequests},
+		"error":    map[string]any{"message": "the limit is reached", codeField: http.StatusTooManyRequests},
 		"reset_at": time.Unix(LimitEnd, 0).UTC(),
 	})
 }

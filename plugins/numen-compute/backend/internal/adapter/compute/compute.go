@@ -132,10 +132,11 @@ func getEndpointAt(address, path string) (string, error) {
 // maxErrorBytes bounds the body of a refusal that is read for its reset_at and its code.
 const maxErrorBytes = 64 << 10
 
+// refusalAnswer is the body of a refusal. Its code is kept raw: a refusal of the Compute server names a string, an error
+// passed on from OpenRouter a number.
 type refusalAnswer struct {
 	ResetAt time.Time `json:"reset_at"`
-	// Error.Code is raw: a refusal of the Compute server names a string, an error passed on from OpenRouter a number.
-	Error struct {
+	Error   struct {
 		Code json.RawMessage `json:"code"`
 	} `json:"error"`
 }
