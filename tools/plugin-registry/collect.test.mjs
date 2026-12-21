@@ -21,11 +21,12 @@ import {
   resolveReadmeLinks,
   splitReadme,
 } from './entry.mjs'
-import { listCommitAccounts } from './internal.mjs'
+import { INTERNAL_REPO, RELEASE_FEED, listCommitAccounts } from './internal.mjs'
 import { collectExternal, createGitHub, readArtifactPlatform } from './external.mjs'
 import { getQuality } from './quality.mjs'
 import { readQualityFile } from '../shared/plugin-quality.mjs'
 import { assertNoCollision, getContentHash, readSources } from './registry.mjs'
+import { createSourceReaders } from './source.mjs'
 import { countTests } from './tests.mjs'
 
 const writeAudits = (dir, recordsById) => {
@@ -1335,5 +1336,119 @@ test('an unchanged external release keeps its known vulnerabilities when the sou
 
     assert.deepEqual(entry.vulnerabilities, [disclosed])
     assert.equal(entry.checks.find((one) => one.id === 'vulnerabilities').status, 'skipped')
+  })
+})
+
+test('an internal plugin is listed at the version the latest Numen release ships, with its provenance and audit', async () => {
+  await withRepository(async (root) => {
+    const releaseCommit = execTool('git', ['rev-parse', 'HEAD~1'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
+    const signer = 'https://github.com/jiva-studio/numen/.github/workflows/release.yml@refs/heads/main'
+    writeFileSync(
+      join(root, 'tools', 'plugin-registry', 'registry.json'),
+      JSON.stringify({ external: [], attestation: { trustedSigners: [signer] } }),
+    )
+    const installer = 'https://dl.numen.md/releases/v2026.11.0/numen-linux-amd64.tar.gz'
+    const routes = {
+      [`https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`]: {
+        json: { tag_name: 'v2026.11.0' },
+      },
+      [`https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v2026.11.0`]: {
+        json: { object: { type: 'commit', sha: releaseCommit } },
+      },
+      [RELEASE_FEED]: { json: { version: '2026.11.0', files: [{ url: installer }] } },
+      [installer]: { body: Buffer.from('installer') },
+    }
+    const provenance = {
+      commit: releaseCommit,
+      commitUrl: `https://github.com/${INTERNAL_REPO}/tree/${releaseCommit}`,
+      runUrl: null,
+      signerUri: signer,
+    }
+    const registry = await collectRegistry({
+      root,
+      outDir: join(root, 'out'),
+      previous: null,
+      quality: null,
+      sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
+      audits: writeAudits(join(root, 'audits'), {
+        'org.example.notes': [
+          {
+            version: '2026.11.3',
+            commit: releaseCommit,
+            auditedAt: '2026-11-04T00:00:00Z',
+            status: 'pass',
+            mode: 'full',
+            promptVersion: 'v1',
+            summary: 'pass at 2026.11.3',
+            findings: [],
+          },
+        ],
+      }),
+      isOffline: false,
+      fetcher: createFetcher(routes, []),
+      verifiers: {
+        ...VERIFIERS,
+        verifyAttestation: async () => ({
+          check: createCheck('attestation', 'pass', 'verified'),
+          provenance,
+        }),
+      },
+      readers: createSourceReaders({ root, isOffline: true }),
+      generatedAt: '2026-11-26T00:00:00.000Z',
+    })
+    const [plugin] = registry.plugins
+    assert.equal(plugin.version, '2026.11.3')
+    assert.deepEqual(
+      plugin.changelog.map((one) => one.version),
+      ['2026.11.3', '2026.11.1'],
+    )
+    assert.deepEqual(plugin.provenance, provenance)
+    assert.equal(plugin.audit.version, '2026.11.3')
+    assert.equal(plugin.checks.find((one) => one.id === 'attestation').status, 'pass')
+  })
+})
+
+test('an internal plugin of a release whose feed cannot be read shows the failed verification', async () => {
+  await withRepository(async (root) => {
+    const releaseCommit = execTool('git', ['rev-parse', 'HEAD~1'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
+    const signer = 'https://github.com/jiva-studio/numen/.github/workflows/release.yml@refs/heads/main'
+    writeFileSync(
+      join(root, 'tools', 'plugin-registry', 'registry.json'),
+      JSON.stringify({ external: [], attestation: { trustedSigners: [signer] } }),
+    )
+    const routes = {
+      [`https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`]: {
+        json: { tag_name: 'v2026.11.0' },
+      },
+      [`https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v2026.11.0`]: {
+        json: { object: { type: 'commit', sha: releaseCommit } },
+      },
+    }
+    const registry = await collectRegistry({
+      root,
+      outDir: join(root, 'out'),
+      previous: null,
+      quality: null,
+      sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
+      isOffline: false,
+      fetcher: createFetcher(routes, []),
+      verifiers: VERIFIERS,
+      readers: createSourceReaders({ root, isOffline: true }),
+      generatedAt: '2026-11-26T00:00:00.000Z',
+    })
+    const [plugin] = registry.plugins
+    assert.equal(plugin.version, '2026.11.3')
+    assert.equal(plugin.provenance, null)
+    assert.deepEqual(plugin.checks.find((one) => one.id === 'attestation'), {
+      id: 'attestation',
+      status: 'fail',
+      detail: `The release feed could not be read: ${RELEASE_FEED} was answered with 404`,
+    })
   })
 })
