@@ -145,26 +145,22 @@ func TestAServerThatDoesNotAnswerKeepsTheLastAnswer(t *testing.T) {
 	}
 }
 
-func TestTheNextProcessStartsFromTheStoredAnswerAndEndsItWithoutSigningIn(t *testing.T) {
+func TestTheNextProcessStartsFromTheStoredAnswerWithoutSigningIn(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.useCompute(t)
 	reports := w.tools.CountReports()
 
 	next := newWorld(t, "session-2")
-	isKept := next.built.offer.IsAvailable()
 	next.built.offer.Check(t.Context())
 
-	if !isKept {
-		t.Error("the next process did not start from the kept answer")
+	if !next.built.offer.IsAvailable() || next.signIn.CountSignIns() != 0 {
+		t.Errorf("the next process offers %v after %d sign-ins, want the stored offer and no sign-in", next.built.offer.IsAvailable(), next.signIn.CountSignIns())
 	}
-	if isAvailable, _ := offerfile.New(cache.GetDataDir).Read(); isAvailable {
-		t.Error("the file keeps the offer though the next process holds no session")
+	if isAvailable, _ := offerfile.New(cache.GetDataDir).Read(); !isAvailable {
+		t.Error("the file does not keep the answer")
 	}
-	if next.built.offer.IsAvailable() || next.signIn.CountSignIns() != 0 {
-		t.Errorf("the next process offers %v after %d sign-ins, want no offer and no sign-in", next.built.offer.IsAvailable(), next.signIn.CountSignIns())
-	}
-	if reports != 1 || next.tools.CountReports() != 1 {
-		t.Errorf("the processes sent %d and %d tool change reports, want one each", reports, next.tools.CountReports())
+	if reports != 1 || next.tools.CountReports() != 0 {
+		t.Errorf("the processes sent %d and %d tool change reports, want one and none", reports, next.tools.CountReports())
 	}
 }
 

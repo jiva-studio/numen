@@ -1,6 +1,7 @@
 // Package agentoffer keeps whether this device can offer the agent transcript_create of Numen Compute: while it holds
-// an identity and a session the person opened by using Compute. The offer never signs in itself. The answer is kept
-// across restarts, and the host is notified each time it changes, so the host lists the tools of the plugin again.
+// an identity and the last sign-in, which a use of Compute by the person made, gave it a session. The offer never signs
+// in itself. The answer is kept across restarts, and the host is notified each time it changes, so the host lists the
+// tools of the plugin again.
 package agentoffer
 
 import (
@@ -88,8 +89,9 @@ func (o *Offer) WaitFirstAnswer(ctx context.Context) {
 	}
 }
 
-// Check reads the identity and the live session of this device, without signing in, and takes the answer: available
-// while a session lives.
+// Check reads the identity and the live session of this device, without signing in: no identity makes the tool
+// unavailable and a live session makes it available. Without a live session the last answer stays, as a session lives
+// only in the process that opened it.
 func (o *Offer) Check(ctx context.Context) {
 	defer o.signalFirstAnswer()
 	account, err := o.readAccount(ctx)
@@ -103,7 +105,12 @@ func (o *Offer) Check(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	o.take(ctx, access.Token != "")
+	switch {
+	case account == "":
+		o.take(ctx, false)
+	case access.Token != "":
+		o.take(ctx, true)
+	}
 	o.mu.Lock()
 	o.isSettled = o.account == account
 	o.mu.Unlock()
