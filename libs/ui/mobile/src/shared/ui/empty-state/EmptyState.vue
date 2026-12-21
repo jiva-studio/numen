@@ -5,7 +5,6 @@
  * found nothing.
  */
 import { Plus } from '@lucide/vue'
-import { Button } from '@numen/ui'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(defineProps<{ title: string; hint?: string; actionLabel?: string }>(), {
@@ -29,10 +28,10 @@ function onAct(): void {
     </span>
     <p class="empty-state__title">{{ title }}</p>
     <p v-if="hint" class="empty-state__hint">{{ hint }}</p>
-    <Button v-if="actionLabel" class="empty-state__action" @click="onAct">
+    <button v-if="actionLabel" type="button" class="empty-state__action" @click="onAct">
       <Plus class="empty-state__plus" aria-hidden="true" />
       {{ actionLabel }}
-    </Button>
+    </button>
   </div>
 </template>
 
@@ -57,8 +56,8 @@ function onAct(): void {
 }
 
 .empty-state__icon :deep(svg) {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 4rem;
+  block-size: 4rem;
   stroke-width: 1.5;
 }
 
@@ -81,16 +80,33 @@ function onAct(): void {
   overflow-wrap: anywhere;
 }
 
-/* The plus has room inside its own box, so the side before it takes less padding to look even with the side after
-   the text. */
+/* Create note reads as a link: accent text and no box. The padding keeps a hit area a finger can take. */
 .empty-state__action {
-  margin-block-start: 0.75rem;
-  padding-inline-start: 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--numen-radius-field);
+  background: none;
+  color: var(--numen-accent);
+  font: inherit;
+  font-weight: var(--numen-weight-medium);
+  cursor: pointer;
+}
+
+.empty-state__action:hover {
+  text-decoration: underline;
+}
+
+.empty-state__action:focus-visible {
+  outline: var(--numen-ring-width) solid var(--numen-ring);
 }
 
 .empty-state__plus {
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
   stroke-width: 1.875;
 }
 </style>
