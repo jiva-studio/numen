@@ -43,7 +43,7 @@ Eleven builds and the files that go with them, on the shelf of each channel (`re
 | `numen-linux-arm64.AppImage`       | The same AppImage for arm64                                                       |
 | `numen-linux-amd64.AppImage.zsync` | The block checksums AppImageUpdate fetches to update the amd64 AppImage           |
 | `numen-linux-arm64.AppImage.zsync` | The same for the arm64 AppImage                                                   |
-| `numen-linux-amd64.tar.gz`         | The two windows and the icons a desktop shows for them                            |
+| `numen-linux-amd64.tar.gz`         | The two windows, the `numen` command line and the icons a desktop shows for them  |
 | `PKGBUILD`                         | The recipe an Arch machine uses to build a package from the archive               |
 | `numen-nix.tar.gz`                 | The flake a Nix machine reads; it refers to the archive above                     |
 | `checksums.txt`                    | The SHA-256 of each build                                                         |

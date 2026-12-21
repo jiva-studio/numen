@@ -123,6 +123,7 @@ export function useSyncPage(apis: {
     connection: { connect, isConnectable, label },
     steps: {
       startCreate,
+      reload: open,
       finishCreate,
       confirmWords,
       ...createRestoreSteps({

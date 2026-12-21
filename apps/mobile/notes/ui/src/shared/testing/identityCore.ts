@@ -1,11 +1,12 @@
 /**
  * The IdentityService of the core, in memory, behind the real identity client: the words it makes, the identity it
  * keeps with its words until the check of three of them makes the backup, and a restore that completes once the sync
- * server answered. A restore takes the place of an identity without backup only when it is asked to. It counts every
- * call it gets.
+ * server answered, and the link of a device by a QR code (`linkCore.ts`). A restore takes the place of an identity
+ * without backup only when it is asked to. It counts every call it gets.
  */
 import { WIRE_ERROR_CODE, createIdentityRpc } from '@numen/core-client'
 import { createCoreTransport, createLostConnection } from '@numen/core-client/testing'
+import { createLinkCore, type LinkCoreOptions } from './linkCore'
 
 /** The 12 recovery words the core makes. */
 export const RECOVERY_WORDS = [
@@ -52,6 +53,7 @@ export const COMPUTER_WORDS = [
 interface IdentityCoreOptions {
   readonly readsUntilRestored?: number
   readonly isChainOutdated?: boolean
+  readonly link?: LinkCoreOptions
   readonly failingCalls?: {
     readonly getIdentity?: number
     readonly generateRecoveryWords?: number
@@ -82,6 +84,15 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   let keptWords: readonly string[] | undefined
   let pendingReads: number | undefined
   const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
+  const link = createLinkCore(
+    {
+      getAccountFingerprint: () => identity?.accountFingerprint,
+      join: (accountFingerprint) => {
+        identity = { ...COMPUTER_IDENTITY, accountFingerprint }
+      },
+    },
+    options.link,
+  )
 
   const isValid = (words: readonly string[], valid: readonly string[]): boolean =>
     words.length === 12 && words.every((word, index) => word === valid[index])
@@ -95,6 +106,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
 
   const transport = createCoreTransport({
     identity: {
+      ...link.handlers,
       getIdentity: () => {
         calls.getIdentity += 1
         if (calls.getIdentity <= failing.getIdentity) throw createLostConnection('the core stopped')
@@ -182,6 +194,8 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     sent,
     getIdentity: () => identity,
     getKeptWords: () => keptWords,
+    /** The link calls the core got, and the other device of a link. */
+    link,
     /** Makes the next call of `name` fail as a lost connection. */
     failNext: (name: keyof typeof failing): void => {
       failing[name] = calls[name] + 1

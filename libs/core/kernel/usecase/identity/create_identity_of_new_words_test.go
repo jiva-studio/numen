@@ -31,7 +31,7 @@ func TestCreateIdentityOfNewWords_KeepsTheIdentityOfTheWordsItReturns(t *testing
 	}
 }
 
-func TestCreateIdentityOfNewWords_RefusesADeviceThatHasAnIdentity(t *testing.T) {
+func TestCreateIdentityOfNewWords_FailsOnADeviceThatHasAnIdentity(t *testing.T) {
 	t.Parallel()
 	deps := identity.NewDeps(newFakeKeyStore(), fakeNames{name: "Build server"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).
 		WithChains(&fakeChainStore{})

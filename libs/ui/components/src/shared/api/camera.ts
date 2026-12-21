@@ -33,6 +33,18 @@ export const rememberCamera = (deviceId: string): void => {
   rememberedCamera = deviceId
 }
 
+/**
+ * Whether opening the camera asks the person first, as a phone does the first time: the camera then opens only once the
+ * person answered. False where the machine cannot tell.
+ */
+export const isCameraAsked = async (): Promise<boolean> => {
+  try {
+    return (await nav.permissions.query({ name: 'camera' })).state === 'prompt'
+  } catch {
+    return false
+  }
+}
+
 /** Whether the machine answered that it has no camera of the kind asked, which may only mean it is not ready yet. */
 export const isMissingCamera = (cause: unknown): boolean =>
   cause instanceof DOMException && MISSING_CAMERA_CAUSES.has(cause.name)
