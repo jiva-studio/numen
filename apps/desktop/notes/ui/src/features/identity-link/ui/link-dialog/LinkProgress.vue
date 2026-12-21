@@ -1,55 +1,38 @@
 <script setup lang="ts">
-/** What a link in progress draws in each view: a status, the QR code, the new device, the account, the end. */
+/** What a link of a new device draws in each view after the scan: a status, its own name and fingerprint, the account, the end. */
 import { computed } from 'vue'
 import { ErrorState } from '@numen/ui'
-import { AccountNeeded, type AccountPlugin, type LinkInfo, type LinkRole } from '@/entities/identity'
+import type { LinkInfo } from '@/entities/identity'
 import type { Fact } from '../../lib/types'
-import { isOwnFactsView, isQrView, isStepsView, type LinkView } from '../../lib/phases'
+import { isOwnFactsView, type LinkView } from '../../lib/phases'
 import { WORDS as words } from '../../words'
 import LinkFacts from './LinkFacts.vue'
-import LinkPeerView from './LinkPeerView.vue'
-import LinkQrView from './LinkQrView.vue'
-import LinkSteps from './LinkSteps.vue'
 import LinkStatus from './LinkStatus.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   view: LinkView
   link: LinkInfo | undefined
-  role: LinkRole
   problem: string
-  account?: AccountPlugin
 }>()
-
-const ACCOUNT_VIEWS: ReadonlySet<LinkView> = new Set(['preparing', 'stalled', 'waiting', 'linking'])
 
 /* --------------------------------- State ---------------------------------- */
 const ownFacts = computed<Fact[]>(() =>
-  props.role === 'joiner' && props.link !== undefined
+  props.link !== undefined
     ? [
         { label: words.linkDeviceName, value: props.link.deviceName, isMono: false },
         { label: words.linkDeviceFingerprint, value: props.link.deviceFingerprint, isMono: true },
       ]
     : [],
 )
-const isQrShown = computed(() => props.role === 'host' && isQrView(props.view))
-const isStepsShown = computed(() => props.role === 'host' && isStepsView(props.view))
 const isOwnShown = computed(() => isOwnFactsView(props.view))
-/* A step that waits on the account server waits on Numen Account, which may be off. */
-const isAccountNeeded = computed(
-  () => props.account?.isEnabled.value === false && ACCOUNT_VIEWS.has(props.view),
-)
 </script>
 
 <template>
   <div class="link-progress">
     <LinkFacts v-if="isOwnShown && ownFacts.length > 0" :facts="ownFacts" />
-    <LinkQrView v-if="isQrShown" :qr-text="link?.qrText ?? ''" />
-    <LinkSteps v-if="isStepsShown" :view="view" />
-    <AccountNeeded v-if="isAccountNeeded && account" :text="words.linkNeedsAccount" :account="account" />
-    <template v-else-if="isStepsShown && view !== 'peer'" />
     <LinkStatus
-      v-else-if="view === 'preparing'"
+      v-if="view === 'preparing'"
       :title="words.linkPreparingTitle"
       :detail="words.linkPreparingDetail"
     />
@@ -67,11 +50,6 @@ const isAccountNeeded = computed(
       v-else-if="view === 'waiting'"
       :title="words.linkWaitingTitle"
       :detail="words.linkWaitingDetail"
-    />
-    <LinkPeerView
-      v-else-if="view === 'peer' && link"
-      :name="link.peerName"
-      :fingerprint="link.peerFingerprint"
     />
     <p v-else-if="view === 'account' && link">
       {{ words.linkJoinQuestion(link.accountFingerprint) }}

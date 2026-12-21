@@ -7,7 +7,6 @@ import { click, dispose, findButton, findMenuItem, findText, getScreen } from '@
 import {
   createDeviceInfo,
   createIdentityClient,
-  createLinkInfo,
   type IdentityCalls,
   wrapIdentityClient,
 } from '@/testing/identityClient'
@@ -190,21 +189,6 @@ describe('the devices section', () => {
   it('draws the link dialog when isLinking is set', async () => {
     await mountSection([THIS], {}, true)
     expect(getScreen().get('[role="dialog"] h2').text()).toBe('Link a device')
-  })
-
-  it('shows a link that waits for the account server while Numen Account is off with the button that turns it on', async () => {
-    const link = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
-    const account = createAccount(false)
-    await mountSection(
-      [THIS],
-      { startLink: () => Promise.resolve({ ok: true, value: link }), getLink: () => Promise.resolve({ ok: true, value: link }) },
-      true,
-      account,
-    )
-
-    expect(getScreen().get('[role="dialog"]').text()).toContain('Linking needs Numen Account')
-    await click(findButton(/^Enable Numen Account$/))
-    expect(account.enable).toHaveBeenCalledOnce()
   })
 
   it('draws no link dialog and no link button of its own', async () => {

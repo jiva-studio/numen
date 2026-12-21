@@ -80,7 +80,7 @@ export const Timeout: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
     await expect(
-      await canvas.findByText(/Can't connect right now/, undefined, { timeout: 8000 }),
+      await canvas.findByText(/Numen Account server is unavailable/, undefined, { timeout: 8000 }),
     ).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(args.calls.start).toHaveBeenCalledTimes(2))

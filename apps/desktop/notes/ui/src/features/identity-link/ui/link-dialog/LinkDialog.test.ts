@@ -24,6 +24,7 @@ const mountDialog = async (
   link: LinkInfo,
   overrides: Partial<IdentityCalls> = {},
   writeMessage = vi.fn(),
+  around: { stallMs?: number } = {},
 ) => {
   const client = createIdentityClient({
     startLink: () => ok(link),
@@ -32,7 +33,7 @@ const mountDialog = async (
   })
   const store = createIdentityStore(wrapIdentityClient(client), writeMessage)
   wrapper = mount(HostHarness, {
-    props: { calls: store.devices.link, writeMessage: store.devices.writeMessage },
+    props: { calls: store.devices.link, writeMessage: store.devices.writeMessage, ...around },
     attachTo: document.body,
   })
   await flushPromises()
@@ -40,10 +41,10 @@ const mountDialog = async (
 }
 
 describe('the dialog that links a new device', () => {
-  it('has the title Link a device and lists three steps next to the QR code', async () => {
+  it('has the title Link a device and lists two steps next to the QR code', async () => {
     await mountDialog(createLinkInfo())
     expect(getScreen().get('h2').text()).toBe('Link a device')
-    expect(getScreen().findAll('ol li')).toHaveLength(3)
+    expect(getScreen().findAll('ol li')).toHaveLength(2)
     expect(getScreen().get('svg[role="img"]').attributes('aria-label')).toBe('QR code')
     expect(getScreen().get('ol li[data-state="active"]').text()).toContain('choose Use existing')
     expect(getScreen().find('[role="status"]').exists()).toBe(false)
@@ -128,9 +129,27 @@ describe('the dialog that links a new device', () => {
     expect(findButton(/^Don't link$/).hasAttribute('disabled')).toBe(true)
   })
 
-  it('checks the steps once linked and keeps the same three', async () => {
+  it('checks the steps once linked and keeps the same two', async () => {
     await mountDialog(createLinkInfo({ phase: 'linked' }))
-    expect(getScreen().findAll('ol li[data-state="done"]')).toHaveLength(3)
+    expect(getScreen().findAll('ol li[data-state="done"]')).toHaveLength(2)
+  })
+
+  it('says which device is linked once linked', async () => {
+    await mountDialog(createLinkInfo({ phase: 'linked', peerName: 'Phone' }))
+    expect(getScreen().get('[role="status"]').text()).toBe('Phone linked')
+  })
+
+  it('shows the new device with its whole fingerprint and asks nothing more', async () => {
+    await mountDialog(
+      createLinkInfo({
+        phase: 'confirmPeer',
+        peerName: 'Phone',
+        peerFingerprint: '1111 2222 3333 4444 5555 6666 7777 8888',
+      }),
+    )
+    expect(getScreen().text()).toContain('1111 2222 3333 4444')
+    expect(getScreen().text()).toContain('5555 6666 7777 8888')
+    expect(getScreen().text()).not.toContain('Make sure this is your new device.')
   })
 
   it('ends with one action, Done, once the device is linked', async () => {
@@ -158,5 +177,46 @@ describe('the dialog that links a new device', () => {
     dialog.unmount()
     await flushPromises()
     expect(cancelLink).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the buttons of the link dialog', () => {
+  const WAITING = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
+
+  /** The buttons of the bottom row, from left to right. */
+  const getActions = (): string[] =>
+    getScreen()
+      .findAll('[role="dialog"] button')
+      .filter((one) => one.element.closest('header') === null)
+      .map((one) => one.text())
+
+  it('puts Close at the left and Copy link after it while the QR code is shown', async () => {
+    await mountDialog(createLinkInfo())
+    expect(getActions()).toStrictEqual(['Close', 'Copy link'])
+  })
+
+  it('does not tell the person to choose Link a device again', async () => {
+    await mountDialog(createLinkInfo())
+    expect(getScreen().text()).not.toContain('On this device, choose Link a device.')
+  })
+
+  it('says the server is unavailable when the link stalls, with Close at the left and Try again at the right', async () => {
+    const startLink = vi.fn(() => ok(WAITING))
+    await mountDialog(WAITING, { startLink }, vi.fn(), { stallMs: 1 })
+    await vi.waitFor(() =>
+      expect(getScreen().get('[role="alert"]').text()).toContain(
+        'Numen Account server is unavailable. Try again later.',
+      ),
+    )
+    expect(getActions()).toStrictEqual(['Close', 'Try again'])
+    await click(findButton(/^Try again$/))
+    await vi.waitFor(() => expect(startLink).toHaveBeenCalledTimes(2))
+  })
+
+  it("puts Don't link at the left and Link device at the right when the new device asks", async () => {
+    await mountDialog(
+      createLinkInfo({ phase: 'confirmPeer', peerName: 'Phone', peerFingerprint: '1111 2222' }),
+    )
+    expect(getActions()).toStrictEqual(["Don't link", 'Link device'])
   })
 })

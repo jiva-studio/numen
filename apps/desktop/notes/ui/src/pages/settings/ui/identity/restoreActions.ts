@@ -1,10 +1,13 @@
-/** The actions that bring an identity to this device: a restore from the words or a kit, and the link of another device. */
+/** The actions that bring an identity to this device: a restore from the words or a kit, and the link of another device, which is off with its reason while Numen Account is off. */
 import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
 import type { Result } from '@numen/result'
 import type { CardActionItem } from '@numen/ui'
 import { WORDS as words } from '../../words'
 
-export const getRestoreActions = (isDisabled: boolean): readonly CardActionItem[] => [
+export const getRestoreActions = (
+  isDisabled: boolean,
+  canLink: boolean,
+): readonly CardActionItem[] => [
   {
     id: 'restore',
     label: words.identityRestore,
@@ -31,12 +34,21 @@ export const getRestoreActions = (isDisabled: boolean): readonly CardActionItem[
       },
     ],
   },
-  { id: 'join', label: words.identityJoin, icon: QrCode, isDisabled },
+  {
+    id: 'join',
+    label: words.identityJoin,
+    icon: QrCode,
+    isDisabled: isDisabled || !canLink,
+    ...(canLink ? {} : { disabledReason: words.identityLinkNeedsAccount }),
+  },
 ]
 
 /** The actions of a device with no identity: the restores, the link of another device and the creation. */
-export const getNoneActions = (isDisabled: boolean): readonly CardActionItem[] => [
-  ...getRestoreActions(isDisabled),
+export const getNoneActions = (
+  isDisabled: boolean,
+  canLink: boolean,
+): readonly CardActionItem[] => [
+  ...getRestoreActions(isDisabled, canLink),
   {
     id: 'create',
     label: words.identityCreate,

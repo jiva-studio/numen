@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The row of buttons of a link dialog for its view: one extra way (copy the link, paste it instead), a way out and
- * the one step forward. The scan has no button to close it: Escape and the backdrop do.
+ * The row of buttons of a link dialog for its view: the way out at the left, one extra way (copy the link, paste it
+ * instead) in the middle and the one step forward at the right. The scan has no button to close it: Escape and the
+ * backdrop do.
  */
 import { computed } from 'vue'
 import { Button } from '@numen/ui'
@@ -31,28 +32,44 @@ const isDone = computed(() => props.view === 'linked')
 </script>
 
 <template>
-  <Button
-    v-if="extra"
-    type="button"
-    variant="outline"
-    :disabled="extra.isDisabled"
-    @click="emit('extra')"
-  >
-    {{ extra.label }}
-  </Button>
-  <Button
-    v-if="!isDone && view !== 'scan'"
-    type="button"
-    variant="ghost"
-    :disabled="isAsking && isBusy"
-    @click="isAsking ? emit('decline') : emit('close')"
-  >
-    {{ view === 'peer' ? words.linkDecline : isAsking ? words.linkCancel : words.linkClose }}
-  </Button>
-  <Button v-if="primary" type="submit" variant="solid" :disabled="primary.isDisabled">
-    {{ primary.label }}
-  </Button>
-  <Button v-if="isDone" type="button" variant="solid" @click="emit('close')">
-    {{ words.linkDone }}
-  </Button>
+  <div class="link-actions">
+    <Button
+      v-if="!isDone && view !== 'scan'"
+      type="button"
+      variant="ghost"
+      :disabled="isAsking && isBusy"
+      @click="isAsking ? emit('decline') : emit('close')"
+    >
+      {{ view === 'peer' ? words.linkDecline : isAsking ? words.linkCancel : words.linkClose }}
+    </Button>
+    <Button
+      v-if="extra"
+      type="button"
+      variant="outline"
+      :disabled="extra.isDisabled"
+      @click="emit('extra')"
+    >
+      {{ extra.label }}
+    </Button>
+    <Button v-if="primary" type="submit" variant="solid" :disabled="primary.isDisabled">
+      {{ primary.label }}
+    </Button>
+    <Button v-if="isDone" type="button" variant="solid" @click="emit('close')">
+      {{ words.linkDone }}
+    </Button>
+  </div>
 </template>
+
+<style scoped>
+.link-actions {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.link-actions > :only-child {
+  margin-inline-start: auto;
+}
+</style>

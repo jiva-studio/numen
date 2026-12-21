@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isOwnFactsView, isQrView, isStepsView, type LinkView } from './phases'
+import { isOwnFactsView, isQrView, type LinkView } from './phases'
 
 const ALL: readonly LinkView[] = [
   'scan',
@@ -16,10 +16,6 @@ const ALL: readonly LinkView[] = [
 ]
 
 describe('the views of a link dialog', () => {
-  it('draws the steps in the views of a link that is going on', () => {
-    expect(ALL.filter(isStepsView)).toStrictEqual(['preparing', 'qr', 'peer', 'linking', 'linked'])
-  })
-
   it('shows the device facts in the waiting and account views', () => {
     expect(ALL.filter(isOwnFactsView)).toStrictEqual(['waiting', 'account'])
   })
