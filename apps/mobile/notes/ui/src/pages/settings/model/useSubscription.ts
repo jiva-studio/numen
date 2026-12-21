@@ -25,8 +25,9 @@ export function useSubscription(api: SubscriptionApi, openLink: (url: string) =>
 
   async function load(): Promise<void> {
     const [current, listed] = await Promise.all([api.getSubscription(), api.listPlans()])
-    take(listed, (value) => (plans.value = value))
-    take(current, (value) => (subscription.value = value))
+    if (listed.ok) plans.value = listed.value
+    if (current.ok) subscription.value = current.value
+    problem.value = [current, listed].flatMap((one) => (one.ok ? [] : [one.error])).join(' ')
     isYearly.value = plan.value?.isYearly ?? isYearly.value
   }
 

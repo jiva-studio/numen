@@ -6,7 +6,7 @@
  * buys the plan, or switches to it.
  */
 import { computed } from 'vue'
-import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { ActionSheet, PageNote, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import type { SubscriptionState } from '../../model/useSubscription'
 import type { SubscriptionPlan } from '@/entities/subscription'
 import { WORDS } from '../../words'
@@ -55,6 +55,8 @@ function isCurrent(plan: SubscriptionPlan): boolean {
       @open="asked = plan"
     />
   </SettingsGroup>
+
+  <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
 
   <ActionSheet
     v-if="asked"

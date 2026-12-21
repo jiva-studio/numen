@@ -8,6 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { PluginRefusal } from '@/shared/testing/pluginFetch'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -296,6 +297,19 @@ describe('SettingsScreen with the subscription', () => {
       { plan: 'pro-year', requestId: expect.any(String) },
     ])
     expect(screen.text()).toContain('Current plan')
+  })
+
+  it('says on the plans why a switch failed', async () => {
+    const { screen } = await openSettings(
+      { answers: { ChangePlan: new PluginRefusal('unavailable', 'the account server did not answer', 503) } },
+      ['subscription', 'plans'],
+    )
+
+    await tap(/^250 GB/)
+    await tap('Switch to 250 GB yearly')
+
+    expect(getTitle(screen)).toBe('Change plan')
+    expect(screen.get('[role="alert"]').text()).toContain('the account server did not answer')
   })
 
   it('opens the page of the payment provider to manage the subscription', async () => {
