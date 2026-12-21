@@ -329,7 +329,6 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 	var initialDone sync.WaitGroup
 	initialDone.Add(2)
 	var initialCount atomic.Int32
-	hintPassed := make(chan struct{})
 	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
 		link, err := f.links.ReadLink(ctx, id)
 		if err != nil {
@@ -343,7 +342,7 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 		case 1, 2:
 			initialDone.Done()
 		case 3:
-			close(hintPassed)
+			f.wakes.WakeForSeq("Notes", 5)
 		}
 		return err
 	}
@@ -357,14 +356,6 @@ func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 			f.wakes.WakeForSeq("Notes", 5)
 			f.wakes.WakeForSeq("Notes", 5)
 			f.wakes.WakeForSeq("Journal", 9)
-		},
-		2 * time.Minute: func() {
-			select {
-			case <-hintPassed:
-			case <-time.After(10 * time.Second):
-				t.Error("no pass over Notes for its hint")
-			}
-			f.wakes.WakeForSeq("Notes", 5)
 		},
 	})
 

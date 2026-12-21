@@ -1,6 +1,7 @@
 // Package agentoffer keeps whether this device can offer the agent transcript_create of Numen Compute: while it holds
-// an identity and the sign-in server gives it a session. The answer is kept across restarts, and the host is notified
-// each time it changes, so the host lists the tools of the plugin again.
+// an identity and the last sign-in, which a use of Compute by the person made, gave it a session. The offer never signs
+// in itself. The answer is kept across restarts, and the host is notified each time it changes, so the host lists the
+// tools of the plugin again.
 package agentoffer
 
 import (
@@ -12,11 +13,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 )
 
-// Sessions signs this device in without creating an identity.
+// Sessions reads the session of this device without signing in or creating an identity.
 type Sessions interface {
-	// Refresh signs in unless a session lives that differs from failed; it returns session.ErrNoIdentity where the
-	// device holds no identity.
-	Refresh(ctx context.Context, failed string) error
+	// GetLiveAccess returns the access of a live session, with an empty token where no session lives or the device
+	// holds no identity.
+	GetLiveAccess(ctx context.Context) (session.Access, error)
 }
 
 // Identity reads the identity of this device without creating one.
@@ -73,7 +74,7 @@ func New(deps Deps) *Offer {
 	}
 }
 
-// IsAvailable reports whether the device holds an identity and was given a session at the last answer.
+// IsAvailable reports whether the device held an identity and a session at the last answer.
 func (o *Offer) IsAvailable() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -88,7 +89,9 @@ func (o *Offer) WaitFirstAnswer(ctx context.Context) {
 	}
 }
 
-// Check reads the identity of this device, signs in where it has one and no session lives, and takes the answer.
+// Check reads the identity and the live session of this device, without signing in: no identity makes the tool
+// unavailable and a live session makes it available. Without a live session the last answer stays, as a session lives
+// only in the process that opened it.
 func (o *Offer) Check(ctx context.Context) {
 	defer o.signalFirstAnswer()
 	account, err := o.readAccount(ctx)
@@ -98,11 +101,18 @@ func (o *Offer) Check(ctx context.Context) {
 	o.mu.Lock()
 	o.account, o.isSettled = account, false
 	o.mu.Unlock()
-	outcome := o.deps.Sessions.Refresh(ctx, "")
-	o.Record(ctx, outcome)
-	_, isAnswer := readAnswer(outcome)
+	access, err := o.deps.Sessions.GetLiveAccess(ctx)
+	if err != nil {
+		return
+	}
+	switch {
+	case account == "":
+		o.take(ctx, false)
+	case access.Token != "":
+		o.take(ctx, true)
+	}
 	o.mu.Lock()
-	o.isSettled = isAnswer && o.account == account
+	o.isSettled = o.account == account
 	o.mu.Unlock()
 }
 
@@ -129,6 +139,10 @@ func (o *Offer) Record(ctx context.Context, outcome error) {
 	if !isAnswer {
 		return
 	}
+	o.take(ctx, isAvailable)
+}
+
+func (o *Offer) take(ctx context.Context, isAvailable bool) {
 	defer o.signalFirstAnswer()
 	o.mu.Lock()
 	isChanged := !o.isDelivered || o.isAvailable != isAvailable

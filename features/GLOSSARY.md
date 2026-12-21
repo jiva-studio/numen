@@ -624,7 +624,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 ### reader
 
-- Is: A person who reads a share, with an identity of their own. A reader needs no subscription. An identity that only reads shares holds nothing paid: when it is not used, the account server deletes it at most 12 months after its last use, and it loses its shares. The owner sends a link, and allows the device that opens it after comparing the confirmation code on both screens. The owner sees the device by its name and identity fingerprint.
+- Is: A person who reads a share, with an identity of their own. A reader needs no subscription. When an identity that only reads shares is not used, the account server deletes it 12 months after its last use, and it loses its shares. The owner sends a link, and allows the device that opens it after comparing the confirmation code on both screens. The owner sees the device by its name and identity fingerprint.
 - Texts: "Devices that can read this folder", "Remove access", "Code" (plugins/numen-sync/frontend/words.ts).
 - Not: not a collaborator: a reader never writes.
 

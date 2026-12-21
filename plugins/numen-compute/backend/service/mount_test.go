@@ -10,10 +10,8 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
@@ -111,7 +109,7 @@ func TestTheBackendIsNotMountedWithoutAHost(t *testing.T) {
 	}
 }
 
-func TestTheMountedBackendServesTheConnectionTheCommandAndTheToolWithTheSettingsOfTheHost(t *testing.T) {
+func TestTheMountedBackendServesTheConnectionAndTheCommandAndSignsInNowhereAtStart(t *testing.T) {
 	plugintest.GrantStorage(t)
 	identityHost := accounttest.NewFake(t, pluginID)
 	toolsHost := toolstest.NewHost(t)
@@ -136,13 +134,12 @@ func TestTheMountedBackendServesTheConnectionTheCommandAndTheToolWithTheSettings
 	if !bytes.Contains(items, []byte(`"title":"Numen Compute"`)) {
 		t.Errorf("the command lists %q, want Numen Compute", items)
 	}
-	waitForReport(t, toolsHost)
 	listing, err := tools.NewClient(hostcall.Endpoint{BaseURL: m.url, Token: mountedToken}).ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if names := listToolNames(listing); !slices.Equal(names, []string{"transcript_create"}) {
-		t.Errorf("the tools are %q, want transcript_create as the settings and the sign-in offer it", names)
+	if names := listToolNames(listing); len(names) != 0 || signIn.CountSignIns() != 0 || toolsHost.CountReports() != 0 {
+		t.Errorf("the tools are %q after %d sign-ins and %d tool change reports, want none of each before Compute is used", names, signIn.CountSignIns(), toolsHost.CountReports())
 	}
 	if err := m.app.HandleEvent(t.Context(), "onFilesChanged:lectures"); err == nil {
 		t.Error("an event read the file changes of a host that answers no call")
@@ -169,16 +166,4 @@ func newHostOf(t *testing.T, services map[string]map[string]string) http.Handler
 		mux.Handle("/"+name+"/", httputil.NewSingleHostReverseProxy(target))
 	}
 	return mux
-}
-
-func waitForReport(t *testing.T, host *toolstest.Host) {
-	t.Helper()
-	deadline := time.After(workDeadline)
-	for host.CountReports() == 0 {
-		select {
-		case <-deadline:
-			t.Fatalf("the plugin did not tell the host its tools changed within %v", workDeadline)
-		case <-time.After(time.Millisecond):
-		}
-	}
 }
