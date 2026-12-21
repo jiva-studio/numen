@@ -133,7 +133,6 @@ func (d *linkDevice) createAccount(tb testing.TB) identitydomain.Identity {
 	return made
 }
 
-// backUp makes the backup of the recovery words of the account the device created.
 func (d *linkDevice) backUp(tb testing.TB) {
 	tb.Helper()
 	answers := []identitydomain.WordAnswer{{Position: 1, Word: d.words[0]}, {Position: 5, Word: d.words[4]}, {Position: 12, Word: d.words[11]}}

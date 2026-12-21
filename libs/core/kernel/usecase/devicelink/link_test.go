@@ -287,7 +287,6 @@ func TestLink_TheHostScansTheQRCodeOfTheNewDeviceAndApprovesIt(t *testing.T) {
 	}
 }
 
-// offerAccount runs a link from the QR code of the host until the joiner is asked to join the account of the host.
 func offerAccount(tb testing.TB, host, joiner *linkDevice) *relay {
 	tb.Helper()
 	r := newRelay(tb, host)

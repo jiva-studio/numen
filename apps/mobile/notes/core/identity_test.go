@@ -401,7 +401,7 @@ func TestThePhoneDoesNotRevokeTheLastDeviceOfItsIdentity(t *testing.T) {
 	}
 }
 
-func TestDeleteIdentityTakesTheIdentityOffThePhone(t *testing.T) {
+func TestDeleteIdentityRemovesTheIdentityFromThePhone(t *testing.T) {
 	keys := newMemoryKeyVault()
 	p := startPhone(t, t.TempDir(), keys)
 	p.createIdentity(t)
