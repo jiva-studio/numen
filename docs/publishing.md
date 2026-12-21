@@ -173,6 +173,6 @@ The workflow is given the organization secrets `GOOGLE_PLAY_KEYSTORE_BASE64`, `G
 
 Play refuses an upload through its API until the first bundle of an app was uploaded in the console: that one is downloaded from the artifact of a run with `upload` off and uploaded by hand under Testing, Internal testing.
 
-The store listing is kept in fastlane's layout, `metadata/android/<locale>/` of `apps/mobile/notes/fastlane`, and `play-listing.yml` sends it (`fastlane android listing`); with `validate_only` on, Play checks it and keeps nothing. Play ties a listing to a release, so the lane takes the newest bundle of the internal track, and fails while the track holds none.
+The store listing goes in fastlane's layout, `metadata/android/<locale>/` of `apps/mobile/notes/fastlane`, which has no listing yet, and `play-listing.yml` sends it (`fastlane android listing`); with `validate_only` on, Play checks it and keeps nothing. Play ties a listing to a release, so the lane takes the newest bundle of the internal track, and fails while the track holds none.
 
 fastlane runs on the Ruby of `apps/mobile/notes/fastlane/.ruby-version`, which the development shell of `flake.nix` also provides, with the gems of `Gemfile.lock` there.
