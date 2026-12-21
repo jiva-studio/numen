@@ -57,7 +57,7 @@ type stubSession struct {
 	Indexed        func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error)
 	PluginCommands func() cli.PluginCommands
 	Identity       func() (cli.Identity, error)
-	Serve          func(ctx context.Context, v domain.Vault, out io.Writer) (cli.Served, error)
+	Serve          func(ctx context.Context, v domain.Vault, out io.Writer) (cli.LiveVault, error)
 	Socket         string
 	closes         *closeList
 	failed         []work.Task
