@@ -54,11 +54,14 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 	sharing := deps.Shares.NewShareDeps()
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: shares, Rewrap: share.NewRewrapFolder(sharing), Rotate: share.NewRotateDueKey(sharing), Health: pass.Passes.Health})
 	recovery := deps.Recovery.NewVaultDeps(commit.NewCommitRevisions(commits), commit.NewCommitRemovals(commits), shares)
+	recoverers := groups.Recoverers{
+		Account: deps.Recovery.NewRecoverAccount(), Keys: rotatevaultkeys.NewReconcileVaultKeys(deps.Keys.NewRotateDeps()), Vault: restore.NewRecoverVault(recovery),
+	}
 	steps := pass.Passes
 	return steps.NewSyncVault(syncvault.Steps{
 		Received: steps.NewSyncReceivedShares(deps.ReceivedShares.NewPullShare()),
 		Open:     steps.NewOpen(register, catalog.NewRenameRemoteVault(catalogDeps), shares, reports),
-		Prepare:  steps.NewPrepare(pulling.Downloads, pulls, deps.Recovery.NewRecoverAccount(), restore.NewRecoverVault(recovery), register, reports),
+		Prepare:  steps.NewPrepare(pulling.Downloads, pulls, recoverers, register, reports),
 		Keys:     keys,
 		VaultKey: rotatevaultkeys.NewRotateVaultKeys(deps.Keys.NewRotateDeps()),
 		Push: steps.NewPush(

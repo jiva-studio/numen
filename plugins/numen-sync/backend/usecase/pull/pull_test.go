@@ -370,6 +370,21 @@ func TestPullChanges_KeepsPositionOnRevisionOfUnfetchedEpoch(t *testing.T) {
 	}
 }
 
+func TestPullChanges_KeepsPositionOnARevisionWhoseMetadataDoesNotOpenWithTheKeyOfItsEpoch(t *testing.T) {
+	p := newPair(t)
+	p.vault.Key = [32]byte(bytes.Repeat([]byte{0x5a}, 32))
+	p.push(t, "Shopping list.md", "milk", nil)
+
+	result := p.pull(t, trustAll)
+
+	if result.Unverified != 1 || len(result.Applied) != 0 {
+		t.Errorf("result = %+v, want one unverified revision and none applied", result)
+	}
+	if link := p.b.Link(t, target); link.ServerSeq != 0 {
+		t.Errorf("position on the server = %d, want it held at 0 until the key of the server opens the revision", link.ServerSeq)
+	}
+}
+
 func TestPullChanges_AppliesNoPageForAnEpochThatThisDeviceHasNotRun(t *testing.T) {
 	p := newOwnPair(t)
 	p.push(t, "Shopping list.md", "milk", nil)

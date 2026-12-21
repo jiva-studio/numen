@@ -145,7 +145,8 @@ const (
 	Adopt
 )
 
-// Head is the head of a file as the server holds it. IsBlobMissing is true when the server lost the body.
+// Head is the head of a file as the server holds it. IsBlobMissing is true when the server lost the body, and
+// IsUnreadable when its metadata does not open with the keys of this device.
 type Head struct {
 	FileID        []byte
 	Rev           []byte
@@ -155,6 +156,7 @@ type Head struct {
 	Path          string
 	IsDeleted     bool
 	IsBlobMissing bool
+	IsUnreadable  bool
 }
 
 // ServerHeads is the heads of the files of a vault as the server holds them, by file id, the blob of the head of each
@@ -242,7 +244,7 @@ func isHeadKept(head Head, record SyncedFile, isLocal bool) bool {
 	if len(head.ParentRev) > 0 && bytes.Equal(head.ParentRev, record.HeadRev) {
 		return true
 	}
-	return bytes.Equal(head.Rev, record.HeadRev) && (isLocal || head.IsDeleted)
+	return bytes.Equal(head.Rev, record.HeadRev) && (isLocal || head.IsDeleted) && !head.IsUnreadable
 }
 
 func isSameContent(head Head, hash string) bool {
@@ -251,7 +253,7 @@ func isSameContent(head Head, hash string) bool {
 
 func planUnknown(head Head, local map[string]string) Action {
 	action := Action{Kind: Keep, FileID: head.FileID, Path: head.Path, ParentRev: nil, ParentVersion: 0}
-	if _, isTaken := local[head.Path]; !isTaken && !head.IsDeleted && !head.IsBlobMissing {
+	if _, isTaken := local[head.Path]; !isTaken && !head.IsDeleted && !head.IsBlobMissing && !head.IsUnreadable {
 		action.Kind = Pull
 	}
 	return action

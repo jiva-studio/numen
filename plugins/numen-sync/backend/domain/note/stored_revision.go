@@ -3,6 +3,7 @@ package note
 import (
 	"bytes"
 	"errors"
+	"fmt"
 )
 
 // ErrUnverified means the revision does not verify or its metadata cannot be opened.
@@ -143,7 +144,8 @@ type MetaOpener interface {
 }
 
 // OpenStoredRevision checks the id and the signature of a stored revision, that it belongs to the remote vault, and that isTrusted names its author, and opens the
-// metadata of a live revision with the vault key. A removal has no metadata and gives an empty Meta.
+// metadata of a live revision with the vault key. A removal has no metadata and gives an empty Meta. Metadata that does
+// not open with the key is ErrUnverified and ErrCannotOpenMeta.
 func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []byte, isTrusted func(deviceSignKey []byte) bool, format RevisionFormat, opener MetaOpener) (Meta, error) {
 	if err := CheckStoredRevision(stored, remoteID, isTrusted, format); err != nil {
 		return Meta{}, err
@@ -153,6 +155,9 @@ func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []by
 		return Meta{}, nil
 	}
 	meta, err := opener.OpenVaultMeta(vaultKey, rev.VaultID, rev.FileID, rev.EncryptedMeta)
+	if errors.Is(err, ErrCannotOpenMeta) {
+		return Meta{}, fmt.Errorf("%w: %w", ErrUnverified, ErrCannotOpenMeta)
+	}
 	if err != nil || len(meta.Key) != 32 {
 		return Meta{}, ErrUnverified
 	}

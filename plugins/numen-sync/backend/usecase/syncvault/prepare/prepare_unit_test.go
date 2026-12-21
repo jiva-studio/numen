@@ -63,7 +63,7 @@ func TestPrepare_RecoversAVaultTheServerDeletedWithTheAccountReadFromTheServer(t
 	server := &deletedVault{}
 	u := NewPrepare(Deps{
 		Sweep: server, Pauses: server, Pull: server, Epochs: server, RecoverAccount: accountRecovery{server: server},
-		RecoverVault: vaultRecovery{server: server}, Forget: server, Register: noRegistrar{}, Settle: server, Health: server,
+		Keys: sameKeys{}, RecoverVault: vaultRecovery{server: server}, Forget: server, Register: noRegistrar{}, Settle: server, Health: server,
 		Unrestored: noUnrestored{},
 	})
 

@@ -49,15 +49,20 @@ func (g Passes) NewOpen(register open.Registrar, rename open.Renamer, shares ope
 	})
 }
 
+// Recoverers are the steps that recover a vault after a restored server: the logs of the account, the keys of the vault
+// and then its notes.
+type Recoverers struct {
+	Account prepare.AccountRecoverer
+	Keys    prepare.VaultKeys
+	Vault   prepare.VaultRecoverer
+}
+
 // NewPrepare returns the step that pulls and recovers before a pass sends anything, and warns of the files a restore
 // could not bring back.
-func (g Passes) NewPrepare(
-	sweep prepare.Sweeper, pull prepare.Puller, account prepare.AccountRecoverer, vault prepare.VaultRecoverer, register prepare.Registrar,
-	settle prepare.Settler,
-) *prepare.Prepare {
+func (g Passes) NewPrepare(sweep prepare.Sweeper, pull prepare.Puller, recovery Recoverers, register prepare.Registrar, settle prepare.Settler) *prepare.Prepare {
 	return prepare.NewPrepare(prepare.Deps{
-		Sweep: sweep, Pauses: g.Pauses, Pull: pull, Epochs: g.Epochs, RecoverAccount: account, RecoverVault: vault, Forget: g.Forget, Register: register,
-		Settle: settle, Health: g.Health,
+		Sweep: sweep, Pauses: g.Pauses, Pull: pull, Epochs: g.Epochs, RecoverAccount: recovery.Account, Keys: recovery.Keys, RecoverVault: recovery.Vault,
+		Forget: g.Forget, Register: register, Settle: settle, Health: g.Health,
 		Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: g.Unrestored, Records: g.State, Health: g.Health, Clock: g.Clock}),
 	})
 }
