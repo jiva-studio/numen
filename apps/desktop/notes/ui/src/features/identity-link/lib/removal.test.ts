@@ -13,6 +13,7 @@ const DEVICE: DeviceInfo = {
   removalDetail: '',
   removedBy: '',
   removedAt: '',
+  isAddedWithWords: false,
 }
 
 describe('removal', () => {

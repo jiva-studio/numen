@@ -104,6 +104,8 @@ export interface DeviceInfo {
   readonly isRevoked: boolean
   readonly removal: DeviceRemoval
   readonly removalDetail: string
+  /** Whether the recovery words added the device, not another device. */
+  readonly isAddedWithWords: boolean
   readonly removedBy: string
   readonly removedAt: string
 }

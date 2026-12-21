@@ -20,7 +20,10 @@ export function useDevices(getCalls: () => DeviceCalls) {
   const seenAt = localStorage.getItem(SEEN_KEY) ?? ''
   const joined = computed(() =>
     listJoinedDevices(getCalls().list.value, seenAt, Date.now()).map((device) =>
-      WORDS.deviceJoined(device.name, formatLongDate(device.addedAt, 'en')),
+      (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
+        device.name,
+        formatLongDate(device.addedAt, 'en'),
+      ),
     ),
   )
 

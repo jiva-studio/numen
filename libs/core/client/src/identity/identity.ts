@@ -82,6 +82,8 @@ interface DeviceInfo {
   readonly isRevoked: boolean
   readonly removal: DeviceRemoval
   readonly removalDetail: string
+  /** Whether the recovery words added the device, not another device. */
+  readonly isAddedWithWords: boolean
   readonly removedBy: string
   readonly removedAt: string
 }
@@ -242,6 +244,7 @@ const readDevice = (device: ProtoDeviceInfo): DeviceInfo => ({
   removalDetail: device.removalDetail,
   removedBy: device.removedBy,
   removedAt: device.removedAt,
+  isAddedWithWords: device.isAddedWithWords,
 })
 
 const writeSheets = (sheets: readonly (readonly string[])[]) =>

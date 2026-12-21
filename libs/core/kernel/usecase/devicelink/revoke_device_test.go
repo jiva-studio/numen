@@ -31,6 +31,10 @@ func TestListDevices_ListsActiveDevicesFirstAndFlagsThisDevice(t *testing.T) {
 		if device.IsThis != isThis || device.IsRevoked || !fingerprint.MatchString(device.Fingerprint) {
 			t.Errorf("device = %+v, want IsThis = %v and not revoked", device, isThis)
 		}
+		// The words added the device that made the account; the host added the joiner.
+		if device.IsAddedWithWords == isThis {
+			t.Errorf("device = %+v, want IsAddedWithWords = %v", device, !isThis)
+		}
 	}
 }
 

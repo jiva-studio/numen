@@ -4,19 +4,14 @@ package chaincourier
 import (
 	"context"
 	"errors"
-	"sync"
 	"sync/atomic"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/devicenotice"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
 )
 
 const (
-	noticeKey = "device-revoked-others"
 	maxDetail = 500
 )
 
@@ -28,14 +23,11 @@ type Chooser interface {
 // Deps are what the courier needs. Choose is optional: a link or a revoke the person started chooses the account server
 // before its chain goes out.
 type Deps struct {
-	Identity  ports.Identity
-	Core      ports.ChainCore
-	Chain     ports.Chain
-	Revokes   ports.Revokes
-	Health    ports.Health
-	Clock     ports.Clock
-	Sightings ports.EntrySightings
-	Choose    Chooser
+	Identity ports.Identity
+	Core     ports.ChainCore
+	Chain    ports.Chain
+	Revokes  ports.Revokes
+	Choose   Chooser
 }
 
 // Publish gives the server the chain the core wants it to hold and tells the core the answer.
@@ -146,27 +138,14 @@ func (u *Publish) report(ctx context.Context, appended error) (bool, error) {
 }
 
 // Adopt gives the core the chain of the server when the server holds a longer one than the core, or one that outranks it
-// at a fork, and tells the person when the recovery words undid changes of the devices lately.
+// at a fork.
 type Adopt struct {
-	deps      Deps
-	mu        sync.Mutex
-	notice    noticeState
-	sightings *devicenotice.Sightings
+	deps Deps
 }
-
-// noticeState is what the plugin knows of the notice item at the host: a run starts not knowing it, since the host keeps
-// an item across a restart of the plugin.
-type noticeState int
-
-const (
-	noticeUnknown noticeState = iota
-	noticeRaised
-	noticeCleared
-)
 
 // NewAdopt returns the use case over the dependencies.
 func NewAdopt(deps Deps) *Adopt {
-	return &Adopt{deps: deps, mu: sync.Mutex{}, notice: noticeUnknown, sightings: &devicenotice.Sightings{}}
+	return &Adopt{deps: deps}
 }
 
 // Execute returns whether the core took a chain. A server that refuses this device as revoked sends the chain that says
@@ -193,44 +172,10 @@ func (u *Adopt) Execute(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if parsed.Len() <= ownChain.Len() && !parsed.IsPreferredOver(ownChain) {
-		return false, u.notify(ctx)
+		return false, nil
 	}
 	if err := u.deps.Core.AdoptChain(ctx, stored); err != nil {
 		return false, err
 	}
-	var forks []identity.Fork
-	if fork, isFork := parsed.FindFork(ownChain); isFork {
-		forks = append(forks, fork)
-	}
-	return true, u.notify(ctx, forks...)
-}
-
-func (u *Adopt) notify(ctx context.Context, forks ...identity.Fork) error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	now := u.deps.Clock.Now()
-	u.recordSightings(ctx, now, forks)
-	text := u.sightings.GetLatestNotice(now)
-	switch {
-	case text != "":
-		if u.deps.Health.Report(ctx, health.Item{Key: noticeKey, Severity: health.Warning, Text: text}) == nil {
-			u.notice = noticeRaised
-		}
-	case u.notice != noticeCleared && u.deps.Health.Clear(ctx, noticeKey) == nil:
-		u.notice = noticeCleared
-	}
-	return nil
-}
-
-func (u *Adopt) recordSightings(ctx context.Context, now time.Time, forks []identity.Fork) {
-	if !u.sightings.IsLoaded() {
-		stored, err := u.deps.Sightings.ReadEntrySightings(ctx)
-		if err != nil {
-			stored = nil
-		}
-		u.sightings.Load(stored)
-	}
-	if seen, isChanged := u.sightings.Record(now, forks); isChanged {
-		u.sightings.MarkStored(u.deps.Sightings.WriteEntrySightings(ctx, seen))
-	}
+	return true, nil
 }

@@ -52,7 +52,10 @@ export function useDevices(
     seenAt.value === undefined
       ? []
       : listJoinedDevices(devices.value, seenAt.value, Date.now()).map((device) =>
-          WORDS.deviceJoined(device.name, SHORT_DATE.format(new Date(device.addedAt))),
+          (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
+            device.name,
+            SHORT_DATE.format(new Date(device.addedAt)),
+          ),
         ),
   )
 

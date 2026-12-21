@@ -37,6 +37,7 @@ const THIS_DEVICE: DeviceInfo = {
   removalDetail: '',
   removedBy: '',
   removedAt: '',
+  isAddedWithWords: false,
 }
 
 const PHONE: DeviceInfo = {
@@ -49,6 +50,7 @@ const PHONE: DeviceInfo = {
   removalDetail: '',
   removedBy: '',
   removedAt: '',
+  isAddedWithWords: false,
 }
 
 const createCalls = (devices: readonly DeviceInfo[]): DeviceCalls => ({

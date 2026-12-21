@@ -69,6 +69,7 @@ export const createDeviceInfo = (overrides: Partial<DeviceInfo> = {}): DeviceInf
   removalDetail: '',
   removedBy: '',
   removedAt: '',
+  isAddedWithWords: false,
   ...overrides,
 })
 

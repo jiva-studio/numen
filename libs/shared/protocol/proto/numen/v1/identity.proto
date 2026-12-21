@@ -318,6 +318,8 @@ message DeviceInfo {
   string removed_by = 8;
   // removed_at is when a revoked device was removed, RFC 3339 in UTC; empty for an active one.
   string removed_at = 9;
+  // is_added_with_words marks a device the recovery words added, not another device.
+  bool is_added_with_words = 10;
 }
 
 // DeviceRemoval is where the removal of a device stands until the account server took its revoke.

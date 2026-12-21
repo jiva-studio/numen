@@ -86,6 +86,8 @@ export const WORDS = {
     by === '' ? `Removed with the recovery words ${date}` : `Removed by ${by} ${date}`,
   deviceJoined: (name: string, date: string): string =>
     `${name} joined the identity ${date}. If it was not you, restore with the recovery words.`,
+  deviceJoinedWithWords: (name: string, date: string): string =>
+    `${name} joined the identity with the recovery words ${date}. If it was not you, someone has your recovery words.`,
   deviceRemovalFailed: (reason: string): string => `Not removed: ${reason}`,
   removeDevice: 'Remove',
   removeDeviceTitle: 'Remove this device?',

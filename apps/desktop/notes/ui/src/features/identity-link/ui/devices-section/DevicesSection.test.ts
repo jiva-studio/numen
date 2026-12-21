@@ -244,6 +244,22 @@ describe('the history of the devices', () => {
     }
   })
 
+  it('notes a device the recovery words added as a use of the words', async () => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-25T12:00:00Z'))
+    try {
+      const restored = { ...OTHER, addedAt: '2026-11-23T10:00:00Z', isAddedWithWords: true }
+      const section = await mountSection([THIS, restored])
+      expect(section.get('[role="status"]').text()).toBe(
+        'Phone joined the identity with the recovery words November 23, 2026. If it was not you, someone has your recovery words.',
+      )
+    } finally {
+      vi.useRealTimers()
+      localStorage.clear()
+    }
+  })
+
   it('shows which device removed another and when, and offers no Remove for it', async () => {
     const removed = { ...OTHER, isRevoked: true, removedBy: 'Laptop', removedAt: '2026-11-24T09:00:00Z' }
     const section = await mountSection([THIS, removed])

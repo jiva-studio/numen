@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,13 +13,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/datafile"
 )
 
-func TestFile_KeepsTheWaitingDeletionsAndTheSightingsAcrossARestart(t *testing.T) {
+func TestFile_KeepsTheWaitingDeletionsAcrossARestart(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
 	before := datafile.New(cache.GetDataDir)
 	if err := before.GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1"); err != nil {
-		t.Fatal(err)
-	}
-	if err := before.WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -32,9 +28,6 @@ func TestFile_KeepsTheWaitingDeletionsAndTheSightingsAcrossARestart(t *testing.T
 	}
 	if other, err := after.GetDeletions("https://other.example").IsDeletionPending(t.Context(), "acct-1"); err != nil || other {
 		t.Errorf("IsDeletionPending at another server = %v, %v; want false", other, err)
-	}
-	if seen, err := after.ReadEntrySightings(t.Context()); err != nil || !maps.Equal(seen, map[string]int64{"entry": 42}) {
-		t.Errorf("ReadEntrySightings = %v, %v; want the sighting kept", seen, err)
 	}
 }
 
@@ -66,7 +59,7 @@ func TestFile_KeepsItsDataInAFileOnlyThisUserReads(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "account")
 	t.Setenv(cache.EnvDataDir, dir)
 
-	if err := datafile.New(cache.GetDataDir).WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
+	if err := datafile.New(cache.GetDataDir).GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -92,15 +85,9 @@ func TestFile_KeepsTheDataInMemoryWhereTheHostGrantsNoFolder(t *testing.T) {
 	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := file.WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
-		t.Fatal(err)
-	}
 
 	if isPending, err := deletions.IsDeletionPending(t.Context(), "acct-1"); err != nil || !isPending {
 		t.Errorf("IsDeletionPending = %v, %v; want the deletion waiting", isPending, err)
-	}
-	if seen, err := file.ReadEntrySightings(t.Context()); err != nil || !maps.Equal(seen, map[string]int64{"entry": 42}) {
-		t.Errorf("ReadEntrySightings = %v, %v; want the sighting", seen, err)
 	}
 	if entries, err := os.ReadDir("."); err != nil || len(entries) != 0 {
 		t.Errorf("the working folder holds %v, %v; want nothing written", entries, err)
@@ -117,12 +104,12 @@ func TestFile_ReportsADataFileItCannotRead(t *testing.T) {
 	file := datafile.New(cache.GetDataDir)
 	deletions := file.GetDeletions("https://account.example")
 
-	_, readErr := file.ReadEntrySightings(t.Context())
+	_, readErr := file.GetChoices("https://account.example").IsChosen(t.Context(), "acct-1")
 	_, pendingErr := deletions.IsDeletionPending(t.Context(), "acct-1")
 	markErr := deletions.MarkDeletion(t.Context(), "acct-1")
 
 	if readErr == nil || pendingErr == nil || markErr == nil {
-		t.Errorf("ReadEntrySightings = %v, IsDeletionPending = %v, MarkDeletion = %v; want each to fail", readErr, pendingErr, markErr)
+		t.Errorf("IsChosen = %v, IsDeletionPending = %v, MarkDeletion = %v; want each to fail", readErr, pendingErr, markErr)
 	}
 	if content, err := os.ReadFile(path); err != nil || string(content) != "{not json" {
 		t.Errorf("the data file holds %q, %v; want it left as it was", content, err)
@@ -136,26 +123,10 @@ func TestFile_KeepsTheCauseWhenTheDataFileIsAFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := datafile.New(cache.GetDataDir).ReadEntrySightings(t.Context())
+	_, err := datafile.New(cache.GetDataDir).GetDeletions("https://account.example").IsDeletionPending(t.Context(), "acct-1")
 
 	if _, isPathError := errors.AsType[*fs.PathError](err); !isPathError {
-		t.Errorf("ReadEntrySightings = %v, want the error of the file system", err)
-	}
-}
-
-func TestFile_MarksADeletionInADataFileWithOnlySightings(t *testing.T) {
-	t.Setenv(cache.EnvDataDir, t.TempDir())
-	if err := datafile.New(cache.GetDataDir).WriteEntrySightings(t.Context(), map[string]int64{"entry": 42}); err != nil {
-		t.Fatal(err)
-	}
-	deletions := datafile.New(cache.GetDataDir).GetDeletions("https://account.example")
-
-	if err := deletions.MarkDeletion(t.Context(), "acct-1"); err != nil {
-		t.Fatal(err)
-	}
-
-	if isPending, err := deletions.IsDeletionPending(t.Context(), "acct-1"); err != nil || !isPending {
-		t.Errorf("IsDeletionPending = %v, %v; want the deletion waiting", isPending, err)
+		t.Errorf("IsDeletionPending = %v, want the error of the file system", err)
 	}
 }
 
@@ -237,10 +208,10 @@ func TestFile_ReportsAFolderItCannotMake(t *testing.T) {
 	})
 	t.Setenv(cache.EnvDataDir, filepath.Join(parent, "account"))
 
-	err := datafile.New(cache.GetDataDir).WriteEntrySightings(t.Context(), map[string]int64{"entry": 42})
+	err := datafile.New(cache.GetDataDir).GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1")
 
 	if !errors.Is(err, fs.ErrPermission) {
-		t.Errorf("WriteEntrySightings = %v, want the error of the file system", err)
+		t.Errorf("MarkDeletion = %v, want the error of the file system", err)
 	}
 }
 

@@ -1,6 +1,5 @@
-// Package datafile keeps, in the data folder the host grants the plugin, when this device first saw each device entry of
-// the chain of the account, the accounts whose person chose to use each server address, and the deletions of an account
-// that were sent and not answered yet at each server address.
+// Package datafile keeps, in the data folder the host grants the plugin, the accounts whose person chose to use each
+// server address, and the deletions of an account that were sent and not answered yet at each server address.
 // Where the host grants no folder, they last as long as the plugin runs.
 package datafile
 
@@ -10,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,7 +24,6 @@ const (
 )
 
 type document struct {
-	Seen      map[string]int64    `json:"seen,omitempty"`
 	Chosen    map[string][]string `json:"chosen,omitempty"`
 	Deletions map[string][]string `json:"deletions,omitempty"`
 }
@@ -42,22 +39,6 @@ type File struct {
 // New opens nothing: getDir is called at each read and write.
 func New(getDir func() (string, error)) *File {
 	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir}
-}
-
-// ReadEntrySightings returns when this device first saw each fork of the chain, nil when nothing was written yet.
-func (f *File) ReadEntrySightings(_ context.Context) (map[string]int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	stored, err := f.read()
-	return stored.Seen, err
-}
-
-// WriteEntrySightings writes seen over the stored map, so a vault missing from seen is forgotten.
-func (f *File) WriteEntrySightings(_ context.Context, seen map[string]int64) error {
-	return f.change(func(stored *document) bool {
-		stored.Seen = seen
-		return true
-	})
 }
 
 func normalize(address string) string {
@@ -214,11 +195,11 @@ func (f *File) getPath() (string, bool) {
 }
 
 func newDocument() document {
-	return document{Seen: nil, Chosen: map[string][]string{}, Deletions: map[string][]string{}}
+	return document{Chosen: map[string][]string{}, Deletions: map[string][]string{}}
 }
 
 func cloneDocument(stored document) document {
-	return document{Seen: maps.Clone(stored.Seen), Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions)}
+	return document{Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions)}
 }
 
 func cloneServers(servers map[string][]string) map[string][]string {

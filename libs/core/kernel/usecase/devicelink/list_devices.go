@@ -20,7 +20,7 @@ func NewListDevices(d Deps) *ListDevices {
 }
 
 // Execute returns the active devices of the chain of this device in the order they were added, then the revoked ones in the order they
-// were revoked, each with the device that removed it and when. A device stays active until the server took its revoke: one whose revoke
+// were revoked, each with the device that removed it and when, and whether the recovery words added it. A device stays active until the server took its revoke: one whose revoke
 // waits shows where the removal stands, and one whose revoke failed shows the reason. It returns ErrNoIdentity when this device holds
 // none.
 func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, error) {
@@ -30,7 +30,7 @@ func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, err
 	}
 	roster := state.Chain.GetRoster()
 	active := roster.ListActive()
-	listed := listDevices(active, state.Record.Device.SignerKey())
+	listed := listDevices(roster, state.Record.Device.SignerKey())
 	store, release := u.revokes.hold()
 	defer release()
 	for at, device := range active {
@@ -65,14 +65,19 @@ func listRemovedDevices(roster identitylib.Roster) []identitydomain.Device {
 	return removed
 }
 
-func listDevices(devices []identitylib.Device, own []byte) []identitydomain.Device {
-	listed := make([]identitydomain.Device, 0, len(devices))
-	for _, device := range devices {
+func listDevices(roster identitylib.Roster, own []byte) []identitydomain.Device {
+	byDevice := map[string]bool{}
+	for _, addition := range roster.ListDeviceAdditions() {
+		byDevice[string(addition.Device)] = true
+	}
+	listed := make([]identitydomain.Device, 0, len(roster.ListActive()))
+	for _, device := range roster.ListActive() {
 		listed = append(listed, identitydomain.Device{
-			Name:        device.Name,
-			Fingerprint: device.Public.Fingerprint().String(),
-			AddedAt:     device.AddedAt,
-			IsThis:      bytes.Equal(device.Public.Sign, own),
+			Name:             device.Name,
+			Fingerprint:      device.Public.Fingerprint().String(),
+			AddedAt:          device.AddedAt,
+			IsThis:           bytes.Equal(device.Public.Sign, own),
+			IsAddedWithWords: !byDevice[string(device.Public.Sign)],
 		})
 	}
 	return listed

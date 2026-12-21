@@ -112,15 +112,16 @@ func (h *Handler) ListDevices(
 			removedAt = device.RemovedAt.UTC().Format(time.RFC3339)
 		}
 		listed = append(listed, &v1.DeviceInfo{
-			Name:          device.Name,
-			Fingerprint:   device.Fingerprint,
-			AddedAt:       device.AddedAt.UTC().Format(time.RFC3339),
-			IsThis:        device.IsThis,
-			IsRevoked:     device.IsRevoked,
-			Removal:       getRemovalCode(device.Removal),
-			RemovalDetail: device.RemovalDetail,
-			RemovedBy:     device.RemovedBy,
-			RemovedAt:     removedAt,
+			Name:             device.Name,
+			Fingerprint:      device.Fingerprint,
+			AddedAt:          device.AddedAt.UTC().Format(time.RFC3339),
+			IsThis:           device.IsThis,
+			IsRevoked:        device.IsRevoked,
+			Removal:          getRemovalCode(device.Removal),
+			RemovalDetail:    device.RemovalDetail,
+			RemovedBy:        device.RemovedBy,
+			RemovedAt:        removedAt,
+			IsAddedWithWords: device.IsAddedWithWords,
 		})
 	}
 	return connect.NewResponse(&v1.ListDevicesResponse{Devices: listed}), nil

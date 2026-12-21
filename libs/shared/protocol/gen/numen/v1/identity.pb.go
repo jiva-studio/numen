@@ -2013,9 +2013,11 @@ type DeviceInfo struct {
 	// removed_by is the name of the device that removed a revoked one, empty where the recovery words removed it.
 	RemovedBy string `protobuf:"bytes,8,opt,name=removed_by,json=removedBy,proto3" json:"removed_by,omitempty"`
 	// removed_at is when a revoked device was removed, RFC 3339 in UTC; empty for an active one.
-	RemovedAt     string `protobuf:"bytes,9,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RemovedAt string `protobuf:"bytes,9,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
+	// is_added_with_words marks a device the recovery words added, not another device.
+	IsAddedWithWords bool `protobuf:"varint,10,opt,name=is_added_with_words,json=isAddedWithWords,proto3" json:"is_added_with_words,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DeviceInfo) Reset() {
@@ -2109,6 +2111,13 @@ func (x *DeviceInfo) GetRemovedAt() string {
 		return x.RemovedAt
 	}
 	return ""
+}
+
+func (x *DeviceInfo) GetIsAddedWithWords() bool {
+	if x != nil {
+		return x.IsAddedWithWords
+	}
+	return false
 }
 
 type ListDevicesRequest struct {
@@ -2659,7 +2668,7 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x11CancelLinkRequest\"W\n" +
 	"\x12CancelLinkResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xad\x02\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xdc\x02\n" +
 	"\n" +
 	"DeviceInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -2673,7 +2682,9 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"removed_by\x18\b \x01(\tR\tremovedBy\x12\x1d\n" +
 	"\n" +
-	"removed_at\x18\t \x01(\tR\tremovedAt\"\x14\n" +
+	"removed_at\x18\t \x01(\tR\tremovedAt\x12-\n" +
+	"\x13is_added_with_words\x18\n" +
+	" \x01(\bR\x10isAddedWithWords\"\x14\n" +
 	"\x12ListDevicesRequest\"\x88\x01\n" +
 	"\x13ListDevicesResponse\x12.\n" +
 	"\adevices\x18\x01 \x03(\v2\x14.numen.v1.DeviceInfoR\adevices\x12)\n" +
