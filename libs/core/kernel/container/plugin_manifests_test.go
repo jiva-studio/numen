@@ -470,6 +470,19 @@ func TestEveryPluginHasAReadme(t *testing.T) {
 	}
 }
 
+// The Makefile every plugin shares builds the backend into bin/<folder of the plugin>.
+func TestEveryBackendEntrypointIsTheBinaryTheMakefileBuilds(t *testing.T) {
+	for _, one := range getPluginManifests(t) {
+		if _, err := os.Stat(filepath.Join(one.Dir, "backend")); err != nil {
+			continue
+		}
+		want := "bin/" + filepath.Base(one.Dir)
+		if one.Backend.Entrypoint != want {
+			t.Errorf("%s: entrypoint %q, want %q", one.Dir, one.Backend.Entrypoint, want)
+		}
+	}
+}
+
 func listValidPluginKinds() []string {
 	return []string{
 		"agents",

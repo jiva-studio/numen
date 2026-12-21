@@ -12,7 +12,7 @@
   "permissions": ["identity", "identity:link", "link:open"],
   "services": ["md.numen.account"],
   "backend": {
-    "entrypoint": "bin/account",
+    "entrypoint": "bin/numen-account",
     "lifecycle": "persistent",
     "requires": ["identity"]
   },
