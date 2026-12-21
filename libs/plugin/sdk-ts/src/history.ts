@@ -49,11 +49,7 @@ export type HistoryErrorCode = 'notFound' | 'invalid' | 'permissionDenied'
 // the content before was not kept, the change, the vault or the file is not there, a file is in the
 // place the file goes back to, or the plugin lacks history:write.
 export type RestoreErrorCode =
-  | 'changedSince'
-  | 'contentNotKept'
-  | 'notFound'
-  | 'alreadyExists'
-  | 'permissionDenied'
+  'changedSince' | 'contentNotKept' | 'notFound' | 'alreadyExists' | 'permissionDenied'
 
 // HistoryHost is the history of the writes made to the vaults through the core.
 export interface HistoryHost {

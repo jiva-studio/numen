@@ -25,9 +25,9 @@ function onUndo() {
     <td class="history-row__time">{{ row.timeText }}</td>
     <td class="history-row__file">
       <span class="history-row__path">{{ row.path }}</span>
-      <span v-if="row.pathBefore" class="history-row__before">{{
-        words.movedFrom(row.pathBefore)
-      }}</span>
+      <span v-if="row.pathBefore" class="history-row__before">
+        {{ words.movedFrom(row.pathBefore) }}
+      </span>
     </td>
     <td>{{ row.actionText }}</td>
     <td>{{ row.sourceText }}</td>

@@ -11,24 +11,39 @@ import type {
 } from '@numen/plugin-sdk'
 import { asFailure, asValue, formatErrorCodeMessage } from '@numen/result'
 
-const SOURCES: Readonly<Record<HistorySource, (typeof HISTORY_SOURCE)[keyof typeof HISTORY_SOURCE]>> =
-  {
-    all: HISTORY_SOURCE.UNSPECIFIED,
-    person: HISTORY_SOURCE.PERSON,
-    agent: HISTORY_SOURCE.AGENT,
-    plugin: HISTORY_SOURCE.PLUGIN,
-  }
+const SOURCES: Readonly<
+  Record<HistorySource, (typeof HISTORY_SOURCE)[keyof typeof HISTORY_SOURCE]>
+> = {
+  all: HISTORY_SOURCE.UNSPECIFIED,
+  person: HISTORY_SOURCE.PERSON,
+  agent: HISTORY_SOURCE.AGENT,
+  plugin: HISTORY_SOURCE.PLUGIN,
+}
 
 const KINDS: ReadonlySet<string> = new Set<HistoryKind>(['write', 'create', 'move', 'remove'])
 
 const toKind = (kind: string): HistoryKind => (KINDS.has(kind) ? (kind as HistoryKind) : 'write')
 
-const RESTORE_FAILURES: ReadonlyMap<number, { error: RestoreErrorCode; message: string }> = new Map([
-  [WIRE_ERROR_CODE.CHANGED, { error: 'changedSince', message: 'the file changed after this change' }],
-  [WIRE_ERROR_CODE.UNREADABLE, { error: 'contentNotKept', message: 'the content before was not kept' }],
-  [WIRE_ERROR_CODE.NOT_FOUND, { error: 'notFound', message: 'the change or the file is not there' }],
-  [WIRE_ERROR_CODE.ALREADY_EXISTS, { error: 'alreadyExists', message: 'another file is in its place' }],
-])
+const RESTORE_FAILURES: ReadonlyMap<number, { error: RestoreErrorCode; message: string }> = new Map(
+  [
+    [
+      WIRE_ERROR_CODE.CHANGED,
+      { error: 'changedSince', message: 'the file changed after this change' },
+    ],
+    [
+      WIRE_ERROR_CODE.UNREADABLE,
+      { error: 'contentNotKept', message: 'the content before was not kept' },
+    ],
+    [
+      WIRE_ERROR_CODE.NOT_FOUND,
+      { error: 'notFound', message: 'the change or the file is not there' },
+    ],
+    [
+      WIRE_ERROR_CODE.ALREADY_EXISTS,
+      { error: 'alreadyExists', message: 'another file is in its place' },
+    ],
+  ],
+)
 
 const getFailure = (code: number) =>
   code === WIRE_ERROR_CODE.NOT_FOUND
@@ -48,18 +63,16 @@ export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
     })
     if (answer.error !== WIRE_ERROR_CODE.UNSPECIFIED) return getFailure(answer.error)
     return asValue(
-      answer.changes.map(
-        (one): HistoryChange => ({
-          id: Number(one.id),
-          time: Number(one.timeUnixMs),
-          kind: toKind(one.kind),
-          path: one.path,
-          pathBefore: one.pathBefore,
-          caller: one.caller,
-          callerName: one.callerName,
-          run: one.run,
-        }),
-      ),
+      answer.changes.map((one): HistoryChange => ({
+        id: Number(one.id),
+        time: Number(one.timeUnixMs),
+        kind: toKind(one.kind),
+        path: one.path,
+        pathBefore: one.pathBefore,
+        caller: one.caller,
+        callerName: one.callerName,
+        run: one.run,
+      })),
     )
   },
   restoreChange: async (vaultId, id) => {

@@ -127,7 +127,10 @@ export type NoteErrorCodeValue = ProtoErrorCode
 export type TextClient = Pick<Client<typeof TextService>, 'readLiveText' | 'createTextEdit'>
 
 /** The calls of HistoryService the history of the vaults is listed, restored and undone through. */
-export type HistoryClient = Pick<Client<typeof HistoryService>, 'listChanges' | 'restoreChange' | 'undoRun'>
+export type HistoryClient = Pick<
+  Client<typeof HistoryService>,
+  'listChanges' | 'restoreChange' | 'undoRun'
+>
 
 /** The call of SearchService the statistics of the search index are read through. */
 export type IndexStatsClient = Pick<Client<typeof SearchService>, 'getIndexStats'>

@@ -22,7 +22,8 @@ export const WORDS = {
   actionMove: 'Moved',
   actionRemove: 'Removed',
   movedFrom: (path: string) => `from ${path}`,
-  agentRun: (count: number) => (count === 1 ? 'Agent run, 1 change' : `Agent run, ${count} changes`),
+  agentRun: (count: number) =>
+    count === 1 ? 'Agent run, 1 change' : `Agent run, ${count} changes`,
   undo: 'Undo',
   undoRun: 'Undo run',
   loadMore: 'Show older changes',

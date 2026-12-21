@@ -81,9 +81,7 @@ export const groupChanges = (
  * The choices of the source filter: every source, the person, agents, plugins, and each plugin
  * named in `plugins` by its id and name.
  */
-export const listSourceChoices = (
-  plugins: ReadonlyMap<string, string>,
-): readonly Choice[] => [
+export const listSourceChoices = (plugins: ReadonlyMap<string, string>): readonly Choice[] => [
   { id: 'all', text: WORDS.sourceAll },
   { id: 'person', text: WORDS.sourceYou },
   { id: 'agent', text: WORDS.sourceAgent },
@@ -109,7 +107,8 @@ export const addPlugins = (
 export const parseSourceChoice = (
   id: string,
 ): { readonly source: HistorySource; readonly caller: string } => {
-  if (id.startsWith(PLUGIN_PREFIX)) return { source: 'plugin', caller: id.slice(PLUGIN_PREFIX.length) }
+  if (id.startsWith(PLUGIN_PREFIX))
+    return { source: 'plugin', caller: id.slice(PLUGIN_PREFIX.length) }
   if (id === 'person' || id === 'agent' || id === 'plugin') return { source: id, caller: '' }
   return { source: 'all', caller: '' }
 }

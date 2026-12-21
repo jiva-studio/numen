@@ -36,9 +36,7 @@ const createHost = (changes: readonly HistoryChange[]) => {
       return asValue(older.slice(0, query.limit))
     },
     restoreChange: vi.fn(async () => asFailure({ error: 'changedSince' as const, message: '' })),
-    undoRun: vi.fn(async () =>
-      asValue({ undone: ['Garden/Bed 2.md'], kept: ['Garden/Bed 3.md'] }),
-    ),
+    undoRun: vi.fn(async () => asValue({ undone: ['Garden/Bed 2.md'], kept: ['Garden/Bed 3.md'] })),
   }
   return { host, queries }
 }
@@ -52,7 +50,10 @@ const createVaults = (state: VaultsState) => ({
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-const open = async (host: HistoryHost, state: VaultsState = { vaults: [GARDEN], current: GARDEN }) => {
+const open = async (
+  host: HistoryHost,
+  state: VaultsState = { vaults: [GARDEN], current: GARDEN },
+) => {
   const controller = createHistoryView({
     history: host,
     vaults: createVaults(state),
@@ -71,7 +72,10 @@ describe('the History tab', () => {
     const view = await open(host, { vaults: [GARDEN, KITCHEN], current: KITCHEN })
 
     expect(queries[0]?.vaultId).toBe('kitchen')
-    expect(view.changes.items.value.map((item) => item.key)).toStrictEqual([`run:${RUN}`, 'change:2'])
+    expect(view.changes.items.value.map((item) => item.key)).toStrictEqual([
+      `run:${RUN}`,
+      'change:2',
+    ])
     expect(view.changes.phase.value).toBe('ready')
   })
 

@@ -1,12 +1,7 @@
 import { effectScope } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  asFailure,
-  asValue,
-  type HistoryChange,
-  type HistoryHost,
-} from '@numen/plugin-sdk'
+import { asFailure, asValue, type HistoryChange, type HistoryHost } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { activate, HISTORY_KIND, OPEN_HISTORY_COMMAND } from './index'
 import type { HistoryView } from './model/history'
@@ -28,10 +23,26 @@ const change = (id: number, fields: Partial<HistoryChange>): HistoryChange => ({
 })
 
 const CHANGES: readonly HistoryChange[] = [
-  change(4, { caller: 'md.numen.importers.clip', callerName: 'Web clipper', kind: 'create', path: 'Clips/Compost.md' }),
-  change(3, { caller: 'md.numen.agents.tools.vault', callerName: 'Vault tools', run: RUN, path: 'Garden/Peppers.md' }),
+  change(4, {
+    caller: 'md.numen.importers.clip',
+    callerName: 'Web clipper',
+    kind: 'create',
+    path: 'Clips/Compost.md',
+  }),
+  change(3, {
+    caller: 'md.numen.agents.tools.vault',
+    callerName: 'Vault tools',
+    run: RUN,
+    path: 'Garden/Peppers.md',
+  }),
   change(2, {}),
-  change(1, { caller: 'md.numen.agents.tools.vault', callerName: 'Vault tools', run: RUN, kind: 'create', path: 'Garden/Basil.md' }),
+  change(1, {
+    caller: 'md.numen.agents.tools.vault',
+    callerName: 'Vault tools',
+    run: RUN,
+    kind: 'create',
+    path: 'Garden/Basil.md',
+  }),
 ]
 
 const createHistory = (): HistoryHost => ({
@@ -74,7 +85,9 @@ describe('the History plugin', () => {
   it('shows each change with its file, action and source, the changes of a run under the run', async () => {
     const wrapper = await openTab(createHistory())
 
-    const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()))
+    const rows = wrapper
+      .findAll('tbody tr')
+      .map((row) => row.findAll('td').map((cell) => cell.text()))
 
     expect(rows.map((cells) => cells.slice(1, 4))).toStrictEqual([
       ['Clips/Compost.md', 'Created', 'Web clipper'],
@@ -89,7 +102,10 @@ describe('the History plugin', () => {
     const history = createHistory()
     const wrapper = await openTab(history)
 
-    await wrapper.findAll('button').find((one) => one.text() === 'Undo run')?.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text() === 'Undo run')
+      ?.trigger('click')
     await flushPromises()
 
     expect(history.undoRun).toHaveBeenCalledWith('garden', RUN)
@@ -101,9 +117,14 @@ describe('the History plugin', () => {
   it('undoes one change and shows why it was refused', async () => {
     const history = createHistory()
     const wrapper = await openTab(history)
-    const tomatoes = wrapper.findAll('tbody tr').find((row) => row.text().includes('Garden/Tomatoes.md'))
+    const tomatoes = wrapper
+      .findAll('tbody tr')
+      .find((row) => row.text().includes('Garden/Tomatoes.md'))
 
-    await tomatoes?.findAll('button').find((one) => one.text() === 'Undo')?.trigger('click')
+    await tomatoes
+      ?.findAll('button')
+      .find((one) => one.text() === 'Undo')
+      ?.trigger('click')
     await flushPromises()
 
     expect(history.restoreChange).toHaveBeenCalledWith('garden', 2)

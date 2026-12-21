@@ -169,7 +169,11 @@ export function createHistoryView(deps: {
   const vaultId = ref('')
   const source = ref('all')
   const search = ref('')
-  const pages = createChangePages(deps.vaults ? deps.history : undefined, deps.format, deps.pageSize)
+  const pages = createChangePages(
+    deps.vaults ? deps.history : undefined,
+    deps.format,
+    deps.pageSize,
+  )
   const getQuery = (): PageQuery => ({
     vaultId: vaultId.value,
     path: search.value,

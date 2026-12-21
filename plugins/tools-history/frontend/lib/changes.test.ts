@@ -108,9 +108,9 @@ describe('the source filter', () => {
 
 describe('the outcome of an undo of a run', () => {
   it('names the files undone and the files kept', () => {
-    expect(
-      describeRunOutcome({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] }),
-    ).toBe('Undone: Garden/Basil.md. Kept, changed since: Garden/Peppers.md')
+    expect(describeRunOutcome({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] })).toBe(
+      'Undone: Garden/Basil.md. Kept, changed since: Garden/Peppers.md',
+    )
     expect(describeRunOutcome({ undone: [], kept: [] })).toBe('No changes to undo.')
   })
 })
