@@ -51,7 +51,8 @@ async function readUntilEnded(reads: LinkReads, signal: AbortSignal): Promise<vo
     }
     failures = 0
     link.value = read.value
-    waitedForChannel = read.value.phase === 'waitingForChannel' ? waitedForChannel + READ_INTERVAL_MS : 0
+    waitedForChannel =
+      read.value.phase === 'waitingForChannel' ? waitedForChannel + READ_INTERVAL_MS : 0
     if (waitedForChannel < CHANNEL_LIMIT_MS) continue
     problem.value = WORDS.stalled
     link.value = undefined
@@ -95,9 +96,12 @@ export function useDeviceLink(
       return
     }
     link.value = started.value
-    runInBackground(readUntilEnded({ api, wait, link, problem }, controller.signal), (error: unknown) => {
-      if (!controller.signal.aborted) problem.value = formatError(error)
-    })
+    runInBackground(
+      readUntilEnded({ api, wait, link, problem }, controller.signal),
+      (error: unknown) => {
+        if (!controller.signal.aborted) problem.value = formatError(error)
+      },
+    )
   }
 
   /** Passes the answer of the person to the question of the link: about the new device, or about the identity offered. */

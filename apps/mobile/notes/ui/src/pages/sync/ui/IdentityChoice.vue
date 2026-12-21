@@ -8,7 +8,7 @@ import { DEVICE_LINK_WORDS } from '@/features/device-link'
 import { WORDS } from '../words'
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ create: []; restore: []; useExisting: [] }>()
+const emit = defineEmits<{ create: []; restore: []; 'use-existing': [] }>()
 </script>
 
 <template>
@@ -29,7 +29,7 @@ const emit = defineEmits<{ create: []; restore: []; useExisting: [] }>()
       class="identity-choice__action"
       variant="outline"
       data-testid="use-existing"
-      @click="emit('useExisting')"
+      @click="emit('use-existing')"
     >
       {{ DEVICE_LINK_WORDS.useExisting }}
     </Button>
