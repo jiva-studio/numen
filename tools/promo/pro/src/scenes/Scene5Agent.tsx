@@ -1,7 +1,6 @@
 import type React from 'react'
 import {
   AbsoluteFill,
-  Easing,
   Img,
   interpolate,
   spring,
@@ -191,7 +190,7 @@ const PhoneScreen: React.FC<{ readonly frame: number }> = ({ frame }) => {
           ...placePart(part, PHONE),
           clipPath: `inset(${cardStart} 3% ${cardEnd} 3% round 18px)`,
           opacity: interpolate(cardIn, [0, 0.6], [0, 1], CLAMP),
-          transform: `translateY(${(1 - Easing.out(Easing.quad)(Math.min(cardIn, 1))) * 60}px)`,
+          transform: `translateY(${(1 - cardIn) * 60}px)`,
         }}
       />
       <Touch x="87.5%" y="94.3%" from={HOLD_FROM} to={RELEASED_AT} frame={frame} />

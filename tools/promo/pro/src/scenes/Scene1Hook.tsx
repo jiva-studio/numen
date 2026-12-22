@@ -1,7 +1,6 @@
 import type React from 'react'
 import {
   AbsoluteFill,
-  Easing,
   interpolate,
   spring,
   useCurrentFrame,
@@ -28,8 +27,12 @@ const PHONE_FILE_STEP = 12
 
 const CARD_LAYER = { position: 'absolute', inset: 0, borderRadius: CARD_RADIUS } as const
 
+/** Starts and ends slowly: a cubic curve. */
+const easeInOut = (progress: number) =>
+  progress < 0.5 ? 4 * progress ** 3 : 1 - (2 - 2 * progress) ** 3 / 2
+
 const EASED = {
-  easing: (progress: number) => Easing.inOut(Easing.cubic)(progress),
+  easing: easeInOut,
   extrapolateLeft: 'clamp',
   extrapolateRight: 'clamp',
 } as const
