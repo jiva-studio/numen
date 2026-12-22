@@ -1,5 +1,16 @@
 skip_docs
 
+require "google/apis/androidpublisher_v3"
+
+# A commit through the Play API cancels the changes in Google review and sends them again unless it is told otherwise,
+# and upload_to_play_store has no option for it. ERROR_IF_IN_REVIEW makes the commit fail and leaves the review alone.
+module CommitWithoutCancellingReview
+  def commit_edit(package_name, edit_id, changes_in_review_behavior: "ERROR_IF_IN_REVIEW", **options, &block)
+    super
+  end
+end
+Google::Apis::AndroidpublisherV3::AndroidPublisherService.prepend(CommitWithoutCancellingReview)
+
 default_platform(:android)
 
 platform :android do
@@ -12,6 +23,9 @@ platform :android do
       skip_upload_changelogs: true,
       skip_upload_images: true,
       skip_upload_screenshots: true,
+      # When Play asks for changes not sent for review, fastlane commits them unsent by default and the run passes with
+      # nothing on the track; failing tells the nightly to try again.
+      rescue_changes_not_sent_for_review: false,
     )
   end
 

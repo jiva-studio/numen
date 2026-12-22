@@ -44,11 +44,14 @@ jobs:
   changes:
     name: Changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
+      mobile: ${{ steps.mobile.outputs.changed }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - id: compare
         env:
@@ -70,6 +73,65 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # The whole history and the tags, for the diff and for the version.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The commit of the latest nightly whose Android job uploaded a bundle to Google Play.
+      - id: uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          sha=
+          for run in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --branch "$DEFAULT_BRANCH" --limit 30 \
+            --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+            id=${run%%:*}
+            [ "$id" != "$GITHUB_RUN_ID" ] || continue
+            if gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs \
+              --jq '.jobs[] | select(.name == "Android / Signed bundle" and .conclusion == "success") | .name' | grep -q .; then
+              sha=${run#*:}
+              break
+            fi
+          done
+          echo "latest Android upload: ${sha:-none}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - id: filter
+        if: steps.uploaded.outputs.sha != ''
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          base: ${{ steps.uploaded.outputs.sha }}
+          ref: ${{ github.sha }}
+          filters: .github/filters.yml
+          predicate-quantifier: some-with-excludes
+
+      - id: mobile
+        env:
+          FORCE: ${{ inputs.force }}
+          UPLOADED: ${{ steps.uploaded.outputs.sha }}
+          MOBILE: ${{ steps.filter.outputs.mobile }}
+          MOBILE_FE: ${{ steps.filter.outputs.mobile_fe }}
+        run: |
+          set -euo pipefail
+          if [ "$FORCE" = true ] || [ -z "$UPLOADED" ] || [ "$MOBILE" = true ] || [ "$MOBILE_FE" = true ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The version release.yml gives a nightly of this commit.
+      - id: version
+        run: |
+          set -euo pipefail
+          year=$(date -u +%Y)
+          month=$(date -u +%-m)
+          made=$(git tag -l "v$year.$month.*" | grep -vc -- '-' || true)
+          echo "version=$year.$month.$made-nightly.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
 
   tests:
     name: Tests
@@ -173,9 +235,21 @@ jobs:
               fi
             done
 
+  android:
+    name: Android
+    needs: [changes]
+    if: ${{ needs.changes.outputs.mobile == 'true' && github.ref_name == github.event.repository.default_branch }}
+    uses: ./.github/workflows/notes-android-google-play.yml
+    with:
+      upload: true
+      version-name: ${{ needs.changes.outputs.version }}
+    secrets: inherit
+    permissions:
+      contents: read
+
   notify:
     name: Notify
-    needs: [changes, tests, live-guests, report, release, prune]
+    needs: [changes, tests, live-guests, report, release, prune, android]
     if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
