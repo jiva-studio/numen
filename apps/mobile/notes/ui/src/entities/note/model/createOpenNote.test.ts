@@ -115,11 +115,15 @@ describe('createOpenNote', () => {
 
 function createVault(bodies: Record<string, string>) {
   const isFailing = { value: false }
+  const isHeld = { value: false }
+  const held: Array<() => void> = []
   const transport = createCoreTransport({
     notes: {
       readNote: (request) => {
         if (isFailing.value) return { error: NOTE_ERROR_CODE.NOT_FOUND }
-        return { body: bodies[request.path] ?? '' }
+        const answer = { body: bodies[request.path] ?? '' }
+        if (!isHeld.value) return answer
+        return new Promise((resolve) => held.push(() => resolve(answer)))
       },
       writeNote: (request) => {
         bodies[request.path] = request.body
@@ -127,7 +131,13 @@ function createVault(bodies: Record<string, string>) {
       },
     },
   })
-  return { notes: createNoteApi(createMobileClients(transport).notes), bodies, isFailing }
+  return {
+    notes: createNoteApi(createMobileClients(transport).notes),
+    bodies,
+    isFailing,
+    isHeld,
+    held,
+  }
 }
 
 describe('createOpenNote refresh', () => {
@@ -163,6 +173,22 @@ describe('createOpenNote refresh', () => {
     await note.refresh()
 
     expect(note.prose.value).toBe('salt')
+  })
+
+  it('reads the note again for a change that came while it was being read', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const note = createOpenNote(vault.notes, 'Cooking.md')
+    vault.isHeld.value = true
+    const reading = note.read()
+    await vi.waitFor(() => expect(vault.held).toHaveLength(1))
+
+    vault.isHeld.value = false
+    vault.bodies['Cooking.md'] = 'salt and pepper'
+    await note.refresh()
+    vault.held[0]?.()
+    await reading
+
+    expect(note.prose.value).toBe('salt and pepper')
   })
 
   it('reads nothing before the first read', async () => {

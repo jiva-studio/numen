@@ -47,9 +47,13 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     else isEditing.value = true
   }
 
-  /** Reads the open note again when `paths` names it; edits not yet written stay. */
+  /**
+   * Reads the open note again when `paths` names it, or names nothing: a stream of the changes that opens again, or
+   * a vault to be read again, does not say what changed. Edits not yet written stay.
+   */
   function applyChange(paths: readonly string[]): void {
-    if (active !== null && paths.includes(active.path)) active.refresh()
+    if (active === null) return
+    if (paths.length === 0 || paths.includes(active.path)) active.refresh()
   }
 
   onBeforeUnmount(() => {
