@@ -60,8 +60,12 @@ export interface SheetSection {
 /** What the caller draws at the start of an item, given the item. */
 export type SheetLead = FunctionalComponent<{ item: SheetAction }>
 
-/** What the caller draws in an action sheet: under the title (a preview, a field), and at the start of each item. */
+/**
+ * What the caller draws in an action sheet: under the title (a preview, a field), at the start of each item, and after
+ * the foot actions.
+ */
 export interface ActionSheetSlots {
   default?(): VNode[]
   lead?(props: { item: SheetAction }): VNode[]
+  'foot-end'?(): VNode[]
 }

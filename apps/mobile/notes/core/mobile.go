@@ -38,6 +38,7 @@ import (
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	accountservice "github.com/jiva-studio/numen/plugins/numen-account/backend/service"
 	numencompute "github.com/jiva-studio/numen/plugins/numen-compute"
+	computeapi "github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	computeservice "github.com/jiva-studio/numen/plugins/numen-compute/backend/service"
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
@@ -457,14 +458,10 @@ func collectLifecycles(services []string, handler http.Handler, token string) []
 	return calls
 }
 
-// SyncService returns the RPC service name of the Numen Sync plugin, so the frontend carries no plugin id.
-func (c *Core) SyncService() string {
-	return syncapi.Service
-}
-
-// AccountService returns the RPC service name of the Numen Account plugin, so the frontend carries no plugin id.
-func (c *Core) AccountService() string {
-	return accountapi.Service
+// GetServiceName returns the RPC service name of the plugin the name stands for, "sync", "account" or "compute", so the
+// frontend carries no plugin id. An unknown name gives "".
+func (c *Core) GetServiceName(plugin string) string {
+	return map[string]string{"sync": syncapi.Service, "account": accountapi.Service, "compute": computeapi.Service}[plugin]
 }
 
 // Token returns the secret every request to the server must carry as a bearer credential, or the

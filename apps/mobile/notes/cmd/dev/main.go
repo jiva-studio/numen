@@ -45,6 +45,7 @@ type servingLine struct {
 	Dir            string `json:"dir"`
 	SyncService    string `json:"syncService"`
 	AccountService string `json:"accountService"`
+	ComputeService string `json:"computeService"`
 	TermsURL       string `json:"termsUrl"`
 	PrivacyURL     string `json:"privacyUrl"`
 }
@@ -86,7 +87,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}()
 
 	line, err := json.Marshal(servingLine{
-		Port: port, Token: core.Token(), Dir: opts.dir, SyncService: core.SyncService(), AccountService: core.AccountService(),
+		Port: port, Token: core.Token(), Dir: opts.dir,
+		SyncService: core.GetServiceName("sync"), AccountService: core.GetServiceName("account"), ComputeService: core.GetServiceName("compute"),
 		TermsURL: core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"),
 	})
 	if err == nil {

@@ -53,11 +53,21 @@ func New(deps Deps) *SignIn {
 // identity than the one of this device: a session never goes to a server it was not opened for and never counts on
 // another account. Where the device holds no identity, the host creates one first.
 func (s *SignIn) GetAccess(ctx context.Context) (session.Access, error) {
+	return s.getAccessFor(ctx, s.deps.Identity.GetOrCreateIdentity)
+}
+
+// GetExistingAccess returns what GetAccess does for the identity this device holds, and session.ErrNoIdentity where it
+// holds none: it creates no identity.
+func (s *SignIn) GetExistingAccess(ctx context.Context) (session.Access, error) {
+	return s.getAccessFor(ctx, s.deps.Identity.GetPublicIdentity)
+}
+
+func (s *SignIn) getAccessFor(ctx context.Context, read func(context.Context) (session.Identity, error)) (session.Access, error) {
 	if err := s.lock(ctx); err != nil {
 		return session.Access{}, err
 	}
 	defer s.unlock()
-	public, err := s.readIdentity(ctx, s.deps.Identity.GetOrCreateIdentity)
+	public, err := s.readIdentity(ctx, read)
 	if err != nil {
 		return session.Access{}, err
 	}

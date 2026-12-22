@@ -91,8 +91,9 @@ public class NumenCorePlugin extends Plugin {
                 said.put("port", port);
                 said.put("token", core.token());
                 said.put("dir", dir);
-                said.put("syncService", core.syncService());
-                said.put("accountService", core.accountService());
+                said.put("syncService", core.getServiceName("sync"));
+                said.put("accountService", core.getServiceName("account"));
+                said.put("computeService", core.getServiceName("compute"));
                 said.put("termsUrl", core.getLegalURL("terms"));
                 said.put("privacyUrl", core.getLegalURL("privacy"));
                 call.resolve(said);

@@ -12,12 +12,13 @@ import type { PluginSettingsApi } from '@/entities/plugin-settings'
 import type { CloudDataApi } from '@/entities/cloud-data'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { ThemeSource } from '@/entities/theme'
+import type { UsageApi } from '@/entities/usage'
 
 /**
  * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the window
  * that shows the vault the core opened, the addresses of the terms and the privacy policy of Numen Account, the
- * camera that reads the QR code of another device, the one of the phone when none is given, and the previews a setting
- * may name, drawn above the options of its sheet.
+ * usage of the allowance, the camera that reads the QR code of another device, the one of the phone when none is given,
+ * and the previews a setting may name, drawn above the options of its sheet.
  */
 export interface SettingsApis {
   readonly identity: IdentityApi
@@ -35,6 +36,7 @@ export interface SettingsApis {
   readonly openLink: (url: string) => void
   readonly onVaultOpen: (vault: Vault) => void
   readonly legal: { readonly terms: string; readonly privacy: string }
+  readonly usage: UsageApi
   readonly camera?: ScannerCamera
   readonly previews?: Readonly<Partial<Record<string, Component>>>
 }

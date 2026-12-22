@@ -128,6 +128,8 @@ export const WORDS = {
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
+  used: 'used',
+  resetsOn: (day: string): string => `Resets ${day}`,
   planDetail: (usageMultiple: number, size: string): string =>
     usageMultiple === 0 ? size : `${String(usageMultiple)}× usage, ${size}`,
   termsOfUse: 'Terms of Use',

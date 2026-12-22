@@ -50,11 +50,16 @@ func startComputeStandIn(t *testing.T) computeStandIn {
 	return computeStandIn{compute: compute, url: web.URL, signIn: signIn}
 }
 
-func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
+func startPhoneWithoutIdentityOnCompute(t *testing.T, stand computeStandIn) *phone {
 	t.Helper()
 	dir := t.TempDir()
 	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q}}`, computePlugin, stand.url, stand.signIn.URL))
-	p := startPhone(t, dir, newMemoryKeyVault())
+	return startPhone(t, dir, newMemoryKeyVault())
+}
+
+func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
+	t.Helper()
+	p := startPhoneWithoutIdentityOnCompute(t, stand)
 	createIdentity(t, p)
 	client := numenv1connect.NewConnectionCallServiceClient(
 		&http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port),

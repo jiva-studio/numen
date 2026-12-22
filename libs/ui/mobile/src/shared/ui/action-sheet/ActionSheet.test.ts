@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
+import { h, ref } from 'vue'
 import ActionSheet from './ActionSheet.vue'
 import type { SheetAction } from './ActionSheet.types'
 
@@ -54,6 +55,28 @@ describe('an action sheet', () => {
     expect(sheet.emitted('cancel')).toHaveLength(1)
     expect(sheet.emitted('act')).toBeUndefined()
     expect(sheet.emitted('done')).toBeUndefined()
+  })
+
+  it('draws the foot-end slot after the foot actions and follows its state', async () => {
+    const percent = ref(20)
+    mount(ActionSheet, {
+      props: {
+        open: true,
+        title: 'Barrels',
+        items: WIDTHS,
+        footActions: [{ id: 'new', text: 'New', icon: () => h('i') }],
+      },
+      slots: { 'foot-end': () => h('button', String(percent.value)) },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const getTexts = () =>
+      [...document.body.querySelectorAll('.sheet-foot button')].map((one) => one.textContent.trim())
+    expect(getTexts()).toEqual(['New', '20'])
+
+    percent.value = 80
+    await flushPromises()
+    expect(getTexts()).toEqual(['New', '80'])
   })
 
   it('draws no confirming button without done words', async () => {

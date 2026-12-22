@@ -14,6 +14,7 @@ const plugin = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
     termsUrl: 'https://example.com/terms',
     privacyUrl: 'https://example.com/privacy',
   })),

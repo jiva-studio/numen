@@ -21,6 +21,7 @@ import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/sema
 import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
 import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
+import { createUsageApi, type UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
@@ -68,7 +69,11 @@ interface MobileServices {
   readonly dictation: DictationApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
-  readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
+  readonly menu: {
+    readonly vaults: VaultApi
+    readonly health: PluginHealthApi
+    readonly usage: UsageApi
+  }
   readonly searchSettings: SearchSettingsApi
   readonly themes: ThemeSource | undefined
   readonly account: {
@@ -122,7 +127,8 @@ function createLimitLineReader(health: PluginHealthApi): () => Promise<string | 
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, wire, syncService, accountService, dir, legal } = await startCore()
+  const { transport, plugins, wire, syncService, accountService, computeService, dir, legal } =
+    await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
   const readLimitLine = createLimitLineReader(health)
@@ -183,7 +189,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     agent: createAgentApi(createAgentClients(transport), readLimitLine),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
-    menu: { vaults, health },
+    menu: { vaults, health, usage: createUsageApi(plugins, computeService) },
     openVault,
     themes,
     words: createRecoveryWordsApi(),

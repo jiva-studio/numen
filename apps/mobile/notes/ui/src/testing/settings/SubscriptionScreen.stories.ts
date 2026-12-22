@@ -8,6 +8,16 @@ const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings/Subscription', ...SET
 export default meta
 type Story = StoryObj<SettingsKnobs>
 
+/** The Light plan by the month, which renews on the day the allowance resets. */
+const LIGHT = {
+  ...createSubscription('active'),
+  plan: 'light-month',
+  periodEndAt: '2027-01-13T12:00:00Z',
+  quotaBytes: 2 * 2 ** 30,
+  usedBytes: 0.6 * 2 ** 30,
+}
+const HALF_USED = { percent: 50, resetsAt: '2027-01-13T12:00:00Z' }
+
 /** A subscription: its plan, the date it renews, the space used, and what can be done with it. */
 export const Subscription: Story = { args: { start: ['subscription'] } }
 
@@ -79,4 +89,19 @@ export const SubscriptionPaymentFailed: Story = {
 /** Expired: the vaults in the cloud can only be read, and the plans are offered again. */
 export const SubscriptionExpired: Story = {
   args: { setup: { subscription: createSubscription('readOnly') }, start: ['subscription'] },
+}
+
+/** Half of the allowance of a monthly plan, which resets on the day the plan renews. */
+export const UsageMonthly: Story = {
+  args: { setup: { subscription: LIGHT, usage: HALF_USED }, start: ['subscription'] },
+}
+
+/** The allowance of a yearly plan resets every month, on the day of the month the plan was bought. */
+export const UsageYearly: Story = {
+  args: { setup: { usage: { ...HALF_USED, resetsAt: '2027-01-12T12:00:00Z' } }, start: ['subscription'] },
+}
+
+/** The allowance without a plan. */
+export const UsageFree: Story = {
+  args: { setup: { subscription: createSubscription('none'), usage: HALF_USED }, start: ['subscription'] },
 }

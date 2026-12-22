@@ -2,6 +2,7 @@ import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import type { NoteApi, NoteRequest, RecentStorage } from '@/entities/note'
+import type { UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Agent, Chat } from '@/features/agent-chat'
 import type { FileTextApi } from '@/features/file-text'
@@ -16,10 +17,14 @@ interface HomeDevice {
   readonly isSimpleTabTransition?: boolean
 }
 
-/** What the sheet of vaults reads: the vaults of the phone and the health items of the plugins. */
+/**
+ * What the sheet of vaults reads: the vaults of the phone, the health items of the plugins, and the usage of the
+ * allowance.
+ */
 interface VaultMenu {
   readonly vaults: VaultApi
   readonly health: PluginHealthApi
+  readonly usage: UsageApi
 }
 
 /** What the home screen is drawn from: the vault the core opened and the calls that read and change it. */

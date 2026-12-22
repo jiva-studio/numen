@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/usage"
 )
 
 // Health is the list of health items of the host, where the plugin says what does not work.
@@ -65,6 +66,15 @@ type AccessSessions interface {
 	Refresh(ctx context.Context, failed string) error
 }
 
+// ExistingIdentitySessions gives the token of a live session of a device that holds an identity.
+type ExistingIdentitySessions interface {
+	// GetExistingAccess returns what AccessSessions.GetAccess does for the identity the device holds, and
+	// session.ErrNoIdentity where it holds none. It creates no identity.
+	GetExistingAccess(ctx context.Context) (session.Access, error)
+	// Refresh signs in again after the server refused the failed token, unless the session changed since.
+	Refresh(ctx context.Context, failed string) error
+}
+
 // Embedder is the embedding service of the Compute server. Its errors are session.ErrUnauthenticated,
 // session.ErrUnreachable, session.ErrInsecureAddress and session.LimitReachedError.
 type Embedder interface {
@@ -87,4 +97,10 @@ type SpeechServer interface {
 	// TranscribeRecording sends the recording as it is with the session of token to the Compute server at address and
 	// returns the stretches of speech heard in it, in order.
 	TranscribeRecording(ctx context.Context, address, token string, recording transcript.Recording) ([]transcript.Cue, error)
+}
+
+// UsageServer is the usage of the allowance the Compute server counts. Its errors are those of Embedder.
+type UsageServer interface {
+	// GetUsage returns the usage of the account of the session of token from the Compute server at address.
+	GetUsage(ctx context.Context, address, token string) (usage.Usage, error)
 }

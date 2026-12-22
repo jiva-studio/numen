@@ -11,6 +11,7 @@ import { createFileTextClients } from '@/shared/api/clients'
 import { createPluginHealthApi } from '@/features/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
+import { createStoryUsage } from '@/testing/usage'
 import { createStoryCore, type StoryTrouble } from './fixtures/core'
 import { VAULTS, type StoryVault } from './fixtures/vaults'
 
@@ -115,6 +116,7 @@ export function createStoryPhone(
     vaults: createVaultApi(core.clients, '/phone'),
     identity: IDENTITY,
     health: createPluginHealthApi(core.transport),
+    usage: createStoryUsage().api,
     watch: watchCore(core.listen),
   }
 }
