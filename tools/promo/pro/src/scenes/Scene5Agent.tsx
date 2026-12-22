@@ -163,7 +163,7 @@ const PhoneScreen: React.FC<{ readonly frame: number }> = ({ frame }) => {
   const { part, added } = shots.phone
   const message = getMessagePicture(frame)
   const messageIn = interpolate(frame, [SPEECH_FROM, SPEECH_FROM + 8], [0, 1], CLAMP)
-  const answer = interpolate(frame, [NODE_FROM, NODE_FROM + added - 1], [0, added - 1], CLAMP)
+  const answer = Math.min(Math.max(frame - NODE_FROM, 0), added - 1)
   const messageOut = interpolate(frame, [ANSWERED_AT, NODE_FROM], [1, 0], CLAMP)
 
   return (
