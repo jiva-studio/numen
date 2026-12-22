@@ -23,7 +23,7 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
     style={{
       width,
       boxSizing: 'border-box',
-      padding: '26px 28px 22px',
+      overflow: 'hidden',
       borderRadius: 24,
       backgroundColor: COLORS.paperElevated,
       border: `1.5px solid ${COLORS.paperBorder}`,
@@ -35,12 +35,12 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
         display: 'flex',
         alignItems: 'center',
         gap: 12,
-        paddingBottom: 16,
+        padding: '18px 28px',
         marginBottom: 12,
-        borderBottom: '1px solid rgba(34, 30, 27, 0.08)',
+        backgroundColor: COLORS.cardHeader,
         fontSize: 17,
         fontWeight: 700,
-        color: COLORS.inkMuted,
+        color: COLORS.inkSoft,
       }}
     >
       <DeviceIcon size={24} color={COLORS.inkSoft} />
@@ -69,6 +69,7 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
             alignItems: 'center',
             gap: 14,
             height: 50,
+            padding: '0 28px',
             whiteSpace: 'nowrap',
             fontSize: 21,
             fontWeight: 600,
@@ -82,5 +83,6 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
         </div>
       )
     })}
+    <div style={{ height: 16 }} />
   </div>
 )

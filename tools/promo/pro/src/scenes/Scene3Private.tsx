@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
-import { Laptop, Lock, ShieldCheck, Smartphone } from 'lucide-react'
+import { FileText, Laptop, Lock, ShieldCheck, Smartphone } from 'lucide-react'
 import { COLORS, FONTS } from '../theme'
 import { ChapterPill } from '../components/ChapterPill'
 import { DeviceCard } from '../components/DeviceCard'
@@ -18,7 +18,8 @@ const CARD_WIDTH = 570
 const LAPTOP_EDGE = -480
 const PHONE_EDGE = 480
 const GAP = 34
-const NOTES = ["Maxwell's demon.md", "Landauer's principle.md", 'Shannon entropy.md']
+const NOTE = 'Shannon entropy.md'
+const NOTES = ["Maxwell's demon.md", "Landauer's principle.md", NOTE]
 
 const LAPTOP_X = LAPTOP_EDGE - DEVICE_WIDTH / 2
 const PHONE_X = PHONE_EDGE + DEVICE_WIDTH / 2
@@ -172,7 +173,7 @@ export const Scene3Private: React.FC = () => {
             position: 'relative',
             width: CARD_WIDTH,
             boxSizing: 'border-box',
-            padding: '26px 30px',
+            padding: '32px 34px',
             borderRadius: 28,
             backgroundColor: cardBg,
             border: `2px solid ${cardBorder}`,
@@ -208,37 +209,20 @@ export const Scene3Private: React.FC = () => {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                height: 24,
-                marginBottom: 10,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 16,
-                  fontWeight: 700,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  color: COLORS.terracotta,
-                }}
-              >
-                Shannon entropy.md
-              </span>
-            </div>
-            <div
-              style={{
-                fontSize: 33,
+                gap: 16,
+                marginBottom: 14,
+                fontSize: 36,
                 fontWeight: 700,
-                color: COLORS.ink,
                 letterSpacing: '-0.02em',
-                marginBottom: 10,
+                color: COLORS.ink,
               }}
             >
-              Entropy as missing information
+              <FileText size={38} color={COLORS.terracotta} />
+              {NOTE}
             </div>
             <div
               style={{
-                fontSize: 22,
+                fontSize: 24,
                 lineHeight: 1.45,
                 textWrap: 'balance',
                 color: COLORS.inkSoft,

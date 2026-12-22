@@ -14,6 +14,8 @@ const CARD_W = 560
 const CARD_H = 392
 const CARD_RADIUS = 24
 const CARD_PAD = 32
+/** The header covers the padding of the card up to its border. */
+const HEADER_EDGE = 1.5 - CARD_PAD
 /** From the middle of one card to the middle of the next. */
 const CARD_STEP = 620
 const GAP_START = CARD_W / 2
@@ -222,12 +224,13 @@ export const Scene1Hook: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 12,
-                    paddingBottom: 18,
-                    marginBottom: 16,
-                    borderBottom: '1px solid rgba(34, 30, 27, 0.08)',
+                    margin: `${HEADER_EDGE}px ${HEADER_EDGE}px 18px`,
+                    padding: `20px ${CARD_PAD}px`,
+                    borderRadius: `${CARD_RADIUS - 2}px ${CARD_RADIUS - 2}px 0 0`,
+                    backgroundColor: COLORS.cardHeader,
                     fontSize: 19,
                     fontWeight: 700,
-                    color: COLORS.inkMuted,
+                    color: COLORS.inkSoft,
                   }}
                 >
                   <DeviceIcon size={27} color={COLORS.inkSoft} />
