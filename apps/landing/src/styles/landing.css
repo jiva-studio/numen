@@ -1142,6 +1142,7 @@ a.mega-card:hover {
   width: 26%;
   border: 0.35rem solid var(--deep);
   border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px var(--border-strong), var(--offset-shadow);
 }
 
 .feature + .feature {
