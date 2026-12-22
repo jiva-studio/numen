@@ -9,7 +9,7 @@ import { ReminderCard } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
-import { watchScreenShown } from '../api/screen'
+import { watchScreenShown } from '@/shared/api/screen'
 import { useBackupReminder } from '../model/useBackupReminder'
 import { WORDS } from '../words'
 

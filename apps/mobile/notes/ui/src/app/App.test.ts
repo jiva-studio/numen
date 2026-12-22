@@ -8,6 +8,7 @@ import type * as Capacitor from '@capacitor/core'
 import type * as Ui from '@numen/ui'
 import { CapacitorException } from '@capacitor/core'
 import { formatErrorMessage } from '@numen/result'
+import { START_WORDS } from '@/features/app-start'
 import { PlexTab } from '@/pages/plex'
 import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
 import {
@@ -327,7 +328,9 @@ describe('App startup and page wiring', () => {
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
 
-    expect(app.get('[data-testid="error"]').text()).toBe('numen is still starting')
+    const error = app.get('[data-testid="error"]')
+    expect(error.attributes('aria-label')).toBe(START_WORDS.notStarted)
+    expect(error.text()).toContain('numen is still starting')
 
     app.unmount()
   })
@@ -341,9 +344,95 @@ describe('App startup and page wiring', () => {
     await flushPromises()
 
     const error = app.get('[data-testid="error"]')
-    expect(error.text()).toBe(formatErrorMessage(caughtError))
+    expect(error.text()).toContain(formatErrorMessage(caughtError))
     expect(error.text()).not.toContain('permission denied')
 
+    app.unmount()
+  })
+})
+
+
+const NEW_CORE = {
+  port: 45124,
+  dir: '/data',
+  token: 'n3w-t0ken',
+  syncService: 'test.sync.service',
+  accountService: 'test.account.service',
+}
+
+function recordOrigins(): string[] {
+  const answer = globalThis.fetch
+  const origins: string[] = []
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    origins.push(new URL(input instanceof Request ? input.url : String(input)).origin)
+    return answer(input, init)
+  })
+  return origins
+}
+
+function setVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+}
+
+async function showAppAgain(): Promise<void> {
+  setVisibility('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  setVisibility('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+}
+
+describe('App and a core the phone unloaded while the app was away', () => {
+  afterEach(() => setVisibility('visible'))
+
+  it('starts the core again when the app is shown and lists the vault from it, saying nothing', async () => {
+    answerWith({ ListFiles: { entries: [note('Bread.md')] } })
+    const origins = recordOrigins()
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    plugin.start.mockResolvedValue(NEW_CORE)
+    origins.splice(0)
+
+    await showAppAgain()
+
+    expect(app.find('[data-testid="error"]').exists()).toBe(false)
+    expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
+    expect(origins).toContain('http://127.0.0.1:45124')
+    expect(origins).not.toContain('http://127.0.0.1:45123')
+    app.unmount()
+  })
+
+  it('keeps the screen and asks the core nothing more when it is still where it was', async () => {
+    answerWith({ ListFiles: { entries: [note('Bread.md')] } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+
+    await showAppAgain()
+
+    expect(plugin.start).toHaveBeenCalledTimes(2)
+    expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
+    app.unmount()
+  })
+
+  it('fills the screen with the reason when the core does not start again, and lists the vault after Try again', async () => {
+    answerWith({ ListFiles: { entries: [note('Bread.md')] } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    plugin.start.mockRejectedValueOnce(new ConnectError('the vault folder is gone', Code.Unavailable))
+
+    await showAppAgain()
+
+    const error = app.get('[data-testid="error"]')
+    expect(error.attributes('aria-label')).toBe(START_WORDS.notStarted)
+    expect(error.text()).toContain('the vault folder is gone')
+    expect(app.find('[data-testid="note-list"]').exists()).toBe(false)
+
+    plugin.start.mockResolvedValue(NEW_CORE)
+    await getButton(app, START_WORDS.tryAgain).trigger('click')
+    await flushPromises()
+
+    expect(app.find('[data-testid="error"]').exists()).toBe(false)
+    expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
     app.unmount()
   })
 })

@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -100,12 +101,17 @@ func (p mobilePlugins) stop(ctx context.Context) error {
 // Start opens the vault under dir and serves it. It returns the port, which the
 // server chooses.
 //
+// A server that still runs and still takes connections keeps its port. One whose
+// serve ended, or whose port no longer takes a connection, is closed and opened
+// again on a new port: the phone may take the socket of an application that was
+// away from the screen a long time.
+//
 // dir is the folder the platform provides for application data. The vault, the
 // index and the settings are stored under it.
 func (c *Core) Start(dir string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.running != nil && !c.running.isDown.Load() {
+	if c.running != nil && !c.running.isDown.Load() && isAccepting(c.running.port) {
 		return c.running.port, nil
 	}
 	if err := c.closeServer(); err != nil {
@@ -596,4 +602,16 @@ func readPhonePlugins() (phonePlugins, error) {
 	plexID, plexErr := readPluginID(plexgraph.Manifest)
 	searchID, searchErr := readPluginID(embeddings.Manifest)
 	return phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID}, errors.Join(syncErr, agentErr, plexErr, searchErr)
+}
+
+// acceptTimeout is how long Start waits for its own port to take a connection.
+const acceptTimeout = time.Second
+
+// isAccepting reports whether the loopback port takes a connection.
+func isAccepting(port int) bool {
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), acceptTimeout)
+	if err != nil {
+		return false
+	}
+	return conn.Close() == nil
 }

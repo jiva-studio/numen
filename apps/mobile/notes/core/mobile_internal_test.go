@@ -893,6 +893,46 @@ func TestStartRestartsAServerThatStopped(t *testing.T) {
 	}
 }
 
+func TestStartOpensANewPortWhenItsPortTakesNoConnectionYet(t *testing.T) {
+	core := NewCore()
+	dir := t.TempDir()
+	startIn(t, core, dir)
+	firstToken := core.Token()
+
+	// The serve has not noticed yet that the phone took its socket: the core still names a port, and nothing takes a
+	// connection there.
+	var listenConfig net.ListenConfig
+	freed, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, ok := freed.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatalf("listening on %s, which is no TCP address", freed.Addr())
+	}
+	deadPort := addr.Port
+	if err := freed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	core.mu.Lock()
+	core.running.port = deadPort
+	core.mu.Unlock()
+
+	port, err := core.Start(dir)
+	if err != nil {
+		t.Fatalf("Start() with a port that takes no connection: %v", err)
+	}
+	if port == deadPort {
+		t.Fatalf("Start() = %d, the port that takes no connection", port)
+	}
+	if token := core.Token(); token == firstToken {
+		t.Errorf("Token() = %q, want the token of the new server", token)
+	}
+	if !isAccepting(port) {
+		t.Errorf("port %d of the new server takes no connection", port)
+	}
+}
+
 func TestStop_DrainsInFlightRequestBeforeClosing(t *testing.T) {
 	core := NewCore()
 	startIn(t, core, t.TempDir())
