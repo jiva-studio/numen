@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The plans Numen Account sells, for a month or for a year: the period is chosen in a segmented control above the
- * list, the yearly one with its saving, and the prices change in place. Each plan says what its storage holds; the
+ * list, the yearly one with its saving, and the prices change in place. Each plan says what it gives in a month; the
  * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
  * subscription renews by itself and how to cancel it. No payment is connected yet: its button only closes the sheet.
  */
@@ -29,7 +29,7 @@ const period = computed({
     isYearly.value = id === 'yearly'
   },
 })
-const askedName = computed(() => (asked.value ? WORDS.planName(asked.value.size, asked.value.isYearly) : ''))
+const askedName = computed(() => (asked.value ? WORDS.planName(asked.value.name, asked.value.isYearly) : ''))
 
 /* -------------------------------- Helpers --------------------------------- */
 function isCurrent(plan: SubscriptionPlan): boolean {
@@ -48,8 +48,8 @@ function isCurrent(plan: SubscriptionPlan): boolean {
     <ValueRow
       v-for="plan in shown"
       :key="plan.id"
-      :title="plan.size"
-      :detail="isCurrent(plan) ? WORDS.currentPlan : (WORDS.planHolds[plan.size] ?? '')"
+      :title="plan.name"
+      :detail="isCurrent(plan) ? WORDS.currentPlan : WORDS.planDetail(plan.name, plan.size)"
       :value="plan.price"
       :is-static="isCurrent(plan)"
       data-testid="plan"

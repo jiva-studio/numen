@@ -25,26 +25,27 @@ export interface SubscriptionDates {
 /** How often a plan bills. */
 export type BillingPeriod = 'month' | 'year'
 
-/** The plan picked in "Choose a plan" by its period and its size, such as "10 GB". */
+/** The plan picked in "Choose a plan" by its period and its name, such as "Pro". */
 export interface PlanPick {
   readonly period: BillingPeriod
-  readonly size: string
+  readonly name: string
 }
 
-/** The size marked as recommended in "Choose a plan". */
-export const RECOMMENDED_SIZE = '100 GB'
+/** The plan marked as recommended in "Choose a plan". */
+export const RECOMMENDED_NAME = 'Pro'
 
-/** The pick "Choose a plan" opens with: the recommended size by the month. */
-export const RECOMMENDED_PICK: PlanPick = { period: 'month', size: RECOMMENDED_SIZE }
+/** The pick "Choose a plan" opens with: the recommended plan by the month. */
+export const RECOMMENDED_PICK: PlanPick = { period: 'month', name: RECOMMENDED_NAME }
 
 /**
- * A plan the person can buy or move to: its period, its size such as "100 GB", its price for a month such as "$8"
- * and the price of its period such as "$96". The prices are empty for a plan with no price.
+ * A plan the person can buy or move to: its period, its name such as "Pro", its storage such as "20 GB", its price for a
+ * month such as "$10" and the price of its period such as "$120". The prices are empty for a plan with no price.
  */
 export interface PlanOffer {
   readonly isChargedNow?: boolean
   readonly id: string
   readonly period: BillingPeriod
+  readonly name: string
   readonly size: string
   readonly price: string
   readonly periodPrice: string
@@ -150,7 +151,7 @@ export function getValidity(dates: SubscriptionDates, renewal: Renewal): Validit
   return { label: words.renews, date }
 }
 
-/** The plan row of an ended subscription, such as "250 GB, yearly — ended December 10, 2026". */
+/** The plan row of an ended subscription, such as "Max, $20 / month, billed yearly — ended December 10, 2026". */
 export const getEndedPlanLine = (line: string, dates: SubscriptionDates): string =>
   words.endedPlan(line, formatDate(dates.periodEnd))
 
@@ -158,6 +159,7 @@ export const getEndedPlanLine = (line: string, dates: SubscriptionDates): string
 export interface PlanSize {
   readonly isChargedNow?: boolean
   readonly id: string
+  readonly name: string
   readonly quotaBytes: number
   readonly priceCents: number
   readonly currency: string
@@ -195,15 +197,21 @@ function formatPrice(cents: number, currency: string): string {
   return symbol === undefined ? `${amount} ${currency}` : `${symbol}${amount}`
 }
 
+const SELLER_PREFIX = /^Numen /
+
+/** The name of a plan inside the app, "Pro" for the product "Numen Pro". */
+export const getPlanTitle = (name: string): string => name.replace(SELLER_PREFIX, '')
+
 const getMonthCents = (plan: PlanSize): number =>
   plan.period === 'year' ? Math.round(plan.priceCents / MONTHS_IN_YEAR) : plan.priceCents
 
-/** The plan to offer: its size, its price for a month, the price of a year spread over its twelve months, and the price of its period. */
+/** The plan to offer: its name, its size, its price for a month, the price of a year spread over its twelve months, and the price of its period. */
 export function getPlanOffer(plan: PlanSize): PlanOffer {
   return {
     ...(plan.isChargedNow === undefined ? {} : { isChargedNow: plan.isChargedNow }),
     id: plan.id,
     period: plan.period,
+    name: getPlanTitle(plan.name),
     size: formatSize(plan.quotaBytes),
     price: formatPrice(getMonthCents(plan), plan.currency),
     periodPrice: formatPrice(plan.priceCents, plan.currency),
@@ -211,20 +219,20 @@ export function getPlanOffer(plan: PlanSize): PlanOffer {
 }
 
 /**
- * The plan row of the card: the size, the price for a month and how often it is billed, such as
- * "100 GB, $8 / month, billed yearly". A plan with no price shows only its size.
+ * The plan row of the card: the name, the price for a month and how often it is billed, such as
+ * "Pro, $10 / month, billed yearly". A plan with no price shows only its name.
  */
 export function getPlanLine(plan: PlanSize): string {
   const price = formatPrice(getMonthCents(plan), plan.currency)
-  const size = formatSize(plan.quotaBytes)
-  if (price === '') return size
+  const name = getPlanTitle(plan.name)
+  if (price === '') return name
   const billed = plan.period === 'year' ? words.billedYearly : words.billedMonthly
-  return [size, words.pricePerMonth(price), billed].join(', ')
+  return [name, words.pricePerMonth(price), billed].join(', ')
 }
 
 /**
- * How much a year costs less when it is paid at once, such as "Save 20%": the smallest saving of a size, in whole
- * percent. Empty unless every size is sold by the month and by the year and every size saves.
+ * How much a year costs less when it is paid at once, such as "Save 20%", or "Save up to 20%" when the plans save
+ * different shares, in whole percent. Empty unless every size is sold by the month and by the year and every size saves.
  */
 export function getSavingText(plans: readonly PlanSize[]): string {
   const sizes = new Set(plans.map((plan) => plan.quotaBytes))
@@ -234,8 +242,10 @@ export function getSavingText(plans: readonly PlanSize[]): string {
     if (month === undefined || year === undefined || month.priceCents === 0) return 0
     return Math.round((1 - year.priceCents / (MONTHS_IN_YEAR * month.priceCents)) * 100)
   })
-  const saving = Math.min(...shares)
-  return shares.length > 0 && saving > 0 ? words.saveShare(saving) : ''
+  const least = Math.min(...shares)
+  const most = Math.max(...shares)
+  if (shares.length === 0 || least <= 0) return ''
+  return least === most ? words.saveShare(most) : words.saveUpToShare(most)
 }
 
 /** The space in use against the quota, such as "2 GB of 100 GB". It may be above the quota. */
@@ -257,12 +267,12 @@ export function getBilledText(offer: PlanOffer): string {
 }
 
 /**
- * A plan to choose: its size, its price for a month and, for a yearly plan, the price of the year, such as
- * "100 GB, $8 / month, billed $96 yearly". A plan with no price shows only its size.
+ * A plan to choose: its name, its price for a month and, for a yearly plan, the price of the year, such as
+ * "Pro, $10 / month, billed $120 yearly". A plan with no price shows only its name.
  */
 export function getOfferLine(offer: PlanOffer): string {
   return [
-    offer.size,
+    offer.name,
     offer.price === '' ? '' : words.pricePerMonth(offer.price),
     getBilledText(offer),
   ]
@@ -270,9 +280,9 @@ export function getOfferLine(offer: PlanOffer): string {
     .join(', ')
 }
 
-/** The plan by its size and its period, such as "100 GB yearly". */
+/** The plan by its name and its period, such as "Pro yearly". */
 export const getOfferName = (offer: PlanOffer): string =>
-  words.planName(offer.size, offer.period === 'year')
+  words.planName(offer.name, offer.period === 'year')
 
 /** Whether the plans are sold by the month and by the year, so the person chooses the period. */
 export const hasBothPeriods = (offers: readonly PlanOffer[]): boolean =>

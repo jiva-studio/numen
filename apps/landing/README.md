@@ -53,7 +53,7 @@ PUBLIC_PADDLE_CLIENT_TOKEN=test_...      # live_... in production
 PUBLIC_ACCOUNT_SERVER_URL=https://account.numen.md
 ```
 
-The price ids of each plan and period are in
+The price ids of each plan and period (a missing one fails the build) are in
 `src/components/page/syncPrices.ts`, one set per environment. In CI the
 variables come from the repository variables `NUMEN_PADDLE_ENVIRONMENT` and `NUMEN_PADDLE_CLIENT_TOKEN`, and the account server from `NUMEN_ACCOUNT_SERVER_URL`, https://account.numen.md when it is not set.
 

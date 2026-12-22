@@ -2,7 +2,7 @@
 /**
  * One selectable plan tile inside the plan picker dialog.
  */
-import { getBilledText, RECOMMENDED_SIZE, type PlanOffer } from '../lib/subscriptionView'
+import { getBilledText, RECOMMENDED_NAME, type PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -30,20 +30,21 @@ function onSelect(): void {
     role="radio"
     class="plan-tile"
     :aria-checked="isPicked"
-    :aria-label="offer.size"
+    :aria-label="offer.name"
     :disabled="isCurrent"
     @click="onSelect"
   >
     <span v-if="isCurrent" class="plan-tile__mark">{{ words.currentPlan }}</span>
     <span
-      v-else-if="isRecommendedAllowed && offer.size === RECOMMENDED_SIZE"
+      v-else-if="isRecommendedAllowed && offer.name === RECOMMENDED_NAME"
       class="plan-tile__mark"
     >
       {{ words.recommended }}
     </span>
-    <span class="plan-tile__size">{{ offer.size }}</span>
+    <span class="plan-tile__name">{{ offer.name }}</span>
     <ul class="plan-tile__fits">
-      <li v-for="line in words.planFits[offer.size] ?? []" :key="line">{{ line }}</li>
+      <li v-for="line in words.planGives[offer.name] ?? []" :key="line">{{ line }}</li>
+      <li>{{ words.planStorage(offer.size) }}</li>
     </ul>
     <span class="plan-tile__cost">
       <span class="plan-tile__price">

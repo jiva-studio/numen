@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 13 December 2026
+updated: 22 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -14,7 +14,7 @@ updated: 13 December 2026
 - “Identity” means the identity of a user of the Service, which is controlled by the Recovery Words and replaces an account with a name and a password;
 - “Recovery Words” means the twelve words that the Numen application generates on your device and from which the key of the Identity is derived;
 - “Cloud Data” means the data that you choose to synchronise, as stored by the Service in encrypted form;
-- “Plan” means a package of storage and price described in clause 3;
+- “Plan” means a package of storage, a monthly allowance of Numen Compute and a price, described in clause 3;
 - “Subscription” means your paid subscription to a Plan;
 - “Buyer” means the person who paid for a Subscription through Paddle. The Buyer chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. The Buyer makes the payment and any request to cancel or refund the Subscription;
 - “Paid Period” means the period for which a payment has been made;
@@ -38,9 +38,12 @@ updated: 13 December 2026
 
 **3.1** The following Plans are available, each at the stated price for a month or for a year (1 GB means 1,073,741,824 bytes):
 
-- 10 GB of storage, USD 5 per month or USD 48 per year;
-- 100 GB of storage, USD 10 per month or USD 96 per year;
-- 250 GB of storage, USD 15 per month or USD 144 per year.
+- Numen Light: 2 GB of storage, USD 5 per month or USD 48 per year;
+- Numen Pro: 20 GB of storage, USD 12 per month or USD 120 per year;
+- Numen Max: 100 GB of storage, USD 25 per month or USD 240 per year;
+- Numen Ultra: 250 GB of storage, USD 50 per month or USD 480 per year.
+
+**3.1.1** Each Plan also includes a monthly allowance of Numen Compute, which transcribes speech, answers requests of the Numen agent and serves search by meaning. A larger Plan has a larger allowance. The [Numen Compute Terms of Service](/compute/terms) describe the allowance and apply to its use.
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
@@ -58,7 +61,7 @@ updated: 13 December 2026
 
 **3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key is not linked. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
-**3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
+**3.4** In countries where prices are shown to consumers with tax, the prices include value-added tax and similar sales taxes. In countries where prices are shown before tax, such as the United States and Canada, Paddle adds the tax at checkout. You see the total before you pay.
 
 **3.5** Subscriptions are sold by Paddle as merchant of record and reseller. We provide the Service. Paddle collects the payment, remits the applicable taxes and issues the receipt. The Paddle Buyer Terms apply to the purchase.
 

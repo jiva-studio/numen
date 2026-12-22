@@ -1,8 +1,9 @@
-/** What each plan holds, said in PDF books. */
-const PLAN_HOLDS: Readonly<Partial<Record<string, string>>> = {
-  '10 GB': '≈ 1,000 PDF books',
-  '100 GB': '≈ 10,000 PDF books',
-  '250 GB': '≈ 25,000 PDF books',
+/** What the monthly allowance of Numen Compute of a plan comes to, spent on one of the two. */
+const PLAN_GIVES: Readonly<Partial<Record<string, string>>> = {
+  Light: '≈ 100 agent questions or 1 hour of dictation',
+  Pro: '≈ 600 agent questions or 5 hours of dictation',
+  Max: '≈ 1,500 agent questions or 14 hours of dictation',
+  Ultra: '≈ 3,500 agent questions or 32 hours of dictation',
 }
 
 /** The words of the settings screen of the phone. */
@@ -99,16 +100,17 @@ export const WORDS = {
   // The subscription, as plugins/numen-account says it; the store's lines are the phone's own.
   subscription: 'Subscription',
   noSubscriptionText:
-    'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+    'Your vaults on all your devices, with the Numen agent and dictation. Change the plan any time.',
   choosePlan: 'Choose a plan',
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
   plan: 'Plan',
-  planName: (size: string, isYearly: boolean): string => `${size} ${isYearly ? 'yearly' : 'monthly'}`,
+  planName: (name: string, isYearly: boolean): string => `${name} ${isYearly ? 'yearly' : 'monthly'}`,
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',
   saveShare: (percent: number): string => `Save ${percent}%`,
+  saveUpToShare: (percent: number): string => `Save up to ${percent}%`,
   subscribe: 'Subscribe',
   switchQuestion: (name: string): string => `Switch to ${name}?`,
   switchTo: (name: string): string => `Switch to ${name}`,
@@ -118,7 +120,8 @@ export const WORDS = {
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
-  planHolds: PLAN_HOLDS,
+  planDetail: (name: string, size: string): string =>
+    [PLAN_GIVES[name] ?? '', `${size} of storage`].filter((part) => part !== '').join(' · '),
   termsOfUse: 'Terms of Use',
   privacyPolicy: 'Privacy Policy',
   updatePaymentMethod: 'Update payment method',

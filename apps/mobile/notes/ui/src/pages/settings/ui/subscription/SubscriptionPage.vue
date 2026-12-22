@@ -25,7 +25,7 @@ const isBuying = computed(() => !current.value || current.value.state === 'expir
 const isCancelAsked = ref(false)
 const planName = computed(() => {
   const plan = props.sub.plan.value
-  return plan ? WORDS.planName(plan.size, plan.isYearly) : ''
+  return plan ? WORDS.planName(plan.name, plan.isYearly) : ''
 })
 </script>
 

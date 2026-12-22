@@ -15,33 +15,40 @@ function getWaitText(seconds: number): string {
   return ` Try again in ${Math.ceil(seconds / 86_400)} days.`
 }
 
-const PLAN_FITS: Readonly<Record<string, readonly string[]>> = {
-  '10 GB': ['≈ 1,000 PDF books', '170 hours of lectures', '7 hours of video'],
-  '100 GB': ['≈ 10,000 PDF books', '1,700 hours of lectures', '70 hours of video'],
-  '250 GB': ['≈ 25,000 PDF books', '4,300 hours of lectures', '170 hours of video'],
+/** What the monthly allowance of Numen Compute of a plan comes to, spent on one of the two. */
+const PLAN_GIVES: Readonly<Partial<Record<string, readonly string[]>>> = {
+  Light: ['≈ 100 agent questions', 'or 1 hour of speech to text'],
+  Pro: ['≈ 600 agent questions', 'or 5 hours of speech to text'],
+  Max: ['≈ 1,500 agent questions', 'or 14 hours of speech to text'],
+  Ultra: ['≈ 3,500 agent questions', 'or 32 hours of speech to text'],
 }
 
 export const WORDS = {
   subscriptionTitle: 'Subscription',
   subscriptionLoading: 'Loading the subscription…',
   noSubscriptionText:
-    'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+    'Your vaults on all your devices, with the Numen agent and speech to text. Change the plan any time.',
   haveKey: 'I have a key',
-  startTitle: 'Sync your vaults between your devices',
+  startTitle: 'One plan for sync, agent and speech',
   startText:
-    'Your notes, files and settings on every device. Pick the storage you need, change it any time.',
+    'Your notes, files and settings on every device, with the Numen agent and speech to text. Change the plan any time.',
   choosePlanTitle: 'Choose a plan',
   plansLoading: 'Loading the plans…',
   recommended: 'Recommended',
-  planFits: PLAN_FITS,
+  planGives: PLAN_GIVES,
+  planStorage: (size: string): string => `${size} of storage`,
   planIncludes: [
     {
-      title: 'End-to-end encrypted',
-      text: 'Only your devices can read your notes. The server never sees them.',
+      title: 'End-to-end encrypted sync',
+      text: 'Only your devices can read the vaults in the cloud.',
+    },
+    {
+      title: 'Agent and speech to text',
+      text: 'The Numen agent, transcription and search by meaning share one monthly allowance.',
     },
     {
       title: 'Unlimited devices',
-      text: 'Every computer with your identity keeps the same vaults.',
+      text: 'Every device with your identity keeps the same vaults.',
     },
     {
       title: 'Privacy first',
@@ -55,7 +62,7 @@ export const WORDS = {
   subscribe: 'Subscribe',
   licenseKey: 'License key',
   keyIntro:
-    'Bought Numen Sync on the website? Enter the license key shown after the payment to link the subscription to your identity.',
+    'Bought a plan on the website? Enter the license key shown after the payment to link the subscription to your identity.',
   aboutKeys: 'About license keys',
   keyDocsUrl: 'https://docs.numen.md/subscribe-sync/',
   lostKey: 'Lost your key?',
@@ -99,8 +106,9 @@ export const WORDS = {
   monthly: 'Monthly',
   yearly: 'Yearly',
   saveShare: (percent: number): string => `Save ${percent}%`,
-  planName: (size: string, isYearly: boolean): string =>
-    `${size} ${isYearly ? 'yearly' : 'monthly'}`,
+  saveUpToShare: (percent: number): string => `Save up to ${percent}%`,
+  planName: (name: string, isYearly: boolean): string =>
+    `${name} ${isYearly ? 'yearly' : 'monthly'}`,
   paymentFailed: 'Payment failed',
   paymentFailedText: (writesEnd: string): string =>
     `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,

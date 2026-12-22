@@ -1562,21 +1562,15 @@ h2 {
   min-width: 0;
 }
 
-.pricing__size {
+.pricing__name {
   margin: 0;
   font-size: 1.5rem;
   font-weight: var(--numen-weight-heavy);
   line-height: var(--numen-line-height-tight);
 }
 
-.pricing__size span {
-  margin-left: 0.3rem;
-  font-size: 1rem;
-  font-weight: var(--numen-weight-bold);
-  color: var(--muted);
-}
-
-.pricing__fits {
+.pricing__gives,
+.pricing__storage {
   margin: 0;
   font-size: 0.85rem;
   line-height: var(--numen-line-height);
@@ -1867,7 +1861,7 @@ h2 {
   }
 
   .pricing__price b,
-  .pricing__size {
+  .pricing__name {
     font-size: 1.3rem;
   }
 
@@ -1875,7 +1869,8 @@ h2 {
     font-size: 0.75rem;
   }
 
-  .pricing__fits {
+  .pricing__gives,
+  .pricing__storage {
     font-size: 0.8rem;
   }
 

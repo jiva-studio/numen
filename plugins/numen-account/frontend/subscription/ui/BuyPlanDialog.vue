@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The plans to subscribe to as three tiles, with a Monthly | Yearly switch over them that carries the saving of a
- * year on its Yearly half. A tile shows the size, what fits in it and the price, and a press picks it; the 100 GB
+ * The plans to subscribe to as tiles, with a Monthly | Yearly switch over them that carries the saving of a
+ * year on its Yearly half. A tile shows the name, what the plan gives in a month and the price, and a press picks it; the Pro
  * tile is picked at the start and, when the dialog buys a plan, marked as recommended. Under the tiles, what every plan includes. Subscribe emits
  * the picked plan. In place of the tiles it says why there are no plans, or that they load. The pick is a model: the
  * card keeps it while the dialog is drawn again, as when the plans load again. Given the id of the current plan, the
@@ -40,16 +40,16 @@ const period = computed<BillingPeriod>({
   get: () => pick.value.period,
   set: (value) => (pick.value = { ...pick.value, period: value }),
 })
-const pickedSize = computed<string>({
-  get: () => pick.value.size,
-  set: (value) => (pick.value = { ...pick.value, size: value }),
+const pickedName = computed<string>({
+  get: () => pick.value.name,
+  set: (value) => (pick.value = { ...pick.value, name: value }),
 })
 const hasProblem = computed(() => (props.problem ?? '') !== '')
 const hasSwitch = computed(() => hasBothPeriods(props.offers))
 const shown = computed(() => getShownOffers(props.offers, period.value))
 const isCurrent = (offer: PlanOffer): boolean => offer.id === props.currentId
 const picked = computed(() =>
-  shown.value.find((offer) => offer.size === pickedSize.value && !isCurrent(offer)),
+  shown.value.find((offer) => offer.name === pickedName.value && !isCurrent(offer)),
 )
 
 function onBuy(): void {
@@ -87,15 +87,15 @@ function onBuy(): void {
     </div>
     <p v-if="offers.length === 0 && hasProblem" role="alert" class="plan-note">{{ problem }}</p>
     <p v-else-if="offers.length === 0" role="status" class="plan-note">{{ words.plansLoading }}</p>
-    <div class="plan-tiles" role="radiogroup" :aria-label="words.storageRow">
+    <div class="plan-tiles" role="radiogroup" :aria-label="words.planRow">
       <PlanTile
         v-for="offer in shown"
         :key="offer.id"
         :offer="offer"
-        :is-picked="offer.size === pickedSize && !isCurrent(offer)"
+        :is-picked="offer.name === pickedName && !isCurrent(offer)"
         :is-current="isCurrent(offer)"
         :is-recommended-allowed="currentId === undefined"
-        @select="pickedSize = offer.size"
+        @select="pickedName = offer.name"
       />
     </div>
     <div class="plan-included">
@@ -167,7 +167,7 @@ function onBuy(): void {
 
 .plan-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--numen-inset-wide);
   padding-block-start: var(--numen-inset);
 }
@@ -232,7 +232,7 @@ function onBuy(): void {
   color: var(--numen-accent);
 }
 
-.plan-tile__size {
+.plan-tile__name {
   margin-block-end: var(--numen-inset-wide);
   font-size: var(--numen-text-4);
   font-weight: var(--numen-weight-semibold);

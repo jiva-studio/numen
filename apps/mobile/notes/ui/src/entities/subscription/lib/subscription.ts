@@ -5,9 +5,10 @@
  */
 import { WORDS } from '../words'
 
-/** A plan Numen Account sells, for one period: its id, its storage, and its price for the period. */
+/** A plan Numen Account sells, for one period: its id, its name, its storage, and its price for the period. */
 export interface SubscriptionPlan {
   readonly id: string
+  readonly name: string
   readonly size: string
   readonly quotaBytes: number
   readonly isYearly: boolean
@@ -30,6 +31,7 @@ export interface Subscription {
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
 export interface ServedPlan {
   readonly id: string
+  readonly name: string
   readonly quotaBytes: number
   readonly priceCents: number
   readonly currency: string
@@ -52,6 +54,7 @@ export interface ServedSubscription {
 const BYTES_IN_GB = 2 ** 30
 const BYTES_IN_MB = 2 ** 20
 const CENTS_IN_UNIT = 100
+const SELLER_PREFIX = /^Numen /
 const CURRENCY_SYMBOLS: Readonly<Partial<Record<string, string>>> = { USD: '$', EUR: '€', GBP: '£' }
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -78,6 +81,7 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
     const price = formatPrice(one.priceCents, one.currency)
     return {
       id: one.id,
+      name: one.name.replace(SELLER_PREFIX, ''),
       size: formatSize(one.quotaBytes),
       quotaBytes: one.quotaBytes,
       isYearly: one.period === 'year',
