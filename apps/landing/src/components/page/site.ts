@@ -48,7 +48,7 @@ function getPromoVideoUrl(
 export const PROMO_VIDEO = getPromoVideoUrl(
   import.meta.env.PUBLIC_NUMEN_PROMO_VIDEO,
   import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
-  'numen-promo.mp4?v=2',
+  'numen-promo-5.mp4',
 )
 
 /** The demo video of Numen Pro. */
