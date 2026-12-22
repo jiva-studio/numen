@@ -64,7 +64,7 @@ const ENTRIES: readonly Entry[] = [
 /** The physics vault, open at the note on entropy. */
 export const PHYSICS: StoryVault = {
   id: 'physics',
-  name: '🪐 Physics',
+  name: '🔥 Physics',
   home: ENTROPY,
   entries: ENTRIES,
 }
