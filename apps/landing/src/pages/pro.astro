@@ -1,6 +1,6 @@
 ---
 /**
- * The page of Numen Pro, the one subscription: its video and its plans, then what they give: sync and the agent.
+ * The page of Numen Pro, the one subscription: its video, what it adds to Numen, then its plans.
  */
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
@@ -15,24 +15,66 @@ import SiteFooter from '../components/page/SiteFooter.astro'
 
 const title = 'Numen Pro — numen'
 const description =
-  'One subscription for Numen: end-to-end encrypted sync of your vaults and the Numen agent, on macOS, Windows and Linux.'
+  'One subscription for Numen: end-to-end encrypted sync of your vaults, dictation and transcription, and the Numen agent.'
+
+const HEAD = {
+  kicker: { key: 'pro_kicker', text: 'What you pay for' },
+  title: { key: 'pro_title', text: 'What Numen Pro adds.' },
+  lede: {
+    key: 'pro_lede',
+    text: 'The app stays free. The subscription pays for the servers that keep your devices in step and do the heavy work for them.',
+  },
+}
 
 const FEATURES: Feature[] = [
   {
-    key: 'pro_agent',
-    kicker: 'Agent',
-    title: 'An assistant that knows your notes.',
-    plugin: 'plugins/views-agent-chat/screenshots/agent',
-    text: 'Ask a question and get an answer from your own vault. Or have the agent write a note, link it and put it in place.',
-    points: ['Ready to use, with no key of an AI provider.', 'Every file it reads or changes is shown.', 'It reads what the question needs, not the whole vault.'],
-  },
-  {
     key: 'pro_sync',
     kicker: 'Sync',
-    title: 'Your vaults on every computer.',
-    plugin: 'plugins/numen-sync/screenshots/sync',
-    text: 'Start on one computer and go on at another. The notes stay plain Markdown files on your disk.',
-    points: ['Files are encrypted on your computer before upload.', 'All your vaults, with no device limit.', 'macOS, Windows and Linux.'],
+    title: 'The same notes on every device.',
+    plugin: 'plugins/numen-sync/screenshots/sync-mac',
+    phone: 'plugins/numen-sync/screenshots/sync-note-phone',
+    text: 'Start a note on the computer and go on with it on the phone. Changes arrive by themselves.',
+    points: [
+      'Notes, books and recordings, in all your vaults.',
+      'As many devices as you have.',
+      'Encrypted before upload: the server cannot read your files.',
+    ],
+  },
+  {
+    key: 'pro_speech',
+    kicker: 'Dictation and transcription',
+    title: 'Say it, and it is written down.',
+    plugin: 'plugins/views-media-viewer/screenshots/recording',
+    text: 'Dictate to your phone, or turn a recorded lecture into text. The server does the work, so an old laptop or a phone is enough.',
+    points: [
+      'Your words appear on the phone while you speak.',
+      'Click a line of a transcript to hear that moment.',
+      'Many languages, even mixed in one recording.',
+    ],
+  },
+  {
+    key: 'pro_agent',
+    kicker: 'Agent',
+    title: 'An agent that has read your notes.',
+    plugin: 'plugins/views-agent-chat/screenshots/agent',
+    text: 'Ask about anything in your vault, or have it add a note and link it. On the computer and on the phone.',
+    points: [
+      'No account with an AI provider and no key to set up.',
+      'Answers link to the notes they come from.',
+      'You see every file it reads or changes.',
+    ],
+  },
+  {
+    key: 'pro_search',
+    kicker: 'Search by meaning',
+    title: 'Find it without the exact words.',
+    plugin: 'plugins/engines-embeddings/screenshots/search',
+    text: 'Describe the idea, and search finds the passage in your notes, books and transcripts.',
+    points: [
+      'No model to download.',
+      'Exact words and meaning in one search.',
+      'Nothing slows down while the vault is indexed.',
+    ],
   },
 ]
 
@@ -65,8 +107,8 @@ const FAQ = [
 
   <main>
     <ProHero />
+    <FeatureRows id="features" tone="paper" head={HEAD} rows={FEATURES} />
     <PricingBand />
-    <FeatureRows id="features" tone="cream" rows={FEATURES} />
     <SyncBand />
     <FaqBand tone="cream" items={FAQ} />
     <DownloadBand

@@ -8,6 +8,7 @@ interface Props {
   label?: string
   includeLightbox?: boolean
   pillOnHover?: boolean
+  isCentered?: boolean
   class?: string
 }
 
@@ -16,11 +17,12 @@ const {
   label = 'Watch demo',
   includeLightbox = true,
   pillOnHover = false,
+  isCentered = false,
   class: className,
 } = Astro.props
 ---
 
-<div class:list={['hero-video', pillOnHover && 'hero-video--pill-on-hover', className]}>
+<div class:list={['hero-video', pillOnHover && 'hero-video--pill-on-hover', isCentered && 'hero-video--centered', className]}>
   <slot />
   <button
     type="button"
@@ -29,7 +31,7 @@ const {
     aria-label={label}
   >
     <span class="hero-video__pill">
-      <span class="hero-video__icon"><LucideIcon name="circle-play" /></span>
+      <span class="hero-video__icon"><LucideIcon name={isCentered ? 'play' : 'circle-play'} /></span>
       <span class="hero-video__label">{label}</span>
     </span>
   </button>

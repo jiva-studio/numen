@@ -1130,6 +1130,20 @@ a.mega-card:hover {
   padding: 3.5rem 0;
 }
 
+.feature__devices {
+  position: relative;
+  padding-bottom: 2.5rem;
+}
+
+.feature__phone.feature__media {
+  position: absolute;
+  right: clamp(0.5rem, 2vw, 1.5rem);
+  bottom: 0;
+  width: 26%;
+  border: 0.35rem solid var(--deep);
+  border-radius: 1.25rem;
+}
+
 .feature + .feature {
   border-top: 1px solid var(--border);
 }
@@ -2503,6 +2517,33 @@ body > footer a:hover {
 .hero-video--pill-on-hover .hero-video__trigger:focus-visible .hero-video__pill {
   opacity: 1;
   transform: translateY(-1px) scale(1.04);
+}
+
+.hero-video--centered .hero-video__trigger {
+  align-items: center;
+  justify-items: center;
+}
+
+.hero-video--centered .hero-video__pill {
+  justify-content: center;
+  width: clamp(3.75rem, 9vw, 6.5rem);
+  aspect-ratio: 1;
+  padding: 0;
+  background: var(--rust);
+}
+
+.hero-video--centered .hero-video__label {
+  display: none;
+}
+
+.hero-video--centered .hero-video__icon {
+  color: var(--on-accent);
+}
+
+.hero-video--centered .hero-video__icon svg {
+  width: clamp(1.75rem, 4vw, 3rem);
+  height: auto;
+  fill: currentColor;
 }
 
 .hero-video__icon {

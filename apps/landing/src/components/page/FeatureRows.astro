@@ -53,7 +53,13 @@ const { id, tone, head, rows } = Astro.props
               </a>
             )}
           </div>
-          {row.plugin && <PluginShot path={row.plugin} alt={row.title} />}
+          {row.plugin && !row.phone && <PluginShot path={row.plugin} alt={row.title} />}
+          {row.plugin && row.phone && (
+            <div class="feature__devices">
+              <PluginShot path={row.plugin} alt={row.title} />
+              <PluginShot class="feature__phone" path={row.phone} alt="The same note on a phone" />
+            </div>
+          )}
           {row.window && (
             <WindowShot
               class="feature__media"
