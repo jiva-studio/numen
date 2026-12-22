@@ -24,7 +24,12 @@ const LAPTOP_X = LAPTOP_EDGE - DEVICE_WIDTH / 2
 const PHONE_X = PHONE_EDGE + DEVICE_WIDTH / 2
 const CARD_START = LAPTOP_EDGE + GAP + CARD_WIDTH / 2
 const CARD_END = PHONE_EDGE - GAP - CARD_WIDTH / 2
-const CARD_MIDDLE = (CARD_START + CARD_END) / 2
+/** The last line of a device card, from its middle: the note comes out of it and goes into it. */
+const ROW_Y = 78
+const ROW_SCALE = 0.3
+
+const LEAVES_AT = 34
+const ENTERS_AT = 466
 
 /** A note leaves the laptop, travels sealed, and opens again at the phone. */
 export const Scene3Private: React.FC = () => {
@@ -33,9 +38,12 @@ export const Scene3Private: React.FC = () => {
 
   const intro = spring({ frame: frame - 8, fps, config: { damping: 18, stiffness: 110 } })
 
-  const leave = spring({ frame: frame - 34, fps, config: { damping: 20, stiffness: 80 } })
-  const moveToCenter = spring({ frame: frame - 115, fps, config: { damping: 18, stiffness: 70 } })
-  const moveToPhone = spring({ frame: frame - 370, fps, config: { damping: 18, stiffness: 70 } })
+  const leave = spring({ frame: frame - LEAVES_AT, fps, config: { damping: 24, stiffness: 60 } })
+  const enter = spring({ frame: frame - ENTERS_AT, fps, config: { damping: 24, stiffness: 70 } })
+  const arrived = interpolate(frame, [ENTERS_AT + 24, ENTERS_AT + 44], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
 
   // Smooth continuous encryption morph (0 -> 1 over 42 frames) & decryption morph (1 -> 0 over 42 frames)
   const encryptT = interpolate(frame, [130, 178], [0, 1], {
@@ -70,21 +78,23 @@ export const Scene3Private: React.FC = () => {
     extrapolateRight: 'clamp',
   })
 
-  const cardX = interpolate(
-    leave + moveToCenter + moveToPhone,
-    [0, 1, 2, 3],
-    [LAPTOP_X, CARD_START, CARD_MIDDLE, CARD_END],
-  )
+  const riding = interpolate(frame, [LEAVES_AT, ENTERS_AT], [CARD_START, CARD_END], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+  const inRow = 1 - leave + enter
+  const cardX = LAPTOP_X * (1 - leave) + riding * (leave - enter) + PHONE_X * enter
+  const cardOpacity = interpolate(inRow, [0.6, 0.92], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
 
   // Smooth color interpolation (never snaps!)
   const cardBg = interpolateColors(sealed, [0, 1], ['#FFFFFF', '#1F1C19'])
   const cardBorder = interpolateColors(sealed, [0, 1], ['#E5DFD3', '#A85424'])
   const noteBlur = interpolate(sealed, [0, 0.6], [0, 10], { extrapolateRight: 'clamp' })
 
-  const path = PHONE_EDGE - LAPTOP_EDGE
-  const travelled = interpolate(moveToCenter + moveToPhone, [0, 2], [0.1, 1], {
-    extrapolateRight: 'clamp',
-  })
+  const lineEnd = Math.min(Math.max(cardX, LAPTOP_EDGE), PHONE_EDGE)
 
   return (
     <AbsoluteFill
@@ -138,7 +148,7 @@ export const Scene3Private: React.FC = () => {
           />
           <line
             x1={LAPTOP_EDGE}
-            x2={LAPTOP_EDGE + path * travelled * leave}
+            x2={lineEnd}
             stroke={COLORS.terracotta}
             strokeWidth={4}
           />
@@ -153,7 +163,7 @@ export const Scene3Private: React.FC = () => {
             icon={Smartphone}
             device="Your Phone"
             notes={NOTES}
-            arrived={decryptT}
+            arrived={arrived}
           />
         </Endpoint>
 
@@ -167,8 +177,8 @@ export const Scene3Private: React.FC = () => {
             backgroundColor: cardBg,
             border: `2px solid ${cardBorder}`,
             boxShadow: `0 30px 72px rgba(25, 23, 21, ${interpolate(sealed, [0, 1], [0.11, 0.30])})`,
-            transform: `translateX(${cardX}px) scale(${0.5 + leave * 0.5})`,
-            opacity: interpolate(leave, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' }),
+            transform: `translate(${cardX}px, ${ROW_Y * inRow}px) scale(${1 - (1 - ROW_SCALE) * inRow})`,
+            opacity: cardOpacity,
             overflow: 'hidden',
           }}
         >
