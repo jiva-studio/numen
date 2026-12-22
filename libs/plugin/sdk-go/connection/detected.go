@@ -37,9 +37,10 @@ type DetectConnections func(ctx context.Context, call Call) ([]DetectedConnectio
 
 // ServeDetected is the operation connections.detected: it answers the connections detect finds as the done
 // payload, with the home folder in each path written as ~. The handler of the provider releases the process
-// after the answer where no other call is open.
+// after the answer where no other call is open and the process has served no other operation.
 func ServeDetected(detect DetectConnections) Operation {
 	return func(ctx context.Context, call Call, _ []byte, _ func([]byte) error) ([]byte, error) {
+		beginLookup(ctx)
 		found, err := detect(ctx, call)
 		if err != nil {
 			return nil, err

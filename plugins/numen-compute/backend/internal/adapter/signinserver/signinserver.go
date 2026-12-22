@@ -63,6 +63,9 @@ func (s *Server) getClient() (*accountclient.SignInClient, error) {
 }
 
 func readError(err error) error {
+	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](err); isLimited {
+		return errors.Join(session.SignInLimitedError{RetryAfter: limited.RetryAfter}, err)
+	}
 	for _, item := range []struct{ wire, domain error }{
 		{accountprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
 		{accountprotocol.ErrUnauthenticated, session.ErrUnauthenticated},

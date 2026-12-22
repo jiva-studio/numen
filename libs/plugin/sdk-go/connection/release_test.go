@@ -125,3 +125,36 @@ func TestALookupDuringAnOpenCallKeepsTheProcess(t *testing.T) {
 		t.Errorf("releases = %d, want none while a chat was open", releases)
 	}
 }
+
+func TestALookupAfterAnotherOperationKeepsTheProcess(t *testing.T) {
+	client, host := newReleasingClient(t, Provider{"llm.models": ServeOptions(listOneOption), operationChat: answerAtOnce})
+	payload, err := proto.Marshal(&v1.OptionsRequest{Operations: []string{operationChat}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	callOperation(t, client, operationChat, nil)
+	callOperation(t, client, "llm.models", payload)
+
+	if releases := host.CountReleases(); releases != 0 {
+		t.Errorf("releases = %d, want none after the process served a chat", releases)
+	}
+}
+
+func TestAFailedLookupDoesNotKeepTheProcessFromTheNextRelease(t *testing.T) {
+	isFailing := true
+	client, host := newReleasingClient(t, Provider{OperationDetected: ServeDetected(func(ctx context.Context, call Call) ([]DetectedConnection, error) {
+		if isFailing {
+			return nil, NewStopError(ReasonUnavailable)
+		}
+		return detectOneConnection(ctx, call)
+	})})
+
+	callOperation(t, client, OperationDetected, nil)
+	isFailing = false
+	callOperation(t, client, OperationDetected, nil)
+
+	if releases := host.CountReleases(); releases != 1 {
+		t.Errorf("releases = %d, want 1 after the detection that answered", releases)
+	}
+}
