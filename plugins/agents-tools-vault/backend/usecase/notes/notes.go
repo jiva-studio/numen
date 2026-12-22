@@ -1,4 +1,4 @@
-// Package notes reads, writes, lists and searches the notes of a vault.
+// Package notes reads, writes, creates, lists and searches the notes of a vault.
 package notes
 
 import (
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -15,13 +16,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 )
 
-// Note is a note with its title, its prose below the frontmatter, its frontmatter and its fingerprint.
-type Note struct {
+// readMost is the most bytes of prose one read returns.
+const readMost = 16000
+
+// NotePart is a part of the prose of a note below its frontmatter, with the title and the fingerprint of the
+// note. Offset is the byte offset of Text in the prose, Total the length of the whole prose in bytes, and
+// NextOffset the offset of the next part, 0 after the last part.
+type NotePart struct {
 	Path        string
 	Title       string
-	Body        string
+	Text        string
+	Offset      int
+	Total       int
+	NextOffset  int
 	Fingerprint string
-	Frontmatter map[string]any
 }
 
 // WrittenNote is the note a write wrote, its fingerprint after the write and the bytes written.
@@ -53,30 +61,57 @@ func New(reader ports.FileReader, writer ports.FileWriter, index ports.Indexer, 
 	return &UseCase{reader: reader, writer: writer, index: index, resolver: resolver}
 }
 
-// Read returns a note with its title, body, frontmatter and fingerprint.
-func (u *UseCase) Read(ctx context.Context, name string) (Note, error) {
+// Read returns the part of the prose of a note that starts at offset and is at most length bytes long, with
+// the title and the fingerprint of the note. A length of zero or less, or above readMost, reads readMost
+// bytes, and a negative offset reads from 0. A part starts and ends on a character boundary.
+func (u *UseCase) Read(ctx context.Context, name string, offset, length int) (NotePart, error) {
 	if strings.TrimSpace(name) == "" {
-		return Note{}, errors.New("path is required")
+		return NotePart{}, errors.New("path is required")
 	}
 	path := u.resolver.Resolve(ctx, name)
 	data, stat, err := u.reader.Read(ctx, path)
 	if err != nil {
-		return Note{}, fmt.Errorf("%s cannot be read: %w", path, err)
+		return NotePart{}, fmt.Errorf("%s cannot be read: %w", path, err)
 	}
 	parsed := markdown.Parse(stat, data)
-	return Note{
+	start, end := getPartBounds(parsed.Body, offset, length)
+	part := NotePart{
 		Path:        path,
 		Title:       parsed.Title,
-		Body:        parsed.Body,
+		Text:        parsed.Body[start:end],
+		Offset:      start,
+		Total:       len(parsed.Body),
+		NextOffset:  0,
 		Fingerprint: fingerprint.Format(stat),
-		Frontmatter: parsed.Frontmatter,
-	}, nil
+	}
+	if end < len(parsed.Body) {
+		part.NextOffset = end
+	}
+	return part, nil
 }
 
-// Write replaces the prose of a note below its frontmatter, or creates the note when it does not
-// exist and no fingerprint is given. The frontmatter is kept byte for byte; a text that begins with a
-// frontmatter block is rejected, so that a write never changes the frontmatter. text is nil when the
-// caller gave none.
+func getPartBounds(body string, offset, length int) (int, int) {
+	if length <= 0 || length > readMost {
+		length = readMost
+	}
+	start := min(max(offset, 0), len(body))
+	for start < len(body) && !utf8.RuneStart(body[start]) {
+		start++
+	}
+	end := min(start+length, len(body))
+	for end > start && end < len(body) && !utf8.RuneStart(body[end]) {
+		end--
+	}
+	if end == start && start < len(body) {
+		_, size := utf8.DecodeRuneInString(body[start:])
+		end = start + size
+	}
+	return start, end
+}
+
+// Write replaces the prose of an existing note below its frontmatter. The frontmatter is kept byte for
+// byte; a text that begins with a frontmatter block is rejected, so that a write never changes the
+// frontmatter. text is nil when the caller gave none. A note that does not exist is not created.
 func (u *UseCase) Write(ctx context.Context, path string, text *string, token string) (WrittenNote, error) {
 	if strings.TrimSpace(path) == "" {
 		return WrittenNote{}, errors.New("path is required")
@@ -90,76 +125,85 @@ func (u *UseCase) Write(ctx context.Context, path string, text *string, token st
 	if markdown.IsFrontmatterStart(*text) {
 		return WrittenNote{}, fmt.Errorf("%s is not written: %w", path, edit.ErrBodyUnwritable)
 	}
-	stat, size, err := u.save(ctx, path, *text, token)
-	if err != nil {
-		return WrittenNote{}, err
-	}
-	if err := u.index.Scan(ctx, []string{path}); err != nil {
-		return WrittenNote{}, fmt.Errorf("%s cannot be indexed: %w", path, err)
-	}
-	return WrittenNote{Path: path, Fingerprint: fingerprint.Format(stat), Bytes: size}, nil
-}
-
-func (u *UseCase) save(ctx context.Context, path, body, token string) (domain.FileStat, int, error) {
 	var baseline domain.FileStat
 	if token != "" {
 		parsed, err := fingerprint.Parse(token)
 		if err != nil {
-			return domain.FileStat{}, 0, err
+			return WrittenNote{}, err
 		}
 		baseline = parsed
 	}
-	data, current, err := u.reader.Read(ctx, path)
-	if errors.Is(err, host.ErrNotExist) && token == "" {
-		return u.create(ctx, path, body)
+	return u.change(ctx, path, baseline, func(doc *markdown.Document) error { return doc.SetBody(*text) })
+}
+
+// Edit replaces the one place oldText occurs in the prose of a note with newText. An oldText that occurs
+// nowhere or more than once is rejected with the number of places. The frontmatter is kept byte for byte,
+// and a change that makes the prose begin with a frontmatter block is rejected. token is the fingerprint
+// note_read returned for the note.
+func (u *UseCase) Edit(ctx context.Context, name, oldText, newText, token string) (WrittenNote, error) {
+	if strings.TrimSpace(name) == "" {
+		return WrittenNote{}, errors.New("path is required")
 	}
+	if oldText == "" {
+		return WrittenNote{}, errors.New("oldText is required")
+	}
+	baseline, err := fingerprint.Parse(token)
 	if err != nil {
-		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be read: %w", path, err)
+		return WrittenNote{}, err
 	}
-	if token == "" {
+	path := u.resolver.Resolve(ctx, name)
+	return u.change(ctx, path, baseline, func(doc *markdown.Document) error {
+		body := doc.Body()
+		if count := strings.Count(body, oldText); count != 1 {
+			return fmt.Errorf("oldText occurs %d times in the prose; it must occur exactly once", count)
+		}
+		start := strings.Index(body, oldText)
+		if err := doc.ReplaceBody(start, start+len(oldText), newText); err != nil {
+			return err
+		}
+		if markdown.IsFrontmatterStart(doc.Body()) {
+			return edit.ErrBodyUnwritable
+		}
+		return nil
+	})
+}
+
+func (u *UseCase) change(
+	ctx context.Context, path string, baseline domain.FileStat, apply func(*markdown.Document) error,
+) (WrittenNote, error) {
+	data, current, err := u.reader.Read(ctx, path)
+	if err != nil {
+		return WrittenNote{}, describeReadError(path, err)
+	}
+	if baseline.Hash == "" {
 		baseline = current
 	}
-	content, err := replaceBody(data, body)
-	if err != nil {
-		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be written: %w", path, err)
-	}
-	stat, err := u.writer.Write(ctx, path, content, baseline)
-	if errors.Is(err, host.ErrStale) {
-		return domain.FileStat{}, 0, fmt.Errorf("%s changed since note_read returned the fingerprint; read it again: %w", path, err)
-	}
-	if errors.Is(err, host.ErrNotExist) && token == "" {
-		return u.create(ctx, path, body)
-	}
-	if err != nil {
-		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be written: %w", path, err)
-	}
-	return stat, len(content), nil
-}
-
-func replaceBody(data []byte, body string) ([]byte, error) {
 	doc, err := markdown.Open(data)
 	if err != nil {
-		return nil, err
+		return WrittenNote{}, fmt.Errorf("%s cannot be written: %w", path, err)
 	}
-	if err := doc.SetBody(body); err != nil {
-		return nil, err
+	if err := apply(doc); err != nil {
+		return WrittenNote{}, fmt.Errorf("%s is not written: %w", path, err)
 	}
-	return doc.Bytes(), nil
+	content := doc.Bytes()
+	stat, err := u.writer.Write(ctx, path, content, baseline)
+	if errors.Is(err, host.ErrStale) {
+		return WrittenNote{}, fmt.Errorf("%s changed since note_read returned the fingerprint; read it again: %w", path, err)
+	}
+	if err != nil {
+		return WrittenNote{}, fmt.Errorf("%s cannot be written: %w", path, err)
+	}
+	if err := u.index.Scan(ctx, []string{path}); err != nil {
+		return WrittenNote{}, fmt.Errorf("%s cannot be indexed: %w", path, err)
+	}
+	return WrittenNote{Path: path, Fingerprint: fingerprint.Format(stat), Bytes: len(content)}, nil
 }
 
-func (u *UseCase) create(ctx context.Context, path, body string) (domain.FileStat, int, error) {
-	content, err := replaceBody(nil, body)
-	if err != nil {
-		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be created: %w", path, err)
+func describeReadError(path string, err error) error {
+	if errors.Is(err, host.ErrNotExist) {
+		return fmt.Errorf("%s does not exist; note_create creates a note: %w", path, err)
 	}
-	if err := u.writer.Create(ctx, path, content); err != nil {
-		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be created: %w", path, err)
-	}
-	stat, err := u.reader.StatFile(ctx, path)
-	if err != nil {
-		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be read: %w", path, err)
-	}
-	return stat, len(content), nil
+	return fmt.Errorf("%s cannot be read: %w", path, err)
 }
 
 // ListHeadings returns the path of the note an agent names and its headings.

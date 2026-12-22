@@ -46,6 +46,11 @@ type RelatedNoteCreator interface {
 	CreateRelatedNote(ctx context.Context, from string, role domain.LinkRole, title string) (string, error)
 }
 
+// NoteMover moves notes to a folder.
+type NoteMover interface {
+	MoveNotes(ctx context.Context, paths []string, folder string) ([]host.NoteMove, error)
+}
+
 // NoteArranger renames, moves and removes notes.
 type NoteArranger interface {
 	RenameNote(ctx context.Context, path, title string) (host.NoteRename, error)

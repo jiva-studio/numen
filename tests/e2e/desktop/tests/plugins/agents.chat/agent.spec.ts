@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '../../support/test.js'
-import { TOOL_NOTE_PATH, TOOL_PROMPT } from '../../../scripts/stand-ins.mjs'
+import { TOOL_NOTE_PATH, TOOL_NOTE_TITLE, TOOL_PROMPT } from '../../../scripts/stand-ins.mjs'
 import { openWorkspace } from '../../support/workspace.js'
 import { destroyNote } from '../../support/vault.js'
 
@@ -43,7 +43,7 @@ test.describe('Agent Plugin and Interface', () => {
       await page.getByRole('button', { name: 'Send' }).first().click()
 
       const call = page.locator('.thread__turn[data-state="settled"] .tool-call', {
-        hasText: `Write Note${TOOL_NOTE_PATH}`,
+        hasText: `Create Note${TOOL_NOTE_TITLE}`,
       })
       await expect(call).toBeVisible({ timeout: 20_000 })
     } finally {

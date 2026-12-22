@@ -30,9 +30,7 @@ func createLibraryTools() []registration {
 				"Give a page, or a start and a length in bytes; the result lists the ranges of the text with "+
 				"their places in the source, the length of the whole text, and the start to read next. "+
 				"A text file is read as it is. A file with no text version returns an error: it must be "+
-				"recognized or transcribed first. file_read reads the bytes of a text file and returns an error "+
-				"for a binary file; "+
-				"library_search finds the passage to read.",
+				"recognized or transcribed first. library_search finds the passage to read.",
 			resultLinkSentence, truncatedSentence, libraryReadSentence),
 			host.PermissionIndexRead),
 			(*call).createLibrary, librarywire.ReadLibrary),

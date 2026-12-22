@@ -76,7 +76,7 @@ func (t *Tools) BuildRegistry() (*tools.Registry, error) {
 	registry := tools.New()
 	registrations := joinRegistrations(
 		createNoteTools(), createLibraryTools(), createQueryTools(t.functions, t.getSearchFunctions), createInspectTools(),
-		createFileTools(), createArrangeTools(), createLinkEditTools(),
+		createArrangeTools(), createLinkEditTools(),
 	)
 	if t.list != nil {
 		registrations = append(registrations, createVaultListTools()...)

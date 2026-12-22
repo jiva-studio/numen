@@ -550,7 +550,7 @@ func getForeignToolNames() []string {
 	}
 }
 
-func TestNoteReadAndFileReadReturnTheTextKey(t *testing.T) {
+func TestNoteReadReturnsTheTextKey(t *testing.T) {
 	_, svc := setupTestVault()
 	registry, err := svc.BuildRegistry()
 	if err != nil {
@@ -561,33 +561,28 @@ func TestNoteReadAndFileReadReturnTheTextKey(t *testing.T) {
 	if want := "# Heat\nHeat flows from hot to cold.\nReferences [[Entropy]]."; note["text"] != want {
 		t.Errorf("note_read returned the text %q, want the prose %q", note["text"], want)
 	}
-	file := decodeAnswer(t, callTool(t, registry, testVault, "file_read", `{"path":"data.txt"}`))
-	requireKeys(t, "the answer of file_read", file, []string{"text"}, []string{"content"})
-
 	requireKeys(t, "the output schema of note_read", getSchemaProperties(t, getToolSchema(t, registry, "note_read", true)),
 		[]string{"text"}, []string{"content", "body"})
-	requireKeys(t, "the output schema of file_read", getSchemaProperties(t, getToolSchema(t, registry, "file_read", true)),
-		[]string{"text"}, []string{"content"})
 }
 
-func TestNoteWriteAndFileCreateTakeTheTextArgument(t *testing.T) {
+func TestNoteWriteAndNoteCreateTakeTheTextArgument(t *testing.T) {
 	v, svc := setupTestVault()
 	registry, err := svc.BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	callTool(t, registry, testVault, "note_write", `{"path":"Orbit.md","text":"# Orbit\nOrbits curve."}`)
+	callTool(t, registry, testVault, "note_create", `{"title":"Orbit","text":"# Orbit\nOrbits curve."}`)
 	requireContent(t, v, "Orbit.md", "# Orbit\nOrbits curve.\n")
-	callTool(t, registry, testVault, "file_create", `{"path":"orbits.txt","text":"perihelion"}`)
-	requireContent(t, v, "orbits.txt", "perihelion")
+	callTool(t, registry, testVault, "note_write", `{"path":"Orbit.md","text":"# Orbit\nOrbits close."}`)
+	requireContent(t, v, "Orbit.md", "# Orbit\nOrbits close.\n")
 
-	for _, name := range []string{"note_write", "file_create"} {
+	for _, name := range []string{"note_write", "note_create"} {
 		requireKeys(t, "the input schema of "+name, getSchemaProperties(t, getToolSchema(t, registry, name, false)),
 			[]string{"text"}, []string{"content"})
 	}
 }
 
-func TestNoteWriteAndFileCreateRejectTheContentArgument(t *testing.T) {
+func TestNoteWriteAndNoteCreateRejectTheContentArgument(t *testing.T) {
 	v, svc := setupTestVault()
 	registry, err := svc.BuildRegistry()
 	if err != nil {
@@ -595,7 +590,7 @@ func TestNoteWriteAndFileCreateRejectTheContentArgument(t *testing.T) {
 	}
 	for name, arguments := range map[string]string{
 		"note_write":  `{"path":"Comet.md","content":"# Comet\nA tail of dust."}`,
-		"file_create": `{"path":"comet.txt","text":"a tail of dust","content":"a tail of dust"}`,
+		"note_create": `{"title":"Comet","content":"# Comet\nA tail of dust."}`,
 	} {
 		text := getRejectionText(t, registry, testVault, name, arguments)
 		if !strings.Contains(text, "content is not known") {
@@ -603,7 +598,6 @@ func TestNoteWriteAndFileCreateRejectTheContentArgument(t *testing.T) {
 		}
 	}
 	requireAbsent(t, v, "Comet.md")
-	requireAbsent(t, v, "comet.txt")
 }
 
 func TestNoteHeadingListReturnsTheStartAndTheLineCountedFromOne(t *testing.T) {
@@ -768,22 +762,6 @@ func TestVaultProblemListNamesTheChecksInItsDescriptionOnly(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestFileCreateReturnsThePathAndSizeWithoutSuccess(t *testing.T) {
-	_, svc := setupTestVault()
-	registry, err := svc.BuildRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer := decodeAnswer(t, callTool(t, registry, testVault, "file_create", `{"path":"orbits.txt","text":"perihelion"}`))
-	requireKeys(t, "the answer of file_create", answer, []string{"path", "size"}, []string{"success"})
-	if answer["path"] != "orbits.txt" || answer["size"] != float64(len("perihelion")) {
-		t.Errorf("file_create returned %v, want orbits.txt of 10 bytes", answer)
-	}
-
-	properties := getSchemaProperties(t, getToolSchema(t, registry, "file_create", true))
-	requireKeys(t, "the output schema of file_create", properties, []string{"path", "size"}, []string{"success"})
 }
 
 func TestVaultToolDescriptionsContainNoNarrativeMarker(t *testing.T) {

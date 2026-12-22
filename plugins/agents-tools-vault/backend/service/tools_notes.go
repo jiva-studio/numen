@@ -1,7 +1,6 @@
 package service
 
 import (
-	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/wire/fileswire"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/wire/linkswire"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/wire/noteswire"
 )
@@ -9,16 +8,25 @@ import (
 func createNoteTools() []registration {
 	return []registration{
 		bind(createReadSpec("note_read", "Read Note",
-			"Read the prose, title and frontmatter of a note in the vault. The prose is the text below the frontmatter; the frontmatter is given as data."),
+			"Read the prose of a note, the text below its frontmatter, with its title and fingerprint. A note is read in parts "+
+				"of at most 16000 bytes: offset and length choose the part, total gives the length of the whole prose, and "+
+				"nextOffset the offset of the next part. A shorter note is read whole."),
 			(*call).createNotes, noteswire.ReadNote),
-		bind(createWriteSpec("note_create_related", "Create Related Note",
-			"Create a note with a parent, child or jump connection to an existing note in one operation. "+
-				"Use the given or focused note path directly. The result gives the created path and confirms the connection."),
-			(*call).getRelatedNotes, noteswire.CreateRelatedNote),
+		bind(createWriteSpec("note_create", "Create Note",
+			"Create a note with a title and its prose in a folder; the title names the file. With related and role, the new "+
+				"note is connected to an existing note as its parent, child or jump, and is created in the folder of that "+
+				"note when no folder is given. A note that exists is not overwritten."),
+			(*call).createCreator, noteswire.CreateNote),
 		bind(createWriteSpec("note_write", "Write Note",
-			"Replace the prose of a note below its frontmatter, or create the note. The frontmatter is kept as it is; "+
-				"a text that begins with a frontmatter block is rejected. If fingerprint is provided, verifies optimistic concurrency."),
+			"Replace the whole prose of an existing note below its frontmatter. The frontmatter is kept as it is; "+
+				"a text that begins with a frontmatter block is rejected. A note that does not exist is rejected: note_create "+
+				"creates notes. With the fingerprint note_read returned, a write over a newer version of the note is rejected."),
 			(*call).createNotes, noteswire.WriteNote),
+		bind(createWriteSpec("note_edit", "Edit Note",
+			"Replace one passage of the prose of a note: oldText must occur exactly once in the prose, and newText is put "+
+				"in its place. The rest of the note, its frontmatter included, is kept as it is. Needs the fingerprint "+
+				"note_read returned for the note; a stale one is rejected."),
+			(*call).createNotes, noteswire.EditNote),
 		bind(createReadSpec("note_heading_list", "Extract Note Headings",
 			"Extract the outline and headings from a note in the vault."),
 			(*call).createNotes, noteswire.ListHeadings),
@@ -39,19 +47,6 @@ func createNoteTools() []registration {
 			"Get the paths of every note with the given file name, which is what a wikilink names. More than one path means the name is ambiguous.",
 			noteResolveSentence),
 			(*call).createFinder, noteswire.ResolveName),
-	}
-}
-
-func createFileTools() []registration {
-	return []registration{
-		bind(createReadSpec("file_read", "Read File",
-			"Read the content or a byte range of a text file of the vault, as text. A file that is "+
-				"not text — a PDF, a book, a recording — returns an error; library_read reads its text. A note returns an error; note_read reads it.",
-			fileReadSentence),
-			(*call).createFiles, fileswire.ReadFile),
-		bind(createWriteSpec("file_create", "Create File",
-			"Create a new raw file in the vault with the specified content. A note is not a raw file: note_write creates notes."),
-			(*call).createFiles, fileswire.CreateFile),
 	}
 }
 

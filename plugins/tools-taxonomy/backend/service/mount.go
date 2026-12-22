@@ -1,5 +1,5 @@
 // Package service is the backend of the tags plugin: it builds the host clients and the cache of the
-// tags, registers the tool tag_list, the query functions hasTag, hasTagExactly and hasAnyTag and the service of its
+// tags, registers the tools tag_list, tag_add and tag_remove, the query functions hasTag, hasTagExactly and hasAnyTag and the service of its
 // frontend, and brings the tags up to date on each onFilesChanged event.
 package service
 
@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/adapter/storefile"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/edittags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/listtags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/settags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
@@ -32,7 +33,7 @@ func openHostAt(endpoint hostcall.Endpoint) Open {
 	}
 }
 
-// App is the tool and the query functions of the plugin and its handler of the events of the host, over one cache of tags.
+// App is the tools and the query functions of the plugin and its handler of the events of the host, over one cache of tags.
 type App struct {
 	cache     *tagcache.Caches
 	setter    *settags.UseCase
@@ -44,7 +45,11 @@ type App struct {
 // NewApp returns the plugin over the vaults open returns.
 func NewApp(open Open) (*App, error) {
 	cache := tagcache.New(open, storefile.Tags{})
-	registry, err := newTools(cache)
+	editor := edittags.New(func(id domain.VaultID) edittags.Vault {
+		vault := open(id)
+		return edittags.Vault{Frontmatter: vault.Frontmatter, Properties: vault.Properties}
+	})
+	registry, err := newTools(cache, editor)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +103,7 @@ func (a *App) Mount(s *server.Server) {
 	mountAPI(s, a.cache, a.setter, a.lister)
 }
 
-// Tools is the registry of the tool tag_list.
+// Tools is the registry of the tools tag_list, tag_add and tag_remove.
 func (a *App) Tools() *tools.Registry { return a.tools }
 
 // HandleEvent brings the tags of the vault an onFilesChanged event names up to date with its file change

@@ -57,9 +57,6 @@ func TestNoteRead(t *testing.T) {
 	if out.Fingerprint == "" {
 		t.Error("expected non-empty fingerprint")
 	}
-	if out.Frontmatter == nil || out.Frontmatter["title"] != "Entropy Concept" {
-		t.Errorf("expected frontmatter with title, got %v", out.Frontmatter)
-	}
 
 	// Test note resolution without .md
 	callReq2 := tools.Call{
@@ -94,8 +91,8 @@ func TestNoteWrite(t *testing.T) {
 	// 1. Create a new note
 	callReq := tools.Call{
 		VaultID:   testVault,
-		Name:      "note_write",
-		Arguments: []byte(`{"path":"Gravity.md","text":"# Gravity\nGravity attracts."}`),
+		Name:      "note_create",
+		Arguments: []byte(`{"title":"Gravity","text":"# Gravity\nGravity attracts."}`),
 	}
 	res, err := registry.InvokeTool(ctx, callReq)
 	if err != nil {
@@ -307,62 +304,6 @@ func TestVaultInfo(t *testing.T) {
 	testVaultInfoQuery(t, registry, "vault_get")
 }
 
-func TestFileReadAndCreate(t *testing.T) {
-	ctx := t.Context()
-	_, svc := setupTestVault()
-	registry, err := svc.BuildRegistry()
-	if err != nil {
-		t.Fatalf("registry: %v", err)
-	}
-
-	// 1. file_read
-	readReq := tools.Call{
-		VaultID:   testVault,
-		Name:      "file_read",
-		Arguments: []byte(`{"path":"data.txt","start":0,"length":6}`),
-	}
-	res, err := registry.InvokeTool(ctx, readReq)
-	if err != nil {
-		t.Fatalf("call file_read: %v", err)
-	}
-	if res.GetResult().GetIsError() {
-		t.Fatalf("file_read refused: %s", res.GetResult().GetText())
-	}
-	var readOut fileReadAnswer
-	if err := json.Unmarshal(res.GetResult().GetStructured(), &readOut); err != nil {
-		t.Fatalf("unmarshal file_read: %v", err)
-	}
-	if readOut.Text != "line 1" {
-		t.Errorf("file_read content = %q, want 'line 1'", readOut.Text)
-	}
-	if readOut.Length != 6 {
-		t.Errorf("file_read length = %d, want 6", readOut.Length)
-	}
-
-	// 2. file_create
-	createReq := tools.Call{
-		VaultID:   testVault,
-		Name:      "file_create",
-		Arguments: []byte(`{"path":"new_data.txt","text":"hello world"}`),
-	}
-	createRes, err := registry.InvokeTool(ctx, createReq)
-	if err != nil {
-		t.Fatalf("call file_create: %v", err)
-	}
-	if createRes.GetResult().GetIsError() {
-		t.Fatalf("file_create refused: %s", createRes.GetResult().GetText())
-	}
-
-	// 3. creating already existing file should fail
-	createAgainRes, err := registry.InvokeTool(ctx, createReq)
-	if err != nil {
-		t.Fatalf("call file_create duplicate: %v", err)
-	}
-	if !createAgainRes.GetResult().GetIsError() {
-		t.Error("expected refusal creating file that already exists")
-	}
-}
-
 func TestListTools(t *testing.T) {
 	ctx := t.Context()
 	_, svc := setupTestVault()
@@ -383,8 +324,8 @@ func TestListTools(t *testing.T) {
 		"note_search":       false,
 		"link_list":         false,
 		"vault_get":         false,
-		"file_read":         false,
-		"file_create":       false,
+		"note_create":       false,
+		"note_edit":         false,
 	}
 
 	for _, tool := range listed.Tools {

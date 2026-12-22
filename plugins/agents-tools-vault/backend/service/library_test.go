@@ -77,16 +77,6 @@ type libraryReadAnswer struct {
 	} `json:"ranges"`
 }
 
-// fileReadAnswer is the result of file_read with the tool's JSON keys.
-type fileReadAnswer struct {
-	Path        string `json:"path"`
-	Text        string `json:"text"`
-	Start       int    `json:"start"`
-	Length      int    `json:"length"`
-	Size        int    `json:"size"`
-	Fingerprint string `json:"fingerprint"`
-}
-
 func getPlacePage(place *placeAnswer) int {
 	if place == nil {
 		return 0
@@ -418,20 +408,6 @@ func TestLibraryReadRejectsMissingPageAndMissingFile(t *testing.T) {
 	}
 }
 
-func TestFileReadRejectsABinaryAndNamesLibraryRead(t *testing.T) {
-	l := newLibrary(t)
-	for _, path := range []string{guidePath, talkPath} {
-		failure := l.call(t, "file_read", `{"path":"`+path+`"}`, nil)
-		if !strings.Contains(failure, "library_read") || !strings.Contains(failure, path) {
-			t.Errorf("file_read of %s rejected with %q, want the path and library_read named", path, failure)
-		}
-	}
-	var txt fileReadAnswer
-	if failure := l.call(t, "file_read", `{"path":"data.txt","start":7,"length":6}`, &txt); failure != "" || txt.Text != "line 2" {
-		t.Errorf("a byte range of a text file gave %q and %q", failure, txt.Text)
-	}
-}
-
 func TestTheDescriptionsSayWhichToolReadsWhat(t *testing.T) {
 	l := newLibrary(t)
 	infos, err := l.registry.ListTools(t.Context())
@@ -445,8 +421,7 @@ func TestTheDescriptionsSayWhichToolReadsWhat(t *testing.T) {
 	for name, mentions := range map[string][]string{
 		"note_search":    {"library_search"},
 		"library_search": {"note_search", "PDF", "transcript"},
-		"file_read":      {"library_read"},
-		"library_read":   {"file_read", "text version"},
+		"library_read":   {"text version"},
 	} {
 		info := byName[name]
 		if info == nil {
@@ -482,13 +457,6 @@ func TestARangeOverTheBinaryTailOfATextFileIsNotText(t *testing.T) {
 	l := newLibrary(t)
 	text := strings.Repeat("plain text line\n", 1000)
 	l.vault.WriteFile("export.dat", text+"\xff\xfe binary tail")
-	var head fileReadAnswer
-	if failure := l.call(t, "file_read", `{"path":"export.dat"}`, &head); failure != "" || head.Text != text {
-		t.Errorf("file_read of the text before the binary tail gave %q and %d bytes, want the 16000 bytes of text", failure, len(head.Text))
-	}
-	if failure := l.call(t, "file_read", `{"path":"export.dat","start":16000}`, nil); !strings.Contains(failure, "library_read") {
-		t.Errorf("file_read of the binary tail gave %q, want an error", failure)
-	}
 	if failure := l.call(t, "library_read", `{"path":"export.dat","start":16000}`, nil); !strings.Contains(failure, "no text version") {
 		t.Errorf("library_read of the binary tail gave %q, want no text version", failure)
 	}
