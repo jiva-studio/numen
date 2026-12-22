@@ -15,8 +15,8 @@ import { DeviceCard } from '../components/DeviceCard'
 const DEVICE_WIDTH = 400
 const CARD_WIDTH = 570
 /** The inner edges of the devices, from the middle of the picture. */
-const LAPTOP_EDGE = -520
-const PHONE_EDGE = 520
+const LAPTOP_EDGE = -480
+const PHONE_EDGE = 480
 const GAP = 34
 const NOTES = ["Maxwell's demon.md", "Landauer's principle.md", 'Shannon entropy.md']
 
