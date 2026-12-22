@@ -1,9 +1,12 @@
-import { computed, ref, shallowRef, type ShallowRef } from 'vue'
+import { computed, ref, shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground, type Clock } from '@numen/ui'
 import type { Result } from '@numen/result'
 import {
+  findRunReply,
   getChatTitle,
+  getReplyActions,
   getUndoneText,
+  setRunUndo,
   type AgentModel,
   type AgentScreenContext,
   type Ask,
@@ -11,19 +14,22 @@ import {
   type ChatTurn,
   type LiveTurn,
   type Reply,
+  type ReplyAction,
   type Undo,
 } from '../lib/chat'
 import { WORDS } from '../words'
 
-/**
- * The card above the bar: the chat it belongs to, the step the agent runs, its text, whether it still works, and the
- * run of the agent it can undo, if any, and `note` is the line that says how its undo went.
- */
-interface Card extends LiveTurn {
+/** The answer above the bar: the chat it belongs to, its progress, and the run of the agent that changed notes, if any. */
+interface ShownAnswer extends LiveTurn {
   readonly chatId: string
   readonly run: number
   readonly agentRun?: string
-  readonly note?: string
+}
+
+/** The card above the bar: the answer, what the person can do with it, and the line that says how its undo went. */
+interface Card extends ShownAnswer {
+  readonly actions: readonly ReplyAction[]
+  readonly note?: string | undefined
 }
 
 /** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
@@ -34,7 +40,7 @@ interface ChatsOptions {
   readonly vaultId: string
   readonly getModel: () => Promise<Result<AgentModel, string>>
   readonly clock: Pick<Clock, 'now'>
-  readonly undo?: Undo
+  readonly undo: Undo
 }
 
 /** The reply the agent is giving now, the chat it goes to, and the run it is of. */
@@ -54,15 +60,15 @@ interface SendSnapshot {
  * in, or starts one, and its reply is shown in a card above the bar as it grows, until the card is opened or
  * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
  * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
- * chat has, so the agent never resumes another conversation under it. A card of a reply that changed notes offers to
- * undo its run: Undo goes away at once, and the card keeps its reply and says which notes it undid and which it kept,
- * or why it failed while offering Undo again. A card replaced in the meantime is left as it is.
+ * chat has, so the agent never resumes another conversation under it. Every reply that changed notes offers to undo its
+ * run, in its chat and in the card while the card shows it: Undo goes away at once, and the reply stays with the line
+ * that says which notes the undo gave back and which it kept, or why it failed while Undo is offered again.
  */
 export function useChats(options: ChatsOptions) {
   const { ask, now, getModel, clock } = options
   const chats = ref<readonly Chat[]>(options.initial)
   const live = shallowRef<Live | null>(null)
-  const shown = shallowRef<Card | null>(null)
+  const shown = shallowRef<ShownAnswer | null>(null)
   let current: string | null = null
   let runs = 0
 
@@ -91,7 +97,7 @@ export function useChats(options: ChatsOptions) {
         step: '',
         text: reply.text || (reply.action ?? ''),
         isRunning: false,
-        ...(reply.run && options.undo ? { agentRun: reply.run } : {}),
+        ...(reply.run ? { agentRun: reply.run } : {}),
       }
   }
 
@@ -132,34 +138,40 @@ export function useChats(options: ChatsOptions) {
 
   return {
     chats,
-    card: computed(() => shown.value),
+    card: computed(() => shown.value && createCard(shown.value, chats.value)),
     live: computed(() => live.value),
     send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
       runInBackground(sendTo(text, inChat, snapshot), reportFailure),
     dismiss: (): void => {
       shown.value = null
     },
-    undo: (): void => runInBackground(undoCard(shown, options), reportFailure),
+    undo: (run: string): void => runInBackground(undoReply(chats, run, options), reportFailure),
     remember: (chatId: string): void => {
       current = chatId
     },
   }
 }
 
-async function undoCard(
-  shown: ShallowRef<Card | null>,
+async function undoReply(
+  chats: Ref<readonly Chat[]>,
+  run: string,
   options: Pick<ChatsOptions, 'undo' | 'vaultId'>,
 ): Promise<void> {
-  const card = shown.value
-  if (!card?.agentRun || !options.undo) return
-  const { agentRun, ...rest } = card
-  shown.value = rest
-  const isReplaced = (): boolean => shown.value?.run !== card.run
-  const undone = await options.undo(options.vaultId, agentRun)
-  if (isReplaced()) return
-  shown.value = undone.ok
-    ? { ...rest, note: getUndoneText(undone.value, WORDS) }
-    : { ...card, note: undone.error }
+  const reply = findRunReply(chats.value, run)
+  if (!reply || !getReplyActions(reply).includes('undo')) return
+  chats.value = setRunUndo(chats.value, run, { ...reply.undo, isOffered: false })
+  const undone = await options.undo(options.vaultId, run)
+  const undo = undone.ok
+    ? { isOffered: false, note: getUndoneText(undone.value, WORDS) }
+    : { isOffered: true, note: undone.error }
+  chats.value = setRunUndo(chats.value, run, undo)
+}
+
+function createCard(answer: ShownAnswer, chats: readonly Chat[]): Card {
+  const { chatId, run, step, text, isRunning, agentRun = '' } = answer
+  const reply = agentRun === '' ? undefined : findRunReply(chats, agentRun)
+  const actions = reply ? getReplyActions(reply) : []
+  return { chatId, run, step, text, isRunning, agentRun, actions, note: reply?.undo?.note }
 }
 
 function addScreenContext(

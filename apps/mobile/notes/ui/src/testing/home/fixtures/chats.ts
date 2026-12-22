@@ -63,8 +63,12 @@ const ADDED_PLAN: Reply = {
   text: PLAN,
   action: 'Added a plan to Launch checklist',
   path: 'Projects/Launch checklist.md',
-  run: 'run-plan',
 }
+
+const CHECKLIST = 'Projects/Launch checklist.md'
+const SYNC_DESIGN = 'Projects/Offline sync design.md'
+
+const addRun = (reply: Reply): Reply => ({ ...reply, run: crypto.randomUUID() })
 
 /** The time between two words of an answer that arrives in parts, in milliseconds. */
 const WORD_INTERVAL = 60
@@ -77,6 +81,14 @@ export const CHATS: readonly Chat[] = [
     turns: [
       { isMine: true, text: 'What did we decide about offline sync?' },
       { isMine: false, text: SYNC },
+      { isMine: true, text: 'Put the conflict screen on the list of Offline sync design' },
+      {
+        isMine: false,
+        text: 'It is the last item under Open questions, with Anna as its owner.',
+        action: 'Added “Conflict screen” to Offline sync design',
+        path: SYNC_DESIGN,
+        run: 'run-conflict-screen',
+      },
       { isMine: true, text: 'What is still open before the beta?' },
       { isMine: false, text: BETA },
       { isMine: true, text: 'Remind me to write the first-morning guide' },
@@ -84,7 +96,8 @@ export const CHATS: readonly Chat[] = [
         isMine: false,
         text: '',
         action: 'Added “Write the first-morning guide, by 17 Feb” to Launch checklist',
-        path: 'Projects/Launch checklist.md',
+        path: CHECKLIST,
+        run: 'run-guide',
       },
     ],
   },
@@ -117,7 +130,6 @@ const MOCKUPS = {
   text: 'Added “Review Anna’s badge mockups” to Launch checklist, before the beta build on 24 February. Linked it from Atlas weekly 12 Jan, where she took the action.',
   action: 'Added “Review Anna’s badge mockups” to Launch checklist',
   path: 'Projects/Launch checklist.md',
-  run: 'run-mockups',
 }
 
 /**
@@ -128,11 +140,14 @@ export const agent: Agent = {
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })
     if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN })
-    if (/^add a plan/i.test(question.text)) return streamPlan(show, ADDED_PLAN)
+    if (/^add a plan/i.test(question.text)) return streamPlan(show, addRun(ADDED_PLAN))
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
-  undo: () => Promise.resolve(asValue({ undone: ['Projects/Launch checklist.md'], kept: [] })),
+  undo: (_vaultId, run) =>
+    Promise.resolve(
+      asValue({ undone: [run === 'run-conflict-screen' ? SYNC_DESIGN : CHECKLIST], kept: [] }),
+    ),
 }
 
 async function streamPlan(
@@ -153,7 +168,7 @@ async function streamPlan(
 
 function answer(text: string): Reply {
   if (/^(add|create|link|move|rename|delete|put)\b/i.test(text)) {
-    return /mockup|anna/i.test(text) ? MOCKUPS : { text: '', action: 'Done' }
+    return /mockup|anna/i.test(text) ? addRun(MOCKUPS) : { text: '', action: 'Done' }
   }
   if (/group|sort|topic/i.test(text))
     return { text: 'Your notes fall into three topics.', groups: TOPICS }

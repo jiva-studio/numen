@@ -24,6 +24,20 @@ describe('an answer that did something', () => {
   })
 })
 
+describe('an answer with actions under it', () => {
+  it('shows each action after its text and reports the pressed one', async () => {
+    const reply = mountReply({ text: 'Added peas', actions: [{ id: 'undo', text: 'Undo' }] })
+    expect(reply.text()).toBe('Added peasUndo')
+    await reply.get('button').trigger('click')
+    expect(reply.emitted('act')).toEqual([['undo']])
+  })
+
+  it('says its note in a status region', () => {
+    const reply = mountReply({ text: 'Added peas', note: 'Undone: Seeds' })
+    expect(reply.get('[role="status"]').text()).toBe('Undone: Seeds')
+  })
+})
+
 it('draws what the answer lists under its text', () => {
   const reply = mount(ReplyText, {
     props: { openLabel: 'Open', text: 'Three topics.' },
