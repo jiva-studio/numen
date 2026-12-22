@@ -4,7 +4,7 @@ interface Props {
   src: string
   label?: string
   /** The address of the picture shown until the video has loaded. */
-  poster?: string
+  poster?: string | undefined
 }
 
 const { src, label = 'Watch demo', poster } = Astro.props
