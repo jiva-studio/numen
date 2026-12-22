@@ -17,15 +17,6 @@ const title = 'Numen Pro — numen'
 const description =
   'One subscription for Numen: end-to-end encrypted sync of your vaults, dictation and transcription, and the Numen agent.'
 
-const HEAD = {
-  kicker: { key: 'pro_kicker', text: 'What you pay for' },
-  title: { key: 'pro_title', text: 'What Numen Pro adds.' },
-  lede: {
-    key: 'pro_lede',
-    text: 'All of this comes with every plan. The plans differ only in how much of it you can use.',
-  },
-}
-
 const FEATURES: Feature[] = [
   {
     key: 'pro_sync',
@@ -107,7 +98,7 @@ const FAQ = [
 
   <main>
     <ProHero />
-    <FeatureRows id="features" tone="paper" head={HEAD} rows={FEATURES} />
+    <FeatureRows id="features" tone="paper" rows={FEATURES} />
     <PricingBand />
     <SyncBand />
     <FaqBand tone="cream" items={FAQ} />
