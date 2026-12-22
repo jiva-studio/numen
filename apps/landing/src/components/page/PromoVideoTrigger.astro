@@ -6,6 +6,7 @@ import PromoLightbox from './PromoLightbox.astro'
 interface Props {
   src: string
   label?: string
+  poster?: string
   includeLightbox?: boolean
   pillOnHover?: boolean
   isCentered?: boolean
@@ -15,6 +16,7 @@ interface Props {
 const {
   src,
   label = 'Watch demo',
+  poster,
   includeLightbox = true,
   pillOnHover = false,
   isCentered = false,
@@ -37,4 +39,4 @@ const {
   </button>
 </div>
 
-{includeLightbox && <PromoLightbox src={src} label={label} />}
+{includeLightbox && <PromoLightbox src={src} label={label} poster={poster} />}

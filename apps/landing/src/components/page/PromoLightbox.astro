@@ -3,9 +3,11 @@
 interface Props {
   src: string
   label?: string
+  /** The address of the picture shown until the video has loaded. */
+  poster?: string
 }
 
-const { src, label = 'Watch demo' } = Astro.props
+const { src, label = 'Watch demo', poster } = Astro.props
 ---
 
 <dialog class="promo-lightbox" data-promo-lightbox aria-label={label}>
@@ -20,6 +22,7 @@ const { src, label = 'Watch demo' } = Astro.props
         class="promo-lightbox__video"
         data-promo-video
         data-src={src}
+        poster={poster}
         controls
         playsinline
         preload="none"
