@@ -426,10 +426,6 @@ func TestFileReadRejectsABinaryAndNamesLibraryRead(t *testing.T) {
 			t.Errorf("file_read of %s rejected with %q, want the path and library_read named", path, failure)
 		}
 	}
-	var md fileReadAnswer
-	if failure := l.call(t, "file_read", `{"path":"Entropy.md"}`, &md); failure != "" || !strings.Contains(md.Text, "Disorder grows.") {
-		t.Errorf("a markdown file gave %q and %+v", failure, md)
-	}
 	var txt fileReadAnswer
 	if failure := l.call(t, "file_read", `{"path":"data.txt","start":7,"length":6}`, &txt); failure != "" || txt.Text != "line 2" {
 		t.Errorf("a byte range of a text file gave %q and %q", failure, txt.Text)

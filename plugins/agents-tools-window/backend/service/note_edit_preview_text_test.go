@@ -16,9 +16,9 @@ type editPreviewAnswer struct {
 	Deletions int    `json:"deletions"`
 }
 
-func TestNoteEditPreviewWithProposedTextDiffsAgainstTheNote(t *testing.T) {
+func TestNoteEditPreviewWithProposedTextDiffsAgainstTheProseOfTheNote(t *testing.T) {
 	w := newWindowTools(t)
-	proposed := "---\nid: 01H7X1234567890ABCDEFGHJKM\ntitle: Gray Heron\n---\nHerons fish at dawn."
+	proposed := "Herons fish at dawn."
 
 	var answer editPreviewAnswer
 	if failure := w.call(t, "note_edit_preview", `{"path":"`+notePath+`","proposedText":`+encodeJSONString(t, proposed)+`}`, nil, &answer); failure != "" {
@@ -30,6 +30,9 @@ func TestNoteEditPreviewWithProposedTextDiffsAgainstTheNote(t *testing.T) {
 	}
 	if answer.Additions != 1 || answer.Deletions != 1 {
 		t.Errorf("the diff has +%d -%d, want +1 -1", answer.Additions, answer.Deletions)
+	}
+	if strings.Contains(answer.Diff, "title: Gray Heron") {
+		t.Errorf("the diff is %q, want the frontmatter of the note left out", answer.Diff)
 	}
 }
 

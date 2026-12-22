@@ -557,15 +557,15 @@ func TestNoteReadAndFileReadReturnTheTextKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := decodeAnswer(t, callTool(t, registry, testVault, "note_read", `{"path":"Heat.md"}`))
-	requireKeys(t, "the answer of note_read", note, []string{"text", "body"}, []string{"content"})
+	requireKeys(t, "the answer of note_read", note, []string{"text"}, []string{"content", "body"})
 	if want := "# Heat\nHeat flows from hot to cold.\nReferences [[Entropy]]."; note["text"] != want {
-		t.Errorf("note_read returned the text %q, want the whole file %q", note["text"], want)
+		t.Errorf("note_read returned the text %q, want the prose %q", note["text"], want)
 	}
 	file := decodeAnswer(t, callTool(t, registry, testVault, "file_read", `{"path":"data.txt"}`))
 	requireKeys(t, "the answer of file_read", file, []string{"text"}, []string{"content"})
 
 	requireKeys(t, "the output schema of note_read", getSchemaProperties(t, getToolSchema(t, registry, "note_read", true)),
-		[]string{"text", "body"}, []string{"content"})
+		[]string{"text"}, []string{"content", "body"})
 	requireKeys(t, "the output schema of file_read", getSchemaProperties(t, getToolSchema(t, registry, "file_read", true)),
 		[]string{"text"}, []string{"content"})
 }
@@ -577,7 +577,7 @@ func TestNoteWriteAndFileCreateTakeTheTextArgument(t *testing.T) {
 		t.Fatal(err)
 	}
 	callTool(t, registry, testVault, "note_write", `{"path":"Orbit.md","text":"# Orbit\nOrbits curve."}`)
-	requireContent(t, v, "Orbit.md", "# Orbit\nOrbits curve.")
+	requireContent(t, v, "Orbit.md", "# Orbit\nOrbits curve.\n")
 	callTool(t, registry, testVault, "file_create", `{"path":"orbits.txt","text":"perihelion"}`)
 	requireContent(t, v, "orbits.txt", "perihelion")
 

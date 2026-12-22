@@ -9,14 +9,15 @@ import (
 func createNoteTools() []registration {
 	return []registration{
 		bind(createReadSpec("note_read", "Read Note",
-			"Read the content, body prose, title, and metadata of a note in the vault."),
+			"Read the prose, title and frontmatter of a note in the vault. The prose is the text below the frontmatter; the frontmatter is given as data."),
 			(*call).createNotes, noteswire.ReadNote),
 		bind(createWriteSpec("note_create_related", "Create Related Note",
 			"Create a note with a parent, child or jump connection to an existing note in one operation. "+
 				"Use the given or focused note path directly. The result gives the created path and confirms the connection."),
 			(*call).getRelatedNotes, noteswire.CreateRelatedNote),
 		bind(createWriteSpec("note_write", "Write Note",
-			"Atomically write or create a note in the vault. If fingerprint is provided, verifies optimistic concurrency."),
+			"Replace the prose of a note below its frontmatter, or create the note. The frontmatter is kept as it is; "+
+				"a text that begins with a frontmatter block is rejected. If fingerprint is provided, verifies optimistic concurrency."),
 			(*call).createNotes, noteswire.WriteNote),
 		bind(createReadSpec("note_heading_list", "Extract Note Headings",
 			"Extract the outline and headings from a note in the vault."),
@@ -45,11 +46,11 @@ func createFileTools() []registration {
 	return []registration{
 		bind(createReadSpec("file_read", "Read File",
 			"Read the content or a byte range of a text file of the vault, as text. A file that is "+
-				"not text — a PDF, a book, a recording — returns an error; library_read reads its text.",
+				"not text — a PDF, a book, a recording — returns an error; library_read reads its text. A note returns an error; note_read reads it.",
 			fileReadSentence),
 			(*call).createFiles, fileswire.ReadFile),
 		bind(createWriteSpec("file_create", "Create File",
-			"Create a new raw file in the vault with the specified content."),
+			"Create a new raw file in the vault with the specified content. A note is not a raw file: note_write creates notes."),
 			(*call).createFiles, fileswire.CreateFile),
 	}
 }
@@ -57,7 +58,9 @@ func createFileTools() []registration {
 func createLinkEditTools() []registration {
 	return []registration{
 		bind(createWriteSpec("link_add", "Add Links",
-			"Write up to 50 links into the frontmatter links of notes. Each link needs the fingerprint "+
+			"Write up to 50 links into the frontmatter links of notes: the connections of a note, kept apart from its prose. "+
+				"A link the user asks for in the text of a note is a wikilink such as [[Tidal pools]], written into the prose with note_write. "+
+				"Each link needs the fingerprint "+
 				"note_read returned for its note; the links for one note are written together and need the same "+
 				"fingerprint. With a stale fingerprint, no link of that note is written and the note is unchanged.",
 			linkEditSentence),

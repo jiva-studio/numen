@@ -6,20 +6,19 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/fingerprint"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 )
 
-// Note is a note with its title, body, frontmatter and fingerprint.
+// Note is a note with its title, its prose below the frontmatter, its frontmatter and its fingerprint.
 type Note struct {
 	Path        string
 	Title       string
-	Text        string
 	Body        string
 	Fingerprint string
 	Frontmatter map[string]any
@@ -68,15 +67,16 @@ func (u *UseCase) Read(ctx context.Context, name string) (Note, error) {
 	return Note{
 		Path:        path,
 		Title:       parsed.Title,
-		Text:        string(data),
 		Body:        parsed.Body,
 		Fingerprint: fingerprint.Format(stat),
 		Frontmatter: parsed.Frontmatter,
 	}, nil
 }
 
-// Write replaces a note, or creates it when it does not exist and no fingerprint is given. text is nil
-// when the caller gave none.
+// Write replaces the prose of a note below its frontmatter, or creates the note when it does not
+// exist and no fingerprint is given. The frontmatter is kept byte for byte; a text that begins with a
+// frontmatter block is rejected, so that a write never changes the frontmatter. text is nil when the
+// caller gave none.
 func (u *UseCase) Write(ctx context.Context, path string, text *string, token string) (WrittenNote, error) {
 	if strings.TrimSpace(path) == "" {
 		return WrittenNote{}, errors.New("path is required")
@@ -87,55 +87,79 @@ func (u *UseCase) Write(ctx context.Context, path string, text *string, token st
 	if text == nil {
 		return WrittenNote{}, errors.New("text is required")
 	}
-	content := *text
-	stat, err := u.save(ctx, path, content, token)
+	if markdown.IsFrontmatterStart(*text) {
+		return WrittenNote{}, fmt.Errorf("%s is not written: %w", path, edit.ErrBodyUnwritable)
+	}
+	stat, size, err := u.save(ctx, path, *text, token)
 	if err != nil {
 		return WrittenNote{}, err
 	}
 	if err := u.index.Scan(ctx, []string{path}); err != nil {
 		return WrittenNote{}, fmt.Errorf("%s cannot be indexed: %w", path, err)
 	}
-	return WrittenNote{Path: path, Fingerprint: fingerprint.Format(stat), Bytes: len(content)}, nil
+	return WrittenNote{Path: path, Fingerprint: fingerprint.Format(stat), Bytes: size}, nil
 }
 
-func (u *UseCase) save(ctx context.Context, path, content, token string) (domain.FileStat, error) {
+func (u *UseCase) save(ctx context.Context, path, body, token string) (domain.FileStat, int, error) {
+	var baseline domain.FileStat
 	if token != "" {
-		return u.writeAgainst(ctx, path, content, token)
+		parsed, err := fingerprint.Parse(token)
+		if err != nil {
+			return domain.FileStat{}, 0, err
+		}
+		baseline = parsed
 	}
-	return u.writeOrCreate(ctx, path, content)
-}
-
-func (u *UseCase) writeAgainst(ctx context.Context, path, content, token string) (domain.FileStat, error) {
-	baseline, err := fingerprint.Parse(token)
+	data, current, err := u.reader.Read(ctx, path)
+	if errors.Is(err, host.ErrNotExist) && token == "" {
+		return u.create(ctx, path, body)
+	}
 	if err != nil {
-		return domain.FileStat{}, err
+		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be read: %w", path, err)
 	}
-	stat, err := u.writer.Write(ctx, path, []byte(content), baseline)
+	if token == "" {
+		baseline = current
+	}
+	content, err := replaceBody(data, body)
+	if err != nil {
+		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be written: %w", path, err)
+	}
+	stat, err := u.writer.Write(ctx, path, content, baseline)
 	if errors.Is(err, host.ErrStale) {
-		return domain.FileStat{}, fmt.Errorf("%s changed since note_read returned the fingerprint; read it again: %w", path, err)
+		return domain.FileStat{}, 0, fmt.Errorf("%s changed since note_read returned the fingerprint; read it again: %w", path, err)
+	}
+	if errors.Is(err, host.ErrNotExist) && token == "" {
+		return u.create(ctx, path, body)
 	}
 	if err != nil {
-		return domain.FileStat{}, fmt.Errorf("%s cannot be written: %w", path, err)
+		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be written: %w", path, err)
 	}
-	return stat, nil
+	return stat, len(content), nil
 }
 
-func (u *UseCase) writeOrCreate(ctx context.Context, path, content string) (domain.FileStat, error) {
-	stat, err := u.writer.Write(ctx, path, []byte(content), domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}})
-	if err == nil {
-		return stat, nil
-	}
-	if !errors.Is(err, host.ErrNotExist) {
-		return domain.FileStat{}, fmt.Errorf("%s cannot be written: %w", path, err)
-	}
-	if err := u.writer.Create(ctx, path, []byte(content)); err != nil {
-		return domain.FileStat{}, fmt.Errorf("%s cannot be created: %w", path, err)
-	}
-	stat, err = u.reader.StatFile(ctx, path)
+func replaceBody(data []byte, body string) ([]byte, error) {
+	doc, err := markdown.Open(data)
 	if err != nil {
-		return domain.FileStat{}, fmt.Errorf("%s cannot be read: %w", path, err)
+		return nil, err
 	}
-	return stat, nil
+	if err := doc.SetBody(body); err != nil {
+		return nil, err
+	}
+	return doc.Bytes(), nil
+}
+
+func (u *UseCase) create(ctx context.Context, path, body string) (domain.FileStat, int, error) {
+	content, err := replaceBody(nil, body)
+	if err != nil {
+		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be created: %w", path, err)
+	}
+	if err := u.writer.Create(ctx, path, content); err != nil {
+		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be created: %w", path, err)
+	}
+	stat, err := u.reader.StatFile(ctx, path)
+	if err != nil {
+		return domain.FileStat{}, 0, fmt.Errorf("%s cannot be read: %w", path, err)
+	}
+	return stat, len(content), nil
 }
 
 // ListHeadings returns the path of the note an agent names and its headings.

@@ -7,10 +7,9 @@ type NoteReadInput struct {
 type NoteReadOutput struct {
 	Path        string         `json:"path" jsonschema:"path of the note"`
 	Title       string         `json:"title" jsonschema:"title of the note"`
-	Text        string         `json:"text" jsonschema:"full raw markdown content of the file"`
-	Body        string         `json:"body" jsonschema:"prose content of the note excluding frontmatter"`
+	Text        string         `json:"text" jsonschema:"the prose of the note below its frontmatter; note_write writes it back"`
 	Fingerprint string         `json:"fingerprint" jsonschema:"concurrency fingerprint for atomic writes"`
-	Frontmatter map[string]any `json:"frontmatter,omitempty" jsonschema:"parsed YAML frontmatter, if present"`
+	Frontmatter map[string]any `json:"frontmatter,omitempty" jsonschema:"the frontmatter of the note as data, if present; note_write does not change it, and the link tools change its links"`
 }
 
 type RelatedNoteInput struct {
@@ -25,7 +24,7 @@ type RelatedNoteOutput struct {
 
 type NoteWriteInput struct {
 	Path        string  `json:"path" jsonschema:"relative path to the note file"`
-	Text        *string `json:"text,omitempty" jsonschema:"markdown content to write"`
+	Text        *string `json:"text,omitempty" jsonschema:"the prose of the note below its frontmatter, without a frontmatter block"`
 	Fingerprint string  `json:"fingerprint,omitempty" jsonschema:"optional baseline fingerprint from note_read for optimistic concurrency"`
 }
 

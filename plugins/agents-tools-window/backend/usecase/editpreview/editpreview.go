@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/diff"
 )
 
@@ -26,8 +27,8 @@ type Vault interface {
 type Files func(vault domain.VaultID) Vault
 
 // Request is a proposed edit of a note in Vault, the vault the host shows when it is empty. Diff is a
-// unified diff to show as it is; otherwise the diff is built from OriginalText, or the text of the
-// note when that is empty, and ProposedText.
+// unified diff to show as it is; otherwise the diff is built from OriginalText, or the prose of the
+// note below its frontmatter when that is empty, and ProposedText.
 type Request struct {
 	Vault        domain.VaultID
 	Path         string
@@ -96,5 +97,9 @@ func (c Creator) readNote(ctx context.Context, req Request) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the note %s: %w", req.Path, err)
 	}
-	return string(data), nil
+	doc, err := markdown.Open(data)
+	if err != nil {
+		return "", fmt.Errorf("read the note %s: %w", req.Path, err)
+	}
+	return doc.Body(), nil
 }

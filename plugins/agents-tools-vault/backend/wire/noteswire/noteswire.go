@@ -23,8 +23,7 @@ func ReadNote(ctx context.Context, u *notes.UseCase, in api.NoteReadInput) (api.
 	return api.NoteReadOutput{
 		Path:        note.Path,
 		Title:       note.Title,
-		Text:        note.Text,
-		Body:        note.Body,
+		Text:        note.Body,
 		Fingerprint: note.Fingerprint,
 		Frontmatter: note.Frontmatter,
 	}, nil
