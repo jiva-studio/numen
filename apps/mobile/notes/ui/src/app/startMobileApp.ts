@@ -113,15 +113,19 @@ function createFocus() {
   }
 }
 
+function createLimitLineReader(health: PluginHealthApi): () => Promise<string | undefined> {
+  return async () => {
+    const lines = await health.readHealthLines()
+    return lines.find((line) => line.id === COMPUTE_LIMIT)?.text
+  }
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, wire, syncService, accountService, dir, legal } = await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
-  const readLimitLine = async (): Promise<string | undefined> => {
-    const lines = await health.readHealthLines()
-    return lines.find((line) => line.id === COMPUTE_LIMIT)?.text
-  }
+  const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   // A phone whose themes cannot be read draws in the theme of Numen.
