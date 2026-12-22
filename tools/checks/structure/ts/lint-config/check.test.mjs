@@ -149,8 +149,8 @@ test("a lib segment is probed once per package, at its first source file, and te
 });
 
 test("files inside a nested configured package belong to the nested package, not its parent", () => {
-  const configured = ["tools", "tools/promo/sync"];
+  const configured = ["tools", "tools/promo/pro"];
   assert.equal(isOwnedByPackage("tools/checks/run.mjs", "tools", configured), true);
-  assert.equal(isOwnedByPackage("tools/promo/sync/src/index.ts", "tools", configured), false);
-  assert.equal(isOwnedByPackage("tools/promo/sync/src/index.ts", "tools/promo/sync", configured), true);
+  assert.equal(isOwnedByPackage("tools/promo/pro/src/index.ts", "tools", configured), false);
+  assert.equal(isOwnedByPackage("tools/promo/pro/src/index.ts", "tools/promo/pro", configured), true);
 });
