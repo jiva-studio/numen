@@ -1,0 +1,103 @@
+{
+  "plex": [
+    {
+      "side": "right",
+      "top": 0.08,
+      "emoji": "🕸️",
+      "text": {
+        "en-US": "See how ideas link"
+      },
+      "sub": {
+        "en-US": "Your notes as a map"
+      }
+    },
+    {
+      "side": "left",
+      "top": 0.215,
+      "emoji": "🏷️",
+      "text": {
+        "en-US": "Tags at a glance"
+      }
+    }
+  ],
+  "dictation": [
+    {
+      "side": "left",
+      "top": 0.69,
+      "emoji": "🎙️",
+      "text": {
+        "en-US": "Talk, it writes"
+      },
+      "sub": {
+        "en-US": "Straight into the note"
+      }
+    }
+  ],
+  "note": [
+    {
+      "side": "right",
+      "top": 0.04,
+      "emoji": "📄",
+      "text": {
+        "en-US": "Plain Markdown files"
+      },
+      "sub": {
+        "en-US": "Open them anywhere"
+      }
+    }
+  ],
+  "notes": [
+    {
+      "side": "right",
+      "top": 0.215,
+      "emoji": "🕘",
+      "text": {
+        "en-US": "Recent on top"
+      }
+    }
+  ],
+  "search": [
+    {
+      "side": "left",
+      "top": 0.76,
+      "emoji": "🔎",
+      "text": {
+        "en-US": "Every word searched"
+      }
+    }
+  ],
+  "vaults": [
+    {
+      "side": "left",
+      "top": 0.44,
+      "emoji": "🗂️",
+      "text": {
+        "en-US": "Work & home apart"
+      },
+      "sub": {
+        "en-US": "One vault each"
+      }
+    }
+  ],
+  "sync": [
+    {
+      "side": "right",
+      "top": 0.66,
+      "emoji": "🔒",
+      "text": {
+        "en-US": "Only you can read"
+      }
+    },
+    {
+      "side": "left",
+      "top": 0.8,
+      "emoji": "🌍",
+      "text": {
+        "en-US": "Same notes everywhere"
+      },
+      "sub": {
+        "en-US": "Phone and computer"
+      }
+    }
+  ]
+}

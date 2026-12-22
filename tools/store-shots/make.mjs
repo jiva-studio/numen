@@ -8,10 +8,11 @@
  * pixels and written to `out/raw/<locale>/`, then drawn into `frame/template.html` under its two-line
  * caption of `captions.json`, 1080 by 1920, and written to the listing folder fastlane reads. A full
  * run also draws the feature graphic, 1024 by 500, from the title and the short description of the
- * listing, and removes the pictures of the listing folder that no scene writes. `--frame-only` frames the raw pictures
- * already taken. `CHROME_PATH` names the browser; Playwright's own Chromium is used without it.
+ * listing, and removes the pictures of the listing folder that no scene writes. `--frame-only`
+ * frames the raw pictures already taken, without starting Storybook, and stops when one is missing.
+ * `CHROME_PATH` names the browser; Playwright's own Chromium is used without it.
  */
-import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
+import { access, mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -23,6 +24,7 @@ import {
   DEFAULT_LOCALE,
   FEATURE,
   FEATURE_GRAPHIC,
+  getBadgeFaults,
   getFaults,
   getFileName,
   getFolder,
@@ -37,6 +39,8 @@ import {
 } from './scenes.mjs'
 
 const PATIENCE = 120_000
+/** How many colours the badges take turns in, so that the badges of one picture differ. */
+const TONES = 5
 /** What Plex and the sliding views are given to settle once the story has played. */
 const SETTLING = 2_500
 const FONT = import.meta.resolve('@fontsource-variable/nunito-sans/wght.css')
@@ -78,7 +82,7 @@ const takeScreen = async (browser, base, scene, locale, path) => {
   }
 }
 
-const frameScreen = async (browser, caption, raw, path) => {
+const frameScreen = async (browser, caption, sceneBadges, raw, path) => {
   const page = await browser.newPage({
     viewport: { width: CANVAS.width, height: CANVAS.height },
     deviceScaleFactor: CANVAS.scale,
@@ -87,8 +91,74 @@ const frameScreen = async (browser, caption, raw, path) => {
     await page.goto(TEMPLATE)
     await page.addStyleTag({ url: FONT })
     await page.locator('#caption').evaluate((node, text) => {
-      node.textContent = text
+      for (const [index, part] of text.split('*').entries()) {
+        if (index % 2 === 0) {
+          node.append(part)
+        } else {
+          const stressed = document.createElement('em')
+          stressed.textContent = part
+          node.append(stressed)
+        }
+      }
     }, caption)
+    await page.locator('.phone').evaluate((node, list) => {
+      // A font centres the advance box of an emoji, not its drawn pixels, so the glyph is drawn,
+      // cropped to its pixels and placed in the middle of the disc.
+      const drawEmoji = (emoji) => {
+        const size = 256
+        const scratch = document.createElement('canvas')
+        scratch.width = size * 2
+        scratch.height = size * 2
+        const context = scratch.getContext('2d', { willReadFrequently: true })
+        context.font = `${size}px 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji'`
+        context.textBaseline = 'middle'
+        context.textAlign = 'center'
+        context.fillText(emoji, size, size)
+        const { data } = context.getImageData(0, 0, scratch.width, scratch.height)
+        let left = scratch.width, top = scratch.height, right = 0, bottom = 0
+        for (let y = 0; y < scratch.height; y++) {
+          for (let x = 0; x < scratch.width; x++) {
+            if (data[(y * scratch.width + x) * 4 + 3] > 8) {
+              left = Math.min(left, x)
+              right = Math.max(right, x)
+              top = Math.min(top, y)
+              bottom = Math.max(bottom, y)
+            }
+          }
+        }
+        const width = right - left + 1
+        const height = bottom - top + 1
+        const side = Math.max(width, height)
+        const glyph = document.createElement('canvas')
+        glyph.width = side
+        glyph.height = side
+        glyph.getContext('2d').drawImage(
+          scratch, left, top, width, height, (side - width) / 2, (side - height) / 2, width, height,
+        )
+        glyph.className = 'glyph'
+        return glyph
+      }
+      for (const badge of list) {
+        const element = document.createElement('span')
+        element.className = `badge is-${badge.side} is-tone-${badge.tone}`
+        element.style.setProperty('--top', String(badge.top))
+        const disc = document.createElement('span')
+        disc.className = 'disc'
+        disc.append(drawEmoji(badge.emoji))
+        const body = document.createElement('span')
+        body.className = 'body'
+        const line = document.createElement('strong')
+        line.textContent = badge.text
+        body.append(line)
+        if (badge.sub) {
+          const sub = document.createElement('small')
+          sub.textContent = badge.sub
+          body.append(sub)
+        }
+        element.append(disc, body)
+        node.append(element)
+      }
+    }, sceneBadges)
     await page.locator('#screen').evaluate((node, source) => {
       node.src = source
     }, pathToFileURL(raw).href)
@@ -136,8 +206,8 @@ const { values } = parseArgs({
 })
 const { locale } = values
 
-const { scenes: all, captions } = await readScenes()
-const faults = getFaults(all, captions, locale)
+const { scenes: all, captions, badges } = await readScenes()
+const faults = [...getFaults(all, captions, locale), ...getBadgeFaults(all, badges, locale)]
 if (faults.length > 0) {
   process.stderr.write(`store-shots: ${faults.join('\n')}\n`)
   process.exit(1)
@@ -156,6 +226,23 @@ await mkdir(raws, { recursive: true })
 const picked = all
   .map((scene, index) => ({ scene, file: getFileName(index, scene) }))
   .filter(({ scene }) => values.scene.length === 0 || values.scene.includes(scene.name))
+
+if (values['frame-only']) {
+  const missing = []
+  for (const { file } of picked) {
+    try {
+      await access(join(raws, file))
+    } catch {
+      missing.push(file)
+    }
+  }
+  if (missing.length > 0) {
+    process.stderr.write(
+      `store-shots: no screen taken in ${getFolder(RAW, locale)} for ${missing.join(', ')}; run without --frame-only first\n`,
+    )
+    process.exit(1)
+  }
+}
 
 const failed = []
 const chrome = process.env['CHROME_PATH']
@@ -182,6 +269,12 @@ try {
       await frameScreen(
         browser,
         captions[scene.name][locale],
+        (badges[scene.name] ?? []).map((badge, place) => ({
+          ...badge,
+          text: badge.text[locale],
+          sub: badge.sub?.[locale],
+          tone: (all.indexOf(scene) * 2 + place) % TONES,
+        })),
         join(raws, file),
         join(listing, file),
       )

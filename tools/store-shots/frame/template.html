@@ -10,6 +10,82 @@
     <script>
       if (location.search === '?feature') document.body.classList.add('is-feature')
     </script>
+    <div class="backdrop" aria-hidden="true">
+      <div class="page is-far" id="page-free-energy">
+        <h2>Free energy</h2>
+        <p>What is left of the energy once the disorder has taken its share.</p>
+        <li>Gibbs: at fixed pressure</li>
+        <li>Helmholtz: at fixed volume</li>
+        <blockquote>Work is what the disorder leaves over.</blockquote>
+        <p>Compare with the second law.</p>
+      </div>
+      <div class="page is-far" id="page-mixing">
+        <h2>Entropy of mixing</h2>
+        <p>Two gases, one wall. Take the wall away and the count of arrangements jumps.</p>
+        <li>the same gas on both sides: nothing changes</li>
+        <li>two different gases: it cannot be undone</li>
+      </div>
+      <div class="page is-far is-extra" id="page-carnot">
+        <h2>Carnot cycle</h2>
+        <p>Two hot strokes, two cold strokes, and no engine does better.</p>
+        <li>take heat in at the hot side</li>
+        <li>give some back at the cold side</li>
+        <blockquote>The difference is all the work there is.</blockquote>
+      </div>
+      <div class="page is-far is-extra" id="page-boltzmann">
+        <h2>Boltzmann</h2>
+        <p>S = k log W, cut on his grave in Vienna.</p>
+        <li>W counts the ways</li>
+        <li>k turns the count into joules per kelvin</li>
+        <p>Look up the 1877 paper.</p>
+      </div>
+      <div class="page" id="page-demon">
+        <h2>Maxwell's demon</h2>
+        <p>A door, two rooms, and someone who watches each molecule.</p>
+        <li>fast ones go left</li>
+        <li>slow ones go right</li>
+        <blockquote>The demon has to remember what it saw.</blockquote>
+        <p>And one day it has to forget. That is where the bill comes.</p>
+      </div>
+      <div class="page" id="page-second-law">
+        <h2>The second law</h2>
+        <p>Heat does not go from cold to hot by itself.</p>
+        <blockquote>There are far more ways to be mixed than to be sorted.</blockquote>
+        <li>Clausius, 1865</li>
+        <li>Boltzmann, 1877</li>
+        <p>Read again before the lecture.</p>
+      </div>
+      <div class="page" id="page-lecture">
+        <h2>Lecture 4</h2>
+        <p>Ask: why does the count need a logarithm?</p>
+        <li>two boxes multiply their ways</li>
+        <li>the logarithm turns that into a sum</li>
+        <p>Then the coin example.</p>
+      </div>
+      <div class="page" id="page-shannon">
+        <h2>Shannon entropy</h2>
+        <p>The average number of yes-or-no questions a message leaves open.</p>
+        <li>a fair coin leaves one</li>
+        <li>a loaded coin leaves less</li>
+      </div>
+      <div class="page is-extra" id="page-engines">
+        <h2>Heat engines</h2>
+        <p>Steam, petrol, the fridge: each one moves heat and keeps a little work.</p>
+        <li>efficiency is never one</li>
+        <li>the cold side sets the limit</li>
+        <p>Bring the fridge example.</p>
+      </div>
+      <div class="page is-extra" id="page-reading">
+        <h2>Reading list</h2>
+        <p>Before the exam, in this order:</p>
+        <li>Feynman, volume 1, chapter 44</li>
+        <li>Callen, chapters 1 to 4</li>
+        <blockquote>Skip the appendix the first time.</blockquote>
+        <p>Ask Anna for her notes.</p>
+      </div>
+      <div class="wash"></div>
+      <div class="grain"></div>
+    </div>
     <h1 id="caption"></h1>
     <div class="phone"><img id="screen" alt="" /></div>
     <div class="feature">

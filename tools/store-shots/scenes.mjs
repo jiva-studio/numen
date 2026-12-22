@@ -3,7 +3,8 @@
  * under in each locale, and the folders the raw and the framed pictures are written into.
  *
  * `scenes.json` lists the scenes in the order the listing shows them, each in the light theme unless
- * it names another; `captions.json` holds the caption of each scene by locale.
+ * it names another; `captions.json` holds the caption of each scene by locale, its words to stress between
+ * asterisks; `badges.json` holds the badges beside the phone of a scene, each with its text by locale.
  */
 import { readFile } from 'node:fs/promises'
 import { BOOKS } from '../ci-stories/stories.mjs'
@@ -41,7 +42,8 @@ const THEMES = new Set(['light', 'dark'])
 /** A caption reads as two lines, split at its one line break, of three to six words and at most 30 characters in all. */
 const CAPTION = { words: { least: 3, most: 6 }, characters: 30 }
 
-const getCaptionFaults = (caption) => {
+const getCaptionFaults = (marked) => {
+  const caption = marked.replaceAll('*', '')
   const lines = caption.split('\n')
   const words = caption.split(/\s+/u).filter(Boolean)
   return [
@@ -99,16 +101,41 @@ export const getFaults = (scenes, captions, locale) => {
   return faults
 }
 
+const SIDES = new Set(['left', 'right'])
+
+/** What is wrong with the badges of the scenes in one locale; empty when nothing is. */
+export const getBadgeFaults = (scenes, badges, locale) => {
+  const names = new Set(scenes.map((scene) => scene.name))
+  const faults = []
+  for (const [name, list] of Object.entries(badges)) {
+    if (!names.has(name)) faults.push(`badges ${name}: no scene of that name`)
+    for (const badge of list) {
+      if (!SIDES.has(badge.side)) faults.push(`badges ${name}: unknown side ${badge.side}`)
+      if (typeof badge.top !== 'number' || badge.top < 0 || badge.top > 1) {
+        faults.push(`badges ${name}: top is not between 0 and 1`)
+      }
+      if (typeof badge.text?.[locale] !== 'string' || badge.text[locale].trim() === '') {
+        faults.push(`badges ${name}: no text in ${locale}`)
+      }
+      if (typeof badge.emoji !== 'string' || badge.emoji === '') faults.push(`badges ${name}: no emoji`)
+      if (badge.sub !== undefined && (typeof badge.sub[locale] !== 'string' || badge.sub[locale].trim() === '')) {
+        faults.push(`badges ${name}: a second line without a text in ${locale}`)
+      }
+    }
+  }
+  return faults
+}
+
 /** The pictures of a listing folder that no scene writes. */
 export const getStaleFiles = (present, expected) =>
   present.filter((name) => name.endsWith('.png') && !expected.includes(name))
 
-/** The scenes in listing order and the captions by scene and locale. */
+/** The scenes in listing order, the captions by scene and locale, and the badges by scene. */
 export const readScenes = async () => {
-  const [scenes, captions] = await Promise.all(
-    ['scenes.json', 'captions.json'].map(async (name) =>
+  const [scenes, captions, badges] = await Promise.all(
+    ['scenes.json', 'captions.json', 'badges.json'].map(async (name) =>
       JSON.parse(await readFile(new URL(name, import.meta.url), 'utf8')),
     ),
   )
-  return { scenes, captions }
+  return { scenes, captions, badges }
 }
