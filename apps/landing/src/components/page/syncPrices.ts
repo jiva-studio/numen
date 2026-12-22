@@ -34,7 +34,10 @@ const PRICE_IDS: Readonly<Record<PaddleEnvironment, Readonly<Record<PlanId, Plan
       monthly: 'pri_01m9kcx974vs2v7fb91a6rc6d9',
       yearly: 'pri_01m9kcx9brx0zvnsvnqewe481t',
     },
-    ultra: { monthly: '', yearly: '' },
+    ultra: {
+      monthly: 'pri_01maeszw7kchtr5a76n5jqpsc4',
+      yearly: 'pri_01maeszwdr0fh5f8bmbg0c69n1',
+    },
   },
 }
 
