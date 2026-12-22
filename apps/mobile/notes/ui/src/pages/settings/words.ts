@@ -1,10 +1,3 @@
-/** What each plan holds, said in PDF books. */
-const PLAN_HOLDS: Readonly<Partial<Record<string, string>>> = {
-  '10 GB': '≈ 1,000 PDF books',
-  '100 GB': '≈ 10,000 PDF books',
-  '250 GB': '≈ 25,000 PDF books',
-}
-
 /** The words of the settings screen of the phone. */
 export const WORDS = {
   settings: 'Settings',
@@ -101,24 +94,15 @@ export const WORDS = {
   noSubscriptionText:
     'Sync your vaults between your devices. Pick the storage you need, change it any time.',
   choosePlan: 'Choose a plan',
-  changePlan: 'Change plan',
   currentPlan: 'Current plan',
   plan: 'Plan',
   planName: (size: string, isYearly: boolean): string => `${size} ${isYearly ? 'yearly' : 'monthly'}`,
-  billingPeriod: 'Billing period',
-  monthly: 'Monthly',
-  yearly: 'Yearly',
-  saveShare: (percent: number): string => `Save ${percent}%`,
-  subscribe: 'Subscribe',
-  switchQuestion: (name: string): string => `Switch to ${name}?`,
-  switchTo: (name: string): string => `Switch to ${name}`,
   renews: 'Renews',
   ends: 'Ends',
   wontRenew: 'Won’t renew',
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
-  planHolds: PLAN_HOLDS,
   termsOfUse: 'Terms of Use',
   privacyPolicy: 'Privacy Policy',
   updatePaymentMethod: 'Update payment method',
@@ -130,8 +114,6 @@ export const WORDS = {
   manageInStore: 'Manage in the store',
   restorePurchases: 'Restore purchases',
   restorePurchasesDetail: 'A subscription bought with this store account',
-  autoRenew: (price: string): string =>
-    `${price}, renewed automatically unless you cancel at least 24 hours before the end of the period. Manage or cancel it in the store.`,
   syncProblem: 'Sync does not work',
   paymentFailed: 'Payment failed',
   paymentFailedText: (writesEnd: string): string =>

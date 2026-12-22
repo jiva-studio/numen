@@ -1,23 +1,22 @@
 <script setup lang="ts">
 /**
- * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
- * the plans. With one: its plan, the date it renews or ends and the space used; then changing the plan (a page), or
- * renewing a cancelled one, managing it in the store, and cancelling it, which asks first. A failed payment adds
- * updating the payment method. Always: restoring a purchase made with the store account, and the terms and the privacy
- * policy, which open in the browser. No payment is connected yet: buying, changing, renewing, managing, cancelling and
- * restoring only show their rows and sheets.
+ * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives.
+ * With one: its plan, the date it renews or ends and the space used; then renewing a cancelled one, managing it in the
+ * store, and cancelling it, which asks first. A failed payment adds updating the payment method. Always: restoring a
+ * purchase made with the store account, and the terms and the privacy policy, which open in the browser. The phone
+ * offers no plan to choose. No payment is connected yet: renewing, managing, cancelling and restoring only show their
+ * rows and sheets.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
-import SubscriptionPlans from './SubscriptionPlans.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ sub: SubscriptionState; legal: { readonly terms: string; readonly privacy: string } }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
+const emit = defineEmits<{ 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
@@ -30,10 +29,7 @@ const planName = computed(() => {
 </script>
 
 <template>
-  <template v-if="isBuying">
-    <PageNote>{{ WORDS.noSubscriptionText }}</PageNote>
-    <SubscriptionPlans :sub="sub" />
-  </template>
+  <PageNote v-if="isBuying">{{ WORDS.noSubscriptionText }}</PageNote>
 
   <template v-else-if="current">
     <SettingsGroup :title="WORDS.currentPlan">
@@ -49,7 +45,6 @@ const planName = computed(() => {
     <SettingsGroup>
       <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
       <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />
-      <ValueRow v-else :title="WORDS.changePlan" @open="emit('open', 'plans')" />
       <ValueRow :title="WORDS.manageInStore" />
       <ValueRow v-if="current.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
     </SettingsGroup>
