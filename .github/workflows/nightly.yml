@@ -80,7 +80,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The commit of the latest nightly whose Android job uploaded a bundle to Google Play.
+      # The commit of the latest nightly whose Android job put a bundle on the internal testing track of Google Play.
       - id: uploaded
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,7 +93,7 @@ jobs:
             id=${run%%:*}
             [ "$id" != "$GITHUB_RUN_ID" ] || continue
             if gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs \
-              --jq '.jobs[] | select(.name == "Android / Signed bundle" and .conclusion == "success") | .name' | grep -q .; then
+              --jq '.jobs[] | select(.name == "Android / Signed bundle") | .steps[] | select(.name == "Bundle on the internal testing track" and .conclusion == "success") | .name' | grep -q .; then
               sha=${run#*:}
               break
             fi

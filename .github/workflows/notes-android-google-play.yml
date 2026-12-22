@@ -142,10 +142,24 @@ jobs:
           working-directory: apps/mobile/notes/fastlane
           bundler-cache: true
 
+      # The lane skips the upload, and passes, while the app has changes in Google review.
       - name: Upload the bundle to the internal testing track
+        id: upload
         if: github.event_name == 'push' || inputs.upload
         working-directory: apps/mobile/notes/fastlane
         env:
           GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
           NUMEN_ANDROID_BUNDLE: ${{ steps.bundle.outputs.path }}
         run: bundle exec fastlane android internal
+
+      # nightly.yml looks for this step to find the commit of its latest upload, so a skipped upload is tried again.
+      - name: Bundle on the internal testing track
+        if: steps.upload.outputs.uploaded == 'true'
+        env:
+          CODE: ${{ steps.version.outputs.code }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: echo "$NAME ($CODE) is on the internal testing track" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload skipped
+        if: steps.upload.outcome == 'success' && steps.upload.outputs.uploaded != 'true'
+        run: echo "The app has changes in Google review, so the bundle was not uploaded" | tee -a "$GITHUB_STEP_SUMMARY"
