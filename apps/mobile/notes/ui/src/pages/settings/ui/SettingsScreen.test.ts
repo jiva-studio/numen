@@ -420,11 +420,16 @@ describe('SettingsScreen with the subscription', () => {
     expect(screen.text()).not.toContain('Change plan')
   })
 
-  it('opens no page of plans', async () => {
-    const { screen } = await openSettings({}, ['subscription', 'plans'])
+  it('keeps the page of plans, which nothing opens, showing the prices of the period chosen', async () => {
+    const { screen } = await openSettings({ subscription: createSubscription('none') }, ['subscription', 'plans'])
+    expect(screen.text()).toContain('$5 / month')
 
-    expect(screen.find('[data-testid="plan"]').exists()).toBe(false)
-    expect(screen.text()).not.toContain('$')
+    screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+
+    expect(screen.text()).toContain('$50 / year')
+    expect(screen.text()).not.toContain('$5 / month')
+    expect(screen.text()).toContain('Save 17%')
   })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
