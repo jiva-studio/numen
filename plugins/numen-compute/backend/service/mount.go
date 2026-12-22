@@ -76,14 +76,15 @@ func (a *App) Mount(s *server.Server) error {
 	}
 	settings := &hostsettings.Store{}
 	built := build(machine{
-		identity: accountadapter.New(account.NewClient(endpoint)),
-		audio:    hostaudio.New(audio.NewClient(endpoint)),
-		clock:    clock.System{},
-		health:   health.NewClient(endpoint),
-		offers:   offerfile.New(s.GetDataDir),
-		tools:    tools.NewHostClient(endpoint),
-		report:   stderr.ReportError,
-		location: time.Local,
+		identity:   accountadapter.New(account.NewClient(endpoint)),
+		audio:      hostaudio.New(audio.NewClient(endpoint)),
+		clock:      clock.System{},
+		health:     health.NewClient(endpoint),
+		offers:     offerfile.New(s.GetDataDir),
+		tools:      tools.NewHostClient(endpoint),
+		report:     stderr.ReportError,
+		logFailure: stderr.ReportError,
+		location:   time.Local,
 	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
 	transcriber, auto := buildTranscription(built.sessions, built.speech, openHost(endpoint))
 	a.auto = auto
@@ -150,14 +151,15 @@ func newFileHTTPClient() *http.Client {
 
 // machine is the adapters of the host and of this machine.
 type machine struct {
-	identity ports.Identity
-	audio    ports.AudioSource
-	clock    ports.Clock
-	health   ports.Health
-	offers   agentoffer.Store
-	tools    agentoffer.Tools
-	report   limitnotice.ReportFault
-	location *time.Location
+	identity   ports.Identity
+	audio      ports.AudioSource
+	clock      ports.Clock
+	health     ports.Health
+	offers     agentoffer.Store
+	tools      agentoffer.Tools
+	report     limitnotice.ReportFault
+	logFailure func(what string, err error)
+	location   *time.Location
 }
 
 // services is what build makes: the provider of the connection type, the sessions of this device, the transcription
@@ -186,7 +188,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
 	return services{
-		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer},
+		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions,
 		speech:   limitedSpeech{server: compute.New(fileClient), limits: limits},
 		offer:    offer,

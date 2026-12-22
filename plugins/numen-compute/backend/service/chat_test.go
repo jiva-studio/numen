@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -163,6 +164,37 @@ func TestAChatOverTheLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *test
 	retryAfter, isTryNext := connection.IsTryNext(err)
 	if want := time.Unix(fakecompute.LimitEnd, 0).Sub(w.now); !isTryNext || retryAfter != want {
 		t.Errorf("a chat over the limit gave %v asking to wait %v, want a try-next waiting %v", err, retryAfter, want)
+	}
+}
+
+func TestAChatTheServerRefusesIsLoggedWithTheModelAndWhatTheServerAnswered(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetTokenLimit(0)
+
+	if _, err := chatWith(t, w, map[string]string{llm.OptionModel: "example/heron-small"}, newChatRequest("Where does the heron nest?")); err == nil {
+		t.Fatal("the chat over the limit was answered")
+	}
+
+	until := time.Unix(fakecompute.LimitEnd, 0).UTC().Format(time.DateOnly)
+	want := "chat with example/heron-small: the limit of Numen Compute is reached until " + until +
+		"\nthe Compute server answered 429 Too Many Requests: 429 the limit is reached"
+	if got := w.failures.take(); !slices.Equal(got, []string{want}) {
+		t.Errorf("the log is %q, want %q", got, want)
+	}
+}
+
+func TestAnAnsweredOrCanceledChatLogsNothing(t *testing.T) {
+	w := newWorld(t, "session-1")
+	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Where does the heron nest?")); err != nil {
+		t.Fatal(err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := w.provider.Chat(canceled, newComputeCall(), newChatRequest("And the wren?"), func(*llm.ChatFrame) error { return nil })
+
+	if got := w.failures.take(); err == nil || len(got) != 0 {
+		t.Errorf("the log is %q after a canceled chat that ended with %v, want nothing", got, err)
 	}
 }
 

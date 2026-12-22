@@ -129,30 +129,62 @@ func getEndpointAt(address, path string) (string, error) {
 	return parsed.String(), nil
 }
 
-// maxErrorBytes bounds the body of a refusal that is read for its reset_at and its code.
+// maxErrorBytes bounds the body of a refusal that is read for its reset_at, its code and its message.
 const maxErrorBytes = 64 << 10
 
-// refusalAnswer is the body of a refusal. Its code is kept raw: a refusal of the Compute server names a string, an error
-// passed on from OpenRouter a number.
+// refusalAnswer is the body of a refusal.
 type refusalAnswer struct {
-	ResetAt time.Time `json:"reset_at"`
-	Error   struct {
-		Code json.RawMessage `json:"code"`
-	} `json:"error"`
+	ResetAt time.Time    `json:"reset_at"`
+	Error   refusalError `json:"error"`
+}
+
+// refusalError is the error of a refusal or of a failure inside a stream: its code, kept raw because a refusal of the
+// Compute server names a string and an error passed on from OpenRouter a number, its message, and for an error of a
+// provider behind OpenRouter the provider and its own answer.
+type refusalError struct {
+	Code     json.RawMessage `json:"code"`
+	Message  string          `json:"message"`
+	Metadata struct {
+		ProviderName string          `json:"provider_name"`
+		Raw          json.RawMessage `json:"raw"`
+	} `json:"metadata"`
+}
+
+// maxDescribedBytes bounds each text of a refusal that an error carries.
+const maxDescribedBytes = 500
+
+func (e refusalError) describe() string {
+	var parts []string
+	for _, one := range []string{string(e.Code), e.Message, e.Metadata.ProviderName, string(e.Metadata.Raw)} {
+		if one = strings.TrimSpace(one); one != "" && one != "null" {
+			parts = append(parts, cutText(one, maxDescribedBytes))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func cutText(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	return strings.ToValidUTF8(text[:limit], "") + "…"
 }
 
 // modelNotInPlan is the code, as JSON, of the refusal of a chat model the account may not use without a plan.
 const modelNotInPlan = `"MODEL_NOT_IN_PLAN"`
 
 func readStatus(response *http.Response) error {
+	answer := readRefusal(response)
 	status := fmt.Errorf("the Compute server answered %s", response.Status)
+	if described := answer.Error.describe(); described != "" {
+		status = fmt.Errorf("the Compute server answered %s: %s", response.Status, described)
+	}
 	switch code := response.StatusCode; {
-	case code == http.StatusForbidden && string(readRefusal(response).Error.Code) == modelNotInPlan:
+	case code == http.StatusForbidden && string(answer.Error.Code) == modelNotInPlan:
 		return errors.Join(session.ErrModelNotInPlan, status)
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return errors.Join(session.ErrUnauthenticated, status)
 	case code == http.StatusTooManyRequests:
-		answer := readRefusal(response)
 		if answer.ResetAt.IsZero() {
 			return errors.Join(session.ErrUnreachable, status)
 		}

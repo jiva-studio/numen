@@ -231,6 +231,17 @@ func TestAnErrorStatusOfTheServerIsReadAsItsError(t *testing.T) {
 	}
 }
 
+func TestTheErrorOfARefusedChatIsTheStatusWithTheMessageOfTheProvider(t *testing.T) {
+	refusal := `{"error":{"code":400,"message":"Provider returned error","metadata":{"provider_name":"Google AI Studio","raw":"Function call is missing a thought_signature"}}}`
+
+	err := chatEndpoint().call(t.Context(), compute.New(http.DefaultClient), answerWith(t, http.StatusBadRequest, refusal))
+
+	want := `the Compute server answered 400 Bad Request: 400 Provider returned error Google AI Studio "Function call is missing a thought_signature"`
+	if err == nil || err.Error() != want || errors.Is(err, session.ErrUnreachable) {
+		t.Errorf("err = %v, want %q alone", err, want)
+	}
+}
+
 func TestAModelOutsideThePlanIsNotARefusedSession(t *testing.T) {
 	err := embedAt(t, answerWith(t, http.StatusForbidden, `{"error":{"code":"MODEL_NOT_IN_PLAN","message":"the model is not in the plan of the account"}}`))
 
