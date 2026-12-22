@@ -39,8 +39,6 @@ func serveTitledReadTool(title string) func(map[string]string) (http.Handler, er
 	}
 }
 
-// listBuiltInToolTitles opens a plugin host of the build over the cache folder, as an app does at start, registers the
-// built-in tools plugin with a backend that titles its tool with title, and returns the titles of the tools listed.
 func listBuiltInToolTitles(t *testing.T, build, cacheRoot, title string) []string {
 	t.Helper()
 	management, supervision, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{

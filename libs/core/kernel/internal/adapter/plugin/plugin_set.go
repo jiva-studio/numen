@@ -205,7 +205,7 @@ func (s *PluginSet) getLaunch(p manifest.DiscoveredPlugin) supervision.Launch {
 	v, release := s.getView()
 	defer release()
 	launch := supervision.Launch{Plugin: p, BuiltIn: nil, Requirements: v.getRequirements(p), VaultPath: s.mode.GetVaultPath()}
-	if builtIn, ok := v.getLinked(p.Manifest.ID); ok {
+	if builtIn, ok := v.findBuiltIn(p.Manifest.ID); ok {
 		launch.BuiltIn = &supervision.BuiltIn{Serve: builtIn.serve}
 	}
 	return launch
@@ -326,8 +326,7 @@ func (v setView) listProblems() []manifestjson.DiscoveryProblem {
 	return v.set.problems
 }
 
-// getLinked returns the built-in plugin of the id, and false where there is none or a plugin on disk replaces it.
-func (v setView) getLinked(pluginID string) (builtInPlugin, bool) {
+func (v setView) findBuiltIn(pluginID string) (builtInPlugin, bool) {
 	builtIn, ok := v.set.builtIns[pluginID]
 	return builtIn, ok && !v.set.onDisk[pluginID]
 }
@@ -342,7 +341,7 @@ func (s *PluginSet) GetCodeVersion(pluginID string) string {
 	if !ok {
 		return ""
 	}
-	if _, isLinked := v.getLinked(pluginID); isLinked && s.build != "" {
+	if _, isLinked := v.findBuiltIn(pluginID); isLinked && s.build != "" {
 		return discovered.Manifest.Version + "+" + s.build
 	}
 	return discovered.Manifest.Version

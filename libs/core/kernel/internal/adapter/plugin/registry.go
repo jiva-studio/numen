@@ -70,7 +70,7 @@ func (r *Registry) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	return p, true
 }
 
-// GetCodeVersion returns the version of the code the plugin runs, as PluginSet.GetCodeVersion does.
+// GetCodeVersion answers for a disabled plugin too, and in safe mode, as PluginSet.GetCodeVersion.
 func (r *Registry) GetCodeVersion(pluginID string) string {
 	return r.set.GetCodeVersion(pluginID)
 }
