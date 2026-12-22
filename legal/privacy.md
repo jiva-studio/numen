@@ -5,7 +5,7 @@ updated: 22 December 2026
 
 ## Summary
 
-- The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service.
+- The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service, with the one exception of clause 2.3.
 - The first use of Numen Sync or Numen Compute creates an Identity on your device, which replaces an account with a name and a password. Our account server holds its public key and the list of its devices. It deletes an Identity that holds nothing but its sign-ins 30 days after its last use, and any other Identity 12 months after its last use or after the end of its last paid period, whichever is later.
 - This website uses no analytics, no advertising and no cookies.
 
@@ -23,7 +23,7 @@ updated: 22 December 2026
 
 **2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
 
-**2.5** Numen Notes for Android comes with the features of these services built in. Each sends data only when you use it:
+**2.5** Numen Notes for Android comes with the features of these services built in. Each sends data only when you use it, with the exception of clause 2.3:
 
 - **Numen Compute**: the audio of dictation, the messages to the Numen agent with the text of the notes it reads, and, once you turn on search by meaning, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
 - **Numen Sync**: the files of the vaults you choose to sync, encrypted on your device so that we cannot read them. See the [Privacy Policy of Numen Sync](/sync/privacy).
