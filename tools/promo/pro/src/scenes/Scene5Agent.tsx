@@ -29,7 +29,8 @@ const SPEECH_FROM = 462
 const SPEECH_STEP = 13
 const RELEASED_AT = 588
 const SENT_AT = 608
-const ANSWERED_AT = 624
+const ANSWERED_AT = 618
+const NODE_FROM = 634
 
 const PHONE_WIDTH = 380
 const BEZEL = 12
@@ -162,7 +163,8 @@ const PhoneScreen: React.FC<{ readonly frame: number }> = ({ frame }) => {
   const { part, added } = shots.phone
   const message = getMessagePicture(frame)
   const messageIn = interpolate(frame, [SPEECH_FROM, SPEECH_FROM + 8], [0, 1], CLAMP)
-  const answer = Math.min(frame - ANSWERED_AT, added - 1)
+  const answer = interpolate(frame, [NODE_FROM, NODE_FROM + added - 1], [0, added - 1], CLAMP)
+  const messageOut = interpolate(frame, [ANSWERED_AT, NODE_FROM], [1, 0], CLAMP)
 
   return (
     <div
@@ -174,16 +176,16 @@ const PhoneScreen: React.FC<{ readonly frame: number }> = ({ frame }) => {
       }}
     >
       <Img src={getPicture('phone')} style={{ width: '100%', display: 'block' }} />
-      {message !== null && (
-        <Img
-          src={getPicture(message)}
-          style={{ ...placePart(part, PHONE), opacity: messageIn }}
-        />
-      )}
-      {answer >= 0 && (
+      {frame >= ANSWERED_AT && (
         <Img
           src={getPicture(getNumbered('added', answer))}
           style={{ position: 'absolute', inset: 0, width: '100%' }}
+        />
+      )}
+      {message !== null && (
+        <Img
+          src={getPicture(message)}
+          style={{ ...placePart(part, PHONE), opacity: messageIn * messageOut }}
         />
       )}
       <Touch x="87.5%" y="94.3%" from={HOLD_FROM} to={RELEASED_AT} frame={frame} />

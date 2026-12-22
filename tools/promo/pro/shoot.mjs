@@ -18,9 +18,12 @@ const QUESTION = 'What do my notes say about entropy?'
 const REQUEST = 'Add a note on black holes under Entropy'
 const ANSWER_WORDS = 91
 
-/** How many pictures of the answer arriving on the phone, and the time between them. */
+/**
+ * How many pictures of the answer arriving on the phone, and the time of the page between them: less than one frame of
+ * the video, so that the new note comes in slowly enough to be seen.
+ */
 const ADDED_FRAMES = 60
-const FRAME_MS = 1000 / 60
+const FRAME_MS = 1000 / 150
 
 /** The top of the part of the phone the message and the answer take. */
 const PHONE_PART_TOP = 560
