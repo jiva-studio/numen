@@ -8,6 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { PluginRefusal } from '@/shared/testing/pluginFetch'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -289,6 +290,76 @@ describe('SettingsScreen with the devices of the identity', () => {
     await tap('Back')
     await flushPromises()
     expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('100 GB yearly')
+  })
+})
+
+describe('SettingsScreen with the cloud data of the identity', () => {
+  async function openAccount(setup: PhoneSetup = {}) {
+    const opened = await openSettings(setup, ['account'])
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(opened.screen.findAll('[data-testid="device"]')).toHaveLength(2)
+    })
+    return opened
+  }
+
+  const hasDeleteRow = (screen: VueWrapper): boolean => screen.find('[data-testid="delete-cloud-data"]').exists()
+
+  it('deletes the cloud data on the account server after the sheet asks and says it is deleted', async () => {
+    const { screen, plugin } = await openAccount()
+
+    await tap(/Delete cloud data/)
+    expect(document.body.textContent).toContain('The cloud copies of your vaults are deleted now. They cannot be restored.')
+    await tap('Delete')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(plugin.getRequests('DeleteCloudData')).toHaveLength(1)
+      expect(screen.text()).toContain('The cloud data of this identity is deleted. Syncing is stopped.')
+    })
+    expect(hasDeleteRow(screen)).toBe(false)
+  })
+
+  it('asks nothing of the account server when the person cancels the sheet', async () => {
+    const { screen, plugin } = await openAccount()
+
+    await tap(/Delete cloud data/)
+    await tap('Cancel')
+
+    expect(plugin.getRequests('DeleteCloudData')).toHaveLength(0)
+    expect(hasDeleteRow(screen)).toBe(true)
+  })
+
+  it('offers no deletion of the cloud data while the account server is not chosen on this phone', async () => {
+    const { screen } = await openAccount({
+      answers: { GetSubscription: { ...createSubscription('none'), isChosen: false } },
+    })
+
+    expect(hasDeleteRow(screen)).toBe(false)
+  })
+
+  it('says the cloud data is deleted, and offers no deletion, once this phone deleted it', async () => {
+    const { screen } = await openAccount({
+      answers: { GetAccountState: { hasIdentity: true, account: 'invented', isDeleted: true } },
+    })
+
+    expect(hasDeleteRow(screen)).toBe(false)
+    expect(screen.text()).toContain('The cloud data of this identity is deleted. Syncing is stopped.')
+  })
+
+  it('keeps the deletion offered and says why when the account server does not answer', async () => {
+    const { screen } = await openAccount({
+      answers: { DeleteCloudData: new PluginRefusal('unavailable', 'The account server is not available.', 503) },
+    })
+
+    await tap(/Delete cloud data/)
+    await tap('Delete')
+
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(screen.get('[role="alert"]').text()).toBe('The account server is not available.')
+    })
+    expect(hasDeleteRow(screen)).toBe(true)
   })
 })
 

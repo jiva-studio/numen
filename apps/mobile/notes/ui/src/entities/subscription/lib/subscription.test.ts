@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readPlans, readSubscription, type ServedSubscription } from './subscription'
+import { readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
 
 const GB = 2 ** 30
 
@@ -53,5 +53,16 @@ describe('readSubscription', () => {
     expect(readSubscription(served({ phase: 'none' }))).toBeNull()
     expect(readSubscription(served({ phase: '' }))).toBeNull()
     expect(readSubscription(served({ phase: 'deleted' }))).toBeNull()
+  })
+})
+
+describe('readChoice', () => {
+  it('reads the choice of the account server and the role of the identity in its subscription', () => {
+    expect(readChoice(served({ isChosen: true, role: 'member' }))).toEqual({ isChosen: true, role: 'member' })
+    expect(readChoice(served({ isChosen: false }))).toEqual({ isChosen: false, role: '' })
+  })
+
+  it('reads no choice without an identity', () => {
+    expect(readChoice(served({ hasIdentity: false, isChosen: true }))).toEqual({ isChosen: false, role: '' })
   })
 })

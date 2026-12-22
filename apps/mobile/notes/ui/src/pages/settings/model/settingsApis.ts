@@ -9,6 +9,7 @@ import type { useDictationLanguage } from '@/features/dictation'
 import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
+import type { CloudDataApi } from '@/entities/cloud-data'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { ThemeSource } from '@/entities/theme'
 
@@ -25,6 +26,7 @@ export interface SettingsApis {
   readonly words: RecoveryWordsApi
   readonly settings: PluginSettingsApi
   readonly subscription: SubscriptionApi
+  readonly cloudData: CloudDataApi
   readonly search: SearchSettingsApi
   readonly timer: Timer
   readonly language: ReturnType<typeof useDictationLanguage>

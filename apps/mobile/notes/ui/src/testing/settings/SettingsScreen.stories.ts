@@ -66,6 +66,28 @@ export const AccountDeleteIdentity: Story = {
   },
 }
 
+/** Delete cloud data asks first, in the alarm colour, what the deletion removes and what stays. */
+export const AccountDeleteCloudData: Story = {
+  args: { start: ['account'] },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await getCanvas(canvasElement).findByRole('button', { name: 'Delete cloud data' }))
+    const remove = await within(document.body).findByRole('button', { name: 'Delete' })
+    await waitFor(() => expect(remove).toBeVisible())
+  },
+}
+
+/** Once the cloud data is deleted, the page says so and offers its deletion no more. */
+export const AccountCloudDataDeleted: Story = {
+  args: { start: ['account'] },
+  play: async (context) => {
+    await AccountDeleteCloudData.play?.(context)
+    await userEvent.click(within(document.body).getByRole('button', { name: 'Delete' }))
+    await expect(
+      await getCanvas(context.canvasElement).findByText('The cloud data of this identity is deleted. Syncing is stopped.'),
+    ).toBeVisible()
+  },
+}
+
 /** Create identity shows the new words with Save, Copy and Written down beside Back. */
 export const AccountCreate: Story = {
   args: { setup: { hasIdentity: false }, start: ['account'] },

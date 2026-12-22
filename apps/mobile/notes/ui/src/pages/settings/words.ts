@@ -96,6 +96,17 @@ export const WORDS = {
   deleteIdentityTitle: 'Delete the identity from this device?',
   deleteIdentityWarning:
     'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
+  deleteCloudData: 'Delete cloud data',
+  deleteCloudDataWarning: (role: 'owner' | 'member' | ''): string =>
+    [
+      'The cloud copies of your vaults are deleted now. They cannot be restored.',
+      'Your notes stay on your devices.',
+      ...(role === 'owner' ? ['Your subscription is cancelled now and is not charged again.'] : []),
+      ...(role === 'member'
+        ? ['Your key is released and can be linked to another identity. The buyer’s subscription continues.']
+        : []),
+    ].join(' '),
+  cloudDataDeleted: 'The cloud data of this identity is deleted. Syncing is stopped.',
   // The subscription, as plugins/numen-account says it; the store's lines are the phone's own.
   subscription: 'Subscription',
   noSubscriptionText:
