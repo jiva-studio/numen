@@ -30,7 +30,7 @@
     "globals": "^17.15.0",
     "gplint": "^2.6.2",
     "jsqr": "^1.4.0",
-    "lucide": "^1.91.0",
+    "lucide": "^1.92.0",
     "playwright": "^1.66.0",
     "playwright-bdd": "^9.2.1",
     "typescript": "^6.0.3",

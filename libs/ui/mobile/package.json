@@ -32,7 +32,7 @@
     "vue": "^3.5.47"
   },
   "dependencies": {
-    "@lucide/vue": "^1.91.0",
+    "@lucide/vue": "^1.92.0",
     "@numen/ui": "*",
     "reka-ui": "^2.12.0"
   },

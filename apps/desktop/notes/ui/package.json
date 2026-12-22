@@ -16,7 +16,7 @@
     "test:stories": "node ../../../../tools/ci-stories/run.mjs apps/desktop/notes/ui apps/desktop/notes/ui/src"
   },
   "dependencies": {
-    "@lucide/vue": "^1.91.0",
+    "@lucide/vue": "^1.92.0",
     "@numen/core-client": "*",
     "@numen/plugin-host": "*",
     "@numen/plugin-manager": "*",
