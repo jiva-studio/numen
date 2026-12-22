@@ -124,6 +124,7 @@ function onDeleteCloudData(): void {
       <ValueRow
         v-if="cloudData.canDelete.value"
         :title="WORDS.deleteCloudData"
+        :detail="WORDS.deleteCloudDataTitle"
         data-testid="delete-cloud-data"
         @open="isDeletingCloudData = true"
       />

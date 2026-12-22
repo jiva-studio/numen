@@ -97,6 +97,7 @@ export const WORDS = {
   deleteIdentityWarning:
     'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
   deleteCloudData: 'Delete cloud data',
+  deleteCloudDataTitle: 'Delete the cloud copies of your vaults?',
   deleteCloudDataWarning: (role: 'owner' | 'member' | ''): string =>
     [
       'The cloud copies of your vaults are deleted now. They cannot be restored.',
