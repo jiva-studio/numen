@@ -1,6 +1,6 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
-import { createRelations } from '@numen/plugin-host'
+import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
@@ -25,6 +25,7 @@ import { createUsageApi, type UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
+  followRenames,
   readOpenVault,
   watchVaultChanges,
   type Vault,
@@ -62,6 +63,7 @@ interface MobileServices {
   readonly notes: NoteApi
   readonly files: FileApi & { readonly text: FileTextApi }
   readonly watchVault: WatchVaultChanges
+  readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
@@ -118,6 +120,20 @@ function createFocus() {
   }
 }
 
+function createChangeReporter(
+  phone: PhonePluginHost,
+  focus: ReturnType<typeof createFocus>,
+): (event: VaultChangeEvent) => void {
+  return (event) => {
+    phone.emitVaultChange(event)
+    followRenames(event, [focus.lastPath, focus.plexPath])
+  }
+}
+
+function getShippedPlugins(): readonly string[] {
+  return JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
+}
+
 function createLimitLineReader(health: PluginHealthApi): () => Promise<string | undefined> {
   return async () => {
     const lines = await health.readHealthLines()
@@ -165,10 +181,9 @@ export async function startMobileApp(): Promise<MobileServices> {
     wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  const shipped = JSON.parse(
-    String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
-  ) as readonly string[]
-  const loading = pluginSettings.api.read().then(() => startPhonePlugins(phone, shipped))
+  const loading = pluginSettings.api
+    .read()
+    .then(() => startPhonePlugins(phone, getShippedPlugins()))
   runInBackground(loading, reportFailure)
   return {
     wire,
@@ -183,6 +198,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       text: createFileTextApi(createFileTextClients(transport)),
     },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
+    reportVaultChange: createChangeReporter(phone, focus),
     phone,
     focus,
     identity,
