@@ -96,11 +96,12 @@ const PAGES: readonly Page[] = [
   },
 ]
 
-/** A desk with pages of notes at its edges, which drift slowly; the middle stays clear for the scenes. */
+/** A desk with pages of notes at its edges, which sway as in a light draught; the middle stays clear for the scenes. */
 export const Backdrop: React.FC = () => {
   const frame = useCurrentFrame()
-  const { durationInFrames } = useVideoConfig()
+  const { durationInFrames, fps } = useVideoConfig()
   const drift = interpolate(frame, [0, durationInFrames], [0, 1])
+  const seconds = frame / fps
 
   return (
     <AbsoluteFill
@@ -110,8 +111,8 @@ export const Backdrop: React.FC = () => {
         fontFamily: FONTS.sans,
       }}
     >
-      {PAGES.map((page) => (
-        <NotePage key={page.title} page={page} drift={drift} />
+      {PAGES.map((page, index) => (
+        <NotePage key={page.title} page={page} drift={drift} sway={getSway(seconds, index)} />
       ))}
       <AbsoluteFill
         style={{
@@ -130,8 +131,35 @@ export const Backdrop: React.FC = () => {
   )
 }
 
-const NotePage: React.FC<{ readonly page: Page; readonly drift: number }> = ({ page, drift }) => {
-  const moved = (drift - 0.5) * (page.isFar ? 24 : 56)
+interface Sway {
+  readonly x: number
+  readonly y: number
+  readonly angle: number
+}
+
+/** Where a page is in its sway, each part from -1 to 1; every page has a pace and a start of its own. */
+const getSway = (seconds: number, index: number): Sway => {
+  const pace = (Math.PI * 2) / (6.5 + index * 0.7)
+  const start = index * 2.1
+  return {
+    x: Math.sin(seconds * pace * 0.8 + start),
+    y: Math.sin(seconds * pace + start * 1.7),
+    angle: Math.sin(seconds * pace * 0.9 + start * 0.6),
+  }
+}
+
+interface NotePageProps {
+  readonly page: Page
+  /** How much of the video has passed, from 0 to 1. */
+  readonly drift: number
+  readonly sway: Sway
+}
+
+const NotePage: React.FC<NotePageProps> = ({ page, drift, sway }) => {
+  const strength = page.isFar ? 0.5 : 1
+  const x = sway.x * 10 * strength
+  const y = (0.5 - drift) * 56 * strength + sway.y * 14 * strength
+  const angle = page.angle + sway.angle * 1.1 * strength
   return (
     <div
       style={{
@@ -149,7 +177,7 @@ const NotePage: React.FC<{ readonly page: Page; readonly drift: number }> = ({ p
         lineHeight: 1.45,
         boxShadow: '0 30px 64px rgba(42, 52, 40, 0.24), 0 4px 12px rgba(42, 52, 40, 0.12)',
         filter: `blur(${page.isFar ? 3.4 : 1.4}px)`,
-        transform: `translateY(${-moved}px) rotate(${page.angle + (drift - 0.5) * 1.2}deg)`,
+        transform: `translate(${x}px, ${y}px) rotate(${angle}deg)`,
       }}
     >
       <div style={{ marginBottom: 18, fontSize: 36, fontWeight: 700, letterSpacing: '-0.02em', color: '#6E675A' }}>
