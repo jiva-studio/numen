@@ -52,8 +52,9 @@ func (s *Server) serveListenStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.used >= s.limit {
+		code := s.limitCode
 		s.mu.Unlock()
-		writeLimit(w)
+		writeLimit(w, code)
 		return
 	}
 	index := len(s.streams)

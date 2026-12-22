@@ -82,7 +82,7 @@ func (s *Server) serveListen(w http.ResponseWriter, r *http.Request) {
 	}
 	s.listened = append(s.listened, ListenRequest{Query: r.URL.Query(), ContentType: r.Header.Get("Content-Type"), Body: body})
 	if s.used+1 > s.limit {
-		writeLimit(w)
+		writeLimit(w, s.limitCode)
 		return
 	}
 	s.used++

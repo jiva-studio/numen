@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -23,6 +24,11 @@ const QuietPeriod = 8 * time.Second
 // shortestPause is the least a refusal of the search source holds indexing for, so a source that names a time
 // already passed is not asked again at once.
 const shortestPause = time.Minute
+
+// longestPause is the most a refusal of the search source holds indexing for before one new try, whatever time the
+// source names: the refusal ends early when the account gets a larger plan. The connection of the source may be set
+// aside for connection.MaxCooldown when the plan changes, so the try after that still comes within the hour.
+const longestPause = time.Hour - connection.MaxCooldown
 
 // Events receives the progress and results of indexing a vault.
 type Events interface {
@@ -135,7 +141,7 @@ func (w *Worker) openReading(
 }
 
 func (w *Worker) waitUntil(at time.Time) <-chan time.Time {
-	return w.createTimer(max(at.Sub(w.now()), shortestPause))
+	return w.createTimer(min(max(at.Sub(w.now()), shortestPause), longestPause))
 }
 
 func (w *Worker) waitForQuiet() <-chan time.Time { return w.createTimer(w.debounce) }

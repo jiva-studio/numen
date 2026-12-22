@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
@@ -185,27 +186,40 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
 	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
-	dictation := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
+	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: limitedListener{server: streams, limits: limits}})
 	return services{
-		provider: &provider{embed: embeddings, chat: chats, dictate: dictation, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
+		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions,
 		speech:   limitedSpeech{server: compute.New(fileClient), limits: limits},
 		offer:    offer,
 	}
 }
 
-// limitedSpeech is the transcription service of the Compute server that keeps the health item of its limit.
+// limitedSpeech is the transcription service of the Compute server that keeps the health item of the limit.
 type limitedSpeech struct {
 	server ports.SpeechServer
 	limits *limitnotice.Notice
 }
 
-// TranscribeRecording sends the recording and reports or clears the transcription limit by the answer.
+// TranscribeRecording sends the recording and reports or clears the limit by the answer.
 func (s limitedSpeech) TranscribeRecording(ctx context.Context, address, token string, recording transcript.Recording) ([]transcript.Cue, error) {
 	cues, err := s.server.TranscribeRecording(ctx, address, token, recording)
-	s.limits.Update(ctx, limitnotice.Transcription, err)
+	s.limits.Update(ctx, err)
 	return cues, err
+}
+
+// limitedListener is the speech recognition of the Compute server that keeps the health item of the limit.
+type limitedListener struct {
+	server ports.Listener
+	limits *limitnotice.Notice
+}
+
+// OpenListen opens the recognition and reports or clears the limit by the answer.
+func (l limitedListener) OpenListen(ctx context.Context, address, token string, stream dictation.Stream) (ports.ListenStream, error) {
+	listening, err := l.server.OpenListen(ctx, address, token, stream)
+	l.limits.Update(ctx, err)
+	return listening, err
 }
 
 // hostClients are the clients of the host the transcriptions work through.

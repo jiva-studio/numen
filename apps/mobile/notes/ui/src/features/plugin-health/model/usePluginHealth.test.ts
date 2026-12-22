@@ -11,8 +11,8 @@ import { usePluginHealth } from './usePluginHealth'
 
 const LIMIT = {
   pluginId: 'org.example.compute',
-  key: 'chat-limit',
-  text: 'Example chat limit reached until 1 January 2027',
+  key: 'limit',
+  text: 'Monthly limit reached until 1 January 2027',
 }
 
 function createHealthCore() {
@@ -41,7 +41,7 @@ describe('the health items of the plugins', () => {
     isShown.value = true
     await flushPromises()
     expect(health?.lines.value).toStrictEqual([
-      { id: 'org.example.compute/chat-limit', text: LIMIT.text, severity: 'error' },
+      { id: 'org.example.compute/limit', text: LIMIT.text, severity: 'error' },
     ])
 
     isShown.value = false

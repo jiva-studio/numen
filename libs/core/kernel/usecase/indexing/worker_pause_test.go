@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
@@ -104,6 +105,12 @@ func (m *manualTimers) waitFor(t *testing.T, d time.Duration) chan time.Time {
 		case <-time.After(time.Millisecond):
 		}
 	}
+}
+
+func (m *manualTimers) getLast() chan time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.started[len(m.started)-1].fire
 }
 
 func (m *manualTimers) count() int {
@@ -203,10 +210,10 @@ func (s *pausedSession) waitForEveryVector(t *testing.T) {
 func testAPauseOfTheSourceHoldsIndexingUntilItsTime(t *testing.T, openReading openFunc) {
 	t.Helper()
 	now := time.Date(2026, time.December, 17, 9, 0, 0, 0, time.UTC)
-	until := now.Add(36 * time.Hour)
+	until := now.Add(20 * time.Minute)
 	s := startPausedSession(t, openReading, now, until)
 
-	resumeTimer := s.timers.waitFor(t, 36*time.Hour)
+	resumeTimer := s.timers.waitFor(t, 20*time.Minute)
 	paused := waitForTask(t, s.events, "the pause", func(task *work.Task) bool { return task != nil && task.Kind == work.KindNotice })
 	if paused.Error != "" || !strings.Contains(paused.Title+" "+paused.About, "paused") || !strings.Contains(paused.About, until.UTC().Format("2 January 2006")) {
 		t.Errorf("the list shows %+v, want the search by meaning paused until %v", *paused, until)
@@ -234,6 +241,35 @@ func testAPauseOfTheSourceHoldsIndexingUntilItsTime(t *testing.T, openReading op
 	}
 }
 
+func testALongPauseIsTriedAgainWithinAnHour(t *testing.T, openReading openFunc) {
+	t.Helper()
+	now := time.Date(2026, time.December, 17, 9, 0, 0, 0, time.UTC)
+	until := now.Add(27 * 24 * time.Hour)
+	s := startPausedSession(t, openReading, now, until)
+	// The core keeps a connection set aside for up to connection.MaxCooldown after a refusal, so a try may still fail
+	// that long after the account moved to a larger plan.
+	if longestPause+connection.MaxCooldown > time.Hour {
+		t.Fatalf("a pause of %v and a cooldown of %v last over an hour", longestPause, connection.MaxCooldown)
+	}
+
+	first := s.timers.waitFor(t, longestPause)
+	asked := s.model.getCalls()
+	started := s.timers.count()
+	first <- now.Add(longestPause)
+	waitUntil(t, "a second pause", func() bool { return s.timers.count() > started })
+	if s.model.getCalls() == asked {
+		t.Fatal("the source was not asked again before its reset date")
+	}
+	paused := waitForTask(t, s.events, "the pause", func(task *work.Task) bool { return task != nil && task.Kind == work.KindNotice })
+	if !strings.Contains(paused.About, until.UTC().Format("2 January 2006")) {
+		t.Errorf("the list shows %+v, want the pause until %v", *paused, until)
+	}
+
+	s.model.resume()
+	s.timers.getLast() <- now.Add(2 * longestPause)
+	s.waitForEveryVector(t)
+}
+
 func testAPauseUntilATimePassedWaitsTheShortestPause(t *testing.T, openReading openFunc) {
 	t.Helper()
 	now := time.Date(2026, time.December, 17, 9, 0, 0, 0, time.UTC)
@@ -246,7 +282,7 @@ func testAChangedSourceEndsThePause(t *testing.T, openReading openFunc) {
 	t.Helper()
 	now := time.Date(2026, time.December, 17, 9, 0, 0, 0, time.UTC)
 	s := startPausedSession(t, openReading, now, now.Add(36*time.Hour))
-	s.timers.waitFor(t, 36*time.Hour)
+	s.timers.waitFor(t, longestPause)
 	asked := s.model.getCalls()
 
 	s.model.rename("Vector Embeddings, another connection")

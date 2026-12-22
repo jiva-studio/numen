@@ -22,7 +22,7 @@ var (
 	// ErrChangedIdentity means a label is used by a reader with another root and the caller has not confirmed.
 	ErrChangedIdentity = errors.New("this person has another identity than before")
 	// ErrReaderNotAdded means the server refused to add the reader and gave no reason: the root may have no account.
-	ErrReaderNotAdded = errors.New("the reader could not be added; the reader may not have signed in to Numen Sync yet")
+	ErrReaderNotAdded = errors.New("the reader could not be added; the reader may not have signed in to sync yet")
 	// ErrNotForThisAccount means an invitation names the fingerprint of another reader.
 	ErrNotForThisAccount = errors.New("this invitation is for another person")
 	// ErrAlreadyReceived means this device holds the share already.
@@ -142,7 +142,7 @@ func GetRotationPendingText(folders []string) string {
 		quoted[i] = strconv.Quote(folder)
 	}
 	if len(folders) == 1 {
-		return fmt.Sprintf("The shared folder %s needs a new key before notes are sent; Numen Sync tries again on the next sync", quoted[0])
+		return fmt.Sprintf("The shared folder %s needs a new key before notes are sent; the next sync tries again", quoted[0])
 	}
-	return fmt.Sprintf("The shared folders %s need a new key before notes are sent; Numen Sync tries again on the next sync", strings.Join(quoted, ", "))
+	return fmt.Sprintf("The shared folders %s need a new key before notes are sent; the next sync tries again", strings.Join(quoted, ", "))
 }

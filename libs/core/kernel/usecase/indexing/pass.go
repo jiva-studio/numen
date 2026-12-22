@@ -325,7 +325,7 @@ func (p *pass) pause(until time.Time, source searchsource.Description) {
 	p.paused = sourcePause{timer: p.env.waitUntil(until), source: source}
 }
 
-// sourcePause is a refusal of the search source to index: timer runs until the time it indexes again from, and a
+// sourcePause is a refusal of the search source to index: timer runs until the next try, and a
 // description other than source, the one that refused, ends it.
 type sourcePause struct {
 	timer  <-chan time.Time
