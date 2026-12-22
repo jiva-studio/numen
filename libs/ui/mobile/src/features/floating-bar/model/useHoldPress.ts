@@ -1,6 +1,5 @@
 import { onScopeDispose, ref, type Ref } from 'vue'
 import type { Timer } from '@/shared/api/timer'
-import { getSlide, isCancelReached } from '@/shared/lib/gesture'
 
 /** How long a finger stays down before a press is a hold, in milliseconds. */
 const HOLD_DELAY = 260
@@ -15,9 +14,7 @@ export interface HoldPressActions {
 /** The state of a press and the handlers the button wires. */
 export interface HoldPress {
   readonly isHeld: Readonly<Ref<boolean>>
-  readonly slide: Readonly<Ref<number>>
   readonly onPointerDown: (event: PointerEvent) => void
-  readonly onPointerMove: (event: PointerEvent) => void
   readonly onPointerUp: () => void
   readonly onPointerCancel: () => void
   readonly onClick: () => void
@@ -28,14 +25,11 @@ export interface HoldPress {
  * Reads a press of one button as a tap or a hold. A finger lifted before the
  * delay is a tap, which arrives as the click, so a key press is a tap too. A
  * finger kept down past the delay starts a hold that lasts while it is down;
- * sliding it left past the cancel distance, or the browser taking the pointer
- * away, ends the hold without keeping it. The click that follows a hold is no
- * tap.
+ * the browser taking the pointer away ends the hold without keeping it. The
+ * click that follows a hold is no tap.
  */
 export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress {
   const isHeld = ref(false)
-  const slide = ref(0)
-  let startX = 0
   let pending: number | null = null
   let isClickSpent = false
 
@@ -47,7 +41,6 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
 
   const endHold = (isKept: boolean): void => {
     isHeld.value = false
-    slide.value = 0
     isClickSpent = true
     actions.onHoldEnd(isKept)
   }
@@ -55,7 +48,6 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
   const startHold = (): void => {
     pending = null
     isHeld.value = true
-    slide.value = 0
     actions.onHoldStart()
   }
 
@@ -66,19 +58,12 @@ export function useHoldPress(timer: Timer, actions: HoldPressActions): HoldPress
 
   return {
     isHeld,
-    slide,
     onPointerDown: (event) => {
       if (event.button !== 0 || isHeld.value) return
       isClickSpent = false
       capturePointer(event)
-      startX = event.clientX
       cancelPendingHold()
       pending = timer.start(startHold, HOLD_DELAY)
-    },
-    onPointerMove: (event) => {
-      if (!isHeld.value) return
-      slide.value = getSlide(startX, event.clientX)
-      if (isCancelReached(slide.value)) endHold(false)
     },
     onPointerUp: () => {
       cancelPendingHold()

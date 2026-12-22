@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/** The words a dictation has just heard, drawn over the message field, appearing letter by letter. */
+import { computed } from 'vue'
+import { getTimedLetters } from '../../lib/letters'
+
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   before: string
@@ -10,9 +14,12 @@ const props = defineProps<{
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ settled: [] }>()
 
+/* ---------------------------------- State ---------------------------------- */
+const words = computed(() => getTimedLetters(props.parts))
+
 /* -------------------------------- Handlers -------------------------------- */
-function onAnimationEnd(index: number): void {
-  if (index === props.lastWord) emit('settled')
+function onAnimationEnd(word: number, letter: number): void {
+  if (word === props.lastWord && letter === (words.value[word]?.length ?? 0) - 1) emit('settled')
 }
 </script>
 
@@ -21,13 +28,19 @@ function onAnimationEnd(index: number): void {
     <span class="dictation-preview__line" :style="{ transform: `translateY(${-scrollTop}px)` }">
       <span v-text="before" />
       <span
-        v-for="(part, index) in parts"
-        :key="index"
-        :class="{ 'dictation-preview__word': part.trim() }"
-        :style="{ animationDelay: `${Math.min(index * 22, 154)}ms` }"
-        @animationend="onAnimationEnd(index)"
-        v-text="part"
-      />
+        v-for="(letters, word) in words"
+        :key="word"
+        :class="{ 'dictation-preview__word': parts[word]?.trim() }"
+      >
+        <span
+          v-for="({ letter, delay }, index) in letters"
+          :key="index"
+          class="dictation-preview__letter"
+          :style="{ animationDelay: `${delay}ms` }"
+          @animationend="onAnimationEnd(word, index)"
+          v-text="letter"
+        />
+      </span>
     </span>
   </span>
 </template>
@@ -45,8 +58,8 @@ function onAnimationEnd(index: number): void {
   display: block;
 }
 
-.dictation-preview__word {
-  animation: numen-dictation-reveal var(--numen-motion) ease-out both;
+.dictation-preview__letter {
+  animation: numen-dictation-reveal 140ms ease-out both;
 }
 
 @keyframes numen-dictation-reveal {
@@ -60,7 +73,7 @@ function onAnimationEnd(index: number): void {
     display: none;
   }
 
-  .dictation-preview__word {
+  .dictation-preview__letter {
     animation: none;
   }
 }

@@ -3,18 +3,20 @@
  * The agent button of a floating bar and the message field that grows out of
  * it. A tap opens the field and moves focus into it; with words in the field
  * a tap sends them. A finger held on the button records while it is down
- * (`record` start and stop), and sliding it to the left cancels the recording,
- * marking the close button as it comes near. The field grows with its text up
- * to six lines and scrolls after that. A pinned field stays open and has no
- * close button; otherwise Escape or the close button closes and empties it.
+ * (`record` start and stop). The field grows with its text up
+ * to six lines and scrolls after that; a text of more than one line takes the
+ * whole width, over a row with the buttons. A swipe down
+ * or Escape closes the field and keeps its text as a draft. Clear, under a
+ * long text, empties it. A pinned field stays open.
  */
-import { ArrowUp, MessageCircle, Mic, X } from '@lucide/vue'
-import { computed, useTemplateRef, watch } from 'vue'
+import { ArrowUp, MessageCircle, Mic } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
-import { getSlideOpacity, getSlideShift, isCancelNear } from '@/shared/lib/gesture'
+import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { useDictationPreview } from '../../model/useDictationPreview'
 import { useMessageField } from '../../model/useMessageField'
+import { useWideField } from '../../model/useWideField'
 import DictationPreview from './DictationPreview.vue'
 import {
   MESSAGE_FIELD_WORDS,
@@ -48,6 +50,7 @@ const emit = defineEmits<{ send: [text: string]; record: [step: 'start' | 'stop'
 
 /* --------------------------------- State ---------------------------------- */
 const field = useTemplateRef<HTMLTextAreaElement>('field')
+const grow = useTemplateRef<HTMLElement>('grow')
 const agent = useTemplateRef<InstanceType<typeof FloatingButton>>('agent')
 
 const message = useMessageField({
@@ -71,12 +74,17 @@ const isFinishing = computed(() => props.dictation?.isFinishing === true)
 const dictationPreview = useDictationPreview(text, () => props.dictation?.recognition, field)
 const { preview, scrollTop } = dictationPreview
 
-const isCloseMarked = computed(() => isCancelNear(press.slide.value))
+const isWide = useWideField(text, isOpen, () => {
+  const { clientHeight = 0 } = grow.value ?? {}
+  const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
+  return line > 0 && clientHeight > line * 1.5
+})
+const isLong = ref(false)
+const canClear = computed(
+  () => state.value.isOpen && isWide.value && !state.value.isRecording && !isFinishing.value,
+)
 
-const slideStyle = computed(() => ({
-  transform: `translateX(${getSlideShift(press.slide.value)}px)`,
-  opacity: getSlideOpacity(press.slide.value),
-}))
+let swipeFrom: number | null = null
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
@@ -87,9 +95,35 @@ watch(
   { flush: 'post' },
 )
 
+watch(
+  text,
+  () => {
+    const { scrollHeight = 0, clientHeight = 0 } = field.value ?? {}
+    isLong.value = scrollHeight > clientHeight + 1
+  },
+  { flush: 'post' },
+)
+
 /* -------------------------------- Handlers -------------------------------- */
 function onClose(): void {
-  message.close()
+  if (!props.isPinned && !isFinishing.value && !state.value.isRecording) message.close()
+}
+
+function onSwipeStart(event: PointerEvent): void {
+  // A mouse selects the text it is dragged over, so only its drag of the grip closes the field.
+  const isOnGrip = event.target instanceof Element && event.target.matches('.message-field__grip')
+  swipeFrom = event.pointerType === 'mouse' && !isOnGrip ? null : event.clientY
+}
+
+function onSwipeEnd(event: PointerEvent): void {
+  const from = swipeFrom
+  swipeFrom = null
+  if (from !== null && isDismissSwipe(event.clientY - from)) onClose()
+}
+
+function onClear(): void {
+  message.clear()
+  field.value?.focus()
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -107,20 +141,23 @@ function onKeyDown(event: KeyboardEvent): void {
   >
     <div
       class="message-field__box"
-      :class="{ 'message-field__box--has-leading': isPinned && $slots.leading }"
+      :class="{ 'message-field__box--wide': isWide }"
       :style="{ marginInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
+      @pointerdown="onSwipeStart"
+      @pointerup="onSwipeEnd"
     >
-      <span v-if="isPinned && $slots.leading" class="message-field__leading">
-        <slot name="leading" />
-      </span>
-      <label class="message-field__grow" :style="slideStyle" :data-text="`${text} `">
+      <span v-if="isWide && !isPinned" class="message-field__grip" />
+      <label ref="grow" class="message-field__grow" :data-text="`${text} `">
         <span class="message-field__label">{{ words.fieldLabel }}</span>
         <textarea
           ref="field"
           v-model="text"
           class="message-field__input"
-          :class="{ 'message-field__input--previewed': preview }"
+          :class="{
+            'message-field__input--previewed': preview,
+            'message-field__input--long': isLong,
+          }"
           rows="1"
           :readonly="state.isRecording || isFinishing"
           :aria-busy="isFinishing || undefined"
@@ -142,16 +179,8 @@ function onKeyDown(event: KeyboardEvent): void {
       <p v-if="dictation?.error" class="message-field__feedback" role="alert">
         {{ dictation.error }}
       </p>
-      <button
-        v-if="!isPinned"
-        type="button"
-        class="message-field__close"
-        :class="{ 'message-field__close--near': isCloseMarked }"
-        :aria-label="state.isRecording ? words.cancelLabel : words.closeLabel"
-        :disabled="isFinishing"
-        @click="onClose"
-      >
-        <X :size="20" aria-hidden="true" />
+      <button v-if="canClear" type="button" class="message-field__clear" @click="onClear">
+        {{ words.clearLabel }}
       </button>
     </div>
     <FloatingButton
@@ -161,7 +190,6 @@ function onKeyDown(event: KeyboardEvent): void {
       :label="agentLabel"
       :disabled="isFinishing"
       @pointerdown="press.onPointerDown"
-      @pointermove="press.onPointerMove"
       @pointerup="press.onPointerUp"
       @pointercancel="press.onPointerCancel"
       @keydown="press.onKeyDown"
@@ -183,6 +211,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 .message-field__box {
+  touch-action: none;
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
@@ -191,7 +220,7 @@ function onKeyDown(event: KeyboardEvent): void {
   align-content: end;
   box-sizing: border-box;
   min-block-size: var(--numen-float-size);
-  padding: 0.9375rem 3.625rem;
+  padding: 0.9375rem 3.625rem 0.9375rem 1.25rem;
   border: 1px solid var(--numen-rule);
   border-radius: 1.75rem;
   background: var(--numen-raised);
@@ -204,16 +233,65 @@ function onKeyDown(event: KeyboardEvent): void {
     margin-inline-start var(--numen-motion-float) var(--numen-easing);
 }
 
-.message-field--pinned .message-field__box:not(.message-field__box--has-leading) {
-  padding-inline-start: 1.25rem;
-}
-
 /* An open field takes the height of its text. */
 .message-field--open .message-field__box {
   position: relative;
   opacity: 1;
   clip-path: inset(-3rem round 4.75rem);
   pointer-events: auto;
+}
+
+/* The buttons stand in a row of their own under a text of several lines. */
+.message-field .message-field__box--wide {
+  padding: 1.375rem 1.25rem 3.625rem;
+}
+
+.message-field--pinned .message-field__box--wide {
+  padding-block-start: 0.9375rem;
+}
+
+/* The grip takes a finger over a larger area than its mark. */
+.message-field__grip {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  display: grid;
+  place-items: center;
+  block-size: 1.5rem;
+  margin-inline: auto;
+  inline-size: 6rem;
+}
+
+.message-field__grip::before {
+  content: '';
+  inline-size: 2.25rem;
+  block-size: 0.25rem;
+  border-radius: var(--numen-radius-pill);
+  background: color-mix(in srgb, var(--numen-hushed) 45%, transparent);
+}
+
+.message-field__clear {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  inset-block-end: 0.4375rem;
+  display: grid;
+  place-items: center;
+  block-size: 2.5rem;
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--numen-hushed);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: var(--numen-weight-semibold);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.message-field__clear:focus-visible {
+  outline: var(--numen-ring-width) solid var(--numen-ring);
+  outline-offset: calc(-1 * var(--numen-ring-width));
+  border-radius: var(--numen-radius);
 }
 
 .message-field__feedback {
@@ -251,10 +329,16 @@ function onKeyDown(event: KeyboardEvent): void {
 
 .message-field__input {
   overflow-y: auto;
+  touch-action: none;
   background: transparent;
   color: var(--numen-ink);
   outline: none;
   resize: none;
+}
+
+/* A text longer than the field scrolls under the finger, so a swipe down that closes the field starts at the grip. */
+.message-field__input--long {
+  touch-action: pan-y;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -271,39 +355,6 @@ function onKeyDown(event: KeyboardEvent): void {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.message-field__leading,
-.message-field__close {
-  position: absolute;
-  inset-inline-start: 0.5rem;
-  inset-block-end: 0.4375rem;
-}
-
-.message-field__close {
-  display: grid;
-  place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--numen-radius-pill);
-  background: transparent;
-  color: var(--numen-hushed);
-  cursor: pointer;
-  transition:
-    background-color var(--numen-motion) ease,
-    color var(--numen-motion) ease;
-}
-
-.message-field__close--near {
-  background: var(--numen-alarm);
-  color: var(--numen-surface);
-}
-
-.message-field__close:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: calc(-1 * var(--numen-ring-width));
 }
 
 .message-field__agent {
@@ -327,7 +378,6 @@ function onKeyDown(event: KeyboardEvent): void {
 
 @media (prefers-reduced-motion: reduce) {
   .message-field__box,
-  .message-field__close,
   .message-field__agent {
     transition: none;
   }

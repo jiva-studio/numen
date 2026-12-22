@@ -39,8 +39,7 @@ export function getBarWords(vault: string): FloatingBarWords {
       openLabel: 'Ask Numen; hold to talk',
       sendLabel: 'Send to Numen; hold to talk',
       talkLabel: 'Hold to talk',
-      closeLabel: 'Close',
-      cancelLabel: 'Cancel recording',
+      clearLabel: 'Clear',
     },
   }
 }

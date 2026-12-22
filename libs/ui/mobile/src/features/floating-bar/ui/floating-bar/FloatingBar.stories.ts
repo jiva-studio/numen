@@ -97,9 +97,8 @@ export const UnderAChat: Story = {
   args: { hasPage: true, isPinned: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('button', { name: 'Back' })).toBeVisible()
     await expect(canvas.getByRole('textbox', { name: 'Message' })).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Close' })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
   },
 }
 

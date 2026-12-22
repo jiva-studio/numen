@@ -2,7 +2,7 @@
  * A stand-in for speech recognition on the phone screen: while a recording runs it writes one more word of a
  * fixed sentence into the message every 380 ms, after what the message held when the recording started.
  */
-import { onBeforeUnmount, type Ref } from 'vue'
+import { onBeforeUnmount, shallowRef, type Ref } from 'vue'
 
 /** The sentence the stand-in writes into the message during a recording. */
 export const HEARD =
@@ -11,6 +11,7 @@ export const HEARD =
 const SAID = HEARD.split(' ')
 
 export function useListeningStandIn(message: Ref<string>) {
+  const recognition = shallowRef<{ draft: string; start: number }>()
   let ticker: ReturnType<typeof setInterval> | undefined
   let before = ''
   let heard = 0
@@ -22,7 +23,7 @@ export function useListeningStandIn(message: Ref<string>) {
 
   onBeforeUnmount(stop)
 
-  return (step: 'start' | 'stop' | 'cancel'): void => {
+  const listen = (step: 'start' | 'stop' | 'cancel'): void => {
     stop()
     if (step !== 'start') return
     before = message.value
@@ -30,6 +31,9 @@ export function useListeningStandIn(message: Ref<string>) {
     ticker = setInterval(() => {
       heard = Math.min(heard + 1, SAID.length)
       message.value = [before, ...SAID.slice(0, heard)].join(' ').trim()
+      recognition.value = { draft: message.value, start: before.length }
     }, 380)
   }
+
+  return { listen, recognition }
 }

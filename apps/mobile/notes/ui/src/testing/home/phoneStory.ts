@@ -5,7 +5,7 @@
  * sets the trouble of the core in `trouble` and the vaults on the phone in `onPhone`.
  */
 import type { Meta } from '@storybook/vue3-vite'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
 import type { NoteRequest } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
@@ -74,6 +74,11 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
     setup: () => {
       const phone = loaded['phone'] as Phone
       const message = ref('')
+      const { listen, recognition } = useListeningStandIn(message)
+      const device = computed(() => ({
+        ...phone.device,
+        dictation: { error: null, recognition: recognition.value, isFinishing: false },
+      }))
       const onVaultOpened = (opened: Vault) => {
         phone.lastPath.value = null
         phone.plexPath.value = null
@@ -82,10 +87,11 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
       }
       return {
         ...phone,
+        device,
         message,
         CHATS,
         agent,
-        listen: useListeningStandIn(message),
+        listen,
         onVaultOpened,
       }
     },
