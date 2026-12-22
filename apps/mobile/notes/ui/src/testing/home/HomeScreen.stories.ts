@@ -15,12 +15,12 @@ import {
   openNote,
   openView,
 } from '@/testing/home'
-import { PHONE_STORY } from '@/testing/home/phoneStory'
+import { PHONE_STORY, type PhoneKnobs } from '@/testing/home/phoneStory'
 
-const meta: Meta = { title: 'Phone/Home screen', ...PHONE_STORY }
+const meta: Meta<PhoneKnobs> = { title: 'Phone/Home screen', ...PHONE_STORY }
 
 export default meta
-type Story = StoryObj
+type Story = StoryObj<PhoneKnobs>
 
 /**
  * Plex around the notebook: the real plugin draws the note the vault opens with and its children, and the real Taxonomy
@@ -156,6 +156,24 @@ export const TheVaults: Story = {
     await waitFor(() => expect(within(sheet).getByText(COMPUTE_LIMIT.text)).toBeVisible())
     await userEvent.click(within(sheet).getByRole('button', { name: /^Family/ }))
     await waitFor(() => expect(getButton(canvasElement, 'Family, switch vault')).toBeVisible())
+  },
+}
+
+/** The used allowance in a square after the actions; a tap opens the subscription, and Back there the settings. */
+export const TheVaultsWithUsage: Story = {
+  args: { usedPercent: 50 },
+  parameters: { trouble: { health: [] } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
+    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: 'Subscription, 50% used, resets 12 January' }),
+    )
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Subscription' })).toBeVisible())
+    await userEvent.click(getButton(canvasElement, 'Back'))
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Settings' })).toBeVisible())
   },
 }
 

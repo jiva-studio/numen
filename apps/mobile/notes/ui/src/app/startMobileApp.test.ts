@@ -18,6 +18,7 @@ const native = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
     termsUrl: 'https://example.com/terms',
     privacyUrl: 'https://example.com/privacy',
   })),
@@ -41,7 +42,7 @@ const MANIFEST = {
   frontend: {},
 }
 
-/** How the core answers a method a test names, by the last part of its path. */
+/** How the core answers a method a test names, by the last part of its path or by its service and method. */
 type Replies = Readonly<Record<string, () => Response>>
 
 function answerCore(replies: Replies = {}): string[] {
@@ -50,7 +51,7 @@ function answerCore(replies: Replies = {}): string[] {
     const url = String(input instanceof Request ? input.url : input)
     const method = url.split('/').pop() ?? ''
     called.push(method)
-    const reply = replies[method]
+    const reply = replies[method] ?? replies[url.split('/').slice(-2).join('/')]
     if (reply !== undefined) return reply()
     if (url.endsWith('/WatchVaultChanges')) {
       const signal = init?.signal
@@ -288,6 +289,18 @@ describe('startMobileApp', () => {
       id: PHONE_VAULT_ID,
       state: 'notConnected',
     })
+  })
+
+  it('asks the service of Numen Compute for the used allowance only when it is read', async () => {
+    const usage = { percent: 42, resetsAt: '2027-01-13T21:38:47Z' }
+    const called = answerCore({ 'test.compute.service/GetUsage': createJson(usage) })
+    const services = await startMobileApp()
+    await flushPromises()
+    expect(called).not.toContain('GetUsage')
+
+    const read = await services.menu.usage.getUsage()
+
+    expect(read).toStrictEqual({ ok: true, value: usage })
   })
 
   it('follows the changes of the vault through the core', async () => {

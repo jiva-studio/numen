@@ -26,6 +26,7 @@ const plugin = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
   })),
   openFile: vi.fn(async (_request: { path: string }) => undefined),
 }))
@@ -149,6 +150,7 @@ beforeEach(() => {
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
   })
 })
 
@@ -357,6 +359,7 @@ const NEW_CORE = {
   token: 'n3w-t0ken',
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
+  computeService: 'test.compute.service',
 }
 
 function recordOrigins(method: string): string[] {

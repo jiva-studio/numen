@@ -210,10 +210,11 @@ function onBack(): void {
     :vaults="menu.vaults"
     :identity="identity"
     :open-id="vault.id"
+    :usage="menu.usage"
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
-    @open-settings="pages.open({ kind: 'sync' })"
+    @open-settings="pages.open({ kind: 'sync', start: $event ? [$event] : [] })"
   >
     <template v-if="health.lines.value.length > 0" #health>
       <PluginHealthStatus :lines="health.lines.value" />

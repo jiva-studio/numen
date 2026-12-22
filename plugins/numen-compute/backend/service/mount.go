@@ -1,6 +1,6 @@
 // Package service is the backend of Numen Compute: the composition root, the provider of its connection type, its
-// handler of the shared command app:file.createText, its agent tool transcript_create, and the transcription of the
-// recordings the file change feed names on each onFilesChanged event.
+// handler of the shared command app:file.createText, its agent tool transcript_create, its service md.numen.compute, and
+// the transcription of the recordings the file change feed names on each onFilesChanged event.
 package service
 
 import (
@@ -18,8 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
-	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/compute"
@@ -40,6 +39,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/limitnotice"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/signin"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/usage"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/wire/usagewire"
 )
 
 const (
@@ -67,7 +68,8 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 	return a.auto.HandleEvent(ctx, event)
 }
 
-// Mount serves the provider of the connection type, the handler of app:file.createText and the agent tools on s. The
+// Mount serves the provider of the connection type, the handler of app:file.createText, the agent tools and the service
+// of the plugin on s. The
 // plugin signs in with the identity the host keeps, at the sign-in server of the settings, and calls the Compute
 // server of the settings. The transcriptions end with s.
 func (a *App) Mount(s *server.Server) error {
@@ -114,6 +116,11 @@ func (a *App) Mount(s *server.Server) error {
 	// gomutants:disable-next-line BRANCH_IF reason="the tool spec is constant and valid, so newTools never fails and the branch never runs"
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the tool spec is constant and valid, so newTools never fails and this return never runs"
+		return err
+	}
+	// gomutants:disable-next-line BRANCH_IF reason="the names of the service and of its method are constant and valid, so the mount never fails and the branch never runs"
+	if err := built.usage.Mount(s.NewAPI(api.Service)); err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the names of the service and of its method are constant and valid, so the mount never fails and this return never runs"
 		return err
 	}
 	connection.Mount(s, built.provider.roles())
@@ -164,21 +171,26 @@ type machine struct {
 }
 
 // services is what build makes: the provider of the connection type, the sessions of this device, the transcription
-// service of the Compute server and the offer of its transcription to the agent.
+// service of the Compute server, the offer of its transcription to the agent and the service of the plugin.
 type services struct {
 	provider *provider
 	sessions ports.AccessSessions
 	speech   ports.SpeechServer
 	offer    *agentoffer.Offer
+	usage    *usagewire.Usage
 }
 
 func build(machine machine, settings *hostsettings.Store, httpClient, streamClient, fileClient *http.Client) services {
-	signIn := signin.New(signin.Deps{
+	signInDeps := signin.Deps{
 		Identity: machine.identity,
 		Server:   signinserver.New(settings.GetSignInServer, httpClient, machine.clock.Now),
 		Clock:    machine.clock,
 		Servers:  settings,
-	})
+	}
+	signIn := signin.New(signInDeps)
+	// A live session of signIn means the person used Compute: it offers transcript_create to the agent and has the server
+	// asked for its models. A look at the usage is no such use, so it keeps a session of its own.
+	usageSignIn := signin.New(signInDeps)
 	offer := agentoffer.New(agentoffer.Deps{
 		Sessions: signIn, Identity: machine.identity, Store: machine.offers, Tools: machine.tools, Report: agentoffer.ReportFault(machine.report),
 	})
@@ -187,39 +199,14 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
-	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: limitedListener{server: streams, limits: limits}})
+	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: limitnotice.NewListener(streams, limits)})
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions,
-		speech:   limitedSpeech{server: compute.New(fileClient), limits: limits},
+		speech:   limitnotice.NewSpeechServer(compute.New(fileClient), limits),
 		offer:    offer,
+		usage:    usagewire.New(usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)}), machine.logFailure),
 	}
-}
-
-// limitedSpeech is the transcription service of the Compute server that keeps the health item of the limit.
-type limitedSpeech struct {
-	server ports.SpeechServer
-	limits *limitnotice.Notice
-}
-
-// TranscribeRecording sends the recording and reports or clears the limit by the answer.
-func (s limitedSpeech) TranscribeRecording(ctx context.Context, address, token string, recording transcript.Recording) ([]transcript.Cue, error) {
-	cues, err := s.server.TranscribeRecording(ctx, address, token, recording)
-	s.limits.Update(ctx, err)
-	return cues, err
-}
-
-// limitedListener is the speech recognition of the Compute server that keeps the health item of the limit.
-type limitedListener struct {
-	server ports.Listener
-	limits *limitnotice.Notice
-}
-
-// OpenListen opens the recognition and reports or clears the limit by the answer.
-func (l limitedListener) OpenListen(ctx context.Context, address, token string, stream dictation.Stream) (ports.ListenStream, error) {
-	listening, err := l.server.OpenListen(ctx, address, token, stream)
-	l.limits.Update(ctx, err)
-	return listening, err
 }
 
 // hostClients are the clients of the host the transcriptions work through.

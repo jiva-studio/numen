@@ -13,6 +13,7 @@ import { createSyncApi } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createCloudDataApi } from '@/entities/cloud-data'
+import { createUsageApi, type Usage } from '@/entities/usage'
 import { createSubscriptionApi } from '@/entities/subscription'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
@@ -30,6 +31,7 @@ import {
 import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
+import { NO_IDENTITY } from '../usage'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
@@ -121,6 +123,7 @@ export interface PhoneSetup {
   readonly camera?: ScannerCamera
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
+  readonly usage?: Usage
 }
 
 function createPluginSettings() {
@@ -184,6 +187,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       return {}
     },
     ListPlans: { plans: PLANS },
+    GetUsage: () => setup.usage ?? NO_IDENTITY,
     ...setup.answers,
   })
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
@@ -201,6 +205,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings: createPluginSettings(),
     subscription: createSubscriptionApi(plugins, 'test.account.service'),
+    usage: createUsageApi(plugins, 'test.compute.service'),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(
       createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,

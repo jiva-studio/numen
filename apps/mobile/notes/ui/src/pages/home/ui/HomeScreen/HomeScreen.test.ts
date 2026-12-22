@@ -23,6 +23,7 @@ import {
   agent,
   createStoryPhone,
 } from '@/testing/home'
+import { createStoryUsage } from '@/testing/usage'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -58,7 +59,7 @@ async function mountHome(
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      menu: { vaults: phone.vaults, health: phone.health },
+      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage },
       identity: phone.identity,
       watchVault: phone.watch,
       chats: CHATS,
@@ -454,6 +455,35 @@ describe('the home screen', () => {
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
   })
 
+  it('shows the used allowance in the sheet of vaults and opens the subscription from it', async () => {
+    const phone = createStoryPhone()
+    const usage = createStoryUsage(() => ({ percent: 90, resetsAt: '2027-01-13T12:00:00Z' }))
+    const menu = { vaults: phone.vaults, health: phone.health, usage: usage.api }
+    const home = await mountHome({ menu }, phone)
+    expect(usage.countReads()).toBe(0)
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+    expect(usage.countReads()).toBe(1)
+    const button = document.querySelector<HTMLButtonElement>(
+      '[role="dialog"] [data-testid="open-usage"]',
+    )
+    expect(button?.textContent.trim()).toBe('90')
+    expect(button?.getAttribute('aria-label')).toBe('Subscription, 90% used, resets 13 January')
+
+    button?.click()
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('subscription')
+  })
+
+  it('shows no allowance in the sheet of vaults while its usage is not known', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+
+    expect(document.querySelector('[role="dialog"] [data-testid="open-settings"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="open-usage"]')).toBeNull()
+  })
+
   it('heads the sheet of vaults with what the plugins say does not work', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
@@ -706,7 +736,7 @@ describe('the home screen', () => {
         return phone.vaults.openVault(id)
       },
     }
-    const home = await mountHome({ menu: { vaults, health: phone.health } })
+    const home = await mountHome({ menu: { vaults, health: phone.health, usage: phone.usage } })
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     const family = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Family'),

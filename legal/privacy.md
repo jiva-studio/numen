@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 21 December 2026
+updated: 22 December 2026
 ---
 
 ## Summary
@@ -19,7 +19,7 @@ updated: 21 December 2026
 
 **2.2** A feature that connects to a service sends data to that service when you use it, as described in the documents of that service. For Numen Sync, see the [Privacy Policy of Numen Sync](/sync/privacy). For Numen Compute, see the [Privacy Policy of Numen Compute](/compute/privacy).
 
-**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute.
+**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute. There is one exception: when the application has an Identity and you open the list of vaults or the subscription page on the phone, it signs in to Numen Compute and asks how much of your monthly allowance is used.
 
 **2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
 

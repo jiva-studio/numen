@@ -136,6 +136,8 @@ export const WORDS = {
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
+  used: 'used',
+  resetsOn: (day: string): string => `Resets ${day}`,
   planDetail: (name: string, size: string): string =>
     [PLAN_USAGE[name] ?? '', size].filter((part) => part !== '').join(', '),
   termsOfUse: 'Terms of Use',

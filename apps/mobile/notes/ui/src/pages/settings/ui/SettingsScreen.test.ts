@@ -517,6 +517,32 @@ describe('SettingsScreen with the subscription', () => {
     expect(rows[3]).toContain('35× usage, 250 GB')
   })
 
+  it('shows no usage of the allowance while it is not known', async () => {
+    const { screen } = await openSettings({}, ['subscription'])
+
+    expect(screen.find('[data-testid="usage"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['without a subscription', createSubscription('none')],
+    ['with a yearly subscription', createSubscription('active')],
+    [
+      'with a subscription that renews on the same day',
+      { ...createSubscription('active'), plan: 'plus-month', periodEndAt: '2027-01-12T12:00:00Z' },
+    ],
+  ])('shows the used percent of the allowance and the day it resets %s', async (_state, subscription) => {
+    const usage = { percent: 50, resetsAt: '2027-01-12T12:00:00Z' }
+    const { screen, plugin } = await openSettings({ subscription, usage })
+    expect(plugin.getRequests('GetUsage')).toHaveLength(0)
+
+    await screen.get('[data-testid="settings-subscription"]').trigger('click')
+    await flushPromises()
+
+    expect(plugin.getRequests('GetUsage')).toHaveLength(1)
+
+    expect(screen.get('[data-testid="usage"]').text()).toMatch(/^50%\s*used\s*Resets 12 January$/)
+  })
+
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
     const { screen } = await openSettings({}, ['subscription'])
 

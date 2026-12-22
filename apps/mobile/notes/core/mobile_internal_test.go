@@ -33,6 +33,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
+	computeapi "github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
 
@@ -1298,9 +1300,12 @@ func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
 	}
 }
 
-func TestSyncService_ReturnsTheServiceOfTheSyncPlugin(t *testing.T) {
-	if got := NewCore().SyncService(); got != syncapi.Service {
-		t.Errorf("SyncService() = %q, want %q", got, syncapi.Service)
+func TestGetServiceName_ReturnsTheServiceOfThePlugin(t *testing.T) {
+	want := map[string]string{"sync": syncapi.Service, "account": accountapi.Service, "compute": computeapi.Service, "camera": ""}
+	for plugin, service := range want {
+		if got := NewCore().GetServiceName(plugin); got != service {
+			t.Errorf("GetServiceName(%q) = %q, want %q", plugin, got, service)
+		}
 	}
 }
 

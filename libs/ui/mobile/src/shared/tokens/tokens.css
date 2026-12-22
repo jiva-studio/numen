@@ -52,6 +52,12 @@
   --numen-phone-accent-edge: color-mix(in srgb, var(--numen-accent), #000 22%);
   /* A card that tells of a failure: a title and a quieter line, each one line. */
   --numen-phone-status-card: 4.5rem;
+  /* A number that is the content of a card of its own, its digits set close. */
+  --numen-phone-figure: 3.25rem;
+  --numen-tracking-figure: -0.03em;
+  /* The two layers of a wave that fills a box, laid over its ground; text in the ink colour is read over both. */
+  --numen-opacity-wave-back: 0.2;
+  --numen-opacity-wave-front: 0.28;
   /* The groups of a code, such as a fingerprint, set apart. */
   --numen-tracking-code: 0.04em;
 }
@@ -64,6 +70,9 @@
   --numen-motion-marker: 350ms;
   /* A page of settings slides over the one it leaves in this, and back. */
   --numen-motion-page: 320ms;
+  /* A wave that fills a box moves by its own length in the first, and the one behind it in the second. */
+  --numen-motion-wave: 14s;
+  --numen-motion-wave-back: 23s;
   /* A phone screen changes in this: the screen leaving shrinks, both slide,
      the one arriving grows, each step eased in the second. */
   --numen-motion-screen: 620ms;

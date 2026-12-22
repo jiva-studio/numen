@@ -7,6 +7,8 @@
  * does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on the
  * screen is no longer the one the core serves. The `health` slot is drawn at the head of the list, above "Turn on
  * sync"; while it is given, a failed listing of the synced vaults is not shown, as it follows from the same failure.
+ * The usage of the allowance is read each time the sheet opens; once it is known, a square after the actions shows it
+ * and emits `open-settings` with the subscription.
  */
 import { computed, onMounted, useSlots, watch } from 'vue'
 import { Cloud, Plus, Settings } from '@lucide/vue'
@@ -18,14 +20,21 @@ import {
 } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
+import { useUsage, type UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { getVaultSections } from '../lib/sections'
 import { useVaultSwitch } from '../model/useVaultSwitch'
 import { WORDS } from '../words'
+import UsageButton from './UsageButton.vue'
 import VaultListStatus from './VaultListStatus.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ vaults: VaultApi; identity: IdentityApi; openId: string }>()
+const props = defineProps<{
+  vaults: VaultApi
+  identity: IdentityApi
+  openId: string
+  usage: UsageApi
+}>()
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
@@ -34,7 +43,7 @@ const emit = defineEmits<{
   opened: [vault: Vault]
   error: [text: string]
   busy: [isBusy: boolean]
-  'open-settings': []
+  'open-settings': [section?: 'subscription']
 }>()
 
 defineSlots<{ health?: () => unknown }>()
@@ -43,6 +52,7 @@ const slots = useSlots()
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
 const { listing } = switcher
+const { usage: used } = useUsage(props.usage, isOpen)
 const sections = computed(() =>
   getVaultSections(listing.vaults.value, listing.synced.value.away, props.openId, WORDS.vaults),
 )
@@ -93,6 +103,11 @@ function onFoot(id: string): void {
 function onOpenSettings(): void {
   isOpen.value = false
   emit('open-settings')
+}
+
+function onOpenUsage(): void {
+  isOpen.value = false
+  emit('open-settings', 'subscription')
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -151,6 +166,9 @@ function getChoice(id: string): SheetChoice | undefined {
         :is-empty="isEmpty"
       />
       <div class="vault-sheet__rule" />
+    </template>
+    <template #foot-end>
+      <UsageButton v-if="used" :usage="used" @click="onOpenUsage" />
     </template>
   </ActionSheet>
 </template>
