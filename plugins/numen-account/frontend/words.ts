@@ -44,7 +44,7 @@ export const WORDS = {
     },
     {
       title: 'Numen agent',
-      text: 'The Numen agent, transcription and search by meaning share the usage of the plan.',
+      text: 'The Numen agent, transcription and search by meaning, each with a limit for the month.',
     },
     {
       title: 'Unlimited devices',
