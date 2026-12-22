@@ -41,17 +41,18 @@ const LINKS = [
 <section class="hero" id="pricing">
   <div class="container">
     <div class="pricing-head">
-      <div class="pricing-head__copy">
-        <p class="eyebrow">
-          <span></span>
-          <b>Numen Pro</b>
-        </p>
-        <h1>Sync, agent and speech in one plan.</h1>
-        <p class="hero-lede">
-          Numen is free and works on your computer alone. Numen Pro adds what needs a server: your vaults on every
-          computer, an agent that is ready to use, and recordings turned into text.
-        </p>
-      </div>
+      <p class="eyebrow">
+        <span></span>
+        <b>Numen Pro</b>
+      </p>
+      <h1>Sync, agent and speech in one plan.</h1>
+      <p class="hero-lede">
+        Numen is free and works on your computer alone. Numen Pro adds what needs a server: your vaults on every
+        computer, an agent that is ready to use, and recordings turned into text.
+      </p>
+    </div>
+
+    <div class="pricing">
       <div class="pricing__period" role="radiogroup" aria-label="Billing period">
         <label class="pricing__period-option">
           <input class="pricing__period-choice" type="radio" name="billing" value="monthly" checked />
@@ -63,45 +64,44 @@ const LINKS = [
           <small>Save up to 20%</small>
         </label>
       </div>
+      <ul class="pricing__plans">
+        {
+          PLANS.map((plan) => (
+            <li class:list={['pricing__plan', { 'pricing__plan--recommended': plan.id === RECOMMENDED }]}>
+              <h2 class="pricing__name">{plan.name}</h2>
+              <p class="pricing__text">{plan.text}</p>
+              <p class="pricing__price">
+                <b data-price>{`$${plan.monthly}`}</b>
+                <span>/ month</span>
+              </p>
+              <p class="pricing__billed" data-billed>billed monthly</p>
+              <dl class="pricing__gives">
+                <div>
+                  <dt>Usage</dt>
+                  <dd>{plan.usage}×</dd>
+                </div>
+                <div>
+                  <dt>Storage</dt>
+                  <dd>{plan.gigabytes} GB</dd>
+                </div>
+              </dl>
+              <button
+                class="button pricing__subscribe"
+                type="button"
+                aria-label={`Subscribe to ${plan.name}`}
+                data-monthly-price={`$${plan.monthly}`}
+                data-yearly-price={`$${plan.yearly}`}
+                data-billed-yearly={`$${plan.yearly * 12}`}
+                data-monthly-price-id={plan.prices.monthly}
+                data-yearly-price-id={plan.prices.yearly}
+              >
+                Subscribe
+              </button>
+            </li>
+          ))
+        }
+      </ul>
     </div>
-
-    <ul class="pricing">
-      {
-        PLANS.map((plan) => (
-          <li class:list={['pricing__plan', { 'pricing__plan--recommended': plan.id === RECOMMENDED }]}>
-            <h2 class="pricing__name">{plan.name}</h2>
-            <p class="pricing__text">{plan.text}</p>
-            <p class="pricing__price">
-              <b data-price>{`$${plan.monthly}`}</b>
-              <span>/ month</span>
-            </p>
-            <p class="pricing__billed" data-billed>billed monthly</p>
-            <button
-              class="button pricing__subscribe"
-              type="button"
-              aria-label={`Subscribe to ${plan.name}`}
-              data-monthly-price={`$${plan.monthly}`}
-              data-yearly-price={`$${plan.yearly}`}
-              data-billed-yearly={`$${plan.yearly * 12}`}
-              data-monthly-price-id={plan.prices.monthly}
-              data-yearly-price-id={plan.prices.yearly}
-            >
-              Subscribe
-            </button>
-            <dl class="pricing__gives">
-              <div>
-                <dt>Usage</dt>
-                <dd>{plan.usage}×</dd>
-              </div>
-              <div>
-                <dt>Storage</dt>
-                <dd>{plan.gigabytes} GB</dd>
-              </div>
-            </dl>
-          </li>
-        ))
-      }
-    </ul>
 
     <div class="pricing-note">
       <p>

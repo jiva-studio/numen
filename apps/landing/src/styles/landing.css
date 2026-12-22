@@ -1459,50 +1459,51 @@ h2 {
 /* ---------------------------- Pricing ---------------------------- */
 .pricing-head {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.75rem;
+  max-width: 50rem;
   margin-bottom: 2.25rem;
 }
 
-.pricing-head__copy {
-  flex: 1 1 32rem;
-  max-width: 50rem;
+.pricing-head .hero-lede {
+  text-wrap: pretty;
+}
+
+.pricing {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.9rem;
+  background: var(--card-bg);
 }
 
 .pricing__period {
-  display: flex;
-  flex: none;
-  padding: 0.25rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 0.6rem;
-  background: var(--card-bg);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .pricing__period-option {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  padding: 0.55rem 1rem;
-  border-radius: 0.4rem;
+  padding: 1rem;
+  background: var(--chip);
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: var(--numen-weight-heavy);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .pricing__period-option:has(.pricing__period-choice:checked) {
-  background: var(--chip);
+  background: var(--card-bg);
   color: var(--ink);
 }
 
 .pricing__period-option:has(.pricing__period-choice:focus-visible) {
   outline: 2px solid var(--rust);
-  outline-offset: 2px;
+  outline-offset: -4px;
 }
 
 .pricing__period-option small {
@@ -1518,23 +1519,18 @@ h2 {
   pointer-events: none;
 }
 
-.pricing {
-  position: relative;
+.pricing__plans {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 0.9rem;
-  background: var(--card-bg);
   list-style: none;
 }
 
 .pricing__plan {
   display: flex;
   flex-direction: column;
-  padding: 2rem 1.6rem 1.35rem;
+  padding: 1.75rem 1.6rem 1.6rem;
 }
 
 .pricing__plan + .pricing__plan {
@@ -1576,7 +1572,7 @@ h2 {
 }
 
 .pricing__billed {
-  margin: 0.2rem 0 1.1rem;
+  margin: 0.2rem 0 1.35rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -1610,7 +1606,7 @@ h2 {
 }
 
 .pricing__gives {
-  margin: 1.35rem 0 0;
+  margin: 0 0 1.1rem;
 }
 
 .pricing__gives div {
@@ -1716,7 +1712,7 @@ h2 {
 }
 
 @media (max-width: 1079px) {
-  .pricing {
+  .pricing__plans {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1730,21 +1726,16 @@ h2 {
 }
 
 @media (max-width: 560px) {
-  .pricing__period {
-    flex: 1 1 100%;
-  }
-
   .pricing__period-option {
-    flex: 1 1 auto;
-    justify-content: center;
+    padding: 1rem 0.5rem;
   }
 
-  .pricing {
+  .pricing__plans {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .pricing__plan {
-    padding: 1.35rem 1.25rem 0.75rem;
+    padding: 1.35rem 1.25rem;
   }
 
   .pricing__plan + .pricing__plan {
