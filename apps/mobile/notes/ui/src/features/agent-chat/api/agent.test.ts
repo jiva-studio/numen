@@ -189,17 +189,6 @@ describe('the agent of the core', () => {
     })
   })
 
-  it('reports an empty model list without calling the agent', async () => {
-    const core = createAgentCore([DONE])
-    const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
-      () => undefined,
-    )
-
-    expect(reply).toStrictEqual({ ok: false, error: 'No models available' })
-    expect(core.calls).toStrictEqual([])
-  })
-
   it('shows each step and the text as they arrive, and answers with what the agent changed', async () => {
     const core = createAgentCore([
       toFrame({ case: 'toolCall', value: READ }),

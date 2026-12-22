@@ -1,5 +1,7 @@
 import { ref, shallowRef } from 'vue'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { AgentModel, ListModels } from '../lib/chat'
+import { WORDS } from '../words'
 
 /**
  * The models the agent answers with and the one chosen. Until one is chosen, the first the agent lists is used.
@@ -39,11 +41,15 @@ export function useAgentModels(list: ListModels) {
     choose: (model: AgentModel): void => {
       chosen.value = model
     },
-    /** The model a message is put to: the one chosen, else the first the agent lists. */
-    getModel: async (): Promise<AgentModel | null> => {
-      if (chosen.value) return chosen.value
+    /**
+     * The model a message is put to: the one chosen, else the first the agent lists. With none, it says why the list
+     * could not be read, or that the agent lists no model.
+     */
+    getModel: async (): Promise<Result<AgentModel, string>> => {
+      if (chosen.value) return asValue(chosen.value)
       if (models.value.length === 0) await load()
-      return models.value[0] ?? null
+      const first = models.value[0]
+      return first ? asValue(first) : asFailure(problem.value || WORDS.noModels)
     },
   }
 }
