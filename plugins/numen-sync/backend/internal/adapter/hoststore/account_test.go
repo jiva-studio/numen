@@ -111,30 +111,6 @@ func TestWritePin_ConcurrentWrites(t *testing.T) {
 	}
 }
 
-func TestReadEntrySightings_AreNilBeforeAnyWrite(t *testing.T) {
-	state := newState(hosttest.CreateOnDisk(t, "first", nil))
-
-	got, err := hoststore.NewAccount(state).ReadEntrySightings(t.Context())
-
-	if err != nil || got != nil {
-		t.Fatalf("got %v, %v, want nil and no error", got, err)
-	}
-}
-
-func TestReadEntrySightings_ReturnsWhatWriteEntrySightingsStored(t *testing.T) {
-	state := newState(hosttest.CreateOnDisk(t, "first", nil), hosttest.CreateOnDisk(t, "second", nil))
-	want := map[string]int64{"a": 200, "b": 50}
-	if err := hoststore.NewAccount(state).WriteEntrySightings(t.Context(), want); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := hoststore.NewAccount(state).ReadEntrySightings(t.Context())
-
-	if err != nil || len(got) != 2 || got["a"] != 200 || got["b"] != 50 {
-		t.Errorf("got %v, %v, want %v", got, err, want)
-	}
-}
-
 type failingHost struct {
 	ports.Host
 	emptyVaults bool
@@ -193,12 +169,6 @@ func TestAccountOperations_PropagateVaultListErrors(t *testing.T) {
 	if err := hoststore.NewAccount(state).WriteJournal(t.Context(), restore.Journal{Kind: restore.KindCatalog}); !errors.Is(err, boom) {
 		t.Errorf("WriteJournal err = %v, want %v", err, boom)
 	}
-	if _, err := hoststore.NewAccount(state).ReadEntrySightings(t.Context()); !errors.Is(err, boom) {
-		t.Errorf("ReadEntrySightings err = %v, want %v", err, boom)
-	}
-	if err := hoststore.NewAccount(state).WriteEntrySightings(t.Context(), map[string]int64{"a": 1}); !errors.Is(err, boom) {
-		t.Errorf("WriteEntrySightings err = %v, want %v", err, boom)
-	}
 }
 
 func TestAccountOperations_PropagateStoreReadAndWriteErrors(t *testing.T) {
@@ -216,9 +186,6 @@ func TestAccountOperations_PropagateStoreReadAndWriteErrors(t *testing.T) {
 	if _, err := hoststore.NewAccount(readState).ReadJournal(t.Context(), restore.KindCatalog); !errors.Is(err, readBoom) {
 		t.Errorf("ReadJournal err = %v, want %v", err, readBoom)
 	}
-	if _, err := hoststore.NewAccount(readState).ReadEntrySightings(t.Context()); !errors.Is(err, readBoom) {
-		t.Errorf("ReadEntrySightings err = %v, want %v", err, readBoom)
-	}
 
 	writeState := hoststore.New(failingHost{Host: synctest.Host{Root: vault}, writeErr: writeBoom})
 	if err := hoststore.NewAccount(writeState).WritePin(t.Context(), "sync.example", []byte("k")); !errors.Is(err, writeBoom) {
@@ -226,9 +193,6 @@ func TestAccountOperations_PropagateStoreReadAndWriteErrors(t *testing.T) {
 	}
 	if err := hoststore.NewAccount(writeState).WriteJournal(t.Context(), restore.Journal{Kind: restore.KindCatalog}); !errors.Is(err, writeBoom) {
 		t.Errorf("WriteJournal write err = %v, want %v", err, writeBoom)
-	}
-	if err := hoststore.NewAccount(writeState).WriteEntrySightings(t.Context(), map[string]int64{"a": 1}); !errors.Is(err, writeBoom) {
-		t.Errorf("WriteEntrySightings write err = %v, want %v", err, writeBoom)
 	}
 }
 
@@ -293,34 +257,6 @@ func TestReadJournal_KeepsFirstLongestCopyOnTie(t *testing.T) {
 	}
 }
 
-func TestReadEntrySightings_SkipsVaultWithoutFileAndPicksEarliest(t *testing.T) {
-	empty := hosttest.CreateOnDisk(t, "empty", nil)
-	first := hosttest.CreateOnDisk(t, "first", nil)
-	second := hosttest.CreateOnDisk(t, "second", nil)
-	if err := hoststore.NewAccount(newState(first)).WriteEntrySightings(t.Context(), map[string]int64{"a": 200, "b": 50}); err != nil {
-		t.Fatal(err)
-	}
-	if err := hoststore.NewAccount(newState(second)).WriteEntrySightings(t.Context(), map[string]int64{"a": 100, "b": 300}); err != nil {
-		t.Fatal(err)
-	}
-	state := newState(empty, first, second)
-
-	got, err := hoststore.NewAccount(state).ReadEntrySightings(t.Context())
-	if err != nil || got["a"] != 100 || got["b"] != 50 {
-		t.Fatalf("got %v, %v, want a=100 b=50", got, err)
-	}
-}
-
-func TestWriteEntrySightings_FailsWhenNoFolderExists(t *testing.T) {
-	only := hosttest.CreateOnDisk(t, "only", nil)
-	state := hoststore.New(failingHost{Host: synctest.Host{Root: only}, writeErr: host.ErrNotExist})
-
-	err := hoststore.NewAccount(state).WriteEntrySightings(t.Context(), map[string]int64{"a": 1})
-	if !errors.Is(err, vaultlink.ErrNoVaults) {
-		t.Fatalf("err = %v, want ErrNoVaults", err)
-	}
-}
-
 func TestAccountWrites_FailWithErrNoVaultsWhenHostHasNoVaults(t *testing.T) {
 	state := hoststore.New(failingHost{emptyVaults: true})
 	if err := hoststore.NewAccount(state).WritePin(t.Context(), "sync.example", []byte("k")); !errors.Is(err, vaultlink.ErrNoVaults) {
@@ -328,8 +264,5 @@ func TestAccountWrites_FailWithErrNoVaultsWhenHostHasNoVaults(t *testing.T) {
 	}
 	if err := hoststore.NewAccount(state).WriteJournal(t.Context(), restore.Journal{Kind: restore.KindCatalog}); !errors.Is(err, vaultlink.ErrNoVaults) {
 		t.Errorf("WriteJournal err = %v, want ErrNoVaults", err)
-	}
-	if err := hoststore.NewAccount(state).WriteEntrySightings(t.Context(), map[string]int64{"a": 1}); !errors.Is(err, vaultlink.ErrNoVaults) {
-		t.Errorf("WriteEntrySightings err = %v, want ErrNoVaults", err)
 	}
 }

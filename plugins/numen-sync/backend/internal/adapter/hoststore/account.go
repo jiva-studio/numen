@@ -11,7 +11,7 @@ import (
 )
 
 // Account is what the vaults keep of the account in a copy each: the pinned keys of the servers, the journals of the
-// restore, the sightings of the chain entries and the shares the account owns.
+// restore and the shares the account owns.
 type Account struct{ state *State }
 
 // NewAccount returns the account data kept in the files of every vault of state.
@@ -155,58 +155,3 @@ func (s *Account) WriteJournal(ctx context.Context, journal restore.Journal) err
 }
 
 var errNoVault = vaultlink.ErrNoVaults
-
-const entrySightingsFile = "chain-sightings.json"
-
-type entrySightingsDocument struct {
-	Seen map[string]int64 `json:"seen"`
-}
-
-// ReadEntrySightings returns the earliest time any vault holds for each entry, nil when no vault holds a copy.
-func (s *Account) ReadEntrySightings(ctx context.Context) (map[string]int64, error) {
-	ids, err := s.state.listVaults(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var merged map[string]int64
-	for _, id := range ids {
-		var document entrySightingsDocument
-		found, err := s.state.read(ctx, id, entrySightingsFile, &document)
-		if err != nil {
-			return nil, err
-		}
-		if !found {
-			continue
-		}
-		if merged == nil {
-			merged = map[string]int64{}
-		}
-		for entry, at := range document.Seen {
-			// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="when at == first assigning merged[entry] = at stores the same value"
-			if first, isKnown := merged[entry]; !isKnown || at < first {
-				merged[entry] = at
-			}
-		}
-	}
-	return merged, nil
-}
-
-// WriteEntrySightings replaces the copy of the sightings in every vault.
-func (s *Account) WriteEntrySightings(ctx context.Context, seen map[string]int64) error {
-	ids, err := s.state.listVaults(ctx)
-	if err != nil {
-		return err
-	}
-	kept := 0
-	for _, id := range ids {
-		isKept, err := s.state.writeCopy(ctx, id, entrySightingsFile, entrySightingsDocument{Seen: seen})
-		if err != nil {
-			return err
-		}
-		if isKept {
-			// gomutants:disable-next-line INCREMENT_DECREMENT reason="checkAnyKept tests kept == 0, so decrementing from 0 behaves identically to incrementing"
-			kept++
-		}
-	}
-	return checkAnyKept(kept)
-}
