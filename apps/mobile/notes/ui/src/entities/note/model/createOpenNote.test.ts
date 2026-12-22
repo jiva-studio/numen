@@ -113,7 +113,6 @@ describe('createOpenNote', () => {
   })
 })
 
-/** The note `path` of a NoteService held in memory, read and written through the real note client. */
 function createVault(bodies: Record<string, string>) {
   const isFailing = { value: false }
   const transport = createCoreTransport({
