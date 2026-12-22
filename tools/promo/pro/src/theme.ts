@@ -25,19 +25,19 @@ export const FONTS = {
   mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 } as const
 
-/** Scene frame boundaries at 60fps (64s total = 3840 frames, synced to Halit VO). */
+/** Where each scene starts and how long it runs, in frames, set to the narration. */
 export const TIMING = {
   s1Start: 0,
-  s1Dur: 630,     // 0.0s – 10.5s  (Hook: library trapped -> Meet Numen Pro)
-  s2Start: 630,
-  s2Dur: 780,     // 10.5s – 23.5s (Every Device: Mac -> Mac + PC + Phone)
-  s3Start: 1410,
-  s3Dur: 630,     // 23.5s – 34.0s (Private: encrypted, not even we can read a word)
-  s4Start: 2040,
-  s4Dur: 660,     // 34.0s – 45.0s (Zero Data: 12 words, no email/password/profile)
-  s5Start: 2700,
-  s5Dur: 750,     // 45.0s – 57.5s (Agent: ask on the computer, tell it on the phone)
-  s6Start: 3450,
-  s6Dur: 390,     // 57.5s – 64.0s (Outro: n + Numen Pro + numen.md/pro)
-  totalFrames: 3840,
+  s1Dur: 720,
+  s2Start: 720,
+  s2Dur: 780,
+  s3Start: 1500,
+  s3Dur: 630,
+  s4Start: 2130,
+  s4Dur: 660,
+  s5Start: 2790,
+  s5Dur: 750,
+  s6Start: 3540,
+  s6Dur: 390,
+  totalFrames: 3930,
 } as const

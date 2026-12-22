@@ -1,6 +1,7 @@
 import type React from 'react'
 import {
   AbsoluteFill,
+  Easing,
   interpolate,
   spring,
   useCurrentFrame,
@@ -10,10 +11,28 @@ import { BookOpen, FileText, Headphones, Laptop, Monitor, Smartphone, WifiOff, C
 import { COLORS, FONTS } from '../theme'
 import { NumenLogo } from '../components/NumenLogo'
 
-const CARD_W = 420
-const CARD_H = 228
-const CARD_RADIUS = 20
-const CARD_PAD = 24
+const CARD_W = 540
+const CARD_H = 312
+const CARD_RADIUS = 24
+const CARD_PAD = 32
+/** From the middle of one card to the middle of the next. */
+const CARD_STEP = 610
+const GAP_START = CARD_W / 2
+const GAP_END = CARD_STEP - CARD_W / 2
+
+/** The frames the sync runs at: the line to the desktop, the line to the phone, then the files on the phone. */
+const FIRST_LINE = [438, 464] as const
+const SECOND_LINE = [462, 488] as const
+const PHONE_FILES_FROM = 484
+const PHONE_FILE_STEP = 12
+
+const CARD_LAYER = { position: 'absolute', inset: 0, borderRadius: CARD_RADIUS } as const
+
+const EASED = {
+  easing: Easing.inOut(Easing.cubic),
+  extrapolateLeft: 'clamp',
+  extrapolateRight: 'clamp',
+} as const
 
 interface FileRow {
   icon: typeof BookOpen
@@ -21,11 +40,7 @@ interface FileRow {
   tag: string
 }
 
-/**
- * Scene 1 (0.0s - 10.5s / 630 frames, synced to Halit VO1):
- * Three identical 420x228 Swiss-grid device cards with crisp 3-row file lists
- * (uniform 24px padding, vertically centered icons & single-line text, zero overlap).
- */
+/** Three devices with their own files, the sync that joins them, and the name of the product. */
 export const Scene1Hook: React.FC = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -36,14 +51,17 @@ export const Scene1Hook: React.FC = () => {
     extrapolateRight: 'clamp',
   })
 
-  const snap = spring({ frame: frame - 375, fps, config: { damping: 16, stiffness: 95 } })
-  const reveal = spring({ frame: frame - 465, fps, config: { damping: 16, stiffness: 108 } })
-  const logoRing = interpolate(frame, [478, 565], [0, 1], {
+  const synced = interpolate(frame, FIRST_LINE, [0, 1], EASED)
+  const connected = interpolate(frame, SECOND_LINE, [0, 1], EASED)
+  const filled = interpolate(frame, [PHONE_FILES_FROM - 8, PHONE_FILES_FROM + 10], [0, 1], EASED)
+  const headlineOut = interpolate(frame, [462, 482], [0, 1], EASED)
+  const reveal = spring({ frame: frame - 555, fps, config: { damping: 16, stiffness: 108 } })
+  const logoRing = interpolate(frame, [568, 655], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   })
 
-  const exitOpacity = interpolate(frame, [608, 630], [1, 0], {
+  const exitOpacity = interpolate(frame, [698, 720], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   })
@@ -52,14 +70,6 @@ export const Scene1Hook: React.FC = () => {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   })
-
-  // Center-to-center distance: 500px (80px gap) -> 468px (48px gap). Never overlaps.
-  const stepX = interpolate(snap, [0, 1], [500, 468])
-  const beamProgress = interpolate(frame, [382, 422], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  })
-  const syncedNow = snap > 0.48
 
   const laptopRows: FileRow[] = [
     { icon: BookOpen, name: 'Thermodynamics & Info.pdf', tag: 'PDF' },
@@ -73,47 +83,22 @@ export const Scene1Hook: React.FC = () => {
     { icon: FileText, name: "Landauer's principle.md", tag: 'Note' },
   ]
 
-  const phoneSyncedRows: FileRow[] = [
+  const phoneRows: FileRow[] = [
     { icon: BookOpen, name: 'Thermodynamics & Info.pdf', tag: 'PDF' },
     { icon: FileText, name: 'Shannon entropy.md', tag: 'Note' },
     { icon: Headphones, name: 'Lecture 4 — Entropy.mp3', tag: 'Audio' },
   ]
 
   const cards = [
-    {
-      key: 'laptop',
-      x: -stepX,
-      delay: 4,
-      DeviceIcon: Laptop,
-      device: 'Laptop',
-      rows: laptopRows,
-      offline: false,
-    },
-    {
-      key: 'desktop',
-      x: 0,
-      delay: 10,
-      DeviceIcon: Monitor,
-      device: 'Desktop',
-      rows: desktopRows,
-      offline: false,
-    },
-    {
-      key: 'phone',
-      x: stepX,
-      delay: 16,
-      DeviceIcon: Smartphone,
-      device: 'Phone',
-      rows: syncedNow ? phoneSyncedRows : [],
-      offline: !syncedNow,
-    },
+    { key: 'laptop', x: -CARD_STEP, delay: 4, DeviceIcon: Laptop, device: 'Laptop', rows: laptopRows, synced },
+    { key: 'desktop', x: 0, delay: 10, DeviceIcon: Monitor, device: 'Desktop', rows: desktopRows, synced },
+    { key: 'phone', x: CARD_STEP, delay: 16, DeviceIcon: Smartphone, device: 'Phone', rows: phoneRows, synced: filled },
   ]
-
-  const halfCard = CARD_W / 2
-  const leftGapStart = -stepX + halfCard + 6
-  const leftGapEnd = -halfCard - 6
-  const rightGapStart = halfCard + 6
-  const rightGapEnd = stepX - halfCard - 6
+  const lines = [
+    { key: 'desktop', x: -CARD_STEP, drawn: synced },
+    { key: 'phone', x: 0, drawn: connected },
+  ]
+  const linesIn = interpolate(frame, [34, 54], [0, 1], EASED)
 
   return (
     <AbsoluteFill
@@ -138,7 +123,6 @@ export const Scene1Hook: React.FC = () => {
           transform: `scale(${interpolate(reveal, [0, 1], [1, 0.94])})`,
         }}
       >
-        {/* Horizontal connector lines strictly inside the gaps */}
         <svg
           width={1600}
           height={120}
@@ -149,58 +133,40 @@ export const Scene1Hook: React.FC = () => {
             left: '50%',
             transform: 'translate(-50%, -50%)',
             overflow: 'visible',
+            opacity: linesIn,
           }}
         >
-          <line
-            x1={leftGapStart}
-            y1={0}
-            x2={leftGapEnd}
-            y2={0}
-            stroke="#D6CFC2"
-            strokeWidth={2.5}
-            strokeDasharray="6 6"
-            opacity={1 - snap}
-          />
-          <line
-            x1={rightGapStart}
-            y1={0}
-            x2={rightGapEnd}
-            y2={0}
-            stroke="#D6CFC2"
-            strokeWidth={2.5}
-            strokeDasharray="6 6"
-            opacity={1 - snap}
-          />
-          <line
-            x1={leftGapStart}
-            y1={0}
-            x2={leftGapStart + (leftGapEnd - leftGapStart) * beamProgress}
-            y2={0}
-            stroke={COLORS.terracotta}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-            opacity={snap}
-          />
-          <line
-            x1={rightGapStart}
-            y1={0}
-            x2={rightGapStart + (rightGapEnd - rightGapStart) * beamProgress}
-            y2={0}
-            stroke={COLORS.terracotta}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-            opacity={snap}
-          />
+          {lines.map(({ key, x, drawn }) => (
+            <g key={key}>
+              <line
+                x1={x + GAP_START + (GAP_END - GAP_START) * drawn}
+                x2={x + GAP_END}
+                y1={0}
+                y2={0}
+                stroke="#D6CFC2"
+                strokeWidth={3}
+                strokeDasharray="6 6"
+              />
+              <line
+                x1={x + GAP_START}
+                x2={x + GAP_START + (GAP_END - GAP_START) * drawn}
+                y1={0}
+                y2={0}
+                stroke={COLORS.terracotta}
+                strokeWidth={4}
+              />
+            </g>
+          ))}
         </svg>
 
-        {/* Three Identical 420x228 File-List Cards */}
         {cards.map((c) => {
           const enter = spring({
             frame: frame - c.delay,
             fps,
             config: { damping: 17, stiffness: 110 },
           })
-          const DeviceIcon = c.DeviceIcon
+          const { DeviceIcon } = c
+          const isPhone = c.key === 'phone'
           return (
             <div
               key={c.key}
@@ -210,148 +176,140 @@ export const Scene1Hook: React.FC = () => {
                 left: '50%',
                 width: CARD_W,
                 height: CARD_H,
-                padding: CARD_PAD,
-                boxSizing: 'border-box',
-                borderRadius: CARD_RADIUS,
-                backgroundColor: c.offline ? 'rgba(255, 255, 255, 0.56)' : COLORS.paperElevated,
-                border: c.offline
-                  ? '1.5px dashed #CFC7B8'
-                  : syncedNow
-                    ? '1.5px solid rgba(46, 125, 79, 0.35)'
-                    : `1.5px solid ${COLORS.paperBorder}`,
-                boxShadow: c.offline
-                  ? 'none'
-                  : '0 20px 50px rgba(34, 30, 27, 0.08), 0 2px 8px rgba(34, 30, 27, 0.04)',
-                display: 'flex',
-                flexDirection: 'column',
                 transform: `translate(-50%, -50%) translate(${c.x}px, ${(1 - enter) * 32}px)`,
                 opacity: enter,
               }}
             >
-              {/* Card Header */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingBottom: 14,
-                  marginBottom: 14,
-                  borderBottom: '1px solid rgba(34, 30, 27, 0.08)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                  <DeviceIcon size={18} color={c.offline ? COLORS.inkMuted : COLORS.inkSoft} />
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 700,
-                      letterSpacing: '0.09em',
-                      textTransform: 'uppercase',
-                      color: COLORS.inkMuted,
-                    }}
-                  >
-                    {c.device}
-                  </span>
-                </div>
-
-                {syncedNow ? (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: COLORS.syncedGreen,
-                    }}
-                  >
-                    <Check size={14} strokeWidth={3} />
-                    Synced
-                  </span>
-                ) : (
-                  <span style={{ fontSize: 13, fontWeight: 600, color: COLORS.inkMuted }}>
-                    {c.offline ? 'Offline' : 'Local only'}
-                  </span>
-                )}
-              </div>
-
-              {/* Card Body: 3 evenly spaced single-line rows OR clean centered empty state */}
-              {c.offline ? (
+              {isPhone && (
                 <div
                   style={{
-                    flex: 1,
+                    ...CARD_LAYER,
+                    backgroundColor: 'rgba(255, 255, 255, 0.56)',
+                    border: '1.5px dashed #CFC7B8',
+                    opacity: 1 - filled,
+                  }}
+                />
+              )}
+              <div
+                style={{
+                  ...CARD_LAYER,
+                  backgroundColor: COLORS.paperElevated,
+                  border: `1.5px solid ${COLORS.paperBorder}`,
+                  boxShadow:
+                    '0 20px 50px rgba(34, 30, 27, 0.08), 0 2px 8px rgba(34, 30, 27, 0.04)',
+                  opacity: isPhone ? filled : 1,
+                }}
+              />
+              <div
+                style={{ ...CARD_LAYER, border: '1.5px solid rgba(46, 125, 79, 0.35)', opacity: c.synced }}
+              />
+
+              <div
+                style={{
+                  position: 'relative',
+                  height: '100%',
+                  boxSizing: 'border-box',
+                  padding: CARD_PAD,
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                <div
+                  style={{
                     display: 'flex',
-                    flexDirection: 'column',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
+                    gap: 12,
+                    paddingBottom: 18,
+                    marginBottom: 16,
+                    borderBottom: '1px solid rgba(34, 30, 27, 0.08)',
+                    fontSize: 17,
+                    fontWeight: 700,
                     color: COLORS.inkMuted,
                   }}
                 >
-                  <WifiOff size={24} color={COLORS.inkMuted} strokeWidth={1.8} />
-                  <div style={{ fontSize: 16, fontWeight: 600, color: COLORS.inkMuted }}>
-                    Not on this device
-                  </div>
+                  <DeviceIcon size={24} color={COLORS.inkSoft} />
+                  <span style={{ letterSpacing: '0.09em', textTransform: 'uppercase' }}>{c.device}</span>
+                  <span style={{ position: 'relative', marginLeft: 'auto' }}>
+                    <span style={{ opacity: 1 - c.synced }}>{isPhone ? 'Offline' : 'Local only'}</span>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        right: 0,
+                        top: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        color: COLORS.syncedGreen,
+                        opacity: c.synced,
+                      }}
+                    >
+                      <Check size={18} strokeWidth={3} />
+                      Synced
+                    </span>
+                  </span>
                 </div>
-              ) : (
+
                 <div
                   style={{
+                    position: 'relative',
                     flex: 1,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                   }}
                 >
-                  {c.rows.map((row) => {
+                  {isPhone && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 12,
+                        fontSize: 21,
+                        fontWeight: 600,
+                        color: COLORS.inkMuted,
+                        opacity: 1 - filled,
+                      }}
+                    >
+                      <WifiOff size={32} strokeWidth={1.8} />
+                      Not on this device
+                    </div>
+                  )}
+                  {c.rows.map((row, index) => {
                     const RowIcon = row.icon
+                    const arrived = isPhone
+                      ? spring({
+                          frame: frame - PHONE_FILES_FROM - 6 - index * PHONE_FILE_STEP,
+                          fps,
+                          config: { damping: 20, stiffness: 140 },
+                        })
+                      : 1
                     return (
                       <div
                         key={row.name}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 12,
-                          height: 36,
+                          gap: 15,
+                          height: 48,
+                          whiteSpace: 'nowrap',
+                          opacity: arrived,
+                          transform: `translateX(${(1 - arrived) * -28}px)`,
                         }}
                       >
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 12,
-                            minWidth: 0,
-                          }}
-                        >
-                          <RowIcon size={18} color={COLORS.terracotta} style={{ flexShrink: 0 }} />
-                          <span
-                            style={{
-                              fontSize: 16,
-                              fontWeight: 600,
-                              color: COLORS.ink,
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {row.name}
-                          </span>
-                        </div>
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: COLORS.inkMuted,
-                            flexShrink: 0,
-                          }}
-                        >
+                        <RowIcon size={24} color={COLORS.terracotta} style={{ flexShrink: 0 }} />
+                        <span style={{ fontSize: 21, fontWeight: 600, color: COLORS.ink }}>{row.name}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 16, fontWeight: 600, color: COLORS.inkMuted }}>
                           {row.tag}
                         </span>
                       </div>
                     )
                   })}
                 </div>
-              )}
+              </div>
             </div>
           )
         })}
@@ -401,7 +359,7 @@ export const Scene1Hook: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: textSwap * Math.max(0, 1 - snap * 1.4),
+              opacity: textSwap * (1 - headlineOut),
               transform: `translateY(${(1 - textSwap) * 20}px)`,
             }}
           >
