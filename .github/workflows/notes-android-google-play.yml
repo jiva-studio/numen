@@ -5,8 +5,18 @@ run-name: Numen Notes for Android to Google Play internal testing
 # artifact of the run and uploaded to the internal testing track of Google
 # Play with fastlane (apps/mobile/notes/fastlane). Play refuses an upload
 # through its API until the first bundle of an app was uploaded in the
-# console, so that one is taken from the artifact.
+# console, so that one is taken from the artifact. nightly.yml calls it when
+# the mobile app changed.
 on:
+  workflow_call:
+    inputs:
+      upload:
+        type: boolean
+        default: true
+      version-name:
+        description: The version name; empty is <year>.<month>.<run number>
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       upload:
@@ -16,17 +26,16 @@ on:
   push:
     tags: ['notes-android-v*']
 
-# Two runs at once would race for the same track.
-concurrency:
-  group: play
-  cancel-in-progress: false
-
 permissions: {}
 
 jobs:
   bundle:
     name: Signed bundle
     runs-on: ubuntu-24.04
+    # Two runs at once would race for the same track. The group is the job's, so it holds when nightly.yml calls this file too.
+    concurrency:
+      group: play
+      cancel-in-progress: false
     permissions:
       contents: read
     timeout-minutes: 60
@@ -37,22 +46,25 @@ jobs:
         with:
           persist-credentials: false
 
-      # Play takes a version code only once and only above every code it holds, and it holds codes up to 7; the run
-      # number of this workflow rises with every run, on every branch and tag, and 100 is added to stay above them.
+      # Play takes a version code only once and only above every code it holds, which go up to 101. The code is the
+      # minutes since 2026, read inside the job that holds the `play` group, so no two runs of any caller share one.
       - id: version
         env:
           RUN: ${{ github.run_number }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
+          VERSION_NAME: ${{ inputs.version-name }}
         run: |
           set -euo pipefail
-          if [ "$REF_TYPE" = tag ]; then
+          if [ -n "$VERSION_NAME" ]; then
+            name="$VERSION_NAME"
+          elif [ "$REF_TYPE" = tag ]; then
             name="${REF_NAME#notes-android-v}"
           else
             name="$(date -u +%Y.%-m).$RUN"
           fi
           {
-            echo "code=$((RUN + 100))"
+            echo "code=$(( ($(date -u +%s) - $(date -u -d 2026-01-01T00:00:00Z +%s)) / 60 ))"
             echo "name=$name"
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
@@ -130,10 +142,24 @@ jobs:
           working-directory: apps/mobile/notes/fastlane
           bundler-cache: true
 
+      # The lane skips the upload, and passes, while the app has changes in Google review.
       - name: Upload the bundle to the internal testing track
+        id: upload
         if: github.event_name == 'push' || inputs.upload
         working-directory: apps/mobile/notes/fastlane
         env:
           GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
           NUMEN_ANDROID_BUNDLE: ${{ steps.bundle.outputs.path }}
         run: bundle exec fastlane android internal
+
+      # nightly.yml looks for this step to find the commit of its latest upload, so a skipped upload is tried again.
+      - name: Bundle on the internal testing track
+        if: steps.upload.outputs.uploaded == 'true'
+        env:
+          CODE: ${{ steps.version.outputs.code }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: echo "$NAME ($CODE) is on the internal testing track" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload skipped
+        if: steps.upload.outcome == 'success' && steps.upload.outputs.uploaded != 'true'
+        run: echo "The app has changes in Google review, so the bundle was not uploaded" | tee -a "$GITHUB_STEP_SUMMARY"

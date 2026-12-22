@@ -1,18 +1,51 @@
 skip_docs
 
+require "json"
+require "google/apis/androidpublisher_v3"
+
+# Play answers a commit with this while the app has changes in Google review.
+class ChangesInReview < StandardError; end
+
+# A commit through the Play API cancels the changes in Google review and sends them again unless it is told otherwise,
+# and upload_to_play_store has no option for it. ERROR_IF_IN_REVIEW refuses the commit and leaves the review alone.
+module CommitWithoutCancellingReview
+  def commit_edit(package_name, edit_id, changes_in_review_behavior: "ERROR_IF_IN_REVIEW", **options, &block)
+    super
+  rescue Google::Apis::ClientError => e
+    details = (JSON.parse(e.body.to_s).dig("error", "details") rescue nil) || []
+    raise ChangesInReview, e.message if details.any? { |detail| detail["reason"] == "CHANGES_ALREADY_IN_REVIEW" }
+    raise
+  end
+end
+Google::Apis::AndroidpublisherV3::AndroidPublisherService.prepend(CommitWithoutCancellingReview)
+
+# Writes name=value to the outputs of the GitHub Actions step, when there is one.
+def write_step_output(name, value)
+  File.write(ENV["GITHUB_OUTPUT"], "#{name}=#{value}\n", mode: "a") if ENV["GITHUB_OUTPUT"]
+end
+
 default_platform(:android)
 
 platform :android do
-  desc "Upload the signed bundle NUMEN_ANDROID_BUNDLE to the internal testing track"
+  desc "Upload the signed bundle NUMEN_ANDROID_BUNDLE to the internal testing track; skipped while the app has changes in review"
   lane :internal do
-    upload_to_play_store(
-      track: "internal",
-      aab: ENV.fetch("NUMEN_ANDROID_BUNDLE"),
-      skip_upload_metadata: true,
-      skip_upload_changelogs: true,
-      skip_upload_images: true,
-      skip_upload_screenshots: true,
-    )
+    begin
+      upload_to_play_store(
+        track: "internal",
+        aab: ENV.fetch("NUMEN_ANDROID_BUNDLE"),
+        skip_upload_metadata: true,
+        skip_upload_changelogs: true,
+        skip_upload_images: true,
+        skip_upload_screenshots: true,
+        # When Play asks for changes not sent for review, fastlane commits them unsent by default and the run passes with
+        # nothing on the track; failing tells the nightly to try again.
+        rescue_changes_not_sent_for_review: false,
+      )
+      write_step_output("uploaded", true)
+    rescue ChangesInReview => e
+      puts "::notice title=Upload skipped::The app has changes in Google review, so the bundle was not uploaded: #{e.message.tr("\n", " ")}"
+      write_step_output("uploaded", false)
+    end
   end
 
   desc "Upload the store listing of metadata/android, with no bundle; validate_only:true asks Play to check it and keeps nothing"
