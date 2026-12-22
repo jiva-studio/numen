@@ -417,7 +417,7 @@ describe('SettingsScreen with the subscription', () => {
 
     expect(screen.text()).toContain('$48 / year')
     expect(screen.text()).not.toContain('$5 / month')
-    expect(screen.text()).toContain('Save up to 20%')
+    expect(screen.text()).toContain('Save 17%')
   })
 
   it('says what each plan gives and its storage, and marks the current plan', async () => {
@@ -426,12 +426,12 @@ describe('SettingsScreen with the subscription', () => {
 
     expect(rows).toHaveLength(4)
     expect(rows[0]).toContain('Light')
-    expect(rows[0]).toContain('≈ 100 agent questions or 1 hour of dictation · 2 GB of storage')
+    expect(rows[0]).toContain('≈ 100 questions or 1 hour of dictation, 2 GB')
     expect(rows[1]).toContain('Pro')
     expect(rows[1]).toContain('Current plan')
-    expect(rows[1]).not.toContain('20 GB of storage')
+    expect(rows[1]).not.toContain('20 GB')
     expect(rows[3]).toContain('Ultra')
-    expect(rows[3]).toContain('≈ 3,500 agent questions or 32 hours of dictation · 250 GB of storage')
+    expect(rows[3]).toContain('≈ 3,500 questions or 32 hours of dictation, 250 GB')
   })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {

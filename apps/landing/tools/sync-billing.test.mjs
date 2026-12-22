@@ -14,7 +14,7 @@ import {
 } from '../src/scripts/syncBilling.ts'
 import { checkClientToken, getPlanPrices } from '../src/components/page/syncPrices.ts'
 
-const PRICE_100_GB_MONTHLY = 'pri_01m9jscyfq67wjz8s1h2hqgsfy'
+const PRICE_PRO_MONTHLY = 'pri_01m9jscyfq67wjz8s1h2hqgsfy'
 
 /** Starts a server that answers each path with the status, body and headers given, and keeps the requests it read. */
 async function startServer(answers) {
@@ -49,7 +49,7 @@ test('a checkout posts the price id and returns the transaction id', async (t) =
   })
   t.after(server.close)
 
-  const result = await startCheckout(server.url, PRICE_100_GB_MONTHLY)
+  const result = await startCheckout(server.url, PRICE_PRO_MONTHLY)
 
   assert.deepEqual(result, { ok: true, value: 'txn_01abc' })
   assert.deepEqual(server.requests, [
@@ -57,7 +57,7 @@ test('a checkout posts the price id and returns the transaction id', async (t) =
       method: 'POST',
       path: '/billing/checkout',
       type: 'application/json',
-      body: JSON.stringify({ price_id: PRICE_100_GB_MONTHLY }),
+      body: JSON.stringify({ price_id: PRICE_PRO_MONTHLY }),
     },
   ])
 })
@@ -72,7 +72,7 @@ test('a refused checkout names the refusal and the wait the server asks for', as
   })
   t.after(server.close)
 
-  const result = await startCheckout(server.url, PRICE_100_GB_MONTHLY)
+  const result = await startCheckout(server.url, PRICE_PRO_MONTHLY)
 
   assert.deepEqual(result, { ok: false, error: 'rate_limited', retryAfterSeconds: 600 })
   assert.equal(
@@ -107,14 +107,14 @@ test('an answer that is not the contract is unexpected, and an unreachable serve
   })
   t.after(server.close)
 
-  assert.deepEqual(await startCheckout(server.url, PRICE_100_GB_MONTHLY), {
+  assert.deepEqual(await startCheckout(server.url, PRICE_PRO_MONTHLY), {
     ok: false,
     error: 'unexpected',
   })
   assert.deepEqual(await recoverKey(server.url, 'txn_01abc'), { ok: false, error: 'unexpected' })
 
   await server.close()
-  const unreachable = await startCheckout(server.url, PRICE_100_GB_MONTHLY)
+  const unreachable = await startCheckout(server.url, PRICE_PRO_MONTHLY)
   assert.deepEqual(unreachable, { ok: false, error: 'network' })
   assert.equal(
     getCheckoutErrorText(unreachable),
@@ -162,11 +162,11 @@ test('the checkout returns to the page of the sync server that shows the key of 
 })
 
 test('the sandbox and the live account each sell every plan monthly and yearly', () => {
-  assert.deepEqual(getPlanPrices('sandbox', 'gb100'), {
-    monthly: PRICE_100_GB_MONTHLY,
+  assert.deepEqual(getPlanPrices('sandbox', 'pro'), {
+    monthly: PRICE_PRO_MONTHLY,
     yearly: 'pri_01m9jscymhtxwa430ct4bgzsbc',
   })
-  assert.deepEqual(getPlanPrices('production', 'gb10'), {
+  assert.deepEqual(getPlanPrices('production', 'light'), {
     monthly: 'pri_01m9kcx882wy43genw4hdbds6k',
     yearly: 'pri_01m9kcx8ch63fx8zffde4bx9k4',
   })

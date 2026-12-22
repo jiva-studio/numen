@@ -52,6 +52,7 @@ function isCurrent(plan: SubscriptionPlan): boolean {
       :detail="isCurrent(plan) ? WORDS.currentPlan : WORDS.planDetail(plan.name, plan.size)"
       :value="plan.price"
       :is-static="isCurrent(plan)"
+      is-detail-wrapped
       data-testid="plan"
       @open="asked = plan"
     />
