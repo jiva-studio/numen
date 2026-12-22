@@ -18,7 +18,7 @@ describe('subscriptionAccount', () => {
     const account = createAccount()
     account.status.value = 'ready'
     account.phase.value = 'active'
-    account.plan.value = 'plus'
+    account.plan.value = 'light'
     account.quotaBytes.value = 100
     account.usedBytes.value = 50
     account.billing.value = { isCanceled: true, role: 'owner', actions: ['changePlan'] }
@@ -30,7 +30,7 @@ describe('subscriptionAccount', () => {
       periodEndAt: '2026-12-23T12:00:00Z',
       writesEndAt: '2026-12-30T12:00:00Z',
       deleteAt: '2027-01-30T12:00:00Z',
-      plan: 'plus',
+      plan: 'light',
       quotaBytes: 100,
       usedBytes: 50,
       isCanceled: true,

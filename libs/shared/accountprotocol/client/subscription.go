@@ -89,7 +89,7 @@ func (c *SubscriptionClient) ListPlans(ctx context.Context) ([]accountprotocol.P
 	for _, plan := range response.Msg.GetPlans() {
 		plans = append(plans, accountprotocol.Plan{
 			ID: plan.GetId(), Name: plan.GetName(), QuotaBytes: plan.GetQuotaBytes(), PriceCents: plan.GetPriceCents(), Currency: plan.GetCurrency(),
-			Period: plan.GetPeriod(), IsChargedNow: plan.IsChargedNow,
+			Period: plan.GetPeriod(), IsChargedNow: plan.IsChargedNow, IsRecommended: plan.GetIsRecommended(),
 		})
 	}
 	return plans, nil

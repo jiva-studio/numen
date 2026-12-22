@@ -8,7 +8,6 @@ import {
   getCheckoutPagePath,
   getCheckoutSource,
   getCheckoutSummary,
-  forwardPaymentLink,
   forgetStartedCheckout,
   openCheckout,
   readStartedCheckout,
@@ -60,41 +59,15 @@ function createEvent(name, { product, interval, totals, currency = 'USD' }) {
 }
 
 test('Subscribe leads to the checkout page of the transaction', () => {
-  assert.equal(getCheckoutPagePath('txn_01abc'), '/sync/checkout/?transaction=txn_01abc')
+  assert.equal(getCheckoutPagePath('txn_01abc'), '/pro/checkout/?transaction=txn_01abc')
   assert.deepEqual(getCheckoutSource('?transaction=txn_01abc'), {
     kind: 'transaction',
     transactionId: 'txn_01abc',
   })
 })
 
-/** A browser address stand-in that keeps the addresses the page is replaced with. */
-function createAddress(search) {
-  const replaced = []
-  return { replaced, location: { search, replace: (address) => replaced.push(address) } }
-}
-
-test('a payment link from the app is forwarded to the checkout page with its query before the Sync page paints', () => {
-  const forward = new Function('location', 'root', `(${forwardPaymentLink.toString()})(location, root)`)
-  const { replaced, location } = createAddress('?_ptxn=txn_01abc')
-  const root = { hidden: false }
-
-  forward(location, root)
-
-  assert.deepEqual(replaced, ['/sync/checkout/?_ptxn=txn_01abc'])
-  assert.equal(root.hidden, true)
+test('a payment link from the app names its transaction', () => {
   assert.deepEqual(getCheckoutSource('?_ptxn=txn_01abc'), { kind: 'payment_link', transactionId: 'txn_01abc' })
-})
-
-test('the Sync page without a payment link stays and shows', () => {
-  for (const search of ['', '?_ptxn=https://example.com', '?transaction=txn_01abc']) {
-    const { replaced, location } = createAddress(search)
-    const root = { hidden: false }
-
-    forwardPaymentLink(location, root)
-
-    assert.deepEqual(replaced, [])
-    assert.equal(root.hidden, false)
-  }
 })
 
 test('a page address without a transaction opens no checkout', () => {

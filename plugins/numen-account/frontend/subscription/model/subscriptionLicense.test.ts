@@ -47,16 +47,16 @@ const PLANS = [
     period: 'month',
   },
   {
-    id: 'plus',
-    name: 'Plus',
+    id: 'light',
+    name: 'Light',
     quotaBytes: 100 * GIB,
     priceCents: 1000,
     currency: 'USD',
     period: 'month',
   },
   {
-    id: 'pro',
-    name: 'Pro',
+    id: 'plus',
+    name: 'Plus',
     quotaBytes: 250 * GIB,
     priceCents: 1500,
     currency: 'USD',
@@ -66,12 +66,12 @@ const PLANS = [
 
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
-const ACTIVE_ON_PLUS = createResponse({
+const ACTIVE_ON_LIGHT = createResponse({
   phase: 'active',
   role: 'owner',
   actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
-  plan: 'plus',
+  plan: 'light',
   quotaBytes: 100 * GIB,
   usedBytes: 2 * GIB,
 })
@@ -89,13 +89,13 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     }),
     listPlans: vi.fn<SubscriptionClient['listPlans']>(() => Promise.resolve(PLANS)),
     changePlan: vi.fn<SubscriptionClient['changePlan']>((plan) =>
-      Promise.resolve(createResponse({ ...ACTIVE_ON_PLUS, plan, quotaBytes: quotaOf(plan) })),
+      Promise.resolve(createResponse({ ...ACTIVE_ON_LIGHT, plan, quotaBytes: quotaOf(plan) })),
     ),
     createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() =>
       Promise.resolve(CHECKOUT_URL),
     ),
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
-      Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+      Promise.resolve({ subscription: ACTIVE_ON_LIGHT }),
     ),
     resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
@@ -151,7 +151,7 @@ describe('useSubscription license key', () => {
     expect(outcome).toStrictEqual(asValue(null))
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJKLMNOPQRSTUVWXY')
     expect(subscription.session.account.phase.value).toBe('active')
-    expect(subscription.summary.planLine.value).toBe('100 GB, $10 / month, billed monthly')
+    expect(subscription.summary.planLine.value).toBe('Light, $10 / month, billed monthly')
   })
 
   it('asks the server nothing for a key with no characters', async () => {
@@ -275,7 +275,7 @@ describe('useSubscription license key text', () => {
 
 describe('useSubscription portal', () => {
   it('opens the portal the server gives in the browser', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const { subscription, openExternal } = mountSubscription(client)
     await subscription.session.actions.load()
 
@@ -286,7 +286,7 @@ describe('useSubscription portal', () => {
   })
 
   it('shows the refusal of the server and opens no browser', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     client.createPortalSession.mockRejectedValue(
       createFailure('failed_precondition', 'the account has no active subscription to change'),
     )
@@ -302,7 +302,7 @@ describe('useSubscription portal', () => {
   })
 
   it('shows why the browser did not open the portal', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const openExternal = vi.fn<OpenExternal>(() =>
       Promise.resolve(
         asFailure({ error: 'permissionDenied' as const, message: 'missing permission: link:open' }),
@@ -319,11 +319,11 @@ describe('useSubscription portal', () => {
 
 describe('useSubscription plans from the server', () => {
   it('describes the plan with the period the server lists for its id', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     client.listPlans.mockResolvedValue([
       {
-        id: 'plus',
-        name: 'Plus',
+        id: 'light',
+        name: 'Light',
         quotaBytes: 100 * GIB,
         priceCents: 9600,
         currency: 'USD',
@@ -334,7 +334,7 @@ describe('useSubscription plans from the server', () => {
 
     await subscription.session.actions.load()
 
-    expect(subscription.summary.planLine.value).toBe('100 GB, $8 / month, billed yearly')
+    expect(subscription.summary.planLine.value).toBe('Light, $8 / month, billed yearly')
   })
 
   it('prices an offer in the currency of the plan', async () => {
@@ -359,7 +359,7 @@ describe('useSubscription plans from the server', () => {
 
 describe('useSubscription summary', () => {
   it('has no badge and no text for an active subscription', async () => {
-    const { subscription } = mountSubscription(createClient([ACTIVE_ON_PLUS]))
+    const { subscription } = mountSubscription(createClient([ACTIVE_ON_LIGHT]))
 
     await subscription.session.actions.load()
 
@@ -373,7 +373,7 @@ describe('useSubscription summary', () => {
   it('has no badge without a subscription and no plan name for a plan the client does not know', async () => {
     const none = mountSubscription(createClient([createResponse()]))
     const unknown = mountSubscription(
-      createClient([createResponse({ ...ACTIVE_ON_PLUS, plan: 'gold', quotaBytes: 50 * GIB })]),
+      createClient([createResponse({ ...ACTIVE_ON_LIGHT, plan: 'gold', quotaBytes: 50 * GIB })]),
     )
 
     await none.subscription.session.actions.load()
@@ -384,7 +384,7 @@ describe('useSubscription summary', () => {
   })
 
   it('says until when an active subscription is paid', async () => {
-    const active = mountSubscription(createClient([ACTIVE_ON_PLUS]))
+    const active = mountSubscription(createClient([ACTIVE_ON_LIGHT]))
     const none = mountSubscription(createClient([createResponse()]))
 
     await active.subscription.session.actions.load()
@@ -399,7 +399,7 @@ describe('useSubscription summary', () => {
 
   it('says when a canceled subscription ends, and that it renews again once resumed', async () => {
     const { subscription } = mountSubscription(
-      createClient([createResponse({ ...ACTIVE_ON_PLUS, isCanceled: true }), ACTIVE_ON_PLUS]),
+      createClient([createResponse({ ...ACTIVE_ON_LIGHT, isCanceled: true }), ACTIVE_ON_LIGHT]),
     )
 
     await subscription.session.actions.load()
@@ -417,9 +417,9 @@ describe('useSubscription summary', () => {
   })
 
   it('gives the share of the space used, up to the whole when the space is over the quota', async () => {
-    const some = mountSubscription(createClient([ACTIVE_ON_PLUS]))
+    const some = mountSubscription(createClient([ACTIVE_ON_LIGHT]))
     const over = mountSubscription(
-      createClient([createResponse({ ...ACTIVE_ON_PLUS, usedBytes: 150 * GIB })]),
+      createClient([createResponse({ ...ACTIVE_ON_LIGHT, usedBytes: 150 * GIB })]),
     )
 
     await some.subscription.session.actions.load()
@@ -432,7 +432,7 @@ describe('useSubscription summary', () => {
 
 describe('useSubscriptionSession edge cases', () => {
   it('initializes server and plansProblem from defaults or settings and handles empty plans', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     client.listPlans.mockResolvedValueOnce([])
     const { subscription } = mountSubscription(client)
 
@@ -442,7 +442,7 @@ describe('useSubscriptionSession edge cases', () => {
     await subscription.session.actions.load()
     expect(subscription.session.problems.plans.value).not.toBe('')
 
-    const withSettings = mountSubscription(createClient([ACTIVE_ON_PLUS]), createOpen(), {
+    const withSettings = mountSubscription(createClient([ACTIVE_ON_LIGHT]), createOpen(), {
       settings: {
         get: () => 'https://sync.example' as never,
         onChange: () => ({ dispose: vi.fn() }),
@@ -452,7 +452,7 @@ describe('useSubscriptionSession edge cases', () => {
   })
 
   it('works without isPaused and clears problem only when recovering from unreachable', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const scope = effectScope()
     const session = scope.run(() =>
       useSubscriptionSession({
@@ -490,7 +490,7 @@ describe('useSubscriptionSession edge cases', () => {
     expect(subscription.session.account.status.value).toBe('noIdentity')
     expect(client.listPlans).not.toHaveBeenCalled()
 
-    client.getSubscription.mockResolvedValue(ACTIVE_ON_PLUS)
+    client.getSubscription.mockResolvedValue(ACTIVE_ON_LIGHT)
     await subscription.session.actions.load()
     expect(client.listPlans).toHaveBeenCalledTimes(1)
 
@@ -504,7 +504,7 @@ describe('useSubscriptionSession edge cases', () => {
   })
 
   it('reports background load errors triggered by settings change', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     let onServerChange: ((address: string) => void) | undefined
     const scope = effectScope()
     const session = scope.run(() =>
@@ -533,7 +533,7 @@ describe('useSubscriptionSession edge cases', () => {
   })
 
   it('cancels prior refresh timers, skips tick while waiting, uses noIdentity interval, and stops on dispose', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const disposeSettings = vi.fn()
     const { subscription, wrapper } = mountSubscription(client, createOpen(), {
       refreshMs: { noIdentity: 200, ready: 1000, unreachable: 5000 },
@@ -571,7 +571,7 @@ describe('useSubscriptionSession edge cases', () => {
 
   it('does not schedule a refresh if disposed while load is in flight', async () => {
     let finish!: (res: SubscriptionResponse) => void
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     client.getSubscription.mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     )
@@ -581,7 +581,7 @@ describe('useSubscriptionSession edge cases', () => {
 
     const loading = subscription.session.actions.load()
     wrapper.unmount()
-    finish(ACTIVE_ON_PLUS)
+    finish(ACTIVE_ON_LIGHT)
     await loading
 
     client.getSubscription.mockClear()
@@ -590,7 +590,7 @@ describe('useSubscriptionSession edge cases', () => {
   })
 
   it('returns reachability from readIfReachable and handles change error codes and clearing', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const { subscription } = mountSubscription(client)
 
     expect(await subscription.session.actions.readIfReachable()).toBe(true)
@@ -600,11 +600,11 @@ describe('useSubscriptionSession edge cases', () => {
 
     client.getSubscription.mockClear()
     client.changePlan.mockRejectedValueOnce(createFailure('internal', 'server error'))
-    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('plus')
     expect(subscription.session.problem.value).toBe('server error')
     expect(client.getSubscription).not.toHaveBeenCalled()
 
-    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('plus')
     expect(subscription.session.problem.value).toBe('')
   })
 })

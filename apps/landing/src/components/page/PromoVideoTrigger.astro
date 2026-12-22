@@ -6,21 +6,25 @@ import PromoLightbox from './PromoLightbox.astro'
 interface Props {
   src: string
   label?: string
+  poster?: string
   includeLightbox?: boolean
   pillOnHover?: boolean
+  isCentered?: boolean
   class?: string
 }
 
 const {
   src,
   label = 'Watch demo',
+  poster,
   includeLightbox = true,
   pillOnHover = false,
+  isCentered = false,
   class: className,
 } = Astro.props
 ---
 
-<div class:list={['hero-video', pillOnHover && 'hero-video--pill-on-hover', className]}>
+<div class:list={['hero-video', pillOnHover && 'hero-video--pill-on-hover', isCentered && 'hero-video--centered', className]}>
   <slot />
   <button
     type="button"
@@ -29,10 +33,10 @@ const {
     aria-label={label}
   >
     <span class="hero-video__pill">
-      <span class="hero-video__icon"><LucideIcon name="circle-play" /></span>
+      <span class="hero-video__icon"><LucideIcon name={isCentered ? 'play' : 'circle-play'} /></span>
       <span class="hero-video__label">{label}</span>
     </span>
   </button>
 </div>
 
-{includeLightbox && <PromoLightbox src={src} label={label} />}
+{includeLightbox && <PromoLightbox src={src} label={label} poster={poster} />}

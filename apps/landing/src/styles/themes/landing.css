@@ -45,6 +45,9 @@
   --on-problem-muted: #d8cab9;
   --titlebar-muted: #d0c2b2;
   --problem-bg: #362a21;
+  --ground: #c2cebf;
+  --ground-shade: #a5b5a4;
+  --ground-shadow: 0 1.25rem 2.5rem -0.75rem #2a342873;
   --problem-cell-bg: #423429;
   --problem-cell-border: #5c493a;
   --on-deep-muted: #c4b5a3;
@@ -101,6 +104,9 @@
   --on-problem-muted: #d4c6b6;
   --titlebar-muted: #c7b8a7;
   --problem-bg: #211b16;
+  --ground: #55675a;
+  --ground-shade: #3b4a40;
+  --ground-shadow: 0 1.25rem 2.5rem -0.75rem #000000a6;
   --problem-cell-bg: #2b231d;
   --problem-cell-border: #463a30;
   --on-deep-muted: #b5a796;

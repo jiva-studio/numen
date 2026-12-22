@@ -5,7 +5,7 @@ import { getPlanOffer } from '../lib/subscriptionView'
 import SubscribeStart from './SubscribeStart.vue'
 
 const GIB = 2 ** 30
-const PLAN = { quotaBytes: 100 * GIB, currency: 'USD' }
+const PLAN = { isRecommended: true, name: 'Plus', quotaBytes: 100 * GIB, currency: 'USD' }
 const OFFERS = [
   getPlanOffer({ ...PLAN, id: 'plus', priceCents: 1000, period: 'month' }),
   getPlanOffer({ ...PLAN, id: 'plus-yearly', priceCents: 9600, period: 'year' }),
@@ -59,8 +59,8 @@ describe('SubscribeStart', () => {
   it('says what Numen Sync does and offers Choose a plan and I have a key', () => {
     const wrapper = render()
 
-    expect(wrapper.get('h3').text()).toBe('Sync your vaults between your devices')
-    expect(wrapper.text()).toContain('Pick the storage you need, change it any time.')
+    expect(wrapper.get('h3').text()).toBe('One plan for sync and agent')
+    expect(wrapper.text()).toContain('with the Numen agent. Change the plan any time.')
     expect(getLinkTexts(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
   })
 

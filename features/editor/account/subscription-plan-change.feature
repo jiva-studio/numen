@@ -46,7 +46,7 @@ Feature: Numen Sync plan change
     @stand
     Scenario: The person is asked before the plan changes
       When the person wants to change the plan to "Pro"
-      Then the person is told "Switch to 250 GB monthly?"
+      Then the person is told "Switch to Pro monthly?"
       And the person is told "Charged now"
 
     @stand

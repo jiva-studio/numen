@@ -74,11 +74,12 @@ const (
 
 // Plan is a plan the server sells. PriceCents is the price of one Period.
 type Plan struct {
-	ID           string
-	Name         string
-	QuotaBytes   uint64
-	PriceCents   uint64
-	Currency     string
-	Period       Period
-	IsChargedNow *bool
+	ID            string
+	Name          string
+	QuotaBytes    uint64
+	PriceCents    uint64
+	Currency      string
+	Period        Period
+	IsChargedNow  *bool
+	IsRecommended bool
 }

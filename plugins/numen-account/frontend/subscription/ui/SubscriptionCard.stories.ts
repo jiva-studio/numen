@@ -9,7 +9,7 @@ type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscripti
 
 const CHOOSE_PLAN = 'Choose a plan'
 const HAVE_KEY = 'I have a key'
-const PLUS_LINE = '100 GB, $10 / month, billed monthly'
+const PLUS_LINE = 'Plus, $12 / month, billed monthly'
 const NOW = new Date('2026-11-23T12:00:00Z')
 
 const GIB = 2 ** 30
@@ -32,9 +32,19 @@ const createPlans = (id: string, name: string, gigabytes: number, cents: readonl
   },
 ]
 const PLANS = [
-  ...createPlans('basic', 'Basic', 10, [500, 4800]),
-  ...createPlans('plus', 'Plus', 100, [1000, 9600]),
-  ...createPlans('pro', 'Pro', 250, [1500, 14400]).map((plan) => ({ ...plan, isChargedNow: true })),
+  ...createPlans('light', 'Numen Light', 2, [500, 4800]),
+  ...createPlans('plus', 'Numen Plus', 20, [1200, 12000]).map((plan) => ({
+    ...plan,
+    isRecommended: true,
+  })),
+  ...createPlans('max', 'Numen Max', 100, [2500, 24000]).map((plan) => ({
+    ...plan,
+    isChargedNow: true,
+  })),
+  ...createPlans('ultra', 'Numen Ultra', 250, [5000, 48000]).map((plan) => ({
+    ...plan,
+    isChargedNow: true,
+  })),
 ]
 
 const createResponse = (patch: Partial<SubscriptionResponse>): SubscriptionResponse => ({
@@ -58,7 +68,7 @@ const LINKED = createResponse({
   actions: ['unlink'],
   periodEndAt: '2026-12-23T12:00:00Z',
   plan: 'plus',
-  quotaBytes: 100 * GIB,
+  quotaBytes: 20 * GIB,
 })
 
 const createArgs = (
@@ -69,7 +79,7 @@ const createArgs = (
     getSubscription: answer,
     listPlans: () => Promise.resolve(PLANS),
     changePlan: (plan: string) =>
-      Promise.resolve(createResponse({ phase: 'active', plan, quotaBytes: 100 * GIB })),
+      Promise.resolve(createResponse({ phase: 'active', plan, quotaBytes: 20 * GIB })),
     createCheckout: () => Promise.resolve('https://pay.example/checkout/abc'),
     linkSubscription: link,
     unlinkSubscription: () => Promise.resolve(createResponse({})),
@@ -109,7 +119,7 @@ export const None: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(
-      await canvas.findByRole('heading', { name: 'Sync your vaults between your devices' }),
+      await canvas.findByRole('heading', { name: 'One plan for sync and agent' }),
     ).toBeVisible()
     await expect(await canvas.findByRole('button', { name: CHOOSE_PLAN })).toBeVisible()
     await expect(await canvas.findByRole('button', { name: HAVE_KEY })).toBeVisible()
@@ -126,7 +136,7 @@ export const NoPlans: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const heading = await canvas.findByRole('heading', {
-      name: 'Sync your vaults between your devices',
+      name: 'One plan for sync and agent',
     })
     const alert = await canvas.findByRole('alert')
     await expect(alert).toHaveTextContent('The account server sells no plans.')
@@ -147,7 +157,7 @@ export const Active: Story = {
         actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-23T12:00:00Z',
         plan: 'plus',
-        quotaBytes: 100 * GIB,
+        quotaBytes: 20 * GIB,
         usedBytes: 2 * GIB,
       }),
     ),
@@ -188,7 +198,7 @@ export const ReadOnly: Story = {
         writesEndAt: '2026-11-13T12:00:00Z',
         deleteAt: '2027-01-12T12:00:00Z',
         plan: 'plus',
-        quotaBytes: 100 * GIB,
+        quotaBytes: 20 * GIB,
       }),
     ),
   ),
@@ -200,7 +210,7 @@ export const ReadOnly: Story = {
         'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
       ),
     ).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Renew 100 GB monthly' })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Renew Plus monthly' })).toBeVisible()
     await expect(await canvas.findByRole('button', { name: 'Choose another plan' })).toBeVisible()
     await expect(await canvas.findByRole('button', { name: HAVE_KEY })).toBeVisible()
   },
@@ -251,12 +261,12 @@ export const Unreachable: Story = {
 export const OffersEveryPlan: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openBuyDialog(canvasElement)
-    await expect(dialog.getByRole('radio', { name: '10 GB' })).toHaveTextContent('$5')
-    await expect(dialog.getByRole('radio', { name: '100 GB' })).toBeChecked()
-    await expect(dialog.getByRole('radio', { name: '250 GB' })).toHaveTextContent('$15')
+    await expect(dialog.getByRole('radio', { name: 'Light' })).toHaveTextContent('$5')
+    await expect(dialog.getByRole('radio', { name: 'Plus' })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Max' })).toHaveTextContent('$25')
     await expect(dialog.getByRole('radio', { name: 'Monthly' })).toBeChecked()
-    await expect(dialog.getByText('Save 20%')).toBeVisible()
-    await expect(dialog.getByText('100 GB, $10 / month')).toBeVisible()
+    await expect(dialog.getByText('Save up to 20%')).toBeVisible()
+    await expect(dialog.getByText('Plus, $12 / month')).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Subscribe' })).toBeEnabled()
   },
 }
@@ -266,12 +276,12 @@ export const OffersYearlyPlans: Story = {
     const dialog = await openBuyDialog(canvasElement)
     await userEvent.click(dialog.getByRole('radio', { name: /^Yearly/ }))
     await expect(dialog.getByRole('radio', { name: /^Yearly/ })).toBeChecked()
-    await expect(dialog.getByRole('radio', { name: '10 GB' })).toHaveTextContent(
+    await expect(dialog.getByRole('radio', { name: 'Light' })).toHaveTextContent(
       'billed $48 yearly',
     )
-    await userEvent.click(dialog.getByRole('radio', { name: '250 GB' }))
-    await expect(dialog.getByRole('radio', { name: '250 GB' })).toBeChecked()
-    await expect(dialog.getByText('250 GB, $12 / month, billed $144 yearly')).toBeVisible()
+    await userEvent.click(dialog.getByRole('radio', { name: 'Max' }))
+    await expect(dialog.getByRole('radio', { name: 'Max' })).toBeChecked()
+    await expect(dialog.getByText('Max, $20 / month, billed $240 yearly')).toBeVisible()
   },
 }
 
@@ -305,17 +315,17 @@ export const PickKeptWhileServerAway: Story = {
     const page = within(canvasElement.ownerDocument.body)
     const dialog = await openBuyDialog(canvasElement)
     await userEvent.click(dialog.getByRole('radio', { name: /^Yearly/ }))
-    await userEvent.click(dialog.getByRole('radio', { name: '10 GB' }))
+    await userEvent.click(dialog.getByRole('radio', { name: 'Light' }))
     AWAY_SERVER.isAway = true
     await expect(await canvas.findByText('The account server is not available.')).toBeVisible()
     AWAY_SERVER.isAway = false
-    const tile = await page.findByRole('radio', { name: '10 GB' }, { timeout: 3000 })
+    const tile = await page.findByRole('radio', { name: 'Light' }, { timeout: 3000 })
     await expect(tile).toBeChecked()
     const back = within(tile.closest<HTMLElement>('[role="dialog"]') ?? canvasElement)
     await expect(back.getByRole('radio', { name: /^Yearly/ })).toBeChecked()
-    await expect(back.getByText('10 GB, $4 / month, billed $48 yearly')).toBeVisible()
+    await expect(back.getByText('Light, $4 / month, billed $48 yearly')).toBeVisible()
     await userEvent.click(back.getByRole('button', { name: 'Subscribe' }))
-    await expect(AWAY_SERVER.bought).toEqual(['basic-yearly'])
+    await expect(AWAY_SERVER.bought).toEqual(['light-yearly'])
   },
 }
 
@@ -328,7 +338,7 @@ export const ActiveWithPlanAndUsage: Story = {
         actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-23T12:00:00Z',
         plan: 'plus',
-        quotaBytes: 100 * GIB,
+        quotaBytes: 20 * GIB,
         usedBytes: 2 * GIB,
       }),
     ),
@@ -336,7 +346,7 @@ export const ActiveWithPlanAndUsage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText(PLUS_LINE)).toBeVisible()
-    await expect(await canvas.findByText('2 GB of 100 GB')).toBeVisible()
+    await expect(await canvas.findByText('2 GB of 20 GB')).toBeVisible()
     await expect(await canvas.findByRole('progressbar', { name: 'Space used' })).toBeVisible()
   },
 }
@@ -349,7 +359,7 @@ const changePlanArgs = createArgs(() =>
       actions: ['changePlan', 'openBillingPortal'],
       periodEndAt: '2026-12-23T12:00:00Z',
       plan: 'plus',
-      quotaBytes: 100 * GIB,
+      quotaBytes: 20 * GIB,
       usedBytes: 2 * GIB,
     }),
   ),
@@ -361,11 +371,11 @@ export const ChangePlanOpen: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
     const dialog = within(await page.findByRole('dialog', { name: CHOOSE_PLAN }))
-    await expect(dialog.getByRole('radio', { name: '100 GB' })).toBeDisabled()
-    await expect(dialog.getByRole('radio', { name: '100 GB' })).toHaveTextContent('Current plan')
+    await expect(dialog.getByRole('radio', { name: 'Plus' })).toBeDisabled()
+    await expect(dialog.getByRole('radio', { name: 'Plus' })).toHaveTextContent('Current plan')
     await expect(dialog.getByRole('button', { name: 'Change plan' })).toBeDisabled()
     await userEvent.click(dialog.getByRole('radio', { name: /^Yearly/ }))
-    await userEvent.click(dialog.getByRole('radio', { name: '100 GB' }))
+    await userEvent.click(dialog.getByRole('radio', { name: 'Plus' }))
     await expect(dialog.getByRole('button', { name: 'Change plan' })).toBeEnabled()
   },
 }
@@ -379,19 +389,19 @@ export const ChangeYearlyPlanOpen: Story = {
         actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2027-11-23T12:00:00Z',
         plan: 'plus-yearly',
-        quotaBytes: 100 * GIB,
+        quotaBytes: 20 * GIB,
         usedBytes: 2 * GIB,
       }),
     ),
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('100 GB, $8 / month, billed yearly')).toBeVisible()
+    await expect(await canvas.findByText('Plus, $10 / month, billed yearly')).toBeVisible()
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
     const dialog = within(await page.findByRole('dialog', { name: CHOOSE_PLAN }))
     await expect(dialog.getByRole('radio', { name: /^Yearly/ })).toBeChecked()
-    await expect(dialog.getByRole('radio', { name: '100 GB' })).toBeDisabled()
+    await expect(dialog.getByRole('radio', { name: 'Plus' })).toBeDisabled()
   },
 }
 
@@ -401,14 +411,14 @@ export const ConfirmSwitch: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
     const plans = within(await page.findByRole('dialog', { name: CHOOSE_PLAN }))
-    await userEvent.click(plans.getByRole('radio', { name: '250 GB' }))
+    await userEvent.click(plans.getByRole('radio', { name: 'Max' }))
     await userEvent.click(plans.getByRole('button', { name: 'Change plan' }))
-    const dialog = await page.findByRole('alertdialog', { name: 'Switch to 250 GB monthly?' })
-    await expect(dialog).toHaveTextContent('100 GB, $10 / month')
-    await expect(dialog).toHaveTextContent('250 GB, $15 / month')
+    const dialog = await page.findByRole('alertdialog', { name: 'Switch to Max monthly?' })
+    await expect(dialog).toHaveTextContent('Plus, $12 / month')
+    await expect(dialog).toHaveTextContent('Max, $25 / month')
     await expect(dialog).toHaveTextContent('Charged now')
     await expect(
-      within(dialog).getByRole('button', { name: 'Switch to 250 GB monthly' }),
+      within(dialog).getByRole('button', { name: 'Switch to Max monthly' }),
     ).toBeVisible()
     await expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
   },
@@ -430,10 +440,10 @@ export const ChangingPlan: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Change plan' }))
     const page = within(canvasElement.ownerDocument.body)
     const plans = within(await page.findByRole('dialog', { name: CHOOSE_PLAN }))
-    await userEvent.click(plans.getByRole('radio', { name: '250 GB' }))
+    await userEvent.click(plans.getByRole('radio', { name: 'Max' }))
     await userEvent.click(plans.getByRole('button', { name: 'Change plan' }))
-    const confirm = await page.findByRole('alertdialog', { name: 'Switch to 250 GB monthly?' })
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Switch to 250 GB monthly' }))
+    const confirm = await page.findByRole('alertdialog', { name: 'Switch to Max monthly?' })
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Switch to Max monthly' }))
     await expect(await canvas.findByRole('status')).toHaveTextContent('Changing the plan…')
   },
 }
@@ -446,15 +456,15 @@ export const FullPlan: Story = {
         role: 'owner',
         actions: ['changePlan', 'openBillingPortal'],
         periodEndAt: '2026-12-23T12:00:00Z',
-        plan: 'basic',
-        quotaBytes: 10 * GIB,
+        plan: 'light',
+        quotaBytes: 2 * GIB,
         usedBytes: 20 * GIB,
       }),
     ),
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('20 GB of 10 GB')).toBeVisible()
+    await expect(await canvas.findByText('20 GB of 2 GB')).toBeVisible()
     await expect(
       await canvas.findByText(/^Cloud storage is full: changes stay on this device/),
     ).toBeVisible()
@@ -471,7 +481,7 @@ export const EndedWithPlan: Story = {
         periodEndAt: '2026-11-20T12:00:00Z',
         writesEndAt: '2026-11-27T12:00:00Z',
         plan: 'plus',
-        quotaBytes: 100 * GIB,
+        quotaBytes: 20 * GIB,
       }),
     ),
   ),
@@ -494,7 +504,7 @@ export const WaitingForPayment: Story = {
     await expect(
       within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: CHOOSE_PLAN }),
     ).toBeNull()
-    const title = canvas.getByText('Sync your vaults between your devices')
+    const title = canvas.getByText('One plan for sync and agent')
     await expect(title).toBeVisible()
     await expect(title.closest('[inert]')).not.toBeNull()
   },
@@ -519,17 +529,17 @@ export const BuyAfterEnd: Story = {
         periodEndAt: '2026-11-13T12:00:00Z',
         deleteAt: '2027-01-12T12:00:00Z',
         plan: 'plus',
-        quotaBytes: 100 * GIB,
+        quotaBytes: 20 * GIB,
       }),
     ),
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'Renew 100 GB monthly' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Renew Plus monthly' }))
     await expect(await canvas.findByRole('status')).toHaveTextContent(
       'Finish the payment in your browser. This card updates by itself.',
     )
-    const plan = canvas.getByText(/^100 GB, \$10 \/ month, billed monthly — ended/)
+    const plan = canvas.getByText(/^Plus, \$12 \/ month, billed monthly — ended/)
     await expect(plan).toBeVisible()
     await expect(plan.closest('[inert]')).not.toBeNull()
   },
@@ -547,7 +557,7 @@ export const LegalDocuments: Story = {
           actions: ['changePlan', 'openBillingPortal'],
           periodEndAt: '2026-12-23T12:00:00Z',
           plan: 'plus',
-          quotaBytes: 100 * GIB,
+          quotaBytes: 20 * GIB,
         }),
       ),
     ),

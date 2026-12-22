@@ -1,6 +1,6 @@
 ---
 title: Numen Compute Terms of Service
-updated: 19 December 2026
+updated: 22 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -11,15 +11,23 @@ updated: 19 December 2026
 
 **1.3** The Service transcribes recordings and dictation, turns texts into vectors for search by meaning and answers chat requests of the Numen agent, for the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
+**1.3.1** The Service passes recordings and dictation to Deepgram, and texts, search queries and chat requests to OpenRouter, which passes them to the host of the model, such as Google. Clause 4 of the [Numen Compute Privacy Policy](/compute/privacy) states what each of them receives.
+
 **1.4** You agree to these Terms when you first use the Service through the Numen application.
 
-## 2. Free use and limits
+## 2. Free allowance, Plans and limits
 
-**2.1** The Service is free of charge. Its use is limited for each Identity, and the limits may differ between the parts of the Service, such as transcription, search and chat.
+**2.1** Each Identity has a free allowance to try the Service. No payment details are needed for it.
 
-**2.2** A request over a limit of your Identity is refused until the limit resets. A request may also be refused when the free capacity of the Service is used up for everyone. The Numen application tells you when a request is refused.
+**2.2** A Subscription includes a monthly allowance, the size of which depends on the Plan. “Subscription” and “Plan” have the meaning given in the [Numen Sync Terms of Service](/sync/terms), which also state the prices, the renewal and the cancellation. The [Refund Policy](/sync/refunds) applies to the payment.
 
-**2.3** We may change the limits and the models the Service offers at any time.
+**2.3** The allowance has a separate limit for each part of the Service: transcription and dictation, counted in the length of the recording; chat requests, counted in tokens; and search by meaning, counted in tokens. A long recording or a long conversation uses more than a short one.
+
+**2.4** The free allowance and the allowance of a Plan start again on the first day of each calendar month (UTC). An unused part is not carried over.
+
+**2.5** When a limit is used up, further requests of that part are refused until it starts again or you move to a larger Plan. Nothing is charged beyond the price of the Plan. A free request may also be refused when the free capacity of the Service is used up for everyone. The Numen application tells you when a request is refused.
+
+**2.6** We may change the free allowance and the models the Service offers at any time. A change that reduces the allowance of a Plan applies only to Subscriptions purchased after it.
 
 ## 3. Use of the Service
 
@@ -29,7 +37,7 @@ updated: 19 December 2026
 
 **3.3** We may limit, suspend or end access to the Service for an Identity that breaches clause 3.1, or where a court or the law requires it.
 
-**3.4** We may discontinue the Service or a part of it. We publish a notice on numen.md where this is practicable.
+**3.4** We may discontinue the Service or a part of it. We publish a notice on numen.md where this is practicable. If this ends an allowance you paid for, we refund the part of the price for the remaining Paid Period.
 
 ## 4. Results
 
@@ -39,9 +47,11 @@ updated: 19 December 2026
 
 ## 5. Quality of the Service and liability
 
-**5.1** The Service is provided free of charge and as is. We do not guarantee that it is available without interruption, or that a request is answered.
+**5.1** We provide the Service with reasonable care. We do not guarantee that it is available without interruption, or that every request is answered. The free allowance is provided as is.
 
-**5.2** To the extent the law allows, we are not liable for any loss arising out of or in connection with the use of the Service.
+**5.1.1** If the Service is materially unavailable to you during a Paid Period, clause 2 of the [Refund Policy](/sync/refunds) applies.
+
+**5.2** To the extent the law allows, we are not liable for any loss arising out of or in connection with the use of the free allowance. For the use under a Subscription, the liability clause of the [Numen Sync Terms of Service](/sync/terms) applies.
 
 **5.3** Nothing in these Terms excludes or limits liability for death or personal injury, for intent or gross negligence, or any liability that cannot be excluded or limited under mandatory consumer law.
 

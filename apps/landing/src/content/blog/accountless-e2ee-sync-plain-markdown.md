@@ -200,4 +200,4 @@ Choose **Obsidian Sync** if you already live inside Obsidian's plugin ecosystem 
 
 We built this protocol for [Numen](/), a free and open-source (AGPL-3.0) desktop workspace for plain Markdown notes, books, and PDFs. Because Numen stores everything in ordinary folders on disk, you never have to use our sync service. You can point Git, Syncthing, or any folder sync tool at your vault directory and keep working offline.
 
-If you want managed, accountless end-to-end encrypted sync using the exact protocol described above, [Numen Sync](/sync) is our optional paid relay. It has no 5 MB per-file limit, so PDFs and large audio files sync too. Desktop sync is ready today; mobile sync is still in active development.
+If you want managed, accountless end-to-end encrypted sync using the exact protocol described above, [Numen Sync](/pro) is our optional paid relay. It has no 5 MB per-file limit, so PDFs and large audio files sync too. Desktop sync is ready today; mobile sync is still in active development.

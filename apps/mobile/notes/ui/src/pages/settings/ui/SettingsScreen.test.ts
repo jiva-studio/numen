@@ -86,7 +86,7 @@ describe('SettingsScreen', () => {
     const { screen } = await openSettings()
 
     expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 3F2A … 84D1')
-    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('100 GB yearly')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('Plus yearly')
   })
 
   it('lists the sections of the plugins on its first page once their settings are read', async () => {
@@ -289,7 +289,7 @@ describe('SettingsScreen with the devices of the identity', () => {
     })
     await tap('Back')
     await flushPromises()
-    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('100 GB yearly')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('Plus yearly')
   })
 })
 
@@ -498,17 +498,31 @@ describe('SettingsScreen with the subscription', () => {
     screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
 
-    expect(screen.text()).toContain('$50 / year')
+    expect(screen.text()).toContain('$48 / year')
     expect(screen.text()).not.toContain('$5 / month')
     expect(screen.text()).toContain('Save 17%')
+  })
+
+  it('says what each plan gives and its storage, and marks the current plan', async () => {
+    const { screen } = await openSettings({}, ['subscription', 'plans'])
+    const rows = screen.findAll('[data-testid="plan"]').map((row) => row.text())
+
+    expect(rows).toHaveLength(4)
+    expect(rows[0]).toContain('Light')
+    expect(rows[0]).toContain('1× usage, 2 GB')
+    expect(rows[1]).toContain('Plus')
+    expect(rows[1]).toContain('Current plan')
+    expect(rows[1]).not.toContain('20 GB')
+    expect(rows[3]).toContain('Ultra')
+    expect(rows[3]).toContain('35× usage, 250 GB')
   })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
     const { screen } = await openSettings({}, ['subscription'])
 
-    expect(screen.text()).toContain('100 GB yearly')
+    expect(screen.text()).toContain('Plus yearly')
     expect(screen.text()).toContain('12 March 2027')
-    expect(screen.text()).toContain('12.4 GB of 100 GB')
+    expect(screen.text()).toContain('12.4 GB of 20 GB')
   })
 
   it('opens the terms and the privacy policy in the browser', async () => {

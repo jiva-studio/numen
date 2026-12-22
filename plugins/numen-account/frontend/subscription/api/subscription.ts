@@ -41,6 +41,7 @@ export interface PlanResponse {
   readonly priceCents: number
   readonly currency: string
   readonly isChargedNow?: boolean
+  readonly isRecommended?: boolean
   readonly period: BillingPeriod
 }
 
