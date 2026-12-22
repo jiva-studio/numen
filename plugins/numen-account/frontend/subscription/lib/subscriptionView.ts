@@ -199,7 +199,6 @@ function formatPrice(cents: number, currency: string): string {
 
 const SELLER_PREFIX = /^Numen /
 
-/** The name of a plan inside the app, "Plus" for the product "Numen Plus". */
 const getPlanTitle = (name: string): string => name.replace(SELLER_PREFIX, '')
 
 const getMonthCents = (plan: PlanSize): number =>
