@@ -51,6 +51,13 @@ describe('an answer card', () => {
     expect(card.text()).not.toContain('Numen')
   })
 
+  it('offers the chat once the first words of the answer arrive', async () => {
+    const card = mountCard({ text: '', step: 'note write Seeds', isRunning: true })
+    expect(card.find('button').exists()).toBe(false)
+    await card.setProps({ text: 'Added' })
+    expect(card.get('button').text()).toBe('Open chat')
+  })
+
   it('shows its title once the agent is done', () => {
     const card = mountCard({ step: 'note write Seeds' })
     expect(card.text()).toContain('Numen')

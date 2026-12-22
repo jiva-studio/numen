@@ -50,6 +50,7 @@ function onAct(id: string): void {
       <AnswerCardHead
         :heading="heading"
         :is-running="isRunning"
+        :is-waiting="isRunning && !text"
         :open-label="openLabel"
         @open="emit('open')"
         @dismiss="emit('dismiss')"
@@ -110,7 +111,7 @@ function onAct(id: string): void {
 
 .answer-card__text {
   min-block-size: 0;
-  padding: 0.75rem 1.125rem 0;
+  padding: 0.625rem 1.125rem 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;

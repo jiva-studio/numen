@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * The head of the card of an answer: a spinner while the agent works, the heading, and the button that opens the chat.
+ * The head of the card of an answer: a spinner while the agent works, the heading, and the button that opens the chat,
+ * which comes with the first words of the answer.
  * A swipe down on it closes the card.
  */
 import { Spinner } from '@numen/ui'
@@ -11,6 +12,7 @@ import { isDismissSwipe } from '@/shared/lib/gesture'
 defineProps<{
   heading: string
   isRunning: boolean
+  isWaiting: boolean
   openLabel: string
 }>()
 
@@ -40,12 +42,17 @@ function onOpen(): void {
 </script>
 
 <template>
-  <div class="answer-card__head" @pointerdown="onPointerDown" @pointerup="onPointerUp">
-    <Spinner v-if="isRunning" />
+  <div
+    class="answer-card__head"
+    :class="{ 'answer-card__head--waiting': isWaiting }"
+    @pointerdown="onPointerDown"
+    @pointerup="onPointerUp"
+  >
+    <Spinner v-if="isRunning" class="answer-card__spinner" />
     <span class="answer-card__heading" :class="{ 'answer-card__heading--step': isRunning }">
       {{ heading }}
     </span>
-    <button type="button" class="answer-card__open" @click="onOpen">
+    <button v-if="!isWaiting" type="button" class="answer-card__open" @click="onOpen">
       <span class="answer-card__badge">{{ openLabel }}</span>
     </button>
   </div>
@@ -59,10 +66,23 @@ function onOpen(): void {
   flex: none;
   align-items: center;
   gap: 0.5rem;
+  box-sizing: border-box;
   min-inline-size: 0;
-  padding: 0.25rem 0.75rem 0 1.125rem;
+  min-block-size: 3.125rem;
+  padding: 0.375rem 0.75rem 0 1.125rem;
   color: var(--numen-hushed);
   touch-action: none;
+}
+
+/* Alone in the card, the head is as high as the floating bar. */
+.answer-card__head--waiting {
+  min-block-size: var(--numen-float-size);
+  padding-block-end: 0.375rem;
+}
+
+.answer-card__spinner {
+  --spinner-size: 1.125rem;
+  --spinner-thickness: 0.125rem;
 }
 
 /* The text fades out under the head as it scrolls. */
