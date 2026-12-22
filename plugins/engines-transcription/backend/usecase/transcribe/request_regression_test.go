@@ -50,13 +50,13 @@ func TestTranscriptCreateOverAnotherPluginsWholeVersionStartsARun(t *testing.T) 
 }
 
 // The host has the version recorded on the partial file while the plugin's folder has the whole
-// transcript: a run renamed the partial file and stopped before PutVersion (Close, or a failed call).
+// transcript: a run wrote the whole file and stopped before PutVersion (Close, or a failed call).
 func TestTranscriptCreateOverAStalePartialRecordReturnsTheVersion(t *testing.T) {
 	s := newRequestFixture(t)
 	close(s.blocking.release)
 	s.putTranscript(t, false)
 	key := getTranscriptionKey(domain.HashContent([]byte(lectureSound)))
-	if err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).finish(t.Context(), key); err != nil {
+	if err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).writeWhole(t.Context(), key); err != nil {
 		t.Fatal(err)
 	}
 

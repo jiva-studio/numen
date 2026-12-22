@@ -428,7 +428,6 @@ type faultyStore struct {
 	writeErr  func(name string) error
 	appendErr error
 	deleteErr error
-	renameErr error
 }
 
 func (f *faultyStore) Read(ctx context.Context, name string) ([]byte, error) {
@@ -461,13 +460,6 @@ func (f *faultyStore) Delete(ctx context.Context, name string) error {
 		return f.deleteErr
 	}
 	return f.Folder.Delete(ctx, name)
-}
-
-func (f *faultyStore) Rename(ctx context.Context, from, to string) error {
-	if f.renameErr != nil {
-		return f.renameErr
-	}
-	return f.Folder.Rename(ctx, from, to)
 }
 
 type faultyTexts struct {
@@ -637,10 +629,13 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 		t.Fatalf("expected errDisk reading partial after append, got %v", err)
 	}
 
-	// finish error on Rename.
-	fsRename := &faultyStore{Folder: s.store, renameErr: errDisk}
-	if err := (transcripts{store: fsRename, format: transcriptjson.Codec{}}).finish(ctx, "b"); !errors.Is(err, errDisk) {
-		t.Fatalf("expected errDisk from Rename, got %v", err)
+	// writeWhole error on Write.
+	if err := s.store.Write(ctx, getPartialName("b"), []byte("partial")); err != nil {
+		t.Fatal(err)
+	}
+	fsWhole := &faultyStore{Folder: s.store, writeErr: func(string) error { return errDisk }}
+	if err := (transcripts{store: fsWhole, format: transcriptjson.Codec{}}).writeWhole(ctx, "b"); !errors.Is(err, errDisk) {
+		t.Fatalf("expected errDisk from Write, got %v", err)
 	}
 }
 
@@ -786,11 +781,16 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		t.Fatalf("expected 0-segment recording to succeed, got %v", err)
 	}
 
-	// finish returning non-ErrNotExist error in run.
-	fsRename := &faultyStore{Folder: s.store, renameErr: errBoom}
-	trRenameErr := NewTranscriber(Host{Runs: newRunSet(),
+	// writeWhole returning non-ErrNotExist error in run.
+	fsWhole := &faultyStore{Folder: s.store, writeErr: func(name string) error {
+		if name == getFileName(getLectureKey()) {
+			return errBoom
+		}
+		return nil
+	}}
+	trWholeErr := NewTranscriber(Host{Runs: newRunSet(),
 		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: foldersOf(fsRename),
+		GetFolder: foldersOf(fsWhole),
 		GetTexts:  textsOf(s.texts),
 		Queue:     s.queue,
 		Format:    transcriptjson.Codec{},
@@ -798,8 +798,8 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
 		noReport,
 	)
-	if err := transcribeNow(ctx, trRenameErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected finish renameErr, got %v", err)
+	if err := transcribeNow(ctx, trWholeErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
+		t.Fatalf("expected writeWhole error, got %v", err)
 	}
 
 	// hearSegments errors: readProgress error, GetSegments error, Transcribe error, appendBatch error, putVersion error, yieldTurn error.
