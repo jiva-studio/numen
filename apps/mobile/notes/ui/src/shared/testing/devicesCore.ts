@@ -6,7 +6,7 @@
 import { WIRE_ERROR_CODE } from '@numen/core-client'
 
 /** The other device of the identity of the phone. */
-export const OTHER_DEVICE = { name: 'MacBook Air', fingerprint: '09B4 E71A' } as const
+export const OTHER_DEVICE = { name: 'MacBook Air', fingerprint: '09B4 E71A 3C58 D0F2 6A1E 94B7 2D0C F863' } as const
 
 const REMOVAL_PENDING = 1
 

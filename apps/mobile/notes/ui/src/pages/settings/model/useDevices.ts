@@ -13,6 +13,7 @@ export interface DeviceRow {
   readonly name: string
   readonly fingerprint: string
   readonly detail: string
+  readonly isThis: boolean
   readonly isRemovable: boolean
 }
 
@@ -35,6 +36,7 @@ export function useDevices(identity: IdentityApi, reloadIdentity: () => Promise<
       name: device.name,
       fingerprint: device.fingerprint,
       detail: getDetail(device),
+      isThis: device.isThis,
       isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
     })),
   )

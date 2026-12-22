@@ -35,6 +35,16 @@ export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start
 /** An identity whose recovery words were checked, and its devices, each with the first and the last group of its fingerprint. */
 export const Account: Story = { args: { start: ['account'] } }
 
+/** This device opens a sheet with its whole fingerprint, in lines of four groups, and no removal. */
+export const AccountThisDevice: Story = {
+  args: { start: ['account'] },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await getCanvas(canvasElement).findByRole('button', { name: /Pixel 8/ }))
+    const fingerprint = await within(document.body).findByTestId('device-fingerprint')
+    await waitFor(() => expect(fingerprint).toBeVisible())
+  },
+}
+
 /** Delete identity asks first, in the alarm colour. */
 export const AccountDeleteIdentity: Story = {
   args: { start: ['account'] },

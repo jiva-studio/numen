@@ -243,16 +243,30 @@ describe('SettingsScreen with the devices of the identity', () => {
   it('shows the first and the last group of the fingerprint of each device, this phone marked', async () => {
     const { screen } = await openAccount()
 
-    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
-      'Pixel 8This device1234 … DEF0',
-      'MacBook AirLinked 12 March09B4 E71A',
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.get('.value-row__value').text())).toEqual([
+      '1234 … DEF0',
+      '09B4 … F863',
     ])
   })
 
-  it('removes the other device after the sheet asks', async () => {
+  it('opens this phone in a sheet with its whole fingerprint in lines of four groups and no removal', async () => {
+    await openAccount()
+
+    await tap(/Pixel 8/)
+
+    expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
+      '1234 5678 9ABC DEF0\n1234 5678 9ABC DEF0',
+    )
+    expect(document.body.textContent).not.toContain('Remove')
+  })
+
+  it('removes the other device after the sheet asks, with its whole fingerprint', async () => {
     const { screen } = await openAccount()
 
     await tap(/MacBook Air/)
+    expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
+      '09B4 E71A 3C58 D0F2\n6A1E 94B7 2D0C F863',
+    )
     await tap('Remove')
 
     await vi.waitFor(async () => {

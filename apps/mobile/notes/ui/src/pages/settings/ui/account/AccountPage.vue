@@ -5,7 +5,8 @@
  * lines of four groups; that the recovery words were checked once the backup is done (until then it is a problem of
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
  * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
- * marked, with the link of a new one; and the deletion of the identity from this phone.
+ * marked, each opening a sheet with its whole fingerprint, in lines of four groups, and, for another device, its
+ * removal; with the link of a new one; and the deletion of the identity from this phone.
  * Removing a device and deleting the identity ask first.
  */
 import { computed, shallowRef } from 'vue'
@@ -25,13 +26,13 @@ const props = defineProps<{ identity: PhoneIdentity | undefined; isReplaceAsked:
 const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const removing = shallowRef<DeviceRow | null>(null)
+const opened = shallowRef<DeviceRow | null>(null)
 const isDeleting = shallowRef(false)
 const code = computed(() => breakFingerprint(props.identity?.accountFingerprint ?? ''))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onRemove(device: DeviceRow): void {
-  removing.value = null
+  opened.value = null
   runInBackground(props.devices.remove(device.fingerprint), reportFailure)
 }
 
@@ -86,9 +87,9 @@ function onDelete(): void {
         :detail="device.detail"
         :value="shortenFingerprint(device.fingerprint)"
         is-mono
-        :is-static="!device.isRemovable"
+        :is-static="!device.isThis && !device.isRemovable"
         data-testid="device"
-        @open="removing = device"
+        @open="opened = device"
       />
       <ValueRow
         :title="DEVICE_LINK_WORDS.linkNewDevice"
@@ -102,17 +103,34 @@ function onDelete(): void {
       <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityTitle" @open="isDeleting = true" />
     </SettingsGroup>
     <ActionSheet
-      v-if="removing"
+      v-if="opened?.isThis"
+      open
+      :title="opened.name"
+      :detail="opened.detail"
+      :items="[]"
+      :cancel-label="WORDS.done"
+      @update:open="opened = null"
+    >
+      <span class="account-page__fingerprint" data-testid="device-fingerprint">{{
+        breakFingerprint(opened.fingerprint)
+      }}</span>
+    </ActionSheet>
+    <ActionSheet
+      v-else-if="opened"
       open
       :title="WORDS.removeDeviceTitle"
-      :detail="WORDS.removeDeviceWarning(removing.name, removing.fingerprint)"
+      :detail="WORDS.removeDeviceWarning(opened.name)"
       :items="[]"
       :cancel-label="WORDS.cancel"
       :done-label="WORDS.removeDevice"
       done-tone="alarm"
-      @update:open="removing = null"
-      @done="onRemove(removing)"
-    />
+      @update:open="opened = null"
+      @done="onRemove(opened)"
+    >
+      <span class="account-page__fingerprint" data-testid="device-fingerprint">{{
+        breakFingerprint(opened.fingerprint)
+      }}</span>
+    </ActionSheet>
     <ActionSheet
       v-model:open="isDeleting"
       :title="WORDS.deleteIdentityTitle"
@@ -136,3 +154,14 @@ function onDelete(): void {
     />
   </template>
 </template>
+
+<style scoped>
+.account-page__fingerprint {
+  color: var(--numen-hushed);
+  font-family: var(--numen-font-mono);
+  font-size: 1.0625rem;
+  letter-spacing: var(--numen-tracking-code);
+  text-align: center;
+  white-space: pre;
+}
+</style>
