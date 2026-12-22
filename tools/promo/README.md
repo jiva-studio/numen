@@ -20,6 +20,7 @@ Recordings and screenshots of the app are not in the repository. Before a render
 
 - `pro/public/screens/agent/`: run `pro/shoot.mjs`.
 - `pro/public/home/*.mp4`: record the scenes on macOS as described below; `pro/shootLecture.mjs` puts the long lecture into its scene.
+- `pro/public/phone/screen.mp4`, for `PhoneTour`, the upright video for Google Play: see below.
 - The other pictures of `pro/public/screens/` and `pro/public/home/window.webp` are screenshots of the app, named in the scenes that show them.
 
 The voice and the music are stored in [Git LFS](https://git-lfs.com). Without `git-lfs`, a checkout has small text pointers in their place:
@@ -27,6 +28,18 @@ The voice and the music are stored in [Git LFS](https://git-lfs.com). Without `g
 ```bash
 git lfs install --skip-repo
 git lfs pull --include "tools/promo/**"
+```
+
+## Make the video of the phone
+
+With the Storybook of the phone (`apps/mobile/notes/ui`) running, film its story, write the sounds and render:
+
+```bash
+cd tools/promo/pro
+PHONE=http://127.0.0.1:6232 OUT=/tmp/tour node shootPhone.mjs
+ffmpeg -framerate 60 -i /tmp/tour/%05d.jpg -vf format=yuv420p -c:v libx264 -crf 13 -g 12 public/phone/screen.mp4
+python3 ../scripts/make_phone_sounds.py
+npx remotion render src/index.ts PhoneTour out/phone.mp4 --codec=h264 --crf=17 --pixel-format=yuv420p
 ```
 
 ## Regenerate voiceover & music

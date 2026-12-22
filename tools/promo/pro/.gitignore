@@ -5,3 +5,5 @@ out/
 public/screens/
 public/home/*.mp4
 public/home/*.webp
+public/phone/*.mp4
+public/phone/*.wav

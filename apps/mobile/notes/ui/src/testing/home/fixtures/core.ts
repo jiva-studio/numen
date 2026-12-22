@@ -135,6 +135,7 @@ export function createStoryCore(
       }),
       writeNote: (request) => {
         setEntry(request.path, { body: request.body })
+        for (const listen of listeners) listen({ paths: [request.path] })
         return {}
       },
       listRelatedNotes: (request) => ({

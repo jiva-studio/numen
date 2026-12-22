@@ -3,6 +3,7 @@ import { Composition, Still } from 'remotion'
 import { HomeCover } from './home/HomeCover'
 import { NumenPromo, PROMO_FRAMES } from './home/NumenPromo'
 import { NumenProPromo } from './NumenProPromo'
+import { PHONE_HEIGHT, PHONE_WIDTH, PhoneTour, TOUR_FRAMES } from './phone/PhoneTour'
 import { Cover } from './scenes/Cover'
 import { FPS, HEIGHT, TIMING, WIDTH } from './theme'
 
@@ -28,6 +29,14 @@ export const RemotionRoot: React.FC = () => {
         fps={FPS}
         width={WIDTH}
         height={HEIGHT}
+      />
+      <Composition
+        id="PhoneTour"
+        component={PhoneTour}
+        durationInFrames={TOUR_FRAMES}
+        fps={FPS}
+        width={PHONE_WIDTH}
+        height={PHONE_HEIGHT}
       />
       <Still id="Cover" component={Cover} width={WIDTH} height={HEIGHT} />
       <Still id="HomeCover" component={HomeCover} width={WIDTH} height={HEIGHT} />
