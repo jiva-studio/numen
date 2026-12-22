@@ -116,7 +116,7 @@ export const None: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(
-      await canvas.findByRole('heading', { name: 'One plan for sync, agent and speech' }),
+      await canvas.findByRole('heading', { name: 'One plan for sync and agent' }),
     ).toBeVisible()
     await expect(await canvas.findByRole('button', { name: CHOOSE_PLAN })).toBeVisible()
     await expect(await canvas.findByRole('button', { name: HAVE_KEY })).toBeVisible()
@@ -133,7 +133,7 @@ export const NoPlans: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const heading = await canvas.findByRole('heading', {
-      name: 'One plan for sync, agent and speech',
+      name: 'One plan for sync and agent',
     })
     const alert = await canvas.findByRole('alert')
     await expect(alert).toHaveTextContent('The account server sells no plans.')
@@ -501,7 +501,7 @@ export const WaitingForPayment: Story = {
     await expect(
       within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: CHOOSE_PLAN }),
     ).toBeNull()
-    const title = canvas.getByText('One plan for sync, agent and speech')
+    const title = canvas.getByText('One plan for sync and agent')
     await expect(title).toBeVisible()
     await expect(title.closest('[inert]')).not.toBeNull()
   },

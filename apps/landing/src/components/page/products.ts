@@ -45,7 +45,7 @@ export const PRODUCTS: readonly Product[] = [
     href: '/pro/',
     icon: '/sync.svg',
     key: 'product_pro',
-    text: 'Sync, the agent and speech to text in one subscription.',
+    text: 'Sync and the Numen agent in one subscription.',
   },
 ]
 

@@ -1,6 +1,6 @@
 ---
 /**
- * The page of Numen Pro, the one subscription: its plans, then what they give: sync, the agent and speech to text.
+ * The page of Numen Pro, the one subscription: its plans, then what they give: sync and the agent.
  */
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
@@ -14,7 +14,7 @@ import SiteFooter from '../components/page/SiteFooter.astro'
 
 const title = 'Numen Pro — numen'
 const description =
-  'One subscription for Numen: end-to-end encrypted sync of your vaults, the Numen agent, and speech to text, on macOS, Windows and Linux.'
+  'One subscription for Numen: end-to-end encrypted sync of your vaults and the Numen agent, on macOS, Windows and Linux.'
 
 const FEATURES: Feature[] = [
   {
@@ -24,14 +24,6 @@ const FEATURES: Feature[] = [
     plugin: 'plugins/views-agent-chat/screenshots/agent',
     text: 'Ask a question and get an answer from your own vault. Or have the agent write a note, link it and put it in place.',
     points: ['Ready to use, with no key of an AI provider.', 'Every file it reads or changes is shown.', 'It reads what the question needs, not the whole vault.'],
-  },
-  {
-    key: 'pro_speech',
-    kicker: 'Speech to text',
-    title: 'Recordings you can read and search.',
-    plugin: 'plugins/engines-transcription/screenshots/transcript',
-    text: 'Lectures, meetings and voice notes become text beside the recording.',
-    points: ['Fast on any computer, because a server does the work.', 'Click a line to hear that moment.', 'Find a recording by what was said in it.'],
   },
   {
     key: 'pro_sync',

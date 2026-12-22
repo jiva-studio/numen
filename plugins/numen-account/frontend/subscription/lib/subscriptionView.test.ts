@@ -168,7 +168,7 @@ describe('getSubscriptionView', () => {
   it('has no badge when there is no subscription, because the plans say it', () => {
     expect(ready('none')).toStrictEqual({
       badge: '',
-      text: 'Your vaults on all your devices, with the Numen agent and speech to text. Change the plan any time.',
+      text: 'Your vaults on all your devices, with the Numen agent. Change the plan any time.',
       tone: 'neutral',
     })
   })

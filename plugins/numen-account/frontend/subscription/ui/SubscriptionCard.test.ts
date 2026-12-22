@@ -260,9 +260,9 @@ describe('SubscriptionCard', () => {
 
     expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No subscription')
-    expect(getHeadings(wrapper)).toContain('One plan for sync, agent and speech')
+    expect(getHeadings(wrapper)).toContain('One plan for sync and agent')
     expect(wrapper.text()).toContain(
-      'with the Numen agent and speech to text. Change the plan any time.',
+      'with the Numen agent. Change the plan any time.',
     )
     expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
     expect(wrapper.find('input').exists()).toBe(false)

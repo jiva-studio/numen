@@ -59,9 +59,9 @@ describe('SubscribeStart', () => {
   it('says what Numen Sync does and offers Choose a plan and I have a key', () => {
     const wrapper = render()
 
-    expect(wrapper.get('h3').text()).toBe('One plan for sync, agent and speech')
+    expect(wrapper.get('h3').text()).toBe('One plan for sync and agent')
     expect(wrapper.text()).toContain(
-      'with the Numen agent and speech to text. Change the plan any time.',
+      'with the Numen agent. Change the plan any time.',
     )
     expect(getLinkTexts(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
   })

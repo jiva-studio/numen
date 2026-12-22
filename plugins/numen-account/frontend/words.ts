@@ -27,11 +27,11 @@ export const WORDS = {
   subscriptionTitle: 'Subscription',
   subscriptionLoading: 'Loading the subscription…',
   noSubscriptionText:
-    'Your vaults on all your devices, with the Numen agent and speech to text. Change the plan any time.',
+    'Your vaults on all your devices, with the Numen agent. Change the plan any time.',
   haveKey: 'I have a key',
-  startTitle: 'One plan for sync, agent and speech',
+  startTitle: 'One plan for sync and agent',
   startText:
-    'Your notes, files and settings on every device, with the Numen agent and speech to text. Change the plan any time.',
+    'Your notes, files and settings on every device, with the Numen agent. Change the plan any time.',
   choosePlanTitle: 'Choose a plan',
   plansLoading: 'Loading the plans…',
   recommended: 'Recommended',
@@ -43,7 +43,7 @@ export const WORDS = {
       text: 'Only your devices can read the vaults in the cloud.',
     },
     {
-      title: 'Agent and speech to text',
+      title: 'Numen agent',
       text: 'The Numen agent, transcription and search by meaning share the usage of the plan.',
     },
     {
