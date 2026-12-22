@@ -29,7 +29,7 @@ func openHostAt(endpoint hostcall.Endpoint) Open {
 	store := host.NewStoreClient(endpoint)
 	return func(id domain.VaultID) tagcache.Vault {
 		vault := client.With(id)
-		return tagcache.Vault{Frontmatter: vault.Notes, Feed: vault.Files, Store: store.With(id), Properties: vault.Notes}
+		return tagcache.Vault{Frontmatter: vault.Notes, Feed: vault.Files, Store: store.With(id), Properties: vault.Notes, Files: vault.Files}
 	}
 }
 
@@ -47,7 +47,7 @@ func NewApp(open Open) (*App, error) {
 	cache := tagcache.New(open, storefile.Tags{})
 	editor := edittags.New(func(id domain.VaultID) edittags.Vault {
 		vault := open(id)
-		return edittags.Vault{Frontmatter: vault.Frontmatter, Properties: vault.Properties}
+		return edittags.Vault{Files: vault.Files, Properties: vault.Properties}
 	})
 	registry, err := newTools(cache, editor)
 	if err != nil {

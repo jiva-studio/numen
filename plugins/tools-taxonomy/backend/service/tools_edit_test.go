@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -16,17 +17,46 @@ import (
 
 func newWritingPlugin(t *testing.T, files map[string]string) plugin {
 	t.Helper()
+	return newPluginOverFiles(t, files, func(v *hosttest.Vault) tagcache.Files { return v })
+}
+
+func newPluginOverFiles(t *testing.T, files map[string]string, read func(v *hosttest.Vault) tagcache.Files) plugin {
+	t.Helper()
 	v := hosttest.New("garden")
 	for path, content := range files {
 		v.WriteFile(path, content)
 	}
 	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
-		return tagcache.Vault{Frontmatter: v.With(id), Feed: v.With(id), Store: v.Store().With(id), Properties: v.With(id)}
+		return tagcache.Vault{
+			Frontmatter: v.With(id), Feed: v.With(id), Store: v.Store().With(id), Properties: v.With(id), Files: read(v.With(id)),
+		}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return plugin{vault: v, app: app}
+}
+
+// editedAfterRead is a person who changes a note right after the plugin read it, before the plugin writes it.
+type editedAfterRead struct {
+	*hosttest.Vault
+	path    string
+	content string
+}
+
+func (e editedAfterRead) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	content, stat, err := e.Vault.Read(ctx, path)
+	if path == e.path {
+		e.WriteFile(path, e.content)
+	}
+	return content, stat, err
+}
+
+func newPluginEditedAfterRead(t *testing.T, files map[string]string, path, content string) plugin {
+	t.Helper()
+	return newPluginOverFiles(t, files, func(v *hosttest.Vault) tagcache.Files {
+		return editedAfterRead{Vault: v, path: path, content: content}
+	})
 }
 
 func (p plugin) getFingerprint(t *testing.T, path string) string {
@@ -67,12 +97,11 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 		"Quay.md": "---\ntags: [Harbor]\n---\nThe quay is of granite.\n",
 		"Dock.md": "# Dock\n",
 	})
-	quay, dock := p.getFingerprint(t, "Quay.md"), p.getFingerprint(t, "Dock.md")
 
 	var out service.TagAddOutput
 	failure := p.callTool(t, "tag_add", `{"notes":[`+
-		`{"path":"Quay.md","fingerprint":"`+quay+`","tags":["harbor","Projects/Web"]},`+
-		`{"path":"Dock.md","fingerprint":"`+dock+`","tags":["#Ships"]}]}`, &out)
+		`{"path":"Quay.md","tags":["harbor","Projects/Web"]},`+
+		`{"path":"Dock.md","tags":["#Ships"]}]}`, &out)
 	if failure != "" {
 		t.Fatal(failure)
 	}
@@ -88,28 +117,41 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 	}
 }
 
-func TestTagAddWithAStaleFingerprintWritesOnlyTheOtherNotes(t *testing.T) {
-	p := newWritingPlugin(t, map[string]string{
-		"Quay.md": "---\ntags: [Harbor]\n---\n",
-		"Dock.md": "# Dock\n",
-	})
-	stale := p.getFingerprint(t, "Quay.md")
-	p.vault.WriteFile("Quay.md", "---\ntags: [Harbor]\n---\nRebuilt in stone.\n")
-	dock := p.getFingerprint(t, "Dock.md")
+func TestTagAddKeepsTheTagsTheNoteGotJustBefore(t *testing.T) {
+	p := newWritingPlugin(t, map[string]string{"Quay.md": "---\ntags: [Harbor]\n---\n"})
+	p.vault.WriteFile("Quay.md", "---\ntags: [Harbor, Ships]\n---\n")
 
-	var out service.TagAddOutput
-	if failure := p.callTool(t, "tag_add", `{"notes":[`+
-		`{"path":"Quay.md","fingerprint":"`+stale+`","tags":["Ships"]},`+
-		`{"path":"Missing.md","fingerprint":"`+dock+`","tags":["Ships"]},`+
-		`{"path":"Dock.md","fingerprint":"`+dock+`","tags":["Ships"]}]}`, &out); failure != "" {
+	if failure := p.callTool(t, "tag_add", `{"notes":[{"path":"Quay.md","tags":["Wharf"]}]}`, nil); failure != "" {
 		t.Fatal(failure)
 	}
 
-	if len(out.Results) != 3 || !strings.Contains(out.Results[0].Error, "read it again") || out.Results[1].Error == "" ||
-		out.Results[2].Error != "" {
-		t.Errorf("tag_add answered %+v, want Quay.md stale, Missing.md failed and Dock.md written", out.Results)
+	p.requireContent(t, "Quay.md", "---\ntags:\n  - Harbor\n  - Ships\n  - Wharf\n---\n")
+}
+
+func TestTagAddRejectsANoteChangedDuringTheCallAndWritesTheOthers(t *testing.T) {
+	edited := "---\ntags: [Harbor]\n---\nRebuilt in stone.\n"
+	p := newPluginEditedAfterRead(t, map[string]string{
+		"Quay.md": "---\ntags: [Harbor]\n---\n",
+		"Dock.md": "# Dock\n",
+		"Map.png": "png",
+	}, "Quay.md", edited)
+
+	var out service.TagAddOutput
+	if failure := p.callTool(t, "tag_add", `{"notes":[`+
+		`{"path":"Quay.md","tags":["Ships"]},`+
+		`{"path":"Missing.md","tags":["Ships"]},`+
+		`{"path":"Map.png","tags":["Ships"]},`+
+		`{"path":"Dock.md","tags":["Ships"]}]}`, &out); failure != "" {
+		t.Fatal(failure)
 	}
-	p.requireContent(t, "Quay.md", "---\ntags: [Harbor]\n---\nRebuilt in stone.\n")
+
+	if len(out.Results) != 4 || !strings.Contains(out.Results[0].Error, "call again") || out.Results[0].Tags != nil ||
+		!strings.Contains(out.Results[1].Error, "does not exist") || !strings.Contains(out.Results[2].Error, "not a note") ||
+		out.Results[3].Error != "" {
+		t.Errorf("tag_add answered %+v, want Quay.md changed, Missing.md and Map.png failed and Dock.md written", out.Results)
+	}
+	p.requireContent(t, "Quay.md", edited)
+	p.requireContent(t, "Map.png", "png")
 	p.requireContent(t, "Dock.md", "---\ntags:\n  - Ships\n---\n# Dock\n")
 }
 
@@ -117,7 +159,7 @@ func TestTagAddRejectsMoreThanFiftyNotes(t *testing.T) {
 	p := newWritingPlugin(t, map[string]string{"Quay.md": "# Quay\n"})
 	notes := make([]string, 51)
 	for i := range notes {
-		notes[i] = `{"path":"Quay.md","fingerprint":"` + p.getFingerprint(t, "Quay.md") + `","tags":["Ships"]}`
+		notes[i] = `{"path":"Quay.md","tags":["Ships"]}`
 	}
 	if failure := p.callTool(t, "tag_add", `{"notes":[`+strings.Join(notes, ",")+`]}`, nil); !strings.Contains(failure, "50") {
 		t.Errorf("tag_add of 51 notes gave %q, want the limit of 50 named", failure)
@@ -131,8 +173,7 @@ func TestTagRemoveRemovesTheTagsAndKeepsTheNestedOnes(t *testing.T) {
 	})
 
 	var out service.TagRemoveOutput
-	failure := p.callTool(t, "tag_remove",
-		`{"path":"Quay.md","fingerprint":"`+p.getFingerprint(t, "Quay.md")+`","tags":["projects","#Harbor"]}`, &out)
+	failure := p.callTool(t, "tag_remove", `{"path":"Quay.md","tags":["projects","#Harbor"]}`, &out)
 	if failure != "" {
 		t.Fatal(failure)
 	}
@@ -147,8 +188,7 @@ func TestTagRemoveOfTheLastTagRemovesTheKey(t *testing.T) {
 	p := newWritingPlugin(t, map[string]string{"Quay.md": "---\ntitle: Quay\ntags: [Harbor]\n---\nThe quay.\n"})
 
 	var out service.TagRemoveOutput
-	if failure := p.callTool(t, "tag_remove",
-		`{"path":"Quay.md","fingerprint":"`+p.getFingerprint(t, "Quay.md")+`","tags":["Harbor"]}`, &out); failure != "" {
+	if failure := p.callTool(t, "tag_remove", `{"path":"Quay.md","tags":["Harbor"]}`, &out); failure != "" {
 		t.Fatal(failure)
 	}
 
@@ -158,19 +198,24 @@ func TestTagRemoveOfTheLastTagRemovesTheKey(t *testing.T) {
 	}
 }
 
-func TestTagRemoveRejectsATagTheNoteHasNotAndAStaleFingerprint(t *testing.T) {
+func TestTagRemoveRejectsATagTheNoteHasNot(t *testing.T) {
 	content := "---\ntags: [Harbor, Ships]\n---\n"
 	p := newWritingPlugin(t, map[string]string{"Quay.md": content})
-	fingerprint := p.getFingerprint(t, "Quay.md")
 
-	failure := p.callTool(t, "tag_remove", `{"path":"Quay.md","fingerprint":"`+fingerprint+`","tags":["Ships","Wharf"]}`, nil)
+	failure := p.callTool(t, "tag_remove", `{"path":"Quay.md","tags":["Ships","Wharf"]}`, nil)
 	if !strings.Contains(failure, "Wharf") {
 		t.Errorf("tag_remove of a tag the note has not gave %q, want Wharf named", failure)
 	}
-	p.vault.WriteFile("Quay.md", content+"Rebuilt.\n")
-	failure = p.callTool(t, "tag_remove", `{"path":"Quay.md","fingerprint":"`+fingerprint+`","tags":["Ships"]}`, nil)
-	if !strings.Contains(failure, "read it again") {
-		t.Errorf("tag_remove with a stale fingerprint gave %q, want read it again", failure)
+	p.requireContent(t, "Quay.md", content)
+}
+
+func TestTagRemoveRejectsANoteChangedDuringTheCall(t *testing.T) {
+	edited := "---\ntags: [Harbor, Ships]\n---\nRebuilt.\n"
+	p := newPluginEditedAfterRead(t, map[string]string{"Quay.md": "---\ntags: [Harbor, Ships]\n---\n"}, "Quay.md", edited)
+
+	failure := p.callTool(t, "tag_remove", `{"path":"Quay.md","tags":["Ships"]}`, nil)
+	if !strings.Contains(failure, "call again") {
+		t.Errorf("tag_remove of a note changed during the call gave %q, want call again", failure)
 	}
-	p.requireContent(t, "Quay.md", content+"Rebuilt.\n")
+	p.requireContent(t, "Quay.md", edited)
 }
