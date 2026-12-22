@@ -150,12 +150,11 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         const response = await clients.history.undoRun({ vaultId, run })
         if (response.error) return asFailure(formatErrorCode(response.error))
         return asValue({ undone: response.undone, kept: response.kept })
-      } catch (error) {
-        return asFailure(formatError(error))
+      } catch {
+        return asFailure(WORDS.undoFailed)
       }
     },
     ask: async (question, show) => {
-      if (question.model === null) return asFailure(WORDS.noModels)
       const request = create(acp.TaskRequestSchema, {
         prompt: question.text,
         conversation: question.chatId,

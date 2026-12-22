@@ -14,7 +14,7 @@ import { CardAction, EmptyBlock, IslandCard } from '@numen/ui'
 import {
   getEndedPlanLine,
   getOfferLine,
-  RECOMMENDED_PICK,
+  START_PICK,
   type PlanOffer,
   type PlanPick,
 } from '../lib/subscriptionView'
@@ -64,7 +64,7 @@ const shownPlanLine = computed(() =>
 /** The dialogs an ended subscription opens: another plan and the license key. */
 const isChoosingAnother = ref(false)
 const isLinkingKey = ref(false)
-const anotherPick = ref<PlanPick>(RECOMMENDED_PICK)
+const anotherPick = ref<PlanPick>(START_PICK)
 const isDeleted = computed(() => accountData?.state.isDeleted.value === true)
 const isChosen = computed(() => billing.value.isChosen === true)
 const canChangeAccount = computed(
@@ -91,7 +91,7 @@ const isStart = computed(
 )
 
 /** The plan picked in the dialog of the plans, kept here so it outlives the dialog drawn again while it is open. */
-const planPick = ref<PlanPick>(RECOMMENDED_PICK)
+const planPick = ref<PlanPick>(START_PICK)
 const isChoosingAway = computed(
   () => isChoosingPlan.value && !isStart.value && status.value === 'unreachable',
 )
@@ -122,7 +122,7 @@ function onBuy(offer: PlanOffer): void {
 }
 
 function onChooseAnother(): void {
-  anotherPick.value = RECOMMENDED_PICK
+  anotherPick.value = START_PICK
   isChoosingAnother.value = true
 }
 

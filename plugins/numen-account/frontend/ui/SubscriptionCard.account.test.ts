@@ -15,8 +15,8 @@ const EXPORT_DOCUMENT = '{"account":"0123456789abcdef0123456789abcdef","vaults":
 
 const PLANS = [
   {
-    id: 'plus',
-    name: 'Plus',
+    id: 'light',
+    name: 'Light',
     quotaBytes: 100 * 2 ** 30,
     priceCents: 1000,
     currency: 'USD',
@@ -33,7 +33,7 @@ const ACTIVE: SubscriptionResponse = {
   periodEndAt: '2026-12-23T12:00:00Z',
   writesEndAt: '',
   deleteAt: '',
-  plan: 'plus',
+  plan: 'light',
   quotaBytes: 100 * 2 ** 30,
   usedBytes: 2 ** 30,
 }

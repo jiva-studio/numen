@@ -12,12 +12,14 @@ interface Props {
   tone: 'paper' | 'cream'
   head?: { kicker: Text; title: Text; lede: Text }
   rows: Feature[]
+  /** Lays each picture on a coloured ground, which sets the window apart from the page. */
+  hasGround?: boolean
 }
 
-const { id, tone, head, rows } = Astro.props
+const { id, tone, head, rows, hasGround = false } = Astro.props
 ---
 
-<section class={`band band--${tone} features`} id={id}>
+<section class:list={['band', `band--${tone}`, 'features', hasGround && 'features--ground']} id={id}>
   <div class="container">
     {
       head && (
@@ -53,7 +55,12 @@ const { id, tone, head, rows } = Astro.props
               </a>
             )}
           </div>
-          {row.plugin && <PluginShot path={row.plugin} alt={row.title} />}
+          {row.plugin && (
+            <div class:list={['feature__picture', row.phone && 'feature__picture--devices']}>
+              <PluginShot path={row.plugin} alt={row.title} />
+              {row.phone && <PluginShot class="feature__phone" path={row.phone} alt="The same note on a phone" />}
+            </div>
+          )}
           {row.window && (
             <WindowShot
               class="feature__media"

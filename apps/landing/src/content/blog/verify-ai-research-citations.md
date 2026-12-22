@@ -73,7 +73,7 @@ These limits hold for every agent that answers in Numen's panel, not for an assi
 
 ## What leaves your machine
 
-Numen itself does not receive your notes. With a cloud model, the provider receives your question, the conversation so far, which note you have open, and the passages the agent reads to answer. With a local model and the local embedding model, nothing leaves the computer. A remote embedding model receives the query text and the indexed passages. If you turn on [Numen Sync](/sync), the relay stores encrypted copies of your files; it cannot read their contents or paths.
+Numen itself does not receive your notes. With a cloud model, the provider receives your question, the conversation so far, which note you have open, and the passages the agent reads to answer. With a local model and the local embedding model, nothing leaves the computer. A remote embedding model receives the query text and the indexed passages. If you turn on [Numen Sync](/pro), the relay stores encrypted copies of your files; it cannot read their contents or paths.
 
 ## Where it still goes wrong
 

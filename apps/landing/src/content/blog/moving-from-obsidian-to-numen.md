@@ -90,7 +90,7 @@ Everything above keeps your vault working as it is. The reason to move is what N
 
 **Daily notes** have no dedicated command. A daily template can write the date and links to yesterday and tomorrow into the note, but you type the date as the note's name yourself.
 
-**Sync** does not need to change. If you sync the vault with Syncthing, Git, iCloud, or Dropbox today, keep doing so; Numen only sees a folder. If you use Obsidian Sync, either point a folder sync tool at the vault or use [Numen Sync](/sync), which is end-to-end encrypted and signs in without an email or password (the checkout asks for an email for the receipt).
+**Sync** does not need to change. If you sync the vault with Syncthing, Git, iCloud, or Dropbox today, keep doing so; Numen only sees a folder. If you use Obsidian Sync, either point a folder sync tool at the vault or use [Numen Sync](/pro), which is end-to-end encrypted and signs in without an email or password (the checkout asks for an email for the receipt).
 
 ## Trade-offs
 

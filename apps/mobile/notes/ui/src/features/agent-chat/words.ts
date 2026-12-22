@@ -19,4 +19,5 @@ export const WORDS = {
   undo: 'Undo',
   undone: 'Undone',
   kept: 'Changed since, kept',
+  undoFailed: 'The changes could not be undone',
 } as const

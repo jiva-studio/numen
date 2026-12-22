@@ -1,15 +1,32 @@
 ---
-title: Subscribe to Numen Sync
-description: How to buy Numen Sync, enter the license key in the app, and what the messages about a key mean.
+title: Subscribe to Numen Pro
+description: The plans and what they include, how to buy one, enter the license key in the app, and what the messages about a key mean.
 ---
 
 import Shot from '../../components/Shot.astro'
 
-Numen Sync is a subscription. You can buy it in the desktop app, or on the Numen website and enter the license key in the app. The subscription gives your identity access to Sync. Paddle, which sells the subscription as merchant of record, asks for your email at checkout and sends the receipt. Sync sign-in uses your Numen Identity.
+Numen Pro is one subscription. It gives your identity Numen Sync and a monthly allowance of Numen Compute. You can buy it in the desktop app, or on the Numen website and enter the license key in the app. Paddle, which sells the subscription as merchant of record, asks for your email at checkout and sends the receipt. Sync sign-in uses your Numen Identity.
+
+## The plans
+
+| Plan | Per month | Per year | Storage | Usage | Speech to text, a month | Agent, a month |
+| --- | --- | --- | --- | --- | --- | --- |
+| Light | $5 | $48 | 2 GB | 1× | 30 minutes | 2 million tokens |
+| Plus | $12 | $120 | 20 GB | 5× | 2.5 hours | 10 million tokens |
+| Max | $25 | $240 | 100 GB | 15× | 7.5 hours | 30 million tokens |
+| Ultra | $50 | $480 | 250 GB | 35× | 17.5 hours | 70 million tokens |
+
+Speech to text, the Numen agent and search by meaning each have a limit of their own. A token is a piece of a word; a question to the agent uses tokens for the question, the pieces of your notes it needs and the answer, so a long conversation uses more than a short one. The limits start again on the first day of each month. When one is used up, that part of Numen Compute waits for the next month or for a larger plan, and nothing more is charged. Sync goes on.
+
+Without a subscription there is a small free allowance each month to try Numen Compute, with 10 minutes of speech to text. Transcription on your computer and the agent through your own connection need no subscription.
+
+Numen Compute sends speech to Deepgram, and questions to the agent and texts for search by meaning to OpenRouter, which passes them to the model. They keep nothing after the answer. See the [Privacy Policy of Numen Compute](https://numen.md/compute/privacy).
+
+Where prices are shown before tax, as in the United States and Canada, the tax is added at checkout. In other countries the price can include it.
 
 ## Buy in the app
 
-Open the settings, go to **Identity and licenses**, and press **Choose a plan** on the card **Subscription** of Numen Account. Numen Account sells the subscription through the account server; with Numen Account turned off, the page shows no such card. Choose **Monthly** or **Yearly** and a size, then press **Subscribe**. A yearly plan shows its price for a month and the price billed once a year. The checkout opens on numen.md in your browser. The card updates by itself after you pay.
+Open the settings, go to **Identity and licenses**, and press **Choose a plan** on the card **Subscription** of Numen Account. Numen Account sells the subscription through the account server; with Numen Account turned off, the page shows no such card. Choose **Monthly** or **Yearly** and a plan, then press **Subscribe**. A yearly plan shows its price for a month and the price billed once a year. The checkout opens on numen.md in your browser. The card updates by itself after you pay.
 
 ## Buy on the website and enter the key
 
@@ -27,7 +44,7 @@ The card then shows your plan and the space you use. The key is linked to your i
 
 <Shot
   name="sync-key-linked"
-  alt="The card Subscription showing the plan of 100 GB, the renewal date and the space used."
+  alt="The card Subscription showing the plan, the renewal date and the space used."
   caption="The card after the key is linked."
 />
 

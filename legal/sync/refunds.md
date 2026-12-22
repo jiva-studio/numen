@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Refund Policy
-updated: 13 December 2026
+updated: 22 December 2026
 ---
 
 This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalised terms have the meaning given in the Terms.
@@ -9,7 +9,9 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 **1.1** You may request a refund of any payment for a Subscription within 14 days of the date of the payment. This applies to the first payment and to every renewal.
 
-**1.2** We refund the full amount paid, including taxes.
+**1.2** We refund the full amount paid, including taxes. This also applies if you used a part of the storage or of the monthly allowance of Numen Compute.
+
+**1.3** A Subscription is refunded as a whole. Storage and the allowance of Numen Compute are not refunded separately.
 
 ## 2. Refund after 14 days
 
@@ -31,7 +33,7 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 5. Effect on the Subscription
 
-**5.1** A refund that ends the Subscription makes the Identity read-only from the date of the refund. You can read and export Cloud Data until it is deleted on day 60, as described in clause 5 of the [Terms of Service](/sync/terms). A refunded Subscription cannot be linked to an Identity.
+**5.1** A refund that ends the Subscription makes the Identity read-only and ends the allowance of Numen Compute from the date of the refund. You can read and export Cloud Data until it is deleted on day 60, as described in clause 5 of the [Terms of Service](/sync/terms). A refunded Subscription cannot be linked to an Identity.
 
 ## 6. Statutory rights
 

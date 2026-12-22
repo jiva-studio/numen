@@ -1,17 +1,19 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import { useVaultChanges, type WatchVaultChanges } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
 
 /**
- * The files of the vault, listed on mount and again on every change of the vault. A failure to list is reported
- * to `onError`, and the files listed before stay.
+ * The files of the vault, listed on mount and again on every change of the vault, which is then passed to `onChange`.
+ * A failure to list is reported to `onError`, and the files listed before stay.
  */
 export function useVaultFiles(
   api: FileApi,
   watch: WatchVaultChanges,
   onError: (text: string) => void,
+  onChange: (event: VaultChangeEvent) => void = () => undefined,
 ) {
   const files = shallowRef<readonly VaultFile[]>([])
   const isLoading = ref(true)
@@ -32,7 +34,10 @@ export function useVaultFiles(
 
   const listInBackground = (): void => runInBackground(list(), reportFailure)
   listInBackground()
-  useVaultChanges(watch, listInBackground)
+  useVaultChanges(watch, (event) => {
+    listInBackground()
+    onChange(event)
+  })
   onBeforeUnmount(() => {
     latestList = undefined
   })

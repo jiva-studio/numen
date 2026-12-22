@@ -97,7 +97,7 @@ describe('useSubscriptionPayment', () => {
       session,
     )
 
-    await payment.startPurchase('plus')
+    await payment.startPurchase('light')
     await vi.advanceTimersByTimeAsync(100)
 
     expect(session.problem.value).toBe('poll failed')
@@ -118,7 +118,7 @@ describe('useSubscriptionPayment', () => {
       session,
     )
 
-    await payment.startPurchase('plus')
+    await payment.startPurchase('light')
     await vi.advanceTimersByTimeAsync(100)
     expect(readIfReachable).toHaveBeenCalledTimes(1)
 
@@ -140,7 +140,7 @@ describe('useSubscriptionPayment', () => {
       session,
     )
 
-    const started = payment.startPurchase('plus')
+    const started = payment.startPurchase('light')
     await vi.waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1))
     payment.cancel()
     opening.resolve(asValue(null))
@@ -165,9 +165,9 @@ describe('useSubscriptionPayment', () => {
       session,
     )
 
-    const first = payment.startPurchase('plus')
+    const first = payment.startPurchase('light')
     payment.cancel()
-    const second = payment.startPurchase('pro')
+    const second = payment.startPurchase('plus')
 
     firstCheckout.resolve('https://pay.example/first')
     await first
@@ -193,7 +193,7 @@ describe('useSubscriptionPayment', () => {
       session,
     )
 
-    const started = payment.startPurchase('plus')
+    const started = payment.startPurchase('light')
     payment.cancel()
     checkout.reject(new Error('network error'))
     await started

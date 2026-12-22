@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"sync/atomic"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -14,11 +14,12 @@ import (
 )
 
 // fakeModels are the connections that serve llm.chat and the models each lists by connection id. A
-// connection without models in the map cannot list them, and one in slow answers once its context ends.
+// connection without models in the map cannot list them, and one in delays answers after its wait, as one
+// whose plugin starts first does.
 type fakeModels struct {
 	connections []conversation.ChatConnection
 	models      map[string][]conversation.ModelOption
-	slow        map[string]bool
+	delays      map[string]time.Duration
 	onList      func(conversation.ChatConnection)
 	err         error
 }
@@ -31,9 +32,12 @@ func (f *fakeModels) ListModels(ctx context.Context, chat conversation.ChatConne
 	if f.onList != nil {
 		f.onList(chat)
 	}
-	if f.slow[chat.ID] {
-		<-ctx.Done()
-		return nil, ctx.Err()
+	if delay := f.delays[chat.ID]; delay > 0 {
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	listed, isListed := f.models[chat.ID]
 	if !isListed {
@@ -108,47 +112,63 @@ func TestAConnectionWithNoFieldOfModelsIsLeftOutOfAWholeListing(t *testing.T) {
 	}
 }
 
-func TestASlowConnectionIsGivenUpAfterItsLimitAndTheOthersAreListed(t *testing.T) {
+func TestAConnectionWhosePluginStartsSlowlyIsListedOnTheFirstCall(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		if models.ConnectionLimit != 10*time.Second {
-			t.Fatalf("limit = %v, want 10s", models.ConnectionLimit)
-		}
-		// In the bubble the fake clock moves only when every goroutine waits, so the two markers bracket
-		// the limit of the slow connection.
-		var isBeforeLimit, isAfterLimit, isHarborReadEarly atomic.Bool
-		markers := make(chan struct{})
-		go func() {
-			defer close(markers)
-			time.Sleep(models.ConnectionLimit - time.Millisecond)
-			isBeforeLimit.Store(true)
-			time.Sleep(2 * time.Millisecond)
-			isAfterLimit.Store(true)
-		}()
+		pluginStart, read := 30*time.Second, 8*time.Second
 		listing := listOptions(t, &fakeModels{
 			connections: []conversation.ChatConnection{
-				{ID: "c-stall", Name: "Stall", ModelField: "model"},
+				{ID: "c-meadow", Name: "Meadow", ModelField: "model"},
 				{ID: "c-harbor", Name: "Harbor", ModelField: "model"},
 			},
-			models: map[string][]conversation.ModelOption{"c-harbor": {{ID: "gull-7b", Title: "Gull 7B"}}},
-			slow:   map[string]bool{"c-stall": true},
-			onList: func(chat conversation.ChatConnection) {
-				if chat.ID == "c-harbor" {
-					isHarborReadEarly.Store(!isBeforeLimit.Load())
-				}
+			models: map[string][]conversation.ModelOption{
+				"c-meadow": {{ID: "wren-2", Title: "Wren 2"}},
+				"c-harbor": {{ID: "gull-7b", Title: "Gull 7B"}},
 			},
+			delays: map[string]time.Duration{"c-harbor": pluginStart + read},
 		})
 
-		if !isBeforeLimit.Load() || isAfterLimit.Load() {
-			t.Errorf("the listing ended with markers (limit-1ms %v, limit+1ms %v), want only the first", isBeforeLimit.Load(), isAfterLimit.Load())
+		want := []models.Option{
+			{Value: "c-meadow|wren-2", Title: "Meadow · Wren 2"},
+			{Value: "c-harbor|gull-7b", Title: "Harbor · Gull 7B"},
 		}
-		<-markers
-		if !isHarborReadEarly.Load() {
-			t.Error("Harbor waited for the stalled connection")
-		}
-		if !reflect.DeepEqual(listing.Options, []models.Option{{Value: "c-harbor|gull-7b", Title: "Harbor · Gull 7B"}}) || !listing.IsPartial {
-			t.Errorf("listing = %+v, want Harbor alone, partial", listing)
+		if !reflect.DeepEqual(listing.Options, want) || listing.IsPartial {
+			t.Errorf("listing = %+v, want %+v whole", listing, want)
 		}
 	})
+}
+
+func TestAListingInWhichEveryConnectionFailedIsTheFailureOfEach(t *testing.T) {
+	lister, err := models.NewLister(&fakeModels{
+		connections: []conversation.ChatConnection{
+			{ID: "c-silent", Name: "Silent", ModelField: "model"},
+			{ID: "c-quiet", Name: "Quiet", ModelField: "model"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = lister.ListOptions(t.Context())
+
+	if !errors.Is(err, models.ErrNotListed) {
+		t.Fatalf("err = %v, want ErrNotListed", err)
+	}
+	for _, want := range []string{"Silent: the service did not answer", "Quiet: the service did not answer"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %q, want it to hold %q", err, want)
+		}
+	}
+}
+
+func TestAConnectionWithNoModelsIsAnEmptyWholeListing(t *testing.T) {
+	listing := listOptions(t, &fakeModels{
+		connections: []conversation.ChatConnection{{ID: "c-meadow", Name: "Meadow", ModelField: "model"}},
+		models:      map[string][]conversation.ModelOption{"c-meadow": {}},
+	})
+
+	if len(listing.Options) != 0 || listing.IsPartial {
+		t.Errorf("listing = %+v, want empty and whole", listing)
+	}
 }
 
 func TestACanceledContextStopsTheListingWithItsError(t *testing.T) {

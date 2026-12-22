@@ -33,14 +33,14 @@ func newPlanMethods(id identity, plans *shelf) *subscriptionwire.Subscription {
 
 func TestListPlans_AnswersThePlansOfTheServer(t *testing.T) {
 	plans := &shelf{plans: []subscription.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: subscription.PeriodMonth},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: subscription.PeriodMonth, IsRecommended: true},
 		{ID: "basic-year", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 5000, Currency: "USD", Period: subscription.PeriodYear},
 	}}
 
 	got, err := newPlanMethods(identity{}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
 
 	want := []api.Plan{
-		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: api.PeriodMonth},
+		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: api.PeriodMonth, IsRecommended: true},
 		{ID: "basic-year", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 5000, Currency: "USD", Period: api.PeriodYear},
 	}
 	if err != nil || !reflect.DeepEqual(got.Plans, want) {
@@ -50,7 +50,7 @@ func TestListPlans_AnswersThePlansOfTheServer(t *testing.T) {
 
 func TestListPlans_ReturnsTheFailureOfTheServerWithNoPlans(t *testing.T) {
 	down := errors.New("the account server is down")
-	plans := &shelf{plans: []subscription.Plan{{ID: "basic", Period: subscription.PeriodMonth}}, err: down}
+	plans := &shelf{plans: []subscription.Plan{{ID: "basic", Period: subscription.PeriodMonth, IsRecommended: true}}, err: down}
 
 	got, err := newPlanMethods(identity{}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
 

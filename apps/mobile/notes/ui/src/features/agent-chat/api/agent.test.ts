@@ -3,14 +3,19 @@
  * the operation acp.task of the shell with the frames of a made-up agent, and whose PluginHealthService holds the
  * health items it is given.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
-import { createHealthClient, createPluginHealthRpc } from '@numen/core-client'
+import {
+  createBearerTransport,
+  createHealthClient,
+  createPluginHealthRpc,
+} from '@numen/core-client'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { createAgentClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import type { LiveTurn } from '../lib/chat'
+import { WORDS } from '../words'
 import { createAgentApi } from './agent'
 
 type CallRequest = Parameters<NonNullable<NonNullable<CoreAnswers['connectionCalls']>['call']>>[0]
@@ -189,17 +194,6 @@ describe('the agent of the core', () => {
     })
   })
 
-  it('reports an empty model list without calling the agent', async () => {
-    const core = createAgentCore([DONE])
-    const reply = await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: null },
-      () => undefined,
-    )
-
-    expect(reply).toStrictEqual({ ok: false, error: 'No models available' })
-    expect(core.calls).toStrictEqual([])
-  })
-
   it('shows each step and the text as they arrive, and answers with what the agent changed', async () => {
     const core = createAgentCore([
       toFrame({ case: 'toolCall', value: READ }),
@@ -275,6 +269,25 @@ describe('the agent of the core', () => {
     const undone = await core.agent.undo('garden', 'run-seeds')
 
     expect(undone).toStrictEqual({ ok: false, error: formatErrorCode(NOT_FOUND) })
+  })
+
+  it('says in a sentence that the changes were not undone when the core does not answer the undo', async () => {
+    // The answer of the local server of the phone to a service it does not serve.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('404 page not found\n', { status: 404 })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const agent = createAgentApi(
+      createAgentClients(createBearerTransport('http://127.0.0.1:41234', 't0ken')),
+      async () => undefined,
+    )
+
+    const undone = await agent.undo('garden', 'run-seeds')
+
+    expect(undone).toStrictEqual({ ok: false, error: WORDS.undoFailed })
   })
 
   it('answers with no change when the call that would change a note failed', async () => {
