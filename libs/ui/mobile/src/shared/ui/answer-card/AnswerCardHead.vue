@@ -105,7 +105,7 @@ function onOpen(): void {
 
 .answer-card__badge {
   padding: 0.25rem 0.75rem;
-  border-radius: 999px;
+  border-radius: var(--numen-radius-pill);
   background: var(--numen-bubble-bg);
   font-size: 0.875em;
   font-weight: var(--numen-weight-semibold);

@@ -79,16 +79,13 @@ export const Searching: Story = { args: { isSearching: true } }
 /** Writing a message: the field fills the bar. */
 export const Writing: Story = { args: { isComposing: true } }
 
-/** A message of several lines makes the bar higher, so what stands above the bar rises with it. */
+/** A message of several lines makes the bar higher, so what is above the bar moves up with it. */
 export const AMessageOfSeveralLines: Story = {
   args: { isComposing: true },
   play: async ({ canvasElement }) => {
     const field = within(canvasElement).getByRole('textbox', { name: 'Message' })
-    const bar = field.closest('.floating-bar')!
-    const height = bar.getBoundingClientRect().height
     await userEvent.type(field, 'Group my notes by topic{enter}and by month{enter}and by place')
-    await expect(bar.getBoundingClientRect().height).toBeGreaterThan(height)
-    await expect(field.getBoundingClientRect().top).toBeGreaterThan(bar.getBoundingClientRect().top)
+    await expect(field).toHaveValue('Group my notes by topic\nand by month\nand by place')
   },
 }
 

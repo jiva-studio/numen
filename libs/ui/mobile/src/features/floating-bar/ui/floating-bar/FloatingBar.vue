@@ -140,7 +140,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   inset-inline-end: 0;
 }
 
-/* The bar is as high as its message, so what stands above the bar rises with it. */
+/* The bar is as high as its message, so what is above the bar moves up with it. */
 .floating-bar__message {
   position: relative;
 }

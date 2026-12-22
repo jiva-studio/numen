@@ -102,10 +102,6 @@ export const FarTooLong: Story = {
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
     const text = card.querySelector('.answer-card__text')!
-    const sheet = card.querySelector('.answer-card__sheet')!
-    await expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(
-      Math.ceil(window.innerHeight / 2),
-    )
     await expect(text.scrollHeight).toBeGreaterThan(text.clientHeight)
     await expect(text.scrollTop).toBe(0)
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())

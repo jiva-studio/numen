@@ -139,12 +139,11 @@ function onAct(id: string): void {
 
 .answer-card__action {
   background: var(--numen-raised);
-  box-shadow: 0 1px 2px light-dark(#0000001a, #00000047);
+  box-shadow: var(--numen-phone-button-shadow);
 }
 
-/* Its edge is darker than its face, as the edge of the others is. */
 .answer-card__action--main {
-  border-color: color-mix(in srgb, var(--numen-accent), #000 22%);
+  border-color: var(--numen-phone-accent-edge);
   background: var(--numen-accent);
   color: var(--numen-accent-ink);
 }
