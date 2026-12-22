@@ -1,9 +1,10 @@
 /** The words of the chats with the agent. */
 export const WORDS = {
+  agent: 'Numen',
   chats: 'Chats',
   now: 'Now',
   openNote: 'Open note',
-  openChat: 'Open the chat',
+  openChat: 'Open chat',
   close: 'Close',
   absent: 'Not downloaded',
   model: 'Model',
@@ -19,6 +20,7 @@ export const WORDS = {
   notAnswered: 'The model did not answer. Try again.',
   stepLimit: 'The agent stopped after reaching its step limit.',
   undo: 'Undo',
+  ok: 'OK',
   undone: 'Undone',
   kept: 'Changed since, kept',
   undoFailed: 'The changes could not be undone',

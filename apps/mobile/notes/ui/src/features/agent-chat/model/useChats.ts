@@ -17,12 +17,13 @@ import { WORDS } from '../words'
 
 /**
  * The card above the bar: the chat it belongs to, the step the agent runs, its text, whether it still works, and the
- * run of the agent it can undo, if any.
+ * run of the agent it can undo, if any, and `note` is the line that says how its undo went.
  */
 interface Card extends LiveTurn {
   readonly chatId: string
   readonly run: number
   readonly agentRun?: string
+  readonly note?: string
 }
 
 /** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
@@ -54,8 +55,8 @@ interface SendSnapshot {
  * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
  * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
  * chat has, so the agent never resumes another conversation under it. A card of a reply that changed notes offers to
- * undo its run: Undo goes away at once, and the card then says which notes it undid and which it kept, or why it
- * failed while offering Undo again. A card replaced in the meantime is left as it is.
+ * undo its run: Undo goes away at once, and the card keeps its reply and says which notes it undid and which it kept,
+ * or why it failed while offering Undo again. A card replaced in the meantime is left as it is.
  */
 export function useChats(options: ChatsOptions) {
   const { ask, now, getModel, clock } = options
@@ -157,8 +158,8 @@ async function undoCard(
   const undone = await options.undo(options.vaultId, agentRun)
   if (isReplaced()) return
   shown.value = undone.ok
-    ? { ...rest, text: getUndoneText(undone.value, WORDS) }
-    : { ...card, text: undone.error }
+    ? { ...rest, note: getUndoneText(undone.value, WORDS) }
+    : { ...card, note: undone.error }
 }
 
 function addScreenContext(

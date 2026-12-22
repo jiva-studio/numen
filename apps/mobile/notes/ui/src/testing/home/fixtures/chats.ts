@@ -41,6 +41,34 @@ const BETA = [
   'The beta build is due to both teams by 24 February.',
 ].join('\n')
 
+const PLAN = [
+  BETA,
+  '',
+  '> Anna: the guide waits for the final icon.',
+  '',
+  '### What to do first',
+  '',
+  'Give the load test a date this week. The guide depends on the icon, and [[Field interviews]] showed that nobody trusted the old one.',
+  '',
+  '### Already settled',
+  '',
+  '1. The newest edit of a field *wins*',
+  '2. Both versions stay in the history',
+  '3. The offline badge is part of the beta',
+  '',
+  'The reasons are in [[Atlas decisions]]. The conflict screen is the only open question in [[Offline sync design]]: Anna wants it before the beta, and Marco would add it after.',
+].join('\n')
+
+const ADDED_PLAN: Reply = {
+  text: PLAN,
+  action: 'Added a plan to Launch checklist',
+  path: 'Projects/Launch checklist.md',
+  run: 'run-plan',
+}
+
+/** The time between two words of an answer that arrives in parts, in milliseconds. */
+const WORD_INTERVAL = 60
+
 export const CHATS: readonly Chat[] = [
   {
     id: 'sync',
@@ -99,10 +127,28 @@ const MOCKUPS = {
 export const agent: Agent = {
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })
+    if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN })
+    if (/^add a plan/i.test(question.text)) return streamPlan(show, ADDED_PLAN)
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
-  undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
+  undo: () => Promise.resolve(asValue({ undone: ['Projects/Launch checklist.md'], kept: [] })),
+}
+
+async function streamPlan(
+  show: Parameters<Agent['ask']>[1],
+  reply: Reply,
+): ReturnType<Agent['ask']> {
+  const words = PLAN.split(/(?<=\s)/u)
+  for (let count = 1; count < words.length; count++) {
+    show({
+      step: 'note read Launch checklist',
+      text: words.slice(0, count).join(''),
+      isRunning: true,
+    })
+    await new Promise((resolve) => setTimeout(resolve, WORD_INTERVAL))
+  }
+  return asValue(reply)
 }
 
 function answer(text: string): Reply {

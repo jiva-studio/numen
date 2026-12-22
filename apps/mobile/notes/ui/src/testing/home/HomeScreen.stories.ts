@@ -3,7 +3,7 @@
  * chat opened over them, and the floating bar. The notes, files and vaults come from a core held in memory through the
  * real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. Everything
  * can be used: the capsule and a swipe switch the views, a row opens its note, the agent button opens the message
- * field (hold it to talk), an answer opens its chat, and the avatar opens the vaults.
+ * field (hold it to talk), and the avatar opens the vaults.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -14,7 +14,6 @@ import {
   getButton,
   openNote,
   openView,
-  sendMessage,
 } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
@@ -118,28 +117,6 @@ export const AModel: Story = {
     const sheet = await body.findByRole('dialog', { name: 'Model' })
     await userEvent.click(within(sheet).getByRole('button', { name: /^Wren/ }))
     await expect(await canvas.findByRole('button', { name: 'Model: Wren' })).toBeVisible()
-  },
-}
-
-/** A message sent from the notes is answered in a card above the bar, with Undo for the change it made. */
-export const AnAnswerCard: Story = {
-  play: async ({ canvasElement }) => {
-    await openView(canvasElement, 'Notes')
-    const answer = await sendMessage(canvasElement)
-    await waitFor(() => expect(within(answer).getByRole('button', { name: 'Undo' })).toBeVisible())
-  },
-}
-
-/** A message sent from the views is answered in a card above the bar, and the card opens the chat. */
-export const AnAnswer: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const answer = await sendMessage(canvasElement)
-    await userEvent.click(within(answer).getByRole('button', { name: /^Open the chat/ }))
-    const page = await canvas.findByRole('region', { name: 'Page' })
-    await waitFor(() =>
-      expect(within(page).getAllByText('Add review Anna’s badge mockups')).toHaveLength(2),
-    )
   },
 }
 

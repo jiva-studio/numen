@@ -3,14 +3,15 @@ import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 
 /**
- * The answer of the agent shown above the bar: the step it runs now, its text, whether it still works, and the run it
- * can undo, if any.
+ * The answer of the agent shown above the bar: the step it runs now, its text, whether it still works, the run it
+ * can undo, if any, and `note`, the line that says how its undo went.
  */
 interface FootAnswer {
   readonly step: string
   readonly text: string
   readonly isRunning: boolean
   readonly agentRun?: string
+  readonly note?: string
 }
 
 /** The page open over the views, if any, and whether its note is being edited. */
