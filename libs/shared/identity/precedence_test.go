@@ -115,18 +115,3 @@ func TestAdopt_ForkWithoutDeviceRejected(t *testing.T) {
 		t.Errorf("Adopt() = %v, want ErrDeviceVoided", err)
 	}
 }
-
-func TestListDeviceRevocations_ListsOnlyTheRevokesSignedByADevice(t *testing.T) {
-	t.Parallel()
-	x := newTakeover(t)
-
-	byDevice := x.stolen.GetRoster().ListDeviceRevocations()
-	byWords := x.recovery.GetRoster().ListDeviceRevocations()
-
-	if len(byDevice) != 1 || string(byDevice[0].By) != string(x.first.Public().Sign) || string(byDevice[0].Device) != string(x.second.Public().Sign) {
-		t.Errorf("revocations = %+v, want the revoke of the second device by the first", byDevice)
-	}
-	if !byDevice[0].At.Equal(epoch().Add(2*time.Hour)) || len(byWords) != 0 {
-		t.Errorf("at = %v, by words = %+v, want the time of the entry and no revoke by the words", byDevice[0].At, byWords)
-	}
-}

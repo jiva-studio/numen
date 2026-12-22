@@ -162,30 +162,8 @@ func (r Roster) GetRevokedSince(prefix Chain) []ed25519.PublicKey {
 	return revoked
 }
 
-// CoolingOff is how long a revoke signed by a device, not by the recovery key, is shown as a notice to the other devices.
+// CoolingOff is how long an addition of a device signed by another device, or a fork by the recovery key, is shown as a notice to the other devices.
 const CoolingOff = 72 * time.Hour
-
-// DeviceRevocation is a revoke of a device that another device signed. ID is the hash of the entry; At is the time the signer gave it, which the signer chose.
-type DeviceRevocation struct {
-	ID     [32]byte
-	By     ed25519.PublicKey
-	Device ed25519.PublicKey
-	At     time.Time
-}
-
-// ListDeviceRevocations returns the revokes signed by a device, not by the recovery key, in the order of the chain.
-func (r Roster) ListDeviceRevocations() []DeviceRevocation {
-	entries := r.chain.entries
-	var found []DeviceRevocation
-	for i := 1; i < len(entries); i++ {
-		entry := entries[i]
-		if entry.Kind != KindRevokeDevice || entry.Revoke == nil || bytes.Equal(entry.Signer, r.chain.Root().Sign) {
-			continue
-		}
-		found = append(found, DeviceRevocation{ID: entries.getHash(i), By: bytes.Clone(entry.Signer), Device: bytes.Clone(entry.Revoke.Device), At: entry.Time})
-	}
-	return found
-}
 
 // DeviceAddition is the addition of a device that another device signed. ID is the hash of the entry; At is the time the signer gave it, which the signer chose.
 type DeviceAddition struct {

@@ -419,7 +419,7 @@ func TestAdopt_SkipsAdoptWhenEqualOrShorterAndNotPreferred(t *testing.T) {
 	}
 }
 
-func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
+func TestAdopt_AdoptsLongerChainWithARemovalAndRaisesNoNotice(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
@@ -453,32 +453,8 @@ func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
 	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], serverBytes) {
 		t.Fatalf("expected AdoptChain with serverBytes")
 	}
-	if len(h.reported) != 1 || h.reported[0].Key != noticeKey || h.reported[0].Severity != health.Warning {
-		t.Fatalf("reported = %+v, want single warning under %s", h.reported, noticeKey)
-	}
-	wantText := devicenotice.GetRevokedNotice(clock.now)
-	if h.reported[0].Text != wantText {
-		t.Fatalf("notice text = %q, want %q", h.reported[0].Text, wantText)
-	}
-	if sightings.writeCalls != 1 {
-		t.Fatalf("sightings writeCalls = %d, want 1", sightings.writeCalls)
-	}
-
-	// Device B (the revoker) receives no revocation notice.
-	hRevoker := &fakeHealth{}
-	ucRevoker := NewAdopt(Deps{
-		Identity:  &fakeIdentity{pub: session.Identity{Chain: serverBytes, DeviceSignKey: fx.devices["B"].Public().Sign}},
-		Chain:     &fakeChain{stored: serverBytes},
-		Core:      &fakeChainCore{},
-		Health:    hRevoker,
-		Clock:     clock,
-		Sightings: &fakeSightings{stored: map[string]int64{}},
-	})
-	if _, err := ucRevoker.Execute(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if len(hRevoker.reported) != 0 {
-		t.Fatalf("revoker got notices %+v, want none", hRevoker.reported)
+	if len(h.reported) != 0 || len(h.cleared) != 1 || h.cleared[0] != noticeKey {
+		t.Fatalf("reported = %+v, cleared = %v; want no notice and the notice cleared", h.reported, h.cleared)
 	}
 }
 

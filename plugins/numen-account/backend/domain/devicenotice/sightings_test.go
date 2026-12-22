@@ -3,7 +3,6 @@ package devicenotice
 import (
 	"crypto/rand"
 	"maps"
-	"strings"
 	"testing"
 	"time"
 
@@ -59,7 +58,7 @@ func TestSightings_RecordEveryNewEntry(t *testing.T) {
 	}
 }
 
-func TestListNotices_RaisesNoNoticeOfAnOldRemoval(t *testing.T) {
+func TestListNotices_RaisesNoNoticeOfARemoval(t *testing.T) {
 	t.Parallel()
 	words, err := identity.NewRecoveryWords(rand.Reader)
 	if err != nil {
@@ -94,11 +93,10 @@ func TestListNotices_RaisesNoNoticeOfAnOldRemoval(t *testing.T) {
 	}
 	seen := signedTimes(chain)
 
-	recent := ListNotices(chain, devices["A"].Public().Sign, at.Add(time.Hour), seen)
-	old := ListNotices(chain, devices["A"].Public().Sign, at.Add(identity.CoolingOff+time.Hour), seen)
+	got := ListNotices(chain, devices["A"].Public().Sign, at.Add(time.Hour), seen)
 
-	if len(recent) != 1 || !strings.Contains(recent[0], "removed another device") || len(old) != 0 {
-		t.Errorf("notices an hour after the removal %q and after the cooling-off time %q, want the removal, then none", recent, old)
+	if len(got) != 0 {
+		t.Errorf("notices an hour after another device removed a device = %q, want none", got)
 	}
 }
 

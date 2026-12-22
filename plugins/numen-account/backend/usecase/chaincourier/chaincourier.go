@@ -146,7 +146,7 @@ func (u *Publish) report(ctx context.Context, appended error) (bool, error) {
 }
 
 // Adopt gives the core the chain of the server when the server holds a longer one than the core, or one that outranks it
-// at a fork, and tells the person when another device added or removed devices lately.
+// at a fork, and tells the person when another device added a device lately.
 type Adopt struct {
 	deps      Deps
 	mu        sync.Mutex
