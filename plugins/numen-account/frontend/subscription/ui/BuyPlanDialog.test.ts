@@ -101,14 +101,8 @@ describe('BuyPlanDialog', () => {
   it('shows what the allowance of a plan gives and its storage on its tile', () => {
     open([...createOffers('Light', 2, 500, 4800), ...createOffers('Pro', 20, 1200, 12000)])
 
-    expect(getTileLines('Light')).toStrictEqual([
-      '1× usage',
-      '2 GB of storage',
-    ])
-    expect(getTileLines('Pro')).toStrictEqual([
-      '5× usage',
-      '20 GB of storage',
-    ])
+    expect(getTileLines('Light')).toStrictEqual(['1× usage', '2 GB of storage'])
+    expect(getTileLines('Pro')).toStrictEqual(['5× usage', '20 GB of storage'])
   })
 
   it('shows only the storage of a plan whose allowance the client does not know', () => {

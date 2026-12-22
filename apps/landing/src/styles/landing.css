@@ -1569,6 +1569,7 @@ h2 {
 }
 
 .pricing__price b {
+  margin-right: 0.25rem;
   color: var(--ink);
   font-size: 1.7rem;
   font-weight: var(--numen-weight-heavy);
