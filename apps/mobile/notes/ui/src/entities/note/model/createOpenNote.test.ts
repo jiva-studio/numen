@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { NOTE_ERROR_CODE } from '@numen/core-client'
+import { createCoreTransport } from '@numen/core-client/testing'
+import { createMobileClients } from '@/shared/api/clients'
+import { createNoteApi } from '../api/notes'
 import type { NoteApi } from '../lib/note'
 import { createOpenNote } from './createOpenNote'
 
@@ -106,5 +110,68 @@ describe('createOpenNote', () => {
       prose: 'One line.\n',
       stamp: STAMP,
     })
+  })
+})
+
+/** The note `path` of a NoteService held in memory, read and written through the real note client. */
+function createVault(bodies: Record<string, string>) {
+  const isFailing = { value: false }
+  const transport = createCoreTransport({
+    notes: {
+      readNote: (request) => {
+        if (isFailing.value) return { error: NOTE_ERROR_CODE.NOT_FOUND }
+        return { body: bodies[request.path] ?? '' }
+      },
+      writeNote: (request) => {
+        bodies[request.path] = request.body
+        return {}
+      },
+    },
+  })
+  return { notes: createNoteApi(createMobileClients(transport).notes), bodies, isFailing }
+}
+
+describe('createOpenNote refresh', () => {
+  it('reads the note again after it changed underneath', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const note = createOpenNote(vault.notes, 'Cooking.md')
+    await note.read()
+
+    vault.bodies['Cooking.md'] = 'salt and pepper'
+    await note.refresh()
+
+    expect(note.prose.value).toBe('salt and pepper')
+  })
+
+  it('keeps the edits not yet saved when the note changed underneath', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const note = createOpenNote(vault.notes, 'Cooking.md')
+    await note.read()
+    note.prose.value = 'salt and cumin'
+
+    vault.bodies['Cooking.md'] = 'salt and pepper'
+    await note.refresh()
+
+    expect(note.prose.value).toBe('salt and cumin')
+  })
+
+  it('keeps the shown text when the note cannot be read again', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const note = createOpenNote(vault.notes, 'Cooking.md')
+    await note.read()
+
+    vault.isFailing.value = true
+    await note.refresh()
+
+    expect(note.prose.value).toBe('salt')
+  })
+
+  it('reads nothing before the first read', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const note = createOpenNote(vault.notes, 'Cooking.md')
+
+    await note.refresh()
+
+    expect(note.prose.value).toBe('')
   })
 })
