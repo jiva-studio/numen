@@ -30,7 +30,7 @@ import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
-import type { ScannerCamera } from '@numen/ui'
+import { getNow, type ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -155,7 +155,11 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     await identityApi.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
   }
   if (setup.hasJoinedDevice === true) {
-    identity.addDevice({ name: 'Studio iMac', fingerprint: '7C21 0A9F 33B8 E412 9D6C 05FA 81E7 2B90', addedAt: new Date(Date.now() - DAY_MS).toISOString() })
+    identity.addDevice({
+      name: 'Studio iMac',
+      fingerprint: '7C21 0A9F 33B8 E412 9D6C 05FA 81E7 2B90',
+      addedAt: new Date(getNow() - DAY_MS).toISOString(),
+    })
   }
   const subscription = setup.subscription ?? createSubscription('active')
   const vaults = createPhoneVaults()

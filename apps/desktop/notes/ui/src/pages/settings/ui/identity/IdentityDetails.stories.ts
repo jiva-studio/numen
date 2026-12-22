@@ -5,6 +5,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
+import { getNow } from '@numen/ui'
 import type { DeviceInfo, IdentityInfo } from '@/entities/identity'
 import type { DeviceCalls } from '@/features/identity-link'
 import IdentityDetails from './IdentityDetails.vue'
@@ -127,7 +128,7 @@ export const Loaded: Story = {
 /** A device linked yesterday, after this one, is noted above the list until the list is left once. */
 export const Joined: Story = {
   args: {
-    devices: [THIS_DEVICE, { ...PHONE, addedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }],
+    devices: [THIS_DEVICE, { ...PHONE, addedAt: new Date(getNow() - 24 * 60 * 60 * 1000).toISOString() }],
   },
   beforeEach: () => {
     localStorage.removeItem('numen.devices.seenAt')
