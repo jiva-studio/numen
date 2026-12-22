@@ -70,7 +70,7 @@ export const AccountDeleteIdentity: Story = {
 export const AccountDeleteCloudData: Story = {
   args: { start: ['account'] },
   play: async ({ canvasElement }) => {
-    await userEvent.click(await getCanvas(canvasElement).findByRole('button', { name: 'Delete cloud data' }))
+    await userEvent.click(await getCanvas(canvasElement).findByRole('button', { name: /Delete cloud data/ }))
     const remove = await within(document.body).findByRole('button', { name: 'Delete' })
     await waitFor(() => expect(remove).toBeVisible())
   },
