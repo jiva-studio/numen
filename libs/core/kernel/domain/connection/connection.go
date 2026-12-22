@@ -29,7 +29,7 @@ type Connection struct {
 }
 
 // Type is a kind of connection together with the plugin that provides it. IsAvailable is whether
-// that plugin is installed and enabled. PluginVersion is the version of the plugin installed now.
+// that plugin is installed and enabled. PluginVersion is the version of the code of the plugin installed now.
 type Type struct {
 	PluginID      string
 	PluginName    string

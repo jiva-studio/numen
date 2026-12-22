@@ -41,22 +41,25 @@ type ConfigPush struct {
 	report   func(error)
 	health   pluginport.HealthSink
 	delivery *delivery.Delivery
+	build    string
 
 	mu          sync.RWMutex
 	performance plugindomain.Performance
 }
 
 // ConfigPushDeps are what a ConfigPush reads, where it reports an error and the list it keeps the
-// refusals of the plugins in, as the item plugin.HealthKeyConfigure of each plugin.
+// refusals of the plugins in, as the item plugin.HealthKeyConfigure of each plugin. Build names the build of the
+// application, empty where it names none.
 type ConfigPushDeps struct {
 	Set         *PluginSet
 	Supervisors *supervision.Supervisors
 	Report      func(error)
 	Health      pluginport.HealthSink
+	Build       string
 }
 
 func NewConfigPush(d ConfigPushDeps) *ConfigPush {
-	c := &ConfigPush{set: d.Set, sups: d.Supervisors, report: d.Report, health: d.Health}
+	c := &ConfigPush{set: d.Set, sups: d.Supervisors, report: d.Report, health: d.Health, build: d.Build}
 	c.delivery = delivery.New(c)
 	return c
 }
@@ -88,7 +91,7 @@ func (c *ConfigPush) WatchPluginConfig(pluginID string, fn func()) (stop func())
 	return c.delivery.WatchConfig(pluginID, fn)
 }
 
-// GetPluginConfigRevision returns a digest of what the plugin is configured with: its version, its settings
+// GetPluginConfigRevision returns a digest of what the plugin is configured with: the version of its code, its settings
 // without the enabled flag, and the performance limits. Equal revisions are one configuration, in this
 // process or another.
 func (c *ConfigPush) GetPluginConfigRevision(pluginID string) string {
@@ -101,11 +104,22 @@ func (c *ConfigPush) GetPluginConfigRevision(pluginID string) string {
 	discovered, _ := c.set.getKnownPlugin(pluginID)
 	performance := c.getPerformance(discovered.Manifest.Compute)
 	parts := []string{
-		discovered.Manifest.Version, string(encoded),
+		c.GetCodeVersion(pluginID), string(encoded),
 		performance.Profile, performance.Provider, strconv.Itoa(performance.Threads), strconv.Itoa(performance.Nice),
 	}
 	digest := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(digest[:])
+}
+
+// GetCodeVersion returns the version of the code the plugin runs: its manifest version, with the build of the
+// application as semver build metadata where it names one. A built-in manifest keeps 0.0.0 from one build to the next,
+// so what the host keeps of the answers of a plugin under this version is asked again after an update.
+func (c *ConfigPush) GetCodeVersion(pluginID string) string {
+	discovered, _ := c.set.getKnownPlugin(pluginID)
+	if c.build == "" {
+		return discovered.Manifest.Version
+	}
+	return discovered.Manifest.Version + "+" + c.build
 }
 
 // NotifyPluginConfig sends the resolved configuration to a running plugin process.

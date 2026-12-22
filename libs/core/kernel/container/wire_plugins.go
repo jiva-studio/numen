@@ -155,7 +155,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	audio := audiosession.New()
 	lender.Update(func(l *hostendpoint.Lent) { l.Audio = audiousecase.NewReadAudio(audio) })
 	lendHostEndpoint(management, roles, lender)
-	types := plugin.NewConnectionTypes(management.Registry)
+	types := providerbridge.NewConnectionTypes(management.Registry, management.Config)
 	background := providerbridge.NewBackground()
 	detection := providerbridge.NewDetection(types, providerbridge.NewQuestionSource(management.Activation), roles.clock, background.RunDetection)
 	management.Activation.SetOnStart(detection.DetectInBackground)

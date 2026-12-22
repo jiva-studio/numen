@@ -148,7 +148,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, err
 	}
 
-	plugins, err := openPluginHost(dir, cfg, res)
+	plugins, err := openPluginHost(dir, c.platform.Build, cfg, res)
 	if err != nil {
 		return 0, err
 	}
@@ -220,7 +220,7 @@ func (c *Core) startLocalServer(
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limited))),
+		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, refuseIdentityCalls(limited))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -266,7 +266,7 @@ func (c *Core) Stop() error {
 	return c.closeServer()
 }
 
-func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
+func openPluginHost(dir, build string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
 	fileText, err := manifestjson.Read(bytes.NewReader(numencompute.Manifest))
 	if err != nil {
 		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
@@ -277,7 +277,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		return mobilePlugins{}, err
 	}
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
-		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
+		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler, Build: build,
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(
@@ -547,13 +547,6 @@ const readHeaderTimeout = 10 * time.Second
 
 // shutdownTimeout is how long closeServer waits for open HTTP requests to finish.
 const shutdownTimeout = 5 * time.Second
-
-func (c *Core) getPageOrigin() string {
-	if c.platform.PageOrigin == "" {
-		return Page
-	}
-	return c.platform.PageOrigin
-}
 
 func allowOrigin(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

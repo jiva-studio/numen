@@ -16,8 +16,8 @@ type ListingFiles interface {
 	WriteToolListing(pluginID string, content []byte)
 }
 
-// ConfigRevisions names the configuration a plugin has now: its version and its settings. Equal revisions are one
-// configuration.
+// ConfigRevisions names the configuration a plugin has now: the version of its code and its settings. Equal revisions
+// are one configuration.
 type ConfigRevisions interface {
 	GetPluginConfigRevision(pluginID string) string
 }
