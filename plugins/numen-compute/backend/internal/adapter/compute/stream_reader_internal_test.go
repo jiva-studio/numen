@@ -150,13 +150,29 @@ func TestAToolCallAtTheLastIndexIsReadAndOnePastItMakesTheStreamInvalid(t *testi
 }
 
 func TestAFailureInTheStreamEndsTheTurn(t *testing.T) {
-	for _, failure := range []string{`{"message":"the model is overloaded"}`, `0`} {
+	for failure, want := range map[string]string{
+		`{"message":"the model is overloaded"}`: errStreamFailure.Error() + ": the model is overloaded",
+		`{"code":502,"message":"Provider returned error","metadata":{"provider_name":"Google AI Studio","raw":"Function call is missing a thought_signature"}}`: errStreamFailure.Error() +
+			`: 502 Provider returned error Google AI Studio "Function call is missing a thought_signature"`,
+		`{}`: errStreamFailure.Error(),
+		`0`:  errStreamFailure.Error(),
+	} {
 		_, _, err := readStream(t, textEvent("Low ")+event(`{"error":`+failure+`}`)+finishEvent("stop"))
 
 		reported, ok := errors.AsType[*streamError](err)
-		if !ok || !errors.Is(reported.err, errStreamFailure) || reported.Error() != errStreamFailure.Error() {
-			t.Errorf("error %s: err = %v, want the failure the server reported", failure, err)
+		if !ok || !errors.Is(reported.err, errStreamFailure) || reported.Error() != want {
+			t.Errorf("error %s: err = %v, want %q", failure, err, want)
 		}
+	}
+}
+
+func TestAFailureInTheStreamCarriesAtMost500BytesOfEachText(t *testing.T) {
+	long := strings.Repeat("é", 300)
+
+	_, _, err := readStream(t, event(`{"error":{"message":"`+long+`"}}`))
+
+	if want := errStreamFailure.Error() + ": " + strings.Repeat("é", 250) + "…"; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want the message cut to 500 bytes", err)
 	}
 }
 

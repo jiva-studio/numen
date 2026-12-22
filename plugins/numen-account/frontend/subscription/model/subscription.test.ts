@@ -55,16 +55,16 @@ const PLANS = [
     period: 'month',
   },
   {
-    id: 'plus',
-    name: 'Plus',
+    id: 'light',
+    name: 'Light',
     quotaBytes: 100 * GIB,
     priceCents: 1000,
     currency: 'USD',
     period: 'month',
   },
   {
-    id: 'pro',
-    name: 'Pro',
+    id: 'plus',
+    name: 'Plus',
     quotaBytes: 250 * GIB,
     priceCents: 1500,
     currency: 'USD',
@@ -74,12 +74,12 @@ const PLANS = [
 
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
-const ACTIVE_ON_PLUS = createResponse({
+const ACTIVE_ON_LIGHT = createResponse({
   phase: 'active',
   role: 'owner',
   actions: ['changePlan', 'openBillingPortal'],
   periodEndAt: '2026-12-23T12:00:00Z',
-  plan: 'plus',
+  plan: 'light',
   quotaBytes: 100 * GIB,
   usedBytes: 2 * GIB,
 })
@@ -97,13 +97,13 @@ const createClient = (answers: readonly SubscriptionResponse[]) => {
     }),
     listPlans: vi.fn<SubscriptionClient['listPlans']>(() => Promise.resolve(PLANS)),
     changePlan: vi.fn<SubscriptionClient['changePlan']>((plan) =>
-      Promise.resolve(createResponse({ ...ACTIVE_ON_PLUS, plan, quotaBytes: quotaOf(plan) })),
+      Promise.resolve(createResponse({ ...ACTIVE_ON_LIGHT, plan, quotaBytes: quotaOf(plan) })),
     ),
     createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() =>
       Promise.resolve(CHECKOUT_URL),
     ),
     linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
-      Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+      Promise.resolve({ subscription: ACTIVE_ON_LIGHT }),
     ),
     resumeSubscription: vi.fn<SubscriptionClient['resumeSubscription']>(),
     unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
@@ -227,8 +227,8 @@ describe('useSubscription following the account and the server', () => {
     expect(subscription.session.account.status.value).toBe('ready')
     expect(subscription.offers.buyOffers.value.map((one) => one.id)).toStrictEqual([
       'basic',
+      'light',
       'plus',
-      'pro',
     ])
   })
 
@@ -246,7 +246,7 @@ describe('useSubscription following the account and the server', () => {
   })
 
   it('shows no subscription at once when the status says the identity was deleted', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const hasIdentity = ref<boolean | undefined>(true)
     const { subscription } = mountSubscription(client, createOpen(), {
       hasIdentity: () => hasIdentity.value,
@@ -265,7 +265,7 @@ describe('useSubscription following the account and the server', () => {
   })
 
   it('ignores a pending subscription read after the identity deletion', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const hasIdentity = ref<boolean | undefined>(true)
     const { subscription } = mountSubscription(client, createOpen(), {
       hasIdentity: () => hasIdentity.value,
@@ -284,7 +284,7 @@ describe('useSubscription following the account and the server', () => {
 
     hasIdentity.value = false
     await nextTick()
-    answerOldRead(ACTIVE_ON_PLUS)
+    answerOldRead(ACTIVE_ON_LIGHT)
     await oldRead
     await flushPromises()
 
@@ -293,7 +293,7 @@ describe('useSubscription following the account and the server', () => {
   })
 
   it('reads the identity made after the deletion without the subscription of the deleted one', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const hasIdentity = ref<boolean | undefined>(true)
     const { subscription } = mountSubscription(client, createOpen(), {
       hasIdentity: () => hasIdentity.value,
@@ -359,12 +359,12 @@ describe('useSubscription following the account and the server', () => {
   })
 
   it('loads the charge timing for the next change from the new plan catalog', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
     client.listPlans.mockResolvedValueOnce(PLANS.map((plan) => ({ ...plan, isChargedNow: false })))
-    await subscription.session.actions.change('pro')
-    expect(subscription.session.account.plan.value).toBe('pro')
+    await subscription.session.actions.change('plus')
+    expect(subscription.session.account.plan.value).toBe('plus')
     expect(subscription.offers.changeOffers.value.map((plan) => plan.isChargedNow)).toStrictEqual([
       false,
       false,
@@ -442,7 +442,7 @@ describe('useSubscription following the account and the server', () => {
     )
     const pending = actions.unlink()
     await Promise.resolve()
-    client.getSubscription.mockResolvedValueOnce(ACTIVE_ON_PLUS)
+    client.getSubscription.mockResolvedValueOnce(ACTIVE_ON_LIGHT)
     notify('https://other.example')
     await vi.advanceTimersByTimeAsync(0)
     finishRecovery(member)
@@ -497,7 +497,7 @@ describe('useSubscription run', () => {
 
 describe('useSubscription follows the server without a timer while it is ready', () => {
   it('reads the subscription once when the card opens', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     const { subscription } = mountSubscription(client, createOpen(), {
       refreshMs: undefined,
       onWake: () => () => undefined,
@@ -510,7 +510,7 @@ describe('useSubscription follows the server without a timer while it is ready',
   })
 
   it('reads again when the window is shown again, at most once in ten seconds', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     let time = 0
     let wake = (): void => undefined
     const { subscription } = mountSubscription(client, createOpen(), {
@@ -591,7 +591,7 @@ describe('useSubscription runs one operation at a time for the server it was mad
   }
 
   it('changes the plan once when the person picks a plan twice before the server answers', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     let answer!: (state: SubscriptionResponse) => void
     client.changePlan.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -601,16 +601,16 @@ describe('useSubscription runs one operation at a time for the server it was mad
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
 
-    const first = subscription.session.actions.change('pro')
-    const second = subscription.session.actions.change('pro')
-    answer(createResponse({ ...ACTIVE_ON_PLUS, plan: 'pro', quotaBytes: quotaOf('pro') }))
+    const first = subscription.session.actions.change('plus')
+    const second = subscription.session.actions.change('plus')
+    answer(createResponse({ ...ACTIVE_ON_LIGHT, plan: 'plus', quotaBytes: quotaOf('plus') }))
     await Promise.all([first, second])
 
     expect(client.changePlan).toHaveBeenCalledTimes(1)
   })
 
   it('shows no failure of the old server once the server setting changed', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     let refuse!: (failure: unknown) => void
     client.changePlan.mockReturnValueOnce(
       new Promise((_resolve, reject) => {
@@ -621,7 +621,7 @@ describe('useSubscription runs one operation at a time for the server it was mad
     const { subscription } = mountSubscription(client, createOpen(), { settings })
     await subscription.session.actions.load()
 
-    const pending = subscription.session.actions.change('pro')
+    const pending = subscription.session.actions.change('plus')
     server.notify('http://127.0.0.1:8787')
     await vi.advanceTimersByTimeAsync(0)
     refuse(createFailure('internal', 'the payment provider did not answer'))
@@ -642,7 +642,7 @@ describe('useSubscription runs one operation at a time for the server it was mad
     const { subscription, openExternal } = mountSubscription(client, createOpen(), { settings })
     await subscription.session.actions.load()
 
-    const pending = subscription.payment.startPurchase('plus')
+    const pending = subscription.payment.startPurchase('light')
     server.notify('http://127.0.0.1:8787')
     await vi.advanceTimersByTimeAsync(0)
     checkout(CHECKOUT_URL)
@@ -661,7 +661,7 @@ describe('useSubscription runs one operation at a time for the server it was mad
       pollEveryMs: 3000,
     })
     await subscription.session.actions.load()
-    await subscription.payment.startPurchase('plus')
+    await subscription.payment.startPurchase('light')
     expect(subscription.payment.waiting.value).toBe(true)
 
     server.notify('http://127.0.0.1:8787')
@@ -673,13 +673,13 @@ describe('useSubscription runs one operation at a time for the server it was mad
 
 describe('useSubscription names each action of the person with one request id', () => {
   it('sends the plan change the person tries again after a failure with the same request id', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     client.changePlan.mockRejectedValueOnce(unreachableServer())
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
 
-    await subscription.session.actions.change('pro')
-    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('plus')
+    await subscription.session.actions.change('plus')
     await subscription.session.actions.change('basic')
 
     const [failed, retried, next] = client.changePlan.mock.calls
@@ -688,17 +688,17 @@ describe('useSubscription names each action of the person with one request id', 
   })
 
   it('sends a plan change the person picks again after another change succeeded with a new request id', async () => {
-    const client = createClient([ACTIVE_ON_PLUS])
+    const client = createClient([ACTIVE_ON_LIGHT])
     client.changePlan.mockRejectedValueOnce(unreachableServer())
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
 
-    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('plus')
     await subscription.session.actions.change('basic')
-    await subscription.session.actions.change('pro')
+    await subscription.session.actions.change('plus')
 
     const [failed, , picked] = client.changePlan.mock.calls
-    expect(picked?.[0]).toBe('pro')
+    expect(picked?.[0]).toBe('plus')
     expect(picked?.[1]).not.toBe(failed?.[1])
   })
 
@@ -740,10 +740,10 @@ describe('useSubscription names each action of the person with one request id', 
     const { subscription } = mountSubscription(client)
     await subscription.session.actions.load()
 
-    await subscription.payment.startPurchase('plus')
-    await subscription.payment.startPurchase('plus')
+    await subscription.payment.startPurchase('light')
+    await subscription.payment.startPurchase('light')
     subscription.payment.cancel()
-    await subscription.payment.startPurchase('plus')
+    await subscription.payment.startPurchase('light')
 
     const [failed, retried, next] = client.createCheckout.mock.calls
     expect(retried).toStrictEqual(failed)

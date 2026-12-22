@@ -2,11 +2,11 @@
 /**
  * The page of Numen: what it is, its features, its plugins, Numen Sync, and where to get it.
  */
+import { Image } from 'astro:assets'
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
 import HeroSection from '../components/page/HeroSection.astro'
 import PromoVideoTrigger from '../components/page/PromoVideoTrigger.astro'
-import WindowShot from '../components/page/WindowShot.astro'
 import { NUMEN_PROFILES, PROMO_VIDEO } from '../components/page/site'
 import { getProduct } from '../components/page/products'
 import { buildSoftwareApplication } from '../components/page/structuredData'
@@ -17,8 +17,7 @@ import FaqBand from '../components/page/FaqBand.astro'
 import DownloadBand from '../components/page/DownloadBand.astro'
 import SiteFooter from '../components/page/SiteFooter.astro'
 import type { Feature } from '../components/page/features'
-import demoWindowLight from '../assets/window-demo-light.webp'
-import demoWindowDark from '../assets/window-demo-dark.webp'
+import cover from '../assets/numen-cover.webp'
 
 const title = 'Numen — turn notes into knowledge. Free Markdown second brain'
 const description =
@@ -108,13 +107,13 @@ const SYNC: Feature[] = [
     kicker: 'Numen Sync',
     title: 'Your vaults across your computers.',
     plugin: 'plugins/numen-sync/screenshots/sync',
-    text: 'Numen Sync is an optional subscription that synchronizes your vaults across macOS, Windows and Linux. Your notes stay on your device.',
+    text: 'Numen Sync is part of Numen Pro, an optional subscription. It synchronizes your vaults across macOS, Windows and Linux. Your notes stay on your device.',
     points: [
       'Vault files are encrypted on your device before upload.',
       'Sign in to Sync with a Numen Identity derived from 12 recovery words.',
       'One subscription covers every vault, with no device limit.',
     ],
-    more: { href: '/sync/', key: 'sync_more', text: 'More about Numen Sync →' },
+    more: { href: '/pro/', key: 'sync_more', text: 'More about Numen Pro →' },
   },
 ]
 
@@ -160,22 +159,21 @@ const FAQ = [
       }}
       facts={FACTS}
     >
-      <PromoVideoTrigger src={PROMO_VIDEO} label="Watch demo">
-        <WindowShot
-          app="numen"
-          title="~/Vault/Physics"
-          light={demoWindowLight}
-          dark={demoWindowDark}
-          alt="Numen workspace"
-          hasTitleBar={false}
-          eager
+      <PromoVideoTrigger src={PROMO_VIDEO} label="Watch demo" poster={cover.src} isCentered>
+        <Image
+          class="pro-poster"
+          src={cover}
+          alt="Numen with a map, a note and the agent"
+          widths={[640, 1280, 1920]}
+          sizes="(max-width: 80rem) 100vw, 75rem"
+          loading="eager"
         />
       </PromoVideoTrigger>
     </HeroSection>
     <PrivacyBand />
-    <FeatureRows id="map" tone="paper" rows={FEATURES} />
+    <FeatureRows id="map" tone="paper" rows={FEATURES} hasGround />
     <PluginsBand />
-    <FeatureRows id="sync" tone="paper" rows={SYNC} />
+    <FeatureRows id="sync" tone="paper" rows={SYNC} hasGround />
     <FaqBand tone="cream" items={FAQ} />
     <DownloadBand
       title={{ key: 'close_title', text: 'Download Numen.' }}

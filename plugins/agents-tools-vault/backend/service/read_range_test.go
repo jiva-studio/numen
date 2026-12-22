@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -147,68 +146,6 @@ func newRangeLibrary(t *testing.T) rangedLibrary {
 		t.Fatal(err)
 	}
 	return rangedLibrary{library: l, vault: vault, counted: counted, registry: registry}
-}
-
-func TestFileReadReturnsTheRangeTheHostGaveAndTheSizeOfTheFile(t *testing.T) {
-	ranged := newRangeLibrary(t)
-	vault, registry := ranged.vault, ranged.registry
-	stat := domain.FileStat{Path: "data.txt", Size: 4096, ModTime: time.Unix(0, 1700000000000000000), Hash: strings.Repeat("c", 64)}
-	vault.answers["data.txt"] = host.FileRange{Text: "line 2", Start: 8, Stat: stat}
-
-	var out fileReadAnswer
-	if failure := callFailure(t, registry, testVault, "file_read", `{"path":"data.txt","start":7,"length":6}`, &out); failure != "" {
-		t.Fatal(failure)
-	}
-	if len(vault.calls.ranges) != 1 || vault.calls.ranges[0] != (rangeRequest{Path: "data.txt", Start: 7, Length: 6}) {
-		t.Errorf("the host received the ranges %+v, want data.txt from 7 for 6 bytes", vault.calls.ranges)
-	}
-	if len(vault.calls.reads) != 0 {
-		t.Errorf("file_read read %v whole, want only the range", vault.calls.reads)
-	}
-	if out.Path != "data.txt" || out.Text != "line 2" || out.Start != 8 || out.Length != 6 || out.Size != 4096 {
-		t.Errorf("file_read returned %+v, want line 2 from 8 for 6 bytes of a file of 4096", out)
-	}
-	if want := stat.Hash; out.Fingerprint != want {
-		t.Errorf("the fingerprint is %q, want %q from the file stat of the range", out.Fingerprint, want)
-	}
-}
-
-func TestFileReadWithoutALengthRequests16000BytesFromTheHost(t *testing.T) {
-	ranged := newRangeLibrary(t)
-	vault, registry := ranged.vault, ranged.registry
-	vault.answers["data.txt"] = host.FileRange{Text: "line 1\n", Start: 0, Stat: domain.FileStat{Path: "data.txt", Size: 7}}
-
-	if failure := callFailure(t, registry, testVault, "file_read", `{"path":"data.txt"}`, nil); failure != "" {
-		t.Fatal(failure)
-	}
-	if len(vault.calls.ranges) != 1 || vault.calls.ranges[0].Start != 0 || vault.calls.ranges[0].Length != 16000 {
-		t.Errorf("the host received the ranges %+v, want one from 0 for 16000 bytes", vault.calls.ranges)
-	}
-}
-
-func TestFileReadOfARangeThatIsNotTextNamesLibraryRead(t *testing.T) {
-	ranged := newRangeLibrary(t)
-	vault, registry := ranged.vault, ranged.registry
-	vault.rangeErrors[guidePath] = fmt.Errorf("read %s: %w", guidePath, host.ErrNotText)
-
-	failure := callFailure(t, registry, testVault, "file_read", `{"path":"`+guidePath+`"}`, nil)
-	want := guidePath + " is not a text file; library_read reads the text of a PDF, a book or a recording"
-	if !strings.Contains(failure, want) {
-		t.Errorf("file_read of a binary gave %q, want %q", failure, want)
-	}
-}
-
-func TestFileReadMovesAStartInsideACharacterToTheNextCharacter(t *testing.T) {
-	l := newLibrary(t)
-	l.vault.WriteFile("notes/Moor.txt", "Öl und Ödland")
-
-	var out fileReadAnswer
-	if failure := l.call(t, "file_read", `{"path":"notes/Moor.txt","start":1,"length":5}`, &out); failure != "" {
-		t.Fatal(failure)
-	}
-	if out.Text != "l un" || out.Start != 2 || out.Length != 4 || out.Size != len("Öl und Ödland") {
-		t.Errorf("file_read from the middle of Ö gave %+v, want l un from 2 for 4 bytes of %d", out, len("Öl und Ödland"))
-	}
 }
 
 func TestLibraryReadOfNonTextFileStatesThatARecognitionOrTranscriptionCreatesOne(t *testing.T) {

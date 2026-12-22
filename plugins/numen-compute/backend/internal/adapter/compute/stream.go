@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -271,7 +272,7 @@ func (r *chatReader) read(data []byte) error {
 		return err
 	}
 	if len(chunk.Error) > 0 && string(chunk.Error) != "null" {
-		return &streamError{err: errStreamFailure}
+		return &streamError{err: readStreamFailure(chunk.Error)}
 	}
 	if len(chunk.Choices) == 0 {
 		return nil
@@ -293,6 +294,18 @@ func (r *chatReader) read(data []byte) error {
 		return r.end()
 	}
 	return nil
+}
+
+func readStreamFailure(raw json.RawMessage) error {
+	var reported refusalError
+	if json.Unmarshal(raw, &reported) != nil {
+		return errStreamFailure
+	}
+	described := reported.describe()
+	if described == "" {
+		return errStreamFailure
+	}
+	return fmt.Errorf("%w: %s", errStreamFailure, described)
 }
 
 func (r *chatReader) readMessage(message *streamedMessage) error {

@@ -32,7 +32,7 @@ const emit = defineEmits<{
 const isChoosingChange = ref(false)
 const isConfirmingUnlink = ref(false)
 const isConfirmingDelete = ref(false)
-const changePick = ref<PlanPick>({ period: 'month', size: '' })
+const changePick = ref<PlanPick>({ period: 'month', name: '' })
 
 /** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
@@ -44,7 +44,7 @@ const hasMenu = computed(() => props.hasAccountActions || props.canUnlink || pro
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenChange(): void {
-  changePick.value = { period: getStartPeriod(props.offers, props.currentId), size: '' }
+  changePick.value = { period: getStartPeriod(props.offers, props.currentId), name: '' }
   isChoosingChange.value = true
 }
 

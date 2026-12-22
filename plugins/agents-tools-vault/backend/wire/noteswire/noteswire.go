@@ -4,30 +4,32 @@ package noteswire
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/api"
-	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/notes"
 )
 
-func CreateRelatedNote(ctx context.Context, u ports.RelatedNoteCreator, in api.RelatedNoteInput) (api.RelatedNoteOutput, error) {
-	path, err := u.CreateRelatedNote(ctx, in.From, domain.LinkRole(in.Role), in.Title)
-	return api.RelatedNoteOutput{Path: path}, err
-}
-
 func ReadNote(ctx context.Context, u *notes.UseCase, in api.NoteReadInput) (api.NoteReadOutput, error) {
-	note, err := u.Read(ctx, in.Path)
+	part, err := u.Read(ctx, in.Path, in.Offset, in.Length)
 	if err != nil {
 		return api.NoteReadOutput{}, err
 	}
 	return api.NoteReadOutput{
-		Path:        note.Path,
-		Title:       note.Title,
-		Text:        note.Text,
-		Body:        note.Body,
-		Fingerprint: note.Fingerprint,
-		Frontmatter: note.Frontmatter,
+		Path:        part.Path,
+		Title:       part.Title,
+		Text:        part.Text,
+		Offset:      part.Offset,
+		Total:       part.Total,
+		NextOffset:  part.NextOffset,
+		Fingerprint: part.Fingerprint,
 	}, nil
+}
+
+func CreateNote(ctx context.Context, c *notes.Creator, in api.NoteCreateInput) (api.NoteWriteOutput, error) {
+	written, err := c.Create(ctx, notes.NewNote{Title: in.Title, Folder: in.Folder, Text: in.Text, Related: in.Related, Role: in.Role})
+	if err != nil {
+		return api.NoteWriteOutput{}, err
+	}
+	return writeOutput(written), nil
 }
 
 func WriteNote(ctx context.Context, u *notes.UseCase, in api.NoteWriteInput) (api.NoteWriteOutput, error) {
@@ -35,7 +37,19 @@ func WriteNote(ctx context.Context, u *notes.UseCase, in api.NoteWriteInput) (ap
 	if err != nil {
 		return api.NoteWriteOutput{}, err
 	}
-	return api.NoteWriteOutput{Path: written.Path, Fingerprint: written.Fingerprint, Bytes: written.Bytes}, nil
+	return writeOutput(written), nil
+}
+
+func EditNote(ctx context.Context, u *notes.UseCase, in api.NoteEditInput) (api.NoteWriteOutput, error) {
+	written, err := u.Edit(ctx, in.Path, in.OldText, in.NewText)
+	if err != nil {
+		return api.NoteWriteOutput{}, err
+	}
+	return writeOutput(written), nil
+}
+
+func writeOutput(written notes.WrittenNote) api.NoteWriteOutput {
+	return api.NoteWriteOutput{Path: written.Path, Fingerprint: written.Fingerprint, Bytes: written.Bytes}
 }
 
 func ListHeadings(ctx context.Context, u *notes.UseCase, in api.NoteHeadingListInput) (api.NoteHeadingListOutput, error) {

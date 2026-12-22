@@ -10,7 +10,7 @@ import sharp from 'sharp'
 
 const SITE = 'https://numen.md'
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
-const UNLISTED = ['/sync/checkout/', '/sync/key/']
+const UNLISTED = ['/pro/checkout/', '/pro/key/']
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -68,7 +68,7 @@ test('the sitemap lists every built page but the checkout and the lost key page'
     .filter((path) => !UNLISTED.includes(path))
     .map((path) => `${SITE}${path}`)
   assert.deepEqual([...listed].sort(), expected.sort())
-  for (const path of ['/', '/flashcards/', '/sync/', '/status/', '/privacy/', '/blog/', '/plugins/', '/vs/obsidian/']) {
+  for (const path of ['/', '/flashcards/', '/pro/', '/status/', '/privacy/', '/blog/', '/plugins/', '/vs/obsidian/']) {
     assert.ok(listed.includes(`${SITE}${path}`), `${path} is in the sitemap`)
   }
   assert.ok(listed.some((url) => /\/blog\/[^/]+\/$/.test(url)), 'a blog post is in the sitemap')

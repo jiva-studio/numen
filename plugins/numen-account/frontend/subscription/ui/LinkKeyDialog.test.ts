@@ -113,7 +113,7 @@ describe('LinkKeyDialog', () => {
 
     expect(wrapper.emitted('open-page')).toStrictEqual([
       ['https://docs.numen.md/subscribe-sync/'],
-      ['https://numen.md/sync/key'],
+      ['https://numen.md/pro/key'],
     ])
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('link')).toBeUndefined()

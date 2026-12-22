@@ -42,7 +42,7 @@ type WindowTabActivateOutput struct {
 // NoteEditPreviewInput represents the arguments for note_edit_preview.
 type NoteEditPreviewInput struct {
 	Path         string `json:"path" jsonschema:"the note to propose changes to, by its path relative to the vault folder"`
-	ProposedText string `json:"proposedText,omitempty" jsonschema:"the proposed new text of the note"`
+	ProposedText string `json:"proposedText,omitempty" jsonschema:"the proposed new prose of the note below its frontmatter"`
 	OriginalText string `json:"originalText,omitempty" jsonschema:"optional baseline text to diff against if not reading from vault"`
 	Diff         string `json:"diff,omitempty" jsonschema:"optional unified diff patch to preview directly"`
 }

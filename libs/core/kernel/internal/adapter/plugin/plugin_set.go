@@ -323,12 +323,6 @@ func (v setView) listProblems() []manifestjson.DiscoveryProblem {
 	return v.set.problems
 }
 
-// GetVersion returns the installed manifest version, or an empty string for an unknown plugin.
-func (s *PluginSet) GetVersion(pluginID string) string {
-	discovered, _ := s.getKnownPlugin(pluginID)
-	return discovered.Manifest.Version
-}
-
 // errProviderIDTaken is a plugin found on disk under the id of a built-in plugin that provides connection
 // types. The keys of a connection go to the plugin that provides its type, so the built-in plugin stays.
 var errProviderIDTaken = errors.New("a built-in plugin of this id provides connection types")

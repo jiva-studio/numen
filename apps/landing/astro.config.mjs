@@ -7,7 +7,7 @@ import { remarkSeller } from './src/plugins/remark-seller.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
-const UNLISTED_PAGES = new Set(['/sync/checkout/', '/sync/key/'])
+const UNLISTED_PAGES = new Set(['/pro/checkout/', '/pro/key/'])
 
 /**
  * Static output: the whole site is files, and the page has nothing to ask a

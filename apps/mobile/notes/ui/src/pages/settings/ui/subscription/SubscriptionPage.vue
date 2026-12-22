@@ -6,6 +6,7 @@
  * updating the payment method. Always: restoring a purchase made with the store account, and the terms and the privacy
  * policy, which open in the browser. No payment is connected yet: buying, changing, renewing, managing, cancelling and
  * restoring only show their rows and sheets.
+ * The plans and Change plan stay hidden until Play Billing is wired (#4671); the page of plans is kept for that.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -23,16 +24,17 @@ const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
 const current = computed(() => props.sub.state.subscription.value)
 const isBuying = computed(() => !current.value || current.value.state === 'expired')
 const isCancelAsked = ref(false)
+const isPlanChoiceShown = false
 const planName = computed(() => {
   const plan = props.sub.plan.value
-  return plan ? WORDS.planName(plan.size, plan.isYearly) : ''
+  return plan ? WORDS.planName(plan.name, plan.isYearly) : ''
 })
 </script>
 
 <template>
   <template v-if="isBuying">
     <PageNote>{{ WORDS.noSubscriptionText }}</PageNote>
-    <SubscriptionPlans :sub="sub" />
+    <SubscriptionPlans v-if="isPlanChoiceShown" :sub="sub" />
   </template>
 
   <template v-else-if="current">
@@ -49,7 +51,7 @@ const planName = computed(() => {
     <SettingsGroup>
       <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
       <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />
-      <ValueRow v-else :title="WORDS.changePlan" @open="emit('open', 'plans')" />
+      <ValueRow v-else-if="isPlanChoiceShown" :title="WORDS.changePlan" @open="emit('open', 'plans')" />
       <ValueRow :title="WORDS.manageInStore" />
       <ValueRow v-if="current.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
     </SettingsGroup>

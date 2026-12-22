@@ -46,9 +46,10 @@ type ListOptions func(ctx context.Context, call Call, query OptionsQuery) (Liste
 
 // ServeOptions is the operation a row field of a connection type names in optionsFrom: it reads the query
 // from the payload and answers the options as the done payload. The handler of the provider releases the
-// process after the answer where no other call is open.
+// process after the answer where no other call is open and the process has served no other operation.
 func ServeOptions(list ListOptions) Operation {
 	return func(ctx context.Context, call Call, payload []byte, _ func([]byte) error) ([]byte, error) {
+		beginLookup(ctx)
 		var request v1.OptionsRequest
 		if err := proto.Unmarshal(payload, &request); err != nil {
 			return nil, NewStopError(ReasonInvalidRequest)

@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, type ShallowRef } from 'vue'
 import { reportFailure, runInBackground, type Clock } from '@numen/ui'
+import type { Result } from '@numen/result'
 import {
   getChatTitle,
   getUndoneText,
@@ -30,7 +31,7 @@ interface ChatsOptions {
   readonly ask: Ask
   readonly now: string
   readonly vaultId: string
-  readonly getModel: () => Promise<AgentModel | null>
+  readonly getModel: () => Promise<Result<AgentModel, string>>
   readonly clock: Pick<Clock, 'now'>
   readonly undo?: Undo
 }
@@ -113,11 +114,15 @@ export function useChats(options: ChatsOptions) {
     recordTiming('request-ready', startedAt, readyAt)
 
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
-    const question = addScreenContext({ text, chatId, vaultId: options.vaultId, model }, screen)
-    const answered = await ask(question, (turn) => {
-      measureFirstText(turn)
-      showTurn(chatId, run, turn)
-    })
+    const answered = model.ok
+      ? await ask(
+          addScreenContext({ text, chatId, vaultId: options.vaultId, model: model.value }, screen),
+          (turn) => {
+            measureFirstText(turn)
+            showTurn(chatId, run, turn)
+          },
+        )
+      : model
     recordTiming('total', startedAt, clock.now())
     const reply = answered.ok ? answered.value : { text: answered.error }
     addTurns(chatId, text, [{ ...reply, isMine: false }])

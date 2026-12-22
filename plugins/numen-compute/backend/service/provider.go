@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/chatmodel"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/embedding"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/chat"
@@ -23,11 +24,12 @@ const pluginID = "md.numen.compute"
 // provider answers llm.embed, llm.profile, llm.chat, llm.models, speech.dictate and connections.detected for a
 // connection of Numen Compute. Only the texts and the messages of a call and the sound of a dictation leave this device.
 type provider struct {
-	embed   *embed.Embed
-	chat    *chat.Chat
-	dictate *dictate.Dictate
-	limits  *limitnotice.Notice
-	server  func() string
+	embed      *embed.Embed
+	chat       *chat.Chat
+	dictate    *dictate.Dictate
+	limits     *limitnotice.Notice
+	server     func() string
+	logFailure func(what string, err error)
 }
 
 func (p *provider) roles() connection.Provider {
@@ -45,11 +47,15 @@ func detectConnections(context.Context, connection.Call) ([]connection.DetectedC
 	return []connection.DetectedConnection{{Name: detectedName, Fields: map[string]string{}, Path: ""}}, nil
 }
 
-// Chat asks the model the row names, or the default model where it names none, for the next turn.
+// Chat asks the model the row names, or the default model where it names none, for the next turn. A failed turn is
+// logged with its cause: the host learns only its reason.
 func (p *provider) Chat(ctx context.Context, call connection.Call, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	finish, err := p.chat.Chat(ctx, call.Options[llm.OptionModel], request, send)
 	p.limits.Update(ctx, limitnotice.Chat, err)
 	if err != nil {
+		if ctx.Err() == nil {
+			p.logFailure("chat with "+chatmodel.GetID(call.Options[llm.OptionModel]), err)
+		}
 		return nil, p.getFailure(ctx, err)
 	}
 	return finish, nil
@@ -102,6 +108,9 @@ func (p *provider) getFailure(ctx context.Context, err error) error {
 	}
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {
 		return connection.NewTryNextError(connection.ReasonRateLimited, p.embed.GetWaitUntil(limit.Until))
+	}
+	if limited, isLimited := errors.AsType[session.SignInLimitedError](err); isLimited {
+		return connection.NewTryNextError(connection.ReasonRateLimited, limited.RetryAfter)
 	}
 	if errors.Is(err, session.ErrModelNotInPlan) {
 		return connection.NewStopError(connection.ReasonPaymentRequired)

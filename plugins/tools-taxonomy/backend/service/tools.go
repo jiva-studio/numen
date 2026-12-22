@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/edittags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
@@ -28,7 +29,7 @@ type TagEntry struct {
 	Count int    `json:"count" jsonschema:"the number of notes that have the tag or a tag nested under it"`
 }
 
-func newTools(cache *tagcache.Caches) (*tools.Registry, error) {
+func newTools(cache *tagcache.Caches, editor *edittags.UseCase) (*tools.Registry, error) {
 	registry := tools.New()
 	err := tools.Add(registry, tools.Spec{
 		Name:  "tag_list",
@@ -50,6 +51,12 @@ func newTools(cache *tagcache.Caches) (*tools.Registry, error) {
 		return TagListOutput{Tags: writeEntries(tree, 0)}, nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := registerTagAdd(registry, editor); err != nil {
+		return nil, err
+	}
+	if err := registerTagRemove(registry, editor); err != nil {
 		return nil, err
 	}
 	return registry, nil

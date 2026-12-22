@@ -9,7 +9,7 @@
 import { ref } from 'vue'
 import { CloudSync } from '@lucide/vue'
 import { EmptyBlock } from '@numen/ui'
-import { RECOMMENDED_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
+import { START_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import { WORDS as words } from '../../words'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
@@ -19,7 +19,7 @@ defineProps<SubscribeStartProps>()
 
 const typedKey = defineModel<string>('typedKey', { required: true })
 const isChoosingPlan = defineModel<boolean>('isChoosingPlan', { default: false })
-const pick = defineModel<PlanPick>('pick', { default: () => RECOMMENDED_PICK })
+const pick = defineModel<PlanPick>('pick', { default: () => START_PICK })
 
 const emit = defineEmits<{
   (event: 'buy', offer: PlanOffer): void
@@ -31,7 +31,7 @@ const emit = defineEmits<{
 const isLinkingKey = ref(false)
 
 function onOpenPlans(): void {
-  pick.value = RECOMMENDED_PICK
+  pick.value = START_PICK
   isChoosingPlan.value = true
   emit('open-plans')
 }

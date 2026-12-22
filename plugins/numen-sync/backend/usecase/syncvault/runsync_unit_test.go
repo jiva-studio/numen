@@ -129,7 +129,8 @@ func (s *fakeSignIns) addSignIn() {
 // runFixture is the loop over a real round, with fakes of the pass, the host, the links, the health items, the clock,
 // the jitter, the subscription warning, the wakes, the changes of the files, the stream and the sign-ins. Its runFor moves the clock on by
 // at most a second at each wait, until a wait would pass the span, and runs each step once at the first wait at or after
-// its time.
+// its time. It runs in a synctest bubble, and a wait ends only once every pass and the loop are blocked, so a pass takes
+// no time on the clock.
 type runFixture struct {
 	pass     *syncvaulttest.LoopPass
 	host     *syncvaulttest.LoopHost
@@ -246,15 +247,18 @@ func (f *runFixture) runFor(t *testing.T, span time.Duration, steps map[time.Dur
 	start := f.clock.Now()
 	done := map[time.Duration]bool{}
 	f.clock.WaitFn = func(wctx context.Context, d time.Duration) error {
+		synctest.Wait()
+		if err := wctx.Err(); err != nil {
+			return err
+		}
 		elapsed := f.clock.Now().Sub(start)
 		for _, at := range slices.Sorted(maps.Keys(steps)) {
 			if !done[at] && elapsed >= at {
 				done[at] = true
 				steps[at]()
-				select {
-				case <-wctx.Done():
-					return wctx.Err()
-				case <-time.After(20 * time.Millisecond):
+				synctest.Wait()
+				if err := wctx.Err(); err != nil {
+					return err
 				}
 			}
 		}
@@ -278,115 +282,123 @@ func (f *runFixture) runFor(t *testing.T, span time.Duration, steps map[time.Dur
 }
 
 func TestRunSyncMakesAtMostOneSafetyPassOverAnIdleVaultInAnHourWhileTheStreamIsOpen(t *testing.T) {
-	f := newRunFixture()
-	f.addVault("Notes", 4)
-	f.stream.isOpen = true
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.stream.isOpen = true
 
-	f.runFor(t, time.Hour, nil)
+		f.runFor(t, time.Hour, nil)
 
-	if passes := f.countPasses(); passes > 2 {
-		t.Errorf("passes = %d in an hour, want the pass at start and at most one safety pass", passes)
-	}
-	if f.work.calls != 0 {
-		t.Errorf("the files were read %d times, want none with no change of them", f.work.calls)
-	}
+		if passes := f.countPasses(); passes > 2 {
+			t.Errorf("passes = %d in an hour, want the pass at start and at most one safety pass", passes)
+		}
+		if f.work.calls != 0 {
+			t.Errorf("the files were read %d times, want none with no change of them", f.work.calls)
+		}
+	})
 }
 
 func TestRunSyncPassesOverAVaultAtOnceWhenItsChangeSettles(t *testing.T) {
-	f := newRunFixture()
-	f.addVault("Notes", 4)
-	f.stream.isOpen = true
-	start := f.clock.Now()
-	var passedAt []time.Duration
-	f.pass.Run = func(context.Context, domain.VaultID) error {
-		passedAt = append(passedAt, f.clock.Now().Sub(start))
-		return nil
-	}
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.stream.isOpen = true
+		start := f.clock.Now()
+		var passedAt []time.Duration
+		f.pass.Run = func(context.Context, domain.VaultID) error {
+			passedAt = append(passedAt, f.clock.Now().Sub(start))
+			return nil
+		}
 
-	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
-		time.Minute: func() { f.wakes.Wake("Notes") },
-		time.Minute + 10*time.Second: func() {
-			f.work.mu.Lock()
-			f.work.vaults["Notes"] = true
-			f.work.mu.Unlock()
-			f.wakes.Wake("Notes")
-		},
+		f.runFor(t, 5*time.Minute, map[time.Duration]func(){
+			time.Minute: func() { f.wakes.Wake("Notes") },
+			time.Minute + 10*time.Second: func() {
+				f.work.mu.Lock()
+				f.work.vaults["Notes"] = true
+				f.work.mu.Unlock()
+				f.wakes.Wake("Notes")
+			},
+		})
+
+		want := []time.Duration{0, time.Minute + 10*time.Second}
+		if !slices.Equal(passedAt, want) {
+			t.Errorf("passes at %v, want %v: at start, none for the change before it settled, then one as it settled", passedAt, want)
+		}
 	})
-
-	want := []time.Duration{0, time.Minute + 10*time.Second}
-	if !slices.Equal(passedAt, want) {
-		t.Errorf("passes at %v, want %v: at start, none for the change before it settled, then one as it settled", passedAt, want)
-	}
 }
 
 func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
-	f := newRunFixture()
-	f.addVault("Notes", 4)
-	f.addVault("Journal", 9)
-	f.stream.isOpen = true
-	var seqMu sync.Mutex
-	serverSeq := map[domain.VaultID]uint64{"Notes": 4, "Journal": 9}
-	var initialDone sync.WaitGroup
-	initialDone.Add(2)
-	var initialCount atomic.Int32
-	f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
-		link, err := f.links.ReadLink(ctx, id)
-		if err != nil {
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.addVault("Journal", 9)
+		f.stream.isOpen = true
+		var seqMu sync.Mutex
+		serverSeq := map[domain.VaultID]uint64{"Notes": 4, "Journal": 9}
+		var initialDone sync.WaitGroup
+		initialDone.Add(2)
+		var initialCount atomic.Int32
+		f.pass.Run = func(ctx context.Context, id domain.VaultID) error {
+			link, err := f.links.ReadLink(ctx, id)
+			if err != nil {
+				return err
+			}
+			seqMu.Lock()
+			link.ServerSeq = serverSeq[id]
+			seqMu.Unlock()
+			err = f.links.WriteLink(ctx, id, link)
+			switch initialCount.Add(1) {
+			case 1, 2:
+				initialDone.Done()
+			case 3:
+				f.wakes.WakeForSeq("Notes", 5)
+			}
 			return err
 		}
-		seqMu.Lock()
-		link.ServerSeq = serverSeq[id]
-		seqMu.Unlock()
-		err = f.links.WriteLink(ctx, id, link)
-		switch initialCount.Add(1) {
-		case 1, 2:
-			initialDone.Done()
-		case 3:
-			f.wakes.WakeForSeq("Notes", 5)
+
+		f.runFor(t, 5*time.Minute, map[time.Duration]func(){
+			time.Minute: func() {
+				initialDone.Wait()
+				seqMu.Lock()
+				serverSeq["Notes"] = 5
+				seqMu.Unlock()
+				f.wakes.WakeForSeq("Notes", 5)
+				f.wakes.WakeForSeq("Notes", 5)
+				f.wakes.WakeForSeq("Journal", 9)
+			},
+		})
+
+		got := f.pass.GetCalls()
+		if len(got) != 3 || got[2] != "Notes" {
+			t.Fatalf("passes = %v, want both vaults at start and Notes once for its hint", got)
 		}
-		return err
-	}
-
-	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
-		time.Minute: func() {
-			initialDone.Wait()
-			seqMu.Lock()
-			serverSeq["Notes"] = 5
-			seqMu.Unlock()
-			f.wakes.WakeForSeq("Notes", 5)
-			f.wakes.WakeForSeq("Notes", 5)
-			f.wakes.WakeForSeq("Journal", 9)
-		},
+		firstTwo := append([]domain.VaultID(nil), got[:2]...)
+		slices.Sort(firstTwo)
+		if !slices.Equal(firstTwo, []domain.VaultID{"Journal", "Notes"}) {
+			t.Errorf("initial passes = %v, want Notes and Journal", got[:2])
+		}
 	})
-
-	got := f.pass.GetCalls()
-	if len(got) != 3 || got[2] != "Notes" {
-		t.Fatalf("passes = %v, want both vaults at start and Notes once for its hint", got)
-	}
-	firstTwo := append([]domain.VaultID(nil), got[:2]...)
-	slices.Sort(firstTwo)
-	if !slices.Equal(firstTwo, []domain.VaultID{"Journal", "Notes"}) {
-		t.Errorf("initial passes = %v, want Notes and Journal", got[:2])
-	}
 }
 
 func TestRunSyncWaitsForAHintOnlyAfterTheBackoffOfAFailedPass(t *testing.T) {
-	f := newRunFixture()
-	f.addVault("Notes", 4)
-	f.pass.Run = func(context.Context, domain.VaultID) error {
-		if len(f.pass.Calls) == 1 {
-			return sessiondomain.ErrUnreachable
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.pass.Run = func(context.Context, domain.VaultID) error {
+			if len(f.pass.Calls) == 1 {
+				return sessiondomain.ErrUnreachable
+			}
+			return nil
 		}
-		return nil
-	}
-	f.stream.isOpen = true
-	f.runFor(t, 3*time.Minute, map[time.Duration]func(){
-		10 * time.Second: func() { f.wakes.WakeForSeq("Notes", 5) },
-	})
+		f.stream.isOpen = true
+		f.runFor(t, 3*time.Minute, map[time.Duration]func(){
+			10 * time.Second: func() { f.wakes.WakeForSeq("Notes", 5) },
+		})
 
-	if passes := f.countPasses(); passes != 2 {
-		t.Errorf("passes = %d, want the failed one and one after the backoff", passes)
-	}
+		if passes := f.countPasses(); passes != 2 {
+			t.Errorf("passes = %d, want the failed one and one after the backoff", passes)
+		}
+	})
 }
 func TestRunSyncWaitsTheRetryAfterOfAServerThatLimitsTheCallsBeforeItPassesAgain(t *testing.T) {
 	for _, tc := range []struct {
@@ -623,48 +635,52 @@ func TestRunSyncSendsAtOnceWhenTheServerNamesAChangeOfTheAccountWhileWritesAreRe
 }
 
 func TestRunSyncEndsBackoffAtOnceWhenASignInSucceeds(t *testing.T) {
-	f := newRunFixture()
-	f.addVault("Notes", 4)
-	f.stream.isOpen = true
-	start := f.clock.Now()
-	var passedAt []time.Duration
-	isOffline := true
-	f.pass.Run = func(context.Context, domain.VaultID) error {
-		passedAt = append(passedAt, f.clock.Now().Sub(start))
-		if isOffline {
-			return sessiondomain.ErrUnreachable
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.stream.isOpen = true
+		start := f.clock.Now()
+		var passedAt []time.Duration
+		isOffline := true
+		f.pass.Run = func(context.Context, domain.VaultID) error {
+			passedAt = append(passedAt, f.clock.Now().Sub(start))
+			if isOffline {
+				return sessiondomain.ErrUnreachable
+			}
+			return nil
 		}
-		return nil
-	}
 
-	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
-		10 * time.Second: func() {
-			isOffline = false
-			f.signIns.addSignIn()
-		},
-		15 * time.Second: func() {
-			f.wakes.WakeForSeq("Notes", 5)
-		},
+		f.runFor(t, 5*time.Minute, map[time.Duration]func(){
+			10 * time.Second: func() {
+				isOffline = false
+				f.signIns.addSignIn()
+			},
+			15 * time.Second: func() {
+				f.wakes.WakeForSeq("Notes", 5)
+			},
+		})
+
+		want := []time.Duration{0, 10 * time.Second, 15 * time.Second}
+		if !slices.Equal(passedAt, want) {
+			t.Errorf("passes at %v, want %v: failed at start, recovered at once on sign-in, then passed on the hint", passedAt, want)
+		}
 	})
-
-	want := []time.Duration{0, 10 * time.Second, 15 * time.Second}
-	if !slices.Equal(passedAt, want) {
-		t.Errorf("passes at %v, want %v: failed at start, recovered at once on sign-in, then passed on the hint", passedAt, want)
-	}
 }
 
 func TestRunSyncIgnoresSignInsWhileNotBackingOff(t *testing.T) {
-	f := newRunFixture()
-	f.addVault("Notes", 4)
-	f.stream.isOpen = true
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.stream.isOpen = true
 
-	f.runFor(t, 5*time.Minute, map[time.Duration]func(){
-		10 * time.Second: func() { f.signIns.addSignIn() },
+		f.runFor(t, 5*time.Minute, map[time.Duration]func(){
+			10 * time.Second: func() { f.signIns.addSignIn() },
+		})
+
+		if passes := f.countPasses(); passes != 1 {
+			t.Errorf("passes = %d, want only the pass at start when not backing off", passes)
+		}
 	})
-
-	if passes := f.countPasses(); passes != 1 {
-		t.Errorf("passes = %d, want only the pass at start when not backing off", passes)
-	}
 }
 
 func TestRunSyncHonorsRetryAfterEvenWhenASignInSucceeds(t *testing.T) {

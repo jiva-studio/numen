@@ -119,7 +119,7 @@ func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 	t.Cleanup(web.Close)
 	stand.url = web.URL
 	stand.compute.SetReplies(
-		fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_write", Arguments: `{"path":"Heron.md","text":"# Heron\n\nThe heron nests by the reeds.\n"}`}}},
+		fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron","text":"# Heron\n\nThe heron nests by the reeds.\n"}`}}},
 		fakecompute.Reply{Text: "I wrote the note on the heron.", ToolCalls: nil},
 	)
 	p, client := startPhoneOnCompute(t, stand)
@@ -189,7 +189,7 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
 	stand.compute.SetReplies(
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{
-			Name: "note_create_related", Arguments: `{"from":"Heron.md","role":"parent","title":"Birds"}`,
+			Name: "note_create", Arguments: `{"title":"Birds","text":"Birds that wade.","related":"Heron.md","role":"parent"}`,
 		}}},
 		fakecompute.Reply{Text: "Created Birds."},
 	)
@@ -239,7 +239,7 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	if err := stream.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 1 || steps[0] != "Create Related Note" {
+	if len(steps) != 1 || steps[0] != "Create Note" {
 		t.Fatalf("agent steps: %v", steps)
 	}
 	text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Birds.md"))
@@ -407,5 +407,49 @@ func TestTheAgentOfAnAccountWithoutAPlanIsAnsweredByTheFreeModel(t *testing.T) {
 	want := []string{fakecompute.FreeChatModel, "example/heron-large", fakecompute.FreeChatModel}
 	if !slices.Equal(asked, want) {
 		t.Errorf("Numen Compute got chats for %v, want %v", asked, want)
+	}
+}
+
+// Undo on the card of a run that changed a note gives the note back the text it had before the run: the window asks
+// the history of the core over the phone's local server to undo the run it named in the tool context.
+func TestThePhoneUndoesTheChangeTheAgentMadeToANote(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetReplies(
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_write", Arguments: `{"path":"Heron.md","text":"The heron left the reeds.\n"}`}}},
+		fakecompute.Reply{Text: "I rewrote the note on the heron."},
+	)
+	p, client := startPhoneOnCompute(t, stand)
+	if created := p.ask(t, numenv1connect.NoteServiceCreateNoteProcedure, map[string]any{"title": "Heron"}); created["path"] != "Heron.md" {
+		t.Fatalf("CreateNote answered %v", created)
+	}
+	note := filepath.Join(p.dir, "vault", "Heron.md")
+	before, err := os.ReadFile(note)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	vaultID := getOpenVaultID(t, p)
+	runAgentTask(ctx, t, client, row, listAgentModels(ctx, t, client, row)[0].GetValue(), &acp.TaskRequest{
+		Prompt: "Rewrite the note on the heron", Conversation: "heron-undo", VaultId: vaultID,
+		ToolContext: map[string]string{"app/run": "run-heron"},
+	})
+	if changed, err := os.ReadFile(note); err != nil || !strings.Contains(string(changed), "The heron left the reeds.") {
+		t.Fatalf("Heron.md = %q, %v, want the text the agent wrote", changed, err)
+	}
+
+	undone := p.ask(t, numenv1connect.HistoryServiceUndoRunProcedure, map[string]any{"vaultId": vaultID, "run": "run-heron"})
+
+	if fmt.Sprint(undone["undone"]) != "[Heron.md]" {
+		t.Errorf("UndoRun answered %v, want Heron.md undone", undone)
+	}
+	if after, err := os.ReadFile(note); err != nil || string(after) != string(before) {
+		t.Errorf("Heron.md after Undo = %q, %v, want %q", after, err, before)
 	}
 }

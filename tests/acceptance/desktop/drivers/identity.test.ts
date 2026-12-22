@@ -87,15 +87,15 @@ describe('planAnswers', () => {
 })
 
 describe('getPlanLinePattern', () => {
-  it('matches the plan row with the size in front', () => {
-    expect(getPlanLinePattern(100).test('100 GB, $10 / month, billed monthly')).toBe(true)
-    expect(getPlanLinePattern(100).test('100 GB')).toBe(true)
+  it('matches the plan row with the name in front', () => {
+    expect(getPlanLinePattern('Plus').test('Plus, $10 / month, billed monthly')).toBe(true)
+    expect(getPlanLinePattern('Plus').test('Plus')).toBe(true)
   })
 
-  it('does not match another size or the name of a row to choose', () => {
-    expect(getPlanLinePattern(100).test('10 GB, $5 / month, billed monthly')).toBe(false)
-    expect(getPlanLinePattern(10).test('100 GB, $10 / month, billed monthly')).toBe(false)
-    expect(getPlanLinePattern(100).test('Choose 100 GB, $10 / month')).toBe(false)
+  it('does not match another name or the name of a row to choose', () => {
+    expect(getPlanLinePattern('Plus').test('Basic, $5 / month, billed monthly')).toBe(false)
+    expect(getPlanLinePattern('Pro').test('Pro Max, $10 / month, billed monthly')).toBe(false)
+    expect(getPlanLinePattern('Plus').test('Choose Plus, $10 / month')).toBe(false)
   })
 })
 

@@ -88,6 +88,37 @@ describe('useNotePage', () => {
     wrapper.unmount()
   })
 
+  it('reads the open note again only for a change that names it', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt', 'Bread.md': 'flour' })
+    const { page, wrapper } = openPage(vault)
+    page.open('Cooking.md')
+    await flushPromises()
+
+    vault.bodies['Cooking.md'] = 'salt and pepper'
+    page.applyChange(['Bread.md'])
+    await flushPromises()
+    expect(page.editor.value?.prose.value).toBe('salt')
+
+    page.applyChange(['Bread.md', 'Cooking.md'])
+    await flushPromises()
+    expect(page.editor.value?.prose.value).toBe('salt and pepper')
+    wrapper.unmount()
+  })
+
+  it('reads the open note again for a change that names nothing, as a stream opened again sends', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const { page, wrapper } = openPage(vault)
+    page.open('Cooking.md')
+    await flushPromises()
+
+    vault.bodies['Cooking.md'] = 'salt and pepper'
+    page.applyChange([])
+    await flushPromises()
+
+    expect(page.editor.value?.prose.value).toBe('salt and pepper')
+    wrapper.unmount()
+  })
+
   it('stays in editing and says why when the note is not written', async () => {
     const { page, errors, getClosed, wrapper } = openPage(
       createVault({ 'Cooking.md': 'salt' }, true),

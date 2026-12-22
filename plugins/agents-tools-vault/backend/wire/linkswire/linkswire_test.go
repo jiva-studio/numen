@@ -64,7 +64,6 @@ type stubResolver struct{}
 func (s *stubResolver) Resolve(_ context.Context, name string) string { return name }
 
 func TestLinkWireHandlers(t *testing.T) {
-	token := strings.Repeat("a", 64)
 	newHash := strings.Repeat("b", 64)
 
 	uc := links.New(
@@ -111,11 +110,11 @@ func TestLinkWireHandlers(t *testing.T) {
 	}
 	addOut, err := linkswire.AddLinks(t.Context(), uc, api.LinkAddInput{
 		Links: []api.LinkAddition{
-			{From: "notes/a.md", Fingerprint: token, Address: "notes/b.md", Role: "ref"},
-			{From: "notes/a.md", Fingerprint: token, Address: "notes/c.md", Role: "child"},
+			{From: "notes/a.md", Address: "notes/b.md", Role: "ref"},
+			{From: "notes/a.md", Address: "notes/c.md", Role: "child"},
 		},
 	})
-	if err != nil || len(addOut.Results) != 2 || addOut.Results[0].Fingerprint != newHash || addOut.Results[1].Error != "write err" {
+	if err != nil || len(addOut.Results) != 2 || addOut.Results[0].Error != "" || addOut.Results[1].Error != "write err" {
 		t.Fatalf("AddLinks = (%+v, %v)", addOut, err)
 	}
 
@@ -123,9 +122,9 @@ func TestLinkWireHandlers(t *testing.T) {
 		t.Fatal("expected error for invalid update input")
 	}
 	updOut, err := linkswire.UpdateLinks(t.Context(), uc, api.LinkUpdateInput{
-		From: "notes/a.md", Fingerprint: token, Address: "notes/b.md", Role: "ref",
+		From: "notes/a.md", Address: "notes/b.md", Role: "ref",
 	})
-	if err != nil || updOut.Path != "notes/a.md" || updOut.Fingerprint != newHash {
+	if err != nil || updOut.Path != "notes/a.md" {
 		t.Fatalf("UpdateLinks = (%+v, %v)", updOut, err)
 	}
 
@@ -133,9 +132,9 @@ func TestLinkWireHandlers(t *testing.T) {
 		t.Fatal("expected error for invalid remove input")
 	}
 	remOut, err := linkswire.RemoveLinks(t.Context(), uc, api.LinkRemoveInput{
-		From: "notes/a.md", Fingerprint: token, Address: "notes/b.md", Role: "ref",
+		From: "notes/a.md", Address: "notes/b.md", Role: "ref",
 	})
-	if err != nil || remOut.Path != "notes/a.md" || remOut.Fingerprint != newHash {
+	if err != nil || remOut.Path != "notes/a.md" {
 		t.Fatalf("RemoveLinks = (%+v, %v)", remOut, err)
 	}
 }

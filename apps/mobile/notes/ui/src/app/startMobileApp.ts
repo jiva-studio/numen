@@ -18,6 +18,7 @@ import {
   type PluginSettingsApi,
 } from '@/entities/plugin-settings'
 import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
+import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
 import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
@@ -73,6 +74,7 @@ interface MobileServices {
   readonly account: {
     readonly settings: PluginSettingsApi
     readonly subscription: SubscriptionApi
+    readonly cloudData: CloudDataApi
     readonly legal: { readonly terms: string; readonly privacy: string }
   }
   readonly openVault: ShallowRef<Vault>
@@ -187,6 +189,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     account: {
       settings: pluginSettings.api,
       subscription: createSubscriptionApi(plugins, accountService),
+      cloudData: createCloudDataApi(plugins, accountService),
       legal,
     },
     device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },

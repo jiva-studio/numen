@@ -13,15 +13,16 @@ export const HELD_PROMPT = 'Answer when released'
 export const STAND_IN_MODEL = 'stand-in/model'
 export const STAND_IN_CONNECTION = 'c57a4d100'
 
-/** A prompt holding these words is answered with a call of the vault tool that writes a note. */
+/** A prompt holding these words is answered with a call of the vault tool that creates a note. */
 export const TOOL_PROMPT = 'Write the tide table note'
 
-/** The note the tool call of `TOOL_PROMPT` writes, and what it writes there. */
+/** The note the tool call of `TOOL_PROMPT` creates: its title, its path, and the text it writes there. */
+export const TOOL_NOTE_TITLE = 'Tide table'
 export const TOOL_NOTE_PATH = 'notes/Tide table.md'
 export const TOOL_NOTE_TEXT = '# Tide table\n\nHigh water at the quay at 06:40 and at 19:05.\n'
 
 /** The vault tool the stand-in calls, as the tool server names it. */
-const NOTE_WRITE_TOOL = 'note_write'
+const NOTE_CREATE_TOOL = 'note_create'
 
 /** The release the stand-in update manifest names first: older than any build, so no update is offered. */
 const OLD_RELEASE = { version: '0.0.0', build: '0', released: '2026-01-01T00:00:00Z', files: [] }
@@ -97,25 +98,25 @@ const readText = (message) =>
 /** Whether a tool result answers a call of the conversation. */
 const hasToolResult = (request) => (request.messages ?? []).some((one) => one.role === 'tool')
 
-/** Whether the chat request offers the vault tool that writes a note. */
-const hasNoteWriteTool = (request) =>
-  (request.tools ?? []).some((one) => one.function?.name === NOTE_WRITE_TOOL)
+/** Whether the chat request offers the vault tool that creates a note. */
+const hasNoteCreateTool = (request) =>
+  (request.tools ?? []).some((one) => one.function?.name === NOTE_CREATE_TOOL)
 
 /**
- * The tool calls the reply to a chat request makes: one note_write for a last prompt holding
+ * The tool calls the reply to a chat request makes: one note_create for a last prompt holding
  * `TOOL_PROMPT` that no tool result answers yet, and none otherwise.
  */
 const createToolCalls = (request) => {
   const prompt = readText((request.messages ?? []).filter((one) => one.role === 'user').at(-1))
-  if (!prompt.includes(TOOL_PROMPT) || !hasNoteWriteTool(request)) return []
+  if (!prompt.includes(TOOL_PROMPT) || !hasNoteCreateTool(request)) return []
   if (hasToolResult(request)) return []
   return [
     {
       id: 'call-tide-table',
       type: 'function',
       function: {
-        name: NOTE_WRITE_TOOL,
-        arguments: JSON.stringify({ path: TOOL_NOTE_PATH, text: TOOL_NOTE_TEXT }),
+        name: NOTE_CREATE_TOOL,
+        arguments: JSON.stringify({ title: TOOL_NOTE_TITLE, folder: 'notes', text: TOOL_NOTE_TEXT }),
       },
     },
   ]
@@ -128,9 +129,9 @@ const createReplyText = (raw, request) => {
   const result = (request.messages ?? []).find((one) => one.role === 'tool')
   if (result)
     return `${STAND_IN_REPLY} The tide table is written. The tool answered: ${readText(result)}`
-  return hasNoteWriteTool(request)
+  return hasNoteCreateTool(request)
     ? `${STAND_IN_REPLY} The prompt held no ${TOOL_PROMPT} the stand-in read.`
-    : `${STAND_IN_REPLY} No ${NOTE_WRITE_TOOL} tool was offered.`
+    : `${STAND_IN_REPLY} No ${NOTE_CREATE_TOOL} tool was offered.`
 }
 
 const answerChat = (req, res) =>

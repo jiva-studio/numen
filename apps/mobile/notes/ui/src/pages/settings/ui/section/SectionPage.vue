@@ -84,6 +84,7 @@ function onChooseTransition(id: string): void {
       :identity="sync.phoneIdentity.value"
       :is-replace-asked="sync.stage.value === 'replace'"
       :devices="screen.account.devices"
+      :cloud-data="screen.account.cloudData"
       @create="emit('create')"
       @restore="emit('restore')"
       @scan="emit('scan')"

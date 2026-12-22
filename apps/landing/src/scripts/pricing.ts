@@ -5,15 +5,14 @@ type Period = 'monthly' | 'yearly'
 
 /**
  * Shows the monthly price of the chosen billing period, with the yearly total for a yearly plan, and opens the checkout
- * page of the chosen plan and period on Subscribe.
+ * page of a plan and the chosen period on its Subscribe button.
  */
 export function initPricing(serverUrl: string): void {
-  const button = document.querySelector<HTMLButtonElement>('.pricing__subscribe')
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('.pricing__subscribe')]
   const error = document.querySelector<HTMLDialogElement>('[data-pricing-error]')
   const errorText = error?.querySelector<HTMLElement>('[data-pricing-error-text]')
   const periods = document.querySelectorAll<HTMLInputElement>('.pricing__period-choice')
-  const plans = [...document.querySelectorAll<HTMLInputElement>('.pricing__choice')]
-  if (!button || !error || !errorText || periods.length === 0) return
+  if (buttons.length === 0 || !error || !errorText || periods.length === 0) return
 
   const getPeriod = (): Period =>
     document.querySelector<HTMLInputElement>('.pricing__period-choice:checked')?.value === 'yearly'
@@ -22,11 +21,11 @@ export function initPricing(serverUrl: string): void {
 
   const apply = (): void => {
     const period = getPeriod()
-    for (const plan of plans) {
-      const row = plan.closest('.pricing__plan')
-      row?.querySelector('[data-price]')?.replaceChildren(plan.dataset[`${period}Price`] ?? '')
+    for (const button of buttons) {
+      const row = button.closest('.pricing__plan')
+      row?.querySelector('[data-price]')?.replaceChildren(button.dataset[`${period}Price`] ?? '')
       row?.querySelector('[data-billed]')?.replaceChildren(
-        period === 'yearly' ? `billed ${plan.dataset['billedYearly'] ?? ''} yearly` : 'billed monthly',
+        period === 'yearly' ? `billed ${button.dataset['billedYearly'] ?? ''} yearly` : 'billed monthly',
       )
     }
   }
@@ -40,9 +39,8 @@ export function initPricing(serverUrl: string): void {
     if (event.target === error) error.close()
   })
 
-  const subscribe = async (): Promise<void> => {
-    const plan = plans.find((one) => one.checked)
-    const priceId = plan?.dataset[`${getPeriod()}PriceId`]
+  const subscribe = async (button: HTMLButtonElement): Promise<void> => {
+    const priceId = button.dataset[`${getPeriod()}PriceId`]
     if (!priceId) return
     const started = readStartedCheckout(() => sessionStorage, priceId)
     if (started) return location.assign(getCheckoutPagePath(started))
@@ -57,9 +55,11 @@ export function initPricing(serverUrl: string): void {
     }
   }
 
-  for (const input of [...periods, ...plans]) input.addEventListener('change', apply)
-  button.addEventListener('click', () => {
-    subscribe().catch(() => showError(getCheckoutErrorText({ error: 'unexpected' })))
-  })
+  for (const input of periods) input.addEventListener('change', apply)
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      subscribe(button).catch(() => showError(getCheckoutErrorText({ error: 'unexpected' })))
+    })
+  }
   apply()
 }

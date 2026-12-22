@@ -16,7 +16,10 @@ export const WORDS = {
   notSignedIn: 'Numen Compute is not signed in',
   modelNotInPlan: 'This model needs a Numen Compute subscription',
   notStarted: 'Numen Compute did not start',
+  notAnswered: 'The model did not answer. Try again.',
+  stepLimit: 'The agent stopped after reaching its step limit.',
   undo: 'Undo',
   undone: 'Undone',
   kept: 'Changed since, kept',
+  undoFailed: 'The changes could not be undone',
 } as const

@@ -148,7 +148,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, err
 	}
 
-	plugins, err := openPluginHost(dir, cfg, res)
+	plugins, err := openPluginHost(dir, c.platform.Build, cfg, res)
 	if err != nil {
 		return 0, err
 	}
@@ -189,7 +189,8 @@ func (c *Core) startLocalServer(
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
 	// connections, which run the agent, the semantic search settings and vectors, file text commands and results,
-	// the themes, and the services of the plugins of the phone. The socket is reachable by every process on the phone.
+	// the themes, the history the runs of the agent are undone through, and the services of the plugins of the phone.
+	// The socket is reachable by every process on the phone.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -206,6 +207,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.CommandServiceName,
 		numenv1connect.TextServiceName,
 		numenv1connect.ThemeServiceName,
+		numenv1connect.HistoryServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
@@ -218,7 +220,7 @@ func (c *Core) startLocalServer(
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.getPageOrigin(), withStreamCancel(streams, refuseIdentityCalls(limited))),
+		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, refuseIdentityCalls(limited))),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
@@ -264,7 +266,7 @@ func (c *Core) Stop() error {
 	return c.closeServer()
 }
 
-func openPluginHost(dir string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
+func openPluginHost(dir, build string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
 	fileText, err := manifestjson.Read(bytes.NewReader(numencompute.Manifest))
 	if err != nil {
 		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
@@ -275,7 +277,7 @@ func openPluginHost(dir string, cfg container.Config, res *container.Resources) 
 		return mobilePlugins{}, err
 	}
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
-		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler,
+		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler, Build: build,
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(
@@ -545,13 +547,6 @@ const readHeaderTimeout = 10 * time.Second
 
 // shutdownTimeout is how long closeServer waits for open HTTP requests to finish.
 const shutdownTimeout = 5 * time.Second
-
-func (c *Core) getPageOrigin() string {
-	if c.platform.PageOrigin == "" {
-		return Page
-	}
-	return c.platform.PageOrigin
-}
 
 func allowOrigin(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

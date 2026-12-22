@@ -35,7 +35,7 @@ type Identity interface {
 }
 
 // SignInServer is the server this device signs in to. Its errors are session.ErrUnauthenticated,
-// session.ErrUnreachable and session.ErrUpdateRequired where they apply.
+// session.ErrUnreachable, session.ErrUpdateRequired and session.SignInLimitedError where they apply.
 type SignInServer interface {
 	// GetChallenge asks for a challenge and returns it ready to sign, or an error for one it must not sign.
 	GetChallenge(ctx context.Context, deviceSignKey []byte) (session.Challenge, error)

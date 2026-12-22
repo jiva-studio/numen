@@ -21,8 +21,7 @@ func AddLinks(ctx context.Context, u *links.UseCase, in api.LinkAddInput) (api.L
 	changes := make([]links.LinkChange, len(in.Links))
 	for i, link := range in.Links {
 		changes[i] = links.LinkChange{
-			From: link.From, Fingerprint: link.Fingerprint, Address: link.Address,
-			Role: link.Role, Type: link.Type, Label: link.Label, Note: link.Note,
+			From: link.From, Address: link.Address, Role: link.Role, Type: link.Type, Label: link.Label, Note: link.Note,
 		}
 	}
 	results, err := u.Add(ctx, changes)
@@ -31,34 +30,32 @@ func AddLinks(ctx context.Context, u *links.UseCase, in api.LinkAddInput) (api.L
 	}
 	out := api.LinkAddOutput{Results: make([]api.LinkAddItem, len(results))}
 	for i, result := range results {
-		out.Results[i] = api.LinkAddItem{From: in.Links[i].From, Address: in.Links[i].Address, Fingerprint: result.Fingerprint, Error: ""}
-		if result.Err != nil {
-			out.Results[i].Error = result.Err.Error()
+		out.Results[i] = api.LinkAddItem{From: in.Links[i].From, Address: in.Links[i].Address, Error: ""}
+		if result != nil {
+			out.Results[i].Error = result.Error()
 		}
 	}
 	return out, nil
 }
 
 func UpdateLinks(ctx context.Context, u *links.UseCase, in api.LinkUpdateInput) (api.LinkEditOutput, error) {
-	edit, err := u.Update(ctx, links.LinkChange{
-		From: in.From, Fingerprint: in.Fingerprint, Address: in.Address,
-		Role: in.Role, Type: in.Type, Label: in.Label, Note: in.Note,
+	path, err := u.Update(ctx, links.LinkChange{
+		From: in.From, Address: in.Address, Role: in.Role, Type: in.Type, Label: in.Label, Note: in.Note,
 	})
 	if err != nil {
 		return api.LinkEditOutput{}, err
 	}
-	return api.LinkEditOutput{Path: edit.Path, Fingerprint: edit.Fingerprint}, nil
+	return api.LinkEditOutput{Path: path}, nil
 }
 
 func RemoveLinks(ctx context.Context, u *links.UseCase, in api.LinkRemoveInput) (api.LinkEditOutput, error) {
-	edit, err := u.Remove(ctx, links.LinkChange{
-		From: in.From, Fingerprint: in.Fingerprint, Address: in.Address,
-		Role: in.Role, Type: "", Label: "", Note: "",
+	path, err := u.Remove(ctx, links.LinkChange{
+		From: in.From, Address: in.Address, Role: in.Role, Type: "", Label: "", Note: "",
 	})
 	if err != nil {
 		return api.LinkEditOutput{}, err
 	}
-	return api.LinkEditOutput{Path: edit.Path, Fingerprint: edit.Fingerprint}, nil
+	return api.LinkEditOutput{Path: path}, nil
 }
 
 func newItems(found []domain.ResolvedLink) []api.ResolvedLinkItem {

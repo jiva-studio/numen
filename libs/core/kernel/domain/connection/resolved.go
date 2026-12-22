@@ -11,7 +11,7 @@ import (
 // values of the type, and no value of a secret. ParallelRequests is the number of calls the connection
 // runs at once: the stored field, else the default of the type, else 0 for no limit. Fingerprint
 // identifies the type and the address the connection had when it was read. PluginVersion is the version
-// of the plugin that provides the type.
+// of the code of the plugin that provides the type.
 type Resolution struct {
 	ID               string
 	Name             string

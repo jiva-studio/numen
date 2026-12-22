@@ -32,6 +32,15 @@ func (e LimitReachedError) Error() string {
 	return fmt.Sprintf("the limit of Numen Compute is reached until %s", e.Until.UTC().Format(time.DateOnly))
 }
 
+// SignInLimitedError means the sign-in server refused a sign-in over its rate limit for RetryAfter.
+type SignInLimitedError struct {
+	RetryAfter time.Duration
+}
+
+func (e SignInLimitedError) Error() string {
+	return fmt.Sprintf("the sign-in server limits the sign-ins for %s", e.RetryAfter)
+}
+
 // Addresses are the Compute server and the sign-in server a session is opened for.
 type Addresses struct {
 	Server       string

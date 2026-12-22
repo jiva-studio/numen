@@ -5,8 +5,9 @@ import { getPlanOffer, type PlanOffer } from '../lib/subscriptionView'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 
 const GIB = 2 ** 30
-const createOffers = (id: string, gigabytes: number, monthCents: number, yearCents: number) => {
-  const plan = { quotaBytes: gigabytes * GIB, currency: 'USD' }
+const createOffers = (title: string, gigabytes: number, monthCents: number, yearCents: number) => {
+  const id = title.toLowerCase()
+  const plan = { name: `Numen ${title}`, quotaBytes: gigabytes * GIB, currency: 'USD' }
   return [
     getPlanOffer({ ...plan, id, priceCents: monthCents, period: 'month' }),
     getPlanOffer({ ...plan, id: `${id}-yearly`, priceCents: yearCents, period: 'year' }),
@@ -14,9 +15,9 @@ const createOffers = (id: string, gigabytes: number, monthCents: number, yearCen
 }
 
 const OFFERS = [
-  ...createOffers('basic', 10, 500, 4800),
-  ...createOffers('plus', 100, 1000, 9600),
-  ...createOffers('pro', 250, 1500, 14400),
+  ...createOffers('Basic', 10, 500, 4800),
+  ...createOffers('Light', 100, 1000, 9600),
+  ...createOffers('Plus', 250, 1500, 14400).map((one) => ({ ...one, isRecommended: true })),
 ]
 
 const mounted: VueWrapper[] = []
@@ -47,11 +48,14 @@ const getRadios = (group: string): HTMLButtonElement[] =>
     ),
   )
 
-const getTile = (size: string): HTMLButtonElement => {
-  const found = getRadios('Storage').find((one) => one.getAttribute('aria-label') === size)
-  if (found === undefined) throw new Error(`no tile ${size}`)
+const getTile = (name: string): HTMLButtonElement => {
+  const found = getRadios('Plan').find((one) => one.getAttribute('aria-label') === name)
+  if (found === undefined) throw new Error(`no tile ${name}`)
   return found
 }
+
+const getTileLines = (name: string): string[] =>
+  Array.from(getTile(name).querySelectorAll('li')).map((one) => one.textContent.trim())
 
 const getPeriod = (text: string): HTMLButtonElement => {
   const found = getRadios('Billing period').find((one) => one.textContent.trim().startsWith(text))
@@ -73,25 +77,46 @@ const click = async (element: HTMLElement) => {
 }
 
 describe('BuyPlanDialog', () => {
-  it('is named Choose a plan and shows a tile for each size, 100 GB picked at the start', () => {
+  it('is named Choose a plan and shows a tile for each plan, the recommended one picked at the start', () => {
     open()
 
     expect(getDialog().querySelector('h2')?.textContent).toBe('Choose a plan')
-    expect(getRadios('Storage').map((one) => one.getAttribute('aria-label'))).toStrictEqual([
-      '10 GB',
-      '100 GB',
-      '250 GB',
+    expect(getRadios('Plan').map((one) => one.getAttribute('aria-label'))).toStrictEqual([
+      'Basic',
+      'Light',
+      'Plus',
     ])
-    expect(getTile('100 GB').getAttribute('aria-checked')).toBe('true')
-    expect(getTile('10 GB').getAttribute('aria-checked')).toBe('false')
-    expect(getDialog().textContent).toContain('100 GB, $10 / month')
+    expect(getTile('Plus').getAttribute('aria-checked')).toBe('true')
+    expect(getTile('Basic').getAttribute('aria-checked')).toBe('false')
+    expect(getDialog().textContent).toContain('Plus, $15 / month')
   })
 
-  it('marks the 100 GB tile as recommended', () => {
+  it('marks the plan the server recommends', () => {
     open()
 
-    expect(getTile('100 GB').textContent).toContain('Recommended')
-    expect(getTile('10 GB').textContent).not.toContain('Recommended')
+    expect(getTile('Plus').textContent).toContain('Recommended')
+    expect(getTile('Basic').textContent).not.toContain('Recommended')
+  })
+
+  it('marks and picks no plan when the server recommends none', () => {
+    open(createOffers('Plus', 20, 1200, 12000))
+
+    expect(getDialog().textContent).not.toContain('Recommended')
+    expect(getTile('Plus').getAttribute('aria-checked')).toBe('false')
+    expect(getButton('Subscribe').disabled).toBe(true)
+  })
+
+  it('shows what the allowance of a plan gives and its storage on its tile', () => {
+    open([...createOffers('Light', 2, 500, 4800), ...createOffers('Plus', 20, 1200, 12000)])
+
+    expect(getTileLines('Light')).toStrictEqual(['1× usage', '2 GB of storage'])
+    expect(getTileLines('Plus')).toStrictEqual(['5× usage', '20 GB of storage'])
+  })
+
+  it('shows only the storage of a plan whose allowance the client does not know', () => {
+    open()
+
+    expect(getTileLines('Basic')).toStrictEqual(['10 GB of storage'])
   })
 
   it('shows the prices of a month on Monthly and the prices of a year on Yearly', async () => {
@@ -99,33 +124,33 @@ describe('BuyPlanDialog', () => {
 
     expect(getPeriod('Monthly').getAttribute('aria-checked')).toBe('true')
     expect(getPeriod('Yearly').textContent).toContain('Save 20%')
-    expect(getTile('10 GB').textContent).toContain('$5')
-    expect(getTile('10 GB').textContent).toContain('billed monthly')
+    expect(getTile('Basic').textContent).toContain('$5')
+    expect(getTile('Basic').textContent).toContain('billed monthly')
 
     await click(getPeriod('Yearly'))
 
     expect(getPeriod('Yearly').getAttribute('aria-checked')).toBe('true')
     expect(getPeriod('Monthly').getAttribute('aria-checked')).toBe('false')
-    expect(getTile('10 GB').textContent).toContain('$4')
-    expect(getTile('10 GB').textContent).toContain('billed $48 yearly')
-    expect(getTile('250 GB').textContent).toContain('billed $144 yearly')
+    expect(getTile('Basic').textContent).toContain('$4')
+    expect(getTile('Basic').textContent).toContain('billed $48 yearly')
+    expect(getTile('Plus').textContent).toContain('billed $144 yearly')
   })
 
   it('picks the tile pressed', async () => {
     open()
 
-    await click(getTile('250 GB'))
+    await click(getTile('Light'))
 
-    expect(getTile('250 GB').getAttribute('aria-checked')).toBe('true')
-    expect(getTile('100 GB').getAttribute('aria-checked')).toBe('false')
-    expect(getDialog().textContent).toContain('250 GB, $15 / month')
+    expect(getTile('Light').getAttribute('aria-checked')).toBe('true')
+    expect(getTile('Plus').getAttribute('aria-checked')).toBe('false')
+    expect(getDialog().textContent).toContain('Light, $10 / month')
   })
 
   it('emits the picked plan of the chosen period on Subscribe', async () => {
     const wrapper = open()
 
     await click(getPeriod('Yearly'))
-    await click(getTile('10 GB'))
+    await click(getTile('Basic'))
     await click(getButton('Subscribe'))
 
     expect(wrapper.emitted('choose')).toStrictEqual([
@@ -145,7 +170,7 @@ describe('BuyPlanDialog', () => {
     open(OFFERS.filter((one) => one.period === 'month'))
 
     expect(getRadios('Billing period')).toStrictEqual([])
-    expect(getRadios('Storage')).toHaveLength(3)
+    expect(getRadios('Plan')).toHaveLength(3)
   })
 
   it('emits cancel from the close button', async () => {
@@ -160,8 +185,8 @@ describe('BuyPlanDialog', () => {
 
 describe('BuyPlanDialog changing the plan', () => {
   const openChange = async () => {
-    const wrapper = open(OFFERS, { currentId: 'pro-yearly' })
-    await wrapper.setProps({ pick: { period: 'year', size: '' } })
+    const wrapper = open(OFFERS, { currentId: 'plus-yearly' })
+    await wrapper.setProps({ pick: { period: 'year', name: '' } })
     return wrapper
   }
 
@@ -169,9 +194,9 @@ describe('BuyPlanDialog changing the plan', () => {
     const wrapper = await openChange()
     await flushPromises()
 
-    expect(getTile('250 GB').disabled).toBe(true)
-    expect(getTile('250 GB').textContent).toContain('Current plan')
-    await click(getTile('250 GB'))
+    expect(getTile('Plus').disabled).toBe(true)
+    expect(getTile('Plus').textContent).toContain('Current plan')
+    await click(getTile('Plus'))
     expect(getButton('Change plan').disabled).toBe(true)
     expect(wrapper.emitted('choose')).toBeUndefined()
   })
@@ -189,7 +214,7 @@ describe('BuyPlanDialog changing the plan', () => {
 
     expect(getPeriod('Yearly').getAttribute('aria-checked')).toBe('true')
     expect(
-      getRadios('Storage').filter((one) => one.getAttribute('aria-checked') === 'true'),
+      getRadios('Plan').filter((one) => one.getAttribute('aria-checked') === 'true'),
     ).toStrictEqual([])
     expect(getButton('Change plan').disabled).toBe(true)
   })
@@ -198,20 +223,20 @@ describe('BuyPlanDialog changing the plan', () => {
     const wrapper = await openChange()
     await flushPromises()
 
-    await click(getTile('100 GB'))
+    await click(getTile('Light'))
     await click(getButton('Change plan'))
 
-    expect(wrapper.emitted('choose')?.[0]?.[0]).toMatchObject({ id: 'plus-yearly' })
+    expect(wrapper.emitted('choose')?.[0]?.[0]).toMatchObject({ id: 'light-yearly' })
   })
 
-  it('offers the current size on the other period', async () => {
+  it('offers the current plan on the other period', async () => {
     const wrapper = await openChange()
     await flushPromises()
 
     await click(getPeriod('Monthly'))
-    await click(getTile('250 GB'))
+    await click(getTile('Plus'))
     await click(getButton('Change plan'))
 
-    expect(wrapper.emitted('choose')?.[0]?.[0]).toMatchObject({ id: 'pro' })
+    expect(wrapper.emitted('choose')?.[0]?.[0]).toMatchObject({ id: 'plus' })
   })
 })

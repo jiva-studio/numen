@@ -19,7 +19,7 @@ This page describes how to ask for the deletion of the data of Numen Notes, the 
 
 **1.3** Never send your Recovery Words. We do not need them and will never ask for them.
 
-**1.4** In the Numen desktop application you can delete the data of the Identity yourself: open Settings, go to Identity and licenses and choose Delete cloud data in the menu of the Subscription card of Numen Account.
+**1.4** In the Numen desktop application you can delete the data of the Identity yourself: open Settings, go to Identity and licenses and choose Delete cloud data in the menu of the Subscription card of Numen Account. In Numen Notes on Android, open Settings, go to Account and choose Delete cloud data.
 
 **1.5** A Subscription bought in Google Play is billed by Google Play. Cancel it in Google Play, under Payments and subscriptions, so that it is not charged again.
 

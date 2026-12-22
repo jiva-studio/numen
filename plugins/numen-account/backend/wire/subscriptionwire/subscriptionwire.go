@@ -142,7 +142,7 @@ func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (a
 	for _, plan := range plans {
 		response.Plans = append(response.Plans, api.Plan{
 			ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency,
-			Period: getPeriod(plan.Period), IsChargedNow: plan.IsChargedNow,
+			Period: getPeriod(plan.Period), IsChargedNow: plan.IsChargedNow, IsRecommended: plan.IsRecommended,
 		})
 	}
 	return response, nil

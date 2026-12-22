@@ -13,10 +13,9 @@ import (
 )
 
 type linkAddItem struct {
-	From        string `json:"from"`
-	Address     string `json:"address"`
-	Fingerprint string `json:"fingerprint"`
-	Error       string `json:"error"`
+	From    string `json:"from"`
+	Address string `json:"address"`
+	Error   string `json:"error"`
 }
 
 type linkAddOutput struct {
@@ -24,20 +23,7 @@ type linkAddOutput struct {
 }
 
 type linkEditOutput struct {
-	Path        string `json:"path"`
-	Fingerprint string `json:"fingerprint"`
-}
-
-func readFingerprint(t *testing.T, registry *tools.Registry, notePath string) string {
-	t.Helper()
-	var out struct {
-		Fingerprint string `json:"fingerprint"`
-	}
-	decodeInto(t, callTool(t, registry, geologyVault, "note_read", fmt.Sprintf(`{"path":%q}`, notePath)), &out)
-	if out.Fingerprint == "" {
-		t.Fatalf("note_read gave no fingerprint for %s", notePath)
-	}
-	return out.Fingerprint
+	Path string `json:"path"`
 }
 
 func readLinks(t *testing.T, v *hosttest.Vault, notePath string) []domain.Link {
@@ -74,13 +60,11 @@ func newLinkedGeologyVault(t *testing.T) (*hosttest.Vault, *tools.Registry) {
 
 func TestLinkAddWritesTheLinksIntoTheFrontmatterOfEachNote(t *testing.T) {
 	v, registry := newGeologyVault(t)
-	basalt := readFingerprint(t, registry, "Rocks/Basalt.md")
-	minerals := readFingerprint(t, registry, "Minerals.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Granite","role":"jump","label":"cousin","note":"both are igneous"},
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Minerals","role":"parent","type":"source"},
-		{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"child"}]}`, basalt, basalt, minerals)
+	arguments := `{"links":[
+		{"from":"Rocks/Basalt.md","address":"Granite","role":"jump","label":"cousin","note":"both are igneous"},
+		{"from":"Rocks/Basalt.md","address":"Minerals","role":"parent","type":"source"},
+		{"from":"Minerals.md","address":"Granite","role":"child"}]}`
 	var out linkAddOutput
 	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
 	if len(out.Results) != 3 {
@@ -89,16 +73,9 @@ func TestLinkAddWritesTheLinksIntoTheFrontmatterOfEachNote(t *testing.T) {
 	for i, want := range []struct{ from, to string }{
 		{"Rocks/Basalt.md", "Granite"}, {"Rocks/Basalt.md", "Minerals"}, {"Minerals.md", "Granite"},
 	} {
-		if got := out.Results[i]; got.From != want.from || got.Address != want.to || got.Error != "" || got.Fingerprint == "" {
-			t.Errorf("result %d = %+v, want %s to %s with a fingerprint and no error", i, got, want.from, want.to)
+		if got := out.Results[i]; got.From != want.from || got.Address != want.to || got.Error != "" {
+			t.Errorf("result %d = %+v, want %s to %s with no error", i, got, want.from, want.to)
 		}
-	}
-	if out.Results[0].Fingerprint != out.Results[1].Fingerprint {
-		t.Errorf("the links into Rocks/Basalt.md have fingerprints %q and %q, want one write",
-			out.Results[0].Fingerprint, out.Results[1].Fingerprint)
-	}
-	if now := readFingerprint(t, registry, "Rocks/Basalt.md"); now != out.Results[0].Fingerprint {
-		t.Errorf("fingerprint of Rocks/Basalt.md = %q, want the one returned, %q", now, out.Results[0].Fingerprint)
 	}
 
 	content, _ := v.ReadContent("Rocks/Basalt.md")
@@ -118,82 +95,34 @@ func TestLinkAddWritesTheLinksIntoTheFrontmatterOfEachNote(t *testing.T) {
 	}
 }
 
-func TestLinkAddWithAnOldFingerprintSkipsOnlyThatNote(t *testing.T) {
+func TestLinkAddWritesIntoTheNoteAsItIsNow(t *testing.T) {
 	v, registry := newGeologyVault(t)
-	oldFingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	v.WriteFile("Rocks/Basalt.md", "---\ntitle: Basalt\n---\nA volcanic rock, changed by another program.\n")
-	before, _ := v.ReadContent("Rocks/Basalt.md")
-	minerals := readFingerprint(t, registry, "Minerals.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Granite","role":"jump"},
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Minerals","role":"parent"},
-		{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"child"}]}`, oldFingerprint, oldFingerprint, minerals)
 	var out linkAddOutput
-	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
-	if len(out.Results) != 3 {
-		t.Fatalf("got %d results, want 3: %+v", len(out.Results), out.Results)
+	decodeInto(t, callTool(t, registry, geologyVault, "link_add",
+		`{"links":[{"from":"Rocks/Basalt.md","address":"Granite","role":"jump"}]}`), &out)
+	if len(out.Results) != 1 || out.Results[0].Error != "" {
+		t.Fatalf("results = %+v, want the link written", out.Results)
 	}
-	if out.Results[0].Error == "" || out.Results[1].Error == "" {
-		t.Errorf("results = %+v, want an error for each link into Rocks/Basalt.md", out.Results)
+	content, _ := v.ReadContent("Rocks/Basalt.md")
+	if !strings.HasSuffix(content, "A volcanic rock, changed by another program.\n") {
+		t.Errorf("Rocks/Basalt.md contains %q, want the change of the other program kept", content)
 	}
-	if out.Results[2].Error != "" {
-		t.Errorf("result of Minerals.md = %+v, want it written", out.Results[2])
-	}
-	requireContent(t, v, "Rocks/Basalt.md", before)
-	if _, ok := findLink(readLinks(t, v, "Minerals.md"), "Granite", domain.RoleChild); !ok {
-		t.Errorf("links of Minerals.md = %+v, want a child link to Granite", readLinks(t, v, "Minerals.md"))
-	}
-}
-
-func TestLinkAddSendsTwoFingerprintsOfOneNoteToTheHost(t *testing.T) {
-	for order, isOtherFirst := range map[string]bool{"current first": false, "other first": true} {
-		t.Run(order, func(t *testing.T) {
-			v, calls, registry := newLinkHostVault(t)
-			current := readFingerprint(t, registry, "Rocks/Basalt.md")
-			minerals := readFingerprint(t, registry, "Minerals.md")
-			first, second := current, strings.Repeat("0", 64)
-			if isOtherFirst {
-				first, second = second, current
-			}
-
-			arguments := fmt.Sprintf(`{"links":[
-				{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Granite","role":"jump"},
-				{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Minerals","role":"child"},
-				{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"child"}]}`, first, second, minerals)
-			var out linkAddOutput
-			decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
-			if len(calls.additions) != 1 || len(calls.additions[0]) != 3 {
-				t.Fatalf("the host received the additions %+v, want one call of the three links", calls.additions)
-			}
-			if len(out.Results) != 3 {
-				t.Fatalf("got %d results, want 3: %+v", len(out.Results), out.Results)
-			}
-			if out.Results[1].Error == "" {
-				t.Errorf("result of the second link into Rocks/Basalt.md = %+v, want the error of the host", out.Results[1])
-			}
-			if out.Results[2].Error != "" {
-				t.Errorf("result of Minerals.md = %+v, want it written", out.Results[2])
-			}
-			if _, ok := findLink(readLinks(t, v, "Minerals.md"), "Granite", domain.RoleChild); !ok {
-				t.Errorf("links of Minerals.md = %+v, want a child link to Granite", readLinks(t, v, "Minerals.md"))
-			}
-		})
+	if _, ok := findLink(readLinks(t, v, "Rocks/Basalt.md"), "Granite", domain.RoleJump); !ok {
+		t.Errorf("links of Rocks/Basalt.md = %+v, want a jump to Granite", readLinks(t, v, "Rocks/Basalt.md"))
 	}
 }
 
 func TestLinkAddReportsAnUnknownRoleOrNoTargetPerLink(t *testing.T) {
 	v, registry := newGeologyVault(t)
-	basalt := readFingerprint(t, registry, "Rocks/Basalt.md")
-	minerals := readFingerprint(t, registry, "Minerals.md")
-	granite := readFingerprint(t, registry, "Rocks/Granite.md")
 	mineralsBefore, _ := v.ReadContent("Minerals.md")
 	graniteBefore, _ := v.ReadContent("Rocks/Granite.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"sideways"},
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Granite","role":"jump"},
-		{"from":"Rocks/Granite.md","fingerprint":%q,"address":"","role":"jump"}]}`, minerals, basalt, granite)
+	arguments := `{"links":[
+		{"from":"Minerals.md","address":"Granite","role":"sideways"},
+		{"from":"Rocks/Basalt.md","address":"Granite","role":"jump"},
+		{"from":"Rocks/Granite.md","address":"","role":"jump"}]}`
 	var out linkAddOutput
 	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
 	if len(out.Results) != 3 {
@@ -215,37 +144,11 @@ func TestLinkAddReportsAnUnknownRoleOrNoTargetPerLink(t *testing.T) {
 	}
 }
 
-func TestLinkAddWithoutAFingerprintWritesNothing(t *testing.T) {
-	v, registry := newGeologyVault(t)
-	before, _ := v.ReadContent("Rocks/Basalt.md")
-
-	arguments := `{"links":[{"from":"Rocks/Basalt.md","address":"Granite","role":"jump"}]}`
-	res, err := registry.InvokeTool(t.Context(), tools.Call{VaultID: geologyVault, Name: "link_add", Arguments: []byte(arguments)})
-	if err != nil {
-		t.Fatalf("call link_add: %v", err)
-	}
-	if res.GetError() == tools.ErrorCodeUnknownTool {
-		t.Fatal("call link_add: the tool is unknown")
-	}
-	isRefused := res.GetResult().GetIsError() || res.GetError() != tools.ErrorCodeUnspecified
-	if !isRefused {
-		var out linkAddOutput
-		decodeInto(t, res.GetResult().GetStructured(), &out)
-		if len(out.Results) != 1 || out.Results[0].Error == "" {
-			t.Errorf("result = %+v, want the call rejected or the link reported with an error", out.Results)
-		}
-	}
-	requireContent(t, v, "Rocks/Basalt.md", before)
-}
-
 func TestLinkAddOfFiftyOneLinksSendsThemToTheHost(t *testing.T) {
 	_, calls, registry := newLinkHostVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	links := make([]map[string]string, 51)
 	for i := range links {
-		links[i] = map[string]string{
-			"from": "Rocks/Basalt.md", "fingerprint": fingerprint, "address": fmt.Sprintf("Pebble %d", i), "role": "jump",
-		}
+		links[i] = map[string]string{"from": "Rocks/Basalt.md", "address": fmt.Sprintf("Pebble %d", i), "role": "jump"}
 	}
 	raw, err := json.Marshal(map[string]any{"links": links})
 	if err != nil {
@@ -262,12 +165,11 @@ func TestLinkAddOfFiftyOneLinksSendsThemToTheHost(t *testing.T) {
 	}
 }
 
-func TestLinkToolsNameTheTargetAddress(t *testing.T) {
+func TestLinkToolsNameTheTargetAddressAndTakeNoFingerprint(t *testing.T) {
 	_, registry := newLinkedGeologyVault(t)
-	basalt := readFingerprint(t, registry, "Rocks/Basalt.md")
 
-	answer := decodeAnswer(t, callTool(t, registry, geologyVault, "link_add", fmt.Sprintf(
-		`{"links":[{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Fossils","role":"jump"}]}`, basalt)))
+	answer := decodeAnswer(t, callTool(t, registry, geologyVault, "link_add",
+		`{"links":[{"from":"Rocks/Basalt.md","address":"Fossils","role":"jump"}]}`))
 	results := requireList(t, "answer[results]", answer["results"])
 	if len(results) != 1 {
 		t.Fatalf("results = %v, want one", results)
@@ -276,30 +178,31 @@ func TestLinkToolsNameTheTargetAddress(t *testing.T) {
 	if !isObject {
 		t.Fatalf("the result is %v, not an object", results[0])
 	}
-	requireKeys(t, "a result of link_add", result, []string{"from", "address", "fingerprint"}, []string{"to"})
+	requireKeys(t, "a result of link_add", result, []string{"from", "address"}, []string{"to", "fingerprint"})
 	if result["address"] != "Fossils" {
 		t.Errorf("the result of link_add has the address %v, want Fossils", result["address"])
 	}
 
 	requireKeys(t, "the input schema of a link of link_add", getSchemaProperties(t, getToolSchema(t, registry, "link_add", false), "links"),
-		[]string{"address"}, []string{"to"})
+		[]string{"address"}, []string{"to", "fingerprint"})
 	requireKeys(t, "the output schema of a result of link_add", getSchemaProperties(t, getToolSchema(t, registry, "link_add", true), "results"),
-		[]string{"address"}, []string{"to"})
+		[]string{"address"}, []string{"to", "fingerprint"})
 	for _, name := range []string{"link_update", "link_remove"} {
 		requireKeys(t, "the input schema of "+name, getSchemaProperties(t, getToolSchema(t, registry, name, false)),
-			[]string{"address"}, []string{"to"})
+			[]string{"address"}, []string{"to", "fingerprint"})
+		requireKeys(t, "the output schema of "+name, getSchemaProperties(t, getToolSchema(t, registry, name, true)),
+			[]string{"path"}, []string{"fingerprint"})
 	}
 }
 
 func TestLinkToolsRejectTheToArgument(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	before, _ := v.ReadContent("Rocks/Basalt.md")
 
 	for name, arguments := range map[string]string{
-		"link_add":    fmt.Sprintf(`{"links":[{"from":"Rocks/Basalt.md","fingerprint":%q,"to":"Fossils","role":"jump"}]}`, fingerprint),
-		"link_update": fmt.Sprintf(`{"from":"Rocks/Basalt.md","to":"Minerals","fingerprint":%q,"label":"made of"}`, fingerprint),
-		"link_remove": fmt.Sprintf(`{"from":"Rocks/Basalt.md","to":"Granite","fingerprint":%q}`, fingerprint),
+		"link_add":    `{"links":[{"from":"Rocks/Basalt.md","to":"Fossils","role":"jump"}]}`,
+		"link_update": `{"from":"Rocks/Basalt.md","to":"Minerals","label":"made of"}`,
+		"link_remove": `{"from":"Rocks/Basalt.md","to":"Granite"}`,
 	} {
 		text := getRejectionText(t, registry, geologyVault, name, arguments)
 		if !strings.Contains(text, "to is not known") && !strings.Contains(text, "address is missing") {
@@ -311,11 +214,10 @@ func TestLinkToolsRejectTheToArgument(t *testing.T) {
 
 func TestLinkEditWithAnEmptyAddressIsRejected(t *testing.T) {
 	_, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
 	for name, arguments := range map[string]string{
-		"link_update": fmt.Sprintf(`{"from":"Rocks/Basalt.md","address":"","fingerprint":%q,"label":"made of"}`, fingerprint),
-		"link_remove": fmt.Sprintf(`{"from":"Rocks/Basalt.md","address":"","fingerprint":%q}`, fingerprint),
+		"link_update": `{"from":"Rocks/Basalt.md","address":"","label":"made of"}`,
+		"link_remove": `{"from":"Rocks/Basalt.md","address":""}`,
 	} {
 		text := getRejectionText(t, registry, geologyVault, name, arguments)
 		if want := name + ": address is required"; text != want {
@@ -326,16 +228,12 @@ func TestLinkEditWithAnEmptyAddressIsRejected(t *testing.T) {
 
 func TestLinkUpdateChangesTheLabelAndKeepsTheRoleLeftOut(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
 	var out linkEditOutput
-	decodeInto(t, callTool(t, registry, geologyVault, "link_update", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Minerals","fingerprint":%q,"label":"made of"}`, fingerprint)), &out)
-	if out.Path != "Rocks/Basalt.md" || out.Fingerprint == "" {
-		t.Errorf("result = %+v, want Rocks/Basalt.md with a fingerprint", out)
-	}
-	if now := readFingerprint(t, registry, "Rocks/Basalt.md"); now != out.Fingerprint {
-		t.Errorf("fingerprint of Rocks/Basalt.md = %q, want the one returned, %q", now, out.Fingerprint)
+	decodeInto(t, callTool(t, registry, geologyVault, "link_update",
+		`{"from":"Rocks/Basalt.md","address":"Minerals","label":"made of"}`), &out)
+	if out.Path != "Rocks/Basalt.md" {
+		t.Errorf("result = %+v, want Rocks/Basalt.md", out)
 	}
 	links := readLinks(t, v, "Rocks/Basalt.md")
 	if parent, ok := findLink(links, "Minerals", domain.RoleParent); !ok || parent.Label != "made of" {
@@ -351,10 +249,8 @@ func TestLinkUpdateKeepsTheFieldsLeftOut(t *testing.T) {
 	v.WriteFile("Rocks/Basalt.md", "---\ntitle: Basalt\nlinks:\n"+
 		"  - to: Granite\n    role: jump\n    type: contrast\n    label: cousin\n    note: both are igneous\n"+
 		"---\nA volcanic rock.\n")
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
-	callTool(t, registry, geologyVault, "link_update", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q,"role":"ref"}`, fingerprint))
+	callTool(t, registry, geologyVault, "link_update", `{"from":"Rocks/Basalt.md","address":"Granite","role":"ref"}`)
 	links := readLinks(t, v, "Rocks/Basalt.md")
 	if len(links) != 1 {
 		t.Fatalf("got %d links, want 1: %+v", len(links), links)
@@ -368,27 +264,28 @@ func TestLinkUpdateKeepsTheFieldsLeftOut(t *testing.T) {
 	}
 }
 
-func TestLinkUpdateWithAnOldFingerprintIsRejected(t *testing.T) {
+func TestLinkUpdateWritesIntoTheNoteAsItIsNow(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	oldFingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	content, _ := v.ReadContent("Rocks/Basalt.md")
-	v.WriteFile("Rocks/Basalt.md", content+"Changed by another program.\n")
-	before, _ := v.ReadContent("Rocks/Basalt.md")
+	v.WriteFile("Rocks/Basalt.md", content+otherProgramLine)
 
-	requireRejection(t, registry, geologyVault, "link_update", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Minerals","fingerprint":%q,"label":"made of"}`, oldFingerprint))
-	requireContent(t, v, "Rocks/Basalt.md", before)
+	callTool(t, registry, geologyVault, "link_update", `{"from":"Rocks/Basalt.md","address":"Minerals","label":"made of"}`)
+	after, _ := v.ReadContent("Rocks/Basalt.md")
+	if !strings.HasSuffix(after, otherProgramLine) {
+		t.Errorf("Rocks/Basalt.md contains %q, want the change of the other program kept", after)
+	}
+	if parent, ok := findLink(readLinks(t, v, "Rocks/Basalt.md"), "Minerals", domain.RoleParent); !ok || parent.Label != "made of" {
+		t.Errorf("links = %+v, want the parent link to Minerals labeled made of", readLinks(t, v, "Rocks/Basalt.md"))
+	}
 }
 
-func TestLinkUpdateWithMissingOrUnknownFieldsIsRejected(t *testing.T) {
+func TestLinkUpdateWithAMissingLinkOrUnknownRoleIsRejected(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	before, _ := v.ReadContent("Rocks/Basalt.md")
 
 	for _, arguments := range []string{
-		`{"from":"Rocks/Basalt.md","address":"Minerals","label":"made of"}`,
-		fmt.Sprintf(`{"from":"Rocks/Basalt.md","address":"Fossils","fingerprint":%q,"label":"none"}`, fingerprint),
-		fmt.Sprintf(`{"from":"Rocks/Basalt.md","address":"Minerals","fingerprint":%q,"role":"sideways"}`, fingerprint),
+		`{"from":"Rocks/Basalt.md","address":"Fossils","label":"none"}`,
+		`{"from":"Rocks/Basalt.md","address":"Minerals","role":"sideways"}`,
 	} {
 		requireRejection(t, registry, geologyVault, "link_update", arguments)
 	}
@@ -397,16 +294,11 @@ func TestLinkUpdateWithMissingOrUnknownFieldsIsRejected(t *testing.T) {
 
 func TestLinkRemoveRemovesEveryLinkToTheTarget(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
 	var out linkEditOutput
-	decodeInto(t, callTool(t, registry, geologyVault, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q}`, fingerprint)), &out)
-	if out.Path != "Rocks/Basalt.md" || out.Fingerprint == "" {
-		t.Errorf("result = %+v, want Rocks/Basalt.md with a fingerprint", out)
-	}
-	if now := readFingerprint(t, registry, "Rocks/Basalt.md"); now != out.Fingerprint {
-		t.Errorf("fingerprint of Rocks/Basalt.md = %q, want the one returned, %q", now, out.Fingerprint)
+	decodeInto(t, callTool(t, registry, geologyVault, "link_remove", `{"from":"Rocks/Basalt.md","address":"Granite"}`), &out)
+	if out.Path != "Rocks/Basalt.md" {
+		t.Errorf("result = %+v, want Rocks/Basalt.md", out)
 	}
 	links := readLinks(t, v, "Rocks/Basalt.md")
 	if len(links) != 1 || links[0].Target.Value != "Minerals" {
@@ -416,10 +308,8 @@ func TestLinkRemoveRemovesEveryLinkToTheTarget(t *testing.T) {
 
 func TestLinkRemoveWithARoleRemovesOnlyTheLinkOfThatRole(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
-	callTool(t, registry, geologyVault, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q,"role":"ref"}`, fingerprint))
+	callTool(t, registry, geologyVault, "link_remove", `{"from":"Rocks/Basalt.md","address":"Granite","role":"ref"}`)
 	links := readLinks(t, v, "Rocks/Basalt.md")
 	if _, ok := findLink(links, "Granite", domain.RoleRef); ok {
 		t.Errorf("links = %+v, want the ref to Granite removed", links)
@@ -432,27 +322,13 @@ func TestLinkRemoveWithARoleRemovesOnlyTheLinkOfThatRole(t *testing.T) {
 	}
 }
 
-func TestLinkRemoveWithAnOldFingerprintIsRejected(t *testing.T) {
+func TestLinkRemoveWithoutAMatchingLinkIsRejected(t *testing.T) {
 	v, registry := newLinkedGeologyVault(t)
-	oldFingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
-	content, _ := v.ReadContent("Rocks/Basalt.md")
-	v.WriteFile("Rocks/Basalt.md", content+"Changed by another program.\n")
-	before, _ := v.ReadContent("Rocks/Basalt.md")
-
-	requireRejection(t, registry, geologyVault, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q}`, oldFingerprint))
-	requireContent(t, v, "Rocks/Basalt.md", before)
-}
-
-func TestLinkRemoveWithoutAFingerprintOrAMatchingLinkIsRejected(t *testing.T) {
-	v, registry := newLinkedGeologyVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	before, _ := v.ReadContent("Rocks/Basalt.md")
 
 	for _, arguments := range []string{
-		`{"from":"Rocks/Basalt.md","address":"Granite"}`,
-		fmt.Sprintf(`{"from":"Rocks/Basalt.md","address":"Fossils","fingerprint":%q}`, fingerprint),
-		fmt.Sprintf(`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q,"role":"child"}`, fingerprint),
+		`{"from":"Rocks/Basalt.md","address":"Fossils"}`,
+		`{"from":"Rocks/Basalt.md","address":"Granite","role":"child"}`,
 	} {
 		requireRejection(t, registry, geologyVault, "link_remove", arguments)
 	}

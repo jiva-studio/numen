@@ -12,6 +12,7 @@ import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
+import { createCloudDataApi } from '@/entities/cloud-data'
 import { createSubscriptionApi } from '@/entities/subscription'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
@@ -80,12 +81,14 @@ const DECLARING = [
 
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
-  { id: 'basic-month', quotaBytes: 10 * GB, priceCents: 200, currency: 'USD', period: 'month' },
-  { id: 'plus-month', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'pro-month', quotaBytes: 250 * GB, priceCents: 900, currency: 'USD', period: 'month' },
-  { id: 'basic-year', quotaBytes: 10 * GB, priceCents: 2000, currency: 'USD', period: 'year' },
-  { id: 'plus-year', quotaBytes: 100 * GB, priceCents: 5000, currency: 'USD', period: 'year' },
-  { id: 'pro-year', quotaBytes: 250 * GB, priceCents: 9000, currency: 'USD', period: 'year' },
+  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, priceCents: 500, currency: 'USD', period: 'month' },
+  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, priceCents: 1200, currency: 'USD', period: 'month' },
+  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, priceCents: 2500, currency: 'USD', period: 'month' },
+  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 5000, currency: 'USD', period: 'month' },
+  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, priceCents: 4800, currency: 'USD', period: 'year' },
+  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, priceCents: 12000, currency: 'USD', period: 'year' },
+  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, priceCents: 24000, currency: 'USD', period: 'year' },
+  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 48000, currency: 'USD', period: 'year' },
 ] as const
 
 /** The subscription of the identity as the account server answers it. */
@@ -98,7 +101,7 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
     writesEndAt: '2027-01-04T00:00:00Z',
     deleteAt: '2027-04-12T00:00:00Z',
     plan: phase === 'none' ? '' : 'plus-year',
-    quotaBytes: phase === 'none' ? 0 : 100 * GB,
+    quotaBytes: phase === 'none' ? 0 : 20 * GB,
     usedBytes: phase === 'none' ? 0 : 12.4 * GB,
     isCanceled,
   }
@@ -162,6 +165,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     })
   }
   const subscription = setup.subscription ?? createSubscription('active')
+  const account = { isDeleted: false }
   const vaults = createPhoneVaults()
   const status = createWiredStatus(setup.isConnected !== false)
   const plugin = createPluginFetch({
@@ -174,6 +178,11 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     PreviewConnect: { differCount: 0 },
     ConnectVault: (body: unknown) => status.connect(body),
     GetSubscription: () => subscription,
+    GetAccountState: () => ({ hasIdentity: setup.hasIdentity !== false, account: 'invented', isDeleted: account.isDeleted }),
+    DeleteCloudData: () => {
+      account.isDeleted = true
+      return {}
+    },
     ListPlans: { plans: PLANS },
     ...setup.answers,
   })
@@ -192,6 +201,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings: createPluginSettings(),
     subscription: createSubscriptionApi(plugins, 'test.account.service'),
+    cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(
       createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
     ),

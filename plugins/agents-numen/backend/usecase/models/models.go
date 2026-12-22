@@ -5,8 +5,8 @@ package models
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
-	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
@@ -19,9 +19,8 @@ type Option struct {
 	Title string
 }
 
-// ConnectionLimit is how long the models of one connection may take to list; a connection that takes longer
-// is left out of the listing, which is then partial.
-const ConnectionLimit = 10 * time.Second
+// ErrNotListed is a listing in which a connection failed to list its models and no connection listed any.
+var ErrNotListed = errors.New("no connection listed its models")
 
 const maxConcurrentCatalogs = 4
 
@@ -47,7 +46,9 @@ func NewLister(models ports.Models) (*Lister, error) {
 
 // ListOptions returns the models of each connection that serves llm.chat, the connections in their order
 // and the models in the order the connection lists them. A connection with no field of models is left out,
-// and so is one whose models cannot be listed within ConnectionLimit, which makes the listing partial.
+// and so is one whose models cannot be listed, which makes the listing partial. A listing with no model in
+// which a connection failed is ErrNotListed with the failure of each connection. The core bounds the
+// listing of one connection: the start of its plugin and the read of its models.
 func (l *Lister) ListOptions(ctx context.Context) (ModelList, error) {
 	connections, err := l.models.ListConnections(ctx)
 	if err != nil {
@@ -58,12 +59,14 @@ func (l *Lister) ListOptions(ctx context.Context) (ModelList, error) {
 		return ModelList{}, err
 	}
 	listing := ModelList{Options: []Option{}, IsPartial: false}
+	var failures []error
 	for i, result := range results {
+		one := connections[i]
 		if result.err != nil {
 			listing.IsPartial = true
+			failures = append(failures, fmt.Errorf("%s: %w", one.Name, result.err))
 			continue
 		}
-		one := connections[i]
 		for _, model := range result.options {
 			title := model.Title
 			if title == "" {
@@ -74,6 +77,9 @@ func (l *Lister) ListOptions(ctx context.Context) (ModelList, error) {
 				Title: one.Name + " · " + title,
 			})
 		}
+	}
+	if len(listing.Options) == 0 && len(failures) > 0 {
+		return ModelList{}, fmt.Errorf("%w: %w", ErrNotListed, errors.Join(failures...))
 	}
 	return listing, nil
 }
@@ -99,16 +105,10 @@ schedule:
 		}
 		reads.Go(func() {
 			defer func() { <-slots }()
-			options, err := l.listModels(ctx, one)
+			options, err := l.models.ListModels(ctx, one)
 			results[i] = catalogResult{options: options, err: err}
 		})
 	}
 	reads.Wait()
 	return results
-}
-
-func (l *Lister) listModels(ctx context.Context, chat conversation.ChatConnection) ([]conversation.ModelOption, error) {
-	ctx, cancel := context.WithTimeout(ctx, ConnectionLimit)
-	defer cancel()
-	return l.models.ListModels(ctx, chat)
 }

@@ -3,7 +3,7 @@ title: Numen Sync subscription
 description: How to cancel, change your card or get an invoice for Numen Sync, with the app or without it, and what happens to your notes when the paid time ends.
 ---
 
-Numen Sync keeps your vaults the same on all your computers. It is a subscription. Payments are handled by Paddle, which sells it to you as merchant of record and sends you the receipt. Cancelling, changing your card and getting invoices are done on Paddle's page for customers, called the customer portal.
+Numen Sync keeps your vaults the same on all your computers. It is part of every [Numen plan](/subscribe-sync/). Payments are handled by Paddle, which sells it to you as merchant of record and sends you the receipt. Cancelling, changing your card and getting invoices are done on Paddle's page for customers, called the customer portal.
 
 To buy it, or to enter a license key you bought on the website, see [Subscribe to Numen Sync](/subscribe-sync/).
 

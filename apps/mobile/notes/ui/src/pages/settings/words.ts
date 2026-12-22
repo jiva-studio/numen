@@ -1,8 +1,9 @@
-/** What each plan holds, said in PDF books. */
-const PLAN_HOLDS: Readonly<Partial<Record<string, string>>> = {
-  '10 GB': '≈ 1,000 PDF books',
-  '100 GB': '≈ 10,000 PDF books',
-  '250 GB': '≈ 25,000 PDF books',
+/** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
+const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
+  Light: '1× usage',
+  Plus: '5× usage',
+  Max: '15× usage',
+  Ultra: '35× usage',
 }
 
 /** The words of the settings screen of the phone. */
@@ -94,17 +95,30 @@ export const WORDS = {
     `${name} will lose access. The files on the device stay.`,
   deleteIdentity: 'Delete identity',
   deleteIdentityTitle: 'Delete the identity from this device?',
+  deleteIdentityDetail: 'Only on this phone; notes and other devices stay',
   deleteIdentityWarning:
     'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
+  deleteCloudData: 'Delete cloud data',
+  deleteCloudDataDetail: 'Your account and vault copies on our servers',
+  deleteCloudDataWarning: (role: 'owner' | 'member' | ''): string =>
+    [
+      'The cloud copies of your vaults are deleted now. They cannot be restored.',
+      'Your notes stay on your devices.',
+      ...(role === 'owner' ? ['Your subscription is cancelled now and is not charged again.'] : []),
+      ...(role === 'member'
+        ? ['Your key is released and can be linked to another identity. The buyer’s subscription continues.']
+        : []),
+    ].join(' '),
+  cloudDataDeleted: 'The cloud data of this identity is deleted. Syncing is stopped.',
   // The subscription, as plugins/numen-account says it; the store's lines are the phone's own.
   subscription: 'Subscription',
   noSubscriptionText:
-    'Sync your vaults between your devices. Pick the storage you need, change it any time.',
+    'Your vaults on all your devices, with the Numen agent and dictation. Change the plan any time.',
   choosePlan: 'Choose a plan',
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
   plan: 'Plan',
-  planName: (size: string, isYearly: boolean): string => `${size} ${isYearly ? 'yearly' : 'monthly'}`,
+  planName: (name: string, isYearly: boolean): string => `${name} ${isYearly ? 'yearly' : 'monthly'}`,
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',
@@ -118,7 +132,8 @@ export const WORDS = {
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
-  planHolds: PLAN_HOLDS,
+  planDetail: (name: string, size: string): string =>
+    [PLAN_USAGE[name] ?? '', size].filter((part) => part !== '').join(', '),
   termsOfUse: 'Terms of Use',
   privacyPolicy: 'Privacy Policy',
   updatePaymentMethod: 'Update payment method',

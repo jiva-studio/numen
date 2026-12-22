@@ -309,7 +309,7 @@ func getForeignToolNames() []string {
 	return []string{
 		"note_read", "note_write", "note_heading_list", "note_search", "note_list", "note_title_list",
 		"note_resolve", "note_rename", "note_move", "note_remove", "link_list", "link_add", "link_update",
-		"link_remove", "file_read", "file_create", "library_read", "library_search", "vault_get", "vault_list",
+		"link_remove", "note_create", "library_read", "library_search", "vault_get", "vault_list",
 		"vault_problem_list", "vault_add", "vault_rename", "vault_remove", "vault_open",
 		"recognition_create", "transcript_create", "url_import",
 		"card_add", "card_read", "card_edit", "card_remove", "card_current_get", "card_deck_create",

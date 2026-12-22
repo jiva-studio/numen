@@ -88,8 +88,18 @@ func TestNotesWireHandlers(t *testing.T) {
 	}
 	text := "hello"
 	writeOut, err := noteswire.WriteNote(t.Context(), uc, api.NoteWriteInput{Path: "notes/alpha.md", Text: &text})
-	if err != nil || writeOut.Bytes != 5 || writeOut.Fingerprint != hash {
+	if err != nil || writeOut.Bytes != len("hello\n") || writeOut.Fingerprint != hash {
 		t.Fatalf("WriteNote = (%+v, %v)", writeOut, err)
+	}
+
+	if _, err := noteswire.EditNote(t.Context(), uc, api.NoteEditInput{Path: "notes/alpha.md", OldText: "Omega"}); err == nil {
+		t.Fatal("expected EditNote error for an oldText that does not occur")
+	}
+	editOut, err := noteswire.EditNote(t.Context(), uc, api.NoteEditInput{
+		Path: "notes/alpha.md", OldText: "Alpha", NewText: "Beta",
+	})
+	if err != nil || editOut.Bytes != len("# Top\n\nBeta body") || editOut.Fingerprint != hash {
+		t.Fatalf("EditNote = (%+v, %v)", editOut, err)
 	}
 
 	if _, err := noteswire.ListHeadings(t.Context(), uc, api.NoteHeadingListInput{}); err == nil {

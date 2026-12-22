@@ -5,9 +5,10 @@
  */
 import { WORDS } from '../words'
 
-/** A plan Numen Account sells, for one period: its id, its storage, and its price for the period. */
+/** A plan Numen Account sells, for one period: its id, its name, its storage, and its price for the period. */
 export interface SubscriptionPlan {
   readonly id: string
+  readonly name: string
   readonly size: string
   readonly quotaBytes: number
   readonly isYearly: boolean
@@ -27,9 +28,25 @@ export interface Subscription {
   readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
 }
 
+/**
+ * Whether the person chose the account server on this phone for the identity, and the role of the identity in its
+ * subscription: it pays (`owner`), it uses a key another pays (`member`), or neither.
+ */
+export interface AccountChoice {
+  readonly isChosen: boolean
+  readonly role: 'owner' | 'member' | ''
+}
+
+/** The answer of the subscription read: the subscription to show, if any, and the choice of the account server. */
+export interface SubscriptionRead {
+  readonly subscription: Subscription | null
+  readonly choice: AccountChoice
+}
+
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
 export interface ServedPlan {
   readonly id: string
+  readonly name: string
   readonly quotaBytes: number
   readonly priceCents: number
   readonly currency: string
@@ -47,11 +64,14 @@ export interface ServedSubscription {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isCanceled?: boolean | undefined
+  readonly isChosen?: boolean | undefined
+  readonly role?: string | undefined
 }
 
 const BYTES_IN_GB = 2 ** 30
 const BYTES_IN_MB = 2 ** 20
 const CENTS_IN_UNIT = 100
+const SELLER_PREFIX = /^Numen /
 const CURRENCY_SYMBOLS: Readonly<Partial<Record<string, string>>> = { USD: '$', EUR: '€', GBP: '£' }
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -78,6 +98,7 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
     const price = formatPrice(one.priceCents, one.currency)
     return {
       id: one.id,
+      name: one.name.replace(SELLER_PREFIX, ''),
       size: formatSize(one.quotaBytes),
       quotaBytes: one.quotaBytes,
       isYearly: one.period === 'year',
@@ -107,5 +128,13 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
     date: readDate(served, state),
     storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
     state,
+  }
+}
+
+/** The choice of the account server; a phone with no identity has chosen nothing. */
+export function readChoice(served: ServedSubscription): AccountChoice {
+  return {
+    isChosen: served.hasIdentity && served.isChosen === true,
+    role: served.role === 'owner' || served.role === 'member' ? served.role : '',
   }
 }

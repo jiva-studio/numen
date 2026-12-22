@@ -1,9 +1,9 @@
-package plugin_test
+package providerbridge_test
 
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -13,6 +13,12 @@ type fakeConnectionHost struct {
 }
 
 func (h fakeConnectionHost) ListPlugins() []manifest.DiscoveredPlugin { return h.plugins }
+
+func (h fakeConnectionHost) GetCodeVersion(pluginID string) string { return pluginID + "@1.0.0" }
+
+func newConnectionTypes(host fakeConnectionHost) *providerbridge.ConnectionTypes {
+	return providerbridge.NewConnectionTypes(host, host)
+}
 
 func (h fakeConnectionHost) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	for _, one := range h.plugins {
@@ -34,7 +40,7 @@ func connectionProvider(id, name string, types ...string) manifest.DiscoveredPlu
 }
 
 func TestTheRegistryListsTheTypesOfEveryEnabledPluginWithComposedIDs(t *testing.T) {
-	registry := plugin.NewConnectionTypes(fakeConnectionHost{
+	registry := newConnectionTypes(fakeConnectionHost{
 		plugins: []manifest.DiscoveredPlugin{
 			connectionProvider("md.numen.agents.claude", "Claude Code Agent", "claude-code"),
 			connectionProvider("md.numen.connections.llm", "LLM connections", "openrouter", "openai"),
@@ -64,7 +70,7 @@ func TestTheRegistryListsTheTypesOfEveryEnabledPluginWithComposedIDs(t *testing.
 }
 
 func TestTheRegistryFindsATypeByItsComposedID(t *testing.T) {
-	registry := plugin.NewConnectionTypes(fakeConnectionHost{
+	registry := newConnectionTypes(fakeConnectionHost{
 		plugins: []manifest.DiscoveredPlugin{connectionProvider("md.numen.connections.llm", "LLM", "openrouter")},
 		enabled: map[string]bool{"md.numen.connections.llm": true},
 	})
@@ -81,7 +87,7 @@ func TestTheRegistryFindsATypeByItsComposedID(t *testing.T) {
 }
 
 func TestTheRegistryDoesNotListTheTypesOfADisabledPlugin(t *testing.T) {
-	registry := plugin.NewConnectionTypes(fakeConnectionHost{
+	registry := newConnectionTypes(fakeConnectionHost{
 		plugins: []manifest.DiscoveredPlugin{connectionProvider("md.numen.connections.llm", "LLM", "openrouter")},
 		enabled: map[string]bool{},
 	})
@@ -101,7 +107,7 @@ func titling(id string, operations ...manifest.Operation) manifest.DiscoveredPlu
 // The first title of an operation in the order of the plugin ids is the one listed, and a disabled
 // plugin titles nothing.
 func TestTheRegistryListsTheFirstTitleOfEachOperation(t *testing.T) {
-	registry := plugin.NewConnectionTypes(fakeConnectionHost{
+	registry := newConnectionTypes(fakeConnectionHost{
 		plugins: []manifest.DiscoveredPlugin{
 			titling("md.numen.agents.acp", manifest.Operation{Name: "acp.task", Title: "run agent tasks"}),
 			titling("md.numen.agents.numen", manifest.Operation{Name: "acp.task", Title: "run tasks"}),
@@ -124,5 +130,19 @@ func TestTheRegistryListsTheFirstTitleOfEachOperation(t *testing.T) {
 		if got[index] != want[index] {
 			t.Errorf("titles = %+v, want %+v", got, want)
 		}
+	}
+}
+
+func TestATypeCarriesTheVersionOfTheCodeOfItsPlugin(t *testing.T) {
+	types := newConnectionTypes(fakeConnectionHost{
+		plugins: []manifest.DiscoveredPlugin{connectionProvider("md.numen.connections.llm", "LLM connections", "openai")},
+		enabled: map[string]bool{"md.numen.connections.llm": true},
+	})
+
+	found, _ := types.GetType("md.numen.connections.llm/openai")
+	listed := types.ListTypes()
+
+	if found.PluginVersion != "md.numen.connections.llm@1.0.0" || len(listed) != 1 || listed[0].PluginVersion != found.PluginVersion {
+		t.Errorf("GetType gave version %q and ListTypes %v, want the code version of the plugin", found.PluginVersion, listed)
 	}
 }

@@ -18,8 +18,17 @@ const PLATFORM_ICONS: Readonly<Record<string, string>> = {
   linux: 'terminal',
 }
 
-/** The phones the application is announced for. */
-const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
+/** The phones of the application. A phone without a store page is announced as coming soon. */
+const PHONES: readonly { name: string; store?: { name: string; url: string } }[] = [
+  { name: 'iOS' },
+  {
+    name: 'Android',
+    store: {
+      name: 'Google Play',
+      url: 'https://play.google.com/store/apps/details?id=md.numen.notes',
+    },
+  },
+]
 ---
 
 <section class="evidence band" id="get">
@@ -71,9 +80,15 @@ const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
                     <LucideIcon name="smartphone" />
                     {phone.name}
                   </th>
-                  <td />
+                  <td>
+                    {phone.store && (
+                      <a class="builds__link" href={phone.store.url}>
+                        <b>{phone.store.name}</b>
+                      </a>
+                    )}
+                  </td>
                   <td class="builds__size">
-                    <span class="builds__soon">Soon</span>
+                    {!phone.store && <span class="builds__soon">Soon</span>}
                   </td>
                 </tr>
               ))

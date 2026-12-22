@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readPlans, readSubscription, type ServedSubscription } from './subscription'
+import { readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
 
 const GB = 2 ** 30
 
@@ -16,15 +16,15 @@ const served = (overrides: Partial<ServedSubscription>): ServedSubscription => (
 })
 
 describe('readPlans', () => {
-  it('names each plan by its size and its price for its period', () => {
+  it('reads the name without Numen in front, the size and the price for the period of each plan', () => {
     const plans = readPlans([
-      { id: 'plus-month', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-      { id: 'plus-year', quotaBytes: 100 * GB, priceCents: 4850, currency: 'CHF', period: 'year' },
+      { id: 'plus-month', name: 'Numen Plus', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' },
+      { id: 'plus-year', name: 'Plus', quotaBytes: 100 * GB, priceCents: 4850, currency: 'CHF', period: 'year' },
     ])
 
-    expect(plans.map((one) => [one.size, one.price, one.isYearly])).toEqual([
-      ['100 GB', '$5 / month', false],
-      ['100 GB', '48.50 CHF / year', true],
+    expect(plans.map((one) => [one.name, one.size, one.price, one.isYearly])).toEqual([
+      ['Plus', '100 GB', '$5 / month', false],
+      ['Plus', '100 GB', '48.50 CHF / year', true],
     ])
   })
 })
@@ -53,5 +53,16 @@ describe('readSubscription', () => {
     expect(readSubscription(served({ phase: 'none' }))).toBeNull()
     expect(readSubscription(served({ phase: '' }))).toBeNull()
     expect(readSubscription(served({ phase: 'deleted' }))).toBeNull()
+  })
+})
+
+describe('readChoice', () => {
+  it('reads the choice of the account server and the role of the identity in its subscription', () => {
+    expect(readChoice(served({ isChosen: true, role: 'member' }))).toEqual({ isChosen: true, role: 'member' })
+    expect(readChoice(served({ isChosen: false }))).toEqual({ isChosen: false, role: '' })
+  })
+
+  it('reads no choice without an identity', () => {
+    expect(readChoice(served({ hasIdentity: false, isChosen: true }))).toEqual({ isChosen: false, role: '' })
   })
 })

@@ -206,6 +206,28 @@ describe('the home screen', () => {
     home.unmount()
   })
 
+  it('shows the text the agent wrote into the open note without leaving it', async () => {
+    const phone = createStoryPhone()
+    const stream = createVaultStream()
+    const home = await mountHome({ watchVault: stream.watch }, phone)
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(
+      home,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Reading/The Design of Everyday Things.md"]',
+    )
+
+    await phone.clients.notes.writeNote({
+      path: 'Reading/The Design of Everyday Things.md',
+      body: '# The Design of Everyday Things\nA door that needs a sign is a badly designed door.',
+    })
+    stream.send({ paths: ['Reading/The Design of Everyday Things.md'] })
+    await flushPromises()
+
+    expect(home.get('[data-testid="note-page"]').text()).toContain(
+      'A door that needs a sign is a badly designed door.',
+    )
+  })
+
   it('lists the note it opened under Recent', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Notes"]')

@@ -54,6 +54,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         words: services.value.words,
         settings: services.value.account.settings,
         subscription: services.value.account.subscription,
+        cloudData: services.value.account.cloudData,
         search: services.value.searchSettings,
         timer: services.value.device.timer,
         language,

@@ -10,10 +10,11 @@ export interface NoteEditorOptions {
 
 /**
  * The note of the sheet: reading it when the sheet opens, which reports the error and closes when
- * the core refuses it, and writing it, which closes the sheet or reports the error.
+ * the core refuses it, reading it again after it changed underneath, and writing it, which closes the sheet or reports
+ * the error.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-  const { prose, isReading, read, keep } = createOpenNote(options.notes, options.path)
+  const { prose, isReading, read, refresh, keep } = createOpenNote(options.notes, options.path)
 
   async function readNote(): Promise<void> {
     const answer = await read()
@@ -39,7 +40,9 @@ export function createNoteEditor(options: NoteEditorOptions) {
     prose,
     isReading,
     setProse,
+    path: options.path,
     open: () => runInBackground(readNote(), reportFailure),
+    refresh: () => runInBackground(refresh(), reportFailure),
     save: () => runInBackground(writeNote(), reportFailure),
   }
 }
