@@ -82,8 +82,6 @@ func (u *UseCase) Create(ctx context.Context, path, text string) (int, error) {
 	return len(data), nil
 }
 
-// isNote reports whether the file at the path is a note, which the note tools read and write so that
-// its frontmatter changes only through them.
 func isNote(path string) bool {
 	return strings.EqualFold(pathpkg.Ext(path), domain.NoteExtension)
 }

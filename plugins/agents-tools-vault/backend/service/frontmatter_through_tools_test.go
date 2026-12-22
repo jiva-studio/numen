@@ -8,7 +8,7 @@ import (
 
 const entropyFrontmatter = "---\nid: 01H7X1234567890ABCDEFGHJK\ntitle: Entropy Concept\n---\n"
 
-func TestNoteReadGivesTheProseWithoutTheFrontmatterBlock(t *testing.T) {
+func TestNoteReadReturnsTheProseWithoutTheFrontmatterBlock(t *testing.T) {
 	_, svc := setupTestVault()
 	registry, err := svc.BuildRegistry()
 	if err != nil {

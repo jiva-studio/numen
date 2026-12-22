@@ -136,7 +136,6 @@ func (u *UseCase) save(ctx context.Context, path, body, token string) (domain.Fi
 	return stat, len(content), nil
 }
 
-// replaceBody returns the note in data with its prose replaced by body and its frontmatter unchanged.
 func replaceBody(data []byte, body string) ([]byte, error) {
 	doc, err := markdown.Open(data)
 	if err != nil {
