@@ -101,6 +101,7 @@ describe('the fixtures of the subscription methods', () => {
           currency: 'USD',
           period: 'month',
           isRecommended: true,
+          usageMultiple: 5,
         },
         {
           id: 'plus-yearly',
@@ -110,6 +111,7 @@ describe('the fixtures of the subscription methods', () => {
           currency: 'USD',
           period: 'year',
           isRecommended: true,
+          usageMultiple: 5,
         },
         {
           id: 'pro',

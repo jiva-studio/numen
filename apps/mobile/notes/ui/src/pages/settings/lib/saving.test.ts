@@ -9,6 +9,7 @@ const plan = (quotaBytes: number, isYearly: boolean, priceCents: number): Subscr
   name: '',
   size: '',
   quotaBytes,
+  usageMultiple: 0,
   isYearly,
   price: '',
   priceCents,

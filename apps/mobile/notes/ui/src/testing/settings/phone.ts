@@ -81,14 +81,14 @@ const DECLARING = [
 
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
-  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, priceCents: 1200, currency: 'USD', period: 'month' },
-  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, priceCents: 2500, currency: 'USD', period: 'month' },
-  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 5000, currency: 'USD', period: 'month' },
-  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, priceCents: 4800, currency: 'USD', period: 'year' },
-  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, priceCents: 12000, currency: 'USD', period: 'year' },
-  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, priceCents: 24000, currency: 'USD', period: 'year' },
-  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 48000, currency: 'USD', period: 'year' },
+  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 500, currency: 'USD', period: 'month' },
+  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 1200, currency: 'USD', period: 'month' },
+  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 2500, currency: 'USD', period: 'month' },
+  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 5000, currency: 'USD', period: 'month' },
+  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 4800, currency: 'USD', period: 'year' },
+  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 12000, currency: 'USD', period: 'year' },
+  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 24000, currency: 'USD', period: 'year' },
+  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 48000, currency: 'USD', period: 'year' },
 ] as const
 
 /** The subscription of the identity as the account server answers it. */
