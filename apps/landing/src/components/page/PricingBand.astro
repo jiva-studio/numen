@@ -27,14 +27,17 @@ const RECOMMENDED: PlanId = 'pro'
 
 const PLANS = PRODUCTS.map((plan) => ({ ...plan, prices: getPlanPrices(PUBLIC_PADDLE_ENVIRONMENT, plan.id) }))
 
-const LINKS = [
+const DOCUMENTS = [
   { href: '/sync/terms/', text: 'Terms' },
   { href: '/sync/privacy/', text: 'Privacy' },
   { href: '/sync/refunds/', text: 'Refunds' },
-  { href: '/sync/support/', text: 'Support' },
   { href: 'https://www.paddle.com/legal/buyer-terms', text: 'Paddle Buyer Terms' },
-  { href: '/pro/key/', text: 'Lost your key?' },
+]
+
+const SUBSCRIBER_LINKS = [
   { href: getCustomerPortalUrl(PUBLIC_PADDLE_ENVIRONMENT), text: 'Manage subscription' },
+  { href: '/pro/key/', text: 'Lost your key?' },
+  { href: '/sync/support/', text: 'Support' },
 ]
 ---
 
@@ -118,9 +121,15 @@ const LINKS = [
             checkout. Paddle sells the subscription as merchant of record.
           </p>
           <ul class="pricing-note__links">
-            {LINKS.map((link) => <li><a href={link.href}>{link.text}</a></li>)}
+            {DOCUMENTS.map((link) => <li><a href={link.href}>{link.text}</a></li>)}
           </ul>
         </div>
+      </div>
+      <div class="pricing-subscriber">
+        <p>Already subscribed?</p>
+        <ul class="pricing-note__links">
+          {SUBSCRIBER_LINKS.map((link) => <li><a href={link.href}>{link.text}</a></li>)}
+        </ul>
       </div>
     </div>
 

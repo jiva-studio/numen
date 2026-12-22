@@ -1643,6 +1643,7 @@ h2 {
   margin-top: 0.6rem;
 }
 
+.pricing-note__links a,
 .pricing-note a {
   color: var(--rust);
   text-decoration: underline;
@@ -1660,6 +1661,27 @@ h2 {
   margin: 0.6rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+.pricing-subscriber {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 1.5rem;
+  padding: 1rem 1.6rem;
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+  font-size: 0.9rem;
+  line-height: var(--numen-line-height-relaxed);
+}
+
+.pricing-subscriber p,
+.pricing-subscriber .pricing-note__links {
+  margin: 0;
+}
+
+.pricing-subscriber p {
+  font-weight: var(--numen-weight-heavy);
 }
 
 :root:has(.pricing-dialog[open]) {
@@ -1743,6 +1765,10 @@ h2 {
 
   .pricing-note {
     padding: 1.25rem;
+  }
+
+  .pricing-subscriber {
+    padding: 1rem 1.25rem;
   }
 
   .pricing__plan + .pricing__plan {
