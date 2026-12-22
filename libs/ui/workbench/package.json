@@ -37,7 +37,7 @@
     "reka-ui": "^2.12.0"
   },
   "devDependencies": {
-    "@lucide/vue": "^1.91.0",
+    "@lucide/vue": "^1.92.0",
     "@storybook/addon-docs": "^11.0.3",
     "@storybook/addon-vitest": "^11.0.3",
     "@storybook/vue3-vite": "^11.0.3",

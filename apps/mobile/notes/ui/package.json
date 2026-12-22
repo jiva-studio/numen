@@ -18,11 +18,11 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
-    "@capacitor/android": "^8.6.3",
+    "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.6.3",
     "@capacitor/preferences": "^8.0.1",
     "@connectrpc/connect": "^2.4.1",
-    "@lucide/vue": "^1.91.0",
+    "@lucide/vue": "^1.92.0",
     "@numen/core-client": "*",
     "@numen/mobile-ui": "*",
     "@numen/plugin-host": "*",
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^8.6.3",
+    "@capacitor/cli": "^8.7.1",
     "@storybook/addon-vitest": "^11.0.3",
     "@storybook/vue3-vite": "^11.0.3",
     "@types/node": "^26.6.12",
