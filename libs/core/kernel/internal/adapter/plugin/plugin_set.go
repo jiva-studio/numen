@@ -42,7 +42,6 @@ type PluginSet struct {
 	mode        modeReader
 	core        manifest.CoreClaims
 	revocations *supervision.Slot[RevocationList]
-	build       string
 
 	mu       sync.RWMutex
 	plugins  map[string]manifest.DiscoveredPlugin
@@ -52,21 +51,19 @@ type PluginSet struct {
 }
 
 // PluginSetDeps are what a PluginSet reads: the supervisors of the running plugins, the values of their settings and
-// the mode of the host, the contributions the core makes itself, which no plugin may make, the slot of the
-// revocation list of the public registry, where a nil Revocations revokes nothing, and the build of the binary the
-// built-in plugins are linked into.
+// the mode of the host, the contributions the core makes itself, which no plugin may make, and the slot of the
+// revocation list of the public registry; a nil Revocations revokes nothing.
 type PluginSetDeps struct {
 	Supervisors *supervision.Supervisors
 	Values      *SettingValues
 	Mode        *Mode
 	Core        manifest.CoreClaims
 	Revocations *supervision.Slot[RevocationList]
-	Build       string
 }
 
 func NewPluginSet(d PluginSetDeps) *PluginSet {
 	return &PluginSet{
-		sups: d.Supervisors, values: d.Values, mode: d.Mode, core: d.Core, revocations: d.Revocations, build: d.Build,
+		sups: d.Supervisors, values: d.Values, mode: d.Mode, core: d.Core, revocations: d.Revocations,
 		plugins:  make(map[string]manifest.DiscoveredPlugin),
 		onDisk:   make(map[string]bool),
 		builtIns: make(map[string]builtInPlugin),
@@ -205,7 +202,7 @@ func (s *PluginSet) getLaunch(p manifest.DiscoveredPlugin) supervision.Launch {
 	v, release := s.getView()
 	defer release()
 	launch := supervision.Launch{Plugin: p, BuiltIn: nil, Requirements: v.getRequirements(p), VaultPath: s.mode.GetVaultPath()}
-	if builtIn, ok := v.findBuiltIn(p.Manifest.ID); ok {
+	if builtIn, ok := s.builtIns[p.Manifest.ID]; ok && !s.onDisk[p.Manifest.ID] {
 		launch.BuiltIn = &supervision.BuiltIn{Serve: builtIn.serve}
 	}
 	return launch
@@ -324,27 +321,6 @@ func (s *PluginSet) addBuiltIn(p manifest.DiscoveredPlugin, serve func(vars map[
 
 func (v setView) listProblems() []manifestjson.DiscoveryProblem {
 	return v.set.problems
-}
-
-func (v setView) findBuiltIn(pluginID string) (builtInPlugin, bool) {
-	builtIn, ok := v.set.builtIns[pluginID]
-	return builtIn, ok && !v.set.onDisk[pluginID]
-}
-
-// GetCodeVersion returns the version of the code the plugin runs, or an empty string for an unknown plugin: its
-// manifest version and, for a built-in plugin, the build of the binary it is linked into as semver build metadata.
-// A built-in manifest keeps 0.0.0 from one build to the next.
-func (s *PluginSet) GetCodeVersion(pluginID string) string {
-	v, release := s.getView()
-	defer release()
-	discovered, ok := v.get(pluginID)
-	if !ok {
-		return ""
-	}
-	if _, isLinked := v.findBuiltIn(pluginID); isLinked && s.build != "" {
-		return discovered.Manifest.Version + "+" + s.build
-	}
-	return discovered.Manifest.Version
 }
 
 // errProviderIDTaken is a plugin found on disk under the id of a built-in plugin that provides connection

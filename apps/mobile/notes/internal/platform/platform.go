@@ -24,5 +24,13 @@ type Inputs struct {
 // On Android the host name is "localhost".
 type DeviceName string
 
+// GetPageOrigin returns the origin the core allows: PageOrigin, or page where the platform names none.
+func (in Inputs) GetPageOrigin(page string) string {
+	if in.PageOrigin == "" {
+		return page
+	}
+	return in.PageOrigin
+}
+
 // GetInstanceName returns the name with no surrounding space.
 func (n DeviceName) GetInstanceName() string { return strings.TrimSpace(string(n)) }

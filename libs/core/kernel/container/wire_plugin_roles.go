@@ -70,10 +70,10 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 	failures := supervision.NewFailures(sups, clock, errs, sink)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}
 	revocations := &supervision.Slot[plugin.RevocationList]{}
-	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations, Build: build})
-	files := storage.New(errs.Report, set.GetCodeVersion)
+	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations})
+	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink, Build: build})
+	files := storage.New(errs.Report, config.GetCodeVersion)
 	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
-	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink})
 	processes := supervision.NewProcesses(sups, clock, errs.Report, services, files, config.GetProcessNice)
 	stopper := supervision.NewStopper(sups, processes, services, clock, errs.Report, processes.Output.Record)
 	evictor := supervision.NewEvictor(stopper)

@@ -13,9 +13,8 @@ import (
 // plugin processes the account of the installation and receives, before the discovery, what follows the presence of
 // its identity for them. RegisterBuiltIn, when set, registers the plugins linked into the application after the discovery.
 // Revocations lists the plugin versions the host treats as revoked, or is nil. Clock, when set, is the clock of the
-// host in place of the clock of res. Build names the build of the application binary the built-in plugins are linked
-// into, so that what the host keeps of their answers across processes is asked again after an update; an empty Build
-// names none.
+// host in place of the clock of res. Build names the build of the application, so that what the host keeps of the
+// answers of the plugins across processes is asked again after an update; an empty Build names none.
 type PluginHostRequest struct {
 	Target          string
 	Dirs            []string

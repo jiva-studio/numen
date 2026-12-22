@@ -70,11 +70,6 @@ func (r *Registry) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	return p, true
 }
 
-// GetCodeVersion answers for a disabled plugin too, and in safe mode, as PluginSet.GetCodeVersion.
-func (r *Registry) GetCodeVersion(pluginID string) string {
-	return r.set.GetCodeVersion(pluginID)
-}
-
 // FindModelDependency returns the model that the manifest of an enabled plugin declares under id.
 func (r *Registry) FindModelDependency(pluginID, id string) (manifest.DependencyRequirement, bool) {
 	p, ok := r.GetPlugin(pluginID)
