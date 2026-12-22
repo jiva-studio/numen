@@ -34,7 +34,7 @@ interface VaultItemsDeps {
 export function useVaultItems(deps: VaultItemsDeps) {
   const note = useNotePage(deps.notes, deps.onError, deps.pages.back)
   const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) =>
-    note.applyChange(event.paths),
+    note.applyChange(event.paths ?? []),
   )
   const downloads = useDownload(deps.files, deps.onError)
   const openingPath = ref('')

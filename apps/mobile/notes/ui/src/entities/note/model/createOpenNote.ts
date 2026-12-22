@@ -10,6 +10,7 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
   const isReading = ref(true)
   let hasRead = false
   let readProse = ''
+  let lastRead = 0
   let baseline: NoteBaseline | null = null
 
   const applyRead = (answer: NoteRead): void => {
@@ -24,6 +25,7 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
   /** Reads the note into `prose`. */
   async function read(): Promise<Result<null>> {
     isReading.value = true
+    lastRead += 1
     try {
       const answer = await notes.readNote(path)
       if (!answer.ok) return answer
@@ -40,8 +42,9 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
    */
   async function refresh(): Promise<void> {
     if (isReading.value || !hasRead || hasEdits()) return
+    const asked = ++lastRead
     const answer = await notes.readNote(path)
-    if (answer.ok && !isReading.value && !hasEdits()) applyRead(answer.value)
+    if (answer.ok && asked === lastRead && !hasEdits()) applyRead(answer.value)
   }
 
   /** Writes `prose` against the version `read` gave; refuses until a read has succeeded. */
