@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('the note of a device that joined the identity', () => {
-  it('stands until the page was left once', async () => {
+  it('is listed until the page was left once', async () => {
     setNow('2026-12-21T12:00:00Z')
     const { core, api } = await createPhone()
     core.addDevice(IMAC)

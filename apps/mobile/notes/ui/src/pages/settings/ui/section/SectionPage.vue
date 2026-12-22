@@ -52,6 +52,10 @@ const transitions = [
 ]
 
 /* -------------------------------- Handlers -------------------------------- */
+function onLeaveAccount(): void {
+  runInBackground(props.screen.account.devices.markSeen(), reportFailure)
+}
+
 function onChooseLanguage(id: string): void {
   runInBackground(language.save(readDictationLanguage(id)), reportFailure)
 }
@@ -86,6 +90,7 @@ function onChooseTransition(id: string): void {
       @link="emit('link')"
       @replace="emit('replace')"
       @keep="emit('keep')"
+      @leave="onLeaveAccount"
     />
     <SubscriptionPage
       v-else-if="block === 'subscription'"
