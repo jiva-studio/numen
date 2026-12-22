@@ -119,7 +119,9 @@ const openSyncChat = async (canvasElement: HTMLElement) => {
 export const AChatWithUndo: Story = {
   play: async ({ canvasElement }) => {
     const page = await openSyncChat(canvasElement)
-    await expect(await page.findAllByRole('button', { name: 'Undo' })).toHaveLength(2)
+    const buttons = await page.findAllByRole('button', { name: 'Undo' })
+    await expect(buttons).toHaveLength(2)
+    buttons[0]!.scrollIntoView({ block: 'center' })
   },
 }
 
@@ -129,7 +131,8 @@ export const AnUndoneReplyInAChat: Story = {
     const page = await openSyncChat(canvasElement)
     const [earlier] = await page.findAllByRole('button', { name: 'Undo' })
     await userEvent.click(earlier!)
-    await expect(await page.findByText('Undone: Offline sync design')).toBeInTheDocument()
+    const note = await page.findByText('Undone: Offline sync design')
+    note.scrollIntoView({ block: 'center' })
     await expect(within(canvasElement).getByRole('region', { name: 'Page' })).toHaveTextContent(
       'It is the last item under Open questions',
     )
