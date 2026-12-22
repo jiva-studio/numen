@@ -60,6 +60,10 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Capacitor's JavaScript and native halves move to a new major together,
+      # with the Android project; that migration is #4318.
+      - dependency-name: "@capacitor/*"
+        update-types: ["version-update:semver-major"]
 
   # The Android project of the mobile app.
   - package-ecosystem: gradle
