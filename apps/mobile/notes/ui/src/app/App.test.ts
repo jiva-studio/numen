@@ -7,7 +7,6 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import type * as Capacitor from '@capacitor/core'
 import type * as Ui from '@numen/ui'
 import { CapacitorException } from '@capacitor/core'
-import { formatErrorMessage } from '@numen/result'
 import { START_WORDS } from '@/features/app-start'
 import { PlexTab } from '@/pages/plex'
 import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
@@ -335,7 +334,7 @@ describe('App startup and page wiring', () => {
     app.unmount()
   })
 
-  it('says the generic formatted message when NumenCore.start rejects with a native exception', async () => {
+  it('says Numen did not answer when NumenCore.start rejects with a native exception', async () => {
     const caughtError = new CapacitorException(
       'mkdir /data/user/0/md.numen.sample/files/vault: permission denied',
     )
@@ -344,7 +343,7 @@ describe('App startup and page wiring', () => {
     await flushPromises()
 
     const error = app.get('[data-testid="error"]')
-    expect(error.text()).toContain(formatErrorMessage(caughtError))
+    expect(error.text()).toContain(START_WORDS.noAnswer)
     expect(error.text()).not.toContain('permission denied')
 
     app.unmount()

@@ -5,7 +5,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { useAppStart, type CoreWatch } from './useAppStart'
+import { WORDS } from '../words'
 
 const mounted: { unmount: () => void }[] = []
 
@@ -91,7 +93,16 @@ describe('useAppStart', () => {
     await flushPromises()
 
     expect(app.value.value).toBeNull()
-    expect(app.errorMessage.value).not.toBe('')
+    expect(app.errorMessage.value).toBe(WORDS.noAnswer)
+  })
+
+  it('says the message a failure of the core carries', async () => {
+    const app = mountStart(async () => {
+      throw new ConnectError('numen is still starting', Code.Unavailable)
+    }, KEPT)
+    await flushPromises()
+
+    expect(app.errorMessage.value).toBe('numen is still starting')
   })
 
   it('keeps what it holds when the app is shown again and the core is where it was', async () => {
