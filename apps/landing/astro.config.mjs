@@ -7,7 +7,7 @@ import { remarkSeller } from './src/plugins/remark-seller.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
-const UNLISTED_PAGES = new Set(['/sync/checkout/', '/sync/key/'])
+const UNLISTED_PAGES = new Set(['/sync/', '/sync/checkout/', '/sync/key/'])
 
 /**
  * Static output: the whole site is files, and the page has nothing to ask a
@@ -17,8 +17,8 @@ const UNLISTED_PAGES = new Set(['/sync/checkout/', '/sync/key/'])
  * from it. Every page is a folder with an `index.html` and its address ends
  * in a slash: links, canonical URLs and the sitemap use that one form.
  *
- * The sitemap lists every page except those of a single purchase, which are
- * not indexed.
+ * The sitemap lists every page except those of a single purchase and the former
+ * address of the plans, which are not indexed.
  *
  * Markdown is sanitized because the plugin catalog renders the READMEs and
  * release notes of plugins published outside this repository.

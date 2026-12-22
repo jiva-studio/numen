@@ -1,9 +1,9 @@
-/** What the monthly allowance of Numen Compute of a plan comes to, spent on one of the two. */
-const PLAN_GIVES: Readonly<Partial<Record<string, string>>> = {
-  Light: '≈ 100 questions or 1 hour of dictation',
-  Pro: '≈ 600 questions or 5 hours of dictation',
-  Max: '≈ 1,500 questions or 14 hours of dictation',
-  Ultra: '≈ 3,500 questions or 32 hours of dictation',
+/** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
+const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
+  Light: '1× usage',
+  Pro: '6× usage',
+  Max: '16× usage',
+  Ultra: '36× usage',
 }
 
 /** The words of the settings screen of the phone. */
@@ -120,7 +120,7 @@ export const WORDS = {
   storage: 'Storage',
   storageDetail: 'Space used by your synced vaults',
   planDetail: (name: string, size: string): string =>
-    [PLAN_GIVES[name] ?? '', size].filter((part) => part !== '').join(', '),
+    [PLAN_USAGE[name] ?? '', size].filter((part) => part !== '').join(', '),
   termsOfUse: 'Terms of Use',
   privacyPolicy: 'Privacy Policy',
   updatePaymentMethod: 'Update payment method',

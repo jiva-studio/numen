@@ -1,6 +1,7 @@
 ---
 /** How Numen Sync works: where the encryption happens, and the term of the account. */
 import LucideIcon from './LucideIcon.astro'
+import SyncStage from './SyncStage.astro'
 
 const PATH = [
   { icon: 'laptop', key: 'sync_path_1', title: 'Your device', text: 'Encrypts the files' },
@@ -18,11 +19,11 @@ const TERMS = [
 ]
 ---
 
-<section class="band band--paper" id="sync">
+<section class="band band--cream" id="sync">
   <div class="container">
     <div class="section-head">
-      <p class="section-kicker">How it works</p>
-      <h2>Private by design.</h2>
+      <p class="section-kicker">How sync works</p>
+      <h2>The server cannot read your vaults.</h2>
       <p>
         Your notes stay plain Markdown files on your disk. Sync carries only an encrypted copy from one
         device to the others.
@@ -70,5 +71,7 @@ const TERMS = [
         }
       </div>
     </div>
+
+    <SyncStage />
   </div>
 </section>

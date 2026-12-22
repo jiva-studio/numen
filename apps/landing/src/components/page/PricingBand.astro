@@ -1,5 +1,8 @@
 ---
-/** The Numen plans, which differ in the monthly allowance of Numen Compute and in storage, and what every plan includes. */
+/**
+ * The top of the Numen Pro page: what the subscription is and its plans side by side, each with its price, its usage
+ * of Numen Compute as a multiple of Light, its storage, and the button that opens its checkout.
+ */
 import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT } from 'astro:env/client'
 import { DOCS } from './site'
 import { checkClientToken, getCustomerPortalUrl, getPlanPrices, type PlanId } from './syncPrices'
@@ -9,133 +12,122 @@ checkClientToken(PUBLIC_PADDLE_ENVIRONMENT, PUBLIC_PADDLE_CLIENT_TOKEN)
 const PRODUCTS: {
   id: PlanId
   name: string
+  text: string
   monthly: number
   yearly: number
-  questions: string
-  speech: string
+  usage: number
   gigabytes: number
-  isPicked: boolean
 }[] = [
-  { id: 'light', name: 'Light', monthly: 5, yearly: 4, questions: '100', speech: '1 hour', gigabytes: 2, isPicked: false },
-  { id: 'pro', name: 'Pro', monthly: 12, yearly: 10, questions: '600', speech: '5 hours', gigabytes: 20, isPicked: true },
-  { id: 'max', name: 'Max', monthly: 25, yearly: 20, questions: '1,500', speech: '14 hours', gigabytes: 100, isPicked: false },
-  { id: 'ultra', name: 'Ultra', monthly: 50, yearly: 40, questions: '3,500', speech: '32 hours', gigabytes: 250, isPicked: false },
+  { id: 'light', name: 'Light', text: 'Your notes on every computer.', monthly: 5, yearly: 4, usage: 1, gigabytes: 2 },
+  { id: 'pro', name: 'Pro', text: 'The agent at hand every day.', monthly: 12, yearly: 10, usage: 6, gigabytes: 20 },
+  { id: 'max', name: 'Max', text: 'Long recordings and big vaults.', monthly: 25, yearly: 20, usage: 16, gigabytes: 100 },
+  { id: 'ultra', name: 'Ultra', text: 'The agent at work all day.', monthly: 50, yearly: 40, usage: 36, gigabytes: 250 },
 ]
+const RECOMMENDED: PlanId = 'pro'
 
 const PLANS = PRODUCTS.map((plan) => ({ ...plan, prices: getPlanPrices(PUBLIC_PADDLE_ENVIRONMENT, plan.id) }))
 
-const INCLUDED = [
-  { title: 'Numen agent', text: 'Ask about your notes, and have it write, link and sort them. No key of an AI provider needed.' },
-  { title: 'Speech to text', text: 'Turn recordings and dictation into text that you can search.' },
-  { title: 'Sync between your devices', text: 'Vault files are encrypted on your device before upload.' },
-  { title: 'All your vaults and devices', text: 'One subscription covers every vault, with no device limit.' },
+const LINKS = [
+  { href: '/sync/terms/', text: 'Terms' },
+  { href: '/sync/privacy/', text: 'Privacy' },
+  { href: '/sync/refunds/', text: 'Refunds' },
+  { href: '/sync/support/', text: 'Support' },
+  { href: 'https://www.paddle.com/legal/buyer-terms', text: 'Paddle Buyer Terms' },
+  { href: '/sync/key/', text: 'Lost your key?' },
+  { href: getCustomerPortalUrl(PUBLIC_PADDLE_ENVIRONMENT), text: 'Manage subscription' },
 ]
 ---
 
-<section class="band band--cream" id="pricing">
+<section class="hero" id="pricing">
   <div class="container">
-    <div class="section-head">
-      <p class="section-kicker">Pricing</p>
-      <h2>One plan for all of it.</h2>
-      <p>
-        Every plan has everything listed below. A larger plan gives more of the agent, more speech to
-        text and more storage.
-      </p>
-    </div>
-
-    <div class="pricing">
+    <div class="pricing-head">
+      <div class="pricing-head__copy">
+        <p class="eyebrow">
+          <span></span>
+          <b>Numen Pro</b>
+        </p>
+        <h1>Sync, agent and speech in one plan.</h1>
+        <p class="hero-lede">
+          Numen is free and works on your computer alone. Numen Pro adds what needs a server: your vaults on every
+          computer, an agent that is ready to use, and recordings turned into text.
+        </p>
+      </div>
       <div class="pricing__period" role="radiogroup" aria-label="Billing period">
         <label class="pricing__period-option">
           <input class="pricing__period-choice" type="radio" name="billing" value="monthly" checked />
           <span>Monthly</span>
         </label>
-        <div class="pricing__period-divider" aria-hidden="true"></div>
         <label class="pricing__period-option">
           <input class="pricing__period-choice" type="radio" name="billing" value="yearly" />
           <span>Yearly</span>
           <small>Save up to 20%</small>
         </label>
       </div>
-
-      <div class="pricing__plans" role="radiogroup" aria-label="Plan">
-        {
-          PLANS.map((plan) => (
-            <label class="pricing__plan">
-              <input
-                class="pricing__choice"
-                type="radio"
-                name="plan"
-                value={plan.id}
-                checked={plan.isPicked}
-                data-monthly-price={`$${plan.monthly}`}
-                data-yearly-price={`$${plan.yearly}`}
-                data-billed-yearly={`$${plan.yearly * 12}`}
-                data-monthly-price-id={plan.prices.monthly}
-                data-yearly-price-id={plan.prices.yearly}
-              />
-              <span class="pricing__main">
-                <span class="pricing__name">{plan.name}</span>
-                <span class="pricing__gives">
-                  ≈ {plan.questions} agent questions or {plan.speech} of speech to text a month
-                </span>
-                <span class="pricing__storage">{plan.gigabytes} GB of storage</span>
-              </span>
-              <span class="pricing__side">
-                <span class="pricing__price">
-                  <b data-price>{`$${plan.monthly}`}</b>
-                  <span>/ month</span>
-                </span>
-                <small class="pricing__billed" data-billed>billed monthly</small>
-              </span>
-            </label>
-          ))
-        }
-      </div>
-
-      <div class="pricing__included">
-        <ul class="pricing__list">
-          {
-            INCLUDED.map((item) => (
-              <li>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </li>
-            ))
-          }
-        </ul>
-      </div>
-
-      <div class="pricing__footer">
-        <div class="pricing__buy">
-          <div class="pricing__note">
-            <p><a href={`${DOCS}/subscribe-sync/#buy-in-the-app`}>Choose a plan in the app</a>, or subscribe here and <a href={`${DOCS}/subscribe-sync/#buy-on-the-website-and-enter-the-key`}>enter the key in the desktop app</a>.</p>
-            <p>
-              The agent and speech to text share one monthly allowance; the figures show it spent on one of them. Prices are in USD. Where prices are shown before tax, as in the United States and Canada, the tax is added at checkout. Paddle sells the subscription as merchant of record. <a href="/sync/terms/">Terms</a> · <a href="/sync/privacy/">Privacy</a> · <a href="/sync/refunds/">Refunds</a> · <a href="/sync/support/">Support</a> · <a href="https://www.paddle.com/legal/buyer-terms">Paddle Buyer Terms</a> · <a href="/sync/key/">Lost your key?</a> · <a href={getCustomerPortalUrl(PUBLIC_PADDLE_ENVIRONMENT)}>Manage subscription</a>
-            </p>
-          </div>
-          <div class="pricing__actions">
-            <a class="button pricing__download" href="#get">
-              <span class="pricing__buy-text">
-                <b>Download Numen</b>
-                <span>Choose your plan in the app</span>
-              </span>
-            </a>
-            <button class="button pricing__subscribe" type="button">
-              <span class="pricing__buy-text">
-                <b>Subscribe</b>
-                <span>Enter the key in the app</span>
-              </span>
-            </button>
-          </div>
-          <dialog class="pricing-dialog" data-pricing-error aria-labelledby="pricing-error-title">
-            <form class="pricing-dialog__card" method="dialog">
-              <h2 class="pricing-dialog__title" id="pricing-error-title">Checkout did not open</h2>
-              <p class="pricing-dialog__text" data-pricing-error-text></p>
-              <button class="button pricing-dialog__ok">OK</button>
-            </form>
-          </dialog>
-        </div>
-      </div>
     </div>
+
+    <ul class="pricing">
+      {
+        PLANS.map((plan) => (
+          <li class:list={['pricing__plan', { 'pricing__plan--recommended': plan.id === RECOMMENDED }]}>
+            <h2 class="pricing__name">{plan.name}</h2>
+            <p class="pricing__text">{plan.text}</p>
+            <p class="pricing__price">
+              <b data-price>{`$${plan.monthly}`}</b>
+              <span>/ month</span>
+            </p>
+            <p class="pricing__billed" data-billed>billed monthly</p>
+            <button
+              class="button pricing__subscribe"
+              type="button"
+              aria-label={`Subscribe to ${plan.name}`}
+              data-monthly-price={`$${plan.monthly}`}
+              data-yearly-price={`$${plan.yearly}`}
+              data-billed-yearly={`$${plan.yearly * 12}`}
+              data-monthly-price-id={plan.prices.monthly}
+              data-yearly-price-id={plan.prices.yearly}
+            >
+              Subscribe
+            </button>
+            <dl class="pricing__gives">
+              <div>
+                <dt>Usage</dt>
+                <dd>{plan.usage}×</dd>
+              </div>
+              <div>
+                <dt>Storage</dt>
+                <dd>{plan.gigabytes} GB</dd>
+              </div>
+            </dl>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="pricing-note">
+      <p>
+        Usage is what the agent, speech to text and search by meaning share each month.
+        <a href={`${DOCS}/subscribe-sync/#the-plans`}>See how much that is</a>. Every plan covers all your vaults, with
+        no device limit.
+      </p>
+      <p>
+        You get a key to enter in the app. Or <a href={`${DOCS}/subscribe-sync/#buy-in-the-app`}>subscribe in the app</a>,
+        without a key.
+      </p>
+      <p class="pricing-note__legal">
+        Prices are in USD. Where prices are shown before tax, as in the United States and Canada, the tax is added at
+        checkout. Paddle sells the subscription as merchant of record.
+      </p>
+      <ul class="pricing-note__links">
+        {LINKS.map((link) => <li><a href={link.href}>{link.text}</a></li>)}
+      </ul>
+    </div>
+
+    <dialog class="pricing-dialog" data-pricing-error aria-labelledby="pricing-error-title">
+      <form class="pricing-dialog__card" method="dialog">
+        <h2 class="pricing-dialog__title" id="pricing-error-title">Checkout did not open</h2>
+        <p class="pricing-dialog__text" data-pricing-error-text></p>
+        <button class="button pricing-dialog__ok">OK</button>
+      </form>
+    </dialog>
   </div>
 </section>

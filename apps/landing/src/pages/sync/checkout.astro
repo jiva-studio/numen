@@ -7,7 +7,7 @@ import Page from '../../layouts/Page.astro'
 import { getProduct } from '../../components/page/products'
 import { PADDLE_JS } from '../../scripts/paddle'
 
-const product = getProduct('sync')
+const product = getProduct('pro')
 ---
 
 <Page title="Checkout — Numen Sync" description="Pay for a Numen Sync subscription." noindex>
@@ -47,7 +47,7 @@ const product = getProduct('sync')
 
       <p class="checkout__message checkout__message--error" role="alert" data-checkout-error hidden></p>
       <p class="checkout__message" data-checkout-empty hidden>
-        No checkout is open. <a href="/sync/#pricing">Choose a plan</a>.
+        No checkout is open. <a href="/pro/">Choose a plan</a>.
       </p>
     </div>
   </main>

@@ -15,12 +15,12 @@ function getWaitText(seconds: number): string {
   return ` Try again in ${Math.ceil(seconds / 86_400)} days.`
 }
 
-/** What the monthly allowance of Numen Compute of a plan comes to, spent on one of the two. */
-const PLAN_GIVES: Readonly<Partial<Record<string, readonly string[]>>> = {
-  Light: ['≈ 100 agent questions', 'or 1 hour of speech to text'],
-  Pro: ['≈ 600 agent questions', 'or 5 hours of speech to text'],
-  Max: ['≈ 1,500 agent questions', 'or 14 hours of speech to text'],
-  Ultra: ['≈ 3,500 agent questions', 'or 32 hours of speech to text'],
+/** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
+const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
+  Light: '1× usage',
+  Pro: '6× usage',
+  Max: '16× usage',
+  Ultra: '36× usage',
 }
 
 export const WORDS = {
@@ -35,7 +35,7 @@ export const WORDS = {
   choosePlanTitle: 'Choose a plan',
   plansLoading: 'Loading the plans…',
   recommended: 'Recommended',
-  planGives: PLAN_GIVES,
+  planUsage: PLAN_USAGE,
   planStorage: (size: string): string => `${size} of storage`,
   planIncludes: [
     {
@@ -44,7 +44,7 @@ export const WORDS = {
     },
     {
       title: 'Agent and speech to text',
-      text: 'The Numen agent, transcription and search by meaning share one monthly allowance.',
+      text: 'The Numen agent, transcription and search by meaning share the usage of the plan.',
     },
     {
       title: 'Unlimited devices',

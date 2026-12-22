@@ -1,5 +1,5 @@
 /** The products the site has a page for, and those that are announced. */
-export type ProductId = 'numen' | 'flashcards' | 'sync'
+export type ProductId = 'numen' | 'flashcards' | 'pro'
 
 type Product = {
   id: ProductId
@@ -39,13 +39,13 @@ export const PRODUCTS: readonly Product[] = [
     text: 'Remember what is in your notes, a few minutes a day.',
   },
   {
-    id: 'sync',
-    name: 'Numen Sync',
-    sub: 'Sync',
-    href: '/sync/',
+    id: 'pro',
+    name: 'Numen Pro',
+    sub: 'Pro',
+    href: '/pro/',
     icon: '/sync.svg',
-    key: 'product_sync',
-    text: 'End-to-end encrypted vault sync for macOS, Windows and Linux.',
+    key: 'product_pro',
+    text: 'Sync, the agent and speech to text in one subscription.',
   },
 ]
 

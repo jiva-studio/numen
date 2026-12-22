@@ -1,0 +1,101 @@
+---
+/**
+ * The page of Numen Pro, the one subscription: its plans, then what they give: sync, the agent and speech to text.
+ */
+import Page from '../layouts/Page.astro'
+import SiteHeader from '../components/page/SiteHeader.astro'
+import PricingBand from '../components/page/PricingBand.astro'
+import FeatureRows from '../components/page/FeatureRows.astro'
+import type { Feature } from '../components/page/features'
+import SyncBand from '../components/page/SyncBand.astro'
+import FaqBand from '../components/page/FaqBand.astro'
+import DownloadBand from '../components/page/DownloadBand.astro'
+import SiteFooter from '../components/page/SiteFooter.astro'
+
+const title = 'Numen Pro — numen'
+const description =
+  'One subscription for Numen: end-to-end encrypted sync of your vaults, the Numen agent, and speech to text, on macOS, Windows and Linux.'
+
+const FEATURES: Feature[] = [
+  {
+    key: 'pro_agent',
+    kicker: 'Agent',
+    title: 'An assistant that knows your notes.',
+    plugin: 'plugins/views-agent-chat/screenshots/agent',
+    text: 'Ask a question and get an answer from your own vault. Or have the agent write a note, link it and put it in place.',
+    points: ['Ready to use, with no key of an AI provider.', 'Every file it reads or changes is shown.', 'It reads what the question needs, not the whole vault.'],
+  },
+  {
+    key: 'pro_speech',
+    kicker: 'Speech to text',
+    title: 'Recordings you can read and search.',
+    plugin: 'plugins/engines-transcription/screenshots/transcript',
+    text: 'Lectures, meetings and voice notes become text beside the recording.',
+    points: ['Fast on any computer, because a server does the work.', 'Click a line to hear that moment.', 'Find a recording by what was said in it.'],
+  },
+  {
+    key: 'pro_sync',
+    kicker: 'Sync',
+    title: 'Your vaults on every computer.',
+    plugin: 'plugins/numen-sync/screenshots/sync',
+    text: 'Start on one computer and go on at another. The notes stay plain Markdown files on your disk.',
+    points: ['Files are encrypted on your computer before upload.', 'All your vaults, with no device limit.', 'macOS, Windows and Linux.'],
+  },
+]
+
+const FAQ = [
+  {
+    key: 'faq_pro_free',
+    question: 'Do I need Numen Pro to use Numen?',
+    answer: 'No. Numen is free. Transcription on your computer, local models and your own AI provider work without a subscription, and you can sync the folder with another tool.',
+  },
+  {
+    key: 'faq_pro_usage',
+    question: 'What happens when the usage runs out?',
+    answer: 'The agent and speech to text of Numen Pro wait until the first day of the next month, or until you move to a larger plan. Nothing more is charged, and sync goes on.',
+  },
+  {
+    key: 'faq_pro_data',
+    question: 'Who can read my notes?',
+    answer: 'Synced files are encrypted, and the server cannot read them. The agent and speech to text have to read what you send them: recordings go to Deepgram, and questions with the notes they need go to a model through OpenRouter. Neither keeps them after the answer.',
+  },
+  {
+    key: 'faq_pro_cancel',
+    question: 'Can I cancel?',
+    answer: 'Yes, at any time, and you can have your money back within 14 days of a payment. Your notes stay on your computer.',
+  },
+]
+---
+
+<Page title={title} description={description}>
+  <SiteHeader product="pro" />
+
+  <main>
+    <PricingBand />
+    <FeatureRows id="features" tone="paper" rows={FEATURES} />
+    <SyncBand />
+    <FaqBand tone="paper" items={FAQ} />
+    <DownloadBand
+      title={{ key: 'close_title_pro', text: 'Get Numen first. It is free.' }}
+      lede={{
+        key: 'close_lede_pro',
+        text: 'Download Numen, then subscribe in the app or on this page.',
+      }}
+    />
+  </main>
+
+  <SiteFooter product="pro" />
+
+  <script>
+    import { PUBLIC_ACCOUNT_SERVER_URL } from 'astro:env/client'
+    import { initSiteControls } from '../scripts/site-controls'
+    import { initReleaseLinks } from '../scripts/release-links'
+    import { initPricing } from '../scripts/pricing'
+    import { initPromoLightbox } from '../scripts/promo-lightbox'
+
+    initSiteControls()
+    initPricing(PUBLIC_ACCOUNT_SERVER_URL)
+    initPromoLightbox()
+    await initReleaseLinks()
+  </script>
+</Page>

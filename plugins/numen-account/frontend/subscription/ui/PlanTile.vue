@@ -43,7 +43,7 @@ function onSelect(): void {
     </span>
     <span class="plan-tile__name">{{ offer.name }}</span>
     <ul class="plan-tile__fits">
-      <li v-for="line in words.planGives[offer.name] ?? []" :key="line">{{ line }}</li>
+      <li v-if="words.planUsage[offer.name]">{{ words.planUsage[offer.name] }}</li>
       <li>{{ words.planStorage(offer.size) }}</li>
     </ul>
     <span class="plan-tile__cost">

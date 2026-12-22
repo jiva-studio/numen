@@ -102,13 +102,11 @@ describe('BuyPlanDialog', () => {
     open([...createOffers('Light', 2, 500, 4800), ...createOffers('Pro', 20, 1200, 12000)])
 
     expect(getTileLines('Light')).toStrictEqual([
-      '≈ 100 agent questions',
-      'or 1 hour of speech to text',
+      '1× usage',
       '2 GB of storage',
     ])
     expect(getTileLines('Pro')).toStrictEqual([
-      '≈ 600 agent questions',
-      'or 5 hours of speech to text',
+      '6× usage',
       '20 GB of storage',
     ])
   })
