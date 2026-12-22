@@ -41,7 +41,9 @@ const period = computed<BillingPeriod>({
   set: (value) => (pick.value = { ...pick.value, period: value }),
 })
 const recommendedName = computed(() =>
-  props.currentId === undefined ? (props.offers.find((offer) => offer.isRecommended)?.name ?? '') : '',
+  props.currentId === undefined
+    ? (props.offers.find((offer) => offer.isRecommended)?.name ?? '')
+    : '',
 )
 const pickedName = computed<string>({
   get: () => pick.value.name || recommendedName.value,

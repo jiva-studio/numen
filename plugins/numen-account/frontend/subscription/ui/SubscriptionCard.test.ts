@@ -22,7 +22,11 @@ const createPlans = (name: string, gigabytes: number, monthCents: number, yearCe
 const PLANS = [
   ...createPlans('Basic', 10, 500, 4800),
   ...createPlans('Light', 100, 1000, 9600).map((plan) => ({ ...plan, isChargedNow: false })),
-  ...createPlans('Plus', 250, 1500, 14400).map((plan) => ({ ...plan, isChargedNow: true, isRecommended: true })),
+  ...createPlans('Plus', 250, 1500, 14400).map((plan) => ({
+    ...plan,
+    isChargedNow: true,
+    isRecommended: true,
+  })),
 ]
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 

@@ -35,10 +35,7 @@ function onSelect(): void {
     @click="onSelect"
   >
     <span v-if="isCurrent" class="plan-tile__mark">{{ words.currentPlan }}</span>
-    <span
-      v-else-if="isRecommendedAllowed && offer.isRecommended"
-      class="plan-tile__mark"
-    >
+    <span v-else-if="isRecommendedAllowed && offer.isRecommended" class="plan-tile__mark">
       {{ words.recommended }}
     </span>
     <span class="plan-tile__name">{{ offer.name }}</span>
