@@ -132,15 +132,15 @@ test('every page names the studio as an Organization in JSON-LD', () => {
   }
 })
 
-test('the Numen and Numen Cards pages describe a free app for three systems in JSON-LD', () => {
-  for (const [path, name] of [
-    ['/', 'Numen'],
-    ['/flashcards/', 'Numen Cards'],
+test('the Numen and Numen Cards pages describe a free app and its systems in JSON-LD', () => {
+  for (const [path, name, systems] of [
+    ['/', 'Numen', 'macOS, Windows, Linux, Android'],
+    ['/flashcards/', 'Numen Cards', 'macOS, Windows, Linux'],
   ]) {
     const application = getStructuredData(getPage(path).html).find((node) => node['@type'] === 'SoftwareApplication')
     assert.equal(application?.name, name)
     assert.equal(application.url, `${SITE}${path}`)
-    assert.equal(application.operatingSystem, 'macOS, Windows, Linux')
+    assert.equal(application.operatingSystem, systems)
     assert.ok(application.applicationCategory)
     assert.deepEqual(application.offers, { '@type': 'Offer', price: '0', priceCurrency: 'USD' })
     assert.equal(application.aggregateRating, undefined)
