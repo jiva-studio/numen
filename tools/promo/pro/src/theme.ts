@@ -17,7 +17,7 @@ export const COLORS = {
   syncedBg: 'rgba(46, 125, 79, 0.12)',
   desk: '#C2CEBF',
   deskShade: '#A5B5A4',
-  cardHeader: '#DFE8DB',
+  cardHeader: '#F0DFC8',
   darkSquircle: '#191715',
 } as const
 

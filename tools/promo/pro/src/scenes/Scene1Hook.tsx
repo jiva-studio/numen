@@ -189,7 +189,7 @@ export const Scene1Hook: React.FC = () => {
                 <div
                   style={{
                     ...CARD_LAYER,
-                    backgroundColor: '#E9ECE3',
+                    backgroundColor: '#F3F1E9',
                     border: '1.5px dashed #A9B2A3',
                     opacity: 1 - filled,
                   }}
