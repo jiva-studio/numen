@@ -5,12 +5,16 @@
  */
 import { WORDS } from '../words'
 
-/** A plan Numen Account sells, for one period: its id, its name, its storage, and its price for the period. */
+/**
+ * A plan Numen Account sells, for one period: its id, its name, its storage, its usage as a multiple of the smallest
+ * plan (0 when the server does not tell it), and its price for the period.
+ */
 export interface SubscriptionPlan {
   readonly id: string
   readonly name: string
   readonly size: string
   readonly quotaBytes: number
+  readonly usageMultiple: number
   readonly isYearly: boolean
   readonly price: string
   readonly priceCents: number
@@ -51,6 +55,7 @@ export interface ServedPlan {
   readonly priceCents: number
   readonly currency: string
   readonly period: 'month' | 'year'
+  readonly usageMultiple?: number
 }
 
 /** The subscription as the plugin answers it; a time is RFC 3339. */
@@ -101,6 +106,7 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
       name: one.name.replace(SELLER_PREFIX, ''),
       size: formatSize(one.quotaBytes),
       quotaBytes: one.quotaBytes,
+      usageMultiple: one.usageMultiple ?? 0,
       isYearly: one.period === 'year',
       price: one.period === 'year' ? WORDS.pricePerYear(price) : WORDS.pricePerMonth(price),
       priceCents: one.priceCents,

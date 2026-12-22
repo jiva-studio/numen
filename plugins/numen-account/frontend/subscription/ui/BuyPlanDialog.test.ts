@@ -5,9 +5,20 @@ import { getPlanOffer, type PlanOffer } from '../lib/subscriptionView'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 
 const GIB = 2 ** 30
-const createOffers = (title: string, gigabytes: number, monthCents: number, yearCents: number) => {
+const createOffers = (
+  title: string,
+  gigabytes: number,
+  monthCents: number,
+  yearCents: number,
+  usageMultiple?: number,
+) => {
   const id = title.toLowerCase()
-  const plan = { name: `Numen ${title}`, quotaBytes: gigabytes * GIB, currency: 'USD' }
+  const plan = {
+    name: `Numen ${title}`,
+    quotaBytes: gigabytes * GIB,
+    currency: 'USD',
+    ...(usageMultiple === undefined ? {} : { usageMultiple }),
+  }
   return [
     getPlanOffer({ ...plan, id, priceCents: monthCents, period: 'month' }),
     getPlanOffer({ ...plan, id: `${id}-yearly`, priceCents: yearCents, period: 'year' }),
@@ -106,17 +117,18 @@ describe('BuyPlanDialog', () => {
     expect(getButton('Subscribe').disabled).toBe(true)
   })
 
-  it('shows what the allowance of a plan gives and its storage on its tile', () => {
-    open([...createOffers('Light', 2, 500, 4800), ...createOffers('Plus', 20, 1200, 12000)])
+  it('shows the usage the server tells for a plan and its storage on its tile', () => {
+    open([...createOffers('Light', 2, 500, 4800, 1), ...createOffers('Plus', 20, 1200, 12000, 7)])
 
     expect(getTileLines('Light')).toStrictEqual(['1× usage', '2 GB of storage'])
-    expect(getTileLines('Plus')).toStrictEqual(['5× usage', '20 GB of storage'])
+    expect(getTileLines('Plus')).toStrictEqual(['7× more usage than Light', '20 GB of storage'])
   })
 
-  it('shows only the storage of a plan whose allowance the client does not know', () => {
-    open()
+  it('shows only the storage of a plan whose usage the server does not tell', () => {
+    open([...createOffers('Light', 2, 500, 4800, 0), ...createOffers('Plus', 20, 1200, 12000)])
 
-    expect(getTileLines('Basic')).toStrictEqual(['10 GB of storage'])
+    expect(getTileLines('Light')).toStrictEqual(['2 GB of storage'])
+    expect(getTileLines('Plus')).toStrictEqual(['20 GB of storage'])
   })
 
   it('shows the prices of a month on Monthly and the prices of a year on Yearly', async () => {

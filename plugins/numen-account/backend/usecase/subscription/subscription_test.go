@@ -159,7 +159,7 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	plans := []accountprotocol.Plan{
 		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &deferred, PriceCents: 500, Currency: "USD", Period: accountv1.BillingPeriod_BILLING_PERIOD_MONTH},
 		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: accountv1.BillingPeriod_BILLING_PERIOD_YEAR},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", IsRecommended: true},
+		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", IsRecommended: true, UsageMultiple: 5},
 	}
 
 	got, err := subscription.NewListPlans(subscription.Deps{Subscriptions: serveradapter.NewSubscriptionAccess(server{plans: plans})}).Execute(t.Context())
@@ -170,7 +170,7 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	want := []domain.Plan{
 		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &deferred, PriceCents: 500, Currency: "USD", Period: domain.PeriodMonth},
 		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: domain.PeriodYear},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth, IsRecommended: true},
+		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth, IsRecommended: true, UsageMultiple: 5},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("plans = %+v, want %+v", got, want)

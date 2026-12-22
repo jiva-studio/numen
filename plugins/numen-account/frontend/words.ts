@@ -15,14 +15,6 @@ function getWaitText(seconds: number): string {
   return ` Try again in ${Math.ceil(seconds / 86_400)} days.`
 }
 
-/** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
-const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
-  Light: '1× usage',
-  Plus: '5× usage',
-  Max: '15× usage',
-  Ultra: '35× usage',
-}
-
 export const WORDS = {
   subscriptionTitle: 'Subscription',
   subscriptionLoading: 'Loading the subscription…',
@@ -35,7 +27,8 @@ export const WORDS = {
   choosePlanTitle: 'Choose a plan',
   plansLoading: 'Loading the plans…',
   recommended: 'Recommended',
-  planUsage: PLAN_USAGE,
+  planUsage: (multiple: number): string =>
+    multiple === 1 ? '1× usage' : `${multiple}× more usage than Light`,
   planStorage: (size: string): string => `${size} of storage`,
   planIncludes: [
     {
@@ -44,7 +37,7 @@ export const WORDS = {
     },
     {
       title: 'Numen agent',
-      text: 'The Numen agent, transcription and search by meaning, each with a limit for the month.',
+      text: 'The Numen agent, dictation and search by meaning, with one allowance for the month.',
     },
     {
       title: 'Unlimited devices',

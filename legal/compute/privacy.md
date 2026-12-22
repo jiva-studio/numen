@@ -21,7 +21,7 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 
 **2.2** Identity data: the data the account server holds for the Identity, as clause 3.2 of the [Privacy Policy](/privacy) states, used to open a session. Purpose: providing the Service. Basis: performance of the contract.
 
-**2.3** Usage data: for each Identity and each period of a limit, the seconds of recordings and dictation transcribed, the tokens of texts and queries turned into vectors, the tokens of chat requests and answers, and what the requests cost with the providers of clause 4. Purpose: applying the free allowance and the allowance of the Plan. Basis: performance of the contract.
+**2.3** Usage data: for each Identity, each period of the allowance, each day and each feature (transcription and dictation, search by meaning, chat), what the requests cost with the providers of clause 4, without their content. Purpose: applying the free allowance and the allowance of the Plan. Basis: performance of the contract.
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no content, name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 

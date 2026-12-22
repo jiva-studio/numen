@@ -514,7 +514,7 @@ describe('SettingsScreen with the subscription', () => {
     expect(rows[1]).toContain('Current plan')
     expect(rows[1]).not.toContain('20 GB')
     expect(rows[3]).toContain('Ultra')
-    expect(rows[3]).toContain('35× usage, 250 GB')
+    expect(rows[3]).toContain('20× usage, 250 GB')
   })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
