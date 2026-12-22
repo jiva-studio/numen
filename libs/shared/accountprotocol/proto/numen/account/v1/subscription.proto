@@ -132,6 +132,9 @@ message Plan {
   optional bool is_charged_now = 7;
   // is_recommended is true for the plan the seller recommends; both periods of that plan carry it.
   bool is_recommended = 8;
+  // usage_multiple is how much usage the plan includes, as a whole multiple of the smallest plan on sale, which is 1.
+  // It is 0 when the server does not tell it.
+  uint32 usage_multiple = 9;
 }
 
 message ListPlansRequest {}
