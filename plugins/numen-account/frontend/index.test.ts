@@ -27,8 +27,8 @@ const PLANS = [
     period: 'month',
   },
   {
-    id: 'plus',
-    name: 'Plus',
+    id: 'pro',
+    name: 'Pro',
     quotaBytes: 100 * 2 ** 30,
     priceCents: 1000,
     currency: 'USD',

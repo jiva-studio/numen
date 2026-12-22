@@ -26,8 +26,22 @@ describe('useSubscriptionOffers', () => {
 
     account.status.value = 'ready'
     expect(offers.changeOffers.value).toStrictEqual([
-      { id: 'plus', period: 'month', size: '100 GB', price: '$10', periodPrice: '$10' },
-      { id: 'plus-yearly', period: 'year', size: '100 GB', price: '$8', periodPrice: '$96' },
+      {
+        id: 'plus',
+        period: 'month',
+        name: 'Plus',
+        size: '100 GB',
+        price: '$10',
+        periodPrice: '$10',
+      },
+      {
+        id: 'plus-yearly',
+        period: 'year',
+        name: 'Plus',
+        size: '100 GB',
+        price: '$8',
+        periodPrice: '$96',
+      },
     ])
   })
 

@@ -263,7 +263,7 @@ export class SharedReaderDriver {
   async expectNoSubscription(name: ReaderName, vault: string): Promise<void> {
     const reader = await this.showVault(name, vault)
     await reader.subscription.expectSubscription(
-      'Your notes, files and settings on every device. Pick the storage you need, change it any time.',
+      'Your notes, files and settings on every device, with the Numen agent and speech to text. Change the plan any time.',
     )
   }
 

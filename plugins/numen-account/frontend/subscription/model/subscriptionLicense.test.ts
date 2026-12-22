@@ -151,7 +151,7 @@ describe('useSubscription license key', () => {
     expect(outcome).toStrictEqual(asValue(null))
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJKLMNOPQRSTUVWXY')
     expect(subscription.session.account.phase.value).toBe('active')
-    expect(subscription.summary.planLine.value).toBe('100 GB, $10 / month, billed monthly')
+    expect(subscription.summary.planLine.value).toBe('Plus, $10 / month, billed monthly')
   })
 
   it('asks the server nothing for a key with no characters', async () => {
@@ -334,7 +334,7 @@ describe('useSubscription plans from the server', () => {
 
     await subscription.session.actions.load()
 
-    expect(subscription.summary.planLine.value).toBe('100 GB, $8 / month, billed yearly')
+    expect(subscription.summary.planLine.value).toBe('Plus, $8 / month, billed yearly')
   })
 
   it('prices an offer in the currency of the plan', async () => {

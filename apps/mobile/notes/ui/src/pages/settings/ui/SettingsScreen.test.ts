@@ -85,7 +85,7 @@ describe('SettingsScreen', () => {
     const { screen } = await openSettings()
 
     expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 3F2A … 84D1')
-    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('100 GB yearly')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('Pro yearly')
   })
 
   it('lists the sections of the plugins on its first page once their settings are read', async () => {
@@ -288,7 +288,7 @@ describe('SettingsScreen with the devices of the identity', () => {
     })
     await tap('Back')
     await flushPromises()
-    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('100 GB yearly')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('Pro yearly')
   })
 })
 
@@ -415,17 +415,31 @@ describe('SettingsScreen with the subscription', () => {
     screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
 
-    expect(screen.text()).toContain('$50 / year')
+    expect(screen.text()).toContain('$48 / year')
     expect(screen.text()).not.toContain('$5 / month')
-    expect(screen.text()).toContain('Save 17%')
+    expect(screen.text()).toContain('Save up to 20%')
+  })
+
+  it('says what each plan gives and its storage, and marks the current plan', async () => {
+    const { screen } = await openSettings({}, ['subscription', 'plans'])
+    const rows = screen.findAll('[data-testid="plan"]').map((row) => row.text())
+
+    expect(rows).toHaveLength(4)
+    expect(rows[0]).toContain('Light')
+    expect(rows[0]).toContain('≈ 100 agent questions or 1 hour of dictation · 2 GB of storage')
+    expect(rows[1]).toContain('Pro')
+    expect(rows[1]).toContain('Current plan')
+    expect(rows[1]).not.toContain('20 GB of storage')
+    expect(rows[3]).toContain('Ultra')
+    expect(rows[3]).toContain('≈ 3,500 agent questions or 32 hours of dictation · 250 GB of storage')
   })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
     const { screen } = await openSettings({}, ['subscription'])
 
-    expect(screen.text()).toContain('100 GB yearly')
+    expect(screen.text()).toContain('Pro yearly')
     expect(screen.text()).toContain('12 March 2027')
-    expect(screen.text()).toContain('12.4 GB of 100 GB')
+    expect(screen.text()).toContain('12.4 GB of 20 GB')
   })
 
   it('opens the terms and the privacy policy in the browser', async () => {

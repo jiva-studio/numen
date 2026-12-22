@@ -11,17 +11,18 @@ const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 const PORTAL_URL = 'https://portal.example/session/1'
 
 const GIB = 2 ** 30
-const createPlans = (id: string, gigabytes: number, monthCents: number, yearCents: number) => {
-  const plan = { name: id, quotaBytes: gigabytes * GIB, currency: 'USD' }
+const createPlans = (name: string, gigabytes: number, monthCents: number, yearCents: number) => {
+  const id = name.toLowerCase()
+  const plan = { name, quotaBytes: gigabytes * GIB, currency: 'USD' }
   return [
     { ...plan, id, priceCents: monthCents, period: 'month' as const },
     { ...plan, id: `${id}-yearly`, priceCents: yearCents, period: 'year' as const },
   ]
 }
 const PLANS = [
-  ...createPlans('basic', 10, 500, 4800),
-  ...createPlans('plus', 100, 1000, 9600).map((plan) => ({ ...plan, isChargedNow: false })),
-  ...createPlans('pro', 250, 1500, 14400).map((plan) => ({ ...plan, isChargedNow: true })),
+  ...createPlans('Basic', 10, 500, 4800),
+  ...createPlans('Plus', 100, 1000, 9600).map((plan) => ({ ...plan, isChargedNow: false })),
+  ...createPlans('Pro', 250, 1500, 14400).map((plan) => ({ ...plan, isChargedNow: true })),
 ]
 const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
@@ -172,11 +173,11 @@ const openPlans = async (wrapper: VueWrapper) => {
   await pressHeaderAction(wrapper, 'Change plan')
 }
 
-const choosePlan = async (wrapper: VueWrapper, size: string, period = 'Monthly') => {
+const choosePlan = async (wrapper: VueWrapper, name: string, period = 'Monthly') => {
   await openPlans(wrapper)
   await choosePeriod(findChangeDialog() ?? document.body, period)
   getPlanItems()
-    .find((one) => getPlanName(one) === size)
+    .find((one) => getPlanName(one) === name)
     ?.click()
   await flushPromises()
   await clickIn(findChangeDialog() ?? undefined, 'Change plan')
@@ -196,9 +197,9 @@ const answerSwitch = async (text: string) => {
   await flushPromises()
 }
 
-const changePlanTo = async (wrapper: VueWrapper, size: string) => {
-  await choosePlan(wrapper, size)
-  await answerSwitch(`Switch to ${size} monthly`)
+const changePlanTo = async (wrapper: VueWrapper, name: string) => {
+  await choosePlan(wrapper, name)
+  await answerSwitch(`Switch to ${name} monthly`)
 }
 
 const ENDED = createResponse({ phase: 'deleted' })
@@ -240,10 +241,10 @@ const openBuyDialog = async (wrapper: VueWrapper) => {
   return findDialog('Choose a plan')
 }
 
-const subscribeTo = async (wrapper: VueWrapper, size: string, period = 'Monthly') => {
+const subscribeTo = async (wrapper: VueWrapper, name: string, period = 'Monthly') => {
   const dialog = await openBuyDialog(wrapper)
   await clickIn(dialog, period)
-  await clickIn(dialog, size)
+  await clickIn(dialog, name)
   await clickIn(dialog, 'Subscribe')
 }
 
@@ -259,8 +260,10 @@ describe('SubscriptionCard', () => {
 
     expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No subscription')
-    expect(getHeadings(wrapper)).toContain('Sync your vaults between your devices')
-    expect(wrapper.text()).toContain('Pick the storage you need, change it any time.')
+    expect(getHeadings(wrapper)).toContain('One plan for sync, agent and speech')
+    expect(wrapper.text()).toContain(
+      'with the Numen agent and speech to text. Change the plan any time.',
+    )
     expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
     expect(wrapper.find('input').exists()).toBe(false)
   })
@@ -305,7 +308,7 @@ describe('SubscriptionCard', () => {
   it('shows the plan, the space used as a bar and the end of the paid period as rows', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $10 / month, billed monthly')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus, $10 / month, billed monthly')
     expect(getRow(wrapper, 'Storage')).toContain('Space used by your synced vaults')
     expect(getRow(wrapper, 'Storage')).toContain('2 GB of 100 GB')
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2')
@@ -337,10 +340,10 @@ describe('SubscriptionCard', () => {
       'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
     )
     expect(getRow(wrapper, 'Plan')).toContain(
-      '100 GB, $10 / month, billed monthly — ended November 13, 2026',
+      'Plus, $10 / month, billed monthly — ended November 13, 2026',
     )
     expect(getButtonNames(wrapper)).toStrictEqual([
-      'Renew 100 GB monthly',
+      'Renew Plus monthly',
       'Choose another plan',
       'I have a key',
     ])
@@ -406,7 +409,7 @@ describe('SubscriptionCard', () => {
   it('opens the payment page of the plan subscribed to in Choose a plan and waits', async () => {
     const { wrapper, client, openExternal } = await render(createResponse({ phase: 'none' }))
 
-    await subscribeTo(wrapper, '100 GB')
+    await subscribeTo(wrapper, 'Plus')
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
@@ -414,7 +417,7 @@ describe('SubscriptionCard', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
     )
-    expect(wrapper.text()).toContain('Pick the storage you need')
+    expect(wrapper.text()).toContain('Change the plan any time.')
     expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
     expect(getContent(wrapper).attributes('inert')).toBeDefined()
   })
@@ -422,7 +425,7 @@ describe('SubscriptionCard', () => {
   it('buys the yearly plan of the tile picked in Choose a plan', async () => {
     const { wrapper, client } = await render(createResponse({ phase: 'none' }))
 
-    await subscribeTo(wrapper, '250 GB', 'Yearly')
+    await subscribeTo(wrapper, 'Pro', 'Yearly')
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro-yearly', expect.any(String))
   })
@@ -435,7 +438,7 @@ describe('SubscriptionCard', () => {
     })
     const { wrapper, client } = await render(createResponse({ phase: 'none' }), { requireBackup })
 
-    await subscribeTo(wrapper, '100 GB')
+    await subscribeTo(wrapper, 'Plus')
 
     expect(requireBackup).toHaveBeenCalledOnce()
     expect(client.createCheckout).not.toHaveBeenCalled()
@@ -455,7 +458,7 @@ describe('SubscriptionCard', () => {
 
   it('gives the links back and stops waiting when the person cancels', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
-    await subscribeTo(wrapper, '100 GB')
+    await subscribeTo(wrapper, 'Plus')
 
     await findCancel(wrapper)?.trigger('click')
 
@@ -468,7 +471,7 @@ describe('SubscriptionCard', () => {
   it('opens the payment page of the same plan and waits when the person renews', async () => {
     const { wrapper, client, openExternal } = await render(READ_ONLY_ON_PLUS)
 
-    await findButton(wrapper, 'Renew 100 GB monthly')?.trigger('click')
+    await findButton(wrapper, 'Renew Plus monthly')?.trigger('click')
     await flushPromises()
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
@@ -486,7 +489,7 @@ describe('SubscriptionCard', () => {
     await flushPromises()
     const dialog = findChangeDialog() ?? undefined
     await clickIn(dialog, 'Yearly')
-    await clickIn(dialog, '250 GB')
+    await clickIn(dialog, 'Pro')
     await clickIn(dialog, 'Subscribe')
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro-yearly', expect.any(String))
@@ -494,7 +497,7 @@ describe('SubscriptionCard', () => {
   })
   it('gives the actions back and stops waiting when the person cancels', async () => {
     const { wrapper } = await render(READ_ONLY_ON_PLUS)
-    await findButton(wrapper, 'Renew 100 GB monthly')?.trigger('click')
+    await findButton(wrapper, 'Renew Plus monthly')?.trigger('click')
     await flushPromises()
 
     await findCancel(wrapper)?.trigger('click')
@@ -515,7 +518,7 @@ describe('SubscriptionCard', () => {
     const { wrapper, client, openExternal } = await render(READ_ONLY_ON_PLUS)
     client.createCheckout.mockReturnValue(new Promise<string>(() => undefined))
 
-    await findButton(wrapper, 'Renew 100 GB monthly')?.trigger('click')
+    await findButton(wrapper, 'Renew Plus monthly')?.trigger('click')
     await flushPromises()
 
     expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
@@ -584,7 +587,7 @@ describe('SubscriptionCard', () => {
     expect(openSettings).toHaveBeenCalledOnce()
   })
 
-  it('offers every plan to choose with its size in Choose a plan when there is no subscription', async () => {
+  it('offers every plan to choose by its name in Choose a plan when there is no subscription', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
     const dialog = await openBuyDialog(wrapper)
@@ -593,7 +596,7 @@ describe('SubscriptionCard', () => {
       Array.from(dialog?.querySelectorAll('.plan-tile') ?? []).map((one) =>
         one.getAttribute('aria-label'),
       ),
-    ).toStrictEqual(['10 GB', '100 GB', '250 GB'])
+    ).toStrictEqual(['Basic', 'Plus', 'Pro'])
     expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
   })
 
@@ -602,29 +605,29 @@ describe('SubscriptionCard', () => {
 
     await openPlans(wrapper)
 
-    expect(getPlanChoices()).toStrictEqual(['10 GB', '100 GB', '250 GB'])
+    expect(getPlanChoices()).toStrictEqual(['Basic', 'Plus', 'Pro'])
     const current = getPlanItems().filter((one) => one.disabled)
-    expect(current.map(getPlanName)).toStrictEqual(['100 GB'])
+    expect(current.map(getPlanName)).toStrictEqual(['Plus'])
     expect(current[0]?.textContent).toContain('Current plan')
     expect(
       getPlanItems().filter((one) => one.getAttribute('aria-checked') === 'true'),
     ).toStrictEqual([])
   })
-  it('offers the same size with the other period and starts on the period of a yearly plan', async () => {
+  it('offers the same plan with the other period and starts on the period of a yearly plan', async () => {
     const { wrapper } = await render(createResponse({ ...ACTIVE_ON_PLUS, plan: 'plus-yearly' }))
 
     await openPlans(wrapper)
 
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $8 / month, billed yearly')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus, $8 / month, billed yearly')
     expect(getPlanItems().find((one) => one.disabled)?.textContent).toContain('$96')
     await choosePeriod(findChangeDialog() ?? document.body, 'Monthly')
     expect(getPlanItems().filter((one) => one.disabled)).toStrictEqual([])
     getPlanItems()
-      .find((one) => getPlanName(one) === '100 GB')
+      .find((one) => getPlanName(one) === 'Plus')
       ?.click()
     await flushPromises()
     await clickIn(findChangeDialog() ?? undefined, 'Change plan')
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to 100 GB monthly?')
+    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Plus monthly?')
     expect(getSwitchFacts()).toContain(
       'Next invoice — The adjustment will be applied to your next invoice',
     )
@@ -644,7 +647,7 @@ describe('SubscriptionCard', () => {
       },
     })
     await flushPromises()
-    await choosePlan(wrapper, '250 GB')
+    await choosePlan(wrapper, 'Pro')
     expect(findSwitchDialog()).not.toBeNull()
     notify('https://other.example')
     await flushPromises()
@@ -656,43 +659,43 @@ describe('SubscriptionCard', () => {
   it('asks before it changes the plan, with the plan now, the new plan, when the adjustment applies', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
 
-    await choosePlan(wrapper, '250 GB', 'Yearly')
+    await choosePlan(wrapper, 'Pro', 'Yearly')
 
     expect(findChangeDialog()).toBeNull()
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to 250 GB yearly?')
+    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Pro yearly?')
     expect(getSwitchFacts()).toStrictEqual([
-      'Now — 100 GB, $10 / month',
-      'New plan — 250 GB, $12 / month, billed $144 yearly',
+      'Now — Plus, $10 / month',
+      'New plan — Pro, $12 / month, billed $144 yearly',
       'Charged now — The difference for the rest of this period, to the card on file',
     ])
     expect(client.changePlan).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
   })
 
   it('omits the adjustment when the server provides no timing', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
-    await choosePlan(wrapper, '10 GB')
+    await choosePlan(wrapper, 'Basic')
     expect(getSwitchFacts()).toStrictEqual([
-      'Now — 100 GB, $10 / month',
-      'New plan — 10 GB, $5 / month',
+      'Now — Plus, $10 / month',
+      'New plan — Basic, $5 / month',
     ])
   })
 
   it('keeps the plan and asks the server nothing when the switch is cancelled', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
-    await choosePlan(wrapper, '250 GB')
+    await choosePlan(wrapper, 'Pro')
 
     await answerSwitch('Cancel')
 
     expect(findSwitchDialog()).toBeNull()
     expect(client.changePlan).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
   })
 
   it('does not ask to switch to the current plan', async () => {
     const { wrapper } = await render(ACTIVE_ON_PLUS)
 
-    await choosePlan(wrapper, '100 GB')
+    await choosePlan(wrapper, 'Plus')
 
     expect(findSwitchDialog()).toBeNull()
   })
@@ -774,11 +777,11 @@ describe('SubscriptionCard', () => {
   it('changes the plan once the switch is confirmed, without opening a browser', async () => {
     const { wrapper, client, openExternal } = await render(ACTIVE_ON_PLUS)
 
-    await changePlanTo(wrapper, '250 GB')
+    await changePlanTo(wrapper, 'Pro')
 
     expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('pro', expect.any(String))
     expect(openExternal).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('250 GB, $15 / month, billed monthly')
+    expect(getRow(wrapper, 'Plan')).toContain('Pro, $15 / month, billed monthly')
     expect(findSwitchDialog()).toBeNull()
     expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
   })
@@ -788,7 +791,7 @@ describe('SubscriptionCard', () => {
     let answer!: (response: SubscriptionResponse) => void
     client.changePlan.mockReturnValue(new Promise((resolve) => (answer = resolve)))
 
-    await changePlanTo(wrapper, '250 GB')
+    await changePlanTo(wrapper, 'Pro')
 
     expect(findChangeDialog()).toBeNull()
     expect(wrapper.get('[role="status"]').text()).toBe('Changing the plan…')
@@ -796,14 +799,14 @@ describe('SubscriptionCard', () => {
     answer(createResponse({ ...ACTIVE_ON_PLUS, plan: 'pro', quotaBytes: quotaOf('pro') }))
     await flushPromises()
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(getRow(wrapper, 'Plan')).toContain('250 GB')
+    expect(getRow(wrapper, 'Plan')).toContain('Pro')
   })
 
   it('takes the spinner away and shows the problem when the change fails', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_PLUS)
     client.changePlan.mockRejectedValue(new ReportedError('The payment provider failed'))
 
-    await changePlanTo(wrapper, '250 GB')
+    await changePlanTo(wrapper, 'Pro')
 
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
     expect(wrapper.get('[role="alert"]').text()).toContain('The payment provider failed')
@@ -816,10 +819,10 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    await changePlanTo(wrapper, '250 GB')
+    await changePlanTo(wrapper, 'Pro')
 
     expect(wrapper.find('[role="alert"]').text()).toContain('Could not reach the account server')
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB, $10 / month')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus, $10 / month')
   })
 
   it('shows why the server refused the change when the subscription reads the same', async () => {
@@ -830,12 +833,12 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    await changePlanTo(wrapper, '250 GB')
+    await changePlanTo(wrapper, 'Pro')
 
     expect(wrapper.find('[role="alert"]').text()).toBe(
       'the account has no active subscription to change',
     )
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
   })
 
   it('shows the used space above the plan, says the cloud is full and offers a larger plan', async () => {
@@ -858,7 +861,7 @@ describe('SubscriptionCard', () => {
       getPlanItems()
         .filter((one) => !one.disabled)
         .map(getPlanName),
-    ).toStrictEqual(['100 GB', '250 GB'])
+    ).toStrictEqual(['Plus', 'Pro'])
   })
 
   it('does not say the cloud is full while there is room', async () => {
@@ -917,7 +920,7 @@ describe('SubscriptionCard license key', () => {
     await linkKeyInDialog(wrapper, 'abcde-fghij')
 
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
     expect(findDialog('I have a key')).toBeUndefined()
     expect(getLinkNames(wrapper)).toStrictEqual([])
   })
@@ -966,7 +969,7 @@ describe('SubscriptionCard license key', () => {
     await clickIn(findDialog('I have a key'), 'Link key')
 
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
-    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+    expect(getRow(wrapper, 'Plan')).toContain('Plus,')
     expect(findDialog('I have a key')).toBeUndefined()
   })
   it('offers neither a plan nor a key, and says there is no subscription, where a purchase is not allowed', async () => {
@@ -975,7 +978,7 @@ describe('SubscriptionCard license key', () => {
     expect(wrapper.find('input').exists()).toBe(false)
     expect(getLinkNames(wrapper)).toStrictEqual([])
     expect(wrapper.text()).toContain('This identity has no subscription.')
-    expect(wrapper.text()).not.toContain('Pick the storage you need')
+    expect(wrapper.text()).not.toContain('Change the plan any time.')
   })
 })
 
