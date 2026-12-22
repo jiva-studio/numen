@@ -101,24 +101,27 @@ const LINKS = [
           ))
         }
       </ul>
-    </div>
-
-    <div class="pricing-note">
-      <p>
-        Usage is what the agent, speech to text and search by meaning share each month.{' '}
-        <a href={`${DOCS}/subscribe-sync/#the-plans`}>See how much that is</a>. Every plan covers all your vaults, with
-        no device limit.
-      </p>
-      <p>
-        You get a key to enter in the app. Or <a href={`${DOCS}/subscribe-sync/#buy-in-the-app`}>subscribe in the app</a>, without a key.
-      </p>
-      <p class="pricing-note__legal">
-        Prices are in USD. Where prices are shown before tax, as in the United States and Canada, the tax is added at
-        checkout. Paddle sells the subscription as merchant of record.
-      </p>
-      <ul class="pricing-note__links">
-        {LINKS.map((link) => <li><a href={link.href}>{link.text}</a></li>)}
-      </ul>
+      <div class="pricing-note">
+        <div>
+          <p>
+            Usage is what the agent, speech to text and search by meaning share each month.{' '}
+            <a href={`${DOCS}/subscribe-sync/#the-plans`}>See how much that is</a>. Every plan covers all your vaults,
+            with no device limit.
+          </p>
+          <p>
+            You get a key to enter in the app. Or <a href={`${DOCS}/subscribe-sync/#buy-in-the-app`}>subscribe in the app</a>, without a key.
+          </p>
+        </div>
+        <div class="pricing-note__legal">
+          <p>
+            Prices are in USD. Where prices are shown before tax, as in the United States and Canada, the tax is added at
+            checkout. Paddle sells the subscription as merchant of record.
+          </p>
+          <ul class="pricing-note__links">
+            {LINKS.map((link) => <li><a href={link.href}>{link.text}</a></li>)}
+          </ul>
+        </div>
+      </div>
     </div>
 
     <dialog class="pricing-dialog" data-pricing-error aria-labelledby="pricing-error-title">
