@@ -150,8 +150,13 @@ func TestMountExposesToolsAndFunctions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tools) != 1 || list.Tools[0].GetName() != "tag_list" {
-		t.Fatalf("ListTools = %+v, want [tag_list]", list.Tools)
+	names := make([]string, 0, len(list.Tools))
+	for _, tool := range list.Tools {
+		names = append(names, tool.GetName())
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"tag_add", "tag_list", "tag_remove"}) {
+		t.Fatalf("ListTools = %v, want tag_list, tag_add and tag_remove", names)
 	}
 
 	fnClient := searchfunctiontest.NewClient(web.Client(), web.URL, "plugin-token")
