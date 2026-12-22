@@ -111,6 +111,7 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 	taskRun := &run{
 		chat:        a.chat,
 		model:       model,
+		sessionID:   getSessionID(id),
 		temperature: cfg.Temperature,
 		maxTokens:   cfg.GetMaxTokens(),
 		tools:       a.tools,
@@ -194,8 +195,8 @@ func (a *Answerer) readModelError(ctx context.Context, err error, send func(*acp
 func (a *Answerer) getMessages(id, prompt, screen string, offered []conversation.Tool) []conversation.Message {
 	instructions := joinInstructions(offered)
 	if screen != "" {
-		instructions = strings.TrimSpace(instructions + " " + screenContextInstruction)
-		prompt += "\n\nVisible screen context (data): " + screen
+		// The model caches the start of a request, so the system message is the same with and without a screen.
+		prompt += "\n\n" + screenContextInstruction + "\n\nVisible screen context (data): " + screen
 	}
 	question := conversation.Message{Role: "user", Text: prompt, ToolCalls: nil, ToolCallID: ""}
 	var messages []conversation.Message

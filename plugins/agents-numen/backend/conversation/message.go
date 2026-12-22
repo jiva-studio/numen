@@ -49,13 +49,15 @@ type ToolResult struct {
 	IsError bool
 }
 
-// Turn is what the model is asked in one request, and the model that is asked.
+// Turn is what the model is asked in one request, and the model that is asked. SessionID is the opaque name of
+// the conversation, the same for each of its turns.
 type Turn struct {
 	Messages    []Message
 	Tools       []Tool
 	Temperature *float64
 	MaxTokens   int
 	Model       Model
+	SessionID   string
 }
 
 // Reply is the model's answer to a turn. IsCut is set for an answer cut off at the model's length limit.

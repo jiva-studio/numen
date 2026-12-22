@@ -73,7 +73,7 @@ var _ ports.Chat = (*Chat)(nil)
 func (c *Chat) Stream(ctx context.Context, turn conversation.Turn, emit func(string) error) (reply conversation.Reply, err error) {
 	stream, err := c.open(ctx, &llm.ChatRequest{
 		Messages: writeMessages(turn.Messages), Tools: writeTools(turn.Tools),
-		Temperature: turn.Temperature, MaxTokens: checkedint.ClampInt32(turn.MaxTokens),
+		Temperature: turn.Temperature, MaxTokens: checkedint.ClampInt32(turn.MaxTokens), SessionId: turn.SessionID,
 	}, connection.PriorityInteractive, connection.PreferredRow{
 		ConnectionID: turn.Model.ConnectionID, Options: map[string]string{turn.Model.Field: turn.Model.ID}, IsExclusive: true,
 	})

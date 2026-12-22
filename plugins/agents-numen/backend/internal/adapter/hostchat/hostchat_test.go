@@ -81,7 +81,7 @@ func ask(t *testing.T, stream *fakeStream, openErr error) (answer, error) {
 			{Role: "tool", ToolCallID: "c1", Text: "found"},
 		},
 		Tools:       []conversation.Tool{{Name: "note_read", Description: "Reads", Parameters: []byte(`{"type":"object"}`)}},
-		Temperature: new(0.5), MaxTokens: 64,
+		Temperature: new(0.5), MaxTokens: 64, SessionID: "talk-heron",
 		Model: conversation.Model{ConnectionID: "c-meadow", Field: "model", ID: "wren-2"},
 	}, func(text string) error {
 		spoken = append(spoken, text)
@@ -103,6 +103,9 @@ func TestATurnIsAskedForInteractivelyWithTheMessagesToolsAndOptions(t *testing.T
 	request := got.request
 	if len(request.GetMessages()) != 3 || request.GetMessages()[1].GetToolCalls()[0].GetId() != "c1" || request.GetMessages()[2].GetToolCallId() != "c1" {
 		t.Errorf("messages = %+v", request.GetMessages())
+	}
+	if request.GetSessionId() != "talk-heron" {
+		t.Errorf("session id = %q, want the one of the turn", request.GetSessionId())
 	}
 	if len(request.GetTools()) != 1 || request.GetTools()[0].GetName() != "note_read" || request.Temperature == nil || request.GetTemperature() != 0.5 || request.GetMaxTokens() != 64 {
 		t.Errorf("tools = %+v, temperature = %v, max tokens = %d", request.GetTools(), request.Temperature, request.GetMaxTokens())

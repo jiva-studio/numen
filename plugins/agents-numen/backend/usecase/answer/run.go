@@ -24,6 +24,7 @@ var errChat = errors.New("the model could not be asked")
 type run struct {
 	chat        ports.Chat
 	model       conversation.Model
+	sessionID   string
 	temperature *float64
 	maxTokens   int
 	tools       ports.Tools
@@ -67,7 +68,7 @@ func (r *run) runTurn(ctx context.Context, messages []conversation.Message, mess
 		return unsent
 	}
 	reply, err := r.chat.Stream(ctx, conversation.Turn{
-		Messages: messages, Tools: r.offered, Temperature: r.temperature, MaxTokens: r.maxTokens, Model: r.model,
+		Messages: messages, Tools: r.offered, Temperature: r.temperature, MaxTokens: r.maxTokens, Model: r.model, SessionID: r.sessionID,
 	}, emit)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return turnResult{messages: messages, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}, ctxErr

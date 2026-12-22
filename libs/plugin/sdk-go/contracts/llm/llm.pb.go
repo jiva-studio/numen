@@ -436,11 +436,15 @@ func (x *ChatMessage) GetToolCallId() string {
 
 // ChatRequest is the payload of llm.chat: one turn, with the history in messages.
 type ChatRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Messages      []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	Tools         []*ToolDefinition      `protobuf:"bytes,2,rep,name=tools,proto3" json:"tools,omitempty"`
-	Temperature   *float64               `protobuf:"fixed64,3,opt,name=temperature,proto3,oneof" json:"temperature,omitempty"`
-	MaxTokens     int32                  `protobuf:"varint,4,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Messages    []*ChatMessage         `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	Tools       []*ToolDefinition      `protobuf:"bytes,2,rep,name=tools,proto3" json:"tools,omitempty"`
+	Temperature *float64               `protobuf:"fixed64,3,opt,name=temperature,proto3,oneof" json:"temperature,omitempty"`
+	MaxTokens   int32                  `protobuf:"varint,4,opt,name=max_tokens,json=maxTokens,proto3" json:"max_tokens,omitempty"`
+	// session_id is one opaque value for all turns of a conversation, at most 256 characters, that tells nothing
+	// about the person, the vault or the notes. A provider may send it to its service, which finds the cached
+	// start of the conversation by it. Empty is a turn of no conversation.
+	SessionId     string `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -501,6 +505,13 @@ func (x *ChatRequest) GetMaxTokens() int32 {
 		return x.MaxTokens
 	}
 	return 0
+}
+
+func (x *ChatRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
 }
 
 // ChatFrame is one data frame of llm.chat: a piece of the answer, never empty, or a complete tool call.
@@ -929,13 +940,15 @@ const file_llm_llm_proto_rawDesc = "" +
 	"\n" +
 	"tool_calls\x18\x03 \x03(\v2\x13.numen.llm.ToolCallR\ttoolCalls\x12 \n" +
 	"\ftool_call_id\x18\x04 \x01(\tR\n" +
-	"toolCallId\"\xc8\x01\n" +
+	"toolCallId\"\xe7\x01\n" +
 	"\vChatRequest\x122\n" +
 	"\bmessages\x18\x01 \x03(\v2\x16.numen.llm.ChatMessageR\bmessages\x12/\n" +
 	"\x05tools\x18\x02 \x03(\v2\x19.numen.llm.ToolDefinitionR\x05tools\x12%\n" +
 	"\vtemperature\x18\x03 \x01(\x01H\x00R\vtemperature\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"max_tokens\x18\x04 \x01(\x05R\tmaxTokensB\x0e\n" +
+	"max_tokens\x18\x04 \x01(\x05R\tmaxTokens\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionIdB\x0e\n" +
 	"\f_temperature\"i\n" +
 	"\tChatFrame\x12\x1f\n" +
 	"\n" +
