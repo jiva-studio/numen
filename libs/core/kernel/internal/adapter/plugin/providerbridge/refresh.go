@@ -8,8 +8,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-// RefreshLimit is how long a refresh in the background may take to open the provider and read the options.
-const RefreshLimit = 30 * time.Second
+// RefreshLimit is how long a refresh in the background may take to open the provider and read the options: the
+// start of its plugin (30 s at most) and the longest read, that of a provider with a grant (40 s).
+const RefreshLimit = 70 * time.Second
 
 // Background runs the detections and refreshes the host starts on its own, each on a goroutine of its own, until
 // the host stops. Stop cancels them and waits for them to end, so none of them reads or writes the files of the host
