@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -83,11 +84,13 @@ type finding struct {
 	text  string
 }
 
-// layout names the import path of the repository and the package of the SDK that serves JSON methods.
+// layout names the import path of the repository, the package of the SDK that serves JSON methods and the directory of
+// the phone app that calls the plugins without a frontend.
 type layout struct {
 	root       string
 	modulePath string
 	serverPath string
+	phoneDir   string
 }
 
 func newRepositoryLayout(t *testing.T) layout {
@@ -96,6 +99,7 @@ func newRepositoryLayout(t *testing.T) layout {
 		root:       getRealDir(t, load.RepoRootDir),
 		modulePath: load.NumenRoot,
 		serverPath: load.SdkModule + "/server",
+		phoneDir:   "apps/mobile/notes/ui",
 	}
 }
 
@@ -379,10 +383,10 @@ func compareAPIs(served map[string][]servedMethod, frontends map[string]frontend
 		count.methods += len(methods)
 		side := frontends[plugin]
 		for _, one := range side.Failures {
-			findings = append(findings, finding{place: dir + "/" + one.Place, text: "the frontend calls a method whose name or types the type checker cannot read: " + one.Reason})
+			findings = append(findings, finding{place: path.Join(dir, one.Place), text: "the frontend calls a method whose name or types the type checker cannot read: " + one.Reason})
 		}
 		if len(side.Calls) == 0 && len(side.Failures) == 0 {
-			text := "the backend serves " + strconv.Itoa(len(methods)) + " JSON method(s) and the frontend calls none of them through the Api of @numen/plugin-sdk"
+			text := "the backend serves " + strconv.Itoa(len(methods)) + " JSON method(s), and neither its frontend nor, for a plugin without one, the phone app calls any of them"
 			findings = append(findings, finding{place: dir, text: text})
 		}
 		for _, call := range side.Calls {
@@ -396,7 +400,7 @@ func compareAPIs(served map[string][]servedMethod, frontends map[string]frontend
 func compareCall(dir string, call tsCall, methods []servedMethod) []finding {
 	matching := slices.DeleteFunc(slices.Clone(methods), func(one servedMethod) bool { return one.name != call.Method })
 	if len(matching) == 0 {
-		return []finding{{place: dir + "/" + call.Place, text: "the frontend calls " + call.Method + ", which the backend does not serve"}}
+		return []finding{{place: path.Join(dir, call.Place), text: "the frontend calls " + call.Method + ", which the backend does not serve"}}
 	}
 	var findings []finding
 	for _, method := range matching {
@@ -404,7 +408,7 @@ func compareCall(dir string, call tsCall, methods []servedMethod) []finding {
 		compareShapes(&differences, call.Method+" request", method.request, call.Request, true)
 		compareShapes(&differences, call.Method+" response", method.response, call.Response, false)
 		for _, text := range differences {
-			findings = append(findings, finding{place: dir + "/" + call.Place, text: text})
+			findings = append(findings, finding{place: path.Join(dir, call.Place), text: text})
 		}
 	}
 	return findings
@@ -435,6 +439,22 @@ func readFrontends(t *testing.T, root string, dirs map[string]string) map[string
 	return byName
 }
 
+func addPhoneCalls(served map[string][]servedMethod, frontends map[string]frontend, phone frontend, phoneDir string) {
+	for plugin, methods := range served {
+		side := frontends[plugin]
+		if side.Files > 0 {
+			continue
+		}
+		for _, call := range phone.Calls {
+			if slices.ContainsFunc(methods, func(one servedMethod) bool { return one.name == call.Method }) {
+				call.Place = "../../" + phoneDir + "/" + call.Place
+				side.Calls = append(side.Calls, call)
+			}
+		}
+		frontends[plugin] = side
+	}
+}
+
 func runAPITypes(t *testing.T, pkgs []*packages.Package, l layout) ([]finding, comparison) {
 	t.Helper()
 	served, findings := listServedMethods(pkgs, l)
@@ -442,7 +462,14 @@ func runAPITypes(t *testing.T, pkgs []*packages.Package, l layout) ([]finding, c
 	for plugin := range served {
 		dirs[plugin] = filepath.Join(l.root, "plugins", plugin)
 	}
-	compared, count := compareAPIs(served, readFrontends(t, l.root, dirs))
+	phoneRoot := filepath.Join(l.root, filepath.FromSlash(l.phoneDir))
+	if _, err := os.Stat(phoneRoot); err != nil {
+		t.Fatal(err)
+	}
+	dirs[l.phoneDir] = phoneRoot
+	frontends := readFrontends(t, l.root, dirs)
+	addPhoneCalls(served, frontends, frontends[l.phoneDir], l.phoneDir)
+	compared, count := compareAPIs(served, frontends)
 	findings = append(findings, compared...)
 	slices.SortFunc(findings, func(a, b finding) int {
 		if order := strings.Compare(a.place, b.place); order != 0 {
