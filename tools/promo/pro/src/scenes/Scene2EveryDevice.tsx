@@ -31,8 +31,8 @@ export const Scene2EveryDevice: React.FC = () => {
 
   // Fan out smoothly into the 3-device stage (no camera zoom)
   const fanOut = spring({ frame: frame - 140, fps, config: { damping: 17, stiffness: 82 } })
-  const pcIn = spring({ frame: frame - 185, fps, config: { damping: 16, stiffness: 95 } })
-  const phoneIn = spring({ frame: frame - 225, fps, config: { damping: 16, stiffness: 95 } })
+  const pcIn = spring({ frame: frame - 150, fps, config: { damping: 16, stiffness: 95 } })
+  const phoneIn = spring({ frame: frame - 168, fps, config: { damping: 16, stiffness: 95 } })
 
   const exitOpacity = interpolate(frame, [755, 780], [1, 0], {
     extrapolateLeft: 'clamp',
