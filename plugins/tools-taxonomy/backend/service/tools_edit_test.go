@@ -128,7 +128,7 @@ func TestTagAddKeepsTheTagsTheNoteGotJustBefore(t *testing.T) {
 	p.requireContent(t, "Quay.md", "---\ntags:\n  - Harbor\n  - Ships\n  - Wharf\n---\n")
 }
 
-func TestTagAddLeavesANoteChangedDuringTheCallAndWritesTheOthers(t *testing.T) {
+func TestTagAddRejectsANoteChangedDuringTheCallAndWritesTheOthers(t *testing.T) {
 	edited := "---\ntags: [Harbor]\n---\nRebuilt in stone.\n"
 	p := newPluginEditedAfterRead(t, map[string]string{
 		"Quay.md": "---\ntags: [Harbor]\n---\n",
@@ -209,7 +209,7 @@ func TestTagRemoveRejectsATagTheNoteHasNot(t *testing.T) {
 	p.requireContent(t, "Quay.md", content)
 }
 
-func TestTagRemoveLeavesANoteChangedDuringTheCall(t *testing.T) {
+func TestTagRemoveRejectsANoteChangedDuringTheCall(t *testing.T) {
 	edited := "---\ntags: [Harbor, Ships]\n---\nRebuilt.\n"
 	p := newPluginEditedAfterRead(t, map[string]string{"Quay.md": "---\ntags: [Harbor, Ships]\n---\n"}, "Quay.md", edited)
 

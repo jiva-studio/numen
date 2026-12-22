@@ -166,8 +166,6 @@ func hasTag(list []string) bool {
 	return false
 }
 
-// readTags reads the note at path and returns its tags and the state they were read from, which its write is made
-// against.
 func readTags(ctx context.Context, files FileReader, notePath string) ([]string, domain.FileStat, error) {
 	content, stat, err := files.Read(ctx, notePath)
 	if errors.Is(err, host.ErrNotExist) {
