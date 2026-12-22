@@ -1,6 +1,6 @@
 ---
 import LucideIcon from './LucideIcon.astro'
-import { BUILDS, LATEST_DOWNLOADS } from './site'
+import { BUILDS, GOOGLE_PLAY, LATEST_DOWNLOADS } from './site'
 
 type Text = { key: string; text: string }
 
@@ -23,10 +23,7 @@ const PHONES: readonly { name: string; store?: { name: string; url: string } }[]
   { name: 'iOS' },
   {
     name: 'Android',
-    store: {
-      name: 'Google Play',
-      url: 'https://play.google.com/store/apps/details?id=md.numen.notes',
-    },
+    store: { name: 'Google Play', url: GOOGLE_PLAY },
   },
 ]
 ---

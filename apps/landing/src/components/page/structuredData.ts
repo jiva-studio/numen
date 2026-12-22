@@ -18,12 +18,13 @@ export function buildOrganization(logoUrl: string): StructuredData {
   }
 }
 
-/** Returns the schema.org SoftwareApplication of a free desktop app of Numen. */
+/** Returns the schema.org SoftwareApplication of a free app of Numen. */
 export function buildSoftwareApplication(app: {
   name: string
   description: string
   url: string
   applicationCategory: string
+  operatingSystem: string
   sameAs?: readonly string[]
 }): StructuredData {
   return {
@@ -33,7 +34,7 @@ export function buildSoftwareApplication(app: {
     description: app.description,
     url: app.url,
     applicationCategory: app.applicationCategory,
-    operatingSystem: 'macOS, Windows, Linux',
+    operatingSystem: app.operatingSystem,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     publisher: { '@id': ORGANIZATION_ID },
     ...(app.sameAs ? { sameAs: app.sameAs } : {}),

@@ -53,22 +53,29 @@ const menuPlugins = MENU_PLUGINS.map((plugin) => ({
           ))
         }
         {
-          ANNOUNCED_PRODUCTS.map((product) => (
-            <span class="mega-card mega-card--soon" aria-disabled="true">
-              <span class="mega-card__icon mega-card__icon--soon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" set:html={product.glyph} />
-              </span>
-              <span class="mega-card__copy">
-                <span class="mega-card__name">
-                  {product.name}
-                  <span class="mega-soon">Soon</span>
+          ANNOUNCED_PRODUCTS.map((product) => {
+            const Card = product.href ? 'a' : 'span'
+            return (
+              <Card
+                class:list={['mega-card', !product.href && 'mega-card--soon']}
+                href={product.href}
+                aria-disabled={product.href ? undefined : 'true'}
+              >
+                <span class="mega-card__icon mega-card__icon--glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" set:html={product.glyph} />
                 </span>
-                <span class="mega-card__text">
-                  {product.text}
+                <span class="mega-card__copy">
+                  <span class="mega-card__name">
+                    {product.name}
+                    {!product.href && <span class="mega-soon">Soon</span>}
+                  </span>
+                  <span class="mega-card__text">
+                    {product.text}
+                  </span>
                 </span>
-              </span>
-            </span>
-          ))
+              </Card>
+            )
+          })
         }
       </div>
 
