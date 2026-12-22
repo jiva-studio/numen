@@ -100,8 +100,7 @@ const recordSpeech = async (browser) => {
 
 const recordPhoneState = async (browser, story, name, clip, ready) => {
   const page = await openStory(browser, PHONE, `phone-home-screen-agent--${story}`)
-  const mark = ready(page)
-  await mark.waitFor({ timeout: PATIENCE })
+  await ready(page)
   await page.waitForTimeout(SETTLING)
   await page.evaluate(() => document.activeElement?.blur())
   await save(page, name, clip)
@@ -117,13 +116,15 @@ try {
     recordWindow(browser),
     recordSpeech(browser),
     recordPhoneState(browser, 'the-vault', 'phone', undefined, (page) =>
-      page.getByLabel('Entropy, focus'),
+      expect(page.getByLabel('Entropy, focus')).toBeVisible({ timeout: PATIENCE }),
     ),
     recordPhoneState(browser, 'ready-to-send', 'ready', PHONE_PART, (page) =>
-      page.getByRole('button', { name: 'Send to Numen; hold to talk' }),
+      expect(page.getByRole('textbox', { name: 'Message to Numen' })).toHaveValue(REQUEST, {
+        timeout: PATIENCE,
+      }),
     ),
     recordPhoneState(browser, 'answered', 'answered', PHONE_PART, (page) =>
-      page.getByRole('button', { name: 'Undo' }),
+      expect(page.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: PATIENCE }),
     ),
   ])
   const shots = { window, phone: { ...speech, card } }
