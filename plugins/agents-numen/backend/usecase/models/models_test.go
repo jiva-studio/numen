@@ -160,7 +160,7 @@ func TestAListingInWhichEveryConnectionFailedIsTheFailureOfEach(t *testing.T) {
 	}
 }
 
-func TestAConnectionThatListsNoModelsGivesAnEmptyWholeListing(t *testing.T) {
+func TestAConnectionWithNoModelsIsAnEmptyWholeListing(t *testing.T) {
 	listing := listOptions(t, &fakeModels{
 		connections: []conversation.ChatConnection{{ID: "c-meadow", Name: "Meadow", ModelField: "model"}},
 		models:      map[string][]conversation.ModelOption{"c-meadow": {}},
