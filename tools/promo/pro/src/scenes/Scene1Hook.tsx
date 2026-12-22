@@ -10,12 +10,12 @@ import { BookOpen, FileText, Headphones, Laptop, Monitor, Smartphone, WifiOff, C
 import { COLORS, FONTS } from '../theme'
 import { NumenLogo } from '../components/NumenLogo'
 
-const CARD_W = 540
-const CARD_H = 312
+const CARD_W = 560
+const CARD_H = 392
 const CARD_RADIUS = 24
 const CARD_PAD = 32
 /** From the middle of one card to the middle of the next. */
-const CARD_STEP = 610
+const CARD_STEP = 620
 const GAP_START = CARD_W / 2
 const GAP_END = CARD_STEP - CARD_W / 2
 
@@ -132,7 +132,7 @@ export const Scene1Hook: React.FC = () => {
           viewBox="-800 -60 1600 120"
           style={{
             position: 'absolute',
-            top: '42%',
+            top: '39%',
             left: '50%',
             transform: 'translate(-50%, -50%)',
             overflow: 'visible',
@@ -175,7 +175,7 @@ export const Scene1Hook: React.FC = () => {
               key={c.key}
               style={{
                 position: 'absolute',
-                top: '42%',
+                top: '39%',
                 left: '50%',
                 width: CARD_W,
                 height: CARD_H,
@@ -225,12 +225,12 @@ export const Scene1Hook: React.FC = () => {
                     paddingBottom: 18,
                     marginBottom: 16,
                     borderBottom: '1px solid rgba(34, 30, 27, 0.08)',
-                    fontSize: 17,
+                    fontSize: 19,
                     fontWeight: 700,
                     color: COLORS.inkMuted,
                   }}
                 >
-                  <DeviceIcon size={24} color={COLORS.inkSoft} />
+                  <DeviceIcon size={27} color={COLORS.inkSoft} />
                   <span style={{ letterSpacing: '0.09em', textTransform: 'uppercase' }}>{c.device}</span>
                   <span style={{ position: 'relative', marginLeft: 'auto' }}>
                     <span style={{ opacity: 1 - c.synced }}>{isPhone ? 'Offline' : 'Local only'}</span>
@@ -271,13 +271,13 @@ export const Scene1Hook: React.FC = () => {
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 12,
-                        fontSize: 21,
+                        fontSize: 24,
                         fontWeight: 600,
                         color: COLORS.inkMuted,
                         opacity: 1 - filled,
                       }}
                     >
-                      <WifiOff size={32} strokeWidth={1.8} />
+                      <WifiOff size={40} strokeWidth={1.8} />
                       Not on this device
                     </div>
                   )}
@@ -297,15 +297,15 @@ export const Scene1Hook: React.FC = () => {
                           display: 'flex',
                           alignItems: 'center',
                           gap: 15,
-                          height: 48,
+                          height: 60,
                           whiteSpace: 'nowrap',
                           opacity: arrived,
                           transform: `translateX(${(1 - arrived) * -28}px)`,
                         }}
                       >
-                        <RowIcon size={24} color={COLORS.terracotta} style={{ flexShrink: 0 }} />
-                        <span style={{ fontSize: 21, fontWeight: 600, color: COLORS.ink }}>{row.name}</span>
-                        <span style={{ marginLeft: 'auto', fontSize: 16, fontWeight: 600, color: COLORS.inkMuted }}>
+                        <RowIcon size={28} color={COLORS.terracotta} style={{ flexShrink: 0 }} />
+                        <span style={{ fontSize: 24, fontWeight: 600, color: COLORS.ink }}>{row.name}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 18, fontWeight: 600, color: COLORS.inkMuted }}>
                           {row.tag}
                         </span>
                       </div>
@@ -321,7 +321,7 @@ export const Scene1Hook: React.FC = () => {
         <div
           style={{
             position: 'absolute',
-            bottom: 140,
+            bottom: 292,
             left: 0,
             right: 0,
             textAlign: 'center',

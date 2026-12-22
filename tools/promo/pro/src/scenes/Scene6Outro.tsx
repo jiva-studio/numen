@@ -84,7 +84,7 @@ export const Scene6Outro: React.FC = () => {
           fontFamily: FONTS.mono,
           fontSize: 22,
           fontWeight: 500,
-          color: COLORS.inkMuted,
+          color: COLORS.inkSoft,
           letterSpacing: '0.04em',
           opacity: urlIn,
           transform: `translateY(${(1 - urlIn) * 14}px)`,
