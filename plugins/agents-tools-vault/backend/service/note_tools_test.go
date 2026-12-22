@@ -238,3 +238,20 @@ func TestNoteCreateRejectsARoleWithoutARelatedNoteAndARoleThatIsNoConnection(t *
 	}
 	requireAbsent(t, v, "Radiation.md")
 }
+
+func TestNoteEditCountsPlacesThatOverlap(t *testing.T) {
+	v, svc := setupTestVault()
+	v.WriteFile("Boat.md", "A banana boat.\n")
+	registry, err := svc.BuildRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := readNote(t, registry, `{"path":"Boat.md"}`)
+
+	rejection := getRejectionText(t, registry, testVault, "note_edit",
+		`{"path":"Boat.md","oldText":"ana","newText":"ini","fingerprint":"`+read.Fingerprint+`"}`)
+	if !strings.Contains(rejection, "2 times") {
+		t.Errorf("note_edit of ana in banana gave the error %q, want 2 times named", rejection)
+	}
+	requireContent(t, v, "Boat.md", "A banana boat.\n")
+}

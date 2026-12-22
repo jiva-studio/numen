@@ -153,11 +153,10 @@ func (u *UseCase) Edit(ctx context.Context, name, oldText, newText, token string
 	}
 	path := u.resolver.Resolve(ctx, name)
 	return u.change(ctx, path, baseline, func(doc *markdown.Document) error {
-		body := doc.Body()
-		if count := strings.Count(body, oldText); count != 1 {
+		start, count := findPlaces(doc.Body(), oldText)
+		if count != 1 {
 			return fmt.Errorf("oldText occurs %d times in the prose; it must occur exactly once", count)
 		}
-		start := strings.Index(body, oldText)
 		if err := doc.ReplaceBody(start, start+len(oldText), newText); err != nil {
 			return err
 		}
@@ -197,6 +196,22 @@ func (u *UseCase) change(
 		return WrittenNote{}, fmt.Errorf("%s cannot be indexed: %w", path, err)
 	}
 	return WrittenNote{Path: path, Fingerprint: fingerprint.Format(stat), Bytes: len(content)}, nil
+}
+
+func findPlaces(text, part string) (int, int) {
+	first, count := -1, 0
+	for from := 0; from <= len(text); {
+		at := strings.Index(text[from:], part)
+		if at < 0 {
+			break
+		}
+		if first < 0 {
+			first = from + at
+		}
+		count++
+		from += at + 1
+	}
+	return first, count
 }
 
 func describeReadError(path string, err error) error {
