@@ -124,11 +124,11 @@ function onDeleteCloudData(): void {
       <ValueRow
         v-if="cloudData.canDelete.value"
         :title="WORDS.deleteCloudData"
-        :detail="WORDS.deleteCloudDataTitle"
+        :detail="WORDS.deleteCloudDataDetail"
         data-testid="delete-cloud-data"
         @open="isDeletingCloudData = true"
       />
-      <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityTitle" @open="isDeleting = true" />
+      <ValueRow :title="WORDS.deleteIdentity" :detail="WORDS.deleteIdentityDetail" @open="isDeleting = true" />
     </SettingsGroup>
     <ActionSheet
       v-model:open="isDeletingCloudData"
