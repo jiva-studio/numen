@@ -96,7 +96,6 @@ function onChooseTransition(id: string): void {
       v-else-if="block === 'subscription'"
       :sub="subscription"
       :legal="apis.legal"
-      @open="emit('open', $event)"
       @open-link="apis.openLink"
     />
     <SettingsGroup v-else-if="block === 'theme'">
