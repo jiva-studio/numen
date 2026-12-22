@@ -7,64 +7,102 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
-import { Lock, ShieldCheck } from 'lucide-react'
-import { ChapterPill } from '../components/ChapterPill'
-import { MiniPhone, MiniWindow } from '../components/MiniDevices'
+import { Laptop, Lock, ShieldCheck, Smartphone } from 'lucide-react'
 import { COLORS, FONTS } from '../theme'
+import { ChapterPill } from '../components/ChapterPill'
+import { DeviceCard } from '../components/DeviceCard'
 
-const WINDOW_WIDTH = 720
-const WINDOW_X = -550
-const PHONE_WIDTH = 310
-const PHONE_X = 755
+const DEVICE_WIDTH = 400
+const CARD_WIDTH = 570
+/** The inner edges of the devices, from the middle of the picture. */
+const LAPTOP_EDGE = -520
+const PHONE_EDGE = 520
+const GAP = 34
+const NOTES = ["Maxwell's demon.md", "Landauer's principle.md", 'Shannon entropy.md']
 
-const CARD_WIDTH = 560
-/** Where the note rides between the devices, from the middle of the picture. */
-const RIDE = [130, 280] as const
-/** The size of the note while it lies on a screen. */
-const ON_SCREEN = 0.5
+const LAPTOP_X = LAPTOP_EDGE - DEVICE_WIDTH / 2
+const PHONE_X = PHONE_EDGE + DEVICE_WIDTH / 2
+const CARD_START = LAPTOP_EDGE + GAP + CARD_WIDTH / 2
+const CARD_END = PHONE_EDGE - GAP - CARD_WIDTH / 2
+const CARD_MIDDLE = (CARD_START + CARD_END) / 2
 
-const LEAVES_AT = 34
-const SEALS_AT = 104
-const ARRIVES_AT = 372
-const OPENS_AT = 418
-const SHOWN_AT = 478
-
-const WORD_STEP = 2
-const WORD_LENGTH = 12
-
-const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-
-const TITLE = 'Entropy as missing information'
-const TEXT =
-  'The average number of yes-or-no questions a message leaves open. A fair coin leaves one; a coin that always lands heads leaves none.'
-
-/** A note leaves the computer, rides with every word covered, and opens again on the phone. */
+/** A note leaves the laptop, travels sealed, and opens again at the phone. */
 export const Scene3Private: React.FC = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
 
   const intro = spring({ frame: frame - 8, fps, config: { damping: 18, stiffness: 110 } })
-  const leave = spring({ frame: frame - LEAVES_AT, fps, config: { damping: 22, stiffness: 70 } })
-  const arrive = spring({ frame: frame - ARRIVES_AT, fps, config: { damping: 22, stiffness: 70 } })
-  const shown = interpolate(frame, [SHOWN_AT, SHOWN_AT + 20], [0, 1], CLAMP)
-  const headlineIn = spring({ frame: frame - 185, fps, config: { damping: 18, stiffness: 110 } })
-  const exitOpacity = interpolate(frame, [605, 630], [1, 0], CLAMP)
 
-  const riding = interpolate(frame, [LEAVES_AT, ARRIVES_AT + 40], [...RIDE], CLAMP)
-  const cardX = WINDOW_X * (1 - leave) + riding * (leave - arrive) + PHONE_X * arrive
-  const cardScale = ON_SCREEN + (1 - ON_SCREEN) * (leave - arrive)
-  const cardOpacity = interpolate(leave, [0, 0.3], [0, 1], CLAMP) * (1 - shown)
+  const leave = spring({ frame: frame - 34, fps, config: { damping: 20, stiffness: 80 } })
+  const moveToCenter = spring({ frame: frame - 115, fps, config: { damping: 18, stiffness: 70 } })
+  const moveToPhone = spring({ frame: frame - 370, fps, config: { damping: 18, stiffness: 70 } })
+
+  // Smooth continuous encryption morph (0 -> 1 over 42 frames) & decryption morph (1 -> 0 over 42 frames)
+  const encryptT = interpolate(frame, [130, 178], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+  const decryptT = interpolate(frame, [415, 462], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+  const sealed = Math.max(0, Math.min(1, encryptT - decryptT))
+
+  // Sweeping terracotta shimmer wave during encryption & decryption
+  const encryptWaveX = interpolate(frame, [128, 182], [-120, 120], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+  const encryptWaveOpacity = interpolate(frame, [128, 155, 182], [0, 0.85, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+
+  const lockPop = spring({ frame: frame - 155, fps, config: { damping: 13, stiffness: 150 } })
+  const lockRing = interpolate(frame, [160, 240], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+  const headlineIn = spring({ frame: frame - 185, fps, config: { damping: 18, stiffness: 110 } })
+
+  const exitOpacity = interpolate(frame, [605, 630], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  })
+
+  const cardX = interpolate(
+    leave + moveToCenter + moveToPhone,
+    [0, 1, 2, 3],
+    [LAPTOP_X, CARD_START, CARD_MIDDLE, CARD_END],
+  )
+
+  // Smooth color interpolation (never snaps!)
+  const cardBg = interpolateColors(sealed, [0, 1], ['#FFFFFF', '#1F1C19'])
+  const cardBorder = interpolateColors(sealed, [0, 1], ['#E5DFD3', '#A85424'])
+  const noteBlur = interpolate(sealed, [0, 0.6], [0, 10], { extrapolateRight: 'clamp' })
+
+  const path = PHONE_EDGE - LAPTOP_EDGE
+  const travelled = interpolate(moveToCenter + moveToPhone, [0, 2], [0.1, 1], {
+    extrapolateRight: 'clamp',
+  })
 
   return (
-    <AbsoluteFill style={{ opacity: exitOpacity, fontFamily: FONTS.sans }}>
+    <AbsoluteFill
+      style={{
+        opacity: exitOpacity,
+        fontFamily: FONTS.sans,
+      }}
+    >
+      {/* Top badge */}
       <div
         style={{
           position: 'absolute',
-          top: 52,
+          top: 72,
           left: 0,
           right: 0,
           display: 'flex',
-          justifyContent: 'center',
+          flexDirection: 'column',
+          alignItems: 'center',
           opacity: intro,
           transform: `translateY(${(1 - intro) * 16}px)`,
         }}
@@ -72,40 +110,207 @@ export const Scene3Private: React.FC = () => {
         <ChapterPill label="02 · End-to-End Encrypted" />
       </div>
 
+      {/* Center Stage */}
       <div
         style={{
           position: 'absolute',
-          top: 150,
+          top: 225,
           left: 0,
           right: 0,
-          height: 640,
+          height: 440,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Endpoint x={WINDOW_X} intro={intro}>
-          <MiniWindow width={WINDOW_WIDTH} screen="screens/sync-mac-light.webp" />
+        <svg
+          width={1920}
+          height={120}
+          viewBox="-960 -60 1920 120"
+          style={{ position: 'absolute', opacity: intro }}
+        >
+          <line
+            x1={LAPTOP_EDGE}
+            x2={PHONE_EDGE}
+            stroke={COLORS.paperBorder}
+            strokeWidth={3}
+            strokeDasharray="8 10"
+          />
+          <line
+            x1={LAPTOP_EDGE}
+            x2={LAPTOP_EDGE + path * travelled * leave}
+            stroke={COLORS.terracotta}
+            strokeWidth={4}
+          />
+        </svg>
+
+        <Endpoint x={LAPTOP_X} intro={intro}>
+          <DeviceCard width={DEVICE_WIDTH} icon={Laptop} device="Your Mac" notes={NOTES} arrived={1} />
         </Endpoint>
         <Endpoint x={PHONE_X} intro={intro}>
-          <MiniPhone
-            width={PHONE_WIDTH}
-            before="screens/agent/phone.webp"
-            after="screens/sync-note-phone-light.webp"
-            arrived={shown}
+          <DeviceCard
+            width={DEVICE_WIDTH}
+            icon={Smartphone}
+            device="Your Phone"
+            notes={NOTES}
+            arrived={decryptT}
           />
         </Endpoint>
+
         <div
           style={{
-            position: 'absolute',
-            transform: `translateX(${cardX}px) scale(${cardScale})`,
-            opacity: cardOpacity,
+            position: 'relative',
+            width: CARD_WIDTH,
+            boxSizing: 'border-box',
+            padding: '26px 30px',
+            borderRadius: 28,
+            backgroundColor: cardBg,
+            border: `2px solid ${cardBorder}`,
+            boxShadow: `0 30px 72px rgba(25, 23, 21, ${interpolate(sealed, [0, 1], [0.11, 0.30])})`,
+            transform: `translateX(${cardX}px) scale(${0.5 + leave * 0.5})`,
+            opacity: interpolate(leave, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' }),
+            overflow: 'hidden',
           }}
         >
-          <Note frame={frame} />
+          {/* Sweeping terracotta encryption wave */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(168, 84, 36, 0.36) 50%, transparent 100%)',
+              transform: `translateX(${encryptWaveX}%)`,
+              opacity: encryptWaveOpacity,
+              pointerEvents: 'none',
+              zIndex: 5,
+            }}
+          />
+
+          {/* Readable Note Content (blurs & fades smoothly into locked state) */}
+          <div
+            style={{
+              opacity: 1 - sealed,
+              filter: `blur(${noteBlur}px)`,
+              transform: `scale(${1 - sealed * 0.04})`,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                height: 24,
+                marginBottom: 10,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 16,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: COLORS.terracotta,
+                }}
+              >
+                Shannon entropy.md
+              </span>
+            </div>
+            <div
+              style={{
+                fontSize: 33,
+                fontWeight: 700,
+                color: COLORS.ink,
+                letterSpacing: '-0.02em',
+                marginBottom: 10,
+              }}
+            >
+              Entropy as missing information
+            </div>
+            <div
+              style={{
+                fontSize: 22,
+                lineHeight: 1.45,
+                textWrap: 'balance',
+                color: COLORS.inkSoft,
+                fontStyle: 'italic',
+              }}
+            >
+              &ldquo;A message tells as much as it was unlikely to be sent.&rdquo;
+            </div>
+          </div>
+
+          {/* Sealed Private Layer (fades & scales in smoothly) */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 16,
+              opacity: sealed,
+              transform: `scale(${0.92 + sealed * 0.08})`,
+            }}
+          >
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  width: 68,
+                  height: 68,
+                  borderRadius: 20,
+                  border: `2.5px solid ${COLORS.terracotta}`,
+                  transform: `scale(${1 + lockRing * 0.95})`,
+                  opacity: Math.max(0, 1 - lockRing) * 0.7 * sealed,
+                }}
+              />
+              <div
+                style={{
+                  width: 68,
+                  height: 68,
+                  borderRadius: 20,
+                  backgroundColor: COLORS.terracotta,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 12px 28px rgba(168, 84, 36, 0.45)',
+                  transform: `scale(${0.7 + lockPop * 0.3})`,
+                }}
+              >
+                <Lock size={32} color="#FAF8F3" strokeWidth={2.4} />
+              </div>
+            </div>
+
+            <div
+              style={{
+                fontSize: 27,
+                fontWeight: 700,
+                color: '#F4F1EA',
+                letterSpacing: '-0.01em',
+              }}
+            >
+              Encrypted on your device
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, opacity: 0.42 }}>
+              {[72, 104, 58, 84].map((w, i) => (
+                <div
+                  key={i}
+                  style={{
+                    width: w,
+                    height: 8,
+                    borderRadius: 99,
+                    backgroundColor: '#F4F1EA',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
+      {/* Bottom Headline */}
       <div
         style={{
           position: 'absolute',
@@ -150,11 +355,13 @@ export const Scene3Private: React.FC = () => {
   )
 }
 
-const Endpoint: React.FC<{
+interface EndpointProps {
   readonly x: number
   readonly intro: number
   readonly children: React.ReactNode
-}> = ({ x, intro, children }) => (
+}
+
+const Endpoint: React.FC<EndpointProps> = ({ x, intro, children }) => (
   <div
     style={{
       position: 'absolute',
@@ -165,96 +372,3 @@ const Endpoint: React.FC<{
     {children}
   </div>
 )
-
-const Note: React.FC<{ readonly frame: number }> = ({ frame }) => {
-  const title = TITLE.split(' ')
-  const text = TEXT.split(' ')
-  const sealed =
-    interpolate(frame, [SEALS_AT, SEALS_AT + 50], [0, 1], CLAMP) -
-    interpolate(frame, [OPENS_AT, OPENS_AT + 40], [0, 1], CLAMP)
-
-  return (
-    <div
-      style={{
-        position: 'relative',
-        width: CARD_WIDTH,
-        boxSizing: 'border-box',
-        padding: '28px 30px 30px',
-        borderRadius: 26,
-        backgroundColor: COLORS.paperElevated,
-        border: `2px solid ${interpolateColors(sealed, [0, 1], [COLORS.paperBorder, COLORS.terracotta])}`,
-        boxShadow: '0 36px 80px rgba(34, 30, 27, 0.20), 0 8px 20px rgba(34, 30, 27, 0.08)',
-      }}
-    >
-      <div
-        style={{
-          fontSize: 34,
-          lineHeight: 1.25,
-          fontWeight: 700,
-          letterSpacing: '-0.02em',
-          color: COLORS.ink,
-          marginBottom: 14,
-        }}
-      >
-        {title.map((word, index) => (
-          <Word key={index} word={word} index={index} frame={frame} />
-        ))}
-      </div>
-      <div style={{ fontSize: 25, lineHeight: 1.55, color: COLORS.inkSoft }}>
-        {text.map((word, index) => (
-          <Word key={index} word={word} index={title.length + index} frame={frame} />
-        ))}
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          top: -26,
-          right: 28,
-          width: 52,
-          height: 52,
-          borderRadius: 99,
-          backgroundColor: COLORS.terracotta,
-          boxShadow: '0 10px 24px rgba(168, 84, 36, 0.35)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transform: `scale(${sealed})`,
-        }}
-      >
-        <Lock size={25} color={COLORS.paperElevated} strokeWidth={2.4} />
-      </div>
-    </div>
-  )
-}
-
-/** A word that a bar covers from the left, and later uncovers the same way. */
-const Word: React.FC<{
-  readonly word: string
-  readonly index: number
-  readonly frame: number
-}> = ({ word, index, frame }) => {
-  const getPart = (from: number) => {
-    const start = from + index * WORD_STEP
-    return interpolate(frame, [start, start + WORD_LENGTH], [0, 100], CLAMP)
-  }
-  const covered = getPart(SEALS_AT)
-  const opened = getPart(OPENS_AT)
-  return (
-    <>
-      <span style={{ position: 'relative', display: 'inline-block' }}>
-        <span style={{ clipPath: `inset(0 ${opened > 0 ? 100 - opened : 0}% 0 ${opened > 0 ? 0 : covered}%)` }}>
-          {word}
-        </span>
-        <span
-          style={{
-            position: 'absolute',
-            inset: '16% -1px',
-            borderRadius: 6,
-            backgroundColor: COLORS.ink,
-            clipPath: `inset(0 ${100 - covered}% 0 ${opened}%)`,
-          }}
-        />
-      </span>{' '}
-    </>
-  )
-}
