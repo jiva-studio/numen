@@ -16,7 +16,6 @@ export const COLORS = {
   syncedGreen: '#2E7D4F',
   syncedBg: 'rgba(46, 125, 79, 0.12)',
   darkSquircle: '#191715',
-  dot: 'rgba(43, 38, 34, 0.08)',
 } as const
 
 export const FONTS = {

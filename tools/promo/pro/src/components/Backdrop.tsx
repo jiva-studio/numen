@@ -1,46 +1,40 @@
 import type React from 'react'
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion'
-import { COLORS } from '../theme'
+import { AbsoluteFill, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 
-/** Continuous warm editorial canvas with subtle drifting ambient light and dot grid. */
+const PANES = Array.from({ length: 12 }, (_, index) => index)
+
+/** Paper in the light of a window, which moves over it as slowly as the sun. */
 export const Backdrop: React.FC = () => {
   const frame = useCurrentFrame()
   const { durationInFrames } = useVideoConfig()
-  const t = (frame / durationInFrames) * Math.PI * 2
-
-  const x1 = 18 + Math.sin(t * 0.7) * 8
-  const y1 = 22 + Math.cos(t * 0.5) * 7
-  const x2 = 82 + Math.cos(t * 0.6) * 9
-  const y2 = 76 + Math.sin(t * 0.8) * 8
+  const passed = frame / durationInFrames
+  const x = interpolate(passed, [0, 1], [-60, 200])
+  const slant = interpolate(passed, [0, 1], [-27, -20])
 
   return (
     <AbsoluteFill
-      style={{
-        backgroundColor: COLORS.paper,
-        overflow: 'hidden',
-      }}
+      style={{ background: 'linear-gradient(115deg, #EFE7DA, #E7DBC9)', overflow: 'hidden' }}
     >
-      {/* Subtle drifting terracotta & warm sand light washes */}
       <div
         style={{
           position: 'absolute',
-          inset: 0,
-          background: [
-            `radial-gradient(900px 700px at ${x1}% ${y1}%, rgba(168, 84, 36, 0.085), transparent 68%)`,
-            `radial-gradient(960px 760px at ${x2}% ${y2}%, rgba(196, 154, 108, 0.11), transparent 70%)`,
-          ].join(', '),
+          left: 0,
+          top: -300,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 560px)',
+          gridAutoRows: 440,
+          gap: 34,
+          transform: `translateX(${x}px) skewX(${slant}deg) rotate(7deg)`,
+          filter: 'blur(18px)',
+          opacity: 0.86,
         }}
-      />
-
-      {/* Editorial dot grid */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundImage: `radial-gradient(${COLORS.dot} 1.5px, transparent 1.5px)`,
-          backgroundSize: '32px 32px',
-          opacity: 0.9,
-        }}
+      >
+        {PANES.map((pane) => (
+          <div key={pane} style={{ backgroundColor: '#FFFAEF' }} />
+        ))}
+      </div>
+      <AbsoluteFill
+        style={{ backgroundImage: `url(${staticFile('paper.png')})`, backgroundSize: '512px 512px' }}
       />
     </AbsoluteFill>
   )
