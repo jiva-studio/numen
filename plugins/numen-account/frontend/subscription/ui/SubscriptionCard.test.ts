@@ -953,7 +953,7 @@ describe('SubscriptionCard license key', () => {
 
     await clickIn(await openKeyDialog(wrapper), 'Lost your key?')
 
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/sync/key')
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/pro/key')
   })
 
   it('links a key from I have a key after the subscription ended', async () => {

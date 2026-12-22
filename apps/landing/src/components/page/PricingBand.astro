@@ -19,9 +19,9 @@ const PRODUCTS: {
   gigabytes: number
 }[] = [
   { id: 'light', name: 'Light', text: 'Your notes on every computer.', monthly: 5, yearly: 4, usage: 1, gigabytes: 2 },
-  { id: 'pro', name: 'Pro', text: 'The agent at hand every day.', monthly: 12, yearly: 10, usage: 6, gigabytes: 20 },
-  { id: 'max', name: 'Max', text: 'Long recordings and big vaults.', monthly: 25, yearly: 20, usage: 16, gigabytes: 100 },
-  { id: 'ultra', name: 'Ultra', text: 'The agent at work all day.', monthly: 50, yearly: 40, usage: 36, gigabytes: 250 },
+  { id: 'pro', name: 'Pro', text: 'The agent at hand every day.', monthly: 12, yearly: 10, usage: 5, gigabytes: 20 },
+  { id: 'max', name: 'Max', text: 'Long recordings and big vaults.', monthly: 25, yearly: 20, usage: 15, gigabytes: 100 },
+  { id: 'ultra', name: 'Ultra', text: 'The agent at work all day.', monthly: 50, yearly: 40, usage: 35, gigabytes: 250 },
 ]
 const RECOMMENDED: PlanId = 'pro'
 
@@ -33,7 +33,7 @@ const LINKS = [
   { href: '/sync/refunds/', text: 'Refunds' },
   { href: '/sync/support/', text: 'Support' },
   { href: 'https://www.paddle.com/legal/buyer-terms', text: 'Paddle Buyer Terms' },
-  { href: '/sync/key/', text: 'Lost your key?' },
+  { href: '/pro/key/', text: 'Lost your key?' },
   { href: getCustomerPortalUrl(PUBLIC_PADDLE_ENVIRONMENT), text: 'Manage subscription' },
 ]
 ---

@@ -28,16 +28,15 @@ story declares a screenshot, which Storybooks must be built first, and how
 
 Change what is in the picture by changing the story, not by editing the file.
 
-## The Numen Sync checkout
+## The Numen Pro checkout
 
-The checkout is `/sync/checkout`: the order summary of the site beside the
+The checkout is `/pro/checkout`: the order summary of the site beside the
 inline Paddle checkout, in the theme the site has when the page opens.
-Subscribe on `/sync` asks the account server for a transaction
-(`POST /billing/checkout`) and opens `/sync/checkout?transaction=txn_...`,
+Subscribe on `/pro` asks the account server for a transaction
+(`POST /billing/checkout`) and opens `/pro/checkout?transaction=txn_...`,
 which returns to the key page of the account server once paid. The default
-payment link of the Paddle account is `https://numen.md/sync`: `/sync`
-forwards the `_ptxn` query of a purchase in the app to `/sync/checkout`, where
-Paddle.js opens that transaction. `/sync/key` asks the account server for a new
+payment link of the Paddle account is `https://numen.md/pro/checkout`, where
+Paddle.js opens the transaction in the `_ptxn` query of a purchase in the app. `/pro/key` asks the account server for a new
 license key (`POST /billing/key/recover`).
 
 Paddle draws the inside of the inline checkout from the inline checkout styles

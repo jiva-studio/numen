@@ -1,11 +1,11 @@
 /**
- * The Numen Sync checkout page: which transaction it opens, the inline Paddle checkout of it, and the order summary
+ * The Numen Pro checkout page: which transaction it opens, the inline Paddle checkout of it, and the order summary
  * read from the events of that checkout.
  */
 import { getInlineSettings, type Paddle, type PaddleEvent, type Theme } from './paddle.ts'
 import { getSuccessUrl } from './syncBilling.ts'
 
-const CHECKOUT_PAGE = '/sync/checkout/'
+const CHECKOUT_PAGE = '/pro/checkout/'
 const TRANSACTION_PARAM = 'transaction'
 const PAYMENT_LINK_PARAM = '_ptxn'
 const CHECKOUT_EVENT_PREFIX = 'checkout.'
@@ -35,19 +35,6 @@ export interface CheckoutSummary {
 /** Returns the address of the checkout page of a website purchase. */
 export function getCheckoutPagePath(transactionId: string): string {
   return `${CHECKOUT_PAGE}?${new URLSearchParams({ [TRANSACTION_PARAM]: transactionId }).toString()}`
-}
-
-/**
- * Replaces an address that carries a payment link with the checkout page of the same query, and hides the page so that
- * none of it paints. The Sync page runs the source of this function inline in its head, so it reads nothing outside it.
- */
-export function forwardPaymentLink(
-  location: Pick<Location, 'search' | 'replace'>,
-  root: Pick<HTMLElement, 'hidden'>,
-): void {
-  if (!new URLSearchParams(location.search).get('_ptxn')?.startsWith('txn_')) return
-  root.hidden = true
-  location.replace(`/sync/checkout/${location.search}`)
 }
 
 /** Returns where the transaction of a checkout page address comes from. */

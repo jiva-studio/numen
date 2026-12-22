@@ -106,7 +106,7 @@ describe('BuyPlanDialog', () => {
       '2 GB of storage',
     ])
     expect(getTileLines('Pro')).toStrictEqual([
-      '6× usage',
+      '5× usage',
       '20 GB of storage',
     ])
   })

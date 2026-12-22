@@ -18,9 +18,9 @@ function getWaitText(seconds: number): string {
 /** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
 const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
   Light: '1× usage',
-  Pro: '6× usage',
-  Max: '16× usage',
-  Ultra: '36× usage',
+  Pro: '5× usage',
+  Max: '15× usage',
+  Ultra: '35× usage',
 }
 
 export const WORDS = {
@@ -66,7 +66,7 @@ export const WORDS = {
   aboutKeys: 'About license keys',
   keyDocsUrl: 'https://docs.numen.md/subscribe-sync/',
   lostKey: 'Lost your key?',
-  lostKeyUrl: 'https://numen.md/sync/key',
+  lostKeyUrl: 'https://numen.md/pro/key',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
   unlinkKey: 'Unlink key',
   unlinkKeyQuestion: 'Unlink the key?',

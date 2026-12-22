@@ -1,9 +1,9 @@
 /** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
 const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
   Light: '1× usage',
-  Pro: '6× usage',
-  Max: '16× usage',
-  Ultra: '36× usage',
+  Pro: '5× usage',
+  Max: '15× usage',
+  Ultra: '35× usage',
 }
 
 /** The words of the settings screen of the phone. */

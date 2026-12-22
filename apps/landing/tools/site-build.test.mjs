@@ -10,7 +10,7 @@ import sharp from 'sharp'
 
 const SITE = 'https://numen.md'
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
-const UNLISTED = ['/sync/', '/sync/checkout/', '/sync/key/']
+const UNLISTED = ['/pro/checkout/', '/pro/key/']
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
