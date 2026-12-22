@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Where to get numen for macOS, Windows and Linux, and where it keeps its own files.
+description: Where to get numen for macOS, Windows, Linux and Android, and where it keeps its own files.
 ---
 
 Every build is on [numen.md](https://numen.md/#get). Pick the build for your machine; the page marks the one it detects for you.
@@ -102,6 +102,10 @@ The address above is whatever release is newest, and your lock file pins the one
 `numen-linux-amd64.AppImage` (`numen-linux-arm64.AppImage` on arm64) runs on most distributions without installing: make it executable with `chmod +x` and run it.
 
 A `.tar.gz` containing the program alone. Unpack it anywhere and run `numen-notes` or `numen-cards`.
+
+## Android
+
+Install Numen Notes from [Google Play](https://play.google.com/store/apps/details?id=md.numen.notes).
 
 ## Updating
 

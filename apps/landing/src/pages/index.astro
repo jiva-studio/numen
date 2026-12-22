@@ -21,18 +21,19 @@ import cover from '../assets/numen-cover.webp'
 
 const title = 'Numen — turn notes into knowledge. Free Markdown second brain'
 const description =
-  'Numen keeps your notes as Markdown files on your device and links them into a knowledge graph. Free for macOS, Windows and Linux.'
+  'Numen keeps your notes as Markdown files on your device and links them into a knowledge graph. Free for macOS, Windows, Linux and Android.'
 
 const application = buildSoftwareApplication({
   name: getProduct('numen').name,
   description,
   url: new URL(Astro.url.pathname, Astro.site).href,
   applicationCategory: 'ProductivityApplication',
+  operatingSystem: 'macOS, Windows, Linux, Android',
   sameAs: NUMEN_PROFILES,
 })
 
 const FACTS = [
-  { icon: 'monitor', text: 'macOS, Windows, Linux' },
+  { icon: 'monitor', text: 'macOS, Windows, Linux, Android' },
   { icon: 'badge-check', key: 'fact_free', text: 'Free and open source' },
   { icon: 'user-x', key: 'fact_account', text: 'No account, no telemetry' },
   { icon: 'lock-open', key: 'fact_lockin', text: 'No vendor lock-in' },
@@ -105,9 +106,9 @@ const SYNC: Feature[] = [
   {
     key: 'homesync',
     kicker: 'Numen Sync',
-    title: 'Your vaults across your computers.',
+    title: 'Your vaults across your devices.',
     plugin: 'plugins/numen-sync/screenshots/sync',
-    text: 'Numen Sync is part of Numen Pro, an optional subscription. It synchronizes your vaults across macOS, Windows and Linux. Your notes stay on your device.',
+    text: 'Numen Sync is part of Numen Pro, an optional subscription. It synchronizes your vaults across macOS, Windows, Linux and Android. Your notes stay on your device.',
     points: [
       'Vault files are encrypted on your device before upload.',
       'Sign in to Sync with a Numen Identity derived from 12 recovery words.',
@@ -121,7 +122,7 @@ const FAQ = [
   {
     key: 'faq_free',
     question: 'Is Numen free?',
-    answer: 'Yes. Numen is free on macOS, Windows and Linux, and its code is open source under AGPL-3.0.',
+    answer: 'Yes. Numen is free on macOS, Windows, Linux and Android, and its code is open source under AGPL-3.0.',
   },
   {
     key: 'faq_account',
@@ -179,7 +180,7 @@ const FAQ = [
       title={{ key: 'close_title', text: 'Download Numen.' }}
       lede={{
         key: 'close_lede',
-        text: 'Free for macOS, Windows, and Linux. Includes both Numen Notes and Numen Cards.',
+        text: 'Free for macOS, Windows, Linux, and Android. The desktop download includes both Numen Notes and Numen Cards.',
       }}
     />
   </main>

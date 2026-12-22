@@ -280,13 +280,13 @@ a.mega-card:hover {
   flex-shrink: 0;
 }
 
-.mega-card__icon--soon {
+.mega-card__icon--glyph {
   display: grid;
   place-items: center;
   background: var(--chip);
 }
 
-.mega-card__icon--soon svg {
+.mega-card__icon--glyph svg {
   width: 1.7rem;
   height: 1.7rem;
   fill: none;

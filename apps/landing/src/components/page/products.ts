@@ -1,3 +1,5 @@
+import { GOOGLE_PLAY } from './site'
+
 /** The products the site has a page for, and those that are announced. */
 export type ProductId = 'numen' | 'flashcards' | 'pro'
 
@@ -11,10 +13,12 @@ type Product = {
   text: string
 }
 
+/** A product without a page on the site. One with no `href` is not released yet. */
 type AnnouncedProduct = {
   id: string
   name: string
   glyph: string
+  href?: string
   key: string
   text: string
 }
@@ -53,9 +57,10 @@ export const ANNOUNCED_PRODUCTS: readonly AnnouncedProduct[] = [
   {
     id: 'mobile',
     name: 'Numen Mobile',
+    href: GOOGLE_PLAY,
     glyph: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
     key: 'product_mobile',
-    text: 'All your notes, always at hand, on your phone.',
+    text: 'All your notes, always at hand, on your Android phone.',
   },
   {
     id: 'books',

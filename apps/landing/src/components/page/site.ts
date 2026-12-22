@@ -44,6 +44,9 @@ function getPromoVideoUrl(
   return `${base || 'https://dl.numen.md'}/promo/${filename}`
 }
 
+/** The page of the Android app on Google Play. */
+export const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=md.numen.notes'
+
 /** The demo video of Numen on the home page. */
 export const PROMO_VIDEO = getPromoVideoUrl(
   import.meta.env.PUBLIC_NUMEN_PROMO_VIDEO,
