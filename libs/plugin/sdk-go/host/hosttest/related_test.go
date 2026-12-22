@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
-func TestCreateRelatedNoteCreatesTheNoteBesideTheOtherWithTheInverseLink(t *testing.T) {
+func TestCreateRelatedNoteCreatesTheNoteInTheFolderOfFromWithTheInverseLink(t *testing.T) {
 	v := hosttest.New("Birds")
 	v.WriteFile("waders/Heron.md", "# Heron\nThe heron nests by the reeds.\n")
 
@@ -28,7 +28,7 @@ func TestCreateRelatedNoteCreatesTheNoteBesideTheOtherWithTheInverseLink(t *test
 	}
 }
 
-func TestCreateRelatedNoteWithoutATitleTakesTheFirstFreeUntitledName(t *testing.T) {
+func TestCreateRelatedNoteWithoutATitleUsesTheFirstFreeUntitledName(t *testing.T) {
 	v := hosttest.New("Birds")
 	v.WriteFile("Heron.md", "# Heron\n")
 	v.WriteFile("Untitled note.md", "")

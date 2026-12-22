@@ -88,7 +88,7 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 	}
 }
 
-func TestTagAddWithAStaleFingerprintLeavesThatNoteAndWritesTheOthers(t *testing.T) {
+func TestTagAddWithAStaleFingerprintWritesOnlyTheOtherNotes(t *testing.T) {
 	p := newWritingPlugin(t, map[string]string{
 		"Quay.md": "---\ntags: [Harbor]\n---\n",
 		"Dock.md": "# Dock\n",

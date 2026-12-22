@@ -183,7 +183,7 @@ func TestNoteCreateCreatesTheNoteInTheFolderWithItsProse(t *testing.T) {
 	requireContent(t, v, "Forces/Gravity.md", "Gravity attracts.\n")
 }
 
-func TestNoteCreateWithARelatedNoteLinksItBesideThatNote(t *testing.T) {
+func TestNoteCreateWithARelatedNoteCreatesTheLinkedNoteInItsFolder(t *testing.T) {
 	v, svc := setupTestVault()
 	v.WriteFile("Thermo/Carnot.md", "# Carnot\nAn ideal engine.\n")
 	registry, err := svc.BuildRegistry()

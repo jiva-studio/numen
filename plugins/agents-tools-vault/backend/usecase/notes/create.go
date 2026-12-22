@@ -56,7 +56,7 @@ func (c *Creator) Create(ctx context.Context, in NewNote) (WrittenNote, error) {
 		}
 		return c.createAlone(ctx, title, in.Folder, in.Text)
 	}
-	path, err := c.createRelated(ctx, title, in)
+	path, err := c.createNoteWithLink(ctx, title, in)
 	if err != nil {
 		return WrittenNote{}, err
 	}
@@ -95,7 +95,7 @@ func (c *Creator) createAlone(ctx context.Context, title, folderName, text strin
 	return WrittenNote{Path: path, Fingerprint: fingerprint.Format(stat), Bytes: len(content)}, nil
 }
 
-func (c *Creator) createRelated(ctx context.Context, title string, in NewNote) (string, error) {
+func (c *Creator) createNoteWithLink(ctx context.Context, title string, in NewNote) (string, error) {
 	role := domain.LinkRole(in.Role)
 	if role != domain.RoleParent && role != domain.RoleChild && role != domain.RoleJump {
 		return "", fmt.Errorf("invalid role %q: use parent, child or jump", in.Role)
