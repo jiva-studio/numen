@@ -893,7 +893,7 @@ func TestStartRestartsAServerThatStopped(t *testing.T) {
 	}
 }
 
-func TestStartOpensANewPortWhenItsPortTakesNoConnectionYet(t *testing.T) {
+func TestStartRestartsAServerWhosePortRefusesConnections(t *testing.T) {
 	core := NewCore()
 	dir := t.TempDir()
 	startIn(t, core, dir)

@@ -44,7 +44,6 @@ async function showAppAgain(): Promise<void> {
   await flushPromises()
 }
 
-/** A core whose port changes each time it is started anew, the way the phone's core picks a free one. */
 function createCore() {
   const core = { port: 41234, isUnloaded: false, starts: 0, failures: [] as Error[] }
   const start = async (): Promise<number> => {
@@ -105,7 +104,7 @@ describe('useAppStart', () => {
     expect(app.errorMessage.value).toBe('numen is still starting')
   })
 
-  it('keeps what it holds when the app is shown again and the core is where it was', async () => {
+  it('keeps the started value when the app is shown again and the core has not moved', async () => {
     const { core, start, watch, closed } = createCore()
     const app = mountStart(start, watch)
     await flushPromises()

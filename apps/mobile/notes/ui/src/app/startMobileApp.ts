@@ -55,9 +55,7 @@ const COMPUTE_CHAT_LIMIT = 'md.numen.compute/chat-limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
-  /** Where the core answers; another address or token means the core was started anew. */
   readonly wire: { readonly origin: string; readonly token: string }
-  /** Deactivates the plugins these services started. */
   readonly close: () => Promise<void>
   readonly notes: NoteApi
   readonly files: FileApi & { readonly text: FileTextApi }

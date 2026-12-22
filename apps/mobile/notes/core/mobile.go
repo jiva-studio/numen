@@ -607,9 +607,11 @@ func readPhonePlugins() (phonePlugins, error) {
 // acceptTimeout is how long Start waits for its own port to take a connection.
 const acceptTimeout = time.Second
 
-// isAccepting reports whether the loopback port takes a connection.
 func isAccepting(port int) bool {
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), acceptTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), acceptTimeout)
+	defer cancel()
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		return false
 	}

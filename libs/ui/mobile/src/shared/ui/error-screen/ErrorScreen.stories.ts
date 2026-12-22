@@ -19,7 +19,7 @@ const meta: Meta<Knobs> = {
   component: ErrorScreen,
   args: {
     title: 'Numen could not start',
-    text: 'Numen did not answer. Try again, or close the app and open it again.',
+    text: 'Try again, or close the app and open it again.',
     actionLabel: 'Try again',
     isBusy: false,
   },

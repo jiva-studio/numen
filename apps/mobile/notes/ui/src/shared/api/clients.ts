@@ -103,8 +103,8 @@ export async function startCore(): Promise<{
 }
 
 /**
- * Asks the native plugin for the core again, which starts it anew when the phone unloaded its server, and says whether
- * the core now answers at another address or with another token than `wire`.
+ * Asks the native plugin for the core again, which starts it anew when the phone unloaded its server, and returns
+ * whether the core now answers at another address or with another token than `wire`.
  */
 export async function hasCoreMoved(wire: { readonly origin: string; readonly token: string }): Promise<boolean> {
   const { port, token } = await NumenCore.start()

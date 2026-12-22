@@ -7,13 +7,13 @@ describe('an error screen', () => {
     const screen = mount(ErrorScreen, {
       props: {
         title: 'Numen could not start',
-        text: 'Numen did not answer. Try again, or close the app and open it again.',
+        text: 'Try again, or close the app and open it again.',
         actionLabel: 'Try again',
       },
     })
 
     expect(screen.get('[role="alert"]').attributes('aria-label')).toBe('Numen could not start')
-    expect(screen.text()).toContain('Numen did not answer.')
+    expect(screen.text()).toContain('Try again, or close the app and open it again.')
     await screen.get('button').trigger('click')
 
     expect(screen.emitted('act')).toHaveLength(1)

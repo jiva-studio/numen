@@ -359,7 +359,6 @@ const NEW_CORE = {
   accountService: 'test.account.service',
 }
 
-/** Where each call to `method` was sent. */
 function recordOrigins(method: string): string[] {
   const answer = globalThis.fetch
   const origins: string[] = []

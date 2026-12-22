@@ -81,7 +81,7 @@ function onAct(): void {
   margin: 0;
   font-size: 1.5rem;
   font-weight: var(--numen-weight-semibold);
-  line-height: 1.25;
+  line-height: var(--numen-line-height-snug);
   overflow-wrap: anywhere;
 }
 

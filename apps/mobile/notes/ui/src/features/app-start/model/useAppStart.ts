@@ -7,11 +7,12 @@ import { WORDS } from '../words'
 /** The text of a failure that carries no message of its own. */
 const NO_MESSAGE = formatError(new Error())
 
-/** How the app learns that the core behind what it started went away, and lets go of what it started. */
+/**
+ * The core behind a started value: `isGone` starts the core again when the phone unloaded it and returns whether the
+ * value no longer reaches it, and `close` releases what the value started.
+ */
 export interface CoreWatch<T> {
-  /** Starts the core again when it went away, and says whether `value` no longer reaches it. */
   readonly isGone: (value: T) => Promise<boolean>
-  /** Lets go of what `value` started. */
   readonly close: (value: T) => Promise<void>
 }
 
