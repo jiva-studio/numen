@@ -4,6 +4,7 @@
  * turns below, the latest last. While the agent answers in this chat, its reply grows under the turns with the step
  * it runs now. A tap on the model is emitted as `choose-model`, and one on Undo as `undo` with the run of the reply.
  */
+import { ChevronLeft } from '@lucide/vue'
 import { Spinner } from '@numen/ui'
 import type { VaultFile } from '@/entities/file'
 import type { Chat, LiveTurn } from '../../lib/chat'
@@ -22,7 +23,12 @@ withDefaults(
 )
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; undo: [run: string]; 'choose-model': [] }>()
+const emit = defineEmits<{
+  back: []
+  open: [path: string]
+  undo: [run: string]
+  'choose-model': []
+}>()
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
@@ -33,6 +39,10 @@ function onUndo(run: string | undefined): void {
   if (run) emit('undo', run)
 }
 
+function onBack(): void {
+  emit('back')
+}
+
 function onChooseModel(): void {
   emit('choose-model')
 }
@@ -41,6 +51,15 @@ function onChooseModel(): void {
 <template>
   <div class="chat-page">
     <div class="chat-page__head">
+      <button
+        type="button"
+        class="chat-page__back"
+        :aria-label="WORDS.back"
+        data-testid="back"
+        @click="onBack"
+      >
+        <ChevronLeft :size="24" aria-hidden="true" />
+      </button>
       <p class="chat-page__title">{{ chat.title }}</p>
       <button
         type="button"
@@ -88,10 +107,23 @@ function onChooseModel(): void {
   inset-inline: 0;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 3.5rem 1rem 0.25rem 1.5rem;
+  gap: 0.25rem;
+  padding: 3.5rem 1rem 0.25rem 0.5rem;
   border-block-end: 1px solid var(--numen-rule);
   background: var(--numen-surface);
+}
+
+.chat-page__back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--numen-ink);
+  cursor: pointer;
 }
 
 .chat-page__title {
@@ -121,6 +153,7 @@ function onChooseModel(): void {
   cursor: pointer;
 }
 
+.chat-page__back:focus-visible,
 .chat-page__model:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: calc(-1 * var(--numen-ring-width));

@@ -2,6 +2,7 @@
 export const WORDS = {
   agent: 'Numen',
   chats: 'Chats',
+  back: 'Back',
   now: 'Now',
   openNote: 'Open note',
   openChat: 'Open chat',

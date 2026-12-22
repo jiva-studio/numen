@@ -5,8 +5,7 @@
  * takes the bar: a search moves the capsule and the agent button aside, a
  * message moves the capsule and the search aside. When a page is open over
  * the views, the capsule and the search sink and the page's own buttons (the
- * `page` slot) rise in their place. A pinned message field holds the page's
- * leading control. The bar keeps clear of the home indicator and rises above the
+ * `page` slot) rise in their place. A pinned message field takes the whole bar. The bar keeps clear of the home indicator and rises above the
  * on-screen keyboard while one is up.
  */
 import { computed } from 'vue'
@@ -108,11 +107,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :dictation="device?.dictation"
       @send="onSend"
       @record="onRecord"
-    >
-      <template v-if="isPinned && $slots.page" #leading>
-        <slot name="page" />
-      </template>
-    </MessageField>
+    />
   </div>
 </template>
 

@@ -4,7 +4,6 @@ import { createManualTimer } from '@/shared/fixtures/timer'
 import { useHoldPress } from './useHoldPress'
 
 const down = (clientX = 300) => new PointerEvent('pointerdown', { clientX, button: 0 })
-const move = (clientX: number) => new PointerEvent('pointermove', { clientX })
 
 const createPress = () => {
   const manual = createManualTimer()
@@ -39,14 +38,6 @@ describe('a press lifted before the delay', () => {
     press.onPointerUp()
     manual.fire()
     expect(actions.onHoldStart).not.toHaveBeenCalled()
-  })
-
-  it('takes no slide before the hold starts', () => {
-    const { press, actions } = createPress()
-    press.onPointerDown(down(300))
-    press.onPointerMove(move(100))
-    expect(press.slide.value).toBe(0)
-    expect(actions.onHoldEnd).not.toHaveBeenCalled()
   })
 
   it('never turns into a hold after pointercancel', () => {
@@ -86,27 +77,6 @@ describe('a press kept down past the delay', () => {
     press.onClick()
     press.onClick()
     expect(actions.onTap).toHaveBeenCalledTimes(1)
-  })
-
-  it('tracks a slide to the left and cancels the hold past the cancel distance', () => {
-    const { press, manual, actions } = createPress()
-    press.onPointerDown(down(300))
-    manual.fire()
-    press.onPointerMove(move(250))
-    expect(press.slide.value).toBe(-50)
-    press.onPointerMove(move(170))
-    expect(actions.onHoldEnd).toHaveBeenCalledWith(false)
-    expect(press.slide.value).toBe(0)
-    press.onPointerUp()
-    expect(actions.onHoldEnd).toHaveBeenCalledTimes(1)
-  })
-
-  it('ignores a slide to the right', () => {
-    const { press, manual } = createPress()
-    press.onPointerDown(down(300))
-    manual.fire()
-    press.onPointerMove(move(400))
-    expect(press.slide.value).toBe(0)
   })
 
   it('cancels the hold on pointercancel', () => {

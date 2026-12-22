@@ -170,6 +170,7 @@ function onBack(): void {
         @open="onOpenItem"
         @undo="talk.undo"
         @choose-model="agentTalk.chooseModel"
+        @back="onBack"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" :start="pages.page.value.start ?? []" :close="onBack" />

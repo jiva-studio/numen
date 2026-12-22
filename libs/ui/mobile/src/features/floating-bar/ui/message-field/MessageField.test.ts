@@ -57,25 +57,35 @@ describe('an open field', () => {
     expect(field.emitted('send')).toEqual([['peas in March']])
   })
 
-  it('closes and empties on Escape', async () => {
+  it('closes on Escape and keeps its words', async () => {
     const { field } = createMessageField({ open: true, modelValue: 'peas' })
     await field.get('textarea').trigger('keydown', { key: 'Escape' })
     expect(field.emitted('update:open')).toEqual([[false]])
-    expect(field.emitted('update:modelValue')).toEqual([['']])
+    expect(field.emitted('update:modelValue')).toBeUndefined()
   })
 
-  it('closes on its close button', async () => {
-    const { field } = createMessageField({ open: true })
-    await field.get('.message-field__close').trigger('click')
+  it('closes on a swipe down and keeps its words', async () => {
+    const { field } = createMessageField({ open: true, modelValue: 'peas' })
+    const text = field.get('textarea')
+    await text.trigger('pointerdown', { clientY: 100, pointerType: 'touch' })
+    await text.trigger('pointerup', { clientY: 140 })
     expect(field.emitted('update:open')).toEqual([[false]])
+    expect(field.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('stays open when a mouse is dragged over its text', async () => {
+    const { field } = createMessageField({ open: true, modelValue: 'peas' })
+    const text = field.get('textarea')
+    await text.trigger('pointerdown', { clientY: 100, pointerType: 'mouse' })
+    await text.trigger('pointerup', { clientY: 140 })
+    expect(field.emitted('update:open')).toBeUndefined()
   })
 })
 
 describe('a pinned field', () => {
-  it('is open without being opened and has no close button', () => {
+  it('is open without being opened', () => {
     const { field } = createMessageField({ isPinned: true })
     expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
-    expect(field.find('.message-field__close').exists()).toBe(false)
   })
 
   it('stays open on Escape', async () => {
@@ -94,7 +104,6 @@ describe('a hold of the agent button', () => {
     expect(field.emitted('record')).toEqual([['start']])
     expect(field.get('textarea').attributes('placeholder')).toBe('Listening…')
     expect(field.get('textarea').attributes('readonly')).toBeDefined()
-    expect(field.get('.message-field__close').attributes('aria-label')).toBe('Cancel recording')
     await agent().trigger('pointerup')
     expect(field.emitted('record')).toEqual([['start'], ['stop']])
   })
@@ -196,20 +205,27 @@ describe('a hold of the agent button', () => {
     expect(field.find('.dictation-preview').exists()).toBe(true)
     await agent().trigger('pointerup')
     expect(field.find('.dictation-preview').exists()).toBe(true)
-    await field.get('.dictation-preview__word:last-child').trigger('animationend')
+    const letters = field.findAll('.dictation-preview__letter')
+    await letters[0]!.trigger('animationend')
+    expect(field.find('.dictation-preview').exists()).toBe(true)
+    await letters.at(-1)!.trigger('animationend')
     expect(field.find('.dictation-preview').exists()).toBe(false)
     expect(field.get('textarea').element.value).toBe('Buy peas')
   })
 
-  it('marks the close button near the cancel distance and emits cancel past it', async () => {
-    const { field, manual, agent } = createMessageField()
+  it('shows the letters of a word one after another', async () => {
+    const { field, manual, agent } = createMessageField({ open: true })
     await agent().trigger('pointerdown', down)
     manual.fire()
-    await field.setProps({ open: true })
-    await agent().trigger('pointermove', { clientX: 200 })
-    expect(field.get('.message-field__close').classes()).toContain('message-field__close--near')
-    await agent().trigger('pointermove', { clientX: 150 })
-    expect(field.emitted('record')).toEqual([['start'], ['cancel']])
+    await field.setProps({
+      modelValue: 'peas',
+      dictation: { error: null, isFinishing: false, recognition: { draft: 'peas', start: 0 } },
+    })
+    const letters = field.findAll('.dictation-preview__letter')
+    expect(letters.map((letter) => letter.text())).toEqual(['p', 'e', 'a', 's'])
+    expect(letters.map((letter) => letter.attributes('style'))).toEqual(
+      ['0ms', '30ms', '60ms', '90ms'].map((delay) => `animation-delay: ${delay};`),
+    )
   })
 
   it('keeps focus out of the field opened by a hold, so no keyboard opens', async () => {

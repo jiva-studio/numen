@@ -88,11 +88,11 @@ describe('a hold on the agent button', () => {
     expect(ports.isOpen.value).toBe(true)
   })
 
-  it('puts the text back as it was when cancelled by a slide', () => {
+  it('puts the text back as it was when the browser takes the pointer away', () => {
     const { ports, field, hold } = createField('water', true)
     hold()
     ports.text.value = 'water the beds'
-    field.press.onPointerMove(new PointerEvent('pointermove', { clientX: 100 }))
+    field.press.onPointerCancel()
     expect(ports.record).toHaveBeenLastCalledWith('cancel')
     expect(ports.text.value).toBe('water')
     expect(ports.isOpen.value).toBe(true)
@@ -106,9 +106,16 @@ describe('a hold on the agent button', () => {
   })
 })
 
-it('closes and empties the field', () => {
+it('closes the field and keeps its text', () => {
   const { ports, field } = createField('peas', true)
   field.close()
   expect(ports.isOpen.value).toBe(false)
+  expect(ports.text.value).toBe('peas')
+})
+
+it('clears the text and leaves the field open', () => {
+  const { ports, field } = createField('peas', true)
+  field.clear()
   expect(ports.text.value).toBe('')
+  expect(ports.isOpen.value).toBe(true)
 })

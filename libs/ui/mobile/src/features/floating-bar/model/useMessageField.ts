@@ -21,6 +21,7 @@ export interface MessageField {
   readonly icon: ComputedRef<ReturnType<typeof getAgentIcon>>
   readonly tone: ComputedRef<ReturnType<typeof getAgentTone>>
   readonly close: () => void
+  readonly clear: () => void
 }
 
 /**
@@ -28,7 +29,8 @@ export interface MessageField {
  * sends its text. A hold records into the field while the finger is down:
  * the caller writes the recognized words into the text, and a cancelled hold puts the
  * text back as it was. A kept hold with dictation feedback leaves the field
- * open for the final text. A pinned field is never closed.
+ * open for the final text. A pinned field is never closed. Closing keeps the
+ * text as a draft; only clearing it or sending it empties the field.
  */
 export function useMessageField(ports: MessageFieldPorts): MessageField {
   // Stryker disable next-line StringLiteral: a hold always sets the text before it ends, so the first value is never read
@@ -87,6 +89,8 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
     tone: computed(() => getAgentTone(state.value)),
     close: () => {
       ports.isOpen.value = false
+    },
+    clear: () => {
       ports.text.value = ''
     },
   }
