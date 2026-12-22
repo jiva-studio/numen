@@ -33,8 +33,9 @@ const modelOptionsOperation = "llm.models"
 const modelReadTimeout = 8 * time.Second
 
 // GrantedReadTimeout is how long a read of the options may take from a provider that holds a grant: it
-// can read options from the connections the grant reaches.
-const GrantedReadTimeout = 15 * time.Second
+// can read options from the connections the grant reaches, each of which may first start its plugin (30 s
+// at most) and then read its models (modelReadTimeout).
+const GrantedReadTimeout = 40 * time.Second
 
 // ConfigRevisions names the configuration a plugin has now; equal revisions are one configuration.
 type ConfigRevisions interface {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { asFailure, asValue } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import type { AgentModel, Ask, Chat, LiveTurn } from '../lib/chat'
+import { useAgentModels } from './useAgentModels'
 import { useChats } from './useChats'
 
 type Question = Parameters<Ask>[0]
@@ -16,12 +17,12 @@ const CHAT: Chat = {
 
 const HERON: AgentModel = { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }
 
-const noModel = () => Promise.resolve(null)
+const withHeron = () => Promise.resolve(asValue(HERON))
 
 const startChats = (
   initial: readonly Chat[],
   ask: Ask,
-  getModel: () => Promise<AgentModel | null> = noModel,
+  getModel: () => Promise<Result<AgentModel, string>> = withHeron,
 ) => useChats({ initial, ask, now: 'Now', vaultId: 'garden', getModel, clock: browserClock })
 
 function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[] = []) {
@@ -118,7 +119,7 @@ describe('useChats', () => {
 
   it('puts the message to the agent in the chat last spoken in, with the model given', async () => {
     const agent = createAgent(asValue({ text: 'Peas' }))
-    const talk = startChats([CHAT], agent.ask, () => Promise.resolve(HERON))
+    const talk = startChats([CHAT], agent.ask, withHeron)
     talk.remember('march')
     talk.send('And beans?', null)
     await flushPromises()
@@ -166,5 +167,20 @@ describe('useChats', () => {
       text: 'No connection answers the agent',
       isRunning: false,
     })
+  })
+
+  it('says in the chat why the models of the agent could not be listed, without asking it', async () => {
+    const reason = 'the provider of the connection is unavailable: unavailable'
+    const agent = createAgent(asValue({ text: 'Peas' }))
+    const models = useAgentModels(() => Promise.resolve(asFailure(reason)))
+    const talk = startChats([], agent.ask, models.getModel)
+    talk.send('Add peas', null)
+    await flushPromises()
+    expect(agent.questions).toStrictEqual([])
+    expect(talk.chats.value[0]?.turns).toStrictEqual([
+      { isMine: true, text: 'Add peas' },
+      { isMine: false, text: reason },
+    ])
+    expect(talk.card.value).toMatchObject({ text: reason, isRunning: false })
   })
 })

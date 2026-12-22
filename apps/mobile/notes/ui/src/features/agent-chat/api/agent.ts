@@ -155,7 +155,6 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
       }
     },
     ask: async (question, show) => {
-      if (question.model === null) return asFailure(WORDS.noModels)
       const request = create(acp.TaskRequestSchema, {
         prompt: question.text,
         conversation: question.chatId,

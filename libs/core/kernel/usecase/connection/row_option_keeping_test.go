@@ -105,6 +105,28 @@ func TestAProviderWithAGrantHasTheLongerReadTimeout(t *testing.T) {
 	})
 }
 
+func TestAProviderWithAGrantListsTheModelsOfAConnectionWhosePluginStartsFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newOptionsSetup(t)
+		s.grants.set(modelcalltest.ProviderPluginID, "")
+		s.world.Provider.Block(address)
+		result := make(chan error, 1)
+		go func() {
+			_, err := s.listModels(t.Context(), modelcalltest.EmbedOperation)
+			result <- err
+		}()
+
+		pluginStart, modelRead := 30*time.Second, 8*time.Second
+		time.Sleep(pluginStart + modelRead)
+		synctest.Wait()
+		s.world.Provider.ReleaseCalls(address)
+
+		if err := <-result; err != nil {
+			t.Errorf("the read failed after a plugin start and a read of models: %v", err)
+		}
+	})
+}
+
 // firstHeldSource opens a provider whose first listing waits for release before it asks the provider of the
 // world.
 type firstHeldSource struct {
