@@ -23,7 +23,7 @@ const (
 	noteMoveSentence         = "note_move moves notes to a folder."
 	noteRemoveSentence       = "note_remove moves notes to the vault's trash, from which they can be restored."
 	linkRewriteSentence      = "After note_rename or note_move the host rewrites the links that use the old name of the note."
-	linkEditSentence         = "link_add, link_update and link_remove write the links in the frontmatter of a note and need the fingerprint note_read returned for that note; a stale fingerprint is rejected, so read the note again."
+	linkEditSentence         = "link_add, link_update and link_remove write the links in the frontmatter of a note without note_read: the note is read and written in one call, and a note that changes in between is left alone with an error, so call again."
 	vaultAddSentence         = "vault_add adds a folder as a vault."
 	vaultRenameSentence      = "vault_rename changes the name of a vault."
 	vaultRemoveSentence      = "vault_remove removes a vault from the list and does not delete its folder."

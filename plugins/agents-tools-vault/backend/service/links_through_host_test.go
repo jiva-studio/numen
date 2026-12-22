@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -30,13 +29,16 @@ type linkRemoveCall struct {
 	Baseline domain.FileStat
 }
 
-// linkCalls is what the host of the linked geology vault received.
+// linkCalls is what the host of the linked geology vault received. A note named in changing is
+// changed by another program while the host writes its links, so the host leaves it alone and
+// answers host.ErrStale, as it does when the note it read is not the note on disk when it writes.
 type linkCalls struct {
 	mu        sync.Mutex
 	additions [][]host.LinkAddition
 	updates   []linkUpdateCall
 	removals  []linkRemoveCall
 	writes    []string
+	changing  string
 }
 
 // linkHostVault is the geology vault whose host edits the links itself, and records every call of
@@ -52,7 +54,26 @@ func (l linkHostVault) AddLinks(ctx context.Context, additions []host.LinkAdditi
 	l.calls.mu.Lock()
 	l.calls.additions = append(l.calls.additions, additions)
 	l.calls.mu.Unlock()
-	return l.Vault.AddLinks(ctx, additions)
+	kept := make([]host.LinkAddition, 0, len(additions))
+	for _, one := range additions {
+		if !l.isChangedDuringWrite(one.From) {
+			kept = append(kept, one)
+		}
+	}
+	written, err := l.Vault.AddLinks(ctx, kept)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]host.LinkResult, 0, len(additions))
+	for _, one := range additions {
+		if l.isChangedDuringWrite(one.From) {
+			out = append(out, host.LinkResult{Err: host.ErrStale})
+			continue
+		}
+		out, written = append(out, written[0]), written[1:]
+	}
+	l.changeNote()
+	return out, nil
 }
 
 func (l linkHostVault) UpdateLinks(
@@ -61,6 +82,10 @@ func (l linkHostVault) UpdateLinks(
 	l.calls.mu.Lock()
 	l.calls.updates = append(l.calls.updates, linkUpdateCall{From: from, To: to, Change: change, Baseline: baseline})
 	l.calls.mu.Unlock()
+	if l.isChangedDuringWrite(from) {
+		l.changeNote()
+		return domain.FileStat{}, host.ErrStale
+	}
 	return l.Vault.UpdateLinks(ctx, from, to, change, baseline)
 }
 
@@ -70,6 +95,10 @@ func (l linkHostVault) RemoveLinks(
 	l.calls.mu.Lock()
 	l.calls.removals = append(l.calls.removals, linkRemoveCall{From: from, To: to, Role: role, Baseline: baseline})
 	l.calls.mu.Unlock()
+	if l.isChangedDuringWrite(from) {
+		l.changeNote()
+		return domain.FileStat{}, host.ErrStale
+	}
 	return l.Vault.RemoveLinks(ctx, from, to, role, baseline)
 }
 
@@ -80,6 +109,26 @@ func (l linkHostVault) Write(ctx context.Context, filePath string, content []byt
 	return l.Vault.Write(ctx, filePath, content, baseline)
 }
 
+func (l linkHostVault) isChangedDuringWrite(from string) bool {
+	l.calls.mu.Lock()
+	defer l.calls.mu.Unlock()
+	return l.calls.changing != "" && from == l.calls.changing
+}
+
+func (l linkHostVault) changeNote() {
+	l.calls.mu.Lock()
+	changing := l.calls.changing
+	l.calls.mu.Unlock()
+	if changing == "" {
+		return
+	}
+	if content, ok := l.ReadContent(changing); ok && !strings.HasSuffix(content, otherProgramLine) {
+		l.WriteFile(changing, content+otherProgramLine)
+	}
+}
+
+const otherProgramLine = "Changed by another program.\n"
+
 func newLinkHostVault(t *testing.T) (*hosttest.Vault, *linkCalls, *tools.Registry) {
 	t.Helper()
 	v, _ := newLinkedGeologyVault(t)
@@ -89,19 +138,6 @@ func newLinkHostVault(t *testing.T) (*hosttest.Vault, *linkCalls, *tools.Registr
 		t.Fatalf("registry: %v", err)
 	}
 	return v, calls, registry
-}
-
-func statOf(t *testing.T, v *hosttest.Vault, notePath string) domain.FileStat {
-	t.Helper()
-	stat, err := v.StatFile(t.Context(), notePath)
-	if err != nil {
-		t.Fatalf("stat %s: %v", notePath, err)
-	}
-	return stat
-}
-
-func isSameBaseline(got, want domain.FileStat) bool {
-	return got.Hash == want.Hash
 }
 
 func getErrorText(t *testing.T, registry *tools.Registry, name, arguments string) string {
@@ -118,13 +154,10 @@ func getErrorText(t *testing.T, registry *tools.Registry, name, arguments string
 
 func TestLinkAddSendsOneHostCallPerNoteAndWritesNoFile(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	basaltStat := statOf(t, v, "Rocks/Basalt.md")
-	basalt := readFingerprint(t, registry, "Rocks/Basalt.md")
-	minerals := readFingerprint(t, registry, "Minerals.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Fossils","role":"jump","type":"source","label":"older","note":"shells in the lava"},
-		{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"child"}]}`, basalt, minerals)
+	arguments := `{"links":[
+		{"from":"Rocks/Basalt.md","address":"Fossils","role":"jump","type":"source","label":"older","note":"shells in the lava"},
+		{"from":"Minerals.md","address":"Granite","role":"child"}]}`
 	var out linkAddOutput
 	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
 
@@ -135,8 +168,8 @@ func TestLinkAddSendsOneHostCallPerNoteAndWritesNoFile(t *testing.T) {
 		t.Fatalf("the host received the additions %+v, want one call with the two links", calls.additions)
 	}
 	first := calls.additions[0][0]
-	if first.From != "Rocks/Basalt.md" || !isSameBaseline(first.Baseline, basaltStat) {
-		t.Errorf("the first addition is from %s against %+v, want Rocks/Basalt.md against %+v", first.From, first.Baseline, basaltStat)
+	if first.From != "Rocks/Basalt.md" || !first.Baseline.IsZero() {
+		t.Errorf("the first addition is from %s against %+v, want Rocks/Basalt.md against the note the host reads", first.From, first.Baseline)
 	}
 	if l := first.Link; l.Target.Value != "Fossils" || l.Role != domain.RoleJump || l.Type != "source" || l.Label != "older" || l.Note != "shells in the lava" {
 		t.Errorf("the first link is %+v, want a jump to Fossils of type source labeled older with its note", l)
@@ -144,52 +177,46 @@ func TestLinkAddSendsOneHostCallPerNoteAndWritesNoFile(t *testing.T) {
 	if second := calls.additions[0][1]; second.From != "Minerals.md" || second.Link.Target.Value != "Granite" || second.Link.Role != domain.RoleChild {
 		t.Errorf("the second addition is %+v, want a child link from Minerals.md to Granite", second)
 	}
-	if len(out.Results) != 2 || out.Results[0].Error != "" || out.Results[1].Error != "" ||
-		out.Results[0].Fingerprint == "" || out.Results[1].Fingerprint == "" {
-		t.Fatalf("results = %+v, want both links written with a fingerprint", out.Results)
-	}
-	if now := readFingerprint(t, registry, "Rocks/Basalt.md"); now != out.Results[0].Fingerprint {
-		t.Errorf("fingerprint of Rocks/Basalt.md = %q, want the one returned, %q", now, out.Results[0].Fingerprint)
+	if len(out.Results) != 2 || out.Results[0].Error != "" || out.Results[1].Error != "" {
+		t.Fatalf("results = %+v, want both links written", out.Results)
 	}
 	if _, ok := findLink(readLinks(t, v, "Rocks/Basalt.md"), "Fossils", domain.RoleJump); !ok {
 		t.Errorf("links of Rocks/Basalt.md = %+v, want a jump to Fossils", readLinks(t, v, "Rocks/Basalt.md"))
 	}
 }
 
-func TestLinkAddReportsStaleNotePerLinkAndWritesTheOthers(t *testing.T) {
+func TestLinkAddReportsANoteChangedDuringTheWriteAndWritesTheOthers(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	oldFingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
+	calls.changing = "Rocks/Basalt.md"
 	content, _ := v.ReadContent("Rocks/Basalt.md")
-	v.WriteFile("Rocks/Basalt.md", content+"Changed by another program.\n")
-	before, _ := v.ReadContent("Rocks/Basalt.md")
-	minerals := readFingerprint(t, registry, "Minerals.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Fossils","role":"jump"},
-		{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"child"}]}`, oldFingerprint, minerals)
+	arguments := `{"links":[
+		{"from":"Rocks/Basalt.md","address":"Fossils","role":"jump"},
+		{"from":"Minerals.md","address":"Granite","role":"child"}]}`
 	var out linkAddOutput
 	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
 
 	if len(calls.additions) != 1 {
 		t.Fatalf("the host received %d calls of AddLinks, want 1", len(calls.additions))
 	}
-	if len(out.Results) != 2 || !strings.Contains(out.Results[0].Error, "Rocks/Basalt.md") || out.Results[0].Fingerprint != "" {
-		t.Errorf("results = %+v, want the stale Rocks/Basalt.md rejected with an error that names it", out.Results)
+	if len(out.Results) != 2 || !strings.Contains(out.Results[0].Error, "Rocks/Basalt.md changed while the links were written") {
+		t.Errorf("results = %+v, want the changed Rocks/Basalt.md rejected with an error that names it", out.Results)
 	}
 	if out.Results[1].Error != "" {
 		t.Errorf("result of Minerals.md = %+v, want it written", out.Results[1])
 	}
-	requireContent(t, v, "Rocks/Basalt.md", before)
+	requireContent(t, v, "Rocks/Basalt.md", content+otherProgramLine)
+	if _, ok := findLink(readLinks(t, v, "Minerals.md"), "Granite", domain.RoleChild); !ok {
+		t.Errorf("links of Minerals.md = %+v, want a child link to Granite", readLinks(t, v, "Minerals.md"))
+	}
 }
 
 func TestLinkAddRejectsAnUnknownRoleBeforeCallingTheHost(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	basalt := readFingerprint(t, registry, "Rocks/Basalt.md")
-	minerals := readFingerprint(t, registry, "Minerals.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"Fossils","role":"sideways"},
-		{"from":"Minerals.md","fingerprint":%q,"address":"Granite","role":"child"}]}`, basalt, minerals)
+	arguments := `{"links":[
+		{"from":"Rocks/Basalt.md","address":"Fossils","role":"sideways"},
+		{"from":"Minerals.md","address":"Granite","role":"child"}]}`
 	var out linkAddOutput
 	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
 
@@ -210,12 +237,11 @@ func TestLinkAddRejectsAnUnknownRoleBeforeCallingTheHost(t *testing.T) {
 
 func TestLinkAddSendsAnEmptyFromOrToToTheHostAndReturnsItsErrors(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	basalt := readFingerprint(t, registry, "Rocks/Basalt.md")
 	before, _ := v.ReadContent("Rocks/Basalt.md")
 
-	arguments := fmt.Sprintf(`{"links":[
-		{"from":"","fingerprint":%q,"address":"Fossils","role":"jump"},
-		{"from":"Rocks/Basalt.md","fingerprint":%q,"address":"","role":"jump"}]}`, basalt, basalt)
+	arguments := `{"links":[
+		{"from":"","address":"Fossils","role":"jump"},
+		{"from":"Rocks/Basalt.md","address":"","role":"jump"}]}`
 	var out linkAddOutput
 	decodeInto(t, callTool(t, registry, geologyVault, "link_add", arguments), &out)
 
@@ -236,13 +262,10 @@ func TestLinkAddSendsAnEmptyFromOrToToTheHostAndReturnsItsErrors(t *testing.T) {
 
 func TestLinkUpdateSendsTheChangeToTheHostAndWritesNoFile(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	stat := statOf(t, v, "Rocks/Basalt.md")
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
 	var out linkEditOutput
-	decodeInto(t, callTool(t, registry, geologyVault, "link_update", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Minerals","fingerprint":%q,"role":"ref","type":"source","label":"made of","note":"its crystals"}`,
-		fingerprint)), &out)
+	decodeInto(t, callTool(t, registry, geologyVault, "link_update",
+		`{"from":"Rocks/Basalt.md","address":"Minerals","role":"ref","type":"source","label":"made of","note":"its crystals"}`), &out)
 
 	if len(calls.writes) != 0 {
 		t.Errorf("the plugin wrote %v itself, want the link updated by the host", calls.writes)
@@ -251,48 +274,40 @@ func TestLinkUpdateSendsTheChangeToTheHostAndWritesNoFile(t *testing.T) {
 		t.Fatalf("the host received %d calls of UpdateLinks, want 1", len(calls.updates))
 	}
 	got := calls.updates[0]
-	if got.From != "Rocks/Basalt.md" || got.To.Value != "Minerals" || !isSameBaseline(got.Baseline, stat) {
-		t.Errorf("UpdateLinks got from %s to %+v against %+v, want Rocks/Basalt.md to Minerals against %+v", got.From, got.To, got.Baseline, stat)
+	if got.From != "Rocks/Basalt.md" || got.To.Value != "Minerals" || !got.Baseline.IsZero() {
+		t.Errorf("UpdateLinks got from %s to %+v against %+v, want Rocks/Basalt.md to Minerals against the note the host reads", got.From, got.To, got.Baseline)
 	}
 	if c := got.Change; c.Role != domain.RoleRef || c.Type != "source" || c.Label != "made of" || c.Note != "its crystals" {
 		t.Errorf("the change is %+v, want role ref, type source, label made of and its note", c)
 	}
-	if out.Path != "Rocks/Basalt.md" || out.Fingerprint == "" {
-		t.Errorf("result = %+v, want Rocks/Basalt.md with a fingerprint", out)
-	}
-	if now := readFingerprint(t, registry, "Rocks/Basalt.md"); now != out.Fingerprint {
-		t.Errorf("fingerprint of Rocks/Basalt.md = %q, want the one returned, %q", now, out.Fingerprint)
+	if out.Path != "Rocks/Basalt.md" {
+		t.Errorf("result = %+v, want Rocks/Basalt.md", out)
 	}
 	if ref, ok := findLink(readLinks(t, v, "Rocks/Basalt.md"), "Minerals", domain.RoleRef); !ok || ref.Label != "made of" {
 		t.Errorf("links = %+v, want a ref to Minerals labeled made of", readLinks(t, v, "Rocks/Basalt.md"))
 	}
 }
 
-func TestLinkUpdateOfAStaleNoteIsRejectedWithThePath(t *testing.T) {
+func TestLinkUpdateOfANoteChangedDuringTheWriteIsRejectedWithThePath(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	oldFingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
+	calls.changing = "Rocks/Basalt.md"
 	content, _ := v.ReadContent("Rocks/Basalt.md")
-	v.WriteFile("Rocks/Basalt.md", content+"Changed by another program.\n")
-	before, _ := v.ReadContent("Rocks/Basalt.md")
 
-	failure := getErrorText(t, registry, "link_update", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Minerals","fingerprint":%q,"label":"made of"}`, oldFingerprint))
-	if !strings.Contains(failure, "Rocks/Basalt.md") || !strings.Contains(failure, "link_update") {
-		t.Errorf("the error is %q, want the tool and Rocks/Basalt.md named", failure)
+	failure := getErrorText(t, registry, "link_update", `{"from":"Rocks/Basalt.md","address":"Minerals","label":"made of"}`)
+	if !strings.Contains(failure, "Rocks/Basalt.md changed while the links were written") || !strings.Contains(failure, "link_update") {
+		t.Errorf("the error is %q, want the tool and the changed Rocks/Basalt.md named", failure)
 	}
 	if len(calls.updates) != 1 {
-		t.Errorf("the host received %d calls of UpdateLinks, want the stale baseline checked by the host", len(calls.updates))
+		t.Errorf("the host received %d calls of UpdateLinks, want 1", len(calls.updates))
 	}
-	requireContent(t, v, "Rocks/Basalt.md", before)
+	requireContent(t, v, "Rocks/Basalt.md", content+otherProgramLine)
 }
 
 func TestLinkUpdateRejectsAnUnknownRoleBeforeCallingTheHost(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 	before, _ := v.ReadContent("Rocks/Basalt.md")
 
-	failure := getErrorText(t, registry, "link_update", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Minerals","fingerprint":%q,"role":"sideways"}`, fingerprint))
+	failure := getErrorText(t, registry, "link_update", `{"from":"Rocks/Basalt.md","address":"Minerals","role":"sideways"}`)
 	if !strings.Contains(failure, "sideways") {
 		t.Errorf("the error is %q, want the unknown role named", failure)
 	}
@@ -304,12 +319,9 @@ func TestLinkUpdateRejectsAnUnknownRoleBeforeCallingTheHost(t *testing.T) {
 
 func TestLinkRemoveSendsTargetAndRoleToTheHostAndWritesNoFile(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	stat := statOf(t, v, "Rocks/Basalt.md")
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
 	var out linkEditOutput
-	decodeInto(t, callTool(t, registry, geologyVault, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q,"role":"ref"}`, fingerprint)), &out)
+	decodeInto(t, callTool(t, registry, geologyVault, "link_remove", `{"from":"Rocks/Basalt.md","address":"Granite","role":"ref"}`), &out)
 
 	if len(calls.writes) != 0 {
 		t.Errorf("the plugin wrote %v itself, want the link removed by the host", calls.writes)
@@ -318,11 +330,11 @@ func TestLinkRemoveSendsTargetAndRoleToTheHostAndWritesNoFile(t *testing.T) {
 		t.Fatalf("the host received %d calls of RemoveLinks, want 1", len(calls.removals))
 	}
 	got := calls.removals[0]
-	if got.From != "Rocks/Basalt.md" || got.To.Value != "Granite" || got.Role != domain.RoleRef || !isSameBaseline(got.Baseline, stat) {
-		t.Errorf("RemoveLinks got %+v, want the ref from Rocks/Basalt.md to Granite against %+v", got, stat)
+	if got.From != "Rocks/Basalt.md" || got.To.Value != "Granite" || got.Role != domain.RoleRef || !got.Baseline.IsZero() {
+		t.Errorf("RemoveLinks got %+v, want the ref from Rocks/Basalt.md to Granite against the note the host reads", got)
 	}
-	if out.Path != "Rocks/Basalt.md" || out.Fingerprint == "" {
-		t.Errorf("result = %+v, want Rocks/Basalt.md with a fingerprint", out)
+	if out.Path != "Rocks/Basalt.md" {
+		t.Errorf("result = %+v, want Rocks/Basalt.md", out)
 	}
 	links := readLinks(t, v, "Rocks/Basalt.md")
 	if _, ok := findLink(links, "Granite", domain.RoleRef); ok {
@@ -335,10 +347,8 @@ func TestLinkRemoveSendsTargetAndRoleToTheHostAndWritesNoFile(t *testing.T) {
 
 func TestLinkRemoveWithoutARoleRequestsEveryRoleFromTheHost(t *testing.T) {
 	v, calls, registry := newLinkHostVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
-	callTool(t, registry, geologyVault, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q}`, fingerprint))
+	callTool(t, registry, geologyVault, "link_remove", `{"from":"Rocks/Basalt.md","address":"Granite"}`)
 
 	if len(calls.removals) != 1 || calls.removals[0].Role != "" {
 		t.Fatalf("the host received %+v, want one call of RemoveLinks with no role", calls.removals)
@@ -348,33 +358,27 @@ func TestLinkRemoveWithoutARoleRequestsEveryRoleFromTheHost(t *testing.T) {
 	}
 }
 
-func TestLinkRemoveOfStaleNoteOrMissingLinkIsRejectedWithPath(t *testing.T) {
-	v, _, registry := newLinkHostVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
+func TestLinkRemoveOfAChangedNoteOrMissingLinkIsRejectedWithPath(t *testing.T) {
+	v, calls, registry := newLinkHostVault(t)
 
-	failure := getErrorText(t, registry, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Fossils","fingerprint":%q}`, fingerprint))
+	failure := getErrorText(t, registry, "link_remove", `{"from":"Rocks/Basalt.md","address":"Fossils"}`)
 	if !strings.Contains(failure, "no link to Fossils is written here") {
 		t.Errorf("the error of a missing link is %q, want the host's text", failure)
 	}
 
+	calls.changing = "Rocks/Basalt.md"
 	content, _ := v.ReadContent("Rocks/Basalt.md")
-	v.WriteFile("Rocks/Basalt.md", content+"Changed by another program.\n")
-	before, _ := v.ReadContent("Rocks/Basalt.md")
-	failure = getErrorText(t, registry, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q}`, fingerprint))
-	if !strings.Contains(failure, "Rocks/Basalt.md") {
-		t.Errorf("the error of a stale note is %q, want Rocks/Basalt.md named", failure)
+	failure = getErrorText(t, registry, "link_remove", `{"from":"Rocks/Basalt.md","address":"Granite"}`)
+	if !strings.Contains(failure, "Rocks/Basalt.md changed while the links were written") {
+		t.Errorf("the error of a changed note is %q, want Rocks/Basalt.md named", failure)
 	}
-	requireContent(t, v, "Rocks/Basalt.md", before)
+	requireContent(t, v, "Rocks/Basalt.md", content+otherProgramLine)
 }
 
 func TestLinkRemoveRejectsAnUnknownRoleBeforeCallingTheHost(t *testing.T) {
 	_, calls, registry := newLinkHostVault(t)
-	fingerprint := readFingerprint(t, registry, "Rocks/Basalt.md")
 
-	failure := getErrorText(t, registry, "link_remove", fmt.Sprintf(
-		`{"from":"Rocks/Basalt.md","address":"Granite","fingerprint":%q,"role":"sideways"}`, fingerprint))
+	failure := getErrorText(t, registry, "link_remove", `{"from":"Rocks/Basalt.md","address":"Granite","role":"sideways"}`)
 	if !strings.Contains(failure, "sideways") {
 		t.Errorf("the error is %q, want the unknown role named", failure)
 	}

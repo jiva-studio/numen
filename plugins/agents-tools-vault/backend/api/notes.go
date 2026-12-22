@@ -31,10 +31,9 @@ type NoteWriteInput struct {
 }
 
 type NoteEditInput struct {
-	Path        string `json:"path" jsonschema:"relative path to the note file"`
-	OldText     string `json:"oldText" jsonschema:"the text to replace; it must occur exactly once in the prose"`
-	NewText     string `json:"newText" jsonschema:"the text to put in its place; empty removes oldText"`
-	Fingerprint string `json:"fingerprint" jsonschema:"the fingerprint note_read returned for the note"`
+	Path    string `json:"path" jsonschema:"relative path to the note file"`
+	OldText string `json:"oldText" jsonschema:"the text to replace; it must occur exactly once in the prose"`
+	NewText string `json:"newText" jsonschema:"the text to put in its place; empty removes oldText"`
 }
 
 // NoteWriteOutput is the output of the note_write, note_edit and note_create tools.

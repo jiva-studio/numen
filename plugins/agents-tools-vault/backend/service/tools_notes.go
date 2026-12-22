@@ -24,8 +24,8 @@ func createNoteTools() []registration {
 			(*call).createNotes, noteswire.WriteNote),
 		bind(createWriteSpec("note_edit", "Edit Note",
 			"Replace one passage of the prose of a note: oldText must occur exactly once in the prose, and newText is put "+
-				"in its place. The rest of the note, its frontmatter included, is kept as it is. Needs the fingerprint "+
-				"note_read returned for the note; a stale one is rejected."),
+				"in its place. The rest of the note, its frontmatter included, is kept as it is. It needs no fingerprint: the note is "+
+				"read and written in one call, and a note that changes in between is left alone with an error."),
 			(*call).createNotes, noteswire.EditNote),
 		bind(createReadSpec("note_heading_list", "Extract Note Headings",
 			"Extract the outline and headings from a note in the vault."),
@@ -55,21 +55,18 @@ func createLinkEditTools() []registration {
 		bind(createWriteSpec("link_add", "Add Links",
 			"Write up to 50 links into the frontmatter links of notes: the connections of a note, kept apart from its prose. "+
 				"A link the user asks for in the text of a note is a wikilink such as [[Tidal pools]], written into the prose with note_write. "+
-				"Each link needs the fingerprint "+
-				"note_read returned for its note; the links for one note are written together and need the same "+
-				"fingerprint. With a stale fingerprint, no link of that note is written and the note is unchanged.",
+				"The links for one note are written together in one write; when the note changes during that write, "+
+				"no link of that note is written and the note is unchanged.",
 			linkEditSentence),
 			(*call).createLinks, linkswire.AddLinks),
 		bind(createWriteSpec("link_update", "Update Link",
 			"Change the role, type, label or note of the links a note has to a target, keeping the "+
-				"target. Fields left out are kept. Needs the fingerprint note_read returned "+
-				"for the note; a stale one is rejected.",
+				"target. Fields left out are kept.",
 			linkEditSentence),
 			(*call).createLinks, linkswire.UpdateLinks),
 		bind(createWriteSpec("link_remove", "Remove Links",
 			"Remove the links a note has to a target from its frontmatter, or only the link of one "+
-				"role. The note at the other end is unchanged. Needs the fingerprint note_read returned for the note, "+
-				"and a stale one is rejected.",
+				"role. The note at the other end is unchanged.",
 			linkEditSentence),
 			(*call).createLinks, linkswire.RemoveLinks),
 	}

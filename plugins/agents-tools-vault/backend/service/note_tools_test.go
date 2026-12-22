@@ -1,11 +1,15 @@
 package service_test
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 )
 
 // noteAnswer is the answer of note_read with the tool's JSON keys.
@@ -101,11 +105,9 @@ func TestNoteEditReplacesTheOnePlaceTheOldTextOccurs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := readNote(t, registry, `{"path":"Heat.md"}`)
-
 	var out writtenAnswer
 	decodeInto(t, callTool(t, registry, testVault, "note_edit",
-		`{"path":"Heat.md","oldText":"hot to cold","newText":"a warm body to a cool one","fingerprint":"`+read.Fingerprint+`"}`), &out)
+		`{"path":"Heat.md","oldText":"hot to cold","newText":"a warm body to a cool one"}`), &out)
 
 	requireContent(t, v, "Heat.md", "# Heat\nHeat flows from a warm body to a cool one.\nReferences [[Entropy]].")
 	if again := readNote(t, registry, `{"path":"Heat.md"}`); out.Path != "Heat.md" || out.Fingerprint != again.Fingerprint {
@@ -120,10 +122,9 @@ func TestNoteEditRejectsAnOldTextThatDoesNotOccurOnceAndNamesTheCount(t *testing
 		t.Fatal(err)
 	}
 	before, _ := v.ReadContent("Entropy.md")
-	read := readNote(t, registry, `{"path":"Entropy.md"}`)
 	for oldText, count := range map[string]string{"Entropy": "3 times", "Neutrino": "0 times"} {
 		rejection := getRejectionText(t, registry, testVault, "note_edit",
-			`{"path":"Entropy.md","oldText":"`+oldText+`","newText":"Disorder","fingerprint":"`+read.Fingerprint+`"}`)
+			`{"path":"Entropy.md","oldText":"`+oldText+`","newText":"Disorder"}`)
 		if !strings.Contains(rejection, count) {
 			t.Errorf("note_edit of %s gave the error %q, want %q named", oldText, rejection, count)
 		}
@@ -131,21 +132,45 @@ func TestNoteEditRejectsAnOldTextThatDoesNotOccurOnceAndNamesTheCount(t *testing
 	requireContent(t, v, "Entropy.md", before)
 }
 
-func TestNoteEditWithAStaleFingerprintIsRejected(t *testing.T) {
-	v, svc := setupTestVault()
-	registry, err := svc.BuildRegistry()
+// changedOnReadVault is the physics vault in which another program changes the note at changed right
+// after a tool reads it, before the tool writes it.
+type changedOnReadVault struct {
+	*hosttest.Vault
+	changed string
+}
+
+func (c changedOnReadVault) Read(ctx context.Context, filePath string) ([]byte, domain.FileStat, error) {
+	content, stat, err := c.Vault.Read(ctx, filePath)
+	if err == nil && filePath == c.changed {
+		c.WriteFile(filePath, string(content)+otherProgramLine)
+	}
+	return content, stat, err
+}
+
+func TestNoteEditOfANoteChangedDuringTheEditIsRejectedAndKeepsTheChange(t *testing.T) {
+	v, _ := setupTestVault()
+	changing := changedOnReadVault{Vault: v, changed: "Heat.md"}
+	registry, err := service.New(func(id domain.VaultID) service.Vault {
+		on := v.With(id)
+		return service.Vault{Files: changing, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, RelatedNotes: on, Problems: on, Editor: on, Selector: on}
+	}).BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := readNote(t, registry, `{"path":"Heat.md"}`)
-	callTool(t, registry, testVault, "note_write", `{"path":"Heat.md","text":"# Heat\nHeat flows from hot to cold."}`)
 
-	rejection := getRejectionText(t, registry, testVault, "note_edit",
-		`{"path":"Heat.md","oldText":"hot to cold","newText":"warm to cool","fingerprint":"`+read.Fingerprint+`"}`)
-	if !strings.Contains(rejection, "read it again") {
-		t.Errorf("note_edit with a stale fingerprint gave the error %q, want it to say read it again", rejection)
+	rejection := getRejectionText(t, registry, testVault, "note_edit", `{"path":"Heat.md","oldText":"hot to cold","newText":"warm to cool"}`)
+	if !strings.Contains(rejection, "Heat.md changed while it was written") {
+		t.Errorf("note_edit of a note changed during the edit gave the error %q, want Heat.md named as changed", rejection)
 	}
-	requireContent(t, v, "Heat.md", "# Heat\nHeat flows from hot to cold.\n")
+	requireContent(t, v, "Heat.md", "# Heat\nHeat flows from hot to cold.\nReferences [[Entropy]]."+otherProgramLine)
+}
+
+func TestNoteEditTakesNoFingerprintAndNoteWriteDoes(t *testing.T) {
+	registry := newNoteRegistry(t)
+	requireKeys(t, "the input schema of note_edit", getSchemaProperties(t, getToolSchema(t, registry, "note_edit", false)),
+		[]string{"path", "oldText", "newText"}, []string{"fingerprint"})
+	requireKeys(t, "the input schema of note_write", getSchemaProperties(t, getToolSchema(t, registry, "note_write", false)),
+		[]string{"path", "text", "fingerprint"}, nil)
 }
 
 func TestNoteWriteDoesNotCreateANoteAndNamesNoteCreate(t *testing.T) {
@@ -246,10 +271,8 @@ func TestNoteEditCountsPlacesThatOverlap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := readNote(t, registry, `{"path":"Boat.md"}`)
-
 	rejection := getRejectionText(t, registry, testVault, "note_edit",
-		`{"path":"Boat.md","oldText":"ana","newText":"ini","fingerprint":"`+read.Fingerprint+`"}`)
+		`{"path":"Boat.md","oldText":"ana","newText":"ini"}`)
 	if !strings.Contains(rejection, "2 times") {
 		t.Errorf("note_edit of ana in banana gave the error %q, want 2 times named", rejection)
 	}
