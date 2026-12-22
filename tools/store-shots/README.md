@@ -9,7 +9,7 @@ node tools/store-shots/make.mjs --locale de-DE       # the captions of another l
 node tools/store-shots/make.mjs --frame-only         # frame the screens already taken again, without Storybook
 ```
 
-The screens a run takes stay in `out/raw/<locale>/` of this tool, which git ignores. A change to the frame, its backdrop or a caption needs only `--frame-only`: it frames those screens in a few seconds without starting Storybook or building anything, and stops naming the screens that are missing. Take the screens again with a run without the flag when a story changes.
+The screens a run takes stay in `out/raw/<locale>/` of this tool, which git ignores. A change to the frame, its backdrop or a caption needs only `--frame-only`: it frames those screens in a few seconds without starting Storybook or building anything; a missing screen fails the run with its name. Take the screens again with a run without the flag when a story changes.
 
 The phone screens' Storybook uses `@numen/ui`, `@numen/workbench` and `@numen/mobile-ui` through their builds: run `npm run build` in `libs/ui/components`, then in `libs/ui/workbench` and `libs/ui/mobile`, first. The run starts the Storybook of `apps/mobile/notes/ui` and stops it afterwards; `STORYBOOK_PHONE_SCREENS_PORT` names one already running. `CHROME_PATH` names the browser; Playwright's own Chromium is used without it.
 
@@ -25,7 +25,7 @@ The picture shows the story once its `play` function has finished, in the light 
 
 `captions.json` holds the caption of each scene by Play locale code: two lines split by `\n`, three to six words, at most 30 characters, the words drawn in terracotta between asterisks. `badges.json` holds the badges beside the phone of each scene: the side of the phone, the height on it from 0 at its top to 1 at its foot, and the text by locale. A run stops before taking anything when a scene of the locale has no caption or one that breaks these rules, or a badge without a text in the locale.
 
-The frame is the backdrop of the Numen Pro promo video held still: a sage desk with pages of notes at the video's size, more of them on the tall picture, a light middle and the grain of paper. The caption sits on a pool of desk light in the promo's ink, its stressed words in terracotta, and the phone lies on the desk in its dark frame with a soft shadow, with the badges of its scene at its edges. The feature graphic uses the same backdrop, with the six pages where the video has them.
+The frame is the backdrop of the Numen Pro promo video held still: a sage desk with pages of notes at the video's size, more of them on the tall picture, a light middle and the grain of paper. The caption is set in the ink of the promo over a soft light area, its stressed words in terracotta. The phone has its dark frame and a soft shadow; the badges of the scene are placed on its edges. The feature graphic uses the same backdrop, with the six pages where the video has them.
 
 ## What a run writes
 

@@ -1,3 +1,4 @@
+/* global document */
 /**
  * Takes the phone screenshots of the Google Play listing from the stories and frames each under
  * its caption.
