@@ -390,16 +390,16 @@ export const Scene1Hook: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: 30,
+          gap: 42,
           opacity: reveal,
           transform: `scale(${0.92 + reveal * 0.08}) translateY(${(1 - reveal) * 28}px)`,
         }}
       >
-        <NumenLogo size={136} ringProgress={logoRing} />
+        <NumenLogo size={220} ringProgress={logoRing} />
         <div style={{ textAlign: 'center' }}>
           <div
             style={{
-              fontSize: 80,
+              fontSize: 124,
               fontWeight: 700,
               letterSpacing: '-0.035em',
               color: COLORS.ink,
@@ -410,8 +410,8 @@ export const Scene1Hook: React.FC = () => {
           </div>
           <div
             style={{
-              marginTop: 14,
-              fontSize: 28,
+              marginTop: 20,
+              fontSize: 38,
               fontWeight: 500,
               color: COLORS.inkSoft,
               letterSpacing: '-0.01em',

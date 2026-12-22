@@ -42,15 +42,15 @@ export const Scene6Outro: React.FC = () => {
         style={{
           transform: `scale(${0.8 + logoIn * 0.2})`,
           opacity: logoIn,
-          marginBottom: 34,
+          marginBottom: 42,
         }}
       >
-        <NumenLogo size={140} ringProgress={ringProgress} />
+        <NumenLogo size={220} ringProgress={ringProgress} />
       </div>
 
       <h1
         style={{
-          fontSize: 82,
+          fontSize: 124,
           fontWeight: 700,
           letterSpacing: '-0.035em',
           color: COLORS.ink,
@@ -65,7 +65,7 @@ export const Scene6Outro: React.FC = () => {
 
       <p
         style={{
-          fontSize: 32,
+          fontSize: 42,
           fontWeight: 500,
           color: COLORS.inkSoft,
           margin: '20px 0 0 0',
@@ -82,7 +82,7 @@ export const Scene6Outro: React.FC = () => {
         style={{
           marginTop: 48,
           fontFamily: FONTS.mono,
-          fontSize: 22,
+          fontSize: 30,
           fontWeight: 500,
           color: COLORS.inkSoft,
           letterSpacing: '0.04em',
