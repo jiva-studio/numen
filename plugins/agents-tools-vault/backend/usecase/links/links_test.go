@@ -133,7 +133,6 @@ func TestList(t *testing.T) {
 }
 
 func TestAdd(t *testing.T) {
-	validToken := strings.Repeat("a", 64)
 	newHash := strings.Repeat("b", 64)
 	errHost := errors.New("rpc failed")
 	errWrite := errors.New("write failed")
@@ -155,8 +154,8 @@ func TestAdd(t *testing.T) {
 		}
 		uc := links.New(&stubLinkLookup{}, editor, &stubResolver{})
 		results, err := uc.Add(t.Context(), []links.LinkChange{
-			{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "invalid"},
-			{From: "notes/a.md", Fingerprint: "bad-token", Address: "notes/b.md", Role: "ref"},
+			{From: "notes/a.md", Address: "notes/b.md", Role: "invalid"},
+			{From: "notes/a.md", Address: "notes/b.md", Role: "bogus"},
 		})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -164,14 +163,14 @@ func TestAdd(t *testing.T) {
 		if called {
 			t.Fatal("AddLinks must not be called when all items are invalid")
 		}
-		if len(results) != 2 || results[0].Err == nil || results[1].Err == nil {
+		if len(results) != 2 || results[0] == nil || results[1] == nil {
 			t.Fatalf("unexpected results: %+v", results)
 		}
 	})
 
 	t.Run("wraps editor error and rejects mismatched result count", func(t *testing.T) {
 		valid := []links.LinkChange{
-			{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "ref"},
+			{From: "notes/a.md", Address: "notes/b.md", Role: "ref"},
 		}
 		editorErr := &stubLinkEditor{
 			addFn: func(_ context.Context, _ []host.LinkAddition) ([]host.LinkResult, error) {
@@ -209,10 +208,10 @@ func TestAdd(t *testing.T) {
 		}
 		uc := links.New(&stubLinkLookup{}, editor, &stubResolver{})
 		results, err := uc.Add(t.Context(), []links.LinkChange{
-			{From: "notes/bad.md", Fingerprint: validToken, Address: "notes/b.md", Role: "bogus"},
-			{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "ref"},
-			{From: "notes/stale.md", Fingerprint: validToken, Address: "notes/b.md", Role: "child"},
-			{From: "notes/err.md", Fingerprint: validToken, Address: "notes/b.md", Role: "parent"},
+			{From: "notes/bad.md", Address: "notes/b.md", Role: "bogus"},
+			{From: "notes/a.md", Address: "notes/b.md", Role: "ref"},
+			{From: "notes/stale.md", Address: "notes/b.md", Role: "child"},
+			{From: "notes/err.md", Address: "notes/b.md", Role: "parent"},
 		})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -220,38 +219,34 @@ func TestAdd(t *testing.T) {
 		if len(results) != 4 {
 			t.Fatalf("len(results) = %d, want 4", len(results))
 		}
-		if results[0].Err == nil {
-			t.Error("results[0].Err = nil, want validation error")
+		if results[0] == nil {
+			t.Error("results[0] = nil, want validation error")
 		}
-		if results[1].Err != nil || results[1].Fingerprint != newHash {
-			t.Errorf("results[1] = %+v, want hash %q", results[1], newHash)
+		if results[1] != nil {
+			t.Errorf("results[1] = %v, want nil", results[1])
 		}
-		if !errors.Is(results[2].Err, host.ErrStale) || !strings.Contains(results[2].Err.Error(), "changed since") {
-			t.Errorf("results[2].Err = %v, want wrapped host.ErrStale", results[2].Err)
+		if !errors.Is(results[2], host.ErrStale) || !strings.Contains(results[2].Error(), "notes/stale.md changed while the links were written") {
+			t.Errorf("results[2] = %v, want wrapped host.ErrStale", results[2])
 		}
-		if !errors.Is(results[3].Err, errWrite) {
-			t.Errorf("results[3].Err = %v, want %v", results[3].Err, errWrite)
+		if !errors.Is(results[3], errWrite) {
+			t.Errorf("results[3] = %v, want %v", results[3], errWrite)
 		}
 	})
 }
 
 func TestUpdateAndRemove(t *testing.T) {
-	validToken := strings.Repeat("a", 64)
 	newHash := strings.Repeat("c", 64)
 
-	t.Run("Update validates address, role, and baseline, and handles stale and success", func(t *testing.T) {
+	t.Run("Update validates address, role, and from, sends no baseline, and handles stale and success", func(t *testing.T) {
 		uc := links.New(&stubLinkLookup{}, &stubLinkEditor{}, &stubResolver{})
-		if _, err := uc.Update(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: ""}); err == nil {
+		if _, err := uc.Update(t.Context(), links.LinkChange{From: "notes/a.md", Address: ""}); err == nil {
 			t.Fatal("expected error for empty address")
 		}
-		if _, err := uc.Update(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "bogus"}); err == nil {
+		if _, err := uc.Update(t.Context(), links.LinkChange{From: "notes/a.md", Address: "notes/b.md", Role: "bogus"}); err == nil {
 			t.Fatal("expected error for invalid role")
 		}
-		if _, err := uc.Update(t.Context(), links.LinkChange{From: "   ", Fingerprint: validToken, Address: "notes/b.md", Role: "ref"}); err == nil {
+		if _, err := uc.Update(t.Context(), links.LinkChange{From: "   ", Address: "notes/b.md", Role: "ref"}); err == nil {
 			t.Fatal("expected error for empty from")
-		}
-		if _, err := uc.Update(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: "bad", Address: "notes/b.md", Role: "ref"}); err == nil {
-			t.Fatal("expected error for invalid fingerprint")
 		}
 
 		staleEditor := &stubLinkEditor{
@@ -260,34 +255,34 @@ func TestUpdateAndRemove(t *testing.T) {
 			},
 		}
 		ucStale := links.New(&stubLinkLookup{}, staleEditor, &stubResolver{})
-		if _, err := ucStale.Update(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "ref"}); !errors.Is(err, host.ErrStale) {
+		if _, err := ucStale.Update(t.Context(), links.LinkChange{From: "notes/a.md", Address: "notes/b.md", Role: "ref"}); !errors.Is(err, host.ErrStale) {
 			t.Fatalf("got error %v, want wrapped host.ErrStale", err)
 		}
 
 		okEditor := &stubLinkEditor{
 			updateFn: func(_ context.Context, from string, _ domain.Address, _ domain.Link, baseline domain.FileStat) (domain.FileStat, error) {
-				if baseline.Path != from || baseline.Hash != validToken {
+				if !baseline.IsZero() {
 					t.Fatalf("unexpected baseline: %+v", baseline)
 				}
 				return domain.FileStat{Path: from, Hash: newHash}, nil
 			},
 		}
 		ucOK := links.New(&stubLinkLookup{}, okEditor, &stubResolver{})
-		edit, err := ucOK.Update(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "ref", Label: "see"})
-		if err != nil || edit.Path != "notes/a.md" || edit.Fingerprint != newHash {
-			t.Fatalf("Update = (%+v, %v), want path notes/a.md and hash %q", edit, err, newHash)
+		path, err := ucOK.Update(t.Context(), links.LinkChange{From: "notes/a.md", Address: "notes/b.md", Role: "ref", Label: "see"})
+		if err != nil || path != "notes/a.md" {
+			t.Fatalf("Update = (%q, %v), want notes/a.md", path, err)
 		}
 	})
 
-	t.Run("Remove validates address, role, and baseline, and handles error and success", func(t *testing.T) {
+	t.Run("Remove validates address, role, and from, sends no baseline, and handles error and success", func(t *testing.T) {
 		uc := links.New(&stubLinkLookup{}, &stubLinkEditor{}, &stubResolver{})
-		if _, err := uc.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: ""}); err == nil {
+		if _, err := uc.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Address: ""}); err == nil {
 			t.Fatal("expected error for empty address")
 		}
-		if _, err := uc.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "bogus"}); err == nil {
+		if _, err := uc.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Address: "notes/b.md", Role: "bogus"}); err == nil {
 			t.Fatal("expected error for invalid role")
 		}
-		if _, err := uc.Remove(t.Context(), links.LinkChange{From: "", Fingerprint: validToken, Address: "notes/b.md"}); err == nil {
+		if _, err := uc.Remove(t.Context(), links.LinkChange{From: "", Address: "notes/b.md"}); err == nil {
 			t.Fatal("expected error for empty from")
 		}
 
@@ -298,22 +293,22 @@ func TestUpdateAndRemove(t *testing.T) {
 			},
 		}
 		ucFail := links.New(&stubLinkLookup{}, failEditor, &stubResolver{})
-		if _, err := ucFail.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md"}); !errors.Is(err, errRemove) {
+		if _, err := ucFail.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Address: "notes/b.md"}); !errors.Is(err, errRemove) {
 			t.Fatalf("got error %v, want %v", err, errRemove)
 		}
 
 		okEditor := &stubLinkEditor{
-			removeFn: func(_ context.Context, from string, _ domain.Address, role domain.LinkRole, _ domain.FileStat) (domain.FileStat, error) {
-				if role != domain.RoleRef {
-					t.Fatalf("role = %q, want ref", role)
+			removeFn: func(_ context.Context, from string, _ domain.Address, role domain.LinkRole, baseline domain.FileStat) (domain.FileStat, error) {
+				if role != domain.RoleRef || !baseline.IsZero() {
+					t.Fatalf("role = %q against %+v, want ref against no baseline", role, baseline)
 				}
 				return domain.FileStat{Path: from, Hash: newHash}, nil
 			},
 		}
 		ucOK := links.New(&stubLinkLookup{}, okEditor, &stubResolver{})
-		edit, err := ucOK.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Fingerprint: validToken, Address: "notes/b.md", Role: "ref"})
-		if err != nil || edit.Path != "notes/a.md" || edit.Fingerprint != newHash {
-			t.Fatalf("Remove = (%+v, %v), want path notes/a.md and hash %q", edit, err, newHash)
+		path, err := ucOK.Remove(t.Context(), links.LinkChange{From: "notes/a.md", Address: "notes/b.md", Role: "ref"})
+		if err != nil || path != "notes/a.md" {
+			t.Fatalf("Remove = (%q, %v), want notes/a.md", path, err)
 		}
 	})
 }

@@ -138,21 +138,17 @@ func (u *UseCase) Write(ctx context.Context, path string, text *string, token st
 
 // Edit replaces the one place oldText occurs in the prose of a note with newText. An oldText that occurs
 // nowhere or more than once is rejected with the number of places. The frontmatter is kept byte for byte,
-// and a change that makes the prose begin with a frontmatter block is rejected. token is the fingerprint
-// note_read returned for the note.
-func (u *UseCase) Edit(ctx context.Context, name, oldText, newText, token string) (WrittenNote, error) {
+// and a change that makes the prose begin with a frontmatter block is rejected. The note is written against
+// the version Edit read, so a note that changes between that read and the write is left alone.
+func (u *UseCase) Edit(ctx context.Context, name, oldText, newText string) (WrittenNote, error) {
 	if strings.TrimSpace(name) == "" {
 		return WrittenNote{}, errors.New("path is required")
 	}
 	if oldText == "" {
 		return WrittenNote{}, errors.New("oldText is required")
 	}
-	baseline, err := fingerprint.Parse(token)
-	if err != nil {
-		return WrittenNote{}, err
-	}
 	path := u.resolver.Resolve(ctx, name)
-	return u.change(ctx, path, baseline, func(doc *markdown.Document) error {
+	return u.change(ctx, path, domain.FileStat{}, func(doc *markdown.Document) error {
 		start, count := findPlaces(doc.Body(), oldText)
 		if count != 1 {
 			return fmt.Errorf("oldText occurs %d times in the prose; it must occur exactly once", count)
@@ -174,7 +170,8 @@ func (u *UseCase) change(
 	if err != nil {
 		return WrittenNote{}, describeReadError(path, err)
 	}
-	if baseline.Hash == "" {
+	isReadHere := baseline.Hash == ""
+	if isReadHere {
 		baseline = current
 	}
 	doc, err := markdown.Open(data)
@@ -186,6 +183,9 @@ func (u *UseCase) change(
 	}
 	content := doc.Bytes()
 	stat, err := u.writer.Write(ctx, path, content, baseline)
+	if errors.Is(err, host.ErrStale) && isReadHere {
+		return WrittenNote{}, fmt.Errorf("%s changed while it was written, and is unchanged by this call; call again: %w", path, err)
+	}
 	if errors.Is(err, host.ErrStale) {
 		return WrittenNote{}, fmt.Errorf("%s changed since note_read returned the fingerprint; read it again: %w", path, err)
 	}

@@ -41,7 +41,7 @@ func WriteNote(ctx context.Context, u *notes.UseCase, in api.NoteWriteInput) (ap
 }
 
 func EditNote(ctx context.Context, u *notes.UseCase, in api.NoteEditInput) (api.NoteWriteOutput, error) {
-	written, err := u.Edit(ctx, in.Path, in.OldText, in.NewText, in.Fingerprint)
+	written, err := u.Edit(ctx, in.Path, in.OldText, in.NewText)
 	if err != nil {
 		return api.NoteWriteOutput{}, err
 	}
