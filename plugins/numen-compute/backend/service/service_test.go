@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -56,6 +57,7 @@ type world struct {
 	now      time.Time
 	audio    *audiotest.Host
 	identity *accounttest.Fake
+	failures *reports
 	tools    *toolstest.Host
 }
 
@@ -98,13 +100,14 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 		t.Fatal(err)
 	}
 	reportFault := func(what string, err error) { t.Errorf("%s: %v", what, err) }
+	failures := &reports{mu: sync.Mutex{}, list: nil}
 	toolsHost := toolstest.NewHost(t)
 	toolsEndpoint, err := hostcall.ReadVars(toolsHost.BuildVars("plugin-token"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	host := machine{
-		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault,
+		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault, logFailure: failures.add,
 		offers: offerfile.New(cache.GetDataDir), tools: tools.NewHostClient(toolsEndpoint),
 		location: time.FixedZone("UTC-5", -5*60*60),
 	}
@@ -114,7 +117,7 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 	return world{
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
 		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,
-		identity: identityHost, tools: toolsHost,
+		identity: identityHost, tools: toolsHost, failures: failures,
 	}
 }
 

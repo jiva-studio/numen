@@ -24,6 +24,9 @@ const SHELL = 'app'
 const MODELS = 'llm.models'
 const SCREEN_CONTEXT = 'app/screen'
 
+/** The reason words the core gives a row that failed for no reason it can name. */
+const BARE_UNAVAILABLE = 'unavailable'
+
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
 const RUN_CONTEXT = 'app/run'
 
@@ -80,6 +83,12 @@ function readFrame(
   }
 }
 
+const addLine = (text: string, line: string): string =>
+  text.trim() === '' ? line : `${text}\n\n${line}`
+
+const readUnavailableLine = (reason: string): string =>
+  reason === '' || reason === BARE_UNAVAILABLE ? WORDS.notAnswered : reason
+
 /** The line Numen Compute reports about its reached chat limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
 
@@ -97,7 +106,7 @@ async function getFailureLine(
     case 'paymentRequired':
       return WORDS.modelNotInPlan
     case 'unavailable':
-      return last.reason || WORDS.notStarted
+      return readUnavailableLine(last.reason)
     default:
       return failure.message || WORDS.notStarted
   }
@@ -133,8 +142,13 @@ async function runTask(
       const { text, done } = state
       show({ step: '', text, isRunning: false })
       if (!next.value.ok) return asFailure(next.value.error)
+      const { stopReason } = fromBinary(acp.TaskDoneSchema, next.value.value)
+      const said =
+        stopReason === acp.StopReason.MAX_TURN_REQUESTS ? addLine(text, WORDS.stepLimit) : text
       const run = request.toolContext[RUN_CONTEXT] ?? ''
-      return asValue(done ? { text, action: done.line, path: done.path, run } : { text })
+      return asValue(
+        done ? { text: said, action: done.line, path: done.path, run } : { text: said },
+      )
     }
   } finally {
     measurements.publish()

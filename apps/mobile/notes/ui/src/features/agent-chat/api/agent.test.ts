@@ -27,6 +27,7 @@ type UndoRequest = Parameters<UndoRun>[0]
 const NO_CONNECTION = 21
 const NOT_FOUND = 2
 const ALL_FAILED = 22
+const STOPPED = 23
 const PAYMENT_REQUIRED = 2
 const RATE_LIMITED = 3
 const UNAVAILABLE = 4
@@ -140,8 +141,9 @@ function createAgentCore(
     const stop = new AbortController()
     for await (const items of health.watchHealth(stop.signal)) {
       stop.abort()
-      return items.find((item) => item.pluginId === CHAT_LIMIT.pluginId && item.key === CHAT_LIMIT.key)
-        ?.text
+      return items.find(
+        (item) => item.pluginId === CHAT_LIMIT.pluginId && item.key === CHAT_LIMIT.key,
+      )?.text
     }
     return undefined
   }
@@ -381,7 +383,11 @@ describe('the agent of the core', () => {
             error: ALL_FAILED,
             detail: '',
             failures: [
-              { connectionName: 'Numen agent', reason: 'the model Heron is not served', code: UNAVAILABLE },
+              {
+                connectionName: 'Numen agent',
+                reason: 'the model Heron is not served',
+                code: UNAVAILABLE,
+              },
             ],
           },
         },
@@ -394,6 +400,74 @@ describe('the agent of the core', () => {
     expect(reply).toStrictEqual({ ok: false, error: 'the model Heron is not served' })
   })
 
+  it('says in a sentence that the model did not answer when the row names no other reason', async () => {
+    for (const error of [ALL_FAILED, STOPPED]) {
+      const core = createAgentCore([
+        {
+          frame: {
+            case: 'failure',
+            value: {
+              error,
+              detail: 'Numen agent: unavailable',
+              failures: [
+                { connectionName: 'Numen agent', reason: 'unavailable', code: UNAVAILABLE },
+              ],
+            },
+          },
+        },
+      ])
+      const reply = await core.agent.ask(
+        { text: 'Tag Seeds 2027 with garden', chatId: 'march', vaultId: 'garden', model: HERON },
+        () => undefined,
+      )
+      expect(reply).toStrictEqual({ ok: false, error: 'The model did not answer. Try again.' })
+    }
+  })
+
+  it('says that the agent stopped at its step limit after what it answered so far', async () => {
+    const stepLimit = {
+      frame: {
+        case: 'done' as const,
+        value: toBinary(
+          acp.TaskDoneSchema,
+          create(acp.TaskDoneSchema, { stopReason: acp.StopReason.MAX_TURN_REQUESTS }),
+        ),
+      },
+    }
+    const failedWrite = [
+      toFrame({ case: 'toolCall', value: WRITE }),
+      toFrame({
+        case: 'toolCallUpdate',
+        value: { toolCallId: 'one', status: acp.ToolCallStatus.FAILED },
+      }),
+    ]
+    const question = {
+      text: 'Tag Seeds 2027 with garden',
+      chatId: 'march',
+      vaultId: 'garden',
+      model: HERON,
+    }
+
+    const silent = await createAgentCore([...failedWrite, stepLimit]).agent.ask(
+      question,
+      () => undefined,
+    )
+    const said = await createAgentCore([
+      toFrame({ case: 'agentMessageChunk', value: { text: 'Trying the tag again.' } }),
+      ...failedWrite,
+      stepLimit,
+    ]).agent.ask(question, () => undefined)
+
+    expect(silent).toStrictEqual({
+      ok: true,
+      value: { text: 'The agent stopped after reaching its step limit.' },
+    })
+    expect(said).toStrictEqual({
+      ok: true,
+      value: { text: 'Trying the tag again.\n\nThe agent stopped after reaching its step limit.' },
+    })
+  })
+
   it('says that the model needs a subscription when Numen Compute refuses it without one', async () => {
     const core = createAgentCore([
       {
@@ -402,7 +476,9 @@ describe('the agent of the core', () => {
           value: {
             error: ALL_FAILED,
             detail: '',
-            failures: [{ connectionName: 'Numen agent', reason: 'payment required', code: PAYMENT_REQUIRED }],
+            failures: [
+              { connectionName: 'Numen agent', reason: 'payment required', code: PAYMENT_REQUIRED },
+            ],
           },
         },
       },
@@ -411,7 +487,10 @@ describe('the agent of the core', () => {
       { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
-    expect(reply).toStrictEqual({ ok: false, error: 'This model needs a Numen Compute subscription' })
+    expect(reply).toStrictEqual({
+      ok: false,
+      error: 'This model needs a Numen Compute subscription',
+    })
   })
 
   it('says until when the chat limit of Numen Compute is reached', async () => {
