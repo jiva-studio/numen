@@ -189,7 +189,8 @@ func (c *Core) startLocalServer(
 	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
 	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
 	// connections, which run the agent, the semantic search settings and vectors, file text commands and results,
-	// the themes, and the services of the plugins of the phone. The socket is reachable by every process on the phone.
+	// the themes, the history the runs of the agent are undone through, and the services of the plugins of the phone.
+	// The socket is reachable by every process on the phone.
 	handler, token := opened.NewLocalHandler(
 		http.NotFoundHandler(),
 		numenv1connect.VaultServiceName,
@@ -206,6 +207,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.CommandServiceName,
 		numenv1connect.TextServiceName,
 		numenv1connect.ThemeServiceName,
+		numenv1connect.HistoryServiceName,
 		editor.AllPluginServices,
 	)
 	streams := &streamCanceler{}
