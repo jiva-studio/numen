@@ -117,14 +117,14 @@ describe('BuyPlanDialog', () => {
     expect(getButton('Subscribe').disabled).toBe(true)
   })
 
-  it('shows the usage the server tells for a plan and its storage on its tile', () => {
+  it('shows the usage multiple of a plan and its storage on its tile', () => {
     open([...createOffers('Light', 2, 500, 4800, 1), ...createOffers('Plus', 20, 1200, 12000, 7)])
 
     expect(getTileLines('Light')).toStrictEqual(['1× usage', '2 GB of storage'])
     expect(getTileLines('Plus')).toStrictEqual(['7× more usage than Light', '20 GB of storage'])
   })
 
-  it('shows only the storage of a plan whose usage the server does not tell', () => {
+  it('shows only the storage of a plan without a usage multiple', () => {
     open([...createOffers('Light', 2, 500, 4800, 0), ...createOffers('Plus', 20, 1200, 12000)])
 
     expect(getTileLines('Light')).toStrictEqual(['2 GB of storage'])
