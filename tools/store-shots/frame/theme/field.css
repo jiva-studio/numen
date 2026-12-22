@@ -1,3 +1,143 @@
+/*
+ * The backdrop of the Numen Pro promo video (tools/promo/pro/src/components/Backdrop.tsx), held still: a sage desk with
+ * pages of notes, a light middle and the grain of paper. --u is one pixel of the video; both pictures keep the video's
+ * page size against their short side. The tall picture holds more pages than the video, laid out as the video lays
+ * them; the feature graphic has the video's six where the video has them.
+ */
 :root {
-  --field: #f1d6a6;
+  --u: calc(100vw / 1080);
+  --ink: #221e1b;
+  --muted: #49423b;
+  --deep: #191715;
+  --field: linear-gradient(120deg, #c2cebf, #a5b5a4);
+  --stress: #a85424;
+  --glow-strong: rgb(228 235 224 / 0.5);
+  --glow-soft: rgb(228 235 224 / 0.3);
+  --glow-none: rgb(228 235 224 / 0);
+  --mask: #000;
+  --shadow-deep: rgb(38 30 22 / 0.5);
+  --shadow-near: rgb(38 30 22 / 0.3);
+  --badge-edge: rgb(38 30 22 / 0.22);
+  --badge-drop: rgb(38 30 22 / 0.4);
+  --badge-rim: #fff;
+  --disc: rgb(255 255 255 / 0.9);
+  --tone-0: #a85424;
+  --tone-0-ink: #fff;
+  --tone-1: #e0a93b;
+  --tone-1-ink: #221e1b;
+  --tone-2: #7e5873;
+  --tone-2-ink: #fff;
+  --tone-3: #3f6f68;
+  --tone-3-ink: #fff;
+  --tone-4: #fbf3e2;
+  --tone-4-ink: #221e1b;
+}
+
+.is-feature {
+  --u: calc(100vw / 1920);
+}
+
+.backdrop,
+.backdrop .wash,
+.backdrop .grain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.backdrop {
+  z-index: 0;
+  font-family: Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.backdrop .wash {
+  background: radial-gradient(
+    ellipse 44% 62% at 50% 52%,
+    rgb(188 202 185 / 0.85) 45%,
+    rgb(188 202 185 / 0) 100%
+  );
+}
+
+.backdrop .grain {
+  background-image: url('paper.png');
+  background-size: calc(512 * var(--u)) calc(512 * var(--u));
+  opacity: 0.3;
+}
+
+.page {
+  position: absolute;
+  inset-inline-start: calc(var(--x) * var(--u));
+  inset-block-start: calc(var(--y) * var(--u));
+  inline-size: calc(540 * var(--u));
+  block-size: calc(700 * var(--u));
+  padding: calc(50 * var(--u)) calc(52 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background-color: #f1ecdd;
+  color: #8c8576;
+  font-size: calc(23 * var(--u));
+  line-height: 1.45;
+  box-shadow:
+    0 calc(30 * var(--u)) calc(64 * var(--u)) rgb(42 52 40 / 0.24),
+    0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(42 52 40 / 0.12);
+  filter: blur(calc(1.4 * var(--u)));
+  transform: rotate(var(--angle));
+}
+
+
+.page.is-far {
+  background-color: #e6e3d3;
+  filter: blur(calc(3.4 * var(--u)));
+}
+
+.page h2 {
+  margin-block-end: calc(18 * var(--u));
+  color: #6e675a;
+  font-size: calc(36 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.page p {
+  margin: calc(14 * var(--u)) 0;
+}
+
+.page li {
+  margin: calc(7 * var(--u)) 0;
+  list-style: none;
+}
+
+.page li::before {
+  content: '•\00a0\00a0';
+}
+
+.page blockquote {
+  margin: calc(14 * var(--u)) 0;
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background-color: rgb(168 84 36 / 0.12);
+  font-style: italic;
+}
+
+/* The tall picture. */
+#page-free-energy { --x: 300; --y: -430; --angle: 3deg; }
+#page-mixing { --x: -280; --y: 330; --angle: 5deg; }
+#page-carnot { --x: 820; --y: 900; --angle: -4deg; }
+#page-boltzmann { --x: 700; --y: 1470; --angle: 8deg; }
+#page-demon { --x: -170; --y: -330; --angle: -8deg; }
+#page-second-law { --x: 640; --y: -250; --angle: 7deg; }
+#page-lecture { --x: 760; --y: 300; --angle: -6deg; }
+#page-shannon { --x: -210; --y: 860; --angle: 6deg; }
+#page-engines { --x: 130; --y: 1130; --angle: -3deg; }
+#page-reading { --x: -240; --y: 1420; --angle: -7deg; }
+
+/* The feature graphic. */
+.is-feature #page-free-energy { --x: -250; --y: 300; --angle: 5deg; }
+.is-feature #page-mixing { --x: 1640; --y: 250; --angle: -5deg; }
+.is-feature #page-demon { --x: -130; --y: -250; --angle: -8deg; }
+.is-feature #page-second-law { --x: 1500; --y: -270; --angle: 7deg; }
+.is-feature #page-lecture { --x: -170; --y: 745; --angle: 6deg; }
+.is-feature #page-shannon { --x: 1530; --y: 735; --angle: -7deg; }
+
+.is-feature .page.is-extra {
+  display: none;
 }

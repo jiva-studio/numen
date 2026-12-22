@@ -1,6 +1,6 @@
 /*
- * A flat light field in a soft amber of the landing page's accent, set apart from the cream of the app, the caption in
- * the landing's ink, and the phone in its dark frame, with no shadow.
+ * The still backdrop of the Numen Pro promo video, the caption in its ink on a pool of desk light with its stressed
+ * words in terracotta, and the phone in its dark frame lying on the desk, with badges at its edges.
  */
 * {
   box-sizing: border-box;
@@ -16,14 +16,22 @@ body {
 }
 
 body {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-block-start: 6.2vh;
+  padding-block-start: 3.6vh;
   background: var(--field);
   color: var(--ink);
   font-family: 'Nunito Sans Variable', sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+#caption,
+.phone,
+.feature {
+  position: relative;
+  z-index: 1;
 }
 
 #caption {
@@ -36,13 +44,103 @@ body {
   white-space: pre-line;
 }
 
+#caption::before {
+  content: '';
+  position: absolute;
+  inset: -4vh -8vw;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--glow-strong), var(--glow-soft) 50%, var(--glow-none));
+  backdrop-filter: blur(5px);
+  mask-image: radial-gradient(closest-side, var(--mask) 35%, transparent);
+}
+
+#caption em {
+  color: var(--stress);
+  font-style: normal;
+}
+
 .phone {
   position: relative;
-  margin-block-start: 4.6vh;
+  margin-block-start: 3.6vh;
   padding: 0.9vh;
   border-radius: 4.8vh;
   background: var(--deep);
+  box-shadow:
+    0 3.5vh 7vh -1vh var(--shadow-deep),
+    0 1vh 2.5vh var(--shadow-near);
 }
+
+.badge {
+  position: absolute;
+  inset-block-start: calc(var(--top) * 100%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1vh;
+  padding: 0.8vh 1.8vh 0.8vh 0.8vh;
+  border: 0.35vh solid var(--badge-rim);
+  border-radius: 999px;
+  background: var(--tone);
+  color: var(--tone-ink);
+  box-shadow:
+    0 0.45vh 0 var(--badge-edge),
+    0 1.4vh 2.4vh -0.6vh var(--badge-drop);
+  white-space: nowrap;
+}
+
+.badge:has(small) {
+  border-radius: 2.4vh;
+}
+
+.badge .disc {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 4.4vh;
+  block-size: 4.4vh;
+  border-radius: 50%;
+  background: var(--disc);
+}
+
+.badge .glyph {
+  inline-size: 2.6vh;
+  block-size: 2.6vh;
+}
+
+.badge .body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2vh;
+}
+
+.badge strong {
+  font-size: 2.05vh;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.badge small {
+  font-size: 1.45vh;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.badge.is-left {
+  inset-inline-start: -10vw;
+  transform: rotate(-8deg);
+}
+
+.badge.is-right {
+  inset-inline-end: -10vw;
+  transform: rotate(7deg);
+}
+
+/* Warm tones that sit on the sage desk; the badges of one picture take different ones. */
+.is-tone-0 { --tone: var(--tone-0); --tone-ink: var(--tone-0-ink); }
+.is-tone-1 { --tone: var(--tone-1); --tone-ink: var(--tone-1-ink); }
+.is-tone-2 { --tone: var(--tone-2); --tone-ink: var(--tone-2-ink); }
+.is-tone-3 { --tone: var(--tone-3); --tone-ink: var(--tone-3-ink); }
+.is-tone-4 { --tone: var(--tone-4); --tone-ink: var(--tone-4-ink); }
 
 .phone::after {
   content: '';
@@ -58,7 +156,7 @@ body {
 
 #screen {
   display: block;
-  block-size: 73vh;
+  block-size: 77vh;
   aspect-ratio: 9 / 19.5;
   border-radius: 3.9vh;
   object-fit: cover;
