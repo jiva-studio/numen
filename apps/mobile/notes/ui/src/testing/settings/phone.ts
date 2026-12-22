@@ -12,6 +12,7 @@ import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
+import { createCloudDataApi } from '@/entities/cloud-data'
 import { createSubscriptionApi } from '@/entities/subscription'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
@@ -162,6 +163,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     })
   }
   const subscription = setup.subscription ?? createSubscription('active')
+  const account = { isDeleted: false }
   const vaults = createPhoneVaults()
   const status = createWiredStatus(setup.isConnected !== false)
   const plugin = createPluginFetch({
@@ -174,6 +176,11 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     PreviewConnect: { differCount: 0 },
     ConnectVault: (body: unknown) => status.connect(body),
     GetSubscription: () => subscription,
+    GetAccountState: () => ({ hasIdentity: setup.hasIdentity !== false, account: 'invented', isDeleted: account.isDeleted }),
+    DeleteCloudData: () => {
+      account.isDeleted = true
+      return {}
+    },
     ListPlans: { plans: PLANS },
     ...setup.answers,
   })
@@ -192,6 +199,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings: createPluginSettings(),
     subscription: createSubscriptionApi(plugins, 'test.account.service'),
+    cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(
       createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
     ),

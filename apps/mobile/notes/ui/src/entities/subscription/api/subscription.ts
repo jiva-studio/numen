@@ -1,19 +1,21 @@
 /**
- * The subscription calls of the plugin Numen Account the phone reads: the subscription of the identity and the plans.
+ * The subscription calls of the plugin Numen Account the phone reads: the subscription of the identity with the choice
+ * of the account server, and the plans.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import {
   readPlans,
+  readChoice,
   readSubscription,
   type ServedPlan,
   type ServedSubscription,
-  type Subscription,
+  type SubscriptionRead,
   type SubscriptionPlan,
 } from '../lib/subscription'
 
 export interface SubscriptionApi {
-  getSubscription(): Promise<Result<Subscription | null, string>>
+  getSubscription(): Promise<Result<SubscriptionRead, string>>
   listPlans(): Promise<Result<readonly SubscriptionPlan[], string>>
 }
 
@@ -26,7 +28,9 @@ export function createSubscriptionApi(plugins: PluginCaller, service: string): S
   return {
     getSubscription: async () => {
       const answer = await call<ServedSubscription>('GetSubscription')
-      return answer.ok ? asValue(readSubscription(answer.value)) : answer
+      return answer.ok
+        ? asValue({ subscription: readSubscription(answer.value), choice: readChoice(answer.value) })
+        : answer
     },
     listPlans: async () => {
       const answer = await call<{ plans?: readonly ServedPlan[] }>('ListPlans')

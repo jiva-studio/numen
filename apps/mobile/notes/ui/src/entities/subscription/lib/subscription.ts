@@ -27,6 +27,21 @@ export interface Subscription {
   readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
 }
 
+/**
+ * Whether the person chose the account server on this phone for the identity, and the role of the identity in its
+ * subscription: it pays (`owner`), it uses a key another pays (`member`), or neither.
+ */
+export interface AccountChoice {
+  readonly isChosen: boolean
+  readonly role: 'owner' | 'member' | ''
+}
+
+/** The answer of the subscription read: the subscription to show, if any, and the choice of the account server. */
+export interface SubscriptionRead {
+  readonly subscription: Subscription | null
+  readonly choice: AccountChoice
+}
+
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
 export interface ServedPlan {
   readonly id: string
@@ -47,6 +62,8 @@ export interface ServedSubscription {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isCanceled?: boolean | undefined
+  readonly isChosen?: boolean | undefined
+  readonly role?: string | undefined
 }
 
 const BYTES_IN_GB = 2 ** 30
@@ -107,5 +124,13 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
     date: readDate(served, state),
     storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
     state,
+  }
+}
+
+/** The choice of the account server; a phone with no identity has chosen nothing. */
+export function readChoice(served: ServedSubscription): AccountChoice {
+  return {
+    isChosen: served.hasIdentity && served.isChosen === true,
+    role: served.role === 'owner' || served.role === 'member' ? served.role : '',
   }
 }
