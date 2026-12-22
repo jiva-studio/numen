@@ -5,6 +5,7 @@ import { reachCheck, type Proof } from '../../components/.storybook/check'
 import { toolbar } from '../../components/.storybook/toolbar'
 import '@numen/ui/styles.css'
 import '../src/styles.css'
+import '../src/features/window-frame/tokens/frame.css'
 import './preview.css'
 
 // A story waits on a real browser drawing a frame, and two engines draw at
