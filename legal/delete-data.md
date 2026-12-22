@@ -51,4 +51,4 @@ This page describes how to ask for the deletion of the data of Numen Notes, the 
 
 ## 5. Deletion without a request
 
-**5.1** An Identity that holds nothing but its sign-ins is deleted 30 days after its last use, and any other Identity 12 months after its last use or after the end of its last paid period, whichever is later, as clause 3.4 of the [Privacy Policy](/privacy) states.
+**5.1** An Identity that holds nothing but its sign-ins is deleted 30 days after its last use, and any other Identity 12 months after its last use or after the end of its last paid period, whichever is later, as clause 3.4 of the [Privacy Policy](/privacy) states. An Identity is not deleted for lack of use while it holds a Subscription.
