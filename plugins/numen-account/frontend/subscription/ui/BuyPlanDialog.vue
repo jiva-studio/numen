@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The plans to subscribe to as tiles, with a Monthly | Yearly switch over them that carries the saving of a
- * year on its Yearly half. A tile shows the name, what the plan gives in a month and the price, and a press picks it; the Plus
- * tile is picked at the start and, when the dialog buys a plan, marked as recommended. Under the tiles, what every plan includes. Subscribe emits
+ * year on its Yearly half. A tile shows the name, what the plan gives in a month and the price, and a press picks it; the tile
+ * the server recommends is picked at the start and, when the dialog buys a plan, marked as recommended. Under the tiles, what every plan includes. Subscribe emits
  * the picked plan. In place of the tiles it says why there are no plans, or that they load. The pick is a model: the
  * card keeps it while the dialog is drawn again, as when the plans load again. Given the id of the current plan, the
  * dialog changes the plan: the tile of the current plan is marked and cannot be picked, and Change plan emits the pick.
@@ -13,7 +13,7 @@ import {
   getOfferLine,
   getShownOffers,
   hasBothPeriods,
-  RECOMMENDED_PICK,
+  START_PICK,
   type BillingPeriod,
   type PlanOffer,
   type PlanPick,
@@ -34,14 +34,17 @@ const emit = defineEmits<{
   (event: 'cancel'): void
 }>()
 
-const pick = defineModel<PlanPick>('pick', { default: () => RECOMMENDED_PICK })
+const pick = defineModel<PlanPick>('pick', { default: () => START_PICK })
 
 const period = computed<BillingPeriod>({
   get: () => pick.value.period,
   set: (value) => (pick.value = { ...pick.value, period: value }),
 })
+const recommendedName = computed(() =>
+  props.currentId === undefined ? (props.offers.find((offer) => offer.isRecommended)?.name ?? '') : '',
+)
 const pickedName = computed<string>({
-  get: () => pick.value.name,
+  get: () => pick.value.name || recommendedName.value,
   set: (value) => (pick.value = { ...pick.value, name: value }),
 })
 const hasProblem = computed(() => (props.problem ?? '') !== '')

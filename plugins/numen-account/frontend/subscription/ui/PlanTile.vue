@@ -2,7 +2,7 @@
 /**
  * One selectable plan tile inside the plan picker dialog.
  */
-import { getBilledText, RECOMMENDED_NAME, type PlanOffer } from '../lib/subscriptionView'
+import { getBilledText, type PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -36,7 +36,7 @@ function onSelect(): void {
   >
     <span v-if="isCurrent" class="plan-tile__mark">{{ words.currentPlan }}</span>
     <span
-      v-else-if="isRecommendedAllowed && offer.name === RECOMMENDED_NAME"
+      v-else-if="isRecommendedAllowed && offer.isRecommended"
       class="plan-tile__mark"
     >
       {{ words.recommended }}

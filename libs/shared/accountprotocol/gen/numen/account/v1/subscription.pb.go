@@ -465,7 +465,9 @@ type Plan struct {
 	// period is how often the plan bills; price_cents is the price of one period. A size is sold once per period.
 	Period BillingPeriod `protobuf:"varint,6,opt,name=period,proto3,enum=numen.account.v1.BillingPeriod" json:"period,omitempty"`
 	// is_charged_now indicates whether choosing this offer incurs an immediate charge. Omit it when the timing is unknown.
-	IsChargedNow  *bool `protobuf:"varint,7,opt,name=is_charged_now,json=isChargedNow,proto3,oneof" json:"is_charged_now,omitempty"`
+	IsChargedNow *bool `protobuf:"varint,7,opt,name=is_charged_now,json=isChargedNow,proto3,oneof" json:"is_charged_now,omitempty"`
+	// is_recommended is true for the plan the seller recommends; both periods of that plan carry it.
+	IsRecommended bool `protobuf:"varint,8,opt,name=is_recommended,json=isRecommended,proto3" json:"is_recommended,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -545,6 +547,13 @@ func (x *Plan) GetPeriod() BillingPeriod {
 func (x *Plan) GetIsChargedNow() bool {
 	if x != nil && x.IsChargedNow != nil {
 		return *x.IsChargedNow
+	}
+	return false
+}
+
+func (x *Plan) GetIsRecommended() bool {
+	if x != nil {
+		return x.IsRecommended
 	}
 	return false
 }
@@ -1562,7 +1571,7 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	" \x01(\x0e2\".numen.account.v1.SubscriptionRoleR\x04role\x12>\n" +
 	"\aactions\x18\v \x03(\x0e2$.numen.account.v1.SubscriptionActionR\aactions\x12\x1f\n" +
 	"\vis_canceled\x18\f \x01(\bR\n" +
-	"isCanceled\"\xff\x01\n" +
+	"isCanceled\"\xa6\x02\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +
@@ -1572,7 +1581,8 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"priceCents\x12\x1a\n" +
 	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x127\n" +
 	"\x06period\x18\x06 \x01(\x0e2\x1f.numen.account.v1.BillingPeriodR\x06period\x12)\n" +
-	"\x0eis_charged_now\x18\a \x01(\bH\x00R\fisChargedNow\x88\x01\x01B\x11\n" +
+	"\x0eis_charged_now\x18\a \x01(\bH\x00R\fisChargedNow\x88\x01\x01\x12%\n" +
+	"\x0eis_recommended\x18\b \x01(\bR\risRecommendedB\x11\n" +
 	"\x0f_is_charged_now\"\x12\n" +
 	"\x10ListPlansRequest\"A\n" +
 	"\x11ListPlansResponse\x12,\n" +

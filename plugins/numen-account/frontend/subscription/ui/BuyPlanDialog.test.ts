@@ -17,7 +17,7 @@ const createOffers = (title: string, gigabytes: number, monthCents: number, year
 const OFFERS = [
   ...createOffers('Basic', 10, 500, 4800),
   ...createOffers('Light', 100, 1000, 9600),
-  ...createOffers('Plus', 250, 1500, 14400),
+  ...createOffers('Plus', 250, 1500, 14400).map((one) => ({ ...one, isRecommended: true })),
 ]
 
 const mounted: VueWrapper[] = []
@@ -77,7 +77,7 @@ const click = async (element: HTMLElement) => {
 }
 
 describe('BuyPlanDialog', () => {
-  it('is named Choose a plan and shows a tile for each plan, Plus picked at the start', () => {
+  it('is named Choose a plan and shows a tile for each plan, the recommended one picked at the start', () => {
     open()
 
     expect(getDialog().querySelector('h2')?.textContent).toBe('Choose a plan')
@@ -91,11 +91,19 @@ describe('BuyPlanDialog', () => {
     expect(getDialog().textContent).toContain('Plus, $15 / month')
   })
 
-  it('marks the tile of Plus as recommended', () => {
+  it('marks the plan the server recommends', () => {
     open()
 
     expect(getTile('Plus').textContent).toContain('Recommended')
     expect(getTile('Basic').textContent).not.toContain('Recommended')
+  })
+
+  it('marks and picks no plan when the server recommends none', () => {
+    open(createOffers('Plus', 20, 1200, 12000))
+
+    expect(getDialog().textContent).not.toContain('Recommended')
+    expect(getTile('Plus').getAttribute('aria-checked')).toBe('false')
+    expect(getButton('Subscribe').disabled).toBe(true)
   })
 
   it('shows what the allowance of a plan gives and its storage on its tile', () => {

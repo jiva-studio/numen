@@ -33,7 +33,10 @@ const createPlans = (id: string, name: string, gigabytes: number, cents: readonl
 ]
 const PLANS = [
   ...createPlans('light', 'Numen Light', 2, [500, 4800]),
-  ...createPlans('plus', 'Numen Plus', 20, [1200, 12000]),
+  ...createPlans('plus', 'Numen Plus', 20, [1200, 12000]).map((plan) => ({
+    ...plan,
+    isRecommended: true,
+  })),
   ...createPlans('max', 'Numen Max', 100, [2500, 24000]).map((plan) => ({
     ...plan,
     isChargedNow: true,

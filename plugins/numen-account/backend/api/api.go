@@ -114,13 +114,14 @@ const (
 // Plan is a plan of the account server: its id, its name, how many bytes it holds, its price for one period in cents
 // of the currency and that period. The price is information; the payment page holds the one that is charged.
 type Plan struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	QuotaBytes   uint64 `json:"quotaBytes"`
-	PriceCents   uint64 `json:"priceCents"`
-	Currency     string `json:"currency"`
-	Period       Period `json:"period"`
-	IsChargedNow *bool  `json:"isChargedNow,omitempty"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	QuotaBytes    uint64 `json:"quotaBytes"`
+	PriceCents    uint64 `json:"priceCents"`
+	Currency      string `json:"currency"`
+	Period        Period `json:"period"`
+	IsChargedNow  *bool  `json:"isChargedNow,omitempty"`
+	IsRecommended bool   `json:"isRecommended,omitempty"`
 }
 
 // ListPlansResponse holds the plans ascending by quota and then by period.

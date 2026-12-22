@@ -25,17 +25,14 @@ export interface SubscriptionDates {
 /** How often a plan bills. */
 export type BillingPeriod = 'month' | 'year'
 
-/** The plan picked in "Choose a plan" by its period and its name, such as "Plus". */
+/** The plan picked in "Choose a plan" by its period and its name, such as "Plus"; the name is empty before a pick. */
 export interface PlanPick {
   readonly period: BillingPeriod
   readonly name: string
 }
 
-/** The plan marked as recommended in "Choose a plan". */
-export const RECOMMENDED_NAME = 'Plus'
-
-/** The pick "Choose a plan" opens with: the recommended plan by the month. */
-export const RECOMMENDED_PICK: PlanPick = { period: 'month', name: RECOMMENDED_NAME }
+/** The pick "Choose a plan" opens with: by the month, with no name, so the dialog picks the plan the server recommends. */
+export const START_PICK: PlanPick = { period: 'month', name: '' }
 
 /**
  * A plan the person can buy or move to: its period, its name such as "Plus", its storage such as "20 GB", its price for a
@@ -43,6 +40,7 @@ export const RECOMMENDED_PICK: PlanPick = { period: 'month', name: RECOMMENDED_N
  */
 export interface PlanOffer {
   readonly isChargedNow?: boolean
+  readonly isRecommended?: boolean
   readonly id: string
   readonly period: BillingPeriod
   readonly name: string
@@ -158,6 +156,7 @@ export const getEndedPlanLine = (line: string, dates: SubscriptionDates): string
 /** A plan to show, as the server lists it; the price is for its period. */
 export interface PlanSize {
   readonly isChargedNow?: boolean
+  readonly isRecommended?: boolean
   readonly id: string
   readonly name: string
   readonly quotaBytes: number
@@ -208,6 +207,7 @@ const getMonthCents = (plan: PlanSize): number =>
 export function getPlanOffer(plan: PlanSize): PlanOffer {
   return {
     ...(plan.isChargedNow === undefined ? {} : { isChargedNow: plan.isChargedNow }),
+    ...(plan.isRecommended === true ? { isRecommended: true } : {}),
     id: plan.id,
     period: plan.period,
     name: getPlanTitle(plan.name),

@@ -307,7 +307,7 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	stub.plans = []*accountv1.Plan{
 		{Id: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: month, IsChargedNow: new(true)},
 		{Id: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: year, IsChargedNow: new(false)},
-		{Id: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: month},
+		{Id: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: month, IsRecommended: true},
 	}
 
 	got, err := newSubscriptionClient(address).ListPlans(t.Context())
@@ -318,7 +318,7 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	want := []accountprotocol.Plan{
 		{ID: "basic", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 500, Currency: "USD", Period: month, IsChargedNow: new(true)},
 		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, PriceCents: 4800, Currency: "USD", Period: year, IsChargedNow: new(false)},
-		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: month},
+		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: month, IsRecommended: true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("plans = %+v, want %+v", got, want)
