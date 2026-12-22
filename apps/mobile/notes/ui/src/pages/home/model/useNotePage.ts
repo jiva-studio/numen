@@ -3,7 +3,8 @@ import type { NoteApi } from '@/entities/note'
 import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
 
 /**
- * The note open on the page: read when it opens, shown read-only, and written when the person is done editing it, then read again.
+ * The note open on the page: read when it opens and again when the vault reports it changed, shown read-only, and
+ * written when the person is done editing it, then read again.
  * A note the core does not read is reported to `onError` and closed with `onClose`; a note it does not write stays
  * in editing, with the error reported. After `stop` the note stays drawn while the page slides away, and nothing its
  * pending calls answer reaches the page.
@@ -46,6 +47,11 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     else isEditing.value = true
   }
 
+  /** Reads the open note again when `paths` names it; edits not yet written stay. */
+  function applyChange(paths: readonly string[]): void {
+    if (active !== null && paths.includes(active.path)) active.refresh()
+  }
+
   onBeforeUnmount(() => {
     editor.value = null
     active = null
@@ -56,6 +62,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     isEditing,
     open,
     toggle,
+    applyChange,
     stop: (): void => {
       isEditing.value = false
       active = null

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { asFailure, type Result } from '@numen/result'
-import type { NoteApi, NoteBaseline } from '../lib/note'
+import type { NoteApi, NoteBaseline, NoteRead } from '../lib/note'
 
 const NOT_READ_ERROR = 'The note has not been read yet.'
 
@@ -9,7 +9,17 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
   const prose = ref('')
   const isReading = ref(true)
   let hasRead = false
+  let readProse = ''
   let baseline: NoteBaseline | null = null
+
+  const applyRead = (answer: NoteRead): void => {
+    prose.value = answer.prose
+    readProse = answer.prose
+    baseline = answer.stamp ? { prose: answer.prose, stamp: answer.stamp } : null
+    hasRead = true
+  }
+
+  const hasEdits = (): boolean => prose.value !== readProse
 
   /** Reads the note into `prose`. */
   async function read(): Promise<Result<null>> {
@@ -17,15 +27,21 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
     try {
       const answer = await notes.readNote(path)
       if (!answer.ok) return answer
-      prose.value = answer.value.prose
-      baseline = answer.value.stamp
-        ? { prose: answer.value.prose, stamp: answer.value.stamp }
-        : null
-      hasRead = true
+      applyRead(answer.value)
       return { ok: true, value: null }
     } finally {
       isReading.value = false
     }
+  }
+
+  /**
+   * Reads the note again after it changed underneath. Edits not yet written are kept, and so is the text shown when
+   * the note cannot be read.
+   */
+  async function refresh(): Promise<void> {
+    if (isReading.value || !hasRead || hasEdits()) return
+    const answer = await notes.readNote(path)
+    if (answer.ok && !isReading.value && !hasEdits()) applyRead(answer.value)
   }
 
   /** Writes `prose` against the version `read` gave; refuses until a read has succeeded. */
@@ -34,5 +50,5 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
     return notes.writeNote(path, prose.value, baseline)
   }
 
-  return { prose, isReading, read, keep }
+  return { prose, isReading, read, refresh, keep }
 }

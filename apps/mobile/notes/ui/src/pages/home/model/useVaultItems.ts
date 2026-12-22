@@ -32,9 +32,11 @@ interface VaultItemsDeps {
  * focus, so Plex can say the vault is empty. `isListing` holds until the files are first listed.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
-  const listing = useVaultFiles(deps.files, deps.watch, deps.onError)
-  const downloads = useDownload(deps.files, deps.onError)
   const note = useNotePage(deps.notes, deps.onError, deps.pages.back)
+  const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) =>
+    note.applyChange(event.paths),
+  )
+  const downloads = useDownload(deps.files, deps.onError)
   const openingPath = ref('')
 
   async function openInPhoneApp(file: VaultFile): Promise<void> {
