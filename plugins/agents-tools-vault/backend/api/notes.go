@@ -18,7 +18,7 @@ type NoteReadOutput struct {
 
 type NoteCreateInput struct {
 	Title   string `json:"title" jsonschema:"title of the new note; it names the file"`
-	Folder  string `json:"folder,omitempty" jsonschema:"folder of the new note relative to the vault folder, \"/\" for the vault root; the folder of the related note, or the vault root without one, when left out"`
+	Folder  string `json:"folder,omitempty" jsonschema:"folder of the new note, \"/\" for the vault root; when left out, the folder of the related note or the vault root"`
 	Text    string `json:"text,omitempty" jsonschema:"the prose of the new note, without a frontmatter block"`
 	Related string `json:"related,omitempty" jsonschema:"path of an existing note the new note is connected to"`
 	Role    string `json:"role,omitempty" jsonschema:"role of the new note relative to the related note: parent, child or jump; required with related"`
