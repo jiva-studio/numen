@@ -236,6 +236,60 @@ describe('the agent of the core', () => {
     })
   })
 
+  it('starts a new paragraph for the text the agent writes after a tool call', async () => {
+    const say = (messageId: string, text: string) =>
+      toFrame({ case: 'agentMessageChunk', value: { messageId, text } })
+    const core = createAgentCore([
+      say('message-1', 'I will read '),
+      say('message-1', 'the list.'),
+      toFrame({ case: 'toolCall', value: READ }),
+      say('message-2', '### Seeds'),
+      say('message-2', ' to buy'),
+      DONE,
+    ])
+
+    const reply = await core.agent.ask(
+      { text: 'What to buy?', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
+
+    expect(reply).toStrictEqual({
+      ok: true,
+      value: { text: 'I will read the list.\n\n### Seeds to buy' },
+    })
+  })
+
+  it('names the run of a reply that changed a note and then failed, so the change can be undone', async () => {
+    const core = createAgentCore(
+      [
+        toFrame({ case: 'toolCall', value: WRITE }),
+        toFrame({
+          case: 'toolCallUpdate',
+          value: { toolCallId: 'one', status: acp.ToolCallStatus.COMPLETED },
+        }),
+        LIMITED,
+      ],
+      undefined,
+      [CHAT_LIMIT],
+    )
+
+    const reply = await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
+
+    const run = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload).toolContext['app/run']
+    expect(reply).toStrictEqual({
+      ok: true,
+      value: {
+        text: CHAT_LIMIT.text,
+        action: 'note write Seeds 2027',
+        path: 'Plans/Seeds 2027.md',
+        run,
+      },
+    })
+  })
+
   it('names each question by a run of its own', async () => {
     const core = createAgentCore([DONE])
     const question = { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON }

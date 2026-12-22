@@ -2,7 +2,7 @@
 /**
  * A chat with the agent, opened over the views: its title at the top with the model the agent answers with, and its
  * turns below, the latest last. While the agent answers in this chat, its reply grows under the turns with the step
- * it runs now. A tap on the model is emitted as `choose-model`.
+ * it runs now. A tap on the model is emitted as `choose-model`, and one on Undo as `undo` with the run of the reply.
  */
 import { Spinner } from '@numen/ui'
 import type { VaultFile } from '@/entities/file'
@@ -22,11 +22,15 @@ withDefaults(
 )
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; 'choose-model': [] }>()
+const emit = defineEmits<{ open: [path: string]; undo: [run: string]; 'choose-model': [] }>()
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
   emit('open', path)
+}
+
+function onUndo(run: string | undefined): void {
+  if (run) emit('undo', run)
 }
 
 function onChooseModel(): void {
@@ -54,6 +58,7 @@ function onChooseModel(): void {
         :turn="turn"
         :files="files"
         @open="onOpen"
+        @undo="onUndo(turn.run)"
       />
       <p v-if="live?.isRunning" class="chat-page__step">
         <Spinner />

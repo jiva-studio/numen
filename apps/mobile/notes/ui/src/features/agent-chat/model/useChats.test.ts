@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { browserClock } from '@numen/ui'
-import type { AgentModel, Ask, Chat, LiveTurn } from '../lib/chat'
+import type { AgentModel, Ask, Chat, LiveTurn, Undo } from '../lib/chat'
+import { getReplyActions } from '../lib/chat'
 import { useAgentModels } from './useAgentModels'
 import { useChats } from './useChats'
 
@@ -23,7 +24,13 @@ const startChats = (
   initial: readonly Chat[],
   ask: Ask,
   getModel: () => Promise<Result<AgentModel, string>> = withHeron,
-) => useChats({ initial, ask, now: 'Now', vaultId: 'garden', getModel, clock: browserClock })
+  undo: Undo = () => Promise.resolve(asValue({ undone: ['Seeds.md'], kept: [] })),
+) => useChats({ initial, ask, undo, now: 'Now', vaultId: 'garden', getModel, clock: browserClock })
+
+const PEAS = { text: 'Added peas', action: 'note write Seeds', path: 'Seeds.md', run: 'run-peas' }
+
+const askAboutPeas: Ask = (question) =>
+  Promise.resolve(asValue(question.text === 'Add peas' ? PEAS : { text: question.text }))
 
 function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[] = []) {
   const questions: Question[] = []
@@ -68,7 +75,13 @@ describe('useChats', () => {
   })
 
   it('measures first text separately from preparing the request and finishing it', async () => {
-    const names = ['model-resolution', 'request-ready', 'first-text', 'response-first-text', 'total']
+    const names = [
+      'model-resolution',
+      'request-ready',
+      'first-text',
+      'response-first-text',
+      'total',
+    ]
     const read = () =>
       names.map((name) => performance.getEntriesByName(`numen.agent.${name}`).length)
     for (const name of names) performance.clearMeasures(`numen.agent.${name}`)
@@ -182,5 +195,97 @@ describe('useChats', () => {
       { isMine: false, text: reason },
     ])
     expect(talk.card.value).toMatchObject({ text: reason, isRunning: false })
+  })
+})
+
+describe('the undo of a reply', () => {
+  const getReply = (talk: ReturnType<typeof useChats>, at = 1) => talk.chats.value[0]?.turns[at]
+
+  async function sendPeas(undo?: Undo) {
+    const talk = startChats([], askAboutPeas, withHeron, undo)
+    talk.send('Add peas', null)
+    await flushPromises()
+    return talk
+  }
+
+  it('offers to undo a reply that changed notes, in the card and in the chat', async () => {
+    const talk = await sendPeas()
+    expect(talk.card.value?.actions).toEqual(['undo'])
+    expect(getReplyActions(getReply(talk)!)).toEqual(['undo'])
+  })
+
+  it('offers nothing on a reply that changed no note', async () => {
+    const talk = startChats([], askAboutPeas)
+    talk.send('When do peas go out?', null)
+    await flushPromises()
+    expect(talk.card.value?.actions).toEqual([])
+    expect(getReplyActions(getReply(talk)!)).toEqual([])
+  })
+
+  it('shows only the next answer in the card, without the actions of the one before it', async () => {
+    const talk = await sendPeas()
+    talk.send('Thanks', null)
+    expect(talk.card.value).toMatchObject({ text: '', isRunning: true, actions: [] })
+    await flushPromises()
+    expect(talk.card.value).toMatchObject({ text: 'Thanks', isRunning: false, actions: [] })
+  })
+
+  it('undoes an earlier reply of the chat after new messages', async () => {
+    const runs: string[] = []
+    const talk = await sendPeas((_vaultId, run) => {
+      runs.push(run)
+      return Promise.resolve(asValue({ undone: ['Seeds.md'], kept: ['Beds.md'] }))
+    })
+    talk.send('Thanks', null)
+    await flushPromises()
+    talk.undo('run-peas')
+    await flushPromises()
+    expect(runs).toEqual(['run-peas'])
+    expect(getReply(talk)).toMatchObject({
+      text: 'Added peas',
+      undo: { note: 'Undone: Seeds. Changed since, kept: Beds' },
+    })
+    expect(getReplyActions(getReply(talk)!)).toEqual([])
+    expect(talk.card.value).toMatchObject({ text: 'Thanks', actions: [] })
+    expect(talk.card.value?.note).toBeUndefined()
+  })
+
+  it('shows one undo in the card and in the chat', async () => {
+    const talk = await sendPeas()
+    talk.undo('run-peas')
+    await flushPromises()
+    expect(talk.card.value).toMatchObject({
+      text: 'Added peas',
+      note: 'Undone: Seeds',
+      actions: [],
+    })
+    expect(getReply(talk)?.undo?.note).toBe('Undone: Seeds')
+  })
+
+  it('asks the core once while an undo is running', async () => {
+    const runs: string[] = []
+    const talk = await sendPeas((_vaultId, run) => {
+      runs.push(run)
+      return new Promise(() => undefined)
+    })
+    talk.undo('run-peas')
+    talk.undo('run-peas')
+    expect(runs).toEqual(['run-peas'])
+    expect(talk.card.value?.actions).toEqual([])
+  })
+
+  it('says why an undo failed and offers it again', async () => {
+    const answers = [
+      asFailure('The vault is not open'),
+      asValue({ undone: ['Seeds.md'], kept: [] }),
+    ]
+    const talk = await sendPeas(() => Promise.resolve(answers.shift()!))
+    talk.undo('run-peas')
+    await flushPromises()
+    expect(talk.card.value).toMatchObject({ note: 'The vault is not open', actions: ['undo'] })
+    expect(getReplyActions(getReply(talk)!)).toEqual(['undo'])
+    talk.undo('run-peas')
+    await flushPromises()
+    expect(talk.card.value).toMatchObject({ note: 'Undone: Seeds', actions: [] })
   })
 })

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * One turn of a chat: the person's message in a bubble, or the agent's reply as Markdown. A reply that did
- * something says what, with Open; a reply that groups notes lists each group under its name.
+ * something says what, with Open; a reply that groups notes lists each group under its name. Undo is under a reply
+ * while its changes can be undone, after the line that says how an undo of it went.
  */
 import { computed } from 'vue'
 import { Prose } from '@numen/ui'
 import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
-import type { ChatTurn } from '../../lib/chat'
+import { getActionButtons } from '../../lib/actionButtons'
+import { getReplyActions, type ChatTurn } from '../../lib/chat'
 import { getReplyLinkPieces, isExternalReplyLink, readReplyLinkPath } from '../../lib/replyLinks'
 import { WORDS } from '../../words'
 
@@ -15,10 +17,11 @@ import { WORDS } from '../../words'
 const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[]; isArriving?: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string] }>()
+const emit = defineEmits<{ open: [path: string]; undo: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
+const buttons = computed(() => getActionButtons(getReplyActions(props.turn)))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, event: MouseEvent): void {
@@ -29,6 +32,10 @@ function onFollow(href: string, event: MouseEvent): void {
 
 function onOpen(path: string | undefined): void {
   if (path) emit('open', path)
+}
+
+function onAct(id: string): void {
+  if (id === 'undo') emit('undo')
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -43,7 +50,10 @@ function getTitle(path: string): string {
     v-else
     :action="turn.action ?? ''"
     :open-label="WORDS.openNote"
+    :note="turn.undo?.note ?? ''"
+    :actions="buttons"
     @open="onOpen(turn.path)"
+    @act="onAct"
   >
     <Prose
       v-if="turn.text"

@@ -168,6 +168,7 @@ function onBack(): void {
         :live="agentTalk.getLive(chat.id)"
         :model-title="agentTalk.inUse.value?.title ?? ''"
         @open="onOpenItem"
+        @undo="talk.undo"
         @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
@@ -195,7 +196,8 @@ function onBack(): void {
     @choose-role="newNote.choose"
     @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
-    @undo-answer="talk.undo"
+    @follow-link="onOpenItem"
+    @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
     @record="emit('record', $event)"

@@ -21,6 +21,22 @@ describe('a chat page', () => {
     expect(page.emitted('open')).toEqual([['Seeds.md']])
   })
 
+  it('offers Undo under each reply that changed a note, and names the run of the pressed one', async () => {
+    const chat = {
+      ...CHAT,
+      turns: [
+        { isMine: false, text: 'Added peas', run: 'run-peas' },
+        { isMine: false, text: 'Peas go out in March' },
+        { isMine: false, text: 'Added beans', run: 'run-beans' },
+      ],
+    }
+    const page = mount(ChatPage, { props: { chat, files: [] } })
+    const buttons = page.findAll('.chat-page__turns button')
+    expect(buttons.map((button) => button.text())).toEqual(['Undo', 'Undo'])
+    await buttons[0]?.trigger('click')
+    expect(page.emitted('undo')).toEqual([['run-peas']])
+  })
+
   it('shows the model the agent answers with, and a tap on it asks to choose another', async () => {
     const page = mount(ChatPage, { props: { chat: CHAT, files: [], modelTitle: 'Heron' } })
     const model = page.get('button[aria-label="Model: Heron"]')

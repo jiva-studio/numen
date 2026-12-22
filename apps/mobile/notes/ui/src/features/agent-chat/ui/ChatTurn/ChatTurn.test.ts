@@ -77,6 +77,40 @@ describe('a turn of a chat', () => {
     expect(turn.emitted('open')).toEqual([['Seeds.md']])
   })
 
+  it('keeps the reply after its undo, says what was undone and offers no Undo', () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: 'Added peas',
+          run: 'run-peas',
+          undo: { isOffered: false, note: 'Undone: Seeds' },
+        },
+        files: FILES,
+      },
+    })
+    expect(turn.text()).toContain('Added peas')
+    expect(turn.get('[role="status"]').text()).toBe('Undone: Seeds')
+    expect(turn.find('button').exists()).toBe(false)
+  })
+
+  it('offers Undo again under the line that says why it failed', async () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: 'Added peas',
+          run: 'run-peas',
+          undo: { isOffered: true, note: 'The vault is not open' },
+        },
+        files: FILES,
+      },
+    })
+    expect(turn.get('[role="status"]').text()).toBe('The vault is not open')
+    await turn.get('button').trigger('click')
+    expect(turn.emitted('undo')).toHaveLength(1)
+  })
+
   it('lists the notes the agent grouped, each opening its note', async () => {
     const turn = mount(ChatTurn, {
       props: {

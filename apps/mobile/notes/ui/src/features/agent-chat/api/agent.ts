@@ -40,20 +40,30 @@ interface Step {
 }
 
 /**
- * The reply so far: its text, the step running now, the changes the agent started, and the last one that completed;
- * a call that failed changed nothing.
+ * The reply so far: its text, the message its last part belongs to, the step running now, the changes the agent
+ * started, and the last one that completed; a call that failed changed nothing.
  */
 interface TaskState {
   text: string
+  messageId: string
   step: string
   done: Step | null
   readonly started: Map<string, Step>
 }
 
+const addLine = (text: string, line: string): string =>
+  text.trim() === '' ? line : `${text}\n\n${line}`
+
 const readStep = (call: acp.ToolCall): Step => ({
   line: [call.title.replaceAll('_', ' '), call.content[0] ?? ''].filter(Boolean).join(' '),
   path: call.locations[0]?.path ?? '',
 })
+
+function addText(state: TaskState, { messageId, text }: acp.MessageChunk): void {
+  const isNextMessage = messageId !== state.messageId && state.text.trim() !== ''
+  state.text = isNextMessage ? addLine(state.text.trimEnd(), text) : state.text + text
+  state.messageId = messageId
+}
 
 function readFrame(
   frame: acp.TaskFrame,
@@ -62,7 +72,7 @@ function readFrame(
 ): void {
   const { update } = frame
   if (update.case === 'agentMessageChunk') {
-    state.text += update.value.text
+    addText(state, update.value)
     state.step = ''
     if (update.value.text.trim() !== '') measurements.receiveText()
   } else if (update.case === 'toolCall') {
@@ -82,9 +92,6 @@ function readFrame(
     }
   }
 }
-
-const addLine = (text: string, line: string): string =>
-  text.trim() === '' ? line : `${text}\n\n${line}`
 
 const readUnavailableLine = (reason: string): string =>
   reason === '' || reason === BARE_UNAVAILABLE ? WORDS.notAnswered : reason
@@ -112,12 +119,18 @@ async function getFailureLine(
   }
 }
 
+/** How a task ended: its text or why it failed, and the last change it made, which stays when the task failed. */
+interface TaskOutcome {
+  readonly answered: Result<string, ConnectionCallFailure>
+  readonly change: Pick<Reply, 'action' | 'path' | 'run'> | undefined
+}
+
 async function runTask(
   client: ConnectionCallClient,
   request: acp.TaskRequest,
   model: AgentModel,
   show: (live: LiveTurn) => void,
-): Promise<Result<Reply, ConnectionCallFailure>> {
+): Promise<TaskOutcome> {
   const measurements = createTaskMeasurements()
   const frames = client.call(
     {
@@ -130,7 +143,7 @@ async function runTask(
       preferred: { connectionId: model.connectionId, options: { model: model.value } },
     },
   )
-  const state: TaskState = { text: '', step: '', done: null, started: new Map() }
+  const state: TaskState = { text: '', messageId: '', step: '', done: null, started: new Map() }
   try {
     for (;;) {
       const next = await frames.next()
@@ -141,14 +154,13 @@ async function runTask(
       }
       const { text, done } = state
       show({ step: '', text, isRunning: false })
-      if (!next.value.ok) return asFailure(next.value.error)
+      const run = request.toolContext[RUN_CONTEXT] ?? ''
+      const change = done ? { action: done.line, path: done.path, run } : undefined
+      if (!next.value.ok) return { answered: asFailure(next.value.error), change }
       const { stopReason } = fromBinary(acp.TaskDoneSchema, next.value.value)
       const said =
         stopReason === acp.StopReason.MAX_TURN_REQUESTS ? addLine(text, WORDS.stepLimit) : text
-      const run = request.toolContext[RUN_CONTEXT] ?? ''
-      return asValue(
-        done ? { text: said, action: done.line, path: done.path, run } : { text: said },
-      )
+      return { answered: asValue(said), change }
     }
   } finally {
     measurements.publish()
@@ -186,8 +198,10 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         },
       })
       try {
-        const reply = await runTask(client, request, question.model, show)
-        return reply.ok ? reply : asFailure(await getFailureLine(reply.error, readLimitLine))
+        const { answered, change } = await runTask(client, request, question.model, show)
+        if (answered.ok) return asValue({ text: answered.value, ...change })
+        const line = await getFailureLine(answered.error, readLimitLine)
+        return change ? asValue({ text: line, ...change }) : asFailure(line)
       } catch (error) {
         show({ step: '', text: '', isRunning: false })
         return asFailure(formatError(error))

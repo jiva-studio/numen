@@ -164,3 +164,32 @@ export const GoesAwayOnASwipeDown: Story = {
     await waitFor(() => expect(within(canvasElement).queryByRole('status')).toBeNull())
   },
 }
+
+/** An unfinished mark at the end of the arriving text is drawn as finished: the word is bold and no star is shown. */
+export const ArrivingMarks: Story = {
+  args: { text: '- **Load test**: no date\n- **Support', step: 'note read Beds', isRunning: true },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('status')
+    await expect(within(card).getByText('Support').closest('strong')).not.toBeNull()
+    await expect(card).not.toHaveTextContent('*')
+  },
+}
+
+/** The buttons slide away behind the card once it has no actions. */
+export const ActionsGoAway: Story = {
+  render: () => ({
+    components: { AnswerCard },
+    setup: () => ({ actions: ref(ACTIONS) }),
+    template: `
+      <div style="padding: 1.5rem">
+        <AnswerCard title="Numen" text="Added a row to Seeds" open-label="Open chat" :actions="actions" @act="actions = []" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const card = within(within(canvasElement).getByRole('status'))
+    await userEvent.click(card.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(card.queryByRole('button', { name: 'Undo' })).toBeNull())
+    await expect(card.getByText('Seeds')).toBeVisible()
+  },
+}

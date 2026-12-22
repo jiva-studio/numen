@@ -3,23 +3,31 @@
  * What the agent answered in a chat: plain text, not in a bubble. When the
  * answer did something, a line above the text says what, after a done mark,
  * with the button Open under it. Anything the answer lists goes in the default
- * slot, under the text.
+ * slot, under the text. The `note` and a button for each of the `actions` close
+ * the answer.
  */
 import { Check } from '@lucide/vue'
+import type { AnswerAction } from '../answer-card'
 
 withDefaults(
   defineProps<{
     text?: string
     action?: string
     openLabel: string
+    note?: string
+    actions?: readonly AnswerAction[]
   }>(),
-  { text: '', action: '' },
+  { text: '', action: '', note: '', actions: () => [] },
 )
 
-const emit = defineEmits<{ open: [] }>()
+const emit = defineEmits<{ open: []; act: [id: string] }>()
 
 function onOpen(): void {
   emit('open')
+}
+
+function onAct(id: string): void {
+  emit('act', id)
 }
 </script>
 
@@ -34,6 +42,18 @@ function onOpen(): void {
     </div>
     <p v-if="text" class="reply-text__text">{{ text }}</p>
     <slot />
+    <p v-if="note" class="reply-text__note" role="status">{{ note }}</p>
+    <div v-if="actions.length > 0" class="reply-text__actions">
+      <button
+        v-for="one in actions"
+        :key="one.id"
+        type="button"
+        class="reply-text__button"
+        @click="onAct(one.id)"
+      >
+        {{ one.text }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -71,6 +91,19 @@ function onOpen(): void {
   display: flex;
   gap: 0.5rem;
   padding-inline-start: 1.5rem;
+}
+
+.reply-text__note {
+  margin: 0;
+  color: var(--numen-hushed);
+  font-size: 0.9375rem;
+  line-height: var(--numen-phone-line);
+  overflow-wrap: anywhere;
+}
+
+.reply-text__actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .reply-text__button {

@@ -936,4 +936,90 @@ describe('the undo of an agent run on the home screen', () => {
     expect(findUndo(home)).toBeUndefined()
     expect(core.undos).toEqual([])
   })
+
+  const CHAT_PAGE = 'section[aria-label="Page"]'
+
+  const findUndoInChat = (home: Home) =>
+    home.findAll(`${CHAT_PAGE} button`).find((button) => button.text() === 'Undo')
+
+  const findCardButtons = (home: Home) =>
+    home.findAll('.home-foot [role="status"] button').map((button) => button.text())
+
+  it('shows Undo and OK on an answer that changed a note, and no action on one that did not', async () => {
+    const changes = [writeOf('one', 'Projects/Launch checklist.md')]
+    const core = createAgentOfTheCore(changes, () => ({}))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+    expect(findCardButtons(home)).toEqual(['Open chat', 'Undo', 'OK'])
+
+    changes.length = 0
+    await home.setProps({ message: 'When do peas go out?' })
+    await sendFromTheViews(home)
+    expect(findCardButtons(home)).toEqual(['Open chat'])
+  })
+
+  it('shows an undo made in the card in the chat', async () => {
+    const core = createAgentOfTheCore([writeOf('one', 'Projects/Launch checklist.md')], () => ({
+      undone: ['Projects/Launch checklist.md'],
+    }))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+    await findUndo(home)?.trigger('click')
+    await flushPromises()
+
+    await tap(home, '.home-foot [role="status"] button')
+
+    expect(home.get(CHAT_PAGE).text()).toContain('Added the seeds')
+    expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
+    expect(findUndoInChat(home)).toBeUndefined()
+  })
+
+  it('undoes an earlier reply in the chat after a new message', async () => {
+    const core = createAgentOfTheCore([writeOf('one', 'Projects/Launch checklist.md')], () => ({
+      undone: ['Projects/Launch checklist.md'],
+    }))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+    await home.setProps({ message: 'Add beans' })
+    await sendFromTheViews(home)
+    await tap(home, '.home-foot [role="status"] button')
+
+    await findUndoInChat(home)?.trigger('click')
+    await flushPromises()
+
+    expect(core.undos.map(({ run }) => run)).toEqual([core.tasks[0]?.toolContext['app/run']])
+    expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
+    expect(findUndoInChat(home)).toBeDefined()
+  })
+
+  it('opens the note of a link in the card', async () => {
+    const linking: Agent = {
+      ...agent,
+      ask: () => Promise.resolve(asValue({ text: 'See [[Atlas decisions]]' })),
+    }
+    const home = await mountHome({ message: 'Why?', agent: linking })
+    await sendFromTheViews(home)
+
+    await tap(home, '.home-foot [role="status"] a')
+
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Projects/Atlas decisions.md',
+    )
+  })
+
+  it('names Numen over the text that arrives while no step runs', async () => {
+    const writing: Agent = {
+      ...agent,
+      ask: (_question, show) => {
+        show({ step: '', text: 'Peas go', isRunning: true })
+        return new Promise(() => undefined)
+      },
+    }
+    const home = await mountHome({ message: 'When do peas go out?', agent: writing })
+    await sendFromTheViews(home)
+
+    const card = home.get('.home-foot [role="status"]').text()
+    expect(card).toContain('Numen')
+    expect(card).not.toContain('Waiting for an answer…')
+  })
 })

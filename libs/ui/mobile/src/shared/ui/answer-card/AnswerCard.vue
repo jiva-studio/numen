@@ -4,13 +4,15 @@
  * floating bar. Its head has the title, or a spinner and the step while the
  * agent works, and the button that opens the chat. The text is Markdown whose
  * links are followed. The card grows with it up to half of the screen, then
- * the text scrolls; it stays where the reader left it while more arrives. A
+ * the text scrolls; it stays where the reader left it while more arrives. An
+ * unfinished mark at the end of the arriving text is drawn as finished. A
  * swipe down on the head closes the card. Each of the `actions` is a button of
  * its own under the card. The card is a status region, so a screen reader
  * announces it.
  */
 import { Prose } from '@numen/ui'
 import { computed } from 'vue'
+import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardHead from './AnswerCardHead.vue'
 
@@ -32,6 +34,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
+const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, press: MouseEvent): void {
@@ -56,7 +59,7 @@ function onAct(id: string): void {
         @dismiss="emit('dismiss')"
       />
       <div v-if="text" class="answer-card__text">
-        <Prose :text="text" :is-arriving="isRunning" :links="links" @follow="onFollow" />
+        <Prose :text="shownText" :is-arriving="isRunning" :links="links" @follow="onFollow" />
       </div>
     </div>
     <Transition name="answer-card-actions">

@@ -26,6 +26,14 @@ describe('an answer card', () => {
     expect(text.get('blockquote').text()).toBe('under a cover')
   })
 
+  it('draws an unfinished mark of the arriving text as finished, and the finished text as it is', async () => {
+    const card = mountCard({ text: '- **Support', isRunning: true })
+    expect(card.get('li').text()).toBe('Support')
+    expect(card.get('strong').text()).toBe('Support')
+    await card.setProps({ isRunning: false })
+    expect(card.get('li').text()).toBe('**Support')
+  })
+
   it('opens the chat by its button and not by a tap on the text', async () => {
     const card = mountCard()
     await card.get('strong').trigger('click')
