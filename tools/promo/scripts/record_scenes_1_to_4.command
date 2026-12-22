@@ -4,9 +4,8 @@ exec > /tmp/numen-promo/master.out 2>&1
 D=/tmp/numen-demo/demo_driver
 BASE=/tmp/numen-promo
 STAMP=$(date +%H%M%S)
-CARDS_TS=151610
-VAULT_ID="01JPHYSICS0000000000000001"
-NUMEN="/Users/akdasa/Projects/jiva-studio/numen/worktrees/promo-build/Numen.app/Contents/MacOS/numen"
+VAULT_ID="01JPHYS1CS0000000000000001"
+NUMEN="${NUMEN_BIN:-/Applications/Numen.app/Contents/MacOS/numen}"
 
 now_ms() { python3 -c "import time; print(int(time.time()*1000))"; }
 
@@ -124,11 +123,11 @@ FF_PID=$!
 sleep 0.45
 
 GRAPH_S2="100,190,820,820"
-for NODE in "Maxwell" "The second law" "Statistical"; do
+for NODE in "The second law" "Maxwell"; do
   $D click-text "$NODE" 0.36 "$GRAPH_S2" "card" || true
   sleep 0.95
 done
-sleep 0.35
+sleep 1.6
 
 T_KILL=$(now_ms)
 kill -INT $FF_PID; wait $FF_PID 2>/dev/null || true
@@ -183,11 +182,12 @@ python3 "$BASE/build_promo.py" ramp "$S3_RAW" "$S3_OUT" "$S3_TSV" "$T_KILL" "$((
 # SCENE 4: Control your vault (~7.5s, blank 1-note Plex -> full graph live!)
 # ==========================================================
 echo "=== SCENE 4 ==="
-pkill -f "$NUMEN" 2>/dev/null || true
+pkill -f "numen -index $BASE/index.db" 2>/dev/null || true
 sleep 0.8
 
 rm -rf "$BASE/vault"
-mkdir -p "$BASE/vault"
+mkdir -p "$BASE/vault/.numen"
+echo "{\"v\": 1, \"id\": \"$VAULT_ID\"}" > "$BASE/vault/.numen/config.json"
 cat > "$BASE/vault/Entropy.md" << "MD"
 ---
 tags:
@@ -280,16 +280,16 @@ python3 "$BASE/build_promo.py" ramp "$S4_RAW" "$S4_OUT" "$S4_TSV" "$T_KILL" "$((
 # ==========================================================
 # ASSEMBLE MASTER 9-CLIP OPENSCREEN PROJECT (borderRadius=18, clean title bar!)
 # ==========================================================
-python3 "$BASE/build_promo.py" assemble "Numen Promo" "/Users/akdasa/Desktop/numen_promo_full.openscreen" \
-  "Title 1 - Write your notes" "$BASE/cards/card1_${CARDS_TS}.mp4" \
+python3 "$BASE/build_promo.py" assemble "Numen Promo" "$BASE/promo.openscreen" \
+  "Title 1 - Write your notes" "$BASE/cards/card1.mp4" \
   "Scene 1 - Write your notes" "$S1_OUT" \
-  "Title 2 - Navigate by meaning" "$BASE/cards/card2_${CARDS_TS}.mp4" \
+  "Title 2 - Navigate by meaning" "$BASE/cards/card2.mp4" \
   "Scene 2 - Navigate by meaning" "$S2_OUT" \
-  "Title 3 - Ask your vault" "$BASE/cards/card3_${CARDS_TS}.mp4" \
+  "Title 3 - Ask your vault" "$BASE/cards/card3.mp4" \
   "Scene 3 - Ask your vault" "$S3_OUT" \
-  "Title 4 - Control your vault" "$BASE/cards/card_control_${CARDS_TS}.mp4" \
+  "Title 4 - Control your vault" "$BASE/cards/card_control.mp4" \
   "Scene 4 - Control your vault" "$S4_OUT" \
-  "Outro - Numen" "$BASE/cards/card4_${CARDS_TS}.mp4"
+  "Outro - Numen" "$BASE/cards/card4.mp4"
 
 ffmpeg -y -ss 0.3 -i "$S2_OUT" -frames:v 1 "$BASE/verify_master_s2.png" >/dev/null 2>&1
 ffmpeg -y -sseof -0.5 -i "$S4_OUT" -frames:v 1 "$BASE/verify_master_s4.png" >/dev/null 2>&1

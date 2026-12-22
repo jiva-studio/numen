@@ -4,7 +4,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useConversation, type Conversation } from '../thread'
 import type { AgentTabDeps, Turn } from '../types'
 import AgentTab from './AgentTab.vue'
@@ -208,6 +208,9 @@ const VAULT: HostOptions = {
     'name://Entropy': 'Physics/Entropy.md',
     "name://Landauer's principle": "Computation/Landauer's principle.md",
     'name://Boltzmann 1877': 'Reading/Boltzmann 1877.pdf',
+    'name://Shannon entropy': 'Computation/Shannon entropy.md',
+    "name://Maxwell's demon": "Physics/Maxwell's demon.md",
+    'name://Free energy': 'Physics/Free energy.md',
   },
 }
 
@@ -248,6 +251,63 @@ export const InTheWindow: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(canvas.getByText(byWholeText(DEMON[0]!.text))).toBeVisible())
+  },
+}
+
+const ENTROPY_ANSWER = [
+  'Two things, and one idea that joins them.',
+  '[[Entropy]] counts the ways a state could have been made. The more ways there are, the less you know about the one in front of you.',
+  '[[Shannon entropy]] counts how much a message can still tell you. A message you expected tells you nothing.',
+  "[[Landauer's principle]] connects them: clearing memory costs heat.",
+  "[[Maxwell's demon]] is your example. It sorts molecules for free, until it has to forget what it learned.",
+  'One question is still open in your notes: does [[Free energy]] belong under [[Entropy]] or beside it?',
+].join('\n\n')
+
+/** The event that brings the next word of the answer. */
+const NEXT_WORD = 'story:next-word'
+
+const createSpokenState = (deps: AgentTabDeps): AgentTabState => {
+  const words = ENTROPY_ANSWER.match(/(?:\[\[[^\]]+\]\]|\S)+\s*/gu) ?? []
+  const turns = ref<Turn[]>([])
+  const isAnswerPending = ref(false)
+  let said = 0
+  const conversation: Conversation = {
+    turns,
+    isAnswerPending,
+    ask: async (text) => {
+      turns.value = [{ id: 'a', voice: 'prompt', text }]
+      isAnswerPending.value = true
+    },
+    getSourcePath: () => null,
+    stop: () => undefined,
+  }
+  const sayNextWord = () => {
+    said += 1
+    const text = words.slice(0, said).join('')
+    turns.value = [turns.value[0]!, { id: 'b', voice: 'response', text }]
+    isAnswerPending.value = said < words.length
+  }
+  onMounted(() => window.addEventListener(NEXT_WORD, sayNextWord))
+  onBeforeUnmount(() => window.removeEventListener(NEXT_WORD, sayNextWord))
+  return useAgentConversation(conversation, deps)
+}
+
+/** The agent beside a note, ready for a question about the vault. */
+export const ReadyForAQuestion: Story = {
+  tags: [],
+  parameters: {
+    frame: {
+      place: 'tab',
+      tab: { title: 'Agent', icon: 'agent' },
+      note: 'before',
+      share: 0.45,
+      notePath: 'Physics/Entropy.md',
+    },
+  },
+  render: () => ({ components: { Tab: createPaneTab(createSpokenState) }, template: '<Tab />' }),
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByPlaceholderText('Ask about the vault')
+    await waitFor(() => expect(field).toBeVisible())
   },
 }
 
