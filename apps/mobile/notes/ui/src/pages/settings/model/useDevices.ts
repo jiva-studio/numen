@@ -5,7 +5,7 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import type { Result } from '@numen/result'
-import { getNow } from '@numen/ui'
+import { formatDay, getNow } from '@numen/ui'
 import type { IdentityApi, PhoneDevice } from '@/entities/identity'
 import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
@@ -19,14 +19,12 @@ export interface DeviceRow {
   readonly isRemovable: boolean
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
-
-function getDetail(device: PhoneDevice): string {
+function getDetail(device: PhoneDevice, now: number): string {
   if (device.isThis) return WORDS.thisDevice
-  if (device.isRevoked) return WORDS.deviceRemoved(device.removedBy, SHORT_DATE.format(new Date(device.removedAt)))
+  if (device.isRevoked) return WORDS.deviceRemoved(device.removedBy, formatDay(device.removedAt, now))
   if (device.removal === 'failed') return WORDS.deviceRemovalFailed(device.removalDetail)
   if (device.removal !== 'none') return WORDS.deviceRemoving
-  return WORDS.deviceLinked(SHORT_DATE.format(new Date(device.addedAt)))
+  return WORDS.deviceLinked(formatDay(device.addedAt, now))
 }
 
 const SEEN_KEY = 'devices.seenAt'
@@ -45,7 +43,7 @@ export function useDevices(
     devices.value.map((device) => ({
       name: device.name,
       fingerprint: device.fingerprint,
-      detail: getDetail(device),
+      detail: getDetail(device, now()),
       isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
     })),
   )
@@ -56,7 +54,7 @@ export function useDevices(
       : listJoinedDevices(devices.value, seenAt.value, now()).map((device) =>
           (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
             device.name,
-            SHORT_DATE.format(new Date(device.addedAt)),
+            formatDay(device.addedAt, now()),
           ),
         ),
   )

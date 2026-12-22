@@ -14,13 +14,14 @@ import {
   ConfirmDialog,
   Fingerprint,
   IslandCard,
+  formatDay,
+  getNow,
   type CardActionItem,
 } from '@numen/ui'
 import { NavigationRow } from '@numen/plugin-manager'
 import type { AccountPlugin, DeviceInfo, IdentityInfo } from '@/entities/identity'
 import { DevicesSection, type DeviceCalls } from '@/features/identity-link'
 import { WORDS as words } from '../../words'
-import { formatLongDate } from '@/shared/lib/dates'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { getRestoreActions } from './restoreActions'
 
@@ -58,7 +59,7 @@ const accountActions = computed<readonly CardActionItem[]>(() => [
     isDanger: true,
   },
 ])
-const date = computed(() => formatLongDate(props.info.deviceAddedAt, 'en'))
+const date = computed(() => formatDay(props.info.deviceAddedAt, getNow()))
 const thisDevice = computed<DeviceInfo>(() => ({
   name: props.info.deviceName,
   fingerprint: props.info.deviceFingerprint,

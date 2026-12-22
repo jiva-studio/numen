@@ -3,9 +3,8 @@
  * since the list was last on the screen, which leaving it records in the storage of this window.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getNow, runInBackground } from '@numen/ui'
+import { formatDay, getNow, runInBackground } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
-import { formatLongDate } from '@/shared/lib/dates'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
 import { WORDS } from '../words'
 import type { DeviceCalls } from './types'
@@ -22,7 +21,7 @@ export function useDevices(getCalls: () => DeviceCalls, now: () => number = getN
     listJoinedDevices(getCalls().list.value, seenAt, now()).map((device) =>
       (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
         device.name,
-        formatLongDate(device.addedAt, 'en'),
+        formatDay(device.addedAt, now()),
       ),
     ),
   )

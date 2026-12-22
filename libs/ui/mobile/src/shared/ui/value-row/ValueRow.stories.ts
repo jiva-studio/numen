@@ -10,20 +10,21 @@ interface Knobs {
   value: string
   isStatic: boolean
   isMono: boolean
+  isDetailWrapped: boolean
   onOpen?: () => void
 }
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Value row',
   component: ValueRow,
-  args: { title: 'Watering', detail: '', value: 'Every day', isStatic: false, isMono: false, onOpen: fn() },
+  args: { title: 'Watering', detail: '', value: 'Every day', isStatic: false, isMono: false, isDetailWrapped: false, onOpen: fn() },
   render: (args) => ({
     components: { ValueRow },
     setup: () => ({ args }),
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
         <ValueRow :title="args.title" :detail="args.detail" :value="args.value" :is-static="args.isStatic"
-          :is-mono="args.isMono" @open="args.onOpen?.()" />
+          :is-mono="args.isMono" :is-detail-wrapped="args.isDetailWrapped" @open="args.onOpen?.()" />
       </div>
     `,
   }),
@@ -50,3 +51,6 @@ export const ShownOnly: Story = {
 
 /** A value far too long is cut, and the name keeps its room. */
 export const FarTooLong: Story = { args: { value: LONG } }
+
+/** A line under the name far too long runs on over more lines when the row wraps it. */
+export const WrappedLine: Story = { args: { detail: LONG, isDetailWrapped: true } }

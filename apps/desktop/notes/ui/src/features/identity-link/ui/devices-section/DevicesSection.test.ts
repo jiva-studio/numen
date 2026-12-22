@@ -231,7 +231,7 @@ describe('the history of the devices', () => {
       const linked = { ...OTHER, addedAt: '2026-11-23T10:00:00Z' }
       const first = await mountSection([THIS, linked])
       expect(first.get('[role="status"]').text()).toBe(
-        'Phone joined the identity November 23, 2026. If it was not you, restore with the recovery words.',
+        'Phone joined the identity 23 November. If it was not you, restore with the recovery words.',
       )
       dispose(first)
       wrapper = undefined
@@ -252,7 +252,7 @@ describe('the history of the devices', () => {
       const restored = { ...OTHER, addedAt: '2026-11-23T10:00:00Z', isAddedWithWords: true }
       const section = await mountSection([THIS, restored])
       expect(section.get('[role="status"]').text()).toBe(
-        'Phone joined the identity with the recovery words November 23, 2026. If it was not you, someone has your recovery words.',
+        'Phone joined the identity with the recovery words 23 November. If it was not you, someone has your recovery words.',
       )
     } finally {
       vi.useRealTimers()
@@ -260,11 +260,17 @@ describe('the history of the devices', () => {
     }
   })
 
-  it('shows which device removed another and when, and offers no Remove for it', async () => {
-    const removed = { ...OTHER, isRevoked: true, removedBy: 'Laptop', removedAt: '2026-11-24T09:00:00Z' }
-    const section = await mountSection([THIS, removed])
-    expect(section.findAll('li')[1]?.text()).toContain('Removed by Laptop November 24, 2026')
-    await openMenu(1)
-    expect(document.querySelector('[role="menuitem"]')).toBeNull()
+  it('shows which device removed another and when, with the year of a past year, and offers no Remove for it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-10T12:00:00Z'))
+    try {
+      const removed = { ...OTHER, isRevoked: true, removedBy: 'Laptop', removedAt: '2026-11-24T09:00:00Z' }
+      const section = await mountSection([THIS, removed])
+      expect(section.findAll('li')[1]?.text()).toContain('Removed by Laptop 24 November 2026')
+      await openMenu(1)
+      expect(document.querySelector('[role="menuitem"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

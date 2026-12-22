@@ -156,7 +156,13 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   }
   if (setup.hasDeviceHistory === true) {
     identity.addDevice({ name: 'Studio iMac', fingerprint: '7C21 0A9F' })
-    identity.addRemovedDevice({ name: 'Redmi Note 12', fingerprint: '41D7 C2E0' })
+    identity.addRemovedDevice({
+      name: 'Redmi Note 12',
+      fingerprint: '41D7 C2E0',
+      addedAt: '2025-02-10T08:00:00Z',
+      removedBy: 'MacBook Air of the greenhouse studio',
+      removedAt: '2025-11-03T17:20:00Z',
+    })
   }
   const subscription = setup.subscription ?? createSubscription('active')
   const vaults = createPhoneVaults()

@@ -128,7 +128,10 @@ export const Loaded: Story = {
   },
 }
 
-/** A device linked yesterday, noted above the list, and one the phone removed. */
+/**
+ * A device linked yesterday, noted above the list, and one removed last year by a device with a long name, whose line
+ * runs on under the name.
+ */
 export const History: Story = {
   args: {
     devices: [
@@ -138,16 +141,20 @@ export const History: Story = {
         ...PHONE,
         name: 'Old laptop',
         fingerprint: '9999 AAAA BBBB CCCC DDDD EEEE FFFF 0000',
-        addedAt: '2026-06-02T08:00:00Z',
+        addedAt: '2025-02-10T08:00:00Z',
         isRevoked: true,
-        removedBy: 'Phone',
-        removedAt: '2026-12-20T18:40:00Z',
+        removedBy: 'MacBook Air of the greenhouse studio by the north gate of the garden',
+        removedAt: '2025-11-03T17:20:00Z',
       },
     ],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
-    await expect(canvas.getByText(/Removed by Phone/)).toBeVisible()
+    await expect(
+      canvas.getByText(
+        'Removed by MacBook Air of the greenhouse studio by the north gate of the garden 3 November 2025',
+      ),
+    ).toBeVisible()
   },
 }
 

@@ -8,9 +8,8 @@
 import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { NavigationRow } from '@numen/plugin-manager'
-import { Fingerprint, Menu, useContextMenu, type MenuItem } from '@numen/ui'
+import { Fingerprint, Menu, formatDay, getNow, useContextMenu, type MenuItem } from '@numen/ui'
 import { AccountNeeded, type AccountPlugin, type DeviceInfo } from '@/entities/identity'
-import { formatLongDate } from '@/shared/lib/dates'
 import { WORDS as words } from '../../words'
 import { getRemovalText, isRemoving } from '../../lib/removal'
 
@@ -22,8 +21,8 @@ const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 /* --------------------------------- State ---------------------------------- */
 const detail = computed(() =>
   props.device.isRevoked
-    ? words.deviceRemoved(props.device.removedBy, formatLongDate(props.device.removedAt, 'en'))
-    : words.deviceLinked(formatLongDate(props.device.addedAt, 'en')),
+    ? words.deviceRemoved(props.device.removedBy, formatDay(props.device.removedAt, getNow()))
+    : words.deviceLinked(formatDay(props.device.addedAt, getNow())),
 )
 
 const hasMenu = computed(
@@ -58,7 +57,7 @@ function onChoose(): void {
     :aria-haspopup="hasMenu ? 'menu' : undefined"
     @contextmenu="onContextMenu"
   >
-    <NavigationRow is-static :name="device.name" :detail="detail">
+    <NavigationRow is-static is-detail-wrapped :name="device.name" :detail="detail">
       <template #name-suffix>
         <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
       </template>

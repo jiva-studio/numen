@@ -57,14 +57,20 @@ export function createDevicesCore(getDeviceFingerprint: () => string | undefined
     addDevice: (device: { name: string; fingerprint: string }) => {
       joined.push({ ...device, addedAt: '2026-12-21T09:00:00Z' })
     },
-    /** Lists a device the other device removed from the identity. */
-    addRemovedDevice: (device: { name: string; fingerprint: string }) => {
+    /** Lists a device another device removed from the identity, by default the other device on 20 December 2026. */
+    addRemovedDevice: (device: {
+      name: string
+      fingerprint: string
+      addedAt?: string
+      removedBy?: string
+      removedAt?: string
+    }) => {
       removed.push({
-        ...device,
         addedAt: '2026-06-02T08:00:00Z',
-        isRevoked: true,
         removedBy: OTHER_DEVICE.name,
         removedAt: '2026-12-20T18:40:00Z',
+        ...device,
+        isRevoked: true,
       })
     },
   }

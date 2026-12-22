@@ -326,13 +326,15 @@ describe('the page "Identity and licenses"', () => {
   })
 
   it('shows the identity fingerprint and the linked device when the device has an identity', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T12:00:00Z'))
     const { tab } = await createPage(IDENTITY)
     expect(tab.text()).toContain('Identity fingerprint')
     expect(tab.html()).toContain(IDENTITY.accountFingerprint)
     expect(tab.text()).toContain('Laptop')
     expect(tab.text()).toContain('This device')
-    expect(tab.text()).toContain('Linked November 22, 2026')
-    expect(tab.text().match(/November 22, 2026/g)).toHaveLength(1)
+    expect(tab.text()).toContain('Linked 22 November')
+    expect(tab.text().match(/22 November/g)).toHaveLength(1)
     expect(tab.text()).not.toContain('Created')
     expect(tab.text()).toContain('Devices')
     expect(tab.text()).not.toMatch(/\d+ devices?/)

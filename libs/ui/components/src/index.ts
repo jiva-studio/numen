@@ -71,6 +71,7 @@ export { Skeleton } from './shared/ui/skeleton'
 
 export { groupDigits, formatCount, formatPercent, pickPlural } from './shared/lib/format/digits'
 export { formatBytes, formatBytesOf } from './shared/lib/format/bytes'
+export { formatDay } from './shared/lib/format/date'
 
 export { Prose } from './shared/ui/prose'
 export type { LinkPiece } from './shared/lib/text/marks'

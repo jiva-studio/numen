@@ -92,6 +92,7 @@ function onDelete(): void {
         :detail="device.detail"
         :value="shortenFingerprint(device.fingerprint)"
         is-mono
+        is-detail-wrapped
         :is-static="!device.isRemovable"
         data-testid="device"
         @open="removing = device"

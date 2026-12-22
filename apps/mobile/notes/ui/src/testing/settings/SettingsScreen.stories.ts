@@ -35,8 +35,19 @@ export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start
 /** An identity whose recovery words were checked, and its devices, each with the first and the last group of its fingerprint. */
 export const Account: Story = { args: { start: ['account'] } }
 
-/** The devices with one linked today, noted above the list, and one the other device removed. */
-export const AccountDeviceHistory: Story = { args: { setup: { hasDeviceHistory: true }, start: ['account'] } }
+/**
+ * The devices with one linked today, noted above the list, and one removed last year by a device with a long name,
+ * whose line runs on under the name.
+ */
+export const AccountDeviceHistory: Story = {
+  args: { setup: { hasDeviceHistory: true }, start: ['account'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await expect(
+      await canvas.findByText('Removed by MacBook Air of the greenhouse studio 3 November 2025'),
+    ).toBeVisible()
+  },
+}
 
 /** Delete identity asks first, in the alarm colour. */
 export const AccountDeleteIdentity: Story = {

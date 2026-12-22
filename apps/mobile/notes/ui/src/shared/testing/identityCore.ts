@@ -211,7 +211,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     link,
     /** Adds a device to the identity, as a link from another device does. */
     addDevice: devices.addDevice,
-    /** Lists a device the other device removed from the identity. */
+    /** Lists a device another device removed from the identity. */
     addRemovedDevice: devices.addRemovedDevice,
     /** Makes the next call of `name` fail as a lost connection. */
     failNext: (name: keyof typeof failing): void => {

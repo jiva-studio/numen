@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A row of a settings list that opens a page: the icon of its category when it has one, the name, a one-line
- * detail, the `trail` slot and a chevron (see NavigationRowProps).
+ * A row of a settings list that opens a page: the icon of its category when it has one, the name, a detail
+ * line (one line unless wrapped), the `trail` slot and a chevron (see NavigationRowProps).
  */
 import { computed, type VNode } from 'vue'
 import { ChevronRight, Star } from '@lucide/vue'
@@ -55,7 +55,11 @@ function onClick(): void {
         <span class="navigation-row__name">{{ props.name }}</span>
         <slot name="name-suffix" />
       </span>
-      <span v-if="props.detail" class="navigation-row__detail">{{ props.detail }}</span>
+      <span
+        v-if="props.detail"
+        class="navigation-row__detail"
+        :class="{ 'navigation-row__detail--wrapped': props.isDetailWrapped }"
+      >{{ props.detail }}</span>
     </span>
     <span v-for="mark in props.marks" :key="mark" class="navigation-row__mark">
       <Star :size="11" :stroke-width="2.25" aria-hidden="true" />
@@ -162,5 +166,10 @@ function onClick(): void {
   color: var(--numen-hushed);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.navigation-row__detail--wrapped {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 </style>
