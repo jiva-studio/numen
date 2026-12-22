@@ -8,7 +8,7 @@
  * PLUGINS and PHONE are running Storybooks: the plugins' (libs/plugin/sdk-ts) and the phone's (apps/mobile/notes/ui).
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { chromium } from 'playwright'
+import { chromium, expect } from '@playwright/test'
 import sharp from 'sharp'
 
 const WINDOW = { base: process.env.PLUGINS, width: 1180, height: 740, scale: 2.5 }
@@ -16,23 +16,25 @@ const PHONE = { base: process.env.PHONE, width: 390, height: 844, scale: 3 }
 
 const QUESTION = 'What do my notes say about entropy?'
 const REQUEST = 'Add On Heat and Order to my reading list'
-const ANSWER_WORDS = 32
+const ANSWER_WORDS = 29
 
 /** The top of the part of the phone the message and the answer take. */
 const PHONE_PART_TOP = 560
-const PATIENCE = 60_000
+const PHONE_PART = { x: 0, y: PHONE_PART_TOP, width: PHONE.width, height: PHONE.height - PHONE_PART_TOP }
+const PATIENCE = 25_000
 const SETTLING = 1_500
 
 const into = new URL('./public/screens/agent/', import.meta.url).pathname
 await rm(into, { recursive: true, force: true })
 await mkdir(into, { recursive: true })
 
-const openStory = async (browser, device, story) => {
+const openStory = async (browser, device, story, prepare) => {
   const page = await browser.newPage({
     viewport: { width: device.width, height: device.height },
     deviceScaleFactor: device.scale,
     colorScheme: 'light',
   })
+  if (prepare) await page.addInitScript(prepare)
   await page.goto(`${device.base}/iframe.html?id=${story}&viewMode=story`)
   return page
 }
@@ -74,27 +76,23 @@ const recordWindow = async (browser) => {
   return { part, typed: QUESTION.length, answer: ANSWER_WORDS }
 }
 
-/** One picture for each word, taken as it is heard. */
+/** One picture for each word. The words are heard slower than in the story, so that a picture has time for each. */
 const recordSpeech = async (browser) => {
-  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--speaking')
+  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--speaking', () => {
+    const start = globalThis.setInterval
+    globalThis.setInterval = (call, delay, ...rest) => start(call, delay === 380 ? 1100 : delay, ...rest)
+  })
   const field = page.getByRole('textbox', { name: 'Message to Numen' })
-  const part = { x: 0, y: PHONE_PART_TOP, width: PHONE.width, height: PHONE.height - PHONE_PART_TOP }
   const words = REQUEST.split(' ')
-  await field.waitFor({ timeout: PATIENCE })
   for (let index = 0; index < words.length; index += 1) {
     const heard = words.slice(0, index + 1).join(' ')
-    await page.waitForFunction(
-      (text) => document.querySelector('[aria-label="Message to Numen"]')?.value === text,
-      heard,
-      { polling: 20, timeout: PATIENCE },
-    )
-    await page.waitForTimeout(60)
-    await save(page, getName('spoken', index), part)
-    const after = await field.inputValue()
-    if (after !== heard) throw new Error(`the picture of "${heard}" may show "${after}"`)
+    await expect(field).toHaveValue(heard, { timeout: PATIENCE })
+    await page.waitForTimeout(250)
+    await save(page, getName('spoken', index), PHONE_PART)
+    await expect(field).toHaveValue(heard, { timeout: 1 })
   }
   await page.close()
-  return { part, spoken: words.length }
+  return { part: PHONE_PART, spoken: words.length }
 }
 
 const recordPhoneState = async (browser, story, name, clip, ready) => {
@@ -112,17 +110,16 @@ const recordPhoneState = async (browser, story, name, clip, ready) => {
 
 const browser = await chromium.launch()
 try {
-  const phonePart = { x: 0, y: PHONE_PART_TOP, width: PHONE.width, height: PHONE.height - PHONE_PART_TOP }
   const [window, speech, , , card] = await Promise.all([
     recordWindow(browser),
     recordSpeech(browser),
     recordPhoneState(browser, 'the-vault', 'phone', undefined, (page) =>
       page.getByLabel('Entropy, focus'),
     ),
-    recordPhoneState(browser, 'ready-to-send', 'ready', phonePart, (page) =>
+    recordPhoneState(browser, 'ready-to-send', 'ready', PHONE_PART, (page) =>
       page.getByRole('button', { name: 'Send to Numen; hold to talk' }),
     ),
-    recordPhoneState(browser, 'answered', 'answered', phonePart, (page) =>
+    recordPhoneState(browser, 'answered', 'answered', PHONE_PART, (page) =>
       page.getByRole('button', { name: 'Undo' }),
     ),
   ])
