@@ -13,8 +13,9 @@ on:
         type: boolean
         default: true
 
+# Play invalidates an open edit when another edit of the app starts, so the listing waits in the group of the bundle upload.
 concurrency:
-  group: play-listing
+  group: play
   cancel-in-progress: false
 
 permissions: {}
