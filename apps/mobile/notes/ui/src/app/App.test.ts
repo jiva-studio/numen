@@ -360,11 +360,13 @@ const NEW_CORE = {
   accountService: 'test.account.service',
 }
 
-function recordOrigins(): string[] {
+/** Where each call to `method` was sent. */
+function recordOrigins(method: string): string[] {
   const answer = globalThis.fetch
   const origins: string[] = []
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-    origins.push(new URL(input instanceof Request ? input.url : String(input)).origin)
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    if (url.pathname.endsWith(`/${method}`)) origins.push(url.origin)
     return answer(input, init)
   })
   return origins
@@ -387,7 +389,7 @@ describe('App and a core the phone unloaded while the app was away', () => {
 
   it('starts the core again when the app is shown and lists the vault from it, saying nothing', async () => {
     answerWith({ ListFiles: { entries: [note('Bread.md')] } })
-    const origins = recordOrigins()
+    const origins = recordOrigins('ListFiles')
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     plugin.start.mockResolvedValue(NEW_CORE)
@@ -397,8 +399,8 @@ describe('App and a core the phone unloaded while the app was away', () => {
 
     expect(app.find('[data-testid="error"]').exists()).toBe(false)
     expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
-    expect(origins).toContain('http://127.0.0.1:45124')
-    expect(origins).not.toContain('http://127.0.0.1:45123')
+    expect(origins.length).toBeGreaterThan(0)
+    expect(new Set(origins)).toStrictEqual(new Set(['http://127.0.0.1:45124']))
     app.unmount()
   })
 
