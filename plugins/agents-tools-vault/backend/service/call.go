@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/arrange"
-	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/files"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/library"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/links"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/notepath"
@@ -43,18 +42,14 @@ func (c *call) createNotes() *notes.UseCase {
 	return notes.New(vault.Files, vault.Writer, vault.Index, notepath.NewResolver(vault.Notes, vault.Files))
 }
 
-func (c *call) getRelatedNotes() ports.RelatedNoteCreator {
-	return c.getVault(c.current).RelatedNotes
+func (c *call) createCreator() *notes.Creator {
+	vault := c.getVault(c.current)
+	return notes.NewCreator(c.createNotes(), vault.RelatedNotes, vault.Arranger)
 }
 
 func (c *call) createFinder() *notes.Finder {
 	vault := c.getVault(c.current)
 	return notes.NewFinder(vault.Files, vault.Notes)
-}
-
-func (c *call) createFiles() *files.UseCase {
-	vault := c.getVault(c.current)
-	return files.New(vault.Files, vault.Writer, vault.Index)
 }
 
 func (c *call) createLinks() *links.UseCase {

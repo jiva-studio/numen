@@ -92,6 +92,16 @@ func TestNotesWireHandlers(t *testing.T) {
 		t.Fatalf("WriteNote = (%+v, %v)", writeOut, err)
 	}
 
+	if _, err := noteswire.EditNote(t.Context(), uc, api.NoteEditInput{Path: "notes/alpha.md", OldText: "Alpha"}); err == nil {
+		t.Fatal("expected EditNote error for a missing fingerprint")
+	}
+	editOut, err := noteswire.EditNote(t.Context(), uc, api.NoteEditInput{
+		Path: "notes/alpha.md", OldText: "Alpha", NewText: "Beta", Fingerprint: hash,
+	})
+	if err != nil || editOut.Bytes != len("# Top\n\nBeta body") || editOut.Fingerprint != hash {
+		t.Fatalf("EditNote = (%+v, %v)", editOut, err)
+	}
+
 	if _, err := noteswire.ListHeadings(t.Context(), uc, api.NoteHeadingListInput{}); err == nil {
 		t.Fatal("expected ListHeadings error for empty path")
 	}

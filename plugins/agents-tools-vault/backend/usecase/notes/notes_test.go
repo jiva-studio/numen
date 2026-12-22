@@ -108,7 +108,7 @@ func TestReadErrorsAndSuccess(t *testing.T) {
 
 	t.Run("empty path returns error", func(t *testing.T) {
 		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
-		if _, err := uc.Read(t.Context(), "   "); err == nil {
+		if _, err := uc.Read(t.Context(), "   ", 0, 0); err == nil {
 			t.Fatal("expected error for empty path")
 		}
 	})
@@ -120,7 +120,7 @@ func TestReadErrorsAndSuccess(t *testing.T) {
 			},
 		}
 		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
-		_, err := uc.Read(t.Context(), "notes/a.md")
+		_, err := uc.Read(t.Context(), "notes/a.md", 0, 0)
 		if !errors.Is(err, errRead) {
 			t.Fatalf("got error %v, want wrapped %v", err, errRead)
 		}
@@ -136,7 +136,7 @@ func TestReadErrorsAndSuccess(t *testing.T) {
 			resolveFn: func(_ context.Context, _ string) string { return "notes/hello.md" },
 		}
 		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, resolver)
-		got, err := uc.Read(t.Context(), "hello")
+		got, err := uc.Read(t.Context(), "hello", 0, 0)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -152,8 +152,6 @@ func TestWriteValidationAndErrors(t *testing.T) {
 	resultHash := strings.Repeat("b", 64)
 	errDisk := errors.New("disk error")
 	errIndex := errors.New("index error")
-	errCreate := errors.New("create error")
-	errStat := errors.New("stat error")
 
 	t.Run("empty path returns error", func(t *testing.T) {
 		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
@@ -300,60 +298,26 @@ func TestWriteValidationAndErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("write without token returns error when Create fails", func(t *testing.T) {
-		writer := &stubFileWriter{
-			writeFn: func(_ context.Context, _ string, _ []byte, _ domain.FileStat) (domain.FileStat, error) {
-				return domain.FileStat{}, host.ErrNotExist
+	t.Run("a missing note is not created and the error names note_create", func(t *testing.T) {
+		createCalled := false
+		reader := &stubFileReader{
+			readFn: func(_ context.Context, _ string) ([]byte, domain.FileStat, error) {
+				return nil, domain.FileStat{}, host.ErrNotExist
 			},
+		}
+		writer := &stubFileWriter{
 			createFn: func(_ context.Context, _ string, _ []byte) error {
-				return errCreate
-			},
-		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
-		_, err := uc.Write(t.Context(), "notes/a.md", &body, "")
-		if !errors.Is(err, errCreate) {
-			t.Fatalf("got error %v, want wrapped %v", err, errCreate)
-		}
-	})
-
-	t.Run("write without token returns error when StatFile after Create fails", func(t *testing.T) {
-		writer := &stubFileWriter{
-			writeFn: func(_ context.Context, _ string, _ []byte, _ domain.FileStat) (domain.FileStat, error) {
-				return domain.FileStat{}, host.ErrNotExist
-			},
-			createFn: func(_ context.Context, _ string, _ []byte) error { return nil },
-		}
-		reader := &stubFileReader{
-			statFn: func(_ context.Context, _ string) (domain.FileStat, error) {
-				return domain.FileStat{}, errStat
+				createCalled = true
+				return nil
 			},
 		}
 		uc := notes.New(reader, writer, &stubIndexer{}, &stubResolver{})
-		_, err := uc.Write(t.Context(), "notes/a.md", &body, "")
-		if !errors.Is(err, errStat) {
-			t.Fatalf("got error %v, want wrapped %v", err, errStat)
+		_, err := uc.Write(t.Context(), "notes/new.md", &body, "")
+		if !errors.Is(err, host.ErrNotExist) || !strings.Contains(err.Error(), "note_create") {
+			t.Fatalf("got error %v, want host.ErrNotExist with note_create named", err)
 		}
-	})
-
-	t.Run("write without token creates and returns stat fingerprint", func(t *testing.T) {
-		writer := &stubFileWriter{
-			writeFn: func(_ context.Context, _ string, _ []byte, _ domain.FileStat) (domain.FileStat, error) {
-				return domain.FileStat{}, host.ErrNotExist
-			},
-			createFn: func(_ context.Context, _ string, _ []byte) error { return nil },
-		}
-		reader := &stubFileReader{
-			statFn: func(_ context.Context, path string) (domain.FileStat, error) {
-				return domain.FileStat{Path: path, Hash: resultHash}, nil
-			},
-		}
-		uc := notes.New(reader, writer, &stubIndexer{}, &stubResolver{})
-		got, err := uc.Write(t.Context(), "notes/new.md", &body, "")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if got.Fingerprint != resultHash {
-			t.Fatalf("Fingerprint = %q, want %q", got.Fingerprint, resultHash)
+		if createCalled {
+			t.Fatal("Create must not be called for a missing note")
 		}
 	})
 }

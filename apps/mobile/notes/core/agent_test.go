@@ -119,7 +119,7 @@ func TestTheWindowRunsTheAgentThroughNumenCompute(t *testing.T) {
 	t.Cleanup(web.Close)
 	stand.url = web.URL
 	stand.compute.SetReplies(
-		fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_write", Arguments: `{"path":"Heron.md","text":"# Heron\n\nThe heron nests by the reeds.\n"}`}}},
+		fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron","text":"# Heron\n\nThe heron nests by the reeds.\n"}`}}},
 		fakecompute.Reply{Text: "I wrote the note on the heron.", ToolCalls: nil},
 	)
 	p, client := startPhoneOnCompute(t, stand)
@@ -189,7 +189,7 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
 	stand.compute.SetReplies(
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{
-			Name: "note_create_related", Arguments: `{"from":"Heron.md","role":"parent","title":"Birds"}`,
+			Name: "note_create", Arguments: `{"title":"Birds","text":"Birds that wade.","related":"Heron.md","role":"parent"}`,
 		}}},
 		fakecompute.Reply{Text: "Created Birds."},
 	)
@@ -239,7 +239,7 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	if err := stream.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 1 || steps[0] != "Create Related Note" {
+	if len(steps) != 1 || steps[0] != "Create Note" {
 		t.Fatalf("agent steps: %v", steps)
 	}
 	text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Birds.md"))
