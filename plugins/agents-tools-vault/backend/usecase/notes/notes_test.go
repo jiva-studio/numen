@@ -195,7 +195,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 		if savedPath != "notes/plain.md" || got.Path != "notes/plain.md" {
 			t.Fatalf("savedPath=%q got.Path=%q, want notes/plain.md", savedPath, got.Path)
 		}
-		if got.Fingerprint != resultHash || got.Bytes != len(body) {
+		if got.Fingerprint != resultHash || got.Bytes != len(body+"\n") {
 			t.Fatalf("unexpected result: %+v", got)
 		}
 		if len(scannedPaths) != 1 || scannedPaths[0] != "notes/plain.md" {

@@ -88,7 +88,7 @@ func TestNotesWireHandlers(t *testing.T) {
 	}
 	text := "hello"
 	writeOut, err := noteswire.WriteNote(t.Context(), uc, api.NoteWriteInput{Path: "notes/alpha.md", Text: &text})
-	if err != nil || writeOut.Bytes != 5 || writeOut.Fingerprint != hash {
+	if err != nil || writeOut.Bytes != len("hello\n") || writeOut.Fingerprint != hash {
 		t.Fatalf("WriteNote = (%+v, %v)", writeOut, err)
 	}
 
