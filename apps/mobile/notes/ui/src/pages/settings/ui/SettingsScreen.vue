@@ -22,6 +22,7 @@ import DeviceLinkPage from './account/DeviceLinkPage.vue'
 import { ACCOUNT_TITLES, FOOT_ACTIONS, PAGE_TITLES, SCAN_AGAIN } from './footActions'
 import RootPage from './root/RootPage.vue'
 import SectionPage from './section/SectionPage.vue'
+import SubscriptionPlans from './subscription/SubscriptionPlans.vue'
 import ThemePage from './appearance/ThemePage.vue'
 import { getThemeName, useThemeChoice } from '../model/themeChoice'
 
@@ -147,6 +148,7 @@ function getLanguageName(code: string): string {
         :words="account.words.value"
         :sync="sync"
       />
+      <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
       <ThemePage v-else-if="page === 'theme'" :themes="themes" />
       <SectionPage
         v-else-if="section"
