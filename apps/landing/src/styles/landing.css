@@ -1145,14 +1145,14 @@ a.mega-card:hover {
   box-shadow: var(--ground-shadow);
 }
 
-.feature__phone.feature__media {
+.feature__picture .feature__phone.feature__media {
   position: absolute;
   right: clamp(0.6rem, 1.5vw, 1.25rem);
   bottom: clamp(0.6rem, 1.5vw, 1.25rem);
   width: 25%;
   border: 0.35rem solid var(--deep);
   border-radius: 1.25rem;
-  box-shadow: 0 0 0 1px var(--border-strong), var(--offset-shadow);
+  box-shadow: 0 0 0 1px var(--border-strong), var(--ground-shadow);
 }
 
 .feature + .feature {
