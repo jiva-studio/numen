@@ -143,7 +143,7 @@ export const History: Story = {
         fingerprint: '9999 AAAA BBBB CCCC DDDD EEEE FFFF 0000',
         addedAt: '2025-02-10T08:00:00Z',
         isRevoked: true,
-        removedBy: 'MacBook Air of the greenhouse studio by the north gate of the garden',
+        removedBy: 'MacBook Air of the greenhouse studio by the north gate of the old walled garden on the hill above the river',
         removedAt: '2025-11-03T17:20:00Z',
       },
     ],
@@ -152,7 +152,7 @@ export const History: Story = {
     const canvas = within(canvasElement.ownerDocument.body)
     await expect(
       canvas.getByText(
-        'Removed by MacBook Air of the greenhouse studio by the north gate of the garden 3 November 2025',
+        'Removed by MacBook Air of the greenhouse studio by the north gate of the old walled garden on the hill above the river 3 November 2025',
       ),
     ).toBeVisible()
   },
