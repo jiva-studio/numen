@@ -1,7 +1,7 @@
 ---
 /** The top of the Numen Pro page: what the subscription is, and the video that shows it. */
 import { Image } from 'astro:assets'
-import poster from '../../assets/promo-pro.webp'
+import cover from '../../assets/pro-cover.webp'
 import PromoVideoTrigger from './PromoVideoTrigger.astro'
 import { PRO_PROMO_VIDEO } from './site'
 ---
@@ -22,7 +22,7 @@ import { PRO_PROMO_VIDEO } from './site'
     <PromoVideoTrigger src={PRO_PROMO_VIDEO} label="Watch the video" isCentered>
       <Image
         class="pro-poster"
-        src={poster}
+        src={cover}
         alt="Numen Pro on a computer and on a phone"
         widths={[640, 1280, 1920]}
         sizes="(max-width: 80rem) 100vw, 75rem"
