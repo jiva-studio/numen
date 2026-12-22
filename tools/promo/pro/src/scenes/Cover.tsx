@@ -5,23 +5,29 @@ import { Backdrop } from '../components/Backdrop'
 import { NumenLogo } from '../components/NumenLogo'
 import { COLORS, FONTS } from '../theme'
 
-const WINDOW_SHADOW = `0 0 0 1.5px ${COLORS.paperBorder}, 0 36px 80px rgba(34, 30, 27, 0.2), 0 6px 18px rgba(34, 30, 27, 0.1)`
+export const WINDOW_SHADOW = `0 0 0 1.5px ${COLORS.paperBorder}, 0 36px 80px rgba(34, 30, 27, 0.2), 0 6px 18px rgba(34, 30, 27, 0.1)`
 const PHONE_SHADOW = '0 36px 80px rgba(25, 23, 21, 0.32), 0 8px 20px rgba(25, 23, 21, 0.16)'
 
 /** The still picture the site shows before the video plays; the play button lies over its middle. */
 export const Cover: React.FC = () => (
   <AbsoluteFill style={{ fontFamily: FONTS.sans }}>
     <Backdrop />
-    <Name top={64} size={96} />
+    <Name top={64} size={96} plan="Pro" />
     <Devices left={270} top={222} width={1204} phone={366} />
   </AbsoluteFill>
 )
 
-const Name: React.FC<{ readonly top: number; readonly size: number }> = ({ top, size }) => (
+interface NameProps {
+  readonly top: number
+  readonly size: number
+  readonly plan?: string
+}
+
+export const Name: React.FC<NameProps> = ({ top, size, plan }) => (
   <div style={{ position: 'absolute', top, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: size * 0.3 }}>
     <NumenLogo size={size} ringProgress={0} />
     <div style={{ fontSize: size, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1, color: COLORS.ink }}>
-      Numen <span style={{ color: COLORS.terracotta }}>Pro</span>
+      Numen{plan !== undefined && <span style={{ color: COLORS.terracotta }}> {plan}</span>}
     </div>
   </div>
 )

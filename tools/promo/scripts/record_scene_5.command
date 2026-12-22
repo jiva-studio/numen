@@ -5,7 +5,7 @@ D=/tmp/numen-demo/demo_driver
 BASE=/tmp/numen-promo
 STAMP=$(date +%H%M%S)
 CARDS_TS=151610
-VAULT_ID="01JPHYSICS0000000000000001"
+VAULT_ID="01JPHYS1CS0000000000000001"
 NUMEN="/Users/akdasa/Projects/jiva-studio/numen/worktrees/promo-build/Numen.app/Contents/MacOS/numen"
 
 now_ms() { python3 -c "import time; print(int(time.time()*1000))"; }

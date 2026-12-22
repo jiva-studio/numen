@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 SCENE="${1:-scene1}"
-VAULT_ID="01JPHYSICS0000000000000001"
+VAULT_ID="01JPHYS1CS0000000000000001"
 BASE="/tmp/numen-promo"
 
 pkill -f "/Users/akdasa/Projects/jiva-studio/numen/worktrees/promo-build/Numen.app/Contents/MacOS/numen" 2>/dev/null || true
@@ -9,6 +9,8 @@ sleep 0.8
 
 rm -rf "$BASE/vault"
 cp -R "$BASE/template/Physics" "$BASE/vault"
+mkdir -p "$BASE/vault/.numen"
+echo "{\"v\": 1, \"id\": \"$VAULT_ID\"}" > "$BASE/vault/.numen/config.json"
 
 if [ "$SCENE" = "scene2" ] || [ "$SCENE" = "scene3" ] || [ "$SCENE" = "scene4" ]; then
 cat >> "$BASE/vault/Physics/Entropy.md" << "ENTROPY_MORE"

@@ -2,13 +2,8 @@
 links:
   - to: "[[Entropy]]"
     role: child
-  - to: "[[The second law]]"
+  - to: "[[Heat engine]]"
     role: child
-  - to: "[[Free energy]]"
-    role: child
-  - to: "[[Information theory]]"
-    role: jump
-    label: "bridges"
 ---
 # Thermodynamics
 
