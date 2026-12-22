@@ -17,15 +17,15 @@ updated: 22 December 2026
 
 ## 2. Free allowance, Plans and limits
 
-**2.1** Each Identity has a free allowance to try the Service. It is given once and does not reset. No payment details are needed for it.
+**2.1** Each Identity has a free allowance to try the Service. No payment details are needed for it.
 
 **2.2** A Subscription includes a monthly allowance, the size of which depends on the Plan. “Subscription” and “Plan” have the meaning given in the [Numen Sync Terms of Service](/sync/terms), which also state the prices, the renewal and the cancellation. The [Refund Policy](/sync/refunds) applies to the payment.
 
-**2.3** One allowance covers every part of the Service: transcription and dictation, chat requests and search by meaning. Each request uses a part of it that follows from what the request costs us with the provider, so a long recording or a long conversation uses more than a short one. The numbers of questions and hours shown with a Plan are estimates for an allowance spent on one part only.
+**2.3** The allowance has a separate limit for each part of the Service: transcription and dictation, counted in the length of the recording; chat requests, counted in tokens; and search by meaning, counted in tokens. A long recording or a long conversation uses more than a short one.
 
-**2.4** The monthly allowance starts again on the first day of each calendar month (UTC). An unused part is not carried over.
+**2.4** The free allowance and the allowance of a Plan start again on the first day of each calendar month (UTC). An unused part is not carried over.
 
-**2.5** When the allowance is used up, further requests are refused until it starts again or you move to a larger Plan. Nothing is charged beyond the price of the Plan. A free request may also be refused when the free capacity of the Service is used up for everyone. The Numen application tells you when a request is refused.
+**2.5** When a limit is used up, further requests of that part are refused until it starts again or you move to a larger Plan. Nothing is charged beyond the price of the Plan. A free request may also be refused when the free capacity of the Service is used up for everyone. The Numen application tells you when a request is refused.
 
 **2.6** We may change the free allowance and the models the Service offers at any time. A change that reduces the allowance of a Plan applies only to Subscriptions purchased after it.
 
