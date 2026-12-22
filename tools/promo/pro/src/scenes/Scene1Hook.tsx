@@ -29,7 +29,7 @@ const PHONE_FILE_STEP = 12
 const CARD_LAYER = { position: 'absolute', inset: 0, borderRadius: CARD_RADIUS } as const
 
 const EASED = {
-  easing: Easing.inOut(Easing.cubic),
+  easing: (progress: number) => Easing.inOut(Easing.cubic)(progress),
   extrapolateLeft: 'clamp',
   extrapolateRight: 'clamp',
 } as const

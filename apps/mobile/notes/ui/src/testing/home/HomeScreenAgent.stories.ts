@@ -22,21 +22,19 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-const FIRST_WORDS = 'Add On Heat'
-
 const waitForPlex = async (canvas: HTMLElement) => {
   const plex = within(within(canvas).getByRole('region', { name: 'Plex' }))
   await waitFor(() => expect(plex.getByLabelText('Entropy, focus')).toBeVisible())
 }
 
-/** Holds the agent button until the phone has heard the words, and returns the button. */
-const holdAndSpeak = async (canvas: HTMLElement, heard = BOOK_REQUEST) => {
+/** Holds the agent button until the phone has heard the whole request, and returns the button. */
+const holdAndSpeak = async (canvas: HTMLElement) => {
   await waitForPlex(canvas)
   const agent = getButton(canvas, 'Ask Numen; hold to talk')
   const user = userEvent.setup()
   await user.pointer({ keys: '[MouseLeft>]', target: agent })
   const field = within(canvas).getByRole('textbox', { name: 'Message to Numen' })
-  await waitFor(() => expect(field).toHaveValue(heard), { timeout: 15_000 })
+  await waitFor(() => expect(field).toHaveValue(BOOK_REQUEST), { timeout: 15_000 })
   return { user, agent }
 }
 
@@ -54,14 +52,6 @@ const speakAndSend = async (canvas: HTMLElement) => {
 /** The vault opened on the phone at the note on entropy. */
 export const TheVault: Story = {
   play: ({ canvasElement }) => waitForPlex(canvasElement),
-}
-
-/** The agent button held, and only the first words heard. */
-export const StartingToSpeak: Story = {
-  parameters: { heard: FIRST_WORDS },
-  play: async ({ canvasElement }) => {
-    await holdAndSpeak(canvasElement, FIRST_WORDS)
-  },
 }
 
 /** The agent button held, and the words in the message as they were heard. */
