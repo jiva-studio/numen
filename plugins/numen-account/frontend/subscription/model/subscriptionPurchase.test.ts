@@ -347,7 +347,14 @@ describe('useSubscription plans', () => {
         price: '$10',
         periodPrice: '$10',
       },
-      { id: 'plus', period: 'month', name: 'Plus', size: '250 GB', price: '$15', periodPrice: '$15' },
+      {
+        id: 'plus',
+        period: 'month',
+        name: 'Plus',
+        size: '250 GB',
+        price: '$15',
+        periodPrice: '$15',
+      },
     ])
     expect(subscription.offers.changeOffers.value).toStrictEqual([])
   })
@@ -391,7 +398,14 @@ describe('useSubscription plans', () => {
         price: '$10',
         periodPrice: '$10',
       },
-      { id: 'plus', period: 'month', name: 'Plus', size: '250 GB', price: '$15', periodPrice: '$15' },
+      {
+        id: 'plus',
+        period: 'month',
+        name: 'Plus',
+        size: '250 GB',
+        price: '$15',
+        periodPrice: '$15',
+      },
     ])
     expect(subscription.offers.currentOffer.value).toStrictEqual({
       id: 'light',

@@ -74,7 +74,9 @@ describe('formatSize', () => {
 
 describe('getPlanLine', () => {
   it('leaves out Numen in front of the name', () => {
-    expect(getPlanLine({ ...LIGHT, name: 'Numen Light' })).toBe('Light, $10 / month, billed monthly')
+    expect(getPlanLine({ ...LIGHT, name: 'Numen Light' })).toBe(
+      'Light, $10 / month, billed monthly',
+    )
   })
 
   it('joins the name, the price for a month and how often a monthly plan is billed', () => {

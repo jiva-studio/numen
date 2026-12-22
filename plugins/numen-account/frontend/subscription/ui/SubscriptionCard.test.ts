@@ -261,9 +261,7 @@ describe('SubscriptionCard', () => {
     expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No subscription')
     expect(getHeadings(wrapper)).toContain('One plan for sync and agent')
-    expect(wrapper.text()).toContain(
-      'with the Numen agent. Change the plan any time.',
-    )
+    expect(wrapper.text()).toContain('with the Numen agent. Change the plan any time.')
     expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
     expect(wrapper.find('input').exists()).toBe(false)
   })
@@ -953,7 +951,7 @@ describe('SubscriptionCard license key', () => {
 
     await clickIn(await openKeyDialog(wrapper), 'Lost your key?')
 
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/plus/key')
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/pro/key')
   })
 
   it('links a key from I have a key after the subscription ended', async () => {
