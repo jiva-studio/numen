@@ -69,7 +69,7 @@ describe('useSearchSettings', () => {
 
     expect(core.getSettings()).toStrictEqual({})
     expect(page.search.value?.isOn).toBe(false)
-    expect(page.problem.value).toBe('Numen Compute is not signed in')
+    expect(page.problem.value).toBe('Semantic search is not signed in')
   })
 
   it('turns semantic search off by switching its plugin off', async () => {

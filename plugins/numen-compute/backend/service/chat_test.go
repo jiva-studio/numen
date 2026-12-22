@@ -176,8 +176,8 @@ func TestAChatTheServerRefusesIsLoggedWithTheModelAndWhatTheServerAnswered(t *te
 	}
 
 	until := time.Unix(fakecompute.LimitEnd, 0).UTC().Format(time.DateOnly)
-	want := "chat with example/heron-small: the limit of Numen Compute is reached until " + until +
-		"\nthe Compute server answered 429 Too Many Requests: 429 the limit is reached"
+	want := "chat with example/heron-small: the monthly limit is reached until " + until +
+		"\nthe Compute server answered 429 Too Many Requests: \"LIMIT_REACHED\" the limit is reached"
 	if got := w.failures.take(); !slices.Equal(got, []string{want}) {
 		t.Errorf("the log is %q, want %q", got, want)
 	}

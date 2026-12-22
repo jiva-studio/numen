@@ -28,17 +28,17 @@ describe('useAgentModels', () => {
   })
 
   it('says why no model is available when the list cannot be read', async () => {
-    const models = useAgentModels(createList(asFailure('Numen Compute did not start')).list)
-    expect(await models.getModel()).toStrictEqual(asFailure('Numen Compute did not start'))
+    const models = useAgentModels(createList(asFailure('The chat did not start')).list)
+    expect(await models.getModel()).toStrictEqual(asFailure('The chat did not start'))
   })
 
   it('keeps the models read before when the list cannot be read, and says why', async () => {
     const models = useAgentModels(
-      createList(asValue([HERON]), asFailure('Numen Compute did not start')).list,
+      createList(asValue([HERON]), asFailure('The chat did not start')).list,
     )
     await models.load()
     await models.load()
     expect(models.models.value).toStrictEqual([HERON])
-    expect(models.problem.value).toBe('Numen Compute did not start')
+    expect(models.problem.value).toBe('The chat did not start')
   })
 })

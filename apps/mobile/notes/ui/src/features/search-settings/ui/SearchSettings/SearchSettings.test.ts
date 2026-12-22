@@ -33,7 +33,9 @@ describe('SearchSettings', () => {
     const { page } = await openPage()
 
     expect(page.text()).toContain('Semantic search')
-    expect(page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked')).toBe('false')
+    expect(
+      page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked'),
+    ).toBe('false')
   })
 
   it('turns semantic search on through Numen Compute with the switch', async () => {
@@ -46,7 +48,9 @@ describe('SearchSettings', () => {
       enabled: true,
       connections: [{ connection: COMPUTE_CONNECTION }],
     })
-    expect(page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked')).toBe('true')
+    expect(
+      page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked'),
+    ).toBe('true')
   })
 
   it('lists the stored vectors with the one in use first and deletes another', async () => {
@@ -80,7 +84,7 @@ describe('SearchSettings', () => {
     })
 
     expect(page.text()).toContain('Indexed by meaning: 3 of 10')
-    expect(page.text()).not.toContain('Waiting for Numen Compute to index notes.')
+    expect(page.text()).not.toContain('Waiting to index notes.')
   })
 
   it('says nothing of indexing by meaning once every chunk has a vector', async () => {
@@ -90,7 +94,7 @@ describe('SearchSettings', () => {
     })
 
     expect(page.text()).not.toContain('Indexed by meaning')
-    expect(page.text()).not.toContain('Waiting for Numen Compute to index notes.')
+    expect(page.text()).not.toContain('Waiting to index notes.')
   })
 
   it('follows indexing by meaning until every chunk has a vector', async () => {

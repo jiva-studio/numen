@@ -33,11 +33,11 @@ const RATE_LIMITED = 3
 const UNAVAILABLE = 4
 const SEVERITY_ERROR = 3
 
-const CHAT_LIMIT = {
+const LIMIT = {
   pluginId: 'md.numen.compute',
-  key: 'chat-limit',
+  key: 'limit',
   severity: SEVERITY_ERROR,
-  text: 'Numen Compute chat limit reached until 1 January 2027',
+  text: 'Monthly limit reached until 1 January 2027',
   detail: '',
 }
 
@@ -88,7 +88,7 @@ const READ = create(acp.ToolCallSchema, {
 function createAgentCore(
   frames: readonly object[],
   onFrame: (index: number) => void = () => undefined,
-  healthItems: readonly (typeof CHAT_LIMIT)[] = [],
+  healthItems: readonly (typeof LIMIT)[] = [],
   undoRun: UndoRun = () => ({ undone: [], kept: [] }),
 ) {
   const calls: CallRequest[] = []
@@ -136,14 +136,12 @@ function createAgentCore(
     },
   })
   const health = createHealthClient(createPluginHealthRpc(transport))
-  // The line the app gives the agent: the text of the chat limit item of Numen Compute in the first answer.
+  // The line the app gives the agent: the text of the limit item of Numen Compute in the first answer.
   const readLimitLine = async (): Promise<string | undefined> => {
     const stop = new AbortController()
     for await (const items of health.watchHealth(stop.signal)) {
       stop.abort()
-      return items.find(
-        (item) => item.pluginId === CHAT_LIMIT.pluginId && item.key === CHAT_LIMIT.key,
-      )?.text
+      return items.find((item) => item.pluginId === LIMIT.pluginId && item.key === LIMIT.key)?.text
     }
     return undefined
   }
@@ -270,7 +268,7 @@ describe('the agent of the core', () => {
         LIMITED,
       ],
       undefined,
-      [CHAT_LIMIT],
+      [LIMIT],
     )
 
     const reply = await core.agent.ask(
@@ -282,7 +280,7 @@ describe('the agent of the core', () => {
     expect(reply).toStrictEqual({
       ok: true,
       value: {
-        text: CHAT_LIMIT.text,
+        text: LIMIT.text,
         action: 'note write Seeds 2027',
         path: 'Plans/Seeds 2027.md',
         run,
@@ -543,29 +541,29 @@ describe('the agent of the core', () => {
     )
     expect(reply).toStrictEqual({
       ok: false,
-      error: 'This model needs a Numen Compute subscription',
+      error: 'This model needs a subscription',
     })
   })
 
-  it('says until when the chat limit of Numen Compute is reached', async () => {
-    const core = createAgentCore([LIMITED], undefined, [CHAT_LIMIT])
+  it('says until when the monthly limit is reached', async () => {
+    const core = createAgentCore([LIMITED], undefined, [LIMIT])
     const reply = await core.agent.ask(
       { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
     expect(reply).toStrictEqual({
       ok: false,
-      error: 'Numen Compute chat limit reached until 1 January 2027',
+      error: 'Monthly limit reached until 1 January 2027',
     })
   })
 
-  it('says that the limit of Numen Compute is reached when Compute reports no chat limit', async () => {
+  it('says that the limit is reached with no date when Compute reports no limit', async () => {
     const core = createAgentCore([LIMITED])
     const reply = await core.agent.ask(
       { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
-    expect(reply).toStrictEqual({ ok: false, error: 'The limit of Numen Compute is reached' })
+    expect(reply).toStrictEqual({ ok: false, error: 'Limit reached' })
   })
 
   it('lists the models of the agent in the order its row gives them', async () => {

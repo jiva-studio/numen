@@ -51,8 +51,8 @@ import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPho
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
 
-/** The health item Numen Compute reports while its chat limit is reached; its text names the day the limit ends. */
-const COMPUTE_CHAT_LIMIT = 'md.numen.compute/chat-limit'
+/** The health item Numen Compute reports while its limit is reached; its text names the day the limit ends. */
+const COMPUTE_LIMIT = 'md.numen.compute/limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
@@ -118,6 +118,10 @@ export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, wire, syncService, accountService, dir, legal } = await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
+  const readLimitLine = async (): Promise<string | undefined> => {
+    const lines = await health.readHealthLines()
+    return lines.find((line) => line.id === COMPUTE_LIMIT)?.text
+  }
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   // A phone whose themes cannot be read draws in the theme of Numen.
@@ -128,7 +132,9 @@ export async function startMobileApp(): Promise<MobileServices> {
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
-  const pluginSettings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
+  const pluginSettings = createPluginSettingValues(
+    createPluginSettingsApi(createSettingsClients(transport)),
+  )
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -170,11 +176,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity,
-    agent: createAgentApi(createAgentClients(transport), async () => {
-      const lines = await health.readHealthLines()
-      return lines.find((line) => line.id === COMPUTE_CHAT_LIMIT)?.text
-    }),
-    dictation: createDictationApi(clients.connectionCalls, NumenCore),
+    agent: createAgentApi(createAgentClients(transport), readLimitLine),
+    dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
     menu: { vaults, health },
     openVault,

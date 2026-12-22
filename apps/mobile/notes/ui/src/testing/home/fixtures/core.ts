@@ -13,11 +13,11 @@ import type { VaultChangeEvent } from '@numen/plugin-host'
 import { findText, getGraph } from './reading'
 import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
 
-/** The one health item of the phone: the chat limit of Numen Compute is reached. */
+/** The one health item of the phone: the monthly limit is reached. */
 export const COMPUTE_LIMIT = {
   pluginId: 'org.example.compute',
-  key: 'chat-limit',
-  text: 'Numen Compute chat limit reached until 1 January 2027',
+  key: 'limit',
+  text: 'Monthly limit reached until 1 January 2027',
 }
 
 /** A health item of the core in memory; with no severity it reads as an error. */

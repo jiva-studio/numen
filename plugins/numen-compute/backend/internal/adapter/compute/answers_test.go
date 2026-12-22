@@ -250,6 +250,17 @@ func TestAModelOutsideThePlanIsNotARefusedSession(t *testing.T) {
 	}
 }
 
+func TestTheCodeOfA429TellsTheMonthlyLimitFromThePausedFreeUse(t *testing.T) {
+	for code, isFreeUsePaused := range map[string]bool{"LIMIT_REACHED": false, "FREE_POOL_EXHAUSTED": true} {
+		err := embedAt(t, answerWith(t, http.StatusTooManyRequests, `{"error":{"code":"`+code+`","message":"no more calls"},"reset_at":"2027-01-01T00:00:00Z"}`))
+
+		want := session.LimitReachedError{Until: time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC), IsFreeUsePaused: isFreeUsePaused}
+		if limit, isLimit := errors.AsType[session.LimitReachedError](err); !isLimit || limit != want {
+			t.Errorf("%s gave %+v, want %+v", code, err, want)
+		}
+	}
+}
+
 const resetAt = `{"reset_at":"2027-01-01T00:00:00Z"}`
 
 func TestALimitIsReadFromA429BodyOfUpTo64KiB(t *testing.T) {

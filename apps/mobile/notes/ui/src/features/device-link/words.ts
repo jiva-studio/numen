@@ -1,4 +1,4 @@
-/** The words of the link of a device to the identity by a QR code, as the desktop says them. */
+/** The words of the link of a device to the identity by a QR code. */
 import type { LinkReason } from '@/entities/identity'
 
 export const WORDS = {
@@ -16,7 +16,7 @@ export const WORDS = {
     busy: 'The camera is used by another program.',
     failed: 'The camera did not open.',
   },
-  stalled: 'Numen Account server is unavailable. Try again later.',
+  stalled: 'The account server is unavailable. Try again later.',
   approve: 'Link device',
   decline: "Don't link",
   join: 'Use identity',

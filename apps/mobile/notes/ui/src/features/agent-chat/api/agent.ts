@@ -96,7 +96,7 @@ function readFrame(
 const readUnavailableLine = (reason: string): string =>
   reason === '' || reason === BARE_UNAVAILABLE ? WORDS.notAnswered : reason
 
-/** The line Numen Compute reports about its reached chat limit, or nothing when it reports none. */
+/** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
 
 async function getFailureLine(

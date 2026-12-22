@@ -147,7 +147,7 @@ export const ASearch: Story = {
   },
 }
 
-/** The avatar opens the vaults, headed by the reached chat limit of Numen Compute; choosing Family draws Family. */
+/** The avatar opens the vaults, headed by the reached monthly limit; choosing Family draws Family. */
 export const TheVaults: Story = {
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
