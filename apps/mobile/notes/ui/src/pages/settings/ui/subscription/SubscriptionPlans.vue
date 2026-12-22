@@ -49,7 +49,7 @@ function isCurrent(plan: SubscriptionPlan): boolean {
       v-for="plan in shown"
       :key="plan.id"
       :title="plan.name"
-      :detail="isCurrent(plan) ? WORDS.currentPlan : WORDS.planDetail(plan.name, plan.size)"
+      :detail="isCurrent(plan) ? WORDS.currentPlan : WORDS.planDetail(plan.usageMultiple, plan.size)"
       :value="plan.price"
       :is-static="isCurrent(plan)"
       data-testid="plan"

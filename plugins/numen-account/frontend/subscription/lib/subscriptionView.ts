@@ -41,6 +41,7 @@ export const START_PICK: PlanPick = { period: 'month', name: '' }
 export interface PlanOffer {
   readonly isChargedNow?: boolean
   readonly isRecommended?: boolean
+  readonly usageMultiple?: number
   readonly id: string
   readonly period: BillingPeriod
   readonly name: string
@@ -157,6 +158,7 @@ export const getEndedPlanLine = (line: string, dates: SubscriptionDates): string
 export interface PlanSize {
   readonly isChargedNow?: boolean
   readonly isRecommended?: boolean
+  readonly usageMultiple?: number
   readonly id: string
   readonly name: string
   readonly quotaBytes: number
@@ -208,6 +210,7 @@ export function getPlanOffer(plan: PlanSize): PlanOffer {
   return {
     ...(plan.isChargedNow === undefined ? {} : { isChargedNow: plan.isChargedNow }),
     ...(plan.isRecommended === true ? { isRecommended: true } : {}),
+    ...(plan.usageMultiple === undefined ? {} : { usageMultiple: plan.usageMultiple }),
     id: plan.id,
     period: plan.period,
     name: getPlanTitle(plan.name),

@@ -40,7 +40,7 @@ function onSelect(): void {
     </span>
     <span class="plan-tile__name">{{ offer.name }}</span>
     <ul class="plan-tile__fits">
-      <li v-if="words.planUsage[offer.name]">{{ words.planUsage[offer.name] }}</li>
+      <li v-if="offer.usageMultiple">{{ words.planUsage(offer.usageMultiple) }}</li>
       <li>{{ words.planStorage(offer.size) }}</li>
     </ul>
     <span class="plan-tile__cost">
