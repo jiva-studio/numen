@@ -209,6 +209,8 @@ const VAULT: HostOptions = {
     "name://Landauer's principle": "Computation/Landauer's principle.md",
     'name://Boltzmann 1877': 'Reading/Boltzmann 1877.pdf',
     'name://Shannon entropy': 'Computation/Shannon entropy.md',
+    "name://Maxwell's demon": "Physics/Maxwell's demon.md",
+    'name://Free energy': 'Physics/Free energy.md',
   },
 }
 
@@ -252,10 +254,14 @@ export const InTheWindow: Story = {
   },
 }
 
-const ENTROPY_ANSWER =
-  'Two things.\n\n[[Entropy]] counts the ways a state could have been made. [[Shannon entropy]] ' +
-  'counts how much a message can still tell you.\n\n' +
-  "[[Landauer's principle]] connects them: clearing memory costs heat."
+const ENTROPY_ANSWER = [
+  'Two things, and one idea that joins them.',
+  '[[Entropy]] counts the ways a state could have been made. The more ways there are, the less you know about the one in front of you.',
+  '[[Shannon entropy]] counts how much a message can still tell you. A message you expected tells you nothing.',
+  "[[Landauer's principle]] connects them: clearing memory costs heat.",
+  "[[Maxwell's demon]] is your example. It sorts molecules for free, until it has to forget what it learned.",
+  'One question is still open in your notes: does [[Free energy]] belong under [[Entropy]] or beside it?',
+].join('\n\n')
 
 /** The event that brings the next word of the answer. */
 const NEXT_WORD = 'story:next-word'

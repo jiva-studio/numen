@@ -229,6 +229,7 @@ export const Scene3Private: React.FC = () => {
               style={{
                 fontSize: 22,
                 lineHeight: 1.45,
+                textWrap: 'balance',
                 color: COLORS.inkSoft,
                 fontStyle: 'italic',
               }}

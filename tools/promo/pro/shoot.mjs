@@ -15,8 +15,12 @@ const WINDOW = { base: process.env.PLUGINS, width: 1180, height: 740, scale: 2.5
 const PHONE = { base: process.env.PHONE, width: 390, height: 844, scale: 3 }
 
 const QUESTION = 'What do my notes say about entropy?'
-const REQUEST = 'Add On Heat and Order to my reading list'
-const ANSWER_WORDS = 29
+const REQUEST = 'Add a note on black holes under Entropy'
+const ANSWER_WORDS = 91
+
+/** How many pictures of the answer arriving on the phone, and the time between them. */
+const ADDED_FRAMES = 60
+const FRAME_MS = 1000 / 60
 
 /** The top of the part of the phone the message and the answer take. */
 const PHONE_PART_TOP = 560
@@ -98,36 +102,81 @@ const recordSpeech = async (browser) => {
   return { part: PHONE_PART, spoken: words.length }
 }
 
-const recordPhoneState = async (browser, story, name, clip, ready) => {
-  const page = await openStory(browser, PHONE, `phone-home-screen-agent--${story}`)
-  await ready(page)
+const recordVault = async (browser) => {
+  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--the-vault')
+  await expect(page.getByLabel('Entropy, focus')).toBeVisible({ timeout: PATIENCE })
   await page.waitForTimeout(SETTLING)
   await page.evaluate(() => document.activeElement?.blur())
-  await save(page, name, clip)
-  const card = page.locator('[role="status"]', { has: page.getByRole('button', { name: 'Undo' }) })
-  const box = (await card.count()) > 0 ? await card.boundingBox() : null
+  await save(page, 'phone')
   await page.close()
-  return box
+}
+
+/** Lets the recorder hold the time of the page and move it on by one frame of the video. */
+const holdTime = () => {
+  const request = globalThis.requestAnimationFrame.bind(globalThis)
+  const cancel = globalThis.cancelAnimationFrame.bind(globalThis)
+  let waiting = new Map()
+  let handle = 1e9
+  let now
+  globalThis.requestAnimationFrame = (call) => {
+    if (now === undefined) return request(call)
+    handle += 1
+    waiting.set(handle, call)
+    return handle
+  }
+  globalThis.cancelAnimationFrame = (one) => {
+    if (!waiting.delete(one)) cancel(one)
+  }
+  globalThis.holdFrames = () => {
+    now = performance.now()
+  }
+  globalThis.nextFrame = (ms) => {
+    now += ms
+    const calls = [...waiting.values()]
+    waiting = new Map()
+    for (const call of calls) call(now)
+    for (const one of document.getAnimations()) {
+      one.pause()
+      one.currentTime = Number(one.currentTime ?? 0) + ms
+      if (one.currentTime >= Number(one.effect?.getComputedTiming().endTime)) one.finish()
+    }
+  }
+}
+
+/** The message ready to send, then sent: the new note comes into the plex and the answer comes up. */
+const recordAnswer = async (browser) => {
+  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--ready-to-send', holdTime)
+  await expect(page.getByRole('textbox', { name: 'Message to Numen' })).toHaveValue(REQUEST, {
+    timeout: PATIENCE,
+  })
+  const send = page.getByRole('button', { name: 'Send to Numen; hold to talk' })
+  await expect(send).toBeVisible()
+  await page.waitForTimeout(SETTLING)
+  await page.evaluate(() => document.activeElement?.blur())
+  await save(page, 'ready', PHONE_PART)
+  const { x, y, width, height } = await send.boundingBox()
+  await page.evaluate(() => globalThis.holdFrames())
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await page.waitForTimeout(400)
+  for (let index = 0; index < ADDED_FRAMES; index += 1) {
+    await page.evaluate((ms) => globalThis.nextFrame(ms), FRAME_MS)
+    await save(page, getName('added', index))
+  }
+  await expect(page.getByLabel(/^Black holes, /u)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await page.close()
+  return ADDED_FRAMES
 }
 
 const browser = await chromium.launch()
 try {
-  const [window, speech, , , card] = await Promise.all([
+  const [window, speech, added] = await Promise.all([
     recordWindow(browser),
     recordSpeech(browser),
-    recordPhoneState(browser, 'the-vault', 'phone', undefined, (page) =>
-      expect(page.getByLabel('Entropy, focus')).toBeVisible({ timeout: PATIENCE }),
-    ),
-    recordPhoneState(browser, 'ready-to-send', 'ready', PHONE_PART, (page) =>
-      expect(page.getByRole('textbox', { name: 'Message to Numen' })).toHaveValue(REQUEST, {
-        timeout: PATIENCE,
-      }),
-    ),
-    recordPhoneState(browser, 'answered', 'answered', PHONE_PART, (page) =>
-      expect(page.getByRole('button', { name: 'Undo' })).toBeVisible({ timeout: PATIENCE }),
-    ),
+    recordAnswer(browser),
+    recordVault(browser),
   ])
-  const shots = { window, phone: { ...speech, card } }
+  const shots = { window, phone: { ...speech, added } }
   await writeFile(
     new URL('./src/agentShots.json', import.meta.url),
     `${JSON.stringify(shots, null, 2)}\n`,

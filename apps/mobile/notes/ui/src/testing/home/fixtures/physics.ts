@@ -1,6 +1,6 @@
 /**
  * The vault of physics notes the window stories show, on the phone: the same texts, with the notes each one is joined
- * to. An agent of its own adds a book to the reading list.
+ * to. An agent of its own adds a note below the one on entropy.
  */
 import { asFailure, asValue } from '@numen/result'
 import type { NoteApi } from '@/entities/note'
@@ -14,12 +14,9 @@ type Links = Parameters<typeof createNote>[2]
 /** The note the vault opens at. */
 const ENTROPY = 'Physics/Entropy.md'
 
-/** The note the agent writes the book into. */
-const READING_LIST = 'Reading list.md'
-
-/** What the person says to the phone, and the line the agent writes for it. */
-export const BOOK_REQUEST = 'Add On Heat and Order to my reading list'
-const BOOK_LINE = '- On Heat and Order'
+/** What the person says to the phone, and the note the agent makes for it. */
+export const NOTE_REQUEST = 'Add a note on black holes under Entropy'
+const NEW_NOTE = 'Black holes'
 
 /** The phone draws no emphasis inside a line and no quote, so its texts are written without the marks. */
 const createVaultNote = (path: keyof typeof NOTES, links: Links = {}): Entry =>
@@ -61,7 +58,7 @@ const ENTRIES: readonly Entry[] = [
   createFile('Reading/Boltzmann 1877.pdf', 'document'),
   createFile('Reading/Shannon 1948.pdf', 'document'),
   createVaultNote('Inbox.md'),
-  createVaultNote(READING_LIST),
+  createVaultNote('Reading list.md'),
 ]
 
 /** The physics vault, open at the note on entropy. */
@@ -72,25 +69,22 @@ export const PHYSICS: StoryVault = {
   entries: ENTRIES,
 }
 
-/** An agent that does the one thing asked of it: writes the book into the reading list. */
-export const createReadingAgent = (notes: NoteApi): Agent => ({
+/** An agent that does the one thing asked of it: adds the note as a child of the note on entropy. */
+export const createNoteAgent = (notes: NoteApi): Agent => ({
   ask: async (_question, show) => {
-    show({ step: 'note edit Reading list', text: '', isRunning: true })
-    const read = await notes.readNote(READING_LIST)
-    if (!read.ok) return asFailure(read.error)
-    const prose = `${read.value.prose.trimEnd()}\n${BOOK_LINE}\n`
-    const written = await notes.writeNote(READING_LIST, prose, null)
-    if (!written.ok) return asFailure(written.error)
+    show({ step: `note create ${NEW_NOTE}`, text: '', isRunning: true })
+    const created = await notes.createRelatedNote(ENTROPY, 'child', NEW_NOTE)
+    if (!created.ok) return asFailure(created.error)
     return asValue({
-      text: 'Added “On Heat and Order” to your Reading list.',
-      action: 'note edit Reading list',
-      path: READING_LIST,
-      run: 'run-book',
+      text: `Added “${NEW_NOTE}” under Entropy.`,
+      action: `note create ${NEW_NOTE}`,
+      path: created.value,
+      run: 'run-note',
     })
   },
   listModels: () =>
     Promise.resolve(
       asValue([{ connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }]),
     ),
-  undo: () => Promise.resolve(asValue({ undone: [READING_LIST], kept: [] })),
+  undo: () => Promise.resolve(asValue({ undone: [`${NEW_NOTE}.md`], kept: [] })),
 })

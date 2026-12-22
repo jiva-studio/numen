@@ -5,7 +5,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton } from '@/testing/home'
-import { BOOK_REQUEST, PHYSICS, createReadingAgent } from '@/testing/home/fixtures/physics'
+import { NOTE_REQUEST, PHYSICS, createNoteAgent } from '@/testing/home/fixtures/physics'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = {
@@ -14,8 +14,8 @@ const meta: Meta = {
   parameters: {
     trouble: { health: [] },
     onPhone: [PHYSICS],
-    heard: BOOK_REQUEST,
-    createAgent: createReadingAgent,
+    heard: NOTE_REQUEST,
+    createAgent: createNoteAgent,
   },
 }
 
@@ -34,7 +34,7 @@ const holdAndSpeak = async (canvas: HTMLElement) => {
   const user = userEvent.setup()
   await user.pointer({ keys: '[MouseLeft>]', target: agent })
   const field = within(canvas).getByRole('textbox', { name: 'Message to Numen' })
-  await waitFor(() => expect(field).toHaveValue(BOOK_REQUEST), { timeout: 15_000 })
+  await waitFor(() => expect(field).toHaveValue(NOTE_REQUEST), { timeout: 15_000 })
   return { user, agent }
 }
 
@@ -72,9 +72,10 @@ export const ReadyToSend: Story = {
   },
 }
 
-/** The message sent: the card says what the agent changed, with Undo. */
+/** The message sent: the new note is in the plex, and the card says so, with Undo. */
 export const Answered: Story = {
   play: async ({ canvasElement }) => {
     await speakAndSend(canvasElement)
+    await waitFor(() => expect(within(canvasElement).getByLabelText(/^Black holes, /u)).toBeVisible())
   },
 }

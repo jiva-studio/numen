@@ -97,7 +97,7 @@ export const Scene4ZeroData: React.FC = () => {
       <div
         style={{
           position: 'absolute',
-          top: 235,
+          top: 250,
           left: 0,
           right: 0,
           display: 'flex',
@@ -109,8 +109,9 @@ export const Scene4ZeroData: React.FC = () => {
         <div
           style={{
             width: 960,
-            padding: '42px 48px',
-            borderRadius: 30,
+            boxSizing: 'border-box',
+            padding: '26px 28px 28px',
+            borderRadius: 28,
             backgroundColor: COLORS.paperElevated,
             border: `1.5px solid ${COLORS.paperBorder}`,
             boxShadow: '0 32px 76px rgba(34, 30, 27, 0.11), 0 6px 20px rgba(34, 30, 27, 0.05)',
@@ -121,7 +122,7 @@ export const Scene4ZeroData: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: 30,
+              marginBottom: 22,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -153,7 +154,7 @@ export const Scene4ZeroData: React.FC = () => {
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(4, 1fr)',
-              gap: 16,
+              gap: 12,
             }}
           >
             {RECOVERY_WORDS.map((word, idx) => {

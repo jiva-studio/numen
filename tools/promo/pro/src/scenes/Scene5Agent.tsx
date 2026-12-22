@@ -20,8 +20,8 @@ const PHONE = { width: 390, height: 844 }
 const TYPING_FROM = 34
 const TYPING_STEP = 3.4
 const ASKED_AT = 172
-const ANSWER_FROM = 214
-const ANSWER_STEP = 4.6
+const ANSWER_FROM = 200
+const ANSWER_STEP = 1.9
 
 const PHONE_FROM = 372
 const HOLD_FROM = 444
@@ -29,7 +29,7 @@ const SPEECH_FROM = 462
 const SPEECH_STEP = 13
 const RELEASED_AT = 588
 const SENT_AT = 608
-const ANSWERED_AT = 626
+const ANSWERED_AT = 624
 
 const PHONE_WIDTH = 380
 const BEZEL = 12
@@ -159,14 +159,10 @@ export const Scene5Agent: React.FC = () => {
 }
 
 const PhoneScreen: React.FC<{ readonly frame: number }> = ({ frame }) => {
-  const { fps } = useVideoConfig()
-  const { part, card } = shots.phone
+  const { part, added } = shots.phone
   const message = getMessagePicture(frame)
   const messageIn = interpolate(frame, [SPEECH_FROM, SPEECH_FROM + 8], [0, 1], CLAMP)
-  const messageOut = interpolate(frame, [ANSWERED_AT, ANSWERED_AT + 10], [1, 0], CLAMP)
-  const cardIn = spring({ frame: frame - ANSWERED_AT - 6, fps, config: { damping: 20, stiffness: 120 } })
-  const cardStart = `${((card.y - part.y) / part.height) * 100}%`
-  const cardEnd = `${((part.y + part.height - card.y - card.height) / part.height) * 100}%`
+  const answer = Math.min(frame - ANSWERED_AT, added - 1)
 
   return (
     <div
@@ -181,18 +177,15 @@ const PhoneScreen: React.FC<{ readonly frame: number }> = ({ frame }) => {
       {message !== null && (
         <Img
           src={getPicture(message)}
-          style={{ ...placePart(part, PHONE), opacity: messageIn * messageOut }}
+          style={{ ...placePart(part, PHONE), opacity: messageIn }}
         />
       )}
-      <Img
-        src={getPicture('answered')}
-        style={{
-          ...placePart(part, PHONE),
-          clipPath: `inset(${cardStart} 3% ${cardEnd} 3% round 18px)`,
-          opacity: interpolate(cardIn, [0, 0.6], [0, 1], CLAMP),
-          transform: `translateY(${(1 - cardIn) * 60}px)`,
-        }}
-      />
+      {answer >= 0 && (
+        <Img
+          src={getPicture(getNumbered('added', answer))}
+          style={{ position: 'absolute', inset: 0, width: '100%' }}
+        />
+      )}
       <Touch x="87.5%" y="94.3%" from={HOLD_FROM} to={RELEASED_AT} frame={frame} />
       <Touch x="87.5%" y="94.3%" from={SENT_AT} to={SENT_AT + 10} frame={frame} />
     </div>
