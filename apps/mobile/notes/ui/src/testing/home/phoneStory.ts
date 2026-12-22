@@ -2,13 +2,15 @@
  * The whole phone as one screen in a story: Plex, the notes and the chats of the vault the core in memory opens with,
  * a note or a chat opened over them, the settings, and the floating bar. The notes, files and vaults come through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. A story
- * sets the trouble of the core in `trouble` and the vaults on the phone in `onPhone`.
+ * sets the trouble of the core in `trouble`, the vaults on the phone in `onPhone`, the sentence the phone hears in
+ * `heard`, and the agent over the notes of the phone in `createAgent`.
  */
 import type { Meta } from '@storybook/vue3-vite'
 import { ref, shallowRef } from 'vue'
 import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
-import type { NoteRequest } from '@/entities/note'
+import type { NoteApi, NoteRequest } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
+import type { Agent } from '@/features/agent-chat'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SettingsScreen } from '@/pages/settings'
@@ -69,11 +71,12 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
       ),
     }),
   ],
-  render: (_args, { loaded }) => ({
+  render: (_args, { loaded, parameters }) => ({
     components: { HomeScreen, PlexTab, SettingsScreen },
     setup: () => {
       const phone = loaded['phone'] as Phone
       const message = ref('')
+      const createAgent = parameters['createAgent'] as ((notes: NoteApi) => Agent) | undefined
       const onVaultOpened = (opened: Vault) => {
         phone.lastPath.value = null
         phone.plexPath.value = null
@@ -84,8 +87,8 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
         ...phone,
         message,
         CHATS,
-        agent,
-        listen: useListeningStandIn(message),
+        agent: createAgent?.(phone.notes) ?? agent,
+        listen: useListeningStandIn(message, parameters['heard'] as string | undefined),
         onVaultOpened,
       }
     },

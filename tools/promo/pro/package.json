@@ -1,0 +1,28 @@
+{
+  "name": "@numen/promo-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion promo video project for Numen Pro (numen.md/pro)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts NumenProPromo out/numen-pro-promo.mp4 --codec=h264 --crf=20 --pixel-format=yuv420p",
+    "storyboard": "node storyboard.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
+    "@remotion/bundler": "^4.0.290",
+    "@remotion/cli": "^4.0.290",
+    "@remotion/renderer": "^4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290"
+  },
+  "overrides": {
+    "semver@7.5.3": "^7.8.6",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}

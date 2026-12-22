@@ -23,7 +23,8 @@ export interface FrameTab {
  *
  * The window around it holds the file tree of the Physics vault, with the row `selected` chosen, unless
  * `files` is false, and the note `notePath` in the panes a story does not take. `selected` is that note
- * when not given, and the folder of the chosen row is drawn open.
+ * when not given, and the folder of the chosen row is drawn open. `noteEdit` draws the note after an edit: the line
+ * `added` stands under the line `below`.
  */
 export interface Frame {
   readonly place: 'tab' | 'files' | 'title-bar' | 'title-status' | 'status-bar' | 'phone'
@@ -31,6 +32,7 @@ export interface Frame {
   readonly otherTabs?: readonly FrameTab[]
   readonly note?: 'before' | 'after'
   readonly notePath?: NotePath
+  readonly noteEdit?: { readonly below: string; readonly added: string }
   readonly share?: number
   readonly selected?: string
   readonly files?: boolean

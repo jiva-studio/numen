@@ -94,6 +94,38 @@ export const OnAMac: Story = {
   },
 }
 
+/** The note on entropy on a Mac, the vault in step. */
+export const EntropyOnAMac: Story = {
+  ...InTheWindow,
+  ...Synced,
+  tags: [],
+  parameters: {
+    frame: { place: 'title-status', notePath: 'Physics/Entropy.md', platform: 'mac' },
+  },
+}
+
+/** The note on a Mac without Numen Sync: the bar holds no status. */
+export const EntropyWithoutSync: Story = {
+  ...EntropyOnAMac,
+  ...Hidden,
+}
+
+/** The same note once a line added on another device has arrived. */
+export const EntropyChangedElsewhere: Story = {
+  ...EntropyOnAMac,
+  parameters: {
+    frame: {
+      place: 'title-status',
+      notePath: 'Physics/Entropy.md',
+      platform: 'mac',
+      noteEdit: {
+        below: '- Landauer, 1961 — what clearing one bit costs',
+        added: '- A fair coin has one bit',
+      },
+    },
+  },
+}
+
 /** The same note on a phone, where the vault is in step. */
 export const OnAPhone: Story = {
   ...Synced,

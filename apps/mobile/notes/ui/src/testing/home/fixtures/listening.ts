@@ -1,6 +1,6 @@
 /**
  * A stand-in for speech recognition on the phone screen: while a recording runs it writes one more word of a
- * fixed sentence into the message every 380 ms, after what the message held when the recording started.
+ * sentence into the message every 380 ms, after what the message held when the recording started.
  */
 import { onBeforeUnmount, type Ref } from 'vue'
 
@@ -8,9 +8,8 @@ import { onBeforeUnmount, type Ref } from 'vue'
 export const HEARD =
   'Add to the launch checklist: Marco runs the load test on Thursday and Lena writes the guide'
 
-const SAID = HEARD.split(' ')
-
-export function useListeningStandIn(message: Ref<string>) {
+export function useListeningStandIn(message: Ref<string>, sentence = HEARD) {
+  const words = sentence.split(' ')
   let ticker: ReturnType<typeof setInterval> | undefined
   let before = ''
   let heard = 0
@@ -28,8 +27,8 @@ export function useListeningStandIn(message: Ref<string>) {
     before = message.value
     heard = 0
     ticker = setInterval(() => {
-      heard = Math.min(heard + 1, SAID.length)
-      message.value = [before, ...SAID.slice(0, heard)].join(' ').trim()
+      heard = Math.min(heard + 1, words.length)
+      message.value = [before, ...words.slice(0, heard)].join(' ').trim()
     }, 380)
   }
 }
