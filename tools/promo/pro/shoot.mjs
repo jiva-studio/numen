@@ -53,10 +53,13 @@ const recordWindow = async (browser) => {
   await page.waitForTimeout(SETTLING)
   await save(page, 'window')
   const part = await field.evaluate((element) => {
-    const { x, y, width, height } = element
+    const { left, top, right, bottom } = element
       .closest('[style*="width: 100%"]')
       .getBoundingClientRect()
-    return { x, y, width, height }
+    // Even numbers are whole pixels at the scale of the window.
+    const x = Math.ceil(left / 2) * 2
+    const y = Math.ceil(top / 2) * 2
+    return { x, y, width: Math.floor((right - x) / 2) * 2, height: Math.floor((bottom - y) / 2) * 2 }
   })
   await field.click()
   for (const [index, letter] of [...QUESTION].entries()) {
