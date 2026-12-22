@@ -69,7 +69,7 @@ export const InTheWindow: Story = {
 | `status-bar` | Below the panes, where the window has no bar of its own. |
 | `title-status` | In the status slot at the end of the title bar; a popover it opens is drawn over the window. |
 
-`notePath` names the note of `vault.ts` the note pane shows, Entropy when not given. `noteEdit` draws that note after an edit: the line `added` under its line `below`. `selected` chooses a row of the file tree by its path, the shown note when not given, `files: false` draws the window without it, and `title` names the vault in the title bar. The window shots of `@numen/workbench` draw the same title bar with `hasBars` of `Window.stories.ts`.
+`notePath` names the note of `vault.ts` the note pane shows, Entropy when not given. `selected` chooses a row of the file tree by its path, the shown note when not given, `files: false` draws the window without it, and `title` names the vault in the title bar. The window shots of `@numen/workbench` draw the same title bar with `hasBars` of `Window.stories.ts`.
 
 ## Taking them
 

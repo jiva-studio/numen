@@ -1,5 +1,5 @@
 /**
- * Takes the app screens the video shows, from the stories that draw them, into public/screens.
+ * Takes the app screens of the agent scene, from the stories that draw them, into public/screens.
  *
  * Usage: PLUGINS=http://127.0.0.1:6231 PHONE=http://127.0.0.1:6232 node shoot.mjs [name...]
  *
@@ -13,16 +13,13 @@ const WINDOW = { base: process.env.PLUGINS, width: 1180, height: 740, scale: 2.5
 const PHONE = { base: process.env.PHONE, width: 390, height: 844, scale: 3 }
 
 const SCREENS = {
-  'mac-alone': [WINDOW, 'numensync-badge--entropy-without-sync'],
-  'mac-entropy': [WINDOW, 'numensync-badge--entropy-on-a-mac'],
-  'mac-entropy-changed': [WINDOW, 'numensync-badge--entropy-changed-elsewhere'],
-  'windows-plex': [WINDOW, 'plex-map--on-windows'],
-  'mac-agent': [WINDOW, 'agent-tab--about-a-fair-coin'],
-  'phone-vault': [PHONE, 'phone-home-screen-agent--the-vault'],
-  'phone-speaking': [PHONE, 'phone-home-screen-agent--speaking'],
-  'phone-send': [PHONE, 'phone-home-screen-agent--ready-to-send'],
-  'phone-answer': [PHONE, 'phone-home-screen-agent--answered'],
-  'phone-note': [PHONE, 'phone-home-screen-agent--the-changed-note'],
+  'agent-asked-mac': [WINDOW, 'agent-tab--asked-about-entropy'],
+  'agent-answered-mac': [WINDOW, 'agent-tab--about-entropy'],
+  'agent-phone': [PHONE, 'phone-home-screen-agent--the-vault'],
+  'agent-phone-starting': [PHONE, 'phone-home-screen-agent--starting-to-speak'],
+  'agent-phone-speaking': [PHONE, 'phone-home-screen-agent--speaking'],
+  'agent-phone-send': [PHONE, 'phone-home-screen-agent--ready-to-send'],
+  'agent-phone-answered': [PHONE, 'phone-home-screen-agent--answered'],
 }
 
 /** How long a story is given to draw and to play through its steps. */

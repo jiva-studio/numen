@@ -209,7 +209,6 @@ const VAULT: HostOptions = {
     "name://Landauer's principle": "Computation/Landauer's principle.md",
     'name://Boltzmann 1877': 'Reading/Boltzmann 1877.pdf',
     'name://Shannon entropy': 'Computation/Shannon entropy.md',
-    'name://Shannon 1948': 'Reading/Shannon 1948.pdf',
   },
 }
 
@@ -253,22 +252,21 @@ export const InTheWindow: Story = {
   },
 }
 
-const COIN: readonly Turn[] = [
-  { id: 'a', voice: 'prompt', text: 'Why does a fair coin have exactly one bit?' },
+const ENTROPY_QUESTION = 'What do my notes say about entropy?'
+
+const ABOUT_ENTROPY: readonly Turn[] = [
+  { id: 'a', voice: 'prompt', text: ENTROPY_QUESTION },
   {
     id: 'b',
     voice: 'response',
     text:
-      'Because one yes-or-no question settles the toss, and both answers are equally likely. ' +
-      '[[Shannon entropy]] says it the same way: a fair coin leaves one question open, and a coin ' +
-      'that always lands heads leaves none.\n\n' +
-      'The line is in your note [[Entropy]] too, under *Where the two meet*. The formula comes ' +
-      'from [[Shannon 1948]].',
+      'Two things.\n\n[[Entropy]] counts the ways a state could have been made. [[Shannon entropy]] ' +
+      'counts how much a message can still tell you.\n\n' +
+      "[[Landauer's principle]] connects them: clearing memory costs heat.",
   },
 ]
 
-/** The agent asked about a line of the note beside it, its answer linking to the notes it read. */
-export const AboutAFairCoin: Story = {
+const ABOUT_ENTROPY_WINDOW: Story = {
   tags: [],
   parameters: {
     frame: {
@@ -277,20 +275,30 @@ export const AboutAFairCoin: Story = {
       note: 'before',
       share: 0.45,
       notePath: 'Physics/Entropy.md',
-      noteEdit: {
-        below: '- Landauer, 1961 — what clearing one bit costs',
-        added: '- A fair coin has one bit',
-      },
     },
   },
-  render: () => ({
-    components: { Tab: createPaneTab(createRecordedState(COIN)) },
-    template: '<Tab />',
-  }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await waitFor(() => expect(canvas.getByText(byWholeText(COIN[0]!.text))).toBeVisible())
+    await waitFor(() => expect(canvas.getByText(byWholeText(ENTROPY_QUESTION))).toBeVisible())
   },
+}
+
+/** The agent just asked about the notes, before its answer. */
+export const AskedAboutEntropy: Story = {
+  ...ABOUT_ENTROPY_WINDOW,
+  render: () => ({
+    components: { Tab: createPaneTab(createRecordedState(ABOUT_ENTROPY.slice(0, 1))) },
+    template: '<Tab />',
+  }),
+}
+
+/** The agent asked about the notes, its answer linking to the ones it read. */
+export const AboutEntropy: Story = {
+  ...ABOUT_ENTROPY_WINDOW,
+  render: () => ({
+    components: { Tab: createPaneTab(createRecordedState(ABOUT_ENTROPY)) },
+    template: '<Tab />',
+  }),
 }
 
 const AGENT_ROWS = [

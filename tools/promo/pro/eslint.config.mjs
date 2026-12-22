@@ -1,4 +1,4 @@
-// Correctness and strictness for the Numen Pro Remotion promo project.
+// Correctness and strictness for the Numen Sync Remotion promo project.
 
 import js from '@eslint/js'
 import globals from 'globals'
@@ -9,11 +9,6 @@ export default [
   { ignores: ['node_modules/**', 'out/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  {
-    // The page functions of shoot.mjs run in the browser.
-    files: ['**/*.mjs'],
-    languageOptions: { globals: { ...globals.node, ...globals.browser } },
-  },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {

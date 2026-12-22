@@ -423,7 +423,7 @@ export const Scene1Hook: React.FC = () => {
         </div>
       </div>
 
-      {/* Beat 3: Meet Numen Sync Reveal */}
+      {/* Beat 3: Meet Numen Pro Reveal */}
       <div
         style={{
           display: 'flex',
@@ -445,7 +445,7 @@ export const Scene1Hook: React.FC = () => {
               lineHeight: 1.05,
             }}
           >
-            Numen <span style={{ color: COLORS.terracotta }}>Sync</span>
+            Numen <span style={{ color: COLORS.terracotta }}>Pro</span>
           </div>
           <div
             style={{
@@ -456,7 +456,7 @@ export const Scene1Hook: React.FC = () => {
               letterSpacing: '-0.01em',
             }}
           >
-            Your vaults on every device.
+            Your vaults and your agent, on every device.
           </div>
         </div>
       </div>

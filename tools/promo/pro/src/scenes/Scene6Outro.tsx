@@ -10,11 +10,11 @@ import { COLORS, FONTS } from '../theme'
 import { NumenLogo } from '../components/NumenLogo'
 
 /**
- * Scene 5 (40.0s - 45.0s / 300 frames):
+ * Scene 6:
  * Matches main Numen promo outro: official vector logo + expanding circular terracotta ring +
- * "Numen Sync" + "Your knowledge, everywhere — and only yours." + clean monospace "numen.md/sync".
+ * "Numen Pro" + "Your knowledge, everywhere — and only yours." + clean monospace "numen.md/pro".
  */
-export const Scene5Outro: React.FC = () => {
+export const Scene6Outro: React.FC = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
 
@@ -60,7 +60,7 @@ export const Scene5Outro: React.FC = () => {
           transform: `translateY(${(1 - titleIn) * 20}px)`,
         }}
       >
-        Numen <span style={{ color: COLORS.terracotta }}>Sync</span>
+        Numen <span style={{ color: COLORS.terracotta }}>Pro</span>
       </h1>
 
       <p
@@ -90,7 +90,7 @@ export const Scene5Outro: React.FC = () => {
           transform: `translateY(${(1 - urlIn) * 14}px)`,
         }}
       >
-        numen.md/sync
+        numen.md/pro
       </div>
     </AbsoluteFill>
   )

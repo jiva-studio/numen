@@ -1,18 +1,21 @@
 import type React from 'react'
 import { Composition } from 'remotion'
-import { NumenProPromo, type NumenProPromoProps } from './NumenProPromo'
-import { FPS, HEIGHT, SECONDS, WIDTH } from './theme'
+import { NumenProPromo } from './NumenProPromo'
+import { FPS, HEIGHT, TIMING, WIDTH } from './theme'
 
-const DEFAULTS: NumenProPromoProps = { layout: 'equal' }
-
-export const RemotionRoot: React.FC = () => (
-  <Composition
-    id="NumenProPromo"
-    component={NumenProPromo}
-    durationInFrames={Object.values(SECONDS).reduce((sum, seconds) => sum + seconds, 0) * FPS}
-    fps={FPS}
-    width={WIDTH}
-    height={HEIGHT}
-    defaultProps={DEFAULTS}
-  />
-)
+export const RemotionRoot: React.FC = () => {
+  return (
+    <Composition
+      id="NumenProPromo"
+      component={NumenProPromo}
+      durationInFrames={TIMING.totalFrames}
+      fps={FPS}
+      width={WIDTH}
+      height={HEIGHT}
+      defaultProps={{
+        hasVoiceover: true,
+        hasMusic: true,
+      }}
+    />
+  )
+}

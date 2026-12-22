@@ -43,11 +43,7 @@ const isTab = computed(() => props.frame.place === 'tab')
 const hasNote = computed(() => !isTab.value || props.frame.note !== undefined)
 const notePath = computed(() => props.frame.notePath ?? DEFAULT_NOTE)
 const noteTitle = computed(() => getNoteTitle(notePath.value))
-const noteText = computed(() => {
-  const text = NOTES[notePath.value]
-  const edit = props.frame.noteEdit
-  return edit ? text.replace(edit.below, `${edit.below}\n${edit.added}`) : text
-})
+const noteText = computed(() => NOTES[notePath.value])
 const selected = computed(
   () => props.frame.selected ?? (hasNote.value ? notePath.value : undefined),
 )
