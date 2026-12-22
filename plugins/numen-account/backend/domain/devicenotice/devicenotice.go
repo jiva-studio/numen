@@ -1,5 +1,5 @@
-// Package devicenotice tells the person when another device added or removed devices of the identity lately, or when the
-// recovery words undid changes of the devices, from the moments this device first saw each entry of the chain.
+// Package devicenotice tells the person when another device added a device to the identity lately, or when the recovery
+// words undid changes of the devices, from the moments this device first saw each entry of the chain.
 package devicenotice
 
 import (
@@ -71,16 +71,10 @@ func (s *Sightings) GetLatestNotice(chain identity.Chain, own []byte, now time.T
 	return text
 }
 
-// ListNotices returns the notices of the changes of the devices made by another device and of the forks, seen within the
+// ListNotices returns the notices of the devices added by another device and of the forks, seen within the
 // cooling-off time before now.
 func ListNotices(chain identity.Chain, own []byte, now time.Time, seen map[string]int64) []string {
 	var found []string
-	for _, revocation := range chain.GetRoster().ListDeviceRevocations() {
-		at, isRecent := getSightingAt(seen, revocation.ID, now)
-		if !bytes.Equal(revocation.By, own) && isRecent {
-			found = append(found, GetRevokedNotice(at))
-		}
-	}
 	for _, addition := range chain.GetRoster().ListDeviceAdditions() {
 		at, isRecent := getSightingAt(seen, addition.ID, now)
 		if !bytes.Equal(addition.By, own) && !bytes.Equal(addition.Device, own) && isRecent {
@@ -97,9 +91,6 @@ func ListNotices(chain identity.Chain, own []byte, now time.Time, seen map[strin
 
 func listEntries(chain identity.Chain) map[string]time.Time {
 	found := map[string]time.Time{}
-	for _, revocation := range chain.GetRoster().ListDeviceRevocations() {
-		found[hex.EncodeToString(revocation.ID[:])] = revocation.At
-	}
 	for _, addition := range chain.GetRoster().ListDeviceAdditions() {
 		found[hex.EncodeToString(addition.ID[:])] = addition.At
 	}
@@ -112,11 +103,6 @@ func getSightingAt(seen map[string]int64, id [32]byte, now time.Time) (at time.T
 }
 
 const noticeDate = "2 Jan 2006"
-
-// GetRevokedNotice returns the notice of a device another device removed at.
-func GetRevokedNotice(at time.Time) string {
-	return fmt.Sprintf("A device removed another device from the identity on %s. If it was not you, restore with the recovery words", at.Format(noticeDate))
-}
 
 // GetAddedNotice returns the notice of a device added by another device, which asks the person to restore when it was not them.
 func GetAddedNotice(at time.Time) string {
