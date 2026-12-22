@@ -48,7 +48,7 @@ export function useAgentModels(list: ListModels) {
     getModel: async (): Promise<Result<AgentModel, string>> => {
       if (chosen.value) return asValue(chosen.value)
       if (models.value.length === 0) await load()
-      const first = models.value[0]
+      const first = models.value.at(0)
       return first ? asValue(first) : asFailure(problem.value || WORDS.noModels)
     },
   }
