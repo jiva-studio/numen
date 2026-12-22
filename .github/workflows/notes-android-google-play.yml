@@ -106,6 +106,17 @@ jobs:
         working-directory: apps/mobile/notes
         run: make interface
 
+      # Maven Central answers 429 to a runner that downloads every dependency on each run. Only downloaded
+      # dependencies and the Gradle distribution are kept, no build output; the keystore stays in RUNNER_TEMP.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
+            ~/.gradle/wrapper/dists
+          key: gradle-notes-android-${{ hashFiles('apps/mobile/notes/android/**/*.lockfile', 'apps/mobile/notes/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-notes-android-
+
       - name: Build the signed bundle
         id: bundle
         working-directory: apps/mobile/notes/android
