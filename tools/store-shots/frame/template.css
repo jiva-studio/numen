@@ -49,13 +49,13 @@ body {
   position: absolute;
   inset: -4vh -8vw;
   z-index: -1;
-  background: radial-gradient(closest-side, rgb(228 235 224 / 0.5), rgb(228 235 224 / 0.3) 50%, rgb(228 235 224 / 0));
+  background: radial-gradient(closest-side, var(--glow-strong), var(--glow-soft) 50%, var(--glow-none));
   backdrop-filter: blur(5px);
-  mask-image: radial-gradient(closest-side, #000 35%, transparent);
+  mask-image: radial-gradient(closest-side, var(--mask) 35%, transparent);
 }
 
 #caption em {
-  color: #a85424;
+  color: var(--stress);
   font-style: normal;
 }
 
@@ -66,8 +66,8 @@ body {
   border-radius: 4.8vh;
   background: var(--deep);
   box-shadow:
-    0 3.5vh 7vh -1vh rgb(38 30 22 / 0.5),
-    0 1vh 2.5vh rgb(38 30 22 / 0.3);
+    0 3.5vh 7vh -1vh var(--shadow-deep),
+    0 1vh 2.5vh var(--shadow-near);
 }
 
 .badge {
@@ -78,13 +78,13 @@ body {
   align-items: center;
   gap: 1vh;
   padding: 0.8vh 1.8vh 0.8vh 0.8vh;
-  border: 0.35vh solid #fff;
+  border: 0.35vh solid var(--badge-rim);
   border-radius: 999px;
   background: var(--tone);
   color: var(--tone-ink);
   box-shadow:
-    0 0.45vh 0 rgb(38 30 22 / 0.22),
-    0 1.4vh 2.4vh -0.6vh rgb(38 30 22 / 0.4);
+    0 0.45vh 0 var(--badge-edge),
+    0 1.4vh 2.4vh -0.6vh var(--badge-drop);
   white-space: nowrap;
 }
 
@@ -99,7 +99,7 @@ body {
   inline-size: 4.4vh;
   block-size: 4.4vh;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.9);
+  background: var(--disc);
 }
 
 .badge .glyph {
@@ -136,11 +136,11 @@ body {
 }
 
 /* Warm tones that sit on the sage desk; the badges of one picture take different ones. */
-.is-tone-0 { --tone: #a85424; --tone-ink: #fff; }
-.is-tone-1 { --tone: #e0a93b; --tone-ink: #221e1b; }
-.is-tone-2 { --tone: #7e5873; --tone-ink: #fff; }
-.is-tone-3 { --tone: #3f6f68; --tone-ink: #fff; }
-.is-tone-4 { --tone: #fbf3e2; --tone-ink: #221e1b; }
+.is-tone-0 { --tone: var(--tone-0); --tone-ink: var(--tone-0-ink); }
+.is-tone-1 { --tone: var(--tone-1); --tone-ink: var(--tone-1-ink); }
+.is-tone-2 { --tone: var(--tone-2); --tone-ink: var(--tone-2-ink); }
+.is-tone-3 { --tone: var(--tone-3); --tone-ink: var(--tone-3-ink); }
+.is-tone-4 { --tone: var(--tone-4); --tone-ink: var(--tone-4-ink); }
 
 .phone::after {
   content: '';

@@ -10,6 +10,27 @@
   --muted: #49423b;
   --deep: #191715;
   --field: linear-gradient(120deg, #c2cebf, #a5b5a4);
+  --stress: #a85424;
+  --glow-strong: rgb(228 235 224 / 0.5);
+  --glow-soft: rgb(228 235 224 / 0.3);
+  --glow-none: rgb(228 235 224 / 0);
+  --mask: #000;
+  --shadow-deep: rgb(38 30 22 / 0.5);
+  --shadow-near: rgb(38 30 22 / 0.3);
+  --badge-edge: rgb(38 30 22 / 0.22);
+  --badge-drop: rgb(38 30 22 / 0.4);
+  --badge-rim: #fff;
+  --disc: rgb(255 255 255 / 0.9);
+  --tone-0: #a85424;
+  --tone-0-ink: #fff;
+  --tone-1: #e0a93b;
+  --tone-1-ink: #221e1b;
+  --tone-2: #7e5873;
+  --tone-2-ink: #fff;
+  --tone-3: #3f6f68;
+  --tone-3-ink: #fff;
+  --tone-4: #fbf3e2;
+  --tone-4-ink: #221e1b;
 }
 
 .is-feature {
