@@ -7,26 +7,33 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
-import { Lock, Laptop, Smartphone, ShieldCheck } from 'lucide-react'
+import { Lock, ShieldCheck } from 'lucide-react'
 import { COLORS, FONTS } from '../theme'
 import { ChapterPill } from '../components/ChapterPill'
+import { MiniLaptop, MiniPhone } from '../components/MiniDevices'
 
-/**
- * Scene 3 (21.5s - 31.5s / 600 frames):
- * Smooth 3-stage encryption journey with ZERO overlap on Mac or Phone:
- * - Stage 1 (0 - 135f): Readable note sits cleanly beside Your Mac (x = -290px).
- * - Stage 2 (135 - 375f): Glides to center (x = 0), smoothly morphs colors/blur/lock into sealed dark capsule
- *   with a sweeping terracotta encryption wave -> "Not even we can read a single word."
- * - Stage 3 (375 - 575f): Glides beside Your Phone (x = +290px, NEVER overlapping Phone at +640px)
- *   and smoothly decrypts back into the readable note as Phone glows synced green!
- */
+const LAPTOP_WIDTH = 470
+const PHONE_WIDTH = 240
+const CARD_WIDTH = 570
+/** The inner edges of the devices, from the middle of the picture. */
+const LAPTOP_EDGE = -420
+const PHONE_EDGE = 570
+const GAP = 34
+
+const LAPTOP_X = LAPTOP_EDGE - LAPTOP_WIDTH / 2
+const PHONE_X = PHONE_EDGE + PHONE_WIDTH / 2
+const CARD_START = LAPTOP_EDGE + GAP + CARD_WIDTH / 2
+const CARD_END = PHONE_EDGE - GAP - CARD_WIDTH / 2
+const CARD_MIDDLE = (CARD_START + CARD_END) / 2
+
+/** A note leaves the laptop, travels sealed, and opens again at the phone. */
 export const Scene3Private: React.FC = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
 
   const intro = spring({ frame: frame - 8, fps, config: { damping: 18, stiffness: 110 } })
 
-  // 3-stop horizontal choreography: -290 (beside Mac) -> 0 (center) -> +290 (beside Phone)
+  const leave = spring({ frame: frame - 34, fps, config: { damping: 20, stiffness: 80 } })
   const moveToCenter = spring({ frame: frame - 115, fps, config: { damping: 18, stiffness: 70 } })
   const moveToPhone = spring({ frame: frame - 370, fps, config: { damping: 18, stiffness: 70 } })
 
@@ -63,15 +70,21 @@ export const Scene3Private: React.FC = () => {
     extrapolateRight: 'clamp',
   })
 
-  // Card position stays strictly between -290 and +290 (devices are at -640 and +640)
-  const cardX = interpolate(moveToCenter, [0, 1], [-290, 0]) + interpolate(moveToPhone, [0, 1], [0, 290])
+  const cardX = interpolate(
+    leave + moveToCenter + moveToPhone,
+    [0, 1, 2, 3],
+    [LAPTOP_X, CARD_START, CARD_MIDDLE, CARD_END],
+  )
 
   // Smooth color interpolation (never snaps!)
   const cardBg = interpolateColors(sealed, [0, 1], ['#FFFFFF', '#1F1C19'])
   const cardBorder = interpolateColors(sealed, [0, 1], ['#E5DFD3', '#A85424'])
   const noteBlur = interpolate(sealed, [0, 0.6], [0, 10], { extrapolateRight: 'clamp' })
 
-  const pathProgress = moveToCenter * 0.5 + moveToPhone * 0.5
+  const path = PHONE_EDGE - LAPTOP_EDGE
+  const travelled = interpolate(moveToCenter + moveToPhone, [0, 2], [0.1, 1], {
+    extrapolateRight: 'clamp',
+  })
 
   return (
     <AbsoluteFill
@@ -110,129 +123,51 @@ export const Scene3Private: React.FC = () => {
           justifyContent: 'center',
         }}
       >
-        {/* Horizontal path spanning between far-left Mac (-640) and far-right Phone (+640) */}
-        <svg width={1500} height={120} style={{ position: 'absolute' }}>
+        <svg
+          width={1920}
+          height={120}
+          viewBox="-960 -60 1920 120"
+          style={{ position: 'absolute', opacity: intro }}
+        >
           <line
-            x1={160}
-            y1={60}
-            x2={1340}
-            y2={60}
+            x1={LAPTOP_EDGE}
+            x2={PHONE_EDGE}
             stroke={COLORS.paperBorder}
             strokeWidth={3}
             strokeDasharray="8 10"
           />
           <line
-            x1={160}
-            y1={60}
-            x2={160 + 1180 * pathProgress}
-            y2={60}
+            x1={LAPTOP_EDGE}
+            x2={LAPTOP_EDGE + path * travelled * leave}
             stroke={COLORS.terracotta}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-            opacity={0.75}
+            strokeWidth={4}
           />
         </svg>
 
-        {/* Left endpoint: Your Mac at -640px (96px icon centered on exact y=50% axis; label positioned below) */}
-        <div
-          style={{
-            position: 'absolute',
-            transform: 'translateX(-640px)',
-            width: 96,
-            height: 96,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: intro,
-          }}
-        >
-          <div
-            style={{
-              width: 96,
-              height: 96,
-              borderRadius: 24,
-              backgroundColor: COLORS.paperElevated,
-              border: `2px solid ${COLORS.paperBorder}`,
-              boxShadow: '0 16px 36px rgba(34, 30, 27, 0.08)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Laptop size={40} color={COLORS.ink} />
-          </div>
-          <span
-            style={{
-              position: 'absolute',
-              top: 112,
-              whiteSpace: 'nowrap',
-              fontSize: 17,
-              fontWeight: 700,
-              color: COLORS.inkSoft,
-            }}
-          >
-            Your Mac
-          </span>
-        </div>
+        <Endpoint x={LAPTOP_X} intro={intro} label="Your Mac" arrived={0}>
+          <MiniLaptop width={LAPTOP_WIDTH} screen="screens/sync-mac-light.webp" />
+        </Endpoint>
+        <Endpoint x={PHONE_X} intro={intro} label="Your Phone" arrived={decryptT}>
+          <MiniPhone
+            width={PHONE_WIDTH}
+            before="screens/agent/phone.webp"
+            after="screens/sync-note-phone-light.webp"
+            arrived={decryptT}
+          />
+        </Endpoint>
 
-        {/* Right endpoint: Your Phone at +640px (96px icon centered on exact y=50% axis; label positioned below) */}
-        <div
-          style={{
-            position: 'absolute',
-            transform: 'translateX(640px)',
-            width: 96,
-            height: 96,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: intro,
-          }}
-        >
-          <div
-            style={{
-              width: 96,
-              height: 96,
-              borderRadius: 24,
-              backgroundColor: COLORS.paperElevated,
-              border: decryptT > 0.4
-                ? `2px solid rgba(46, 125, 79, 0.5)`
-                : `2px solid ${COLORS.paperBorder}`,
-              boxShadow: decryptT > 0.4
-                ? '0 16px 38px rgba(46, 125, 79, 0.16)'
-                : '0 16px 36px rgba(34, 30, 27, 0.08)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Smartphone size={40} color={decryptT > 0.4 ? COLORS.syncedGreen : COLORS.ink} />
-          </div>
-          <span
-            style={{
-              position: 'absolute',
-              top: 112,
-              whiteSpace: 'nowrap',
-              fontSize: 17,
-              fontWeight: 700,
-              color: decryptT > 0.4 ? COLORS.syncedGreen : COLORS.inkSoft,
-            }}
-          >
-            Your Phone
-          </span>
-        </div>
-
-        {/* Traveling Note Card (420px wide -> edges at -500..-80, -210..+210, +80..+500 -> ZERO overlap with ±640!) */}
         <div
           style={{
             position: 'relative',
-            width: 420,
-            padding: '32px 34px',
+            width: CARD_WIDTH,
+            boxSizing: 'border-box',
+            padding: '26px 30px',
             borderRadius: 28,
             backgroundColor: cardBg,
             border: `2px solid ${cardBorder}`,
             boxShadow: `0 30px 72px rgba(25, 23, 21, ${interpolate(sealed, [0, 1], [0.11, 0.30])})`,
-            transform: `translateX(${cardX}px) scale(${0.94 + intro * 0.06})`,
-            opacity: intro,
+            transform: `translateX(${cardX}px) scale(${0.5 + leave * 0.5})`,
+            opacity: interpolate(leave, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' }),
             overflow: 'hidden',
           }}
         >
@@ -269,7 +204,7 @@ export const Scene3Private: React.FC = () => {
             >
               <span
                 style={{
-                  fontSize: 13,
+                  fontSize: 16,
                   fontWeight: 700,
                   letterSpacing: '0.08em',
                   textTransform: 'uppercase',
@@ -281,19 +216,19 @@ export const Scene3Private: React.FC = () => {
             </div>
             <div
               style={{
-                fontSize: 25,
+                fontSize: 33,
                 fontWeight: 700,
                 color: COLORS.ink,
                 letterSpacing: '-0.02em',
-                marginBottom: 12,
+                marginBottom: 10,
               }}
             >
               Entropy as missing information
             </div>
             <div
               style={{
-                fontSize: 17,
-                lineHeight: 1.5,
+                fontSize: 22,
+                lineHeight: 1.45,
                 color: COLORS.inkSoft,
                 fontStyle: 'italic',
               }}
@@ -314,7 +249,6 @@ export const Scene3Private: React.FC = () => {
               gap: 16,
               opacity: sealed,
               transform: `scale(${0.92 + sealed * 0.08})`,
-              padding: 28,
             }}
           >
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -348,7 +282,7 @@ export const Scene3Private: React.FC = () => {
 
             <div
               style={{
-                fontSize: 22,
+                fontSize: 27,
                 fontWeight: 700,
                 color: '#F4F1EA',
                 letterSpacing: '-0.01em',
@@ -418,3 +352,38 @@ export const Scene3Private: React.FC = () => {
     </AbsoluteFill>
   )
 }
+
+interface EndpointProps {
+  readonly x: number
+  readonly intro: number
+  readonly label: string
+  /** How far the note has arrived, from 0 to 1. */
+  readonly arrived: number
+  readonly children: React.ReactNode
+}
+
+const Endpoint: React.FC<EndpointProps> = ({ x, intro, label, arrived, children }) => (
+  <div
+    style={{
+      position: 'absolute',
+      transform: `translate(${x}px, ${(1 - intro) * 24}px)`,
+      opacity: intro,
+    }}
+  >
+    {children}
+    <div
+      style={{
+        position: 'absolute',
+        top: 'calc(100% + 20px)',
+        left: 0,
+        right: 0,
+        textAlign: 'center',
+        fontSize: 20,
+        fontWeight: 700,
+        color: interpolateColors(arrived, [0, 1], [COLORS.inkSoft, COLORS.syncedGreen]),
+      }}
+    >
+      {label}
+    </div>
+  </div>
+)
