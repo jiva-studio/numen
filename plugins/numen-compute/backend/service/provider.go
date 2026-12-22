@@ -109,6 +109,9 @@ func (p *provider) getFailure(ctx context.Context, err error) error {
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {
 		return connection.NewTryNextError(connection.ReasonRateLimited, p.embed.GetWaitUntil(limit.Until))
 	}
+	if limited, isLimited := errors.AsType[session.SignInLimitedError](err); isLimited {
+		return connection.NewTryNextError(connection.ReasonRateLimited, limited.RetryAfter)
+	}
 	if errors.Is(err, session.ErrModelNotInPlan) {
 		return connection.NewStopError(connection.ReasonPaymentRequired)
 	}

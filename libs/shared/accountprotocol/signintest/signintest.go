@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const (
@@ -44,6 +45,7 @@ type Server struct {
 	challenges map[string]*accountv1.GetChallengeResponse
 	signIns    int
 	issued     uint64
+	limitedFor time.Duration
 }
 
 // NewServer starts a service that opens sessions with the tokens in order, the last one again once they run out,
@@ -69,10 +71,22 @@ func (s *Server) CountSignIns() int {
 	return s.signIns
 }
 
-// GetChallenge gives a challenge for the key, valid for a minute, that names the address of the service.
+// LimitChallenges refuses every challenge from now on as over the rate limit of the server, naming the wait retryAfter, as
+// the account server does; a zero wait gives challenges again.
+func (s *Server) LimitChallenges(retryAfter time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limitedFor = retryAfter
+}
+
+// GetChallenge gives a challenge for the key, valid for a minute, that names the address of the service, unless
+// LimitChallenges refuses it.
 func (s *Server) GetChallenge(_ context.Context, req *connect.Request[accountv1.GetChallengeRequest]) (*connect.Response[accountv1.GetChallengeResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.limitedFor > 0 {
+		return nil, newRateLimitedError(s.limitedFor)
+	}
 	s.issued++
 	seed := sha256.Sum256(binary.BigEndian.AppendUint64(req.Msg.GetDeviceSignKey(), s.issued))
 	challenge := &accountv1.GetChallengeResponse{
@@ -95,4 +109,12 @@ func (s *Server) SignIn(_ context.Context, req *connect.Request[accountv1.SignIn
 	token := s.tokens[min(s.signIns, len(s.tokens)-1)]
 	s.signIns++
 	return connect.NewResponse(&accountv1.SignInResponse{SessionToken: token, ExpiresAt: s.now().Add(SessionLifetime).Unix()}), nil
+}
+
+func newRateLimitedError(wait time.Duration) error {
+	failure := connect.NewError(connect.CodeResourceExhausted, errors.New("too many requests"))
+	if detail, err := connect.NewErrorDetail(&accountv1.RateLimited{RetryAfterSeconds: checkedint.ClampUint32(int(wait / time.Second))}); err == nil {
+		failure.AddDetail(detail)
+	}
+	return failure
 }

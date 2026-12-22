@@ -46,8 +46,8 @@ type Operation func(ctx context.Context, call Call, payload []byte, send func(da
 type Provider map[string]Operation
 
 // NewHandler creates the Connect-RPC handler for the operations of a Provider. After it answers
-// connections.detected or an option list while no other call of the provider is open, it releases the
-// process through releaser; a nil releaser releases nothing.
+// connections.detected or an option list while no other call of the provider is open and the process has
+// served no other operation, it releases the process through releaser; a nil releaser releases nothing.
 func NewHandler(provider Provider, releaser Releaser) (string, http.Handler) {
 	return numenv1connect.NewProviderServiceHandler(&adapter{provider: provider, calls: &openCalls{releaser: releaser}})
 }
