@@ -115,11 +115,17 @@ func (t transcripts) appendBatch(ctx context.Context, key string, cues []transcr
 	return t.writeState(ctx, key, transcript.State{MS: ms, Size: int64(len(partial)), Failure: state.Failure})
 }
 
-func (t transcripts) finish(ctx context.Context, key string) error {
-	if err := t.store.Rename(ctx, getPartialName(key), getFileName(key)); err != nil {
+func (t transcripts) writeWhole(ctx context.Context, key string) error {
+	// The recorded version names the partial file, so that file stays until the whole one is recorded.
+	partial, err := t.store.Read(ctx, getPartialName(key))
+	if err != nil {
 		return err
 	}
-	return t.store.Delete(ctx, getStateName(key))
+	return t.store.Write(ctx, getFileName(key), partial)
+}
+
+func (t transcripts) deletePartial(ctx context.Context, key string) error {
+	return errors.Join(t.store.Delete(ctx, getPartialName(key)), t.store.Delete(ctx, getStateName(key)))
 }
 
 func (t transcripts) hasFailed(ctx context.Context, key string) (bool, error) {

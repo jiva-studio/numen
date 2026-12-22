@@ -70,7 +70,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 		return err
 	}
 	if isWhole {
-		return putWholeVersion(ctx, j)
+		return recordWhole(ctx, j)
 	}
 
 	if isSkipped, err := t.settleFailure(ctx, j); err != nil || isSkipped {
@@ -94,14 +94,21 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	if err := t.recognizeJob(ctx, j, model, raw); err != nil {
 		return rememberFailure(ctx, j, err)
 	}
-	err = j.store.finish(ctx, j.key)
+	err = j.store.writeWhole(ctx, j.key)
 	if errors.Is(err, host.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return putVersion(ctx, j, getFileName(j.key))
+	return recordWhole(ctx, j)
+}
+
+func recordWhole(ctx context.Context, j *job) error {
+	if err := putWholeVersion(ctx, j); err != nil {
+		return err
+	}
+	return j.store.deletePartial(ctx, j.key)
 }
 
 func (t *transcription) settleFailure(ctx context.Context, j *job) (bool, error) {

@@ -37,7 +37,7 @@ The version's text is the cues' words, one to a line. A search hit in a recordin
 
 Speech segments are detected first, and the model receives one segment at a time. Cues are appended to the partial file as they are produced, and after each batch `<hash>.state.json` records how many milliseconds have been reached and how many bytes the partial file held then. A batch that was not written completely extends the file beyond that size: the next run truncates the partial file to that size and repeats that batch.
 
-The version is stored after every batch, so the core splits the transcript into chunks again and a search finds what has been transcribed while the rest of the recording is still being processed. Work waiting for the queue runs between two batches.
+The version is stored after every batch, so the core splits the transcript into chunks again and a search finds what has been transcribed while the rest of the recording is still being processed. Work waiting for the queue runs between two batches. When the recording ends, the partial file is copied to `<hash>.jsonl`, the version is stored with that file, and then the partial file and the state are deleted: the version names a file that exists at every step.
 
 ## An edit
 
