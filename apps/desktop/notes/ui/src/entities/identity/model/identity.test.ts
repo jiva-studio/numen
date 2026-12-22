@@ -540,6 +540,7 @@ describe('the devices and the link of the identity store', () => {
       isRevoked: false,
       removal: 'none',
       removalDetail: '',
+      isAddedWithWords: false,
     },
     {
       name: 'Phone',
@@ -549,6 +550,7 @@ describe('the devices and the link of the identity store', () => {
       isRevoked: true,
       removal: 'none',
       removalDetail: '',
+      isAddedWithWords: false,
     },
   ] as const
 

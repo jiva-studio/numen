@@ -70,7 +70,7 @@ export interface LinkInfo {
  * that carry it, the server ended the sessions of the device, it is held for the logs the device wrote, or it failed. */
 type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
 
-/** One device of the account. `removalDetail` is the reason of a failed removal. */
+/** One device of the account. `removalDetail` is the reason of a failed removal; `isAddedWithWords` marks a device the recovery words added. */
 interface DeviceInfo {
   readonly name: string
   readonly fingerprint: string
@@ -79,6 +79,7 @@ interface DeviceInfo {
   readonly isRevoked: boolean
   readonly removal: DeviceRemoval
   readonly removalDetail: string
+  readonly isAddedWithWords: boolean
 }
 
 type Rpc<Name extends keyof Client<typeof IdentityService>> = Pick<
@@ -235,6 +236,7 @@ const readDevice = (device: ProtoDeviceInfo): DeviceInfo => ({
   isRevoked: device.isRevoked,
   removal: REMOVALS[device.removal] ?? 'none',
   removalDetail: device.removalDetail,
+  isAddedWithWords: device.isAddedWithWords,
 })
 
 const writeSheets = (sheets: readonly (readonly string[])[]) =>

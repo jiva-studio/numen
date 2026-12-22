@@ -20,14 +20,15 @@ func NewListDevices(d Deps) *ListDevices {
 
 // Execute returns the active devices of the chain of this device in the order they were added; the revoked ones are left out. A device
 // stays until the server took its revoke: one whose revoke waits shows where the removal stands, and one whose revoke failed shows the
-// reason. It returns ErrNoIdentity when this device holds none.
+// reason. A device the recovery words added is marked so. It returns ErrNoIdentity when this device holds none.
 func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, error) {
 	state, err := u.record.ReadState(ctx)
 	if err != nil {
 		return nil, err
 	}
-	active := state.Chain.GetRoster().ListActive()
-	listed := listDevices(active, state.Record.Device.SignerKey())
+	roster := state.Chain.GetRoster()
+	active := roster.ListActive()
+	listed := listDevices(roster, state.Record.Device.SignerKey())
 	store, release := u.revokes.hold()
 	defer release()
 	for at, device := range active {
@@ -42,14 +43,19 @@ func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, err
 	return listed, nil
 }
 
-func listDevices(devices []identitylib.Device, own []byte) []identitydomain.Device {
-	listed := make([]identitydomain.Device, 0, len(devices))
-	for _, device := range devices {
+func listDevices(roster identitylib.Roster, own []byte) []identitydomain.Device {
+	byDevice := map[string]bool{}
+	for _, addition := range roster.ListDeviceAdditions() {
+		byDevice[string(addition.Device)] = true
+	}
+	listed := make([]identitydomain.Device, 0, len(roster.ListActive()))
+	for _, device := range roster.ListActive() {
 		listed = append(listed, identitydomain.Device{
-			Name:        device.Name,
-			Fingerprint: device.Public.Fingerprint().String(),
-			AddedAt:     device.AddedAt,
-			IsThis:      bytes.Equal(device.Public.Sign, own),
+			Name:             device.Name,
+			Fingerprint:      device.Public.Fingerprint().String(),
+			AddedAt:          device.AddedAt,
+			IsThis:           bytes.Equal(device.Public.Sign, own),
+			IsAddedWithWords: !byDevice[string(device.Public.Sign)],
 		})
 	}
 	return listed

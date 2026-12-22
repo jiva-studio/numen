@@ -91,7 +91,7 @@ export interface LinkInfo {
 /** Where the removal of a device stands until the account server took its revoke. */
 export type DeviceRemoval = 'none' | 'pending' | 'signedOut' | 'held' | 'failed'
 
-/** One device of the identity. `removalDetail` is the reason of a failed removal. */
+/** One device of the identity. `removalDetail` is the reason of a failed removal; `isAddedWithWords` marks a device the recovery words added. */
 export interface DeviceInfo {
   readonly name: string
   readonly fingerprint: string
@@ -100,5 +100,6 @@ export interface DeviceInfo {
   readonly isRevoked: boolean
   readonly removal: DeviceRemoval
   readonly removalDetail: string
+  readonly isAddedWithWords: boolean
 }
 

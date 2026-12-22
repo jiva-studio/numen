@@ -11,6 +11,7 @@ const DEVICE: DeviceInfo = {
   isRevoked: false,
   removal: 'none',
   removalDetail: '',
+  isAddedWithWords: false,
 }
 
 describe('removal', () => {

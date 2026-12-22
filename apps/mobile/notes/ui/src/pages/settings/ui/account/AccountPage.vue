@@ -6,10 +6,11 @@
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
  * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
  * marked, each opening a sheet with its whole fingerprint, in lines of four groups, and, for another device, its
- * removal; with the link of a new one; and the deletion of the identity from this phone.
- * Removing a device and deleting the identity ask first.
+ * removal; with the link of a new one, and above them a note of each device that joined the identity since the page
+ * was last left; and the deletion of the identity from this phone. Removing a device and deleting the identity ask
+ * first. Leaving the page says so.
  */
-import { computed, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { Fingerprint } from '@lucide/vue'
 import { ActionSheet, CodeHeading, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -23,12 +24,16 @@ import { WORDS } from '../../words'
 const props = defineProps<{ identity: PhoneIdentity | undefined; isReplaceAsked: boolean; devices: Devices }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: [] }>()
+const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: []; leave: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const opened = shallowRef<DeviceRow | null>(null)
 const isDeleting = shallowRef(false)
 const code = computed(() => breakFingerprint(props.identity?.accountFingerprint ?? ''))
+
+onBeforeUnmount(() => {
+  emit('leave')
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onRemove(device: DeviceRow): void {
@@ -79,6 +84,7 @@ function onDelete(): void {
         @open="emit('restore')"
       />
     </SettingsGroup>
+    <PageNote v-for="text in devices.joined.value" :key="text" role="status">{{ text }}</PageNote>
     <SettingsGroup :title="WORDS.devices">
       <ValueRow
         v-for="device in devices.rows.value"

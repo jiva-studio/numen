@@ -30,9 +30,10 @@ import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
-import type { ScannerCamera } from '@numen/ui'
+import { getNow, type ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The settings the plugins of the phone declare, as their manifests do. */
 const DECLARING = [
@@ -104,8 +105,8 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 }
 
 /**
- * What a story starts the phone with; `answers` replace the answers of the plugin service, by method. The computer the
- * phone links with offers the identity of the computer.
+ * What a story starts the phone with; `answers` replace the answers of the plugin service, by method; `hasJoinedDevice`
+ * adds a device that joined the identity yesterday. The computer the phone links with offers the identity of the computer.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -116,6 +117,7 @@ export interface PhoneSetup {
   readonly words?: RecoveryWordsApi
   readonly camera?: ScannerCamera
   readonly themes?: SettingsApis['themes']
+  readonly hasJoinedDevice?: boolean
 }
 
 function createPluginSettings() {
@@ -151,6 +153,13 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   if (setup.hasIdentity !== false) await identityApi.createIdentity(RECOVERY_WORDS)
   if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
     await identityApi.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
+  }
+  if (setup.hasJoinedDevice === true) {
+    identity.addDevice({
+      name: 'Studio iMac',
+      fingerprint: '7C21 0A9F 33B8 E412 9D6C 05FA 81E7 2B90',
+      addedAt: new Date(getNow() - DAY_MS).toISOString(),
+    })
   }
   const subscription = setup.subscription ?? createSubscription('active')
   const vaults = createPhoneVaults()

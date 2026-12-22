@@ -35,6 +35,16 @@ export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start
 /** An identity whose recovery words were checked, and its devices, each with the first and the last group of its fingerprint. */
 export const Account: Story = { args: { start: ['account'] } }
 
+/** A device that joined the identity yesterday, noted above the devices until the page is left once. */
+export const AccountJoined: Story = {
+  args: { setup: { hasJoinedDevice: true }, start: ['account'] },
+  play: async ({ canvasElement }) => {
+    await expect(
+      await getCanvas(canvasElement).findByText(/^Studio iMac joined the identity \d{1,2} \w+( \d{4})?\. If it was not you, restore with the recovery words\.$/),
+    ).toBeVisible()
+  },
+}
+
 /** This device opens a sheet with its whole fingerprint, in lines of four groups, and no removal. */
 export const AccountThisDevice: Story = {
   args: { start: ['account'] },

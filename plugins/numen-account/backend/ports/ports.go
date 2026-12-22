@@ -69,13 +69,6 @@ type Shop interface {
 	CreatePortalSession(ctx context.Context) (string, error)
 }
 
-// EntrySightings keeps when this device first saw each device entry of the chain of the account, by the hex of the hash
-// of the entry, in seconds since the Unix epoch. It reads nil when nothing was written yet.
-type EntrySightings interface {
-	ReadEntrySightings(ctx context.Context) (map[string]int64, error)
-	WriteEntrySightings(ctx context.Context, seen map[string]int64) error
-}
-
 // Choices are the accounts whose person chose on this device to use the account server: they opened the plans, paid,
 // linked a license key, linked or removed a device, or restored an identity the server holds.
 type Choices interface {

@@ -2010,8 +2010,10 @@ type DeviceInfo struct {
 	Removal DeviceRemoval `protobuf:"varint,6,opt,name=removal,proto3,enum=numen.v1.DeviceRemoval" json:"removal,omitempty"`
 	// removal_detail is the reason a removal failed, set with DEVICE_REMOVAL_FAILED.
 	RemovalDetail string `protobuf:"bytes,7,opt,name=removal_detail,json=removalDetail,proto3" json:"removal_detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// is_added_with_words marks a device the recovery words added, not another device.
+	IsAddedWithWords bool `protobuf:"varint,8,opt,name=is_added_with_words,json=isAddedWithWords,proto3" json:"is_added_with_words,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DeviceInfo) Reset() {
@@ -2091,6 +2093,13 @@ func (x *DeviceInfo) GetRemovalDetail() string {
 		return x.RemovalDetail
 	}
 	return ""
+}
+
+func (x *DeviceInfo) GetIsAddedWithWords() bool {
+	if x != nil {
+		return x.IsAddedWithWords
+	}
+	return false
 }
 
 type ListDevicesRequest struct {
@@ -2641,7 +2650,7 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\x11CancelLinkRequest\"W\n" +
 	"\x12CancelLinkResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xef\x01\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\"\x9e\x02\n" +
 	"\n" +
 	"DeviceInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
@@ -2651,7 +2660,8 @@ const file_numen_v1_identity_proto_rawDesc = "" +
 	"\n" +
 	"is_revoked\x18\x05 \x01(\bR\tisRevoked\x121\n" +
 	"\aremoval\x18\x06 \x01(\x0e2\x17.numen.v1.DeviceRemovalR\aremoval\x12%\n" +
-	"\x0eremoval_detail\x18\a \x01(\tR\rremovalDetail\"\x14\n" +
+	"\x0eremoval_detail\x18\a \x01(\tR\rremovalDetail\x12-\n" +
+	"\x13is_added_with_words\x18\b \x01(\bR\x10isAddedWithWords\"\x14\n" +
 	"\x12ListDevicesRequest\"\x88\x01\n" +
 	"\x13ListDevicesResponse\x12.\n" +
 	"\adevices\x18\x01 \x03(\v2\x14.numen.v1.DeviceInfoR\adevices\x12)\n" +

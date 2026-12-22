@@ -108,13 +108,14 @@ func (h *Handler) ListDevices(
 	listed := make([]*v1.DeviceInfo, 0, len(devices))
 	for _, device := range devices {
 		listed = append(listed, &v1.DeviceInfo{
-			Name:          device.Name,
-			Fingerprint:   device.Fingerprint,
-			AddedAt:       device.AddedAt.UTC().Format(time.RFC3339),
-			IsThis:        device.IsThis,
-			IsRevoked:     device.IsRevoked,
-			Removal:       getRemovalCode(device.Removal),
-			RemovalDetail: device.RemovalDetail,
+			Name:             device.Name,
+			Fingerprint:      device.Fingerprint,
+			AddedAt:          device.AddedAt.UTC().Format(time.RFC3339),
+			IsThis:           device.IsThis,
+			IsRevoked:        device.IsRevoked,
+			Removal:          getRemovalCode(device.Removal),
+			RemovalDetail:    device.RemovalDetail,
+			IsAddedWithWords: device.IsAddedWithWords,
 		})
 	}
 	return connect.NewResponse(&v1.ListDevicesResponse{Devices: listed}), nil

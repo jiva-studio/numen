@@ -77,15 +77,17 @@ type Link struct {
 	Reason             LinkReason
 }
 
-// Device is one device of the account as the list of devices shows it.
+// Device is one device of the account as the list of devices shows it. IsAddedWithWords marks a device the recovery words
+// added, not another device.
 type Device struct {
-	Name          string
-	Fingerprint   string
-	AddedAt       time.Time
-	IsThis        bool
-	IsRevoked     bool
-	Removal       DeviceRemoval
-	RemovalDetail string
+	Name             string
+	Fingerprint      string
+	AddedAt          time.Time
+	IsThis           bool
+	IsRevoked        bool
+	IsAddedWithWords bool
+	Removal          DeviceRemoval
+	RemovalDetail    string
 }
 
 // DeviceRemoval is where the removal of a device stands until the server took its revoke.

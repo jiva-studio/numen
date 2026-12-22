@@ -13,7 +13,7 @@ const REMOVAL_PENDING = 1
 /** `getDeviceFingerprint` is the fingerprint of the phone, or undefined while it has no identity. */
 export function createDevicesCore(getDeviceFingerprint: () => string | undefined) {
   let isOtherRevoking = false
-  const joined: { name: string; fingerprint: string; addedAt: string }[] = []
+  const joined: { name: string; fingerprint: string; addedAt: string; isAddedWithWords?: boolean }[] = []
   const handlers = {
     listDevices: () => {
       const phone = getDeviceFingerprint()
@@ -51,9 +51,9 @@ export function createDevicesCore(getDeviceFingerprint: () => string | undefined
   }
   return {
     handlers,
-    /** Adds a device that joined the identity through a link of the phone. */
-    addDevice: (device: { name: string; fingerprint: string }) => {
-      joined.push({ ...device, addedAt: '2026-12-21T09:00:00Z' })
+    /** Adds a device that joined the identity, by default through a link of the phone on 21 December 2026. */
+    addDevice: (device: { name: string; fingerprint: string; addedAt?: string; isAddedWithWords?: boolean }) => {
+      joined.push({ addedAt: '2026-12-21T09:00:00Z', ...device })
     },
   }
 }
