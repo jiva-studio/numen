@@ -1,10 +1,8 @@
 import type React from 'react'
 import { Composition, Still } from 'remotion'
 import { NumenProPromo } from './NumenProPromo'
-import { Cover, type CoverKind } from './scenes/Cover'
+import { Cover } from './scenes/Cover'
 import { FPS, HEIGHT, TIMING, WIDTH } from './theme'
-
-const COVERS: readonly CoverKind[] = ['title', 'devices', 'both']
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -21,9 +19,7 @@ export const RemotionRoot: React.FC = () => {
           hasMusic: true,
         }}
       />
-      {COVERS.map((kind) => (
-        <Still key={kind} id={`Cover-${kind}`} component={Cover} width={WIDTH} height={HEIGHT} defaultProps={{ kind }} />
-      ))}
+      <Still id="Cover" component={Cover} width={WIDTH} height={HEIGHT} />
     </>
   )
 }
