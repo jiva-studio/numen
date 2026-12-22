@@ -132,7 +132,7 @@ export const Scene1Hook: React.FC = () => {
           viewBox="-800 -60 1600 120"
           style={{
             position: 'absolute',
-            top: '38%',
+            top: '42%',
             left: '50%',
             transform: 'translate(-50%, -50%)',
             overflow: 'visible',
@@ -146,7 +146,7 @@ export const Scene1Hook: React.FC = () => {
                 x2={x + GAP_END}
                 y1={0}
                 y2={0}
-                stroke="#D6CFC2"
+                stroke="#8FA08E"
                 strokeWidth={3}
                 strokeDasharray="6 6"
               />
@@ -175,7 +175,7 @@ export const Scene1Hook: React.FC = () => {
               key={c.key}
               style={{
                 position: 'absolute',
-                top: '38%',
+                top: '42%',
                 left: '50%',
                 width: CARD_W,
                 height: CARD_H,
@@ -187,8 +187,8 @@ export const Scene1Hook: React.FC = () => {
                 <div
                   style={{
                     ...CARD_LAYER,
-                    backgroundColor: 'rgba(255, 255, 255, 0.56)',
-                    border: '1.5px dashed #CFC7B8',
+                    backgroundColor: '#E9ECE3',
+                    border: '1.5px dashed #A9B2A3',
                     opacity: 1 - filled,
                   }}
                 />

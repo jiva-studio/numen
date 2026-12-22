@@ -8,13 +8,15 @@ export const COLORS = {
   paperElevated: '#FFFFFF',
   paperBorder: '#E5DFD3',
   ink: '#221E1B',
-  inkSoft: '#5A524A',
+  inkSoft: '#49423B',
   inkMuted: '#8B8177',
   terracotta: '#A85424',
   terracottaSoft: 'rgba(168, 84, 36, 0.12)',
   terracottaGlow: 'rgba(168, 84, 36, 0.24)',
   syncedGreen: '#2E7D4F',
   syncedBg: 'rgba(46, 125, 79, 0.12)',
+  desk: '#C2CEBF',
+  deskShade: '#A5B5A4',
   darkSquircle: '#191715',
 } as const
 

@@ -97,7 +97,7 @@ export const Scene4ZeroData: React.FC = () => {
       <div
         style={{
           position: 'absolute',
-          top: 250,
+          top: 315,
           left: 0,
           right: 0,
           display: 'flex',
@@ -108,9 +108,9 @@ export const Scene4ZeroData: React.FC = () => {
       >
         <div
           style={{
-            width: 960,
+            width: 1180,
             boxSizing: 'border-box',
-            padding: '26px 28px 28px',
+            padding: '34px 36px 36px',
             borderRadius: 28,
             backgroundColor: COLORS.paperElevated,
             border: `1.5px solid ${COLORS.paperBorder}`,
@@ -122,28 +122,28 @@ export const Scene4ZeroData: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: 22,
+              marginBottom: 28,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
               <div
                 style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 14,
+                  width: 60,
+                  height: 60,
+                  borderRadius: 17,
                   backgroundColor: COLORS.terracottaSoft,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <KeyRound size={24} color={COLORS.terracotta} />
+                <KeyRound size={30} color={COLORS.terracotta} />
               </div>
               <div>
-                <div style={{ fontSize: 24, fontWeight: 700, color: COLORS.ink, letterSpacing: '-0.015em' }}>
+                <div style={{ fontSize: 31, fontWeight: 700, color: COLORS.ink, letterSpacing: '-0.015em' }}>
                   Just your 12 private recovery words
                 </div>
-                <div style={{ fontSize: 16, color: COLORS.inkMuted, marginTop: 2 }}>
+                <div style={{ fontSize: 20, color: COLORS.inkMuted, marginTop: 3 }}>
                   Your only key — stored nowhere else, not even with us
                 </div>
               </div>
@@ -154,7 +154,7 @@ export const Scene4ZeroData: React.FC = () => {
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(4, 1fr)',
-              gap: 12,
+              gap: 14,
             }}
           >
             {RECOVERY_WORDS.map((word, idx) => {
@@ -170,7 +170,7 @@ export const Scene4ZeroData: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 12,
-                    padding: '16px 20px',
+                    padding: '20px 24px',
                     borderRadius: 16,
                     backgroundColor: COLORS.paper,
                     border: `1px solid ${COLORS.paperBorder}`,
@@ -181,10 +181,10 @@ export const Scene4ZeroData: React.FC = () => {
                   <span
                     style={{
                       fontFamily: FONTS.mono,
-                      fontSize: 14,
+                      fontSize: 17,
                       fontWeight: 600,
                       color: COLORS.inkMuted,
-                      width: 24,
+                      width: 30,
                     }}
                   >
                     {idx + 1}.
@@ -192,7 +192,7 @@ export const Scene4ZeroData: React.FC = () => {
                   <span
                     style={{
                       fontFamily: FONTS.mono,
-                      fontSize: 20,
+                      fontSize: 25,
                       fontWeight: 600,
                       color: COLORS.ink,
                     }}

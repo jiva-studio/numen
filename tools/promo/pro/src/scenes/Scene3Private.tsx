@@ -124,7 +124,7 @@ export const Scene3Private: React.FC = () => {
       <div
         style={{
           position: 'absolute',
-          top: 225,
+          top: 268,
           left: 0,
           right: 0,
           height: 440,
@@ -142,7 +142,7 @@ export const Scene3Private: React.FC = () => {
           <line
             x1={LAPTOP_EDGE}
             x2={PHONE_EDGE}
-            stroke={COLORS.paperBorder}
+            stroke="#8FA08E"
             strokeWidth={3}
             strokeDasharray="8 10"
           />
