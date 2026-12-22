@@ -1,6 +1,6 @@
 ---
 /**
- * The top of the Numen Pro page: what the subscription is and its plans side by side, each with its price, its usage
+ * The plans of Numen Pro side by side, each with its price, its usage
  * of Numen Compute as a multiple of Light, its storage, and the button that opens its checkout.
  */
 import { PUBLIC_PADDLE_CLIENT_TOKEN, PUBLIC_PADDLE_ENVIRONMENT } from 'astro:env/client'
@@ -41,18 +41,10 @@ const SUBSCRIBER_LINKS = [
 ]
 ---
 
-<section class="hero" id="pricing">
+<section class="band band--paper" id="pricing">
   <div class="container">
-    <div class="pricing-head">
-      <p class="eyebrow">
-        <span></span>
-        <b>Numen Pro</b>
-      </p>
-      <h1>Sync and agent in one plan.</h1>
-      <p class="hero-lede">
-        Numen is free and works on your computer alone. Numen Pro adds what needs a server: your vaults on every
-        computer, and an agent that is ready to use.
-      </p>
+    <div class="section-head">
+      <h2>Choose your plan.</h2>
     </div>
 
     <div class="pricing">
@@ -71,7 +63,7 @@ const SUBSCRIBER_LINKS = [
         {
           PLANS.map((plan) => (
             <li class:list={['pricing__plan', { 'pricing__plan--recommended': plan.id === RECOMMENDED }]}>
-              <h2 class="pricing__name">{plan.name}</h2>
+              <h3 class="pricing__name">{plan.name}</h3>
               <p class="pricing__text">{plan.text}</p>
               <p class="pricing__price">
                 <b data-price>{`$${plan.monthly}`}</b>

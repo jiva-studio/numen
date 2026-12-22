@@ -51,11 +51,11 @@ export const PROMO_VIDEO = getPromoVideoUrl(
   'numen-promo.mp4?v=2',
 )
 
-/** The demo video of Numen Sync. */
-export const SYNC_PROMO_VIDEO = getPromoVideoUrl(
-  import.meta.env.PUBLIC_NUMEN_SYNC_PROMO_VIDEO,
+/** The demo video of Numen Pro. */
+export const PRO_PROMO_VIDEO = getPromoVideoUrl(
+  import.meta.env.PUBLIC_NUMEN_PRO_PROMO_VIDEO,
   import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
-  'numen-sync-promo.mp4?v=2',
+  'numen-pro-promo.mp4',
 )
 
 /** The downloads of each operating system, as files of the newest stable release. */

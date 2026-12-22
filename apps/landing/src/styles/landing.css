@@ -1100,25 +1100,6 @@ a.mega-card:hover {
   margin-top: 2.5rem;
 }
 
-.sync-stage {
-  display: flex;
-}
-
-.sync-stage__desktop {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.feature__media.sync-stage__window {
-  width: 100%;
-}
-
-.feature__media.sync-stage__window img {
-  height: 100%;
-  object-fit: cover;
-}
-
 /* ------------------------ Band backgrounds ------------------------ */
 /* Neighbouring light bands take different backgrounds. */
 .band--paper {
@@ -1457,14 +1438,26 @@ h2 {
 }
 
 /* ---------------------------- Pricing ---------------------------- */
-.pricing-head {
+.pro-head {
   position: relative;
   max-width: 50rem;
   margin-bottom: 2.25rem;
 }
 
-.pricing-head .hero-lede {
+.pro-head .hero-lede {
   text-wrap: pretty;
+}
+
+.pro-poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.9rem;
+}
+
+#pricing .section-head {
+  margin-bottom: 2rem;
 }
 
 .pricing {
@@ -1779,10 +1772,6 @@ h2 {
   .pricing__text {
     margin-bottom: 1rem;
   }
-}
-
-#sync .sync-stage {
-  margin-top: 2.5rem;
 }
 
 .how {

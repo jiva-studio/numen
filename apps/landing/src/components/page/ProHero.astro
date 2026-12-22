@@ -1,0 +1,33 @@
+---
+/** The top of the Numen Pro page: what the subscription is, and the video that shows it. */
+import { Image } from 'astro:assets'
+import poster from '../../assets/promo-pro.webp'
+import PromoVideoTrigger from './PromoVideoTrigger.astro'
+import { PRO_PROMO_VIDEO } from './site'
+---
+
+<section class="hero">
+  <div class="container">
+    <div class="pro-head">
+      <p class="eyebrow">
+        <span></span>
+        <b>Numen Pro</b>
+      </p>
+      <h1>Sync and agent in one plan.</h1>
+      <p class="hero-lede">
+        Numen is free and works on your computer alone. Numen Pro adds what needs a server: your vaults on every
+        computer, and an agent that is ready to use.
+      </p>
+    </div>
+    <PromoVideoTrigger src={PRO_PROMO_VIDEO} label="Watch the video">
+      <Image
+        class="pro-poster"
+        src={poster}
+        alt="The Numen agent in the window on a computer and on a phone"
+        widths={[640, 1280, 1920]}
+        sizes="(max-width: 80rem) 100vw, 75rem"
+        loading="eager"
+      />
+    </PromoVideoTrigger>
+  </div>
+</section>

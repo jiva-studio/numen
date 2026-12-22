@@ -1,9 +1,10 @@
 ---
 /**
- * The page of Numen Pro, the one subscription: its plans, then what they give: sync and the agent.
+ * The page of Numen Pro, the one subscription: its video and its plans, then what they give: sync and the agent.
  */
 import Page from '../layouts/Page.astro'
 import SiteHeader from '../components/page/SiteHeader.astro'
+import ProHero from '../components/page/ProHero.astro'
 import PricingBand from '../components/page/PricingBand.astro'
 import FeatureRows from '../components/page/FeatureRows.astro'
 import type { Feature } from '../components/page/features'
@@ -63,10 +64,11 @@ const FAQ = [
   <SiteHeader product="pro" />
 
   <main>
+    <ProHero />
     <PricingBand />
-    <FeatureRows id="features" tone="paper" rows={FEATURES} />
+    <FeatureRows id="features" tone="cream" rows={FEATURES} />
     <SyncBand />
-    <FaqBand tone="paper" items={FAQ} />
+    <FaqBand tone="cream" items={FAQ} />
     <DownloadBand
       title={{ key: 'close_title_pro', text: 'Get Numen first. It is free.' }}
       lede={{

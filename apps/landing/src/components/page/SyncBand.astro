@@ -1,7 +1,6 @@
 ---
 /** How Numen Sync works: where the encryption happens, and the term of the account. */
 import LucideIcon from './LucideIcon.astro'
-import SyncStage from './SyncStage.astro'
 
 const PATH = [
   { icon: 'laptop', key: 'sync_path_1', title: 'Your device', text: 'Encrypts the files' },
@@ -19,7 +18,7 @@ const TERMS = [
 ]
 ---
 
-<section class="band band--cream" id="sync">
+<section class="band band--paper" id="sync">
   <div class="container">
     <div class="section-head">
       <p class="section-kicker">How sync works</p>
@@ -71,7 +70,5 @@ const TERMS = [
         }
       </div>
     </div>
-
-    <SyncStage />
   </div>
 </section>
