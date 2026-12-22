@@ -14,7 +14,7 @@ export interface NoteBaseline {
 }
 
 /** A note as the core returned it; the stamp is absent when the core named no file. */
-interface NoteRead {
+export interface NoteRead {
   readonly prose: string
   readonly stamp: NoteStamp | null
 }

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { asFailure, type Result } from '@numen/result'
-import type { NoteApi, NoteBaseline } from '../lib/note'
+import type { NoteApi, NoteBaseline, NoteRead } from '../lib/note'
 
 const NOT_READ_ERROR = 'The note has not been read yet.'
 
@@ -9,23 +9,45 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
   const prose = ref('')
   const isReading = ref(true)
   let hasRead = false
+  let readProse = ''
+  let lastRead = 0
+  let isRefreshPending = false
   let baseline: NoteBaseline | null = null
 
-  /** Reads the note into `prose`. */
+  const applyRead = (answer: NoteRead): void => {
+    prose.value = answer.prose
+    readProse = answer.prose
+    baseline = answer.stamp ? { prose: answer.prose, stamp: answer.stamp } : null
+    hasRead = true
+  }
+
+  const hasEdits = (): boolean => prose.value !== readProse
+
+  /** Reads the note into `prose`, then again when it changed while it was being read. */
   async function read(): Promise<Result<null>> {
     isReading.value = true
+    lastRead += 1
     try {
       const answer = await notes.readNote(path)
       if (!answer.ok) return answer
-      prose.value = answer.value.prose
-      baseline = answer.value.stamp
-        ? { prose: answer.value.prose, stamp: answer.value.stamp }
-        : null
-      hasRead = true
-      return { ok: true, value: null }
+      applyRead(answer.value)
     } finally {
       isReading.value = false
     }
+    if (isRefreshPending) await refresh()
+    return { ok: true, value: null }
+  }
+
+  /**
+   * Reads the note again after it changed underneath, once the read under way is done. Edits not yet written are
+   * kept, and so is the text shown when the note cannot be read.
+   */
+  async function refresh(): Promise<void> {
+    isRefreshPending = isReading.value
+    if (isRefreshPending || !hasRead || hasEdits()) return
+    const asked = ++lastRead
+    const answer = await notes.readNote(path)
+    if (answer.ok && asked === lastRead && !hasEdits()) applyRead(answer.value)
   }
 
   /** Writes `prose` against the version `read` gave; refuses until a read has succeeded. */
@@ -34,5 +56,5 @@ export function createOpenNote(notes: Pick<NoteApi, 'readNote' | 'writeNote'>, p
     return notes.writeNote(path, prose.value, baseline)
   }
 
-  return { prose, isReading, read, keep }
+  return { prose, isReading, read, refresh, keep }
 }
