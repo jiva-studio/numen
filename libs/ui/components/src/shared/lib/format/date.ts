@@ -1,4 +1,8 @@
-const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const DAY_MONTH = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+})
 const DAY_MONTH_YEAR = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'long',

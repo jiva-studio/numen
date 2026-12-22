@@ -59,7 +59,9 @@ function onClick(): void {
         v-if="props.detail"
         class="navigation-row__detail"
         :class="{ 'navigation-row__detail--wrapped': props.isDetailWrapped }"
-      >{{ props.detail }}</span>
+      >
+        {{ props.detail }}
+      </span>
     </span>
     <span v-for="mark in props.marks" :key="mark" class="navigation-row__mark">
       <Star :size="11" :stroke-width="2.25" aria-hidden="true" />
