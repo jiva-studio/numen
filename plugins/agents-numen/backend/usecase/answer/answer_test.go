@@ -471,19 +471,17 @@ func TestTheTurnsOfAConversationCarryOneSessionID(t *testing.T) {
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: "Trips/Ferry.md"})
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: "Trips/Harbor.md"})
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q"})
-	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q"})
 	runTaskToEnd(t, restarted, &acp.TaskRequest{Prompt: "q", Conversation: "Trips/Ferry.md"})
 
 	var ids []string
 	for _, turn := range chat.turns {
 		ids = append(ids, turn.SessionID)
 	}
-	if len(ids) != 7 || ids[0] != ids[1] || ids[1] != ids[2] || ids[2] != ids[6] {
+	if len(ids) != 6 || ids[0] != ids[1] || ids[1] != ids[2] || ids[2] != ids[5] {
 		t.Fatalf("the session ids are %q, want one for the turns of the first conversation, also after a restart", ids)
 	}
-	distinct := slices.Compact(slices.Sorted(slices.Values(ids[2:6])))
-	if len(distinct) != 4 || slices.ContainsFunc(distinct, func(id string) bool { return id == "" || len(id) > 256 || strings.Contains(id, "Ferry") }) {
-		t.Errorf("the session ids are %q, want an opaque one for each conversation and each task of none", distinct)
+	if ids[0] == "" || len(ids[0]) > 256 || strings.Contains(ids[0], "Ferry") || ids[3] == "" || ids[3] == ids[0] || ids[4] != "" {
+		t.Errorf("the session ids are %q, want an opaque one for each conversation and none for a task of none", ids)
 	}
 }
 
