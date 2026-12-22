@@ -4,7 +4,6 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
-import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, getCertificateFile, getKeyFile, test } from './test.js'
@@ -25,15 +24,7 @@ export interface OwnServer {
   stop(): Promise<void>
 }
 
-const getFreePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const probe = net.createServer()
-    probe.once('error', reject)
-    probe.listen(0, host, () => {
-      const { port } = probe.address() as net.AddressInfo
-      probe.close(() => resolve(port))
-    })
-  })
+const LISTENING = /numen debug server listening on (https:\/\/\S+)\n/
 
 const getSharedPairEnv = (): Record<string, string> => {
   const port = new URL(test.info().project.use.baseURL ?? '').port
@@ -99,12 +90,11 @@ export const startOwnServer = async (
   writeServerFiles(settings, installed, options.settings)
   // The server writes it once it is bound: a new connection waits for the handshake from then on.
   const certificate = path.join(root, 'certificate.pem')
-  const port = await getFreePort()
   const child: ChildProcess = spawn(
     path.join(repoRoot, 'apps/desktop/numen-notes-debug'),
-    [`-debug-http-addr=${host}:${port}`, '-debug-mock-ml', `-vault=${vault}`],
+    [`-debug-http-addr=${host}:0`, '-debug-mock-ml', `-vault=${vault}`],
     {
-      stdio: ['inherit', 'inherit', 'pipe'],
+      stdio: ['inherit', 'pipe', 'pipe'],
       env: {
         ...process.env,
         XDG_CONFIG_HOME: config,
@@ -119,6 +109,11 @@ export const startOwnServer = async (
       },
     },
   )
+  let stdout = ''
+  child.stdout?.on('data', (chunk: Buffer) => {
+    stdout += chunk.toString()
+    process.stdout.write(chunk)
+  })
   let stderr = ''
   child.stderr?.on('data', (chunk: Buffer) => {
     stderr += chunk.toString()
@@ -133,19 +128,20 @@ export const startOwnServer = async (
     // The plugin processes of the server may still write to its folders for a moment after it exits.
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
+  const getAddress = (): string | undefined => LISTENING.exec(stdout)?.[1]
   try {
     await expect
       .poll(
         () => {
           if (child.exitCode !== null) {
-            throw new Error(`the debug server did not start on port ${port}: ${stderr.trim()}`)
+            throw new Error(`the debug server did not start: ${stderr.trim()}`)
           }
-          return fs.existsSync(certificate)
+          return getAddress() !== undefined && fs.existsSync(certificate)
         },
         {
           intervals: [100],
           timeout: 60_000,
-          message: `the debug server did not start on port ${port}: ${stderr.trim()}`,
+          message: 'the debug server did not start',
         },
       )
       .toBe(true)
@@ -153,5 +149,5 @@ export const startOwnServer = async (
     await stop()
     throw error
   }
-  return { url: `https://${host}:${port}`, stop }
+  return { url: getAddress() ?? '', stop }
 }
