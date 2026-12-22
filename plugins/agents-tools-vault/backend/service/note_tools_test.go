@@ -165,7 +165,7 @@ func TestNoteEditOfANoteChangedDuringTheEditIsRejectedAndKeepsTheChange(t *testi
 	requireContent(t, v, "Heat.md", "# Heat\nHeat flows from hot to cold.\nReferences [[Entropy]]."+otherProgramLine)
 }
 
-func TestNoteEditTakesNoFingerprintAndNoteWriteDoes(t *testing.T) {
+func TestTheInputOfNoteEditHasNoFingerprintAndTheInputOfNoteWriteHasOne(t *testing.T) {
 	registry := newNoteRegistry(t)
 	requireKeys(t, "the input schema of note_edit", getSchemaProperties(t, getToolSchema(t, registry, "note_edit", false)),
 		[]string{"path", "oldText", "newText"}, []string{"fingerprint"})
