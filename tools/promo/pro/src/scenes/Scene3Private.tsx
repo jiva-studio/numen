@@ -327,8 +327,8 @@ export const Scene3Private: React.FC = () => {
             lineHeight: 1.16,
           }}
         >
-          Not even we can read{' '}
-          <span style={{ color: COLORS.terracotta }}>a single word.</span>
+          Only you can read{' '}
+          <span style={{ color: COLORS.terracotta }}>your notes.</span>
         </h2>
         <div
           style={{
