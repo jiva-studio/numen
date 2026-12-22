@@ -4,12 +4,15 @@ import type { PhonePluginHost } from './createPhonePluginHost'
 /** How the loader reaches the files of a plugin; the page package serves them where none is given. */
 type PluginFiles = Pick<Parameters<typeof createPluginLoader>[0], 'fetch' | 'importModule'>
 
-/** Loads and activates each plugin of `ids` from the files of the page package. */
+/** The loader of the plugins of the phone; its close deactivates them. */
+export type PhonePluginLoader = ReturnType<typeof createPluginLoader>
+
+/** Loads and activates each plugin of `ids` from the files of the page package, and returns their loader. */
 export async function startPhonePlugins(
   phone: PhonePluginHost,
   ids: readonly string[],
   files: PluginFiles = {},
-): Promise<void> {
+): Promise<PhonePluginLoader> {
   const loader = createPluginLoader({
     host: phone.host,
     styles: phone.styles,
@@ -19,4 +22,5 @@ export async function startPhonePlugins(
   await loader.trackPlugins(ids)
   await loader.start()
   for (const id of ids) await loader.activation.startPlugin(id)
+  return loader
 }

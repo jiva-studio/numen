@@ -2,22 +2,34 @@
 /**
  * The application: starts the core once and draws the home screen of the vault the core opened, with the plex of
  * the plugins and the settings of the phone in it, whose sheets of the plex settings draw the plex in small. Once the core opened another vault the home
- * screen is drawn again for it, so every part asks for the new vault. A core that does not start is said in place of
- * the screen.
+ * screen is drawn again for it, so every part asks for the new vault. A core that the phone unloaded while the app
+ * was away is started again when the app is shown, and the screen is drawn over it anew; a core that does not start
+ * fills the screen with the reason and Try again.
  */
 import { computed, defineComponent, h, markRaw, ref } from 'vue'
+import { Unplug } from '@lucide/vue'
+import { ErrorScreen } from '@numen/mobile-ui'
 import type { Vault } from '@/entities/vault'
-import { useAppStart } from '@/features/app-start'
+import { START_WORDS, useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
 import { PlexPreview, PlexTab } from '@/pages/plex'
 import { SettingsScreen, type SettingsApis } from '@/pages/settings'
+import { hasCoreMoved } from '@/shared/api/clients'
 import { openLink } from './links'
 import { startMobileApp } from './startMobileApp'
 
 /* --------------------------------- State ---------------------------------- */
-const { value: services, errorMessage: startError } = useAppStart(startMobileApp)
+const {
+  value: services,
+  errorMessage: startError,
+  isStarting,
+  retry,
+} = useAppStart(startMobileApp, {
+  isGone: (started) => hasCoreMoved(started.wire),
+  close: (started) => started.close(),
+})
 const message = ref('')
 const language = useDictationLanguage()
 const tabTransition = useTabTransition()
@@ -69,7 +81,7 @@ function onVaultOpened(vault: Vault): void {
   <main class="app">
     <HomeScreen
       v-if="services"
-      :key="services.openVault.value.id"
+      :key="`${services.wire.origin} ${services.wire.token} ${services.openVault.value.id}`"
       v-model:message="message"
       :vault="services.openVault.value"
       :notes="services.notes"
@@ -113,9 +125,17 @@ function onVaultOpened(vault: Vault): void {
         />
       </template>
     </HomeScreen>
-    <p v-else-if="startError" class="app__error" role="alert" data-testid="error">
-      {{ startError }}
-    </p>
+    <ErrorScreen
+      v-else-if="startError"
+      :title="START_WORDS.notStarted"
+      :text="startError"
+      :action-label="START_WORDS.tryAgain"
+      :is-busy="isStarting"
+      data-testid="error"
+      @act="retry"
+    >
+      <template #icon><Unplug /></template>
+    </ErrorScreen>
   </main>
 </template>
 
@@ -128,12 +148,5 @@ function onVaultOpened(vault: Vault): void {
   color: var(--numen-ink);
   font-family: var(--numen-font-sans);
   font-size: var(--numen-phone-text);
-}
-
-.app__error {
-  margin: 0;
-  padding: 4rem 1.5rem;
-  color: var(--numen-alarm);
-  line-height: var(--numen-line-height-relaxed);
 }
 </style>

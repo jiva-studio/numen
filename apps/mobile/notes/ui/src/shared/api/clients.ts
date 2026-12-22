@@ -71,6 +71,8 @@ export const createThemeClients = (transport: Transport) => createThemeRpc(trans
 
 export type ThemeClients = ReturnType<typeof createThemeClients>
 
+const getOrigin = (port: number): string => `http://127.0.0.1:${port}`
+
 /**
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the
  * services of its plugins, the wire the plugin frontends call their backends over, the service names of the Sync and
@@ -87,7 +89,7 @@ export async function startCore(): Promise<{
   readonly legal: { readonly terms: string; readonly privacy: string }
 }> {
   const { port, dir, token, syncService, accountService, termsUrl, privacyUrl } = await NumenCore.start()
-  const origin = `http://127.0.0.1:${port}`
+  const origin = getOrigin(port)
   return {
     port,
     dir,
@@ -98,4 +100,13 @@ export async function startCore(): Promise<{
     accountService,
     legal: { terms: termsUrl, privacy: privacyUrl },
   }
+}
+
+/**
+ * Asks the native plugin for the core again, which starts it anew when the phone unloaded its server, and returns
+ * whether the core now answers at another address or with another token than `wire`.
+ */
+export async function hasCoreMoved(wire: { readonly origin: string; readonly token: string }): Promise<boolean> {
+  const { port, token } = await NumenCore.start()
+  return getOrigin(port) !== wire.origin || token !== wire.token
 }

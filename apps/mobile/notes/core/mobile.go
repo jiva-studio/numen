@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -100,12 +99,17 @@ func (p mobilePlugins) stop(ctx context.Context) error {
 // Start opens the vault under dir and serves it. It returns the port, which the
 // server chooses.
 //
+// A server that still runs and still takes connections keeps its port. One whose
+// serve ended, or whose port no longer takes a connection, is closed and opened
+// again on a new port: the phone may take the socket of an application that was
+// away from the screen a long time.
+//
 // dir is the folder the platform provides for application data. The vault, the
 // index and the settings are stored under it.
 func (c *Core) Start(dir string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.running != nil && !c.running.isDown.Load() {
+	if c.running != nil && !c.running.isDown.Load() && isAccepting(c.running.port) {
 		return c.running.port, nil
 	}
 	if err := c.closeServer(); err != nil {
@@ -250,25 +254,6 @@ func setHomeFolders(dir string) error {
 		}
 	}
 	return nil
-}
-
-// localListener is a listener on a loopback port, and the port.
-type localListener struct {
-	net.Listener
-	port int
-}
-
-func listenLocal(ctx context.Context) (localListener, error) {
-	var listenConfig net.ListenConfig
-	listener, err := listenConfig.Listen(ctx, "tcp", "127.0.0.1:0")
-	if err != nil {
-		return localListener{}, err
-	}
-	addr, ok := listener.Addr().(*net.TCPAddr)
-	if !ok {
-		return localListener{}, errors.Join(fmt.Errorf("listening on %s, which is no TCP address", listener.Addr()), listener.Close())
-	}
-	return localListener{Listener: listener, port: addr.Port}, nil
 }
 
 // Stop closes the server and the vault behind it. Stopping what is not running

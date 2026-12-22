@@ -55,6 +55,8 @@ const COMPUTE_CHAT_LIMIT = 'md.numen.compute/chat-limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
+  readonly wire: { readonly origin: string; readonly token: string }
+  readonly close: () => Promise<void>
   readonly notes: NoteApi
   readonly files: FileApi & { readonly text: FileTextApi }
   readonly watchVault: WatchVaultChanges
@@ -148,11 +150,15 @@ export async function startMobileApp(): Promise<MobileServices> {
   const shipped = JSON.parse(
     String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
   ) as readonly string[]
-  runInBackground(
-    pluginSettings.api.read().then(() => startPhonePlugins(phone, shipped)),
-    reportFailure,
-  )
+  const loading = pluginSettings.api.read().then(() => startPhonePlugins(phone, shipped))
+  runInBackground(loading, reportFailure)
   return {
+    wire,
+    close: async (): Promise<void> => {
+      // A start that failed was reported where it ran.
+      const loader = await loading.catch(() => undefined)
+      await loader?.close()
+    },
     notes,
     files: {
       ...createFileApi(clients),
