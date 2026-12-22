@@ -71,7 +71,7 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 
 	var out service.TagAddOutput
 	failure := p.callTool(t, "tag_add", `{"notes":[`+
-		`{"path":"Quay.md","fingerprint":"`+quay+`","tags":["harbour","Projects/Web"]},`+
+		`{"path":"Quay.md","fingerprint":"`+quay+`","tags":["harbor","Projects/Web"]},`+
 		`{"path":"Dock.md","fingerprint":"`+dock+`","tags":["#Ships"]}]}`, &out)
 	if failure != "" {
 		t.Fatal(failure)
