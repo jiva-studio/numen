@@ -288,7 +288,7 @@ func TestAReachedLimitIsShownAsTheFailureOfTheTaskAndWritesNoTranscript(t *testi
 	w.waitUntilNoRun(t, lecture)
 
 	tasks := w.queue.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "the limit of Numen Compute is reached until 2027-01-01") {
+	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "the monthly limit is reached until 2027-01-01") {
 		t.Fatalf("the tasks are %+v, want one failed on the limit", tasks)
 	}
 	if version, _ := w.readLiveTranscript(t, lecture); version.Key != "" {

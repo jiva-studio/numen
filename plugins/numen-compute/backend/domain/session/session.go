@@ -23,13 +23,19 @@ var (
 	ErrInsecureAddress = errors.New("the server address must be https, or http on this computer")
 )
 
-// LimitReachedError means the Compute server refused a call over a limit of the account until a time.
+// LimitReachedError means the Compute server refused a call until a time: over the monthly limit of the account, or
+// with IsFreeUsePaused because the free use of all accounts is spent for the day.
 type LimitReachedError struct {
-	Until time.Time
+	Until           time.Time
+	IsFreeUsePaused bool
 }
 
 func (e LimitReachedError) Error() string {
-	return fmt.Sprintf("the limit of Numen Compute is reached until %s", e.Until.UTC().Format(time.DateOnly))
+	reason := "the monthly limit is reached"
+	if e.IsFreeUsePaused {
+		reason = "the free use is paused"
+	}
+	return fmt.Sprintf("%s until %s", reason, e.Until.UTC().Format(time.DateOnly))
 }
 
 // SignInLimitedError means the sign-in server refused a sign-in over its rate limit for RetryAfter.

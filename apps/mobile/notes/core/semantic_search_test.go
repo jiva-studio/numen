@@ -217,6 +217,30 @@ func TestTheWindowTurnsSemanticSearchOnThroughNumenCompute(t *testing.T) {
 	}
 }
 
+// With semantic search on and the monthly limit of Numen Compute reached, a search finds a note by its words, and the
+// phone reports the limit once.
+func TestANoteIsFoundByItsWordsAtTheMonthlyLimit(t *testing.T) {
+	stand := startComputeStandIn(t)
+	model := embedding.GetComputeModel()
+	stand.compute.SetModel(model.Name, model.Dimensions)
+	stand.compute.SetTokenLimit(0)
+	p, _ := startPhoneOnCompute(t, stand)
+	clients := newPhoneClients(p)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	if err := os.WriteFile(filepath.Join(p.dir, "vault", "Heron.md"), []byte(heronNote), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	turnSemanticSearchOn(ctx, t, clients, findSearchPlugin(ctx, t, clients).GetId(), findComputeRow(ctx, t, clients))
+	waitFor(ctx, t, "an embedding Numen Compute refuses", func() bool { return len(stand.compute.ListEmbedRequests()) > 0 })
+
+	waitFor(ctx, t, "the note found by its words", func() bool {
+		return slices.Contains(findPaths(ctx, t, clients, "heron", v1.SearchMode_SEARCH_MODE_HYBRID), "Heron.md")
+	})
+	expectMonthlyLimit(ctx, t, p)
+}
+
 // Semantic search turned on through Numen Compute on a phone without an identity creates the identity at its first
 // embedding, without a screen of the identity, and embeds the notes through Compute.
 func TestSemanticSearchThroughComputeCreatesTheIdentityAtItsFirstEmbedding(t *testing.T) {

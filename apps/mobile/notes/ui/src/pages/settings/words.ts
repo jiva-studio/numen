@@ -48,7 +48,7 @@ export const WORDS = {
   automatic: 'Automatic',
   // The identity and Numen Account, as the phone features and the desktop say them.
   noIdentity:
-    'Numen Sync needs an identity on this phone: a new one, or the identity of your computer from its 12 recovery words.',
+    'Sync needs an identity on this phone: a new one, or the identity of your computer from its 12 recovery words.',
   createIdentity: 'Create identity',
   createIdentityDetail: 'When you create it, write down the 12 recovery words.',
   restoreFromWords: 'Restore from words',
@@ -56,7 +56,8 @@ export const WORDS = {
   restoreHint: 'Enter your 12 recovery words.',
   restore: 'Restore',
   replaceTitle: 'Replace the identity of this device?',
-  replaceText: 'The identity of this device has no backup. Its free use of Numen Compute goes with it.',
+  replaceText:
+    'The identity of this device has no backup. Its free use of chat, dictation and semantic search goes with it.',
   replace: 'Replace',
   yourWords: 'Your recovery words',
   wordsHint: 'Save the 12 words outside this phone, in order: in a password manager, or on paper.',
@@ -106,7 +107,9 @@ export const WORDS = {
       'Your notes stay on your devices.',
       ...(role === 'owner' ? ['Your subscription is cancelled now and is not charged again.'] : []),
       ...(role === 'member'
-        ? ['Your key is released and can be linked to another identity. The buyer’s subscription continues.']
+        ? [
+            'Your key is released and can be linked to another identity. The buyer’s subscription continues.',
+          ]
         : []),
     ].join(' '),
   cloudDataDeleted: 'The cloud data of this identity is deleted. Syncing is stopped.',
@@ -118,7 +121,8 @@ export const WORDS = {
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
   plan: 'Plan',
-  planName: (name: string, isYearly: boolean): string => `${name} ${isYearly ? 'yearly' : 'monthly'}`,
+  planName: (name: string, isYearly: boolean): string =>
+    `${name} ${isYearly ? 'yearly' : 'monthly'}`,
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',

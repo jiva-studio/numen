@@ -248,10 +248,10 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	}
 }
 
-// A task on a Numen Compute account over its chat limit stops as rate limited, and by the time the window gets the
+// A task on a Numen Compute account over its monthly limit stops as rate limited, and by the time the window gets the
 // stopped call the core already holds the health item of Compute that names the day the limit ends: the first answer
 // of a watch of the health items opened after the call holds it.
-func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing.T) {
+func TestTheWindowReadsTheDayTheMonthlyLimitEndsAfterTheTaskStops(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
 	stand.compute.SetTokenLimit(0)
@@ -290,21 +290,28 @@ func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing
 		t.Fatalf("the task ended with %v, want a rate-limited stop", failure)
 	}
 
+	expectMonthlyLimit(ctx, t, p)
+}
+
+func expectMonthlyLimit(ctx context.Context, t *testing.T, p *phone) {
+	t.Helper()
 	watchCtx, stopWatch := context.WithCancel(ctx)
 	defer stopWatch()
-	var items []*v1.HealthItem
+	var texts []string
 	select {
-	case items = <-watchHealth(watchCtx, t, p.core, p.port):
+	case items := <-watchHealth(watchCtx, t, p.core, p.port):
+		for _, item := range items {
+			if item.GetPluginId() == computePlugin {
+				texts = append(texts, item.GetKey()+": "+item.GetText())
+			}
+		}
 	case <-ctx.Done():
 		t.Fatal("the health items gave no first answer")
 	}
-	want := "Numen Compute chat limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006, 15:04")
-	for _, item := range items {
-		if item.GetPluginId() == computePlugin && item.GetKey() == "chat-limit" && item.GetText() == want {
-			return
-		}
+	want := "limit: Monthly limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006")
+	if !slices.Equal(texts, []string{want}) {
+		t.Errorf("the health items of Compute are %q, want %q alone", texts, want)
 	}
-	t.Errorf("the first answer of the health items is %v, want the item %s/chat-limit reading %q", items, computePlugin, want)
 }
 
 func createIdentity(t *testing.T, p *phone) {

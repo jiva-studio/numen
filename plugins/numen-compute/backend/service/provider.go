@@ -51,7 +51,7 @@ func detectConnections(context.Context, connection.Call) ([]connection.DetectedC
 // logged with its cause: the host learns only its reason.
 func (p *provider) Chat(ctx context.Context, call connection.Call, request *llm.ChatRequest, send func(*llm.ChatFrame) error) (*llm.ChatFinish, error) {
 	finish, err := p.chat.Chat(ctx, call.Options[llm.OptionModel], request, send)
-	p.limits.Update(ctx, limitnotice.Chat, err)
+	p.limits.Update(ctx, err)
 	if err != nil {
 		if ctx.Err() == nil {
 			p.logFailure("chat with "+chatmodel.GetID(call.Options[llm.OptionModel]), err)
@@ -79,7 +79,7 @@ func (p *provider) ListModels(ctx context.Context, _ connection.Call, _ connecti
 func (p *provider) Embed(ctx context.Context, _ connection.Call, request *llm.EmbedRequest) (*llm.EmbedResult, error) {
 	vectors, err := p.embed.EmbedTexts(ctx, request.GetTexts())
 	if len(request.GetTexts()) > 0 {
-		p.limits.Update(ctx, limitnotice.Search, err)
+		p.limits.Update(ctx, err)
 	}
 	if err != nil {
 		return nil, p.getFailure(ctx, err)
