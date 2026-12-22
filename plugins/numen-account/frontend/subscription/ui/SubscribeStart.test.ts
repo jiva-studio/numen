@@ -5,10 +5,10 @@ import { getPlanOffer } from '../lib/subscriptionView'
 import SubscribeStart from './SubscribeStart.vue'
 
 const GIB = 2 ** 30
-const PLAN = { name: 'Pro', quotaBytes: 100 * GIB, currency: 'USD' }
+const PLAN = { name: 'Plus', quotaBytes: 100 * GIB, currency: 'USD' }
 const OFFERS = [
-  getPlanOffer({ ...PLAN, id: 'pro', priceCents: 1000, period: 'month' }),
-  getPlanOffer({ ...PLAN, id: 'pro-yearly', priceCents: 9600, period: 'year' }),
+  getPlanOffer({ ...PLAN, id: 'plus', priceCents: 1000, period: 'month' }),
+  getPlanOffer({ ...PLAN, id: 'plus-yearly', priceCents: 9600, period: 'year' }),
 ]
 
 const mounted: VueWrapper[] = []

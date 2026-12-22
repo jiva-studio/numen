@@ -25,20 +25,20 @@ export interface SubscriptionDates {
 /** How often a plan bills. */
 export type BillingPeriod = 'month' | 'year'
 
-/** The plan picked in "Choose a plan" by its period and its name, such as "Pro". */
+/** The plan picked in "Choose a plan" by its period and its name, such as "Plus". */
 export interface PlanPick {
   readonly period: BillingPeriod
   readonly name: string
 }
 
 /** The plan marked as recommended in "Choose a plan". */
-export const RECOMMENDED_NAME = 'Pro'
+export const RECOMMENDED_NAME = 'Plus'
 
 /** The pick "Choose a plan" opens with: the recommended plan by the month. */
 export const RECOMMENDED_PICK: PlanPick = { period: 'month', name: RECOMMENDED_NAME }
 
 /**
- * A plan the person can buy or move to: its period, its name such as "Pro", its storage such as "20 GB", its price for a
+ * A plan the person can buy or move to: its period, its name such as "Plus", its storage such as "20 GB", its price for a
  * month such as "$10" and the price of its period such as "$120". The prices are empty for a plan with no price.
  */
 export interface PlanOffer {
@@ -199,8 +199,8 @@ function formatPrice(cents: number, currency: string): string {
 
 const SELLER_PREFIX = /^Numen /
 
-/** The name of a plan inside the app, "Pro" for the product "Numen Pro". */
-export const getPlanTitle = (name: string): string => name.replace(SELLER_PREFIX, '')
+/** The name of a plan inside the app, "Plus" for the product "Numen Plus". */
+const getPlanTitle = (name: string): string => name.replace(SELLER_PREFIX, '')
 
 const getMonthCents = (plan: PlanSize): number =>
   plan.period === 'year' ? Math.round(plan.priceCents / MONTHS_IN_YEAR) : plan.priceCents
@@ -220,7 +220,7 @@ export function getPlanOffer(plan: PlanSize): PlanOffer {
 
 /**
  * The plan row of the card: the name, the price for a month and how often it is billed, such as
- * "Pro, $10 / month, billed yearly". A plan with no price shows only its name.
+ * "Plus, $10 / month, billed yearly". A plan with no price shows only its name.
  */
 export function getPlanLine(plan: PlanSize): string {
   const price = formatPrice(getMonthCents(plan), plan.currency)
@@ -268,7 +268,7 @@ export function getBilledText(offer: PlanOffer): string {
 
 /**
  * A plan to choose: its name, its price for a month and, for a yearly plan, the price of the year, such as
- * "Pro, $10 / month, billed $120 yearly". A plan with no price shows only its name.
+ * "Plus, $10 / month, billed $120 yearly". A plan with no price shows only its name.
  */
 export function getOfferLine(offer: PlanOffer): string {
   return [
@@ -280,7 +280,7 @@ export function getOfferLine(offer: PlanOffer): string {
     .join(', ')
 }
 
-/** The plan by its name and its period, such as "Pro yearly". */
+/** The plan by its name and its period, such as "Plus yearly". */
 export const getOfferName = (offer: PlanOffer): string =>
   words.planName(offer.name, offer.period === 'year')
 

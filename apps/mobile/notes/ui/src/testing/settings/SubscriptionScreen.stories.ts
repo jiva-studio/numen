@@ -33,7 +33,7 @@ export const SubscriptionChoose: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /Pro/ }))
+    await userEvent.click(await canvas.findByRole('button', { name: /Plus/ }))
     const subscribe = await within(document.body).findByRole('button', { name: 'Subscribe' })
     await waitFor(() => expect(subscribe).toBeVisible())
   },

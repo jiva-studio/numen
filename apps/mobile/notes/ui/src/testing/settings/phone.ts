@@ -81,11 +81,11 @@ const DECLARING = [
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
   { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'pro-month', name: 'Pro', quotaBytes: 20 * GB, priceCents: 1200, currency: 'USD', period: 'month' },
+  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, priceCents: 1200, currency: 'USD', period: 'month' },
   { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, priceCents: 2500, currency: 'USD', period: 'month' },
   { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 5000, currency: 'USD', period: 'month' },
   { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, priceCents: 4800, currency: 'USD', period: 'year' },
-  { id: 'pro-year', name: 'Pro', quotaBytes: 20 * GB, priceCents: 12000, currency: 'USD', period: 'year' },
+  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, priceCents: 12000, currency: 'USD', period: 'year' },
   { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, priceCents: 24000, currency: 'USD', period: 'year' },
   { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 48000, currency: 'USD', period: 'year' },
 ] as const
@@ -99,7 +99,7 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
     periodEndAt: '2027-03-12T00:00:00Z',
     writesEndAt: '2027-01-04T00:00:00Z',
     deleteAt: '2027-04-12T00:00:00Z',
-    plan: phase === 'none' ? '' : 'pro-year',
+    plan: phase === 'none' ? '' : 'plus-year',
     quotaBytes: phase === 'none' ? 0 : 20 * GB,
     usedBytes: phase === 'none' ? 0 : 12.4 * GB,
     isCanceled,

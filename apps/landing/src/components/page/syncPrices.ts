@@ -1,7 +1,7 @@
 /** The Paddle prices of the Numen plans and the Paddle customer portal in each Paddle environment. */
 import type { PaddleEnvironment } from '../../scripts/paddle'
 
-export type PlanId = 'light' | 'pro' | 'max' | 'ultra'
+export type PlanId = 'light' | 'plus' | 'max' | 'ultra'
 
 export interface PlanPrices {
   monthly: string
@@ -11,7 +11,7 @@ export interface PlanPrices {
 const PRICE_IDS: Readonly<Record<PaddleEnvironment, Readonly<Record<PlanId, PlanPrices>>>> = {
   sandbox: {
     light: { monthly: 'pri_01m9jscy03s4rp4vz4ta4nnjh0', yearly: 'pri_01m9jscy4mhye3btc8nwzqvde1' },
-    pro: {
+    plus: {
       monthly: 'pri_01m9jscyfq67wjz8s1h2hqgsfy',
       yearly: 'pri_01m9jscymhtxwa430ct4bgzsbc',
     },
@@ -19,11 +19,14 @@ const PRICE_IDS: Readonly<Record<PaddleEnvironment, Readonly<Record<PlanId, Plan
       monthly: 'pri_01m9jscyyzg858tryy9pftx539',
       yearly: 'pri_01m9jscz3hgdpqff6tg8n3x6ts',
     },
-    ultra: { monthly: '', yearly: '' },
+    ultra: {
+      monthly: 'pri_01maespbzvcgc699791xy58mzp',
+      yearly: 'pri_01maespc4dk4s05mp6zbtafv8d',
+    },
   },
   production: {
     light: { monthly: 'pri_01m9kcx882wy43genw4hdbds6k', yearly: 'pri_01m9kcx8ch63fx8zffde4bx9k4' },
-    pro: {
+    plus: {
       monthly: 'pri_01m9kcx8qw37zfxwx3se3qvadv',
       yearly: 'pri_01m9kcx8w7wpw9eq1y735mmw5x',
     },

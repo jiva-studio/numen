@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The plans to subscribe to as tiles, with a Monthly | Yearly switch over them that carries the saving of a
- * year on its Yearly half. A tile shows the name, what the plan gives in a month and the price, and a press picks it; the Pro
+ * year on its Yearly half. A tile shows the name, what the plan gives in a month and the price, and a press picks it; the Plus
  * tile is picked at the start and, when the dialog buys a plan, marked as recommended. Under the tiles, what every plan includes. Subscribe emits
  * the picked plan. In place of the tiles it says why there are no plans, or that they load. The pick is a model: the
  * card keeps it while the dialog is drawn again, as when the plans load again. Given the id of the current plan, the

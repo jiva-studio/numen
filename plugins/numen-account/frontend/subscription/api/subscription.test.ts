@@ -53,7 +53,7 @@ describe('the fixtures of the subscription methods', () => {
       periodEndAt: '2026-11-20T12:00:00Z',
       writesEndAt: '2026-11-27T12:00:00Z',
       deleteAt: '2027-01-19T12:00:00Z',
-      plan: 'plus',
+      plan: 'light',
       quotaBytes: 107374182400,
       usedBytes: 2147483648,
     }
@@ -66,7 +66,7 @@ describe('the fixtures of the subscription methods', () => {
     const response: CreateCheckoutResponse = { checkoutUrl: 'https://pay.example/checkout/abc' }
 
     expect(read('CreateCheckout.request')).toStrictEqual({
-      plan: 'plus',
+      plan: 'light',
       requestId: '7d2e9c41-1b3a-4f5e-8c6d-2a9b8e7f6c5d',
     })
     expect(read('CreateCheckout.response')).toStrictEqual(response)
@@ -94,32 +94,32 @@ describe('the fixtures of the subscription methods', () => {
           period: 'year',
         },
         {
-          id: 'plus',
-          name: 'Plus',
+          id: 'light',
+          name: 'Light',
           quotaBytes: 107374182400,
           priceCents: 1000,
           currency: 'USD',
           period: 'month',
         },
         {
-          id: 'plus-yearly',
-          name: 'Plus',
+          id: 'light-yearly',
+          name: 'Light',
           quotaBytes: 107374182400,
           priceCents: 9600,
           currency: 'USD',
           period: 'year',
         },
         {
-          id: 'pro',
-          name: 'Pro',
+          id: 'plus',
+          name: 'Plus',
           quotaBytes: 268435456000,
           priceCents: 1500,
           currency: 'USD',
           period: 'month',
         },
         {
-          id: 'pro-yearly',
-          name: 'Pro',
+          id: 'plus-yearly',
+          name: 'Plus',
           quotaBytes: 268435456000,
           priceCents: 14400,
           currency: 'USD',
@@ -142,7 +142,7 @@ describe('the fixtures of the subscription methods', () => {
         periodEndAt: '2026-12-20T12:00:00Z',
         writesEndAt: '2026-12-27T12:00:00Z',
         deleteAt: '2027-02-18T12:00:00Z',
-        plan: 'plus',
+        plan: 'light',
         quotaBytes: 107374182400,
         usedBytes: 0,
       },
@@ -151,7 +151,7 @@ describe('the fixtures of the subscription methods', () => {
 
   it('reads the ChangePlan fixture as the subscription after the change', () => {
     expect(read('ChangePlan.request')).toStrictEqual({
-      plan: 'pro',
+      plan: 'plus',
       requestId: '0b6f3a52-6a0e-4c2d-9a8e-3f1c2d4e5a6b',
     })
     expect(read('ChangePlan.response')).toStrictEqual({
@@ -162,7 +162,7 @@ describe('the fixtures of the subscription methods', () => {
         periodEndAt: '2026-12-20T12:00:00Z',
         writesEndAt: '2026-12-27T12:00:00Z',
         deleteAt: '2027-02-18T12:00:00Z',
-        plan: 'pro',
+        plan: 'plus',
         quotaBytes: 268435456000,
         usedBytes: 1073741824,
       },
@@ -203,12 +203,12 @@ describe('the subscription client', () => {
     const answer = read('CreateCheckout.response') as CreateCheckoutResponse
     const { client, sent } = createClient(() => Response.json(answer))
 
-    const url = await client.createCheckout('plus', 'buy-plus')
+    const url = await client.createCheckout('light', 'buy-light')
 
     expect(sent).toStrictEqual([
       {
         url: `${ORIGIN}/${SERVICE}/CreateCheckout`,
-        body: { plan: 'plus', requestId: 'buy-plus' },
+        body: { plan: 'light', requestId: 'buy-light' },
       },
     ])
     expect(url).toBe('https://pay.example/checkout/abc')
@@ -228,12 +228,12 @@ describe('the subscription client', () => {
     const answer = read('ChangePlan.response') as { subscription: SubscriptionResponse }
     const { client, sent } = createClient(() => Response.json(answer))
 
-    const subscription = await client.changePlan('pro', 'change-to-pro')
+    const subscription = await client.changePlan('plus', 'change-to-plus')
 
     expect(sent).toStrictEqual([
       {
         url: `${ORIGIN}/${SERVICE}/ChangePlan`,
-        body: { plan: 'pro', requestId: 'change-to-pro' },
+        body: { plan: 'plus', requestId: 'change-to-plus' },
       },
     ])
     expect(subscription).toStrictEqual(answer.subscription)
@@ -289,7 +289,7 @@ describe('the subscription client', () => {
       ),
     )
 
-    const answer = client.createCheckout('plus', 'buy-plus')
+    const answer = client.createCheckout('light', 'buy-light')
 
     await expect(answer).rejects.toMatchObject({
       message: 'the account has an active subscription',

@@ -1,7 +1,7 @@
 /** The monthly usage of Numen Compute of a plan, as a multiple of Light. */
 const PLAN_USAGE: Readonly<Partial<Record<string, string>>> = {
   Light: '1× usage',
-  Pro: '5× usage',
+  Plus: '5× usage',
   Max: '15× usage',
   Ultra: '35× usage',
 }

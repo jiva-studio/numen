@@ -19,11 +19,11 @@ const PRODUCTS: {
   gigabytes: number
 }[] = [
   { id: 'light', name: 'Light', text: 'Your notes on every computer.', monthly: 5, yearly: 4, usage: 1, gigabytes: 2 },
-  { id: 'pro', name: 'Pro', text: 'The agent at hand every day.', monthly: 12, yearly: 10, usage: 5, gigabytes: 20 },
+  { id: 'plus', name: 'Plus', text: 'The agent at hand every day.', monthly: 12, yearly: 10, usage: 5, gigabytes: 20 },
   { id: 'max', name: 'Max', text: 'Big vaults and a busy agent.', monthly: 25, yearly: 20, usage: 15, gigabytes: 100 },
   { id: 'ultra', name: 'Ultra', text: 'The agent at work all day.', monthly: 50, yearly: 40, usage: 35, gigabytes: 250 },
 ]
-const RECOMMENDED: PlanId = 'pro'
+const RECOMMENDED: PlanId = 'plus'
 
 const PLANS = PRODUCTS.map((plan) => ({ ...plan, prices: getPlanPrices(PUBLIC_PADDLE_ENVIRONMENT, plan.id) }))
 

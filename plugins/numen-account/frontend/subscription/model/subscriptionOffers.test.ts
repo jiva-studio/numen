@@ -3,21 +3,21 @@ import { createAccount } from './subscriptionAccount'
 import { useSubscriptionOffers } from './subscriptionOffers'
 
 const GIB = 2 ** 30
-const PLUS = {
-  id: 'plus',
-  name: 'Plus',
+const LIGHT = {
+  id: 'light',
+  name: 'Light',
   quotaBytes: 100 * GIB,
   priceCents: 1000,
   currency: 'USD',
   period: 'month' as const,
 }
-const PLUS_YEARLY = { ...PLUS, id: 'plus-yearly', priceCents: 9600, period: 'year' as const }
+const LIGHT_YEARLY = { ...LIGHT, id: 'light-yearly', priceCents: 9600, period: 'year' as const }
 
 describe('useSubscriptionOffers', () => {
   it('offers plan changes when ready with the server action', () => {
     const account = createAccount()
     account.billing.value = { actions: ['changePlan'] }
-    account.plans.value = [PLUS, PLUS_YEARLY]
+    account.plans.value = [LIGHT, LIGHT_YEARLY]
     account.phase.value = 'active'
     account.status.value = 'unreachable'
     const offers = useSubscriptionOffers(account)
@@ -27,17 +27,17 @@ describe('useSubscriptionOffers', () => {
     account.status.value = 'ready'
     expect(offers.changeOffers.value).toStrictEqual([
       {
-        id: 'plus',
+        id: 'light',
         period: 'month',
-        name: 'Plus',
+        name: 'Light',
         size: '100 GB',
         price: '$10',
         periodPrice: '$10',
       },
       {
-        id: 'plus-yearly',
+        id: 'light-yearly',
         period: 'year',
-        name: 'Plus',
+        name: 'Light',
         size: '100 GB',
         price: '$8',
         periodPrice: '$96',
@@ -48,13 +48,13 @@ describe('useSubscriptionOffers', () => {
   it('finds the current plan by its id among the plans of both periods', () => {
     const account = createAccount()
     account.billing.value = { actions: ['changePlan'] }
-    account.plans.value = [PLUS, PLUS_YEARLY]
+    account.plans.value = [LIGHT, LIGHT_YEARLY]
     account.phase.value = 'active'
     account.status.value = 'ready'
-    account.plan.value = 'plus-yearly'
+    account.plan.value = 'light-yearly'
     const offers = useSubscriptionOffers(account)
 
-    expect(offers.currentOffer.value?.id).toBe('plus-yearly')
+    expect(offers.currentOffer.value?.id).toBe('light-yearly')
     expect(offers.saving.value).toBe('Save 20%')
   })
 

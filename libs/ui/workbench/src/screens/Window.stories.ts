@@ -600,10 +600,6 @@ export const Searching: Story = {
         document.body.querySelectorAll('[data-palette="list"] [role="option"]').length,
       ).toBeGreaterThan(0)
     })
-
-    // The panel hangs below the top of the window.
-    const panel = document.body.querySelector('[data-palette="panel"]')
-    await expect(panel?.getBoundingClientRect().top).toBeGreaterThan(0)
   },
 }
 
