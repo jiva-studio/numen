@@ -603,8 +603,8 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 ### allowance
 
-- Is: What an identity may use in a month of the agent, dictation, transcription and search by meaning, with a subscription or without one. They share one allowance. A larger plan has a larger allowance. The phone shows how much of it is used, in percent, and the day it renews.
-- States: used in part; from 75 percent, with a warning; used up, which is the limit: the agent, dictation, transcription and search by meaning stop until the allowance renews or the person moves to a larger plan, and search by words keeps working; not known (no identity, no network), where nothing is shown.
+- Is: What an identity may use in a month of the agent, dictation, transcription and search by meaning, with a subscription or without one. They share one allowance. A larger plan has a larger allowance. The phone shows how much of it is used, in percent, and the day it resets.
+- States: used in part; from 75 percent, with a warning; used up, which is the limit: the agent, dictation, transcription and search by meaning stop until the allowance resets or the person moves to a larger plan, and search by words keeps working; not known (no identity, no network), where nothing is shown.
 - Texts: "Monthly limit reached until <date>"; "Free use is paused until <date>", when the free use of all people together is used up for the day (plugins/numen-compute/backend/usecase/limitnotice/limitnotice.go).
 - Not: not the storage of the plan, which is the space of the synced vaults. A pause of the free use is not the monthly limit: it ends the next day, and a subscription has none.
 

@@ -36,15 +36,15 @@ Feature: Used allowance on the phone
       When the person goes back
       Then the phone shows the settings
 
-  Rule: The subscription shows the used allowance and the day it renews
+  Rule: The subscription shows the used allowance and the day it resets
 
     Scenario Outline: The used allowance is shown with a plan and without a plan
       Given the phone has an identity with <plan>
       And 50 percent of the allowance is used
-      And the allowance renews on "13 January 2027"
+      And the allowance resets on "13 January 2027"
       When the person opens the subscription on the phone
       Then the phone shows 50 percent of the allowance as used
-      And the phone shows that the allowance renews on "13 January 2027"
+      And the phone shows that the allowance resets on "13 January 2027"
 
       Examples:
         | plan            |
