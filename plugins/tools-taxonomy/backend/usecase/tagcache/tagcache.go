@@ -50,12 +50,18 @@ type Properties interface {
 	WriteFrontmatter(ctx context.Context, writes []host.FrontmatterWrite) ([]host.FrontmatterResult, error)
 }
 
-// Vault is what the cache of one vault reads and writes.
+// Files reads the content of a file of a vault and its state.
+type Files interface {
+	Read(ctx context.Context, path string) ([]byte, domain.FileStat, error)
+}
+
+// Vault is what the plugin reads and writes in one vault.
 type Vault struct {
 	Frontmatter Frontmatter
 	Feed        host.FileChangeLister
 	Store       Store
 	Properties  Properties
+	Files       Files
 }
 
 // Caches holds the tags of each vault the plugin was asked about. Open gives the vault of an id.

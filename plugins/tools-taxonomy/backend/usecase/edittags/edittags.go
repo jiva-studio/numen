@@ -1,16 +1,17 @@
-// Package edittags adds tags to and removes tags from the frontmatter key tags of notes, each note written through
-// the host against the fingerprint it had when it was read.
+// Package edittags adds tags to and removes tags from the frontmatter key tags of notes. Each note is read, and
+// written through the host against the state that read returned.
 package edittags
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
+	"path"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
 )
@@ -18,11 +19,9 @@ import (
 // MaxNotes is the most notes one Add changes.
 const MaxNotes = 50
 
-var hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
-
-// Frontmatter reads the frontmatter of the notes of a vault.
-type Frontmatter interface {
-	ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (host.FrontmatterPage, error)
+// FileReader reads the content of a file of a vault and its state.
+type FileReader interface {
+	Read(ctx context.Context, path string) ([]byte, domain.FileStat, error)
 }
 
 // PropertyWriter writes the frontmatter of the notes of a vault.
@@ -32,20 +31,18 @@ type PropertyWriter interface {
 
 // Vault is what the use case reads the tags of notes from and writes them to.
 type Vault struct {
-	Frontmatter Frontmatter
-	Properties  PropertyWriter
+	Files      FileReader
+	Properties PropertyWriter
 }
 
-// Change is the tags to add to or remove from the note at Path, and the fingerprint the note had when it was read:
-// the SHA-256 of its content in lowercase hex.
+// Change is the tags to add to or remove from the note at Path.
 type Change struct {
-	Path        string
-	Fingerprint string
-	Tags        []string
+	Path string
+	Tags []string
 }
 
-// Result is the outcome for one note: the tags it has after the call and its fingerprint, or the error that left it
-// unchanged.
+// Result is the outcome for one note: the tags it has after the call and its fingerprint, the SHA-256 of its
+// content in lowercase hex, or the error that left it unchanged.
 type Result struct {
 	Path        string
 	Tags        []string
@@ -64,8 +61,8 @@ func New(open func(id domain.VaultID) Vault) *UseCase {
 }
 
 // Add appends the tags of each change that its note does not have, in the order given, and returns one Result for
-// each change, in order. A change that is invalid, names no note or is stale gets an error in its Result and does
-// not stop the others. It accepts at most MaxNotes changes.
+// each change, in order. A change that is invalid, names no note or whose note changes between its read and its
+// write gets an error in its Result and does not stop the others. It accepts at most MaxNotes changes.
 func (u *UseCase) Add(ctx context.Context, id domain.VaultID, changes []Change) ([]Result, error) {
 	if len(changes) == 0 {
 		return nil, errors.New("notes is required")
@@ -104,15 +101,11 @@ func (u *UseCase) apply(
 	ctx context.Context, id domain.VaultID, changes []Change, edit func(current, given []string) ([]string, error),
 ) ([]Result, error) {
 	vault := u.open(id)
-	current, err := readTags(ctx, vault.Frontmatter, changes)
-	if err != nil {
-		return nil, err
-	}
 	results := make([]Result, len(changes))
 	var writes []pending
 	for i, change := range changes {
 		results[i] = Result{Path: change.Path, Tags: nil, Fingerprint: "", Err: nil}
-		write, next, err := createWrite(change, current, edit)
+		write, next, err := createWrite(ctx, vault.Files, change, edit)
 		if err != nil {
 			results[i].Err = err
 			continue
@@ -130,15 +123,14 @@ func (u *UseCase) apply(
 }
 
 func createWrite(
-	change Change, current map[string][]string, edit func(current, given []string) ([]string, error),
+	ctx context.Context, files FileReader, change Change, edit func(current, given []string) ([]string, error),
 ) (host.FrontmatterWrite, []string, error) {
-	baseline, err := readBaseline(change)
-	if err != nil {
+	if err := checkChange(change); err != nil {
 		return host.FrontmatterWrite{}, nil, err
 	}
-	have, isNote := current[change.Path]
-	if !isNote {
-		return host.FrontmatterWrite{}, nil, fmt.Errorf("%s is not a note of the vault", change.Path)
+	have, baseline, err := readTags(ctx, files, change.Path)
+	if err != nil {
+		return host.FrontmatterWrite{}, nil, err
 	}
 	next, err := edit(have, change.Tags)
 	if err != nil {
@@ -152,20 +144,17 @@ func createWrite(
 	return write, next, nil
 }
 
-func readBaseline(change Change) (domain.FileStat, error) {
+func checkChange(change Change) error {
 	if strings.TrimSpace(change.Path) == "" {
-		return domain.FileStat{}, errors.New("path is required")
+		return errors.New("path is required")
 	}
 	if !hasTag(change.Tags) {
-		return domain.FileStat{}, fmt.Errorf("%s: tags is required", change.Path)
+		return fmt.Errorf("%s: tags is required", change.Path)
 	}
-	if change.Fingerprint == "" {
-		return domain.FileStat{}, fmt.Errorf("%s: fingerprint is required", change.Path)
+	if !strings.EqualFold(path.Ext(change.Path), domain.NoteExtension) {
+		return fmt.Errorf("%s is not a note", change.Path)
 	}
-	if !hashPattern.MatchString(change.Fingerprint) {
-		return domain.FileStat{}, fmt.Errorf("%s: invalid fingerprint format: %q", change.Path, change.Fingerprint)
-	}
-	return domain.FileStat{Path: change.Path, Hash: change.Fingerprint}, nil
+	return nil
 }
 
 func hasTag(list []string) bool {
@@ -177,20 +166,21 @@ func hasTag(list []string) bool {
 	return false
 }
 
-func readTags(ctx context.Context, frontmatter Frontmatter, changes []Change) (map[string][]string, error) {
-	paths := make([]string, 0, len(changes))
-	for _, change := range changes {
-		paths = append(paths, change.Path)
+// readTags reads the note at path and returns its tags and the state they were read from, which its write is made
+// against.
+func readTags(ctx context.Context, files FileReader, notePath string) ([]string, domain.FileStat, error) {
+	content, stat, err := files.Read(ctx, notePath)
+	if errors.Is(err, host.ErrNotExist) {
+		return nil, domain.FileStat{}, fmt.Errorf("%s does not exist: %w", notePath, err)
 	}
-	page, err := frontmatter.ReadFrontmatter(ctx, host.FrontmatterQuery{Paths: paths, Keys: []string{tags.FrontmatterKey}, PageSize: 0, PageToken: ""})
 	if err != nil {
-		return nil, fmt.Errorf("read the tags of the notes: %w", err)
+		return nil, domain.FileStat{}, fmt.Errorf("%s cannot be read: %w", notePath, err)
 	}
-	found := make(map[string][]string, len(page.Notes))
-	for _, note := range page.Notes {
-		found[note.Path] = tags.Parse(note.Values[tags.FrontmatterKey])
+	note := markdown.Parse(stat, content)
+	if note.FrontmatterErr != "" {
+		return nil, domain.FileStat{}, fmt.Errorf("%s has a frontmatter that cannot be read: %s", notePath, note.FrontmatterErr)
 	}
-	return found, nil
+	return tags.Parse(note.Frontmatter[tags.FrontmatterKey]), stat, nil
 }
 
 func writeTags(ctx context.Context, writer PropertyWriter, writes []pending, results []Result) error {
@@ -216,9 +206,9 @@ func writeTags(ctx context.Context, writer PropertyWriter, writes []pending, res
 	return nil
 }
 
-func describeWriteError(path string, err error) error {
+func describeWriteError(notePath string, err error) error {
 	if errors.Is(err, host.ErrStale) {
-		return fmt.Errorf("%s changed since note_read returned the fingerprint; read it again: %w", path, err)
+		return fmt.Errorf("%s changed while its tags were written; it is unchanged, call again: %w", notePath, err)
 	}
 	return err
 }

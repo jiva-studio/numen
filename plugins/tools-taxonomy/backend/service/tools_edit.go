@@ -9,11 +9,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/edittags"
 )
 
-// TagChange is the tags to add to one note, with the fingerprint note_read returned for it.
+// TagChange is the tags to add to one note.
 type TagChange struct {
-	Path        string   `json:"path" jsonschema:"path of the note"`
-	Fingerprint string   `json:"fingerprint" jsonschema:"the fingerprint note_read returned for the note"`
-	Tags        []string `json:"tags" jsonschema:"the tags to add; a tag nests under another with a slash, as Projects/Web"`
+	Path string   `json:"path" jsonschema:"path of the note"`
+	Tags []string `json:"tags" jsonschema:"the tags to add; a tag nests under another with a slash, as Projects/Web"`
 }
 
 type TagAddInput struct {
@@ -25,7 +24,7 @@ type TagAddInput struct {
 type TagNoteResult struct {
 	Path        string   `json:"path" jsonschema:"path of the note"`
 	Tags        []string `json:"tags,omitempty" jsonschema:"the tags of the note after the call; absent when the note was not written"`
-	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"fingerprint of the note after the write, for its next write; absent when the note was not written"`
+	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"fingerprint of the note after the write, which note_write and note_edit take; absent when the note was not written"`
 	Error       string   `json:"error,omitempty" jsonschema:"why the note was not written"`
 }
 
@@ -34,15 +33,14 @@ type TagAddOutput struct {
 }
 
 type TagRemoveInput struct {
-	Path        string   `json:"path" jsonschema:"path of the note"`
-	Fingerprint string   `json:"fingerprint" jsonschema:"the fingerprint note_read returned for the note"`
-	Tags        []string `json:"tags" jsonschema:"the tags to remove, each written as the note has it or in another case"`
+	Path string   `json:"path" jsonschema:"path of the note"`
+	Tags []string `json:"tags" jsonschema:"the tags to remove, each written as the note has it or in another case"`
 }
 
 type TagRemoveOutput struct {
 	Path        string   `json:"path" jsonschema:"path of the note"`
 	Tags        []string `json:"tags" jsonschema:"the tags of the note after the call"`
-	Fingerprint string   `json:"fingerprint" jsonschema:"fingerprint of the note after the write, for its next write"`
+	Fingerprint string   `json:"fingerprint" jsonschema:"fingerprint of the note after the write, which note_write and note_edit take"`
 }
 
 func registerTagAdd(registry *tools.Registry, editor *edittags.UseCase) error {
@@ -51,8 +49,8 @@ func registerTagAdd(registry *tools.Registry, editor *edittags.UseCase) error {
 		Title: "Add tags",
 		Description: "Add tags to up to 50 notes, in the frontmatter key tags of each note. A tag nests under another with " +
 			"a slash, as Projects/Web under Projects; a tag the note has, compared without case, is not added again. " +
-			"Each note needs the fingerprint note_read returned for it; with a stale fingerprint the note is unchanged. " +
-			"Each note gets its own result, and a note that fails does not stop the others.",
+			"The notes need not be read first. A note that changes while its tags are written is left unchanged and gets " +
+			"an error; call again for it. Each note gets its own result, and a note that fails does not stop the others.",
 		Effect:       tools.ReadWrite,
 		Instructions: nil,
 		Requires:     nil,
@@ -63,7 +61,7 @@ func registerTagAdd(registry *tools.Registry, editor *edittags.UseCase) error {
 		}
 		changes := make([]edittags.Change, len(in.Notes))
 		for i, one := range in.Notes {
-			changes[i] = edittags.Change{Path: one.Path, Fingerprint: one.Fingerprint, Tags: one.Tags}
+			changes[i] = edittags.Change{Path: one.Path, Tags: one.Tags}
 		}
 		results, err := editor.Add(ctx, vault, changes)
 		if err != nil {
@@ -86,8 +84,8 @@ func registerTagRemove(registry *tools.Registry, editor *edittags.UseCase) error
 		Title: "Remove tags",
 		Description: "Remove tags from the frontmatter key tags of one note; the key is removed with its last tag. Tags are " +
 			"compared without case, and a tag nested under a removed tag, as Projects/Web under Projects, stays. A tag " +
-			"the note does not have is an error and the note is unchanged. Needs the fingerprint note_read returned for " +
-			"the note; a stale one is rejected.",
+			"the note does not have is an error and the note is unchanged. The note need not be read first; when it " +
+			"changes while its tags are written, it is unchanged and the call fails; call again.",
 		Effect:       tools.ReadWrite,
 		Instructions: nil,
 		Requires:     nil,
@@ -96,7 +94,7 @@ func registerTagRemove(registry *tools.Registry, editor *edittags.UseCase) error
 		if vault == "" {
 			return TagRemoveOutput{}, errNoVault
 		}
-		result, err := editor.Remove(ctx, vault, edittags.Change{Path: in.Path, Fingerprint: in.Fingerprint, Tags: in.Tags})
+		result, err := editor.Remove(ctx, vault, edittags.Change{Path: in.Path, Tags: in.Tags})
 		if err != nil {
 			return TagRemoveOutput{}, err
 		}
