@@ -46,6 +46,10 @@
     color-mix(in srgb, currentColor 10%, transparent),
     color-mix(in srgb, currentColor 10%, transparent)
   );
+  /* A button that lies on a screen outside of a card: its shadow, and the edge of one filled with the accent, which
+     is darker than its face. */
+  --numen-phone-button-shadow: 0 0.0625rem 0.125rem light-dark(#0000001a, #00000047);
+  --numen-phone-accent-edge: color-mix(in srgb, var(--numen-accent), #000 22%);
   /* A card that tells of a failure: a title and a quieter line, each one line. */
   --numen-phone-status-card: 4.5rem;
   /* The groups of a code, such as a fingerprint, set apart. */

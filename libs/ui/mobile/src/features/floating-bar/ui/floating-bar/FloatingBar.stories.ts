@@ -79,6 +79,16 @@ export const Searching: Story = { args: { isSearching: true } }
 /** Writing a message: the field fills the bar. */
 export const Writing: Story = { args: { isComposing: true } }
 
+/** A message of several lines makes the bar higher, so what is above the bar moves up with it. */
+export const AMessageOfSeveralLines: Story = {
+  args: { isComposing: true },
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByRole('textbox', { name: 'Message' })
+    await userEvent.type(field, 'Group my notes by topic{enter}and by month{enter}and by place')
+    await expect(field).toHaveValue('Group my notes by topic\nand by month\nand by place')
+  },
+}
+
 /** Under a page: Back and Edit rise, the agent button stays. */
 export const UnderAPage: Story = { args: { hasPage: true } }
 

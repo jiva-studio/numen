@@ -5,16 +5,22 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG, RUSSIAN } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import AnswerCard from './AnswerCard.vue'
+import type { AnswerAction } from './AnswerCard.types'
 
 interface Knobs {
   text: string
   step: string
   isRunning: boolean
-  actionLabel: string
+  actions: readonly AnswerAction[]
   onOpen?: () => void
   onDismiss?: () => void
-  onAct?: () => void
+  onAct?: (id: string) => void
 }
+
+const ACTIONS: readonly AnswerAction[] = [
+  { id: 'undo', text: 'Undo' },
+  { id: 'ok', text: 'OK', isMain: true },
+]
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Answer card',
@@ -23,7 +29,7 @@ const meta: Meta<Knobs> = {
     text: 'Peas, kale and spinach can go out in March.',
     step: '',
     isRunning: false,
-    actionLabel: '',
+    actions: [],
   },
   render: (args) => ({
     components: { AnswerCard },
@@ -38,9 +44,9 @@ const meta: Meta<Knobs> = {
     template: `
       <div style="position: relative; block-size: 100vh; background: var(--numen-surface)">
         <div style="position: absolute; inset-inline: 0.75rem; inset-block-end: var(--numen-float-above)">
-          <AnswerCard v-if="isShown" :text="args.text" :step="args.step" :is-running="args.isRunning"
-            :action-label="args.actionLabel || undefined" open-label="Open the chat" close-label="Close"
-            @open="args.onOpen?.()" @dismiss="onDismiss" @act="args.onAct?.()" />
+          <AnswerCard v-if="isShown" title="Numen" :text="args.text" :step="args.step" :is-running="args.isRunning"
+            :actions="args.actions" open-label="Open chat"
+            @open="args.onOpen?.()" @dismiss="onDismiss" @act="args.onAct?.($event)" />
         </div>
       </div>
     `,
@@ -71,15 +77,43 @@ export const Streaming: Story = {
   },
 }
 
-/** A reply far too long keeps its end in view. */
-export const FarTooLong: Story = { args: { text: `${LONG} ${LONG} ${LONG}` } }
+const MARKDOWN = [
+  '**Peas, kale and spinach** can go out in March:',
+  '',
+  '- cover them for the first two weeks',
+  '- water in the morning',
+  '',
+  '> The bed by the shed drains badly.',
+  '',
+  '### Later',
+  '',
+  LONG,
+  '',
+  LONG,
+  '',
+  LONG,
+  '',
+  LONG,
+].join('\n')
 
-/** A short reply with its action in a row under the text. */
-export const WithAnAction: Story = { args: { text: 'Added a row to Seeds', actionLabel: 'Undo' } }
+/** A long reply in Markdown fills half of the screen, and its text scrolls from the start. */
+export const FarTooLong: Story = {
+  args: { text: MARKDOWN, actions: ACTIONS },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('status')
+    const text = card.querySelector('.answer-card__text')!
+    await expect(text.scrollHeight).toBeGreaterThan(text.clientHeight)
+    await expect(text.scrollTop).toBe(0)
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())
+  },
+}
 
-/** A long reply takes the width beside Close, with its action under it. */
+/** A short reply with its actions under the card. */
+export const WithAnAction: Story = { args: { text: 'Added a row to Seeds', actions: ACTIONS } }
+
+/** A long reply has its actions under the card too. */
 export const ALongOneWithAnAction: Story = {
-  args: { text: `${LONG} ${LONG}`, actionLabel: 'Undo' },
+  args: { text: `${LONG} ${LONG}`, actions: ACTIONS },
 }
 
 /** Cyrillic. */
@@ -95,48 +129,35 @@ export const Dark: Story = {
   },
 }
 
-/** A tap on the card opens the chat. */
+/** The button in the head opens the chat. */
 export const Opens: Story = {
   args: { text: 'Added a row to Seeds', onOpen: fn() },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole('button', { name: 'Open the chat: Added a row to Seeds' }),
-    )
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Open chat' }))
     await expect(args.onOpen).toHaveBeenCalledTimes(1)
   },
 }
 
 /** A card with an action acts on a tap of the action, without opening the chat. */
 export const ActsWithoutOpening: Story = {
-  args: { text: 'Added a row to Seeds', actionLabel: 'Undo', onOpen: fn(), onAct: fn() },
+  args: { text: 'Added a row to Seeds', actions: ACTIONS, onOpen: fn(), onAct: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Undo' }))
-    await expect(args.onAct).toHaveBeenCalledTimes(1)
+    await expect(args.onAct).toHaveBeenCalledExactlyOnceWith('undo')
     await expect(args.onOpen).not.toHaveBeenCalled()
   },
 }
 
-/** Close puts the card away without opening it. */
-export const GoesAwayOnClose: Story = {
-  args: { isRunning: true, step: 'search Beds', onOpen: fn(), onDismiss: fn() },
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Close' }))
-    await expect(args.onDismiss).toHaveBeenCalledTimes(1)
-    await expect(args.onOpen).not.toHaveBeenCalled()
-    await waitFor(() => expect(within(canvasElement).queryByRole('status')).toBeNull())
-  },
-}
-
-/** A swipe down puts the card away without opening it. */
+/** A swipe down on the head puts the card away without opening it. */
 export const GoesAwayOnASwipeDown: Story = {
   args: { onOpen: fn(), onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
-    const text = within(card).getAllByRole('button')[0]!
+    const head = within(card).getByText('Numen')
     await userEvent.pointer([
-      { keys: '[MouseLeft>]', target: text, coords: { clientX: 100, clientY: 100 } },
-      { target: text, coords: { clientX: 100, clientY: 160 } },
-      { keys: '[/MouseLeft]', target: text, coords: { clientX: 100, clientY: 160 } },
+      { keys: '[MouseLeft>]', target: head, coords: { clientX: 100, clientY: 100 } },
+      { target: head, coords: { clientX: 100, clientY: 160 } },
+      { keys: '[/MouseLeft]', target: head, coords: { clientX: 100, clientY: 160 } },
     ])
     await expect(args.onDismiss).toHaveBeenCalledTimes(1)
     await expect(args.onOpen).not.toHaveBeenCalled()

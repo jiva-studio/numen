@@ -1,189 +1,176 @@
 <script setup lang="ts">
 /**
  * The answer of the agent while its chat is not on screen: a card above the
- * floating bar. While the agent works, a spinner and the step it runs now head
- * the card, and the text grows under them as it arrives, up to six lines that
- * keep its end in view. Tapping the card opens the answer, and Close or a swipe down
- * puts the card away. An `actionLabel` adds a button of that label under the
- * text that acts on the answer without opening it. The card is a status region,
- * so a screen reader announces it.
+ * floating bar. Its head has the title, or a spinner and the step while the
+ * agent works, and the button that opens the chat. The text is Markdown whose
+ * links are followed. The card grows with it up to half of the screen, then
+ * the text scrolls; it stays where the reader left it while more arrives. A
+ * swipe down on the head closes the card. Each of the `actions` is a button of
+ * its own under the card. The card is a status region, so a screen reader
+ * announces it.
  */
-import { X } from '@lucide/vue'
-import { Spinner } from '@numen/ui'
-import { ref } from 'vue'
-import { isDismissSwipe } from '@/shared/lib/gesture'
+import { Prose } from '@numen/ui'
+import { computed } from 'vue'
+import type { AnswerCardProps } from './AnswerCard.types'
+import AnswerCardHead from './AnswerCardHead.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(
-  defineProps<{
-    text: string
-    step?: string
-    isRunning?: boolean
-    openLabel: string
-    closeLabel: string
-    actionLabel?: string
-  }>(),
-  { step: '', isRunning: false },
-)
+const props = withDefaults(defineProps<AnswerCardProps>(), {
+  links: () => [],
+  actions: () => [],
+  step: '',
+  isRunning: false,
+})
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: []; dismiss: []; act: [] }>()
+const emit = defineEmits<{
+  open: []
+  dismiss: []
+  act: [id: string]
+  follow: [href: string, press: MouseEvent]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
-const startY = ref<number | null>(null)
-const isSwiped = ref(false)
+const heading = computed(() => (props.isRunning ? props.step : props.title))
 
 /* -------------------------------- Handlers -------------------------------- */
-function onPointerDown(event: PointerEvent): void {
-  startY.value = event.clientY
-  isSwiped.value = false
+function onFollow(href: string, press: MouseEvent): void {
+  emit('follow', href, press)
 }
 
-function onPointerUp(event: PointerEvent): void {
-  const from = startY.value
-  startY.value = null
-  if (from === null || !isDismissSwipe(event.clientY - from)) return
-  isSwiped.value = true
-  emit('dismiss')
-}
-
-function onOpen(): void {
-  if (isSwiped.value) return
-  emit('open')
-}
-
-function onClose(): void {
-  emit('dismiss')
-}
-
-function onAct(): void {
-  emit('act')
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function getOpenLabel(): string {
-  const shown = [props.isRunning ? props.step : '', props.text].filter(Boolean).join(' — ')
-  return [props.openLabel, shown].filter(Boolean).join(': ')
+function onAct(id: string): void {
+  emit('act', id)
 }
 </script>
 
 <template>
-  <div
-    class="numen answer-card card-numen rise-numen"
-    role="status"
-    @pointerdown="onPointerDown"
-    @pointerup="onPointerUp"
-  >
-    <button type="button" class="answer-card__open" :aria-label="getOpenLabel()" @click="onOpen">
-      <span v-if="isRunning" class="answer-card__step">
-        <Spinner />
-        <span class="answer-card__step-text">{{ step }}</span>
-      </span>
-      <span v-if="text" class="answer-card__reply">
-        <span>{{ text }}</span>
-      </span>
-    </button>
-    <button v-if="actionLabel" type="button" class="answer-card__action" @click="onAct">
-      {{ actionLabel }}
-    </button>
-    <button type="button" class="answer-card__close" :aria-label="closeLabel" @click="onClose">
-      <X :size="20" aria-hidden="true" />
-    </button>
+  <div class="numen answer-card rise-numen" role="status">
+    <div class="answer-card__shade" />
+    <div class="answer-card__sheet card-numen">
+      <AnswerCardHead
+        :heading="heading"
+        :is-running="isRunning"
+        :is-waiting="isRunning && !text"
+        :open-label="openLabel"
+        @open="emit('open')"
+        @dismiss="emit('dismiss')"
+      />
+      <div v-if="text" class="answer-card__text">
+        <Prose :text="text" :is-arriving="isRunning" :links="links" @follow="onFollow" />
+      </div>
+    </div>
+    <Transition name="answer-card-actions">
+      <div v-if="actions.length > 0" class="answer-card__actions">
+        <button
+          v-for="action in actions"
+          :key="action.id"
+          type="button"
+          class="sheet-button-numen card-numen answer-card__action"
+          :class="{ 'answer-card__action--main': action.isMain }"
+          @click="onAct(action.id)"
+        >
+          {{ action.text }}
+        </button>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .answer-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  box-sizing: border-box;
+  grid-template-rows: minmax(0, auto);
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
   min-inline-size: 0;
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
-  touch-action: none;
   transform-origin: 85% 100%;
 }
 
-.answer-card__open {
+.answer-card__shade,
+.answer-card__sheet {
+  grid-area: 1 / 1;
+}
+
+.answer-card__shade {
+  border-radius: var(--numen-radius-sheet);
+  box-shadow: var(--numen-panel-shadow);
+}
+
+.answer-card__sheet {
+  position: relative;
+  z-index: 1;
   display: flex;
-  grid-row: 1;
-  grid-column: 1;
   flex-direction: column;
-  gap: 0.375rem;
-  justify-content: center;
-  min-inline-size: 0;
-  min-block-size: 3rem;
-  padding: 0.8125rem 0 0.8125rem 1.125rem;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: var(--numen-line-height-snug);
-  text-align: start;
-  cursor: pointer;
-}
-
-.answer-card__open:has(~ .answer-card__action) {
-  padding-block-end: 0.3125rem;
-}
-
-.answer-card__step {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-inline-size: 0;
-  color: var(--numen-hushed);
-}
-
-.answer-card__step-text {
+  box-sizing: border-box;
+  max-block-size: 50dvh;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  box-shadow: none;
 }
 
-/* Six lines of the snug line height, laid out from the end: the overflow is cut at the start, so the latest words stay in view. */
-.answer-card__reply {
-  display: flex;
-  flex-direction: column-reverse;
-  max-block-size: 7.5em;
-  overflow: hidden;
+.answer-card__text {
+  min-block-size: 0;
+  padding: 0.625rem 1.125rem 0;
+  overflow-y: auto;
   overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  line-height: var(--numen-line-height-loose);
+}
+
+/* The text fades out at the bottom too; at its end the fade lies below the last line. */
+.answer-card__text::after {
+  content: '';
+  position: sticky;
+  inset-block-end: 0;
+  display: block;
+  block-size: 1.25rem;
+  background: linear-gradient(transparent, var(--numen-raised));
+  pointer-events: none;
+}
+
+/* The buttons lie over the shadow of the card and under the card itself, so they slide out from behind it. */
+.answer-card__actions {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
 }
 
 .answer-card__action {
-  grid-row: 2;
-  grid-column: 1;
-  justify-self: start;
-  min-block-size: 2.75rem;
-  padding: 0 1.125rem;
-  border: 0;
-  background: transparent;
-  color: var(--numen-accent);
-  font: inherit;
-  cursor: pointer;
+  background: var(--numen-raised);
+  box-shadow: var(--numen-phone-button-shadow);
 }
 
-.answer-card__close {
-  display: grid;
-  grid-row: 1;
-  grid-column: 2;
-  place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  margin: 0.125rem 0.25rem 0 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--numen-hushed);
-  cursor: pointer;
+.answer-card__action--main {
+  border-color: var(--numen-phone-accent-edge);
+  background: var(--numen-accent);
+  color: var(--numen-accent-ink);
 }
 
-.answer-card__open:focus-visible,
-.answer-card__action:focus-visible,
-.answer-card__close:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: calc(-1 * var(--numen-ring-width));
-  border-radius: var(--numen-radius-sheet);
+.answer-card__action:active {
+  background-image: var(--numen-press-layer);
+}
+
+.answer-card-actions-enter-active,
+.answer-card-actions-leave-active {
+  transition-duration: var(--numen-motion-page);
+  transition-property: margin, transform;
+  transition-timing-function: var(--numen-easing-screen);
+}
+
+/* The card goes down over the buttons while they go up behind it. */
+.answer-card-actions-enter-from,
+.answer-card-actions-leave-to {
+  margin-block-start: -3rem;
+  transform: translateY(-1.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-card-actions-enter-active,
+  .answer-card-actions-leave-active {
+    transition: none;
+  }
 }
 </style>

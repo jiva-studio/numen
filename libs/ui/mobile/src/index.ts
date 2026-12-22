@@ -33,7 +33,7 @@ export {
 } from './shared/ui/action-sheet'
 export { MessageBubble } from './shared/ui/message-bubble'
 export { ReplyText } from './shared/ui/reply-text'
-export { AnswerCard } from './shared/ui/answer-card'
+export { AnswerCard, type AnswerAction } from './shared/ui/answer-card'
 export { SheetStatus } from './shared/ui/sheet-status'
 export { RiseTransition } from './shared/ui/rise-transition'
 export { ReminderCard } from './shared/ui/reminder-card'

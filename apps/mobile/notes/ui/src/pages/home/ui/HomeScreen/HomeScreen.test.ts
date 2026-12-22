@@ -521,7 +521,7 @@ describe('the home screen', () => {
     await flushPromises()
 
     const foot = home.get('.home-foot')
-    expect(foot.get('[role="status"]').text()).toBe('Waiting for an answer…')
+    expect(foot.get('[role="status"]').text()).toContain('Waiting for an answer…')
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
@@ -923,6 +923,7 @@ describe('the undo of an agent run on the home screen', () => {
 
     const card = home.get('[role="status"]').text()
     expect(card).toContain('Undone: Launch checklist')
+    expect(card).toContain('Added the seeds')
     expect(card).not.toContain('Changed since, kept')
   })
 

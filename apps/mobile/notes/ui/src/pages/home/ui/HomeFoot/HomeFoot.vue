@@ -6,10 +6,15 @@
  * a page the bar offers Back, and Edit or Done for a note.
  */
 import { computed } from 'vue'
-import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
+import { AnswerCard, FloatingBar, RiseTransition, type AnswerAction } from '@numen/mobile-ui'
 import type { NoteRole } from '@/entities/note'
 import { getVaultAvatar } from '@/entities/vault'
-import { CHAT_WORDS } from '@/features/agent-chat'
+import {
+  CHAT_WORDS,
+  getReplyLinkPieces,
+  isExternalReplyLink,
+  readReplyLinkPath,
+} from '@/features/agent-chat'
 import { NoteRoleChoice } from '@/features/note-create'
 import { VIEWS } from '../../model/screens'
 import { getBarWords, WORDS } from '../../words'
@@ -41,6 +46,10 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const ANSWER_ACTIONS: readonly AnswerAction[] = [
+  { id: 'undo', text: CHAT_WORDS.undo },
+  { id: 'ok', text: CHAT_WORDS.ok, isMain: true },
+]
 const words = computed(() => getBarWords(props.vault.name))
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
@@ -50,7 +59,21 @@ const isPlexSearch = computed(
   () => view.value === 'plex' && isSearching.value && query.value.trim() !== '',
 )
 
+const answerLinks = computed(() => getReplyLinkPieces(props.answer?.text ?? '', props.files))
+
 /* -------------------------------- Handlers -------------------------------- */
+function onFollow(href: string, press: MouseEvent): void {
+  if (isExternalReplyLink(href)) return
+  press.preventDefault()
+  const path = readReplyLinkPath(href, props.files)
+  if (path) emit('open-item', path)
+}
+
+function onAct(id: string): void {
+  if (id === 'undo') emit('undo-answer')
+  else emit('dismiss-answer')
+}
+
 function onOpenItem(path: string): void {
   emit('open-item', path)
 }
@@ -96,15 +119,17 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       <AnswerCard
         v-else-if="answer"
         key="answer"
+        :title="answer.note ?? CHAT_WORDS.agent"
         :text="answer.text"
+        :links="answerLinks"
         :step="answer.step || CHAT_WORDS.waitingForAnswer"
         :is-running="answer.isRunning"
         :open-label="CHAT_WORDS.openChat"
-        :close-label="CHAT_WORDS.close"
-        :action-label="answer.agentRun ? CHAT_WORDS.undo : undefined"
+        :actions="answer.agentRun ? ANSWER_ACTIONS : []"
         @open="emit('open-answer')"
+        @follow="onFollow"
         @dismiss="emit('dismiss-answer')"
-        @act="emit('undo-answer')"
+        @act="onAct"
       />
     </RiseTransition>
     <FloatingBar
@@ -144,6 +169,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  box-sizing: border-box;
+  max-block-size: 100%;
   padding-block-start: 2.5rem;
   background: linear-gradient(transparent, var(--numen-surface) 60%);
   pointer-events: none;
@@ -154,6 +181,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 }
 
 .home-foot > :not(:last-child) {
+  min-block-size: 0;
   margin-inline: 0.75rem;
 }
 </style>

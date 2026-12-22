@@ -108,7 +108,7 @@ function onKeyDown(event: KeyboardEvent): void {
     <div
       class="message-field__box"
       :class="{ 'message-field__box--has-leading': isPinned && $slots.leading }"
-      :style="{ insetInlineStart: startInset }"
+      :style="{ marginInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
     >
       <span v-if="isPinned && $slots.leading" class="message-field__leading">
@@ -178,13 +178,13 @@ function onKeyDown(event: KeyboardEvent): void {
 <style scoped>
 .message-field {
   position: relative;
-  block-size: var(--numen-float-size);
+  min-block-size: var(--numen-float-size);
   pointer-events: none;
 }
 
 .message-field__box {
   position: absolute;
-  inset-inline-end: 0;
+  inset-inline: 0;
   inset-block-end: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -201,14 +201,16 @@ function onKeyDown(event: KeyboardEvent): void {
   transition:
     clip-path var(--numen-motion-float) var(--numen-easing),
     opacity var(--numen-motion-marker) ease,
-    inset-inline-start var(--numen-motion-float) var(--numen-easing);
+    margin-inline-start var(--numen-motion-float) var(--numen-easing);
 }
 
 .message-field--pinned .message-field__box:not(.message-field__box--has-leading) {
   padding-inline-start: 1.25rem;
 }
 
+/* An open field takes the height of its text. */
 .message-field--open .message-field__box {
+  position: relative;
   opacity: 1;
   clip-path: inset(-3rem round 4.75rem);
   pointer-events: auto;
@@ -306,7 +308,7 @@ function onKeyDown(event: KeyboardEvent): void {
 
 .message-field__agent {
   position: absolute;
-  inset-block-start: 0;
+  inset-block-end: 0;
   inset-inline-end: 0;
   pointer-events: auto;
   touch-action: none;

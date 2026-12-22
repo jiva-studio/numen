@@ -120,25 +120,29 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 .floating-bar {
   position: relative;
   box-sizing: border-box;
-  block-size: var(--numen-float-size);
+  flex: none;
+  min-block-size: var(--numen-float-size);
   margin-inline: 1rem;
-  margin-block-end: var(--numen-float-bottom);
-  translate: 0 calc(-1 * var(--keyboard));
-  transition: translate var(--numen-motion) var(--numen-easing);
+  margin-block-end: calc(var(--numen-float-bottom) + var(--keyboard));
+  transition: margin-block-end var(--numen-motion) var(--numen-easing);
 }
 
 .floating-bar__part {
   position: absolute;
-  inset-block-start: 0;
+  inset-block-end: 0;
   inset-inline-start: 0;
   transition:
     transform var(--numen-motion-float) var(--numen-easing),
     opacity var(--numen-motion-marker) ease;
 }
 
-.floating-bar__search,
-.floating-bar__message {
+.floating-bar__search {
   inset-inline-end: 0;
+}
+
+/* The bar is as high as its message, so what is above the bar moves up with it. */
+.floating-bar__message {
+  position: relative;
 }
 
 .floating-bar__page {
