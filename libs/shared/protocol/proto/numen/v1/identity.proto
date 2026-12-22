@@ -314,6 +314,8 @@ message DeviceInfo {
   DeviceRemoval removal = 6;
   // removal_detail is the reason a removal failed, set with DEVICE_REMOVAL_FAILED.
   string removal_detail = 7;
+  // is_added_with_words marks a device the recovery words added, not another device.
+  bool is_added_with_words = 8;
 }
 
 // DeviceRemoval is where the removal of a device stands until the account server took its revoke.

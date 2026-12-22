@@ -162,9 +162,6 @@ func (r Roster) GetRevokedSince(prefix Chain) []ed25519.PublicKey {
 	return revoked
 }
 
-// CoolingOff is how long an addition of a device signed by another device, or a fork by the recovery key, is shown as a notice to the other devices.
-const CoolingOff = 72 * time.Hour
-
 // DeviceAddition is the addition of a device that another device signed. ID is the hash of the entry; At is the time the signer gave it, which the signer chose.
 type DeviceAddition struct {
 	ID     [32]byte

@@ -28,6 +28,7 @@ export function createDevicesApi(rpc: MobileClients['identity']): DevicesApi {
             isRevoked: device.isRevoked,
             removal: device.removal,
             removalDetail: device.removalDetail,
+            isAddedWithWords: device.isAddedWithWords,
           })),
         )
       }),

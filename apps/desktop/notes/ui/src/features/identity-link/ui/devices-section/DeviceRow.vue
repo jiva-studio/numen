@@ -8,9 +8,8 @@
 import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { NavigationRow } from '@numen/plugin-manager'
-import { Fingerprint, Menu, useContextMenu, type MenuItem } from '@numen/ui'
+import { Fingerprint, Menu, formatDay, getNow, useContextMenu, type MenuItem } from '@numen/ui'
 import { AccountNeeded, type AccountPlugin, type DeviceInfo } from '@/entities/identity'
-import { formatLongDate } from '@/shared/lib/dates'
 import { WORDS as words } from '../../words'
 import { getRemovalText, isRemoving } from '../../lib/removal'
 
@@ -20,7 +19,7 @@ const props = defineProps<{ device: DeviceInfo; account?: AccountPlugin }>()
 const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 
 /* --------------------------------- State ---------------------------------- */
-const date = computed(() => formatLongDate(props.device.addedAt, 'en'))
+const date = computed(() => formatDay(props.device.addedAt, getNow()))
 
 const hasMenu = computed(
   () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),

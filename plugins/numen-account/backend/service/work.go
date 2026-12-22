@@ -56,7 +56,7 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 		Backup:  backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
 	}
 	backend.Account.Use(accountdata.NewReadState(accountDeps), accountdata.NewDeleteCloudData(accountDeps), accountdata.NewExportAccount(accountDeps))
-	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.core, Chain: accountSide, Revokes: accountSide, Health: p.health, Clock: p.clock, Sightings: p.data, Choose: choose}
+	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.core, Chain: accountSide, Revokes: accountSide, Choose: choose}
 	publish := chaincourier.NewPublish(chainDeps)
 	chain := chainloop.NewLoop(chainloop.Deps{
 		Publish: publish, Stale: publish, Adopt: chaincourier.NewAdopt(chainDeps), Clock: p.clock, Jitter: jitter.NewSystem(), SignIns: signIn, Health: p.health,

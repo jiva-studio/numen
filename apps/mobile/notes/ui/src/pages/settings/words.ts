@@ -81,6 +81,10 @@ export const WORDS = {
   devices: 'Devices',
   thisDevice: 'This device',
   deviceLinked: (date: string): string => `Linked ${date}`,
+  deviceJoined: (name: string, date: string): string =>
+    `${name} joined the identity ${date}. If it was not you, restore with the recovery words.`,
+  deviceJoinedWithWords: (name: string, date: string): string =>
+    `${name} joined the identity with the recovery words ${date}. If it was not you, someone has your recovery words.`,
   deviceRemoving: 'Removing',
   deviceRemoved: 'Removed',
   deviceRemovalFailed: (reason: string): string => `Not removed: ${reason}`,

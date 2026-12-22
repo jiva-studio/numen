@@ -35,6 +35,7 @@ const THIS_DEVICE: DeviceInfo = {
   isRevoked: false,
   removal: 'none',
   removalDetail: '',
+  isAddedWithWords: false,
 }
 
 const PHONE: DeviceInfo = {
@@ -45,6 +46,7 @@ const PHONE: DeviceInfo = {
   isRevoked: false,
   removal: 'none',
   removalDetail: '',
+  isAddedWithWords: false,
 }
 
 const createCalls = (devices: readonly DeviceInfo[]): DeviceCalls => ({
@@ -119,6 +121,22 @@ export const Loaded: Story = {
     const canvas = within(canvasElement.ownerDocument.body)
     await expect(canvas.getByRole('button', { name: 'Link a new device' })).toBeVisible()
     await expect(canvas.getByText('Phone')).toBeVisible()
+  },
+}
+
+/** A device linked yesterday, after this one, is noted above the list until the list is left once. */
+export const Joined: Story = {
+  args: {
+    devices: [THIS_DEVICE, { ...PHONE, addedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }],
+  },
+  beforeEach: () => {
+    localStorage.removeItem('numen.devices.seenAt')
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      /^Phone joined the identity \d{1,2} \w+( \d{4})?\. If it was not you, restore with the recovery words\.$/,
+    )
   },
 }
 

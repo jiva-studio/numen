@@ -438,6 +438,7 @@ describe('createIdentityClient link', () => {
           isRevoked: false,
           removal: 'none',
           removalDetail: '',
+          isAddedWithWords: false,
         },
         {
           name: 'Phone',
@@ -447,6 +448,7 @@ describe('createIdentityClient link', () => {
           isRevoked: true,
           removal: 'none',
           removalDetail: '',
+          isAddedWithWords: false,
         },
       ],
     })

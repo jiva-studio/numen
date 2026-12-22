@@ -221,3 +221,48 @@ describe('devices with the same name', () => {
     expect(rows[1]?.html()).toContain(OTHER.fingerprint)
   })
 })
+
+describe('the note of a device that joined the identity', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  const at = (now: string): void => {
+    localStorage.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+  }
+
+  it('notes a device linked after this one until the list was left once', async () => {
+    at('2026-11-25T12:00:00Z')
+    const linked = { ...OTHER, addedAt: '2026-11-23T10:00:00Z' }
+    const first = await mountSection([THIS, linked])
+    expect(first.get('[role="status"]').text()).toBe(
+      'Phone joined the identity 23 November. If it was not you, restore with the recovery words.',
+    )
+    dispose(first)
+    wrapper = undefined
+
+    const again = await mountSection([THIS, linked])
+    expect(again.find('[role="status"]').exists()).toBe(false)
+  })
+
+  it('notes a device the recovery words added as a use of the words', async () => {
+    at('2026-11-25T12:00:00Z')
+    const restored = { ...OTHER, addedAt: '2026-11-23T10:00:00Z', isAddedWithWords: true }
+    const section = await mountSection([THIS, restored])
+    expect(section.get('[role="status"]').text()).toBe(
+      'Phone joined the identity with the recovery words 23 November. If it was not you, someone has your recovery words.',
+    )
+  })
+
+  it('notes no device linked before this one or more than 30 days ago', async () => {
+    at('2027-01-10T12:00:00Z')
+    const own = { ...THIS, addedAt: '2026-11-20T10:00:00Z' }
+    const before = { ...OTHER, addedAt: '2026-11-19T10:00:00Z' }
+    const old = { ...OTHER, name: 'Tablet', fingerprint: '9999 2222 3333 4444 5555 6666 7777 8888', addedAt: '2026-12-01T10:00:00Z' }
+    const section = await mountSection([own, before, old])
+    expect(section.find('[role="status"]').exists()).toBe(false)
+  })
+})
