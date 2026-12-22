@@ -31,6 +31,7 @@ type configPlugins interface {
 	getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool)
 	listIDs() []string
 	getPluginSettings(pluginID string) map[string]any
+	GetCodeVersion(pluginID string) string
 }
 
 // ConfigPush gives the running plugins their configuration: the settings and the performance profile,
@@ -88,7 +89,7 @@ func (c *ConfigPush) WatchPluginConfig(pluginID string, fn func()) (stop func())
 	return c.delivery.WatchConfig(pluginID, fn)
 }
 
-// GetPluginConfigRevision returns a digest of what the plugin is configured with: its version, its settings
+// GetPluginConfigRevision returns a digest of what the plugin is configured with: the version of its code, its settings
 // without the enabled flag, and the performance limits. Equal revisions are one configuration, in this
 // process or another.
 func (c *ConfigPush) GetPluginConfigRevision(pluginID string) string {
@@ -101,7 +102,7 @@ func (c *ConfigPush) GetPluginConfigRevision(pluginID string) string {
 	discovered, _ := c.set.getKnownPlugin(pluginID)
 	performance := c.getPerformance(discovered.Manifest.Compute)
 	parts := []string{
-		discovered.Manifest.Version, string(encoded),
+		c.set.GetCodeVersion(pluginID), string(encoded),
 		performance.Profile, performance.Provider, strconv.Itoa(performance.Threads), strconv.Itoa(performance.Nice),
 	}
 	digest := sha256.Sum256([]byte(strings.Join(parts, "\x00")))

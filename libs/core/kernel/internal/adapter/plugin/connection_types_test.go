@@ -14,6 +14,15 @@ type fakeConnectionHost struct {
 
 func (h fakeConnectionHost) ListPlugins() []manifest.DiscoveredPlugin { return h.plugins }
 
+func (h fakeConnectionHost) GetCodeVersion(pluginID string) string {
+	for _, one := range h.plugins {
+		if one.Manifest.ID == pluginID {
+			return one.Manifest.Version
+		}
+	}
+	return ""
+}
+
 func (h fakeConnectionHost) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	for _, one := range h.plugins {
 		if one.Manifest.ID == id && h.enabled[id] {

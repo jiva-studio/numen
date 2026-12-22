@@ -56,7 +56,7 @@ type PluginClock interface {
 	machineport.Timer
 }
 
-func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginManagement, *PluginSupervision) {
+func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*PluginManagement, *PluginSupervision) {
 	errs := plugin.NewErrorSink()
 	mode := plugin.NewMode()
 	values := plugin.NewSettingValues()
@@ -70,8 +70,8 @@ func newPluginRoles(clock PluginClock, target string, dirs ...string) (*PluginMa
 	failures := supervision.NewFailures(sups, clock, errs, sink)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}
 	revocations := &supervision.Slot[plugin.RevocationList]{}
-	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations})
-	files := storage.New(errs.Report, set.GetVersion)
+	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations, Build: build})
+	files := storage.New(errs.Report, set.GetCodeVersion)
 	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
 	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink})
 	processes := supervision.NewProcesses(sups, clock, errs.Report, services, files, config.GetProcessNice)

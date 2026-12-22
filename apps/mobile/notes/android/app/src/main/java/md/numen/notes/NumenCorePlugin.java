@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
@@ -70,8 +71,10 @@ public class NumenCorePlugin extends Plugin {
     private core.Core_ getCore() {
         return CORE_HOLDER.get(created -> {
             Context appContext = getContext().getApplicationContext();
-            created.setKeyVault(new AndroidKeyVault(appContext != null ? appContext : getContext()));
+            Context context = appContext != null ? appContext : getContext();
+            created.setKeyVault(new AndroidKeyVault(context));
             created.setDeviceName(getDeviceName());
+            created.setBuild(getBuild(context));
         });
     }
 
@@ -351,6 +354,17 @@ public class NumenCorePlugin extends Plugin {
         }
         afterScreenLock = passed;
         getActivity().runOnUiThread(() -> startActivityForResult(call, confirm, "onScreenLockResult"));
+    }
+
+    // The time of the last install or update of the package, which changes with every build put on the phone, also one
+    // that keeps its version code.
+    static String getBuild(Context context) {
+        try {
+            return String.valueOf(context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
+        } catch (PackageManager.NameNotFoundException why) {
+            Log.w(TAG, "the package of the app is not installed", why);
+            return "";
+        }
     }
 
     static String getDeviceName() {

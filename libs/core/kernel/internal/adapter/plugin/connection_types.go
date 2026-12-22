@@ -5,10 +5,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// ConnectionPlugins provides the plugins and their manifests. GetPlugin answers only for an enabled plugin.
+// ConnectionPlugins provides the plugins, their manifests and the versions of their code. GetPlugin answers only for
+// an enabled plugin.
 type ConnectionPlugins interface {
 	ListPlugins() []manifest.DiscoveredPlugin
 	GetPlugin(id string) (manifest.DiscoveredPlugin, bool)
+	GetCodeVersion(pluginID string) string
 }
 
 // ConnectionTypes lists the kinds of connection the manifests of the enabled plugins declare. It answers
@@ -33,7 +35,7 @@ func (r *ConnectionTypes) ListTypes() []connection.Type {
 		}
 		for _, declared := range plugin.Manifest.Contributes.ConnectionTypes {
 			types = append(types, connection.Type{
-				PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name, PluginVersion: plugin.Manifest.Version,
+				PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name, PluginVersion: r.host.GetCodeVersion(plugin.Manifest.ID),
 				IsAvailable: true, Declaration: declared,
 			})
 		}
@@ -76,7 +78,7 @@ func (r *ConnectionTypes) GetType(typeID string) (connection.Type, bool) {
 		return connection.Type{}, false
 	}
 	return connection.Type{
-		PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name, PluginVersion: plugin.Manifest.Version,
+		PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name, PluginVersion: r.host.GetCodeVersion(plugin.Manifest.ID),
 		IsAvailable: true, Declaration: declared,
 	}, true
 }
