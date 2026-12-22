@@ -140,6 +140,27 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Views')).toBe(true)
   })
 
+  it('opens the note of a link at its top after the note before it was scrolled', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(
+      home,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Reading/The Design of Everyday Things.md"]',
+    )
+    home.get('.note-page__prose').element.scrollTop = 300
+
+    const link = home
+      .findAll('[data-testid="note-page"] button')
+      .find((one) => one.text() === 'Offline sync design')
+    await link?.trigger('click')
+    await flushPromises()
+
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Projects/Offline sync design.md',
+    )
+    expect(home.get('.note-page__prose').element.scrollTop).toBe(0)
+  })
+
   it('transcribes a vault recording and shows the live text on its page', async () => {
     const path = 'Talks/Spring tide.mp3'
     const commands: Array<{ command: string; path: string; pluginId: string }> = []
