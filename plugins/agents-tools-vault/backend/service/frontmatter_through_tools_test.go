@@ -60,15 +60,13 @@ func TestNoteEditKeepsTheFrontmatterAndRejectsAProseThatWouldBeginWithABlock(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	note := decodeAnswer(t, callTool(t, registry, testVault, "note_read", `{"path":"Entropy.md"}`))
-	fingerprint, _ := note["fingerprint"].(string)
+	fingerprint := readNote(t, registry, `{"path":"Entropy.md"}`).Fingerprint
 	callTool(t, registry, testVault, "note_edit",
 		`{"path":"Entropy.md","oldText":"thermodynamic disorder","newText":"the spread of energy","fingerprint":"`+fingerprint+`"}`)
 	want := entropyFrontmatter + "# Entropy\nEntropy is the spread of energy.\n## Second Law\nEntropy increases.\nSee also [[Heat]]."
 	requireContent(t, v, "Entropy.md", want)
 
-	note = decodeAnswer(t, callTool(t, registry, testVault, "note_read", `{"path":"Entropy.md"}`))
-	fingerprint, _ = note["fingerprint"].(string)
+	fingerprint = readNote(t, registry, `{"path":"Entropy.md"}`).Fingerprint
 	rejection := getRejectionText(t, registry, testVault, "note_edit",
 		`{"path":"Entropy.md","oldText":"# Entropy","newText":"---\ntitle: Disorder\n---","fingerprint":"`+fingerprint+`"}`)
 	if !strings.Contains(rejection, "frontmatter") {

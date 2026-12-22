@@ -64,7 +64,7 @@ func (p plugin) requireContent(t *testing.T, path, want string) {
 
 func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 	p := newWritingPlugin(t, map[string]string{
-		"Quay.md": "---\ntags: [Harbour]\n---\nThe quay is of granite.\n",
+		"Quay.md": "---\ntags: [Harbor]\n---\nThe quay is of granite.\n",
 		"Dock.md": "# Dock\n",
 	})
 	quay, dock := p.getFingerprint(t, "Quay.md"), p.getFingerprint(t, "Dock.md")
@@ -77,8 +77,8 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 		t.Fatal(failure)
 	}
 
-	p.requireContent(t, "Quay.md", "---\ntags:\n  - Harbour\n  - Projects/Web\n---\nThe quay is of granite.\n")
-	if len(out.Results) != 2 || !slices.Equal(out.Results[0].Tags, []string{"Harbour", "Projects/Web"}) ||
+	p.requireContent(t, "Quay.md", "---\ntags:\n  - Harbor\n  - Projects/Web\n---\nThe quay is of granite.\n")
+	if len(out.Results) != 2 || !slices.Equal(out.Results[0].Tags, []string{"Harbor", "Projects/Web"}) ||
 		out.Results[0].Fingerprint != p.getFingerprint(t, "Quay.md") || !slices.Equal(out.Results[1].Tags, []string{"Ships"}) {
 		t.Errorf("tag_add answered %+v, want the tags and fingerprint of each note", out.Results)
 	}
@@ -90,11 +90,11 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 
 func TestTagAddWithAStaleFingerprintLeavesThatNoteAndWritesTheOthers(t *testing.T) {
 	p := newWritingPlugin(t, map[string]string{
-		"Quay.md": "---\ntags: [Harbour]\n---\n",
+		"Quay.md": "---\ntags: [Harbor]\n---\n",
 		"Dock.md": "# Dock\n",
 	})
 	stale := p.getFingerprint(t, "Quay.md")
-	p.vault.WriteFile("Quay.md", "---\ntags: [Harbour]\n---\nRebuilt in stone.\n")
+	p.vault.WriteFile("Quay.md", "---\ntags: [Harbor]\n---\nRebuilt in stone.\n")
 	dock := p.getFingerprint(t, "Dock.md")
 
 	var out service.TagAddOutput
@@ -109,7 +109,7 @@ func TestTagAddWithAStaleFingerprintLeavesThatNoteAndWritesTheOthers(t *testing.
 		out.Results[2].Error != "" {
 		t.Errorf("tag_add answered %+v, want Quay.md stale, Missing.md failed and Dock.md written", out.Results)
 	}
-	p.requireContent(t, "Quay.md", "---\ntags: [Harbour]\n---\nRebuilt in stone.\n")
+	p.requireContent(t, "Quay.md", "---\ntags: [Harbor]\n---\nRebuilt in stone.\n")
 	p.requireContent(t, "Dock.md", "---\ntags:\n  - Ships\n---\n# Dock\n")
 }
 
@@ -127,12 +127,12 @@ func TestTagAddRejectsMoreThanFiftyNotes(t *testing.T) {
 
 func TestTagRemoveRemovesTheTagsAndKeepsTheNestedOnes(t *testing.T) {
 	p := newWritingPlugin(t, map[string]string{
-		"Quay.md": "---\ntitle: Quay\ntags: [Projects, Projects/Web, Harbour]\n---\nThe quay.\n",
+		"Quay.md": "---\ntitle: Quay\ntags: [Projects, Projects/Web, Harbor]\n---\nThe quay.\n",
 	})
 
 	var out service.TagRemoveOutput
 	failure := p.callTool(t, "tag_remove",
-		`{"path":"Quay.md","fingerprint":"`+p.getFingerprint(t, "Quay.md")+`","tags":["projects","#Harbour"]}`, &out)
+		`{"path":"Quay.md","fingerprint":"`+p.getFingerprint(t, "Quay.md")+`","tags":["projects","#Harbor"]}`, &out)
 	if failure != "" {
 		t.Fatal(failure)
 	}
@@ -144,11 +144,11 @@ func TestTagRemoveRemovesTheTagsAndKeepsTheNestedOnes(t *testing.T) {
 }
 
 func TestTagRemoveOfTheLastTagRemovesTheKey(t *testing.T) {
-	p := newWritingPlugin(t, map[string]string{"Quay.md": "---\ntitle: Quay\ntags: [Harbour]\n---\nThe quay.\n"})
+	p := newWritingPlugin(t, map[string]string{"Quay.md": "---\ntitle: Quay\ntags: [Harbor]\n---\nThe quay.\n"})
 
 	var out service.TagRemoveOutput
 	if failure := p.callTool(t, "tag_remove",
-		`{"path":"Quay.md","fingerprint":"`+p.getFingerprint(t, "Quay.md")+`","tags":["Harbour"]}`, &out); failure != "" {
+		`{"path":"Quay.md","fingerprint":"`+p.getFingerprint(t, "Quay.md")+`","tags":["Harbor"]}`, &out); failure != "" {
 		t.Fatal(failure)
 	}
 
@@ -159,7 +159,7 @@ func TestTagRemoveOfTheLastTagRemovesTheKey(t *testing.T) {
 }
 
 func TestTagRemoveRejectsATagTheNoteHasNotAndAStaleFingerprint(t *testing.T) {
-	content := "---\ntags: [Harbour, Ships]\n---\n"
+	content := "---\ntags: [Harbor, Ships]\n---\n"
 	p := newWritingPlugin(t, map[string]string{"Quay.md": content})
 	fingerprint := p.getFingerprint(t, "Quay.md")
 
