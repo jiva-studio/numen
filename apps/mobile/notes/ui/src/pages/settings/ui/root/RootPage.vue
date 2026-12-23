@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The first page of the settings: what does not work, stacked, then a group with the identity and the subscription
- * and a group with the other sections, each a row with its current value.
+ * and a group with the other sections, each a row with its current value; the row of a value not known yet keeps its height.
  */
 import { computed, ref } from 'vue'
 import { SettingsGroup, StatusStack, ValueRow } from '@numen/mobile-ui'
@@ -42,7 +42,7 @@ const isSpread = ref(false)
       v-for="one in part"
       :key="one.id"
       :title="one.title"
-      :detail="details[one.id] ?? one.detail"
+      :detail="(details[one.id] ?? one.detail) || WORDS.emptyLine"
       :data-testid="`settings-${one.id}`"
       @open="emit('open', one.id)"
     />

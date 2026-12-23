@@ -42,6 +42,7 @@ const { settings, sync, subscription, problems } = props.screen
 const { tabTransition, language } = props.apis
 const isTransitionOpen = ref(false)
 const shownProblems = computed(() => problems.shown.value.filter((one) => one.section === props.section.id))
+const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
 const wordsProblem = computed(() => {
   const notice = sync.recoveryWords.notice.value
   return notice.isProblem ? notice.text : ''
@@ -86,6 +87,7 @@ function onChooseTransition(id: string): void {
     <AccountPage
       v-if="block === 'account'"
       :identity="sync.phoneIdentity.value"
+      :has-no-identity="hasNoIdentity"
       :words-problem="wordsProblem"
       :is-replace-asked="sync.stage.value === 'replace'"
       :devices="screen.account.devices"
@@ -123,8 +125,13 @@ function onChooseTransition(id: string): void {
         {{ tabTransition.error.value }}
       </PageNote>
     </template>
-    <SyncBlock v-else-if="block === 'sync'" :sync="sync" :vaults="screen.phoneVaults" />
-    <SearchSettings v-else-if="block === 'search'" :api="apis.search" :timer="apis.timer" />
+    <SyncBlock
+      v-else-if="block === 'sync'"
+      :sync="sync"
+      :vaults="screen.phoneVaults"
+      :has-no-identity="hasNoIdentity"
+    />
+    <SearchSettings v-else-if="block === 'search'" :api="apis.search" :timer="apis.timer" :state="apis.state.search" />
     <template v-else-if="block === 'dictationLanguage'">
       <SearchableChoices
         :model-value="language.language.value"

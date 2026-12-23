@@ -18,3 +18,10 @@ export interface IndexProgress {
   readonly vectorCount: number
   readonly chunkCount: number
 }
+
+/** The stored vectors, how far the vault is indexed by meaning, and whether its first scan still runs. */
+export interface IndexState {
+  readonly recipes: readonly VectorRecipe[]
+  readonly progress: IndexProgress | undefined
+  readonly isScanning: boolean
+}

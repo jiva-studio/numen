@@ -1,6 +1,8 @@
 /** The words of the settings screen of the phone. */
 export const WORDS = {
   settings: 'Settings',
+  /** A line that keeps the height of its row while its text is not known. */
+  emptyLine: '\u00a0',
   back: 'Back',
   done: 'Done',
   delete: 'Delete',
@@ -127,7 +129,6 @@ export const WORDS = {
   wontRenew: 'Won’t renew',
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
-  storageDetail: 'Space used by your synced vaults',
   used: 'used',
   resetsOn: (day: string): string => `Resets ${day}`,
   planDetail: (usageMultiple: number, size: string): string =>

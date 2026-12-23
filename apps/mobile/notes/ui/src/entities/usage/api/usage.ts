@@ -31,6 +31,9 @@ export interface UsageApi {
   reloadForIdentity(): void
 }
 
+const getAccount = (read: Result<string | undefined, string>): string | undefined =>
+  read.ok ? read.value : undefined
+
 interface PendingRead {
   readonly isRefresh: boolean
   readonly answer: Promise<Result<Usage, string>>
@@ -57,9 +60,9 @@ export function createUsageApi(
   async function readUsage(knownAccount?: string): Promise<Result<Usage, string>> {
     revision += 1
     const own = revision
-    const account = knownAccount ?? (await store.readAccount())
+    const account = knownAccount ?? getAccount(await store.readAccount())
     const answer = await callGetUsage()
-    const currentAccount = await store.readAccount()
+    const currentAccount = getAccount(await store.readAccount())
     if (own === revision && answer.ok && account !== undefined && account === currentAccount) {
       store.save(account, answer.value)
     }
@@ -81,7 +84,7 @@ export function createUsageApi(
     store.hideExpiredUsage()
     if (pending !== undefined) return
     const own = revision
-    const account = await store.readAccount()
+    const account = getAccount(await store.readAccount())
     if (account === undefined || own !== revision || !isScreenShown()) return
     await startRead(account)
   }

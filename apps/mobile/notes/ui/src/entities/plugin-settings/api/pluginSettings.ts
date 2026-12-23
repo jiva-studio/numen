@@ -12,7 +12,7 @@ type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]
 type ServedSetting = NonNullable<ServedPlugin['settings']>[number]
 
 export interface PluginSettingsApi {
-  /** The plugins of the phone that declare a listed setting. */
+  /** The plugins of the phone that declare a listed setting, with every value written before the read answers. */
   read(): Promise<Result<readonly DeclaringPlugin[], string>>
   /** Writes the setting named `<plugin id>/<key>`. */
   write(name: string, value: SettingValue): Promise<Result<undefined, string>>
@@ -47,10 +47,20 @@ const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
 })
 
 export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings'>): PluginSettingsApi {
+  let latest = 0n
+
+  /** Reads the settings; an answer older than one of the core already taken is read again. */
+  async function getLatestSettings(): Promise<ServedSettings> {
+    let answer = await clients.settings.getSettings({})
+    while (answer.version < latest) answer = await clients.settings.getSettings({})
+    latest = answer.version
+    return answer
+  }
+
   return {
     read: async () => {
       try {
-        const answer = await clients.settings.getSettings({})
+        const answer = await getLatestSettings()
         return asValue(answer.plugins.map(readPlugin))
       } catch (error) {
         return asFailure(formatError(error))
@@ -59,9 +69,10 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
     write: async (name, value) => {
       const cut = name.lastIndexOf('/')
       try {
-        await clients.settings.writeSettings({
+        const { version } = await clients.settings.writeSettings({
           settings: [{ keyPath: [name.slice(0, cut), name.slice(cut + 1)], value: JSON.stringify(value) }],
         })
+        if (version > latest) latest = version
         return asValue(undefined)
       } catch (error) {
         return asFailure(formatError(error))

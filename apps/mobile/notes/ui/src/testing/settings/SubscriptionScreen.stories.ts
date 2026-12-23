@@ -105,3 +105,16 @@ export const UsageYearly: Story = {
 export const UsageFree: Story = {
   args: { setup: { subscription: createSubscription('none'), usage: HALF_USED }, start: ['subscription'] },
 }
+
+const UNANSWERED = ['GetSubscription', 'ListPlans', 'GetUsage']
+
+/** Before the first answer: placeholders in place of the plan and the allowance, and nothing that says there is no plan. */
+export const SubscriptionNotKnown: Story = {
+  args: { setup: { usage: HALF_USED, unansweredMethods: UNANSWERED }, start: ['subscription'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await expect(await canvas.findByTestId('subscription-placeholder')).toBeInTheDocument()
+    await expect(canvas.getByTestId('usage-placeholder')).toBeInTheDocument()
+    await expect(canvas.queryByText(/Change the plan any time/)).toBeNull()
+  },
+}

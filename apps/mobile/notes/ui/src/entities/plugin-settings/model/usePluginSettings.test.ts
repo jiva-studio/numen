@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { asFailure, asValue } from '@numen/result'
-import type { PluginSettingsApi, SettingValue } from '@/entities/plugin-settings'
+import type { PluginSettingsApi } from '../api/pluginSettings'
+import type { SettingValue } from '../lib/declaredSetting'
 import { usePluginSettings } from './usePluginSettings'
 
 const INTERVAL = 'md.example.sync/syncIntervalSeconds'

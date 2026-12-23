@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The settings of the phone. The first page stacks what does not work, then one row for each section of
- * `sections.json` that has something to show on this phone. A section page draws its own blocks, then the settings
+ * `sections.json` that has something to show on this phone, and every row until the settings of the plugins are read. A section page draws its own blocks, then the settings
  * the file lists, each drawn from the declaration in its plugin's manifest; a setting the file does not list is not
  * shown. The pages of the identity float their actions beside Back; Back on the first page closes the settings.
  */
@@ -10,7 +10,7 @@ import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
 import SECTIONS from '../sections.json'
-import { getRootDetails } from '../lib/rootDetails'
+import { getRootDetails, getSyncState } from '../lib/rootDetails'
 import { getSettingRows } from '../lib/settingRows'
 import type { Section } from '../lib/settings'
 import type { SettingsApis } from '../model/settingsApis'
@@ -50,16 +50,17 @@ const title = computed(() => PAGE_TITLES[page.value] ?? section.value?.title ?? 
 const footActions = computed(() =>
   page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : getFootActions(page.value),
 )
-const details = computed(() =>
-  getRootDetails({
-    identity: sync.phoneIdentity.value,
-    plan: subscription.plan.value,
+const details = computed(() => {
+  const identity = props.apis.state.identity.current.value
+  return getRootDetails({
+    identity,
+    plan: subscription.state.subscription.value === null ? null : (subscription.plan.value ?? undefined),
     themeName: getThemeName(themes),
-    syncLabel: sync.connection.label.value,
+    syncLabel: getSyncState(identity, sync.connection.status.value !== undefined, sync.connection.label.value),
     isSearchOn: search.isOn.value,
     languageName: getLanguageName(props.apis.language.language.value),
-  }),
-)
+  })
+})
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
@@ -115,7 +116,7 @@ function getFootActions(shown: string) {
 }
 
 function hasContent(one: Section): boolean {
-  if ((one.blocks ?? []).length > 0) return true
+  if ((one.blocks ?? []).length > 0 || !settings.isKnown.value) return true
   return (one.groups ?? []).some((group) => getSettingRows(group.settings, settings.plugins.value).length > 0)
 }
 

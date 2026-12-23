@@ -18,17 +18,6 @@ const isUsage = (value: unknown): value is Usage =>
   typeof value.resetsAt === 'string' &&
   hasResetDay({ percent: value.percent, resetsAt: value.resetsAt })
 
-const isUsageRecord = (value: unknown): value is UsageRecord =>
+/** Whether a stored value is a record of the usage. */
+export const isUsageRecord = (value: unknown): value is UsageRecord =>
   isObject(value) && typeof value.accountFingerprint === 'string' && isUsage(value.usage)
-
-/** Parses the text of a record; undefined when it holds none. */
-export function parseUsageRecord(text: string | null): UsageRecord | undefined {
-  if (text === null || text === '') return undefined
-  try {
-    const value: unknown = JSON.parse(text)
-    return isUsageRecord(value) ? value : undefined
-  } catch {
-    // A text that is not JSON holds no record.
-    return undefined
-  }
-}

@@ -117,9 +117,13 @@ function openStream(
 
 /**
  * Answers each plugin method from `answers`, by its name. A method that is not listed answers `not_found`. A request
- * that accepts `text/event-stream` opens a stream, kept in `streams`, unless its answer is a PluginRefusal.
+ * that accepts `text/event-stream` opens a stream, kept in `streams`, unless its answer is a PluginRefusal. A call of
+ * a method in `unansweredMethods` gets no answer.
  */
-export function createPluginFetch(answers: Readonly<Record<string, Answer>> = {}) {
+export function createPluginFetch(
+  answers: Readonly<Record<string, Answer>> = {},
+  unansweredMethods: readonly string[] = [],
+) {
   const requests: PluginRequest[] = []
   const streams: OpenStream[] = []
 
@@ -146,6 +150,7 @@ export function createPluginFetch(answers: Readonly<Record<string, Answer>> = {}
     requests.push(request)
     const signal = init?.signal ?? null
     if (signal?.aborted === true) return Promise.reject(createAbortError())
+    if (unansweredMethods.includes(request.method)) return new Promise(() => undefined)
     return Promise.resolve(getResponse(request, signal))
   }
 

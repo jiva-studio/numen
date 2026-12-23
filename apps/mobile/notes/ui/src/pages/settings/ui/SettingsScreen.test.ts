@@ -594,6 +594,16 @@ describe('SettingsScreen with the subscription', () => {
     expect(screen.text()).toContain('12.4 GB of 20 GB')
   })
 
+  it('says why the plans could not be read and shows the subscription it read', async () => {
+    const { screen } = await openSettings(
+      { answers: { ListPlans: new PluginRefusal('unavailable', 'the plans could not be read', 503) } },
+      ['subscription'],
+    )
+
+    expect(screen.text()).toContain('12.4 GB of 20 GB')
+    expect(getAlerts(screen)).toEqual(['the plans could not be read'])
+  })
+
   it('opens the terms and the privacy policy in the browser', async () => {
     const { opened } = await openSettings({}, ['subscription'])
 

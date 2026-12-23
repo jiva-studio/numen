@@ -15,6 +15,7 @@ import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createCloudDataApi } from '@/entities/cloud-data'
 import { createUsageApi, type Usage } from '@/entities/usage'
 import { createSubscriptionApi } from '@/entities/subscription'
+import { createSettingsState } from '@/features/settings-state'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -110,7 +111,8 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 
 /**
  * What a story starts the phone with; `answers` replace the answers of the plugin service, by method; `hasJoinedDevice`
- * adds a device that joined the identity yesterday. The computer the phone links with offers the identity of the computer.
+ * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names
+ * gets no answer. The computer the phone links with offers the identity of the computer.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -123,6 +125,7 @@ export interface PhoneSetup {
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
   readonly usage?: Usage
+  readonly unansweredMethods?: readonly string[]
 }
 
 function createPluginSettings() {
@@ -154,7 +157,10 @@ function createPluginSettings() {
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
 export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const identity = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
-  const identityApi = createIdentityApi(identity.rpc)
+  const reloads: (() => void)[] = []
+  const identityApi = createIdentityApi(identity.rpc, () => {
+    for (const reload of reloads) reload()
+  })
   if (setup.hasIdentity !== false) await identityApi.createIdentity(RECOVERY_WORDS)
   if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
     await identityApi.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
@@ -188,12 +194,19 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     ListPlans: { plans: PLANS },
     GetUsage: () => setup.usage ?? NO_IDENTITY,
     ...setup.answers,
-  })
+  }, setup.unansweredMethods)
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   const storage = createMemoryStorage()
   const opened: string[] = []
   const shown: Vault[] = []
+  const settings = createPluginSettings()
+  const search = createSearchSettingsApi(
+    createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
+  )
+  const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi })
+  reloads.push(() => subscriptionApi.reloadForIdentity())
   const apis: SettingsApis = {
+    state: createSettingsState({ identity: identityApi, vaults: vaults.api, settings, search, storage }),
     identity: identityApi,
     sync: createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID),
     vaults: vaults.api,
@@ -202,13 +215,11 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       share: () => Promise.resolve({ ok: true, value: undefined }),
       copy: () => Promise.resolve({ ok: true, value: undefined }),
     },
-    settings: createPluginSettings(),
-    subscription: createSubscriptionApi(plugins, 'test.account.service'),
+    settings,
+    subscription: subscriptionApi,
     usage: createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow }),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
-    search: createSearchSettingsApi(
-      createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
-    ),
+    search,
     timer: browserTimer,
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),

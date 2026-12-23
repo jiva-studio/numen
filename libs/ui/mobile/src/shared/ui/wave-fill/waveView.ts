@@ -1,6 +1,7 @@
-/** What the wave draws: the outline of the filled part, and whether it takes the warning colour. */
+/** What the wave draws: the outline of the filled part, the height of its crests, and whether it takes the warning colour. */
 export interface WaveView {
   readonly path: string
+  readonly top: number
   readonly isHigh: boolean
 }
 
@@ -19,6 +20,7 @@ export function getWaveView(percent: number): WaveView {
   const crest = CREST * Math.min(1, level / FLAT_PERCENT, (100 - level) / FLAT_PERCENT)
   return {
     path: `M0 ${100 - level}q25 ${-2 * crest} 50 0t50 0t50 0t50 0V100H0Z`,
+    top: level + crest,
     isHigh: level >= HIGH_PERCENT,
   }
 }

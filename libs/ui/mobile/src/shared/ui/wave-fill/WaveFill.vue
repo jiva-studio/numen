@@ -2,20 +2,25 @@
 /**
  * A ground that fills its positioned parent from the bottom to a percent, with two slow waves as its surface; from 75
  * percent it takes the warning colour. It is decoration: the parent clips it, draws the amount in words over it and
- * names it for a screen reader. With reduced motion the waves stand still.
+ * names it for a screen reader. With `isRising` it comes up from the bottom to the percent when it is mounted. With
+ * reduced motion the waves stand still and it does not rise.
  */
 import { computed } from 'vue'
 import { WAVE_BOX, getWaveView } from './waveView'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ percent: number }>()
+const props = defineProps<{ percent: number; isRising?: boolean }>()
 
 /* --------------------------------- State ---------------------------------- */
 const view = computed(() => getWaveView(props.percent))
 </script>
 
 <template>
-  <span class="numen wave-fill" :class="{ 'wave-fill--high': view.isHigh }" aria-hidden="true">
+  <span
+    class="numen wave-fill"
+    :class="{ 'wave-fill--high': view.isHigh, 'wave-fill--rising': isRising }"
+    aria-hidden="true"
+  >
     <svg
       v-for="layer in ['back', 'front']"
       :key="layer"
@@ -24,7 +29,7 @@ const view = computed(() => getWaveView(props.percent))
       :viewBox="WAVE_BOX"
       preserveAspectRatio="none"
     >
-      <path :d="view.path" />
+      <path :d="view.path" :style="{ '--wave-fill-top': view.top }" />
     </svg>
   </span>
 </template>
@@ -75,8 +80,20 @@ const view = computed(() => getWaveView(props.percent))
   }
 }
 
+.wave-fill--rising path {
+  transform-box: view-box;
+  animation: wave-fill-rise var(--numen-motion-fill) var(--numen-easing);
+}
+
+@keyframes wave-fill-rise {
+  from {
+    transform: translateY(calc(var(--wave-fill-top) * 1%));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .wave-fill__wave {
+  .wave-fill__wave,
+  .wave-fill--rising path {
     animation: none;
   }
 }

@@ -7,9 +7,14 @@
 import { computed, ref, type Ref } from 'vue'
 import type { CloudDataApi } from '@/entities/cloud-data'
 import type { AccountChoice } from '@/entities/subscription'
+import { createKnownValue, type KnownValue } from '@/shared/model/knownValue'
 
-export function useCloudData(api: CloudDataApi, choice: Readonly<Ref<AccountChoice | null>>) {
-  const isDeleted = ref(false)
+export function useCloudData(
+  api: CloudDataApi,
+  choice: Readonly<Ref<AccountChoice | null>>,
+  deleted: KnownValue<boolean> = createKnownValue(false),
+) {
+  const isDeleted = deleted.current
   const problem = ref('')
   const isBusy = ref(false)
 
@@ -17,8 +22,7 @@ export function useCloudData(api: CloudDataApi, choice: Readonly<Ref<AccountChoi
   const role = computed(() => choice.value?.role ?? '')
 
   async function load(): Promise<void> {
-    const read = await api.isDeleted()
-    isDeleted.value = read.ok && read.value
+    await deleted.update(() => api.isDeleted())
   }
 
   async function remove(): Promise<void> {
@@ -27,7 +31,7 @@ export function useCloudData(api: CloudDataApi, choice: Readonly<Ref<AccountChoi
     problem.value = ''
     try {
       const done = await api.delete()
-      if (done.ok) isDeleted.value = true
+      if (done.ok) deleted.set(true)
       else problem.value = done.error
     } finally {
       isBusy.value = false
@@ -42,7 +46,6 @@ export function useCloudData(api: CloudDataApi, choice: Readonly<Ref<AccountChoi
     load,
     remove,
     clear: (): void => {
-      isDeleted.value = false
       problem.value = ''
     },
   }

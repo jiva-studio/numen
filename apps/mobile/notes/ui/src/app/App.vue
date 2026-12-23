@@ -50,6 +50,7 @@ const plexPreview = markRaw(
 const settingsApis = computed<SettingsApis | undefined>(() =>
   services.value
     ? {
+        state: services.value.settingsState,
         identity: services.value.identity,
         sync: services.value.sync,
         vaults: services.value.menu.vaults,
@@ -77,6 +78,7 @@ function onVaultOpened(vault: Vault): void {
   dictation.record('cancel')
   message.value = ''
   services.value.focus.clear()
+  services.value.settingsState.clearVault()
   services.value.openVault.value = vault
 }
 

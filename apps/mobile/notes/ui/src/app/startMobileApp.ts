@@ -1,9 +1,9 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
 import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
-import { getNow, reportFailure, runInBackground } from '@numen/ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
-import { createIdentityApi, type IdentityApi } from '@/entities/identity'
+import type { IdentityApi } from '@/entities/identity'
 import {
   createNoteApi,
   createOpeningPathReader,
@@ -17,11 +17,11 @@ import {
   createPluginSettingValues,
   type PluginSettingsApi,
 } from '@/entities/plugin-settings'
-import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/semantic-search'
+import type { SearchSettingsApi } from '@/entities/semantic-search'
 import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
-import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
+import type { SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
-import { createUsageApi, type UsageApi } from '@/entities/usage'
+import type { UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
@@ -37,6 +37,7 @@ import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
+import type { SettingsState } from '@/features/settings-state'
 import {
   createAgentClients,
   createFileTextClients,
@@ -45,10 +46,11 @@ import {
   createThemeClients,
   startCore,
 } from '@/shared/api/clients'
-import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import { createIdentityApis } from './createIdentityApis'
+import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
@@ -77,6 +79,7 @@ interface MobileServices {
     readonly usage: UsageApi
   }
   readonly searchSettings: SearchSettingsApi
+  readonly settingsState: SettingsState
   readonly themes: ThemeSource | undefined
   readonly account: {
     readonly settings: PluginSettingsApi
@@ -157,13 +160,11 @@ async function readThemes(
 
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, wire, syncService, accountService, computeService, dir, legal } =
-    await startCore()
+  const core = await startCore()
+  const { transport, plugins, wire, dir } = core
   const clients = createMobileClients(transport)
-  // The stored usage loads while the reads below run, so the first opening of the list of vaults finds it.
-  const identity = createIdentityApi(clients.identity, () => usage.reloadForIdentity())
-  const storage = createDevicePreferences()
-  const usage = createUsageApi(plugins, computeService, { storage, identity, getNow })
+  // The stored usage and subscription load while the reads below run, so the first opening finds them.
+  const { identity, storage, usage, subscription } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
   const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
@@ -198,6 +199,12 @@ export async function startMobileApp(): Promise<MobileServices> {
     .read()
     .then(() => startPhonePlugins(phone, getShippedPlugins()))
   runInBackground(loading, reportFailure)
+  const { searchSettings, settingsState } = createSettingsServices(transport, clients, {
+    identity,
+    vaults,
+    settings: pluginSettings.api,
+    storage,
+  })
   return {
     wire,
     close: async (): Promise<void> => {
@@ -217,22 +224,18 @@ export async function startMobileApp(): Promise<MobileServices> {
     identity,
     agent: createAgentApi(createAgentClients(transport), readLimitLine),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
-    sync: createSyncApi(plugins, syncService, () => openVault.value.id),
+    sync: createSyncApi(plugins, core.syncService, () => openVault.value.id),
     menu: { vaults, health, usage },
     openVault,
     themes,
     words: createRecoveryWordsApi(),
-    searchSettings: createSearchSettingsApi({
-      ...createSettingsClients(transport),
-      connectionCalls: clients.connectionCalls,
-      search: clients.search,
-      vault: clients.vault,
-    }),
+    searchSettings,
+    settingsState,
     account: {
       settings: pluginSettings.api,
-      subscription: createSubscriptionApi(plugins, accountService),
-      cloudData: createCloudDataApi(plugins, accountService),
-      legal,
+      subscription,
+      cloudData: createCloudDataApi(plugins, core.accountService),
+      legal: core.legal,
     },
     device: { timer: browserTimer, keyboard: browserKeyboard, storage },
   }

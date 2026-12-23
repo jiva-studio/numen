@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The page of the identity. With none: what Numen Sync needs, and the three ways to get one, each a page (create it,
+ * The page of the identity, empty while it is not known whether the phone has one. With none: what Numen Sync needs, and the three ways to get one, each a page (create it,
  * restore it from the 12 words, or use the identity of another device by its QR code). With one: its fingerprint in
  * lines of four groups; that the recovery words were checked once the backup is done (until then it is a problem of
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
@@ -26,6 +26,7 @@ import { WORDS } from '../../words'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   identity: PhoneIdentity | undefined
+  hasNoIdentity: boolean
   wordsProblem: string
   isReplaceAsked: boolean
   devices: Devices
@@ -61,7 +62,7 @@ function onDeleteCloudData(): void {
 </script>
 
 <template>
-  <template v-if="identity === undefined">
+  <template v-if="hasNoIdentity">
     <PageNote>{{ WORDS.noIdentity }}</PageNote>
     <SettingsGroup>
       <ValueRow
@@ -85,7 +86,7 @@ function onDeleteCloudData(): void {
     </SettingsGroup>
   </template>
 
-  <template v-else>
+  <template v-else-if="identity">
     <CodeHeading :icon="Fingerprint" :title="WORDS.identity" :code="code" />
     <SettingsGroup v-if="identity.isBackedUp" :title="WORDS.recoveryWords">
       <ValueRow :title="WORDS.wordsChecked" :detail="WORDS.noKeptWords" is-static />
