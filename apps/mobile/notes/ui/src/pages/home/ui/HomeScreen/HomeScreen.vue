@@ -79,6 +79,7 @@ const { talk, ...agentTalk } = useAgentTalk({
   getScreen: () =>
     getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
   saveNote: items.note.saveEdits,
+  leaveNote: items.note.leaving.save,
   onError: notice.show,
 })
 
@@ -101,11 +102,6 @@ function onOpenItem(path: string): void {
 function onFindItem(path: string): void {
   search.isSearching.value = false
   items.focus(path)
-}
-
-function onBack(): void {
-  items.note.stop()
-  pages.back()
 }
 </script>
 
@@ -172,7 +168,11 @@ function onBack(): void {
         @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
-        <slot name="sync" :start="pages.page.value.start ?? []" :close="onBack" />
+        <slot
+          name="sync"
+          :start="pages.page.value.start ?? []"
+          :close="items.note.leaving.goBack"
+        />
       </div>
     </template>
   </ScreenSwitch>
@@ -201,7 +201,7 @@ function onBack(): void {
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
     @record="emit('record', $event)"
-    @back="onBack"
+    @back="items.note.leaving.goBack"
     @edit="items.note.toggle"
     @resize="footHeight = $event"
   />

@@ -1,7 +1,8 @@
 /**
  * The notes of a vault in memory behind the real note client, with the rules the core writes a note by: a text ends
- * with a line break, a write against an older text is refused, also when the note is gone, a write against no text
- * makes the note, and a text that starts like frontmatter is refused. A change from elsewhere is told to the page.
+ * with a line break, a write against an older text fails, also when the note was removed, a write against no text
+ * makes the note, and a write of a text that starts like frontmatter fails. The page receives each change from
+ * elsewhere.
  */
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
@@ -40,8 +41,8 @@ export function createNoteCore(texts: Readonly<Record<string, string>>) {
   const createNoteFile = (body: string): NoteFile => ({ body: endLine(body), version: ++version })
   const files = new Map(Object.entries(texts).map(([path, body]) => [path, createNoteFile(body)]))
   const written: string[] = []
-  const reads = createGate()
-  const writes = createGate()
+  const readGate = createGate()
+  const writeGate = createGate()
   const stream = createVaultStream()
 
   const getStat = (path: string, { body, version: one }: NoteFile) => ({
@@ -60,12 +61,12 @@ export function createNoteCore(texts: Readonly<Record<string, string>>) {
       getOpeningNote: () => ({}),
       readNote: async ({ path }) => {
         const file = files.get(path)
-        await reads.pass()
+        await readGate.pass()
         if (!file) return { error: NOTE_ERROR_CODE.NOT_FOUND }
         return { body: file.body, fileStat: getStat(path, file) }
       },
       writeNote: async ({ path, body, baseline }) => {
-        await writes.pass()
+        await writeGate.pass()
         const file = files.get(path)
         if (body.startsWith(FRONTMATTER)) return { error: NOTE_ERROR_CODE.BODY_UNWRITABLE }
         const isSeen =
@@ -84,8 +85,8 @@ export function createNoteCore(texts: Readonly<Record<string, string>>) {
   return {
     clients: createMobileClients(transport),
     watch: stream.watch,
-    reads,
-    writes,
+    readGate,
+    writeGate,
     /** The path of each note written through the client, in order. */
     written,
     getText: (path: string): string | undefined => files.get(path)?.body,

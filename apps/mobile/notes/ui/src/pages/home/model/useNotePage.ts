@@ -3,10 +3,11 @@ import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
 import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
+import { useNoteLeave } from './useNoteLeave'
 
 /**
  * The note open on the page: read when it opens and again when the vault reports it changed, shown read-only, and
- * written when the person is done editing it, then read again.
+ * written when the person is done editing it, then read again. `leaving` writes its edits before the page is left.
  * A note the core does not read is reported to `onError` and closed with `onClose`; a note it does not write stays
  * in editing, with the error reported. After `stop` the note stays drawn while the page slides away, and nothing its
  * pending calls answer reaches the page.
@@ -55,7 +56,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
   /**
    * Reads the open note again when `paths` names it, or names nothing: a stream of the changes that opens again, or
    * a vault to be read again, does not say what changed. A renamed note is read and written at its new path. Edits
-   * not yet written stay.
+   * not yet written are merged with the change.
    */
   function applyChange(paths: readonly string[], renamed: VaultChangeEvent['renamed'] = []): void {
     if (active === null) return
@@ -64,6 +65,19 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     const path = activePath.value
     if (paths.length === 0 || paths.includes(path) || path !== previousPath) active.refresh()
   }
+
+  function stop(): void {
+    isEditing.value = false
+    active = null
+  }
+
+  const { saveEdits, leaving } = useNoteLeave({
+    getEditor: () => active,
+    onGoBack: () => {
+      stop()
+      onClose()
+    },
+  })
 
   onBeforeUnmount(() => {
     editor.value = null
@@ -76,11 +90,8 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     open,
     toggle,
     applyChange,
-    /** Writes the edits of the open note, which stays as it is, and resolves to whether none is left unwritten. */
-    saveEdits: (): Promise<boolean> => active?.saveEdits() ?? Promise.resolve(true),
-    stop: (): void => {
-      isEditing.value = false
-      active = null
-    },
+    saveEdits,
+    leaving,
+    stop,
   }
 }

@@ -2,7 +2,7 @@
  * The field of the note page while its text changes from elsewhere, and while the keyboard composes a word.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createVaultFile } from '@/entities/file'
 import NotePage from './NotePage.vue'
 
@@ -44,7 +44,7 @@ describe('the field of a note', () => {
     expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe('bread')
   })
 
-  it('leaves the caret where the person typed when the other text of the line comes under it', async () => {
+  it('keeps the position of the caret when a line is added below it', async () => {
     const { page, field } = mountField('milk, eggs\nbread\n')
     field.focus()
     field.setSelectionRange(10, 10)
@@ -66,7 +66,7 @@ describe('the field of a note', () => {
     expect(field.selectionStart).toBe(10)
   })
 
-  it('tells of a word the keyboard still composes', () => {
+  it('emits the text of a word during its composition', () => {
     const { page, field } = mountField('milk')
     field.dispatchEvent(new CompositionEvent('compositionstart'))
     field.value = 'milk, eg'
@@ -75,12 +75,35 @@ describe('the field of a note', () => {
     expect(page.emitted('update:prose')).toEqual([['milk, eg']])
   })
 
-  it('shows a change that comes while the keyboard composes a word', async () => {
+  it('shows a change from elsewhere during the composition of a word', async () => {
     const { page, field } = mountField('milk\nbread\n')
     field.dispatchEvent(new CompositionEvent('compositionstart'))
 
     await page.setProps({ prose: 'milk\nbread\ntea\n' })
 
     expect(field.value).toBe('milk\nbread\ntea\n')
+  })
+
+  it('shows a change from elsewhere after the word that is being composed', async () => {
+    const { page, field } = mountField('milk\nbread\n')
+    await page.setProps({ 'onUpdate:prose': (prose: string) => page.setProps({ prose }) })
+    const compose = async (text: string) => {
+      field.value = text
+      field.dispatchEvent(new InputEvent('input', { isComposing: true }))
+      await flushPromises()
+    }
+    field.dispatchEvent(new CompositionEvent('compositionstart'))
+    await compose('milk, eg\nbread\n')
+
+    await page.setProps({ prose: 'milk, eg\nbread\ntea\n' })
+    expect(field.value).toBe('milk, eg\nbread\n')
+
+    await compose('milk, eggs\nbread\n')
+    expect(page.props('prose')).toBe('milk, eggs\nbread\ntea\n')
+    expect(field.value).toBe('milk, eggs\nbread\n')
+
+    field.dispatchEvent(new CompositionEvent('compositionend'))
+    await flushPromises()
+    expect(field.value).toBe('milk, eggs\nbread\ntea\n')
   })
 })

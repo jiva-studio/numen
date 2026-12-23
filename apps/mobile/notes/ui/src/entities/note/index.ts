@@ -1,6 +1,8 @@
 export { createNoteApi, createOpeningPathReader } from './api/notes'
 export { createPhoneVaultNotes } from './api/vaultNotes'
 export type { NoteApi, NoteLink, NoteRequest, NoteRole } from './lib/note'
+export { findTextChanges } from './lib/lineChanges'
+export { mergeText } from './lib/mergeText'
 export { createNoteRow, getNoteRef } from './lib/noteRow'
 export { createOpenNote } from './model/createOpenNote'
 export { useRecentNotes, type RecentStorage } from './model/useRecentNotes'

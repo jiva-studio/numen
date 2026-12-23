@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
-import { NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
+import { NOTE_ERROR_CODE, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
 
@@ -36,6 +36,8 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
     },
     async readNote(path) {
       const answer = await notes.readNote({ path })
+      if (answer.error === NOTE_ERROR_CODE.NOT_FOUND)
+        return { ok: false, error: formatErrorCode(answer.error), isMissing: true }
       if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
       return { ok: true, value: { prose: answer.body, stamp: mapStamp(answer.fileStat) } }
     },

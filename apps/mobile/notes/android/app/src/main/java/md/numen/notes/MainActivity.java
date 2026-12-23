@@ -2,6 +2,8 @@ package md.numen.notes;
 
 import android.os.Bundle;
 
+import androidx.activity.OnBackPressedCallback;
+
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 
@@ -10,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle state) {
         registerPlugin(NumenCorePlugin.class);
         super.onCreate(state);
+        hideOnBack();
     }
 
     @Override
@@ -25,6 +28,16 @@ public class MainActivity extends BridgeActivity {
             followScreen(false);
         }
         super.onStop();
+    }
+
+    private void hideOnBack() {
+        // The page saves the edits of a note once it is hidden, and a finished activity stops the page during the write.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                moveTaskToBack(true);
+            }
+        });
     }
 
     private void followScreen(boolean isOnScreen) {

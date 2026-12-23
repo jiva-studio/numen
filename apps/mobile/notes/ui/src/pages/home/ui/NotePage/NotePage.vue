@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import type { VaultFile } from '@/entities/file'
 import { readProse } from '../../lib/prose'
 import { WORDS } from '../../words'
+import NoteField from '../NoteField/NoteField.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -44,7 +45,7 @@ function findPath(title: string): string | undefined {
     <p class="note-page__folder">{{ file.folder || vaultName }}</p>
     <label v-if="isEditing" class="note-page__edit">
       <span class="note-page__label">{{ WORDS.markdown }}</span>
-      <textarea v-model="prose" class="note-page__field" data-testid="editor" />
+      <NoteField v-model="prose" />
     </label>
     <article v-else class="note-page__prose">
       <component
@@ -149,20 +150,5 @@ function findPath(title: string): string | undefined {
   inline-size: 0.0625rem;
   block-size: 0.0625rem;
   clip-path: inset(50%);
-}
-
-.note-page__field {
-  box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 100%;
-  padding: 0.875rem;
-  border: 1px solid var(--numen-field-border);
-  border-radius: var(--numen-radius);
-  background: var(--numen-field-bg);
-  color: var(--numen-ink);
-  font-family: var(--numen-font-mono);
-  font-size: var(--numen-phone-text);
-  line-height: var(--numen-line-height-loose);
-  resize: none;
 }
 </style>

@@ -57,16 +57,16 @@ describe('an open note with edits that changed elsewhere', () => {
     },
   )
 
-  it('saves both when the change comes while the edits are being written', async () => {
+  it('saves both when the note changes during a write of the edits', async () => {
     const { core, note } = await openList('milk\nbread\n')
     note.prose.value = 'milk, eggs\nbread\n'
-    core.writes.close()
+    core.writeGate.close()
     const saving = note.keepEdits()
-    await vi.waitFor(() => expect(core.writes.getWaitingCount()).toBe(1))
+    await vi.waitFor(() => expect(core.writeGate.getWaitingCount()).toBe(1))
 
     core.changeNote(LIST, 'milk\nbread\ntea\n')
     const refreshing = note.refresh()
-    core.writes.open()
+    core.writeGate.open()
     await refreshing
 
     expect(await saving).toStrictEqual(SAVED)
@@ -77,11 +77,11 @@ describe('an open note with edits that changed elsewhere', () => {
   it('keeps what is typed while the change is being read', async () => {
     const { core, note } = await openList('milk\nbread\n')
     core.changeNote(LIST, 'milk\nbread\ntea\n')
-    core.reads.close()
+    core.readGate.close()
     const refreshing = note.refresh()
-    await vi.waitFor(() => expect(core.reads.getWaitingCount()).toBe(1))
+    await vi.waitFor(() => expect(core.readGate.getWaitingCount()).toBe(1))
     note.prose.value = 'milk, eggs\nbread\n'
-    core.reads.open()
+    core.readGate.open()
     await refreshing
 
     expect(note.prose.value).toBe('milk, eggs\nbread\ntea\n')
@@ -115,6 +115,17 @@ describe('an open note with edits that changed elsewhere', () => {
 })
 
 describe('an open note with no edits', () => {
+  it('is kept at once while it is read again', async () => {
+    const { core, note } = await openList('milk\n')
+    core.readGate.close()
+    const refreshing = note.refresh()
+
+    expect(await note.keepEdits()).toStrictEqual(SAVED)
+
+    core.readGate.open()
+    await refreshing
+  })
+
   it('is not written when the person is done', async () => {
     const { core, note } = await openList('milk\n')
 

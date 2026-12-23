@@ -14,7 +14,8 @@ import type { usePage } from './usePage'
 
 /**
  * What the talk with the agent on the home screen works with: `message` is the text of the floating bar, and
- * `saveNote` writes the edits of the open note and resolves to false once it reported why it could not.
+ * `saveNote` writes the edits of the open note and resolves to false once it reported why it could not. `leaveNote`
+ * does so before another page opens, and resolves to whether it can open.
  */
 interface AgentTalkOptions {
   readonly agent: Agent
@@ -25,6 +26,7 @@ interface AgentTalkOptions {
   readonly message: Ref<string>
   readonly getScreen: () => AgentScreenContext | undefined
   readonly saveNote: () => Promise<boolean>
+  readonly leaveNote: () => Promise<boolean>
   readonly onError: (text: string) => void
 }
 
@@ -87,6 +89,16 @@ export function useAgentTalk(options: AgentTalkOptions) {
     talk.send(text, inChat, { startedAt, screen })
   }
 
+  async function openChat(chatId: string): Promise<void> {
+    if (!(await options.leaveNote())) return
+    const screen = options.getScreen()
+    const origin = screen && { ...screen, isPrevious: true as const }
+    talk.dismiss()
+    talk.remember(chatId)
+    pages.open({ kind: 'chat', id: chatId, origin })
+    if (models.models.value.length === 0) runInBackground(loadForDisplay(), reportFailure)
+  }
+
   return {
     talk,
     models,
@@ -99,17 +111,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
     },
     send: (text: string): void => runInBackground(sendTo(text), reportFailure),
     /**
-     * Opens the chat on the page in place of the card, and reads the models for the name of the one in use. The chat
-     * keeps what was on the screen, which over the list of chats is nothing.
+     * Opens the chat on the page in place of the card once the open note is left, and reads the models for the name of
+     * the one in use. The chat keeps what was on the screen, which over the list of chats is nothing.
      */
-    openChat: (chatId: string): void => {
-      const screen = options.getScreen()
-      const origin = screen && { ...screen, isPrevious: true as const }
-      talk.dismiss()
-      talk.remember(chatId)
-      pages.open({ kind: 'chat', id: chatId, origin })
-      if (models.models.value.length === 0) runInBackground(loadForDisplay(), reportFailure)
-    },
+    openChat: (chatId: string): void => runInBackground(openChat(chatId), reportFailure),
     chooseModel: (): void => {
       isChoosing.value = true
       runInBackground(loadForDisplay(), reportFailure)

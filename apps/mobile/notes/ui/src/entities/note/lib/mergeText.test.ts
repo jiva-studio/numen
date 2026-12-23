@@ -79,6 +79,20 @@ describe('mergeText', () => {
     expect(mergeText(LIST, mine, theirs)).toBe('milk\nbread, salt\ntea\n')
   })
 
+  it('takes the change of each line when both sides change several lines', () => {
+    expect(
+      mergeText(LIST, 'milk, eggs\nbread, salt\ntea\n', 'milk\nbread, oats\ntea, mint\n'),
+    ).toBe('milk, eggs\nbread, salt\nbread, oats\ntea, mint\n')
+  })
+
+  it('keeps the lines one side removed out of the text when the other side changed a line between them', () => {
+    expect(mergeText(LIST, '', 'milk\nbread, salt\ntea\n')).toBe('bread, salt\n')
+  })
+
+  it('keeps a paragraph each side added at the end apart from the other', () => {
+    expect(mergeText('milk\n', 'milk\n\neggs', 'milk\n\nbread\n')).toBe('milk\n\neggs\n\nbread\n')
+  })
+
   it('counts a line break missing at the end of mine as no change', () => {
     expect(mergeText('milk\n', 'milk, eggs', 'milk\nbread\n')).toBe('milk, eggs\nbread\n')
   })

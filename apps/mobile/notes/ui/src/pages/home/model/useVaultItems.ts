@@ -53,6 +53,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
     files: listing.files,
     download: downloads.download,
     markDownloaded: (path) => listing.setAbsent(path, false),
+    leavePage: note.leaving.save,
     openNote: (path) => {
       note.open(path)
       deps.onOpenNote(path)

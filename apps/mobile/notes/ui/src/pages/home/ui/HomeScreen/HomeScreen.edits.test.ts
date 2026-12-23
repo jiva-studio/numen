@@ -93,14 +93,14 @@ const isPageOpen = (home: Home): boolean =>
 
 const goBack = (home: Home) => tap(home, '[data-testid="back"]')
 
-const openCooking = async (home: Home) => {
+const openCookingNote = async (home: Home) => {
   await home.setProps({ requested: { path: COOKING } })
   await flushPromises()
 }
 
 const LEAVING = [
   { way: 'goes back', leave: goBack },
-  { way: 'opens another note', leave: openCooking },
+  { way: 'opens another note', leave: openCookingNote },
   { way: 'opens the note of a link in an answer', leave: (home: Home) => tap(home, `${ANSWER} a`) },
   { way: 'opens the chat of an answer', leave: (home: Home) => tap(home, `${ANSWER} button`) },
   { way: 'puts the app away', leave: hideApp },
@@ -160,6 +160,37 @@ describe('leaving a note', () => {
       expect(core.getText(LIST)).toBe(TEXTS[LIST])
     },
   )
+
+  it('writes the edits once and opens the last requested note after several taps', async () => {
+    const { core, home } = await openList()
+    await edit(home, EDITED)
+    core.writeGate.close()
+    await goBack(home)
+    await goBack(home)
+    expect(isPageOpen(home)).toBe(true)
+
+    await openCookingNote(home)
+    core.writeGate.open()
+    await flushPromises()
+
+    expect(core.written).toEqual([LIST])
+    expect(isPageOpen(home)).toBe(true)
+    expect(getOpenPath(home)).toBe(COOKING)
+  })
+
+  it('saves what is typed while the edits are being written', async () => {
+    const { core, home } = await openList()
+    await edit(home, EDITED)
+    core.writeGate.close()
+    await goBack(home)
+
+    await edit(home, `${EDITED}tea\n`)
+    core.writeGate.open()
+    await flushPromises()
+
+    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
+    expect(isPageOpen(home)).toBe(false)
+  })
 
   it('goes back once the text can be saved', async () => {
     const { core, home } = await openList()
@@ -225,7 +256,7 @@ describe('the app put away while a note is edited', () => {
 })
 
 describe('a change from elsewhere while the note is edited', () => {
-  it('comes into the field beside the edits, and Done saves both', async () => {
+  it('is shown in the field with the edits, and Done saves both', async () => {
     const { core, home } = await openList()
     await edit(home, EDITED)
 
