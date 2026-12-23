@@ -61,24 +61,31 @@ function createStoppedTimer() {
 }
 
 function createPhone(options: { account?: string | undefined } = { account: GARDENER }) {
-  const phone: { account: string | undefined } = { account: options.account }
+  const phone: { account: string | undefined; onIdentityRead: () => void } = {
+    account: options.account,
+    onIdentityRead: () => undefined,
+  }
   const waiting: ((response: Response) => void)[] = []
   let reads = 0
+  let hiddenReads = 0
   const api = createUsageApi(
     createPluginCaller('http://127.0.0.1:41234', 't0ken', () => {
       reads += 1
+      if (document.visibilityState === 'hidden') hiddenReads += 1
       return new Promise((resolve) => waiting.push(resolve))
     }),
     'test.compute.service',
     {
       storage: createMemoryStorage(),
       identity: {
-        getIdentity: () =>
-          Promise.resolve(
+        getIdentity: () => {
+          phone.onIdentityRead()
+          return Promise.resolve(
             asValue(
               phone.account === undefined ? undefined : { accountFingerprint: phone.account },
             ),
-          ),
+          )
+        },
       },
       getNow: () => Date.parse('2026-12-23T12:00:00Z'),
     },
@@ -92,14 +99,24 @@ function createPhone(options: { account?: string | undefined } = { account: GARD
     started.value = api
     await flushPromises()
   }
+  let answers = 0
   const answer = async (value: unknown): Promise<void> => {
     const response = await createPluginFetch({ GetUsage: value }).fetch('http://test/GetUsage')
     const resolve = waiting.shift()
     if (!resolve) throw new Error('no read waits for an answer')
+    answers += 1
     resolve(response)
     await flushPromises()
   }
-  return Object.assign(phone, { api, clock, start, answer, countReads: () => reads })
+  return Object.assign(phone, {
+    api,
+    clock,
+    start,
+    answer,
+    countReads: () => reads,
+    countAnswers: () => answers,
+    countHiddenReads: () => hiddenReads,
+  })
 }
 
 describe('useUsageRefresh', () => {
@@ -233,6 +250,35 @@ describe('useUsageRefresh', () => {
     setVisibility('visible')
     await flushPromises()
     expect(phone.countReads()).toBe(2)
+  })
+
+  it.each([1, 2])('reads nothing when identity read %i ends in a hidden app', async (hiding) => {
+    const phone = createPhone()
+    let identityReads = 0
+    phone.onIdentityRead = () => {
+      identityReads += 1
+      if (identityReads === hiding) setVisibility('hidden')
+    }
+
+    await phone.start()
+
+    expect(phone.countHiddenReads()).toBe(0)
+  })
+
+  it('reads for the new identity when it changes while the last one is read', async () => {
+    const phone = createPhone()
+    phone.onIdentityRead = () => {
+      phone.onIdentityRead = () => undefined
+      queueMicrotask(() => {
+        phone.account = BAKER
+        phone.api.reloadForIdentity()
+      })
+    }
+
+    await phone.start()
+    while (phone.countAnswers() < phone.countReads()) await phone.answer(FULL)
+
+    expect(phone.api.usage.value).toStrictEqual(FULL)
   })
 
   it('stops with the scope that called it', async () => {

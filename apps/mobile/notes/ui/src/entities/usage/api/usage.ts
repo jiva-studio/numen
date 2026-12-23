@@ -54,10 +54,10 @@ export function createUsageApi(
       : asFailure('The answer holds no usage.')
   }
 
-  async function readUsage(): Promise<Result<Usage, string>> {
+  async function readUsage(knownAccount?: string): Promise<Result<Usage, string>> {
     revision += 1
     const own = revision
-    const account = await store.readAccount()
+    const account = knownAccount ?? (await store.readAccount())
     const answer = await callGetUsage()
     const currentAccount = await store.readAccount()
     if (own === revision && answer.ok && account !== undefined && account === currentAccount) {
@@ -66,10 +66,10 @@ export function createUsageApi(
     return answer
   }
 
-  function startRead(isRefresh: boolean): Promise<Result<Usage, string>> {
+  function startRead(knownAccount?: string): Promise<Result<Usage, string>> {
     const read: PendingRead = {
-      isRefresh,
-      answer: readUsage().finally(() => {
+      isRefresh: knownAccount !== undefined,
+      answer: readUsage(knownAccount).finally(() => {
         if (pending === read) pending = undefined
       }),
     }
@@ -77,20 +77,20 @@ export function createUsageApi(
     return read.answer
   }
 
-  const isReading = (): boolean => pending !== undefined
-
   async function refreshUsage(): Promise<void> {
     store.hideExpiredUsage()
-    if (isReading() || (await store.readAccount()) === undefined) return
-    if (isReading() || !isScreenShown()) return
-    await startRead(true)
+    if (pending !== undefined) return
+    const own = revision
+    const account = await store.readAccount()
+    if (account === undefined || own !== revision || !isScreenShown()) return
+    await startRead(account)
   }
 
   return {
     usage: store.usage,
     getUsage: () => {
       store.hideExpiredUsage()
-      return pending?.isRefresh === true ? pending.answer : startRead(false)
+      return pending?.isRefresh === true ? pending.answer : startRead()
     },
     refreshUsage,
     reloadForIdentity: () => {
