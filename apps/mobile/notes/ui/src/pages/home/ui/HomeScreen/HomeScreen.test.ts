@@ -571,6 +571,23 @@ describe('the home screen', () => {
     })
   })
 
+  it('sends the new path of the opening note to the agent after a rename in the vault', async () => {
+    const asked: Question[] = []
+    const stream = createVaultStream()
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+      watchVault: stream.watch,
+    })
+
+    stream.send({ paths: [], renamed: [{ from: 'Home.md', to: 'House.md' }] })
+    await flushPromises()
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+
+    expect(asked[0]?.screen).toEqual({ kind: 'plex', notePath: 'House.md' })
+  })
+
   it('captures the Plex note path when sending', async () => {
     const phone = createStoryPhone()
     const asked: Question[] = []

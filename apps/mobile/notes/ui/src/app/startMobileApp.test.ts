@@ -211,6 +211,24 @@ describe('startMobileApp', () => {
     expect(services.focus.errorMessage.value).toBe('')
   })
 
+  it('keeps the note in focus under its new name when the vault renames it', async () => {
+    answerCore()
+    const { focus, reportVaultChange } = await startMobileApp()
+    focus.setLastPath('Bread.md')
+    focus.plexPath.value = 'Bread.md'
+
+    reportVaultChange({
+      paths: [],
+      renamed: [
+        { from: 'Soup.md', to: 'Broth.md' },
+        { from: 'Bread.md', to: 'Loaf.md' },
+      ],
+    })
+
+    expect(focus.lastPath.value).toBe('Loaf.md')
+    expect(focus.plexPath.value).toBe('Loaf.md')
+  })
+
   it('shows the error a plugin fails with', async () => {
     answerCore()
     const services = await startMobileApp()

@@ -33,6 +33,7 @@ type pluginVaultHooks struct {
 	IndexState   func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
 	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
 	Notes        *hostvault.NoteChanges
+	Moves        note.TellMove
 }
 
 func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
@@ -54,7 +55,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 		return nil, err
 	}
 	index := hostvault.NewIndexRefresh(vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository())).UpdateIndex
-	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{})
+	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{Moves: hooks.Moves})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
 		return stores.Open(v, pluginID)

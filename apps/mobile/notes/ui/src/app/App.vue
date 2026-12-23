@@ -115,7 +115,7 @@ function onVaultOpened(vault: Vault): void {
           :shown-path="services.focus.plexPath.value"
           :watch="services.watchVault"
           :error-message="services.focus.errorMessage.value"
-          @change="services.phone.emitVaultChange"
+          @change="services.reportVaultChange"
         />
       </template>
       <template #sync="{ start, close }">

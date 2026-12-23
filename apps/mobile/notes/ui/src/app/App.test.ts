@@ -194,6 +194,19 @@ describe('App startup and page wiring', () => {
     app.unmount()
   })
 
+  it('keeps Plex on its note under the new name when the vault renames the note', async () => {
+    answerWith({ GetOpeningNote: { note: { path: 'Cooking.md' } } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const plex = app.getComponent(PlexTab)
+
+    plex.vm.$emit('change', { paths: [], renamed: [{ from: 'Cooking.md', to: 'Cookery.md' }] })
+    await flushPromises()
+
+    expect(plex.props('path')).toBe('Cookery.md')
+    app.unmount()
+  })
+
   it('opens a note chosen from the list and keeps what the person writes', async () => {
     const bodies: Record<string, string> = { 'Cooking.md': 'salt', 'Bread.md': 'flour' }
     const core = answerWith({
