@@ -148,6 +148,7 @@ export const WORDS = {
   manageInStore: 'Manage in the store',
   restorePurchases: 'Restore purchases',
   restorePurchasesDetail: 'A subscription bought with this store account',
+  moveSubscriptionDetail: 'Move the subscription of this Google account to this identity',
   autoRenew: (price: string): string =>
     `${price}, renewed automatically unless you cancel at least 24 hours before the end of the period. Manage or cancel it in the store.`,
   syncProblem: 'Sync does not work',

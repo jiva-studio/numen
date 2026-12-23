@@ -15,13 +15,14 @@ type StorePurchases struct {
 	identity ports.Identity
 	prepare  *usecase.PrepareStorePurchase
 	report   *usecase.ReportStorePurchase
+	restore  *usecase.RestoreStorePurchase
 }
 
 // NewStorePurchases returns the methods over the identity and the use cases they run.
 func NewStorePurchases(
-	identity ports.Identity, prepare *usecase.PrepareStorePurchase, report *usecase.ReportStorePurchase,
+	identity ports.Identity, prepare *usecase.PrepareStorePurchase, report *usecase.ReportStorePurchase, restore *usecase.RestoreStorePurchase,
 ) *StorePurchases {
-	return &StorePurchases{identity: identity, prepare: prepare, report: report}
+	return &StorePurchases{identity: identity, prepare: prepare, report: report, restore: restore}
 }
 
 // PrepareStorePurchase returns the id the app gives to the app store with a purchase of the plan. Every refusal of the
@@ -79,4 +80,24 @@ func getStorePurchaseError(err error) api.StorePurchaseError {
 		return api.StorePurchaseErrorUnknownPurchase
 	}
 	return ""
+}
+
+// RestoreStorePurchase moves the subscription of a purchase to the account, also from another identity, and returns the
+// subscription of the account. A refusal of the server for the purchase is an answer with its reason, not an error. A
+// device with no identity gets ErrNoIdentity and the server is not asked.
+func (p *StorePurchases) RestoreStorePurchase(ctx context.Context, request api.RestoreStorePurchaseRequest) (api.RestoreStorePurchaseResponse, error) {
+	none := api.RestoreStorePurchaseResponse{Subscription: getNoSubscriptionResponse(), Error: ""}
+	if _, err := p.identity.GetPublicIdentity(ctx); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
+		return none, err
+	}
+	state, err := p.restore.Execute(ctx, readStore(request.Store), request.PurchaseToken)
+	if refusal := getStorePurchaseError(err); refusal != "" && refusal != api.StorePurchaseErrorOtherIdentity {
+		return api.RestoreStorePurchaseResponse{Subscription: getNoSubscriptionResponse(), Error: refusal}, nil
+	}
+	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
+		return none, err
+	}
+	return api.RestoreStorePurchaseResponse{Subscription: getSubscriptionResponse(state), Error: ""}, nil
 }

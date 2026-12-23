@@ -6,6 +6,10 @@ import { createPlayBillingApi, createStorePurchases, type StorePurchases } from 
 
 type PlayBillingPlugin = NonNullable<Parameters<typeof createPlayBillingApi>[0]>
 type PlanOffer = Awaited<ReturnType<PlayBillingPlugin['getOffers']>>['offers'][number]
+type PlayBillingFailure = Extract<
+  Awaited<ReturnType<ReturnType<typeof createPlayBillingApi>['getPurchases']>>,
+  { ok: false }
+>['error']
 type StorePurchase = Awaited<ReturnType<PlayBillingPlugin['getPurchases']>>['purchases'][number]
 
 const MICROS = 1_000_000
@@ -35,14 +39,14 @@ export const MIXED_OFFERS: readonly PlanOffer[] = PLAY_OFFERS.map((one) =>
   one.basePlanId === 'yearly' ? { ...one, price: one.price.replace('€', 'CHF'), currency: 'CHF' } : one,
 )
 
-/** What the person does in the dialog of Google, or `fails` for a purchase the plugin rejects. */
-type DialogEnd = 'pays' | 'closes' | 'fails'
+/** What the person does in the dialog of Google, or the failure the plugin rejects the purchase with. */
+type DialogEnd = 'pays' | 'closes' | PlayBillingFailure
 
-/** What Google Play sells and what its account pays for; `isAway` rejects every call, as a phone without Google Play. */
+/** What Google Play sells and what its account pays for; `failure` rejects every call. */
 export interface PlayStoreSetup {
   readonly offers?: readonly PlanOffer[]
   readonly purchases?: readonly StorePurchase[]
-  readonly isAway?: boolean
+  readonly failure?: PlayBillingFailure
 }
 
 function createGate() {
@@ -57,7 +61,9 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
   const state = {
     offers: setup.offers ?? PLAY_OFFERS,
     purchases: [...(setup.purchases ?? [])],
-    isAway: setup.isAway ?? false,
+    failure: setup.failure,
+    /** Rejects only the list of the purchases. */
+    purchasesFailure: undefined as PlayBillingFailure | undefined,
     dialogEnd: 'pays' as DialogEnd,
   }
   const calls: string[] = []
@@ -65,8 +71,10 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
   const listeners = new Set<() => void>()
   let openDialog: Promise<undefined> | undefined
   let heldOffers: Promise<undefined> | undefined
+  let heldPurchases: Promise<undefined> | undefined
 
-  const reject = (): Promise<never> => Promise.reject(Object.assign(new Error('failed'), { code: 'failed' }))
+  const reject = (failure: PlayBillingFailure): Promise<never> =>
+    Promise.reject(Object.assign(new Error(failure), { code: failure }))
 
   const addPurchase = (purchaseToken: string): void => {
     state.purchases.push({ purchaseToken, isAcknowledged: false, purchasedAt: 0 })
@@ -75,7 +83,7 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
   async function finishDialog(purchaseToken: string): ReturnType<PlayBillingPlugin['purchase']> {
     await openDialog
     if (state.dialogEnd === 'closes') return { result: 'cancelled' }
-    if (state.dialogEnd === 'fails') return reject()
+    if (state.dialogEnd !== 'pays') return reject(state.dialogEnd)
     addPurchase(purchaseToken)
     return { result: 'purchased', purchaseToken }
   }
@@ -84,18 +92,22 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     getOffers: async ({ productIds }) => {
       calls.push('getOffers')
       await heldOffers
-      if (state.isAway) return reject()
+      if (state.failure) return reject(state.failure)
+      // The native plugin asks Google for no empty list.
+      if (productIds.length === 0) return reject('failed')
       return { offers: state.offers.filter((one) => productIds.includes(one.productId)) }
     },
     purchase: (request) => {
       calls.push('purchase')
-      if (state.isAway) return reject()
+      if (state.failure) return reject(state.failure)
       requests.push(request)
       return finishDialog(`invented-token-${String(requests.length)}`)
     },
-    getPurchases: () => {
+    getPurchases: async () => {
       calls.push('getPurchases')
-      return state.isAway ? reject() : Promise.resolve({ purchases: [...state.purchases] })
+      await heldPurchases
+      const failure = state.failure ?? state.purchasesFailure
+      return failure ? reject(failure) : { purchases: [...state.purchases] }
     },
     addListener: (event, listener) => {
       calls.push(`addListener ${event}`)
@@ -138,6 +150,12 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     holdOffers: (): (() => void) => {
       const gate = createGate()
       heldOffers = gate.promise
+      return gate.release
+    },
+    /** Holds back the list of the purchases until the returned call gives it. */
+    holdPurchases: (): (() => void) => {
+      const gate = createGate()
+      heldPurchases = gate.promise
       return gate.release
     },
   }

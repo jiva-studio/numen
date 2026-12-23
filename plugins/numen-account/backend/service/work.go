@@ -54,9 +54,10 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 		}),
 		Payments: subscriptionwire.NewPayments(p.identity, subscription.NewCreateCheckout(subscriptions, choose), subscription.NewCreatePortalSession(subscriptions),
 			subscription.NewResumeSubscription(serveradapter.NewRenewals(subscriptions))),
-		StorePurchases: subscriptionwire.NewStorePurchases(p.identity, subscription.NewPrepareStorePurchase(purchases, choose), subscription.NewReportStorePurchase(purchases, choose)),
-		Account:        accountwire.New(identitysetup.NewGetOrCreate(p.identity)),
-		Backup:         backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
+		StorePurchases: subscriptionwire.NewStorePurchases(p.identity, subscription.NewPrepareStorePurchase(purchases, choose), subscription.NewReportStorePurchase(purchases, choose),
+			subscription.NewRestoreStorePurchase(purchases, choose)),
+		Account: accountwire.New(identitysetup.NewGetOrCreate(p.identity)),
+		Backup:  backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
 	}
 	backend.Account.Use(accountdata.NewReadState(accountDeps), accountdata.NewDeleteCloudData(accountDeps), accountdata.NewExportAccount(accountDeps))
 	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.core, Chain: accountSide, Revokes: accountSide, Choose: choose}

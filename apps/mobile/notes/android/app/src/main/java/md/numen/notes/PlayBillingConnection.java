@@ -3,6 +3,7 @@ package md.numen.notes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import md.numen.notes.PlayBillingMapping.Failure;
 
 /**
  * PlayBillingConnection makes the first connection to Google Play at the first request and holds the requests until it
@@ -23,7 +24,7 @@ final class PlayBillingConnection {
 
     private enum State { IDLE, CONNECTING, CONNECTED }
 
-    private record PendingRequest(Runnable request, Consumer<String> onFailure) {}
+    private record PendingRequest(Runnable request, Consumer<Failure> onFailure) {}
 
     private final Client client;
     private final List<PendingRequest> pendingRequests = new ArrayList<>();
@@ -34,8 +35,8 @@ final class PlayBillingConnection {
         this.client = client;
     }
 
-    /** Runs the request once connected, or gives onFailure the reason why the connection was not made. */
-    void run(Runnable request, Consumer<String> onFailure) {
+    /** Runs the request once connected, or gives onFailure why the connection was not made. */
+    void run(Runnable request, Consumer<Failure> onFailure) {
         if (state == State.CONNECTED) {
             request.run();
             return;
@@ -58,21 +59,21 @@ final class PlayBillingConnection {
         }
     }
 
-    void fail(int failedAttempt, String reason) {
+    void fail(int failedAttempt, Failure failure) {
         if (isConnecting(failedAttempt)) {
-            close(reason);
+            close(failure);
         }
     }
 
     /** Ends the client, connected or not. */
-    void close(String reason) {
+    void close(Failure failure) {
         if (state == State.IDLE) {
             return;
         }
         state = State.IDLE;
         client.end();
         for (PendingRequest pending : takePendingRequests()) {
-            pending.onFailure().accept(reason);
+            pending.onFailure().accept(failure);
         }
     }
 

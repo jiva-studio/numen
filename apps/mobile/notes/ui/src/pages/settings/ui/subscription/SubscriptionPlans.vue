@@ -5,12 +5,18 @@
  * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
  * subscription renews by itself and how to cancel it; its button starts the purchase, and no plan takes a tap while one
  * runs. A phone whose identity has no backup is asked for the check of the recovery words before Google opens. The prices
- * are of Google Play: a placeholder stands for the plans until they are known, and a text says why none can be bought.
+ * are of Google Play: a placeholder stands for the plans until they are known, and a card says why none can be bought.
+ * A Google account that already pays for another identity is offered no plans.
  */
 import { computed, shallowRef } from 'vue'
-import { ActionSheet, PageNote, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { STORE_PURCHASE_WORDS, useOfferRefresh, type OfferedPlan } from '@/features/store-purchase'
+import {
+  PurchaseNoticeCard,
+  STORE_PURCHASE_WORDS,
+  useOfferRefresh,
+  type OfferedPlan,
+} from '@/features/store-purchase'
 import { getSavingText } from '../../lib/saving'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
@@ -24,7 +30,7 @@ const emit = defineEmits<{ 'open-words': [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const { isYearly } = props.sub.state
-const { offers, notice, isBusy, backup } = props.sub.purchase
+const { offers, notice, isPaidForOtherIdentity, isBusy, backup } = props.sub.purchase
 const { isAsked: isBackupAsked } = backup
 const plans = computed(() => offers.value ?? [])
 const asked = shallowRef<OfferedPlan | null>(null)
@@ -43,8 +49,7 @@ const period = computed({
     isYearly.value = id === 'yearly'
   },
 })
-const noticeText = computed(() => (notice.value ? STORE_PURCHASE_WORDS[notice.value] : ''))
-const isWithoutPlans = computed(() => notice.value === 'unavailable' || notice.value === 'unconfirmed')
+const hasPlans = computed(() => !notice.value && !isPaidForOtherIdentity.value)
 const askedName = computed(() => (asked.value ? WORDS.planName(asked.value.name, asked.value.isYearly) : ''))
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -66,8 +71,7 @@ function isCurrent(plan: OfferedPlan): boolean {
 </script>
 
 <template>
-  <PageNote v-if="isWithoutPlans" role="status">{{ noticeText }}</PageNote>
-  <template v-else>
+  <template v-if="hasPlans">
     <SegmentedControl
       v-model="period"
       class="subscription-plans__period"
@@ -88,8 +92,8 @@ function isCurrent(plan: OfferedPlan): boolean {
         @open="onChoose(plan)"
       />
     </SettingsGroup>
-    <PageNote v-if="noticeText" role="status">{{ noticeText }}</PageNote>
   </template>
+  <PurchaseNoticeCard v-if="notice" :notice="notice" />
 
   <ActionSheet
     v-if="asked"

@@ -33,7 +33,39 @@ final class PlayBillingMapping {
     /** PurchaseUpdate has a purchaseToken only with PURCHASED; isChanged says that purchasesChanged is due. */
     record PurchaseUpdate(Answer answer, String purchaseToken, boolean isChanged) {}
 
+    /** FailureReason is why a call failed; the plugin rejects the call with its code. */
+    enum FailureReason {
+        NO_CONNECTION("noConnection"),
+        BILLING_UNAVAILABLE("billingUnavailable"),
+        NOT_OFFERED("notOffered"),
+        FAILED("failed");
+
+        final String code;
+
+        FailureReason(String code) {
+            this.code = code;
+        }
+    }
+
+    /** Failure is a failed call; its detail is for the log only. */
+    record Failure(FailureReason reason, String detail) {}
+
     private PlayBillingMapping() {}
+
+    /** Returns the reason of a response code that is no success. */
+    static FailureReason getFailureReason(int responseCode) {
+        return switch (responseCode) {
+            case BillingResponseCode.NETWORK_ERROR,
+                    BillingResponseCode.SERVICE_UNAVAILABLE,
+                    BillingResponseCode.SERVICE_DISCONNECTED,
+                    BillingResponseCode.SERVICE_TIMEOUT -> FailureReason.NO_CONNECTION;
+            // Google names an old Play Store as the likely cause of FEATURE_NOT_SUPPORTED.
+            case BillingResponseCode.BILLING_UNAVAILABLE,
+                    BillingResponseCode.FEATURE_NOT_SUPPORTED -> FailureReason.BILLING_UNAVAILABLE;
+            case BillingResponseCode.ITEM_UNAVAILABLE -> FailureReason.NOT_OFFERED;
+            default -> FailureReason.FAILED;
+        };
+    }
 
     /** Returns one entry for each base plan, in the order of Google, at the price of its last pricing phase. */
     static List<PlanOffer> getPlanOffers(List<StoreOffer> offers) {

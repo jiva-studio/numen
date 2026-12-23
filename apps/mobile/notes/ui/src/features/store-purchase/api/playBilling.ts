@@ -6,10 +6,19 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { PlanOffer } from '../lib/offeredPlans'
 
-/** The message and the code of every rejection of the native plugin. */
-const PLAY_BILLING_FAILED = 'failed'
+/** The codes the native plugin rejects with, `FailureReason` of PlayBillingMapping.java. */
+const PLAY_BILLING_FAILURES = [
+  'noConnection',
+  'billingUnavailable',
+  'notOffered',
+  'failed',
+] as const
 
-export type PlayBillingFailure = typeof PLAY_BILLING_FAILED
+/**
+ * Why Google Play did not answer: it cannot be reached, it refuses billing on this phone or for this account, it does
+ * not sell the product here, or a reason that is not known.
+ */
+export type PlayBillingFailure = (typeof PLAY_BILLING_FAILURES)[number]
 
 /** The base plan to buy, and the id of the account server that Google keeps with the purchase. */
 interface PurchaseRequest {
@@ -53,8 +62,13 @@ const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling', {
     : undefined,
 })
 
+function readFailure(rejection: unknown): PlayBillingFailure {
+  const code = rejection instanceof Error && 'code' in rejection ? rejection.code : undefined
+  return PLAY_BILLING_FAILURES.find((one) => one === code) ?? 'failed'
+}
+
 function readAnswer<T>(answer: Promise<T>): Promise<Result<T, PlayBillingFailure>> {
-  return answer.then(asValue, () => asFailure(PLAY_BILLING_FAILED))
+  return answer.then(asValue, (rejection: unknown) => asFailure(readFailure(rejection)))
 }
 
 export function createPlayBillingApi(plugin: PlayBillingPlugin = PlayBilling): PlayBillingApi {

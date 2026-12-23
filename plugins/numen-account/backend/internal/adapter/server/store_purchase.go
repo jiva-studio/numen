@@ -11,6 +11,7 @@ import (
 type storePurchaseClient interface {
 	PrepareStorePurchase(ctx context.Context, plan string, store accountv1.SubscriptionStore) (string, error)
 	ReportStorePurchase(ctx context.Context, store accountv1.SubscriptionStore, purchaseToken string) (accountprotocol.Subscription, error)
+	RestoreStorePurchase(ctx context.Context, store accountv1.SubscriptionStore, purchaseToken string) (accountprotocol.Subscription, error)
 }
 
 // StorePurchases asks the server about the purchases in an app store.
@@ -46,4 +47,13 @@ func getWireStore(store domain.Store) accountv1.SubscriptionStore {
 	case domain.StoreNone, domain.StoreOther:
 	}
 	return accountv1.SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED
+}
+
+// RestoreStorePurchase moves the subscription of a purchase to the account and returns the subscription of the account.
+func (p *StorePurchases) RestoreStorePurchase(ctx context.Context, store domain.Store, purchaseToken string) (domain.State, error) {
+	read, err := p.client.RestoreStorePurchase(ctx, getWireStore(store), purchaseToken)
+	if err != nil {
+		return domain.State{}, err
+	}
+	return getState(read)
 }

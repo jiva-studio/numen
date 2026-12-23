@@ -85,6 +85,13 @@ func (c *SubscriptionAPI) ReportStorePurchase(ctx context.Context, store account
 	})
 }
 
+// RestoreStorePurchase also takes the purchase from another account.
+func (c *SubscriptionAPI) RestoreStorePurchase(ctx context.Context, store accountv1.SubscriptionStore, purchaseToken string) (accountprotocol.Subscription, error) {
+	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (accountprotocol.Subscription, error) {
+		return client.RestoreStorePurchase(ctx, store, purchaseToken)
+	})
+}
+
 // ResumeSubscription takes back the cancellation of the subscription and returns the subscription of the account.
 func (c *SubscriptionAPI) ResumeSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error) {
 	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (accountprotocol.Subscription, error) {

@@ -30,6 +30,9 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import md.numen.notes.PlayBillingMapping.Failure;
+import md.numen.notes.PlayBillingMapping.FailureReason;
+
 /**
  * PlayBillingPlugin sells the subscriptions through Google Play: it reads the prices, opens the dialog of Google and
  * lists the purchases of the Google account. It never acknowledges a purchase: the account server does, once it has
@@ -42,7 +45,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class PlayBillingPlugin extends Plugin {
 
     private static final String TAG = "PlayBilling";
-    private static final String FAILED = "failed";
+    private static final Failure ACTIVITY_GONE = new Failure(FailureReason.FAILED, "the activity is gone");
 
     // The library gives Google Play 30 seconds for each request, the check that ends the setup too, but sets no limit
     // for Android to connect the service. A shorter limit would end a setup the library still waits for.
@@ -74,7 +77,7 @@ public class PlayBillingPlugin extends Plugin {
         mainThread.post(() -> {
             List<String> productIds = readProductIds(call);
             if (productIds.isEmpty()) {
-                reject(call, "no product was given");
+                reject(call, new Failure(FailureReason.FAILED, "no product was given"));
                 return;
             }
             runConnected(call, () -> queryProducts(call, productIds, products -> resolveOffers(call, products)));
@@ -89,11 +92,12 @@ public class PlayBillingPlugin extends Plugin {
             String basePlanId = call.getString("basePlanId", "");
             String purchaserId = call.getString("purchaserId", "");
             if (productId.isEmpty() || basePlanId.isEmpty() || purchaserId.isEmpty()) {
-                reject(call, "the product, the base plan or the purchaser is missing");
+                reject(call, new Failure(
+                        FailureReason.FAILED, "the product, the base plan or the purchaser is missing"));
                 return;
             }
             if (runningPurchase != null) {
-                reject(call, "another purchase is running");
+                reject(call, new Failure(FailureReason.FAILED, "another purchase is running"));
                 return;
             }
             runningPurchase = call;
@@ -133,19 +137,19 @@ public class PlayBillingPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        connection.close("the activity is gone");
+        connection.close(ACTIVITY_GONE);
         if (runningPurchase != null) {
-            reject(runningPurchase, "the activity is gone");
+            reject(runningPurchase, ACTIVITY_GONE);
         }
         super.handleOnDestroy();
     }
 
     private void runConnected(PluginCall call, Runnable request) {
         if (isActivityGone()) {
-            reject(call, "the activity is gone");
+            reject(call, ACTIVITY_GONE);
             return;
         }
-        connection.run(request, reason -> reject(call, reason));
+        connection.run(request, failure -> reject(call, failure));
     }
 
     private void startClient(int attempt) {
@@ -157,18 +161,21 @@ public class PlayBillingPlugin extends Plugin {
                     if (result.getResponseCode() == BillingResponseCode.OK) {
                         connection.finish(attempt);
                     } else {
-                        connection.fail(attempt, describe(result));
+                        connection.fail(attempt, createFailure(result));
                     }
                 });
             }
 
             @Override
             public void onBillingServiceDisconnected() {
-                mainThread.post(() -> connection.fail(attempt, "the connection to Google Play was lost"));
+                mainThread.post(() -> connection.fail(
+                        attempt, new Failure(FailureReason.NO_CONNECTION, "the connection to Google Play was lost")));
             }
         });
         mainThread.postDelayed(
-                () -> connection.fail(attempt, "Google Play did not answer the connection"), CONNECTION_LIMIT_MS);
+                () -> connection.fail(
+                        attempt, new Failure(FailureReason.NO_CONNECTION, "Google Play did not answer the connection")),
+                CONNECTION_LIMIT_MS);
     }
 
     private BillingClient createClient() {
@@ -222,16 +229,16 @@ public class PlayBillingPlugin extends Plugin {
         }
         String offerToken = PlayBillingMapping.getOfferToken(createStoreOffers(products), productId, basePlanId);
         if (offerToken == null) {
-            reject(call, "Google returned no such base plan");
+            reject(call, new Failure(FailureReason.NOT_OFFERED, "Google returned no such base plan"));
             return;
         }
         if (isActivityGone()) {
-            reject(call, "the activity is gone");
+            reject(call, ACTIVITY_GONE);
             return;
         }
         // Android does not open the dialog over another app and tells nobody, so the call would never get an answer.
         if (!getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
-            reject(call, "the app is in the background");
+            reject(call, new Failure(FailureReason.FAILED, "the app is in the background"));
             return;
         }
         BillingFlowParams params = BillingFlowParams.newBuilder()
@@ -278,19 +285,21 @@ public class PlayBillingPlugin extends Plugin {
     }
 
     private void reject(PluginCall call, BillingResult result) {
-        reject(call, describe(result));
+        reject(call, createFailure(result));
     }
 
-    private void reject(PluginCall call, String reason) {
-        Log.w(TAG, call.getMethodName() + " failed: " + reason);
+    private void reject(PluginCall call, Failure failure) {
+        Log.w(TAG, call.getMethodName() + " failed: " + failure.detail());
         if (call == runningPurchase) {
             releasePurchase();
         }
-        call.reject(FAILED, FAILED);
+        call.reject(failure.reason().code, failure.reason().code);
     }
 
-    private static String describe(BillingResult result) {
-        return "response code " + result.getResponseCode() + ", " + result.getDebugMessage();
+    private static Failure createFailure(BillingResult result) {
+        return new Failure(
+                PlayBillingMapping.getFailureReason(result.getResponseCode()),
+                "response code " + result.getResponseCode() + ", " + result.getDebugMessage());
     }
 
     private void releasePurchase() {

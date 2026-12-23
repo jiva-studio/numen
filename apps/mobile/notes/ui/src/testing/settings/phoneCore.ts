@@ -58,6 +58,7 @@ export interface PhoneCoreState {
   subscription: object | Failure
   plans: object | Failure
   storePurchase: { readonly prepare: () => object; readonly report: (purchaseToken: string) => object }
+  restorePurchase: (purchaseToken: string) => object
   usage: object | Failure
   remoteVaults: object | Failure
   isCloudDataDeleted: boolean
@@ -142,6 +143,7 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
     'test.account.service/ListPlans': () => state.plans,
     'test.account.service/PrepareStorePurchase': () => state.storePurchase.prepare(),
     'test.account.service/ReportStorePurchase': (body) => state.storePurchase.report(String(body['purchaseToken'])),
+    'test.account.service/RestoreStorePurchase': (body) => state.restorePurchase(String(body['purchaseToken'])),
     'test.account.service/GetAccountState': () => ({
       hasIdentity: state.identity !== undefined,
       account: 'invented',
@@ -161,6 +163,7 @@ export function createPhoneCore(overrides: Partial<PhoneCoreState> = {}) {
     subscription: createSubscription('active'),
     plans: { plans: PLANS },
     storePurchase: { prepare: () => NO_NETWORK, report: () => NO_NETWORK },
+    restorePurchase: () => NO_NETWORK,
     usage: { percent: 42, resetsAt: '2027-01-13T21:38:47Z' },
     remoteVaults: { vaults: [createRemoteVault('Recipes')] },
     isCloudDataDeleted: false,

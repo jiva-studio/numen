@@ -35,6 +35,9 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodReportStorePurchase: {
 			CreateRequest: func() any { return &api.ReportStorePurchaseRequest{} }, CreateResponse: func() any { return &api.ReportStorePurchaseResponse{} },
 		},
+		api.MethodRestoreStorePurchase: {
+			CreateRequest: func() any { return &api.RestoreStorePurchaseRequest{} }, CreateResponse: func() any { return &api.RestoreStorePurchaseResponse{} },
+		},
 		api.MethodGetAccountState: {
 			CreateRequest: func() any { return &api.GetAccountStateRequest{} }, CreateResponse: func() any { return &api.GetAccountStateResponse{} },
 		},
