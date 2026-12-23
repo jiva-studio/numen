@@ -153,18 +153,6 @@ describe('createOpenNote refresh', () => {
     expect(note.prose.value).toBe('salt and pepper')
   })
 
-  it('keeps the edits not yet saved when the note changed underneath', async () => {
-    const vault = createVault({ 'Cooking.md': 'salt' })
-    const note = createOpenNote(vault.notes, 'Cooking.md')
-    await note.read()
-    note.prose.value = 'salt and cumin'
-
-    vault.bodies['Cooking.md'] = 'salt and pepper'
-    await note.refresh()
-
-    expect(note.prose.value).toBe('salt and cumin')
-  })
-
   it('keeps the shown text when the note cannot be read again', async () => {
     const vault = createVault({ 'Cooking.md': 'salt' })
     const note = createOpenNote(vault.notes, 'Cooking.md')

@@ -20,6 +20,13 @@ export interface NoteRead {
   readonly stamp: NoteStamp | null
 }
 
+/** The answer to a read of a note the vault does not have. */
+interface MissingNote {
+  readonly ok: false
+  readonly error: string
+  readonly isMissing: true
+}
+
 /** What a new note is to the note it is made from. */
 export type NoteRole = 'parent' | 'child' | 'jump'
 
@@ -36,7 +43,7 @@ export interface NoteLink {
 export interface NoteApi {
   /** The note the vault opens on, and null while it has none. */
   getOpeningPath(): Promise<string | null>
-  readNote(path: string): Promise<Result<NoteRead>>
+  readNote(path: string): Promise<Result<NoteRead> | MissingNote>
   /** Writes against `baseline`, or over whatever the note now holds when it is null, and returns the file written. */
   writeNote(
     path: string,

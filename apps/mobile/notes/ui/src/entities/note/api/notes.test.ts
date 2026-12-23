@@ -88,15 +88,25 @@ describe('createNoteApi.readNote', () => {
   })
 
   it('formats a note error code as a message', async () => {
-    const { api } = answerWith({ error: NOTE_ERROR_CODE.NOT_FOUND })
+    const { api } = answerWith({ error: NOTE_ERROR_CODE.UNREADABLE })
 
-    const answer = await api.readNote('Gone.md')
+    const answer = await api.readNote('Torn.md')
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: formatErrorCodeMessage(NOTE_ERROR_CODE.NOT_FOUND),
+      error: formatErrorCodeMessage(NOTE_ERROR_CODE.UNREADABLE),
     })
     expect(answer.ok ? '' : answer.error).not.toMatch(/\d/)
+  })
+
+  it('says that the vault does not have the note', async () => {
+    const { api } = answerWith({ error: NOTE_ERROR_CODE.NOT_FOUND })
+
+    expect(await api.readNote('Gone.md')).toStrictEqual({
+      ok: false,
+      error: formatErrorCodeMessage(NOTE_ERROR_CODE.NOT_FOUND),
+      isMissing: true,
+    })
   })
 })
 
