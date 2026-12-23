@@ -199,6 +199,54 @@ describe('giving up', () => {
   })
 })
 
+describe('the right mouse button during a drag', () => {
+  const mouse = (type: string, x: number, y: number, button = 0) =>
+    new PointerEvent(type, {
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: 'mouse',
+      button,
+      bubbles: true,
+      cancelable: true,
+    })
+
+  const dragWithMouse = async () => {
+    const { plex, svg } = await mountPlex()
+    const node = plex.get('[aria-label^="A node"]')
+    await node.trigger('pointerenter')
+    node.get('.plex__handle').element.dispatchEvent(mouse('pointerdown', 600, 400))
+    svg.dispatchEvent(mouse('pointermove', 600, 40))
+    await nextTick()
+    expect(plex.find('.plex__thread').exists()).toBe(true)
+    return { plex, svg, node }
+  }
+
+  it('cancels the line and creates nothing on release', async () => {
+    const { plex, svg } = await dragWithMouse()
+    const contextMenu = mouse('contextmenu', 600, 40, 2)
+
+    svg.dispatchEvent(contextMenu)
+    await nextTick()
+    expect(plex.find('.plex__thread').exists()).toBe(false)
+    expect(contextMenu.defaultPrevented).toBe(true)
+
+    svg.dispatchEvent(mouse('pointerup', 600, 40))
+    await nextTick()
+    expect(plex.emitted('create')).toBeUndefined()
+  })
+
+  it('cancels the line and asks for the menu when the event reaches a node', async () => {
+    const { plex, node } = await dragWithMouse()
+
+    node.element.dispatchEvent(mouse('contextmenu', 600, 400, 2))
+    await nextTick()
+
+    expect(plex.find('.plex__thread').exists()).toBe(false)
+    expect(plex.emitted('menu')).toStrictEqual([['focus', { x: 600, y: 400 }, 'pointer']])
+  })
+})
+
 describe('while a gesture is under way', () => {
   it('draws the thread it is dragging behind it', async () => {
     const { plex, svg } = await mountPlex()

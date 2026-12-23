@@ -340,9 +340,7 @@ describe('the window it listens on', () => {
     gesture.cancel()
 
     expect(add).toHaveBeenCalledTimes(5)
-    for (const [type, handler] of add.mock.calls) {
-      expect(remove).toHaveBeenCalledWith(type, handler)
-    }
+    expect(remove.mock.calls).toEqual(add.mock.calls)
   })
 
   it('is given up on by Escape and by no other key', () => {

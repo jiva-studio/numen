@@ -101,14 +101,14 @@ function listenGesture(pointerId: number, handlers: GestureListenerHandlers): ()
   win.addEventListener('pointerup', onUp)
   win.addEventListener('pointercancel', onLost)
   win.addEventListener('keydown', onKey)
-  win.addEventListener('contextmenu', onContextMenu)
+  win.addEventListener('contextmenu', onContextMenu, true)
 
   return () => {
     win.removeEventListener('pointermove', onMove)
     win.removeEventListener('pointerup', onUp)
     win.removeEventListener('pointercancel', onLost)
     win.removeEventListener('keydown', onKey)
-    win.removeEventListener('contextmenu', onContextMenu)
+    win.removeEventListener('contextmenu', onContextMenu, true)
   }
 }
 
@@ -188,6 +188,11 @@ export function usePlexGesture(deps: PlexGestureDeps): Gesture & GestureHandlers
       onCancel: stop,
       onContextMenu: (e) => {
         e.preventDefault()
+        // Android sends contextmenu for the long press that started the line.
+        if (event.pointerType !== 'mouse') {
+          e.stopPropagation()
+          return
+        }
         stop()
       },
     })
