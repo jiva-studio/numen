@@ -7,6 +7,7 @@ import com.android.billingclient.api.BillingClient.BillingResponseCode;
 import com.android.billingclient.api.Purchase.PurchaseState;
 import java.util.List;
 import md.numen.notes.PlayBillingMapping.Answer;
+import md.numen.notes.PlayBillingMapping.FailureReason;
 import md.numen.notes.PlayBillingMapping.PlanOffer;
 import md.numen.notes.PlayBillingMapping.PurchaseUpdate;
 import md.numen.notes.PlayBillingMapping.StoreOffer;
@@ -148,6 +149,55 @@ public class PlayBillingMappingTest {
         for (int code : codes) {
             assertEquals("response code " + code, FAILED, PlayBillingMapping.readUpdate(PRODUCT, code, null));
         }
+    }
+
+    private static void assertReason(FailureReason expected, int... codes) {
+        for (int code : codes) {
+            assertEquals("response code " + code, expected, PlayBillingMapping.getFailureReason(code));
+        }
+    }
+
+    @Test
+    public void failedConnectionToGooglePlayIsNoConnection() {
+        assertReason(
+                FailureReason.NO_CONNECTION,
+                BillingResponseCode.NETWORK_ERROR,
+                BillingResponseCode.SERVICE_UNAVAILABLE,
+                BillingResponseCode.SERVICE_DISCONNECTED,
+                BillingResponseCode.SERVICE_TIMEOUT);
+    }
+
+    @Test
+    public void refusedBillingAndAnOldPlayStoreAreBillingUnavailable() {
+        assertReason(
+                FailureReason.BILLING_UNAVAILABLE,
+                BillingResponseCode.BILLING_UNAVAILABLE,
+                BillingResponseCode.FEATURE_NOT_SUPPORTED);
+    }
+
+    @Test
+    public void productGoogleDoesNotSellIsNotOffered() {
+        assertReason(FailureReason.NOT_OFFERED, BillingResponseCode.ITEM_UNAVAILABLE);
+    }
+
+    @Test
+    public void everyOtherResponseCodeHasNoKnownReason() {
+        assertReason(
+                FailureReason.FAILED,
+                BillingResponseCode.DEVELOPER_ERROR,
+                BillingResponseCode.ERROR,
+                BillingResponseCode.ITEM_ALREADY_OWNED,
+                BillingResponseCode.ITEM_NOT_OWNED,
+                BillingResponseCode.OK,
+                999);
+    }
+
+    @Test
+    public void reasonsHaveTheCodesThePageReads() {
+        assertEquals("noConnection", FailureReason.NO_CONNECTION.code);
+        assertEquals("billingUnavailable", FailureReason.BILLING_UNAVAILABLE.code);
+        assertEquals("notOffered", FailureReason.NOT_OFFERED.code);
+        assertEquals("failed", FailureReason.FAILED.code);
     }
 
     @Test
