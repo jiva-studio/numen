@@ -2,7 +2,7 @@
  * Films the tour of the phone: drives the story "Phone/Home screen/Tour" and saves a picture for each frame of the
  * video. The time of the page runs SLOWDOWN times slower, so that every frame has time to be taken.
  *
- * Usage: PHONE=http://127.0.0.1:6232 OUT=/tmp/tour [FPS=60] [SLOWDOWN=10] node shootPhone.mjs
+ * Usage: PHONE=http://127.0.0.1:6232 OUT=/tmp/tour [HEIGHT=732] [FPS=60] [SLOWDOWN=10] node shootPhone.mjs
  *
  * PHONE is the running Storybook of the phone (apps/mobile/notes/ui). src/phone/tour.json says when each step of the
  * tour begins, for the sounds of the video.
@@ -15,7 +15,9 @@ const { PHONE, OUT } = process.env
 const SPEECHES = [2960, 2560]
 const FPS = Number(process.env.FPS ?? 60)
 const SLOWDOWN = Number(process.env.SLOWDOWN ?? 10)
-const SCREEN = { width: 412, height: 732 }
+const SCREEN = { width: 412, height: Number(process.env.HEIGHT ?? 732) }
+/** Pixels of a picture for each point of the screen; without it a picture is as small as the screen. */
+const SCALE = 3
 const STORY = 'phone-home-screen-tour--tour'
 
 await rm(OUT, { recursive: true, force: true })
@@ -78,7 +80,7 @@ const addOverlay = () => {
 const browser = await chromium.launch()
 const page = await browser.newPage({
   viewport: SCREEN,
-  deviceScaleFactor: 3,
+  deviceScaleFactor: SCALE,
   colorScheme: 'light',
   hasTouch: true,
   isMobile: true,
@@ -113,7 +115,11 @@ const takeFrame = async () => {
     [time, finger],
   )
   latest = Math.max(latest, at - time)
-  const { data } = await devtools.send('Page.captureScreenshot', { format: 'jpeg', quality: 95 })
+  const { data } = await devtools.send('Page.captureScreenshot', {
+    format: 'jpeg',
+    quality: 95,
+    clip: { x: 0, y: 0, ...SCREEN, scale: SCALE },
+  })
   const name = `${OUT}/${String(frame).padStart(5, '0')}.jpg`
   const saved = writeFile(name, Buffer.from(data, 'base64')).then(() => saving.delete(saved))
   saving.add(saved)
