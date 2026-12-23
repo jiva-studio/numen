@@ -34,6 +34,7 @@ const emit = defineEmits<{
   link: []
   replace: []
   keep: []
+  'open-words': []
   'open-problem': [id: string]
 }>()
 
@@ -106,7 +107,9 @@ function onChooseTransition(id: string): void {
       :legal="apis.legal"
       :subscriptions-url="apis.subscriptionsUrl"
       :usage="apis.usage"
+      :words-problem="wordsProblem"
       @open="emit('open', $event)"
+      @open-words="emit('open-words')"
       @open-link="apis.openLink"
     />
     <SettingsGroup v-else-if="block === 'theme'">

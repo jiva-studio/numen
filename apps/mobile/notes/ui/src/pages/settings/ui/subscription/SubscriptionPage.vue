@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
- * the plans. With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in
+ * the plans with the prices of Google Play, or, on a phone without an identity, the row that opens the page to create one.
+ * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in
  * Google Play, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
  * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
  * A subscription bought elsewhere has no such row, and the page does not say where it is managed: Google Play forbids
@@ -10,8 +11,8 @@
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
  * opens, and shown with and without a subscription; until it is known its card has skeletons, except on a phone without
  * an identity, which has no allowance.
- * The plans and Change plan stay hidden until Play Billing is wired (#4671); the page of plans is kept for that. The row
- * that restores a purchase stays hidden until it has an action (#4780).
+ * Changing the plan is not wired, so its row stays hidden; the page of plans is kept for it. The row that restores a
+ * purchase stays hidden until it has an action (#4780).
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -29,10 +30,11 @@ const props = defineProps<{
   legal: { readonly terms: string; readonly privacy: string }
   subscriptionsUrl: string
   usage: UsageApi
+  wordsProblem: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
+const emit = defineEmits<{ open: [page: string]; 'open-words': []; 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
@@ -84,7 +86,15 @@ function onManage(): void {
 
   <SubscriptionPlaceholder v-if="!isKnown" card="actions" />
   <template v-else-if="isBuying">
-    <SubscriptionPlans v-if="isPlanChoiceShown" :sub="sub" />
+    <SettingsGroup v-if="sub.hasNoIdentity.value">
+      <ValueRow
+        :title="WORDS.createIdentity"
+        :detail="WORDS.createIdentityDetail"
+        @open="emit('open', 'account')"
+      />
+    </SettingsGroup>
+    <SubscriptionPlans v-else :sub="sub" @open-words="emit('open-words')" />
+    <PageNote v-if="wordsProblem" tone="alarm" role="alert">{{ wordsProblem }}</PageNote>
   </template>
   <SettingsGroup v-else-if="isManagedInGooglePlay" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow v-if="isPaymentFailed" :title="WORDS.updatePaymentMethod" @open="onManage" />

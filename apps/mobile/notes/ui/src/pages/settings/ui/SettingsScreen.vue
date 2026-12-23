@@ -149,7 +149,7 @@ function getLanguageName(code: string): string {
         :words="account.words.value"
         :sync="sync"
       />
-      <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
+      <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" @open-words="account.showWords" />
       <ThemePage v-else-if="page === 'theme'" :themes="themes" />
       <SectionPage
         v-else-if="section"
@@ -165,6 +165,7 @@ function getLanguageName(code: string): string {
         @keep="onKeepIdentity"
         @scan="onScan"
         @link="onLink"
+        @open-words="account.showWords"
         @open-problem="onOpenProblem"
       />
     </SettingsPage>
