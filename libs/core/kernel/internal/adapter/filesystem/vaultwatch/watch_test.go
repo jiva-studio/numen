@@ -38,6 +38,38 @@ func watchVault(t *testing.T, hub *watchhub.Hub, root string) func() []string {
 	}
 }
 
+func createFollowedFolder(t *testing.T, root, name string, missing <-chan struct{}) {
+	t.Helper()
+	if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// An empty folder asks for the vault to be read again, and changes made before that are not named.
+	select {
+	case <-missing:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the new folder %s was not reported", name)
+	}
+}
+
+func waitForReports(t *testing.T, changes <-chan []string, want ...string) {
+	t.Helper()
+	var reported []string
+	deadline := time.After(5 * time.Second)
+	for len(reported) < len(want) {
+		select {
+		case paths := <-changes:
+			reported = append(reported, paths...)
+			slices.Sort(reported)
+			reported = slices.Compact(reported)
+		case <-deadline:
+			t.Fatalf("reported %v, want %v", reported, want)
+		}
+	}
+	if !slices.Equal(reported, want) {
+		t.Errorf("reported %v, want %v", reported, want)
+	}
+}
+
 func watchDeliveries(t *testing.T, hub *watchhub.Hub, root string) func(name string) {
 	t.Helper()
 	delivered := make(chan notify.EventInfo, 64)
@@ -274,13 +306,15 @@ func TestASaveThroughATemporaryFileReportsTheNoteOnce(t *testing.T) {
 // made after it started is part of that tree.
 func TestANewNoteInANewFolderIsReported(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	next := watchVault(t, watchhub.NewHub(), root)
+	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	if err != nil {
+		t.Fatal(err)
+	}
 
+	createFollowedFolder(t, root, "later", missing)
 	write(t, root, "later/Added.md", "# Added\n")
 
-	if got := next(); !slices.Contains(got, "later/Added.md") {
-		t.Errorf("reported %v", got)
-	}
+	waitForReports(t, changes, "later/Added.md")
 }
 
 // TestABookAppearingIsReported. The watcher filters through the same answer the
@@ -322,14 +356,16 @@ func TestABookAppearingIsReported(t *testing.T) {
 // regular file the vault does not ignore, whatever its type.
 func TestAnImageAppearingIsReported(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	next := watchVault(t, watchhub.NewHub(), root)
+	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	if err != nil {
+		t.Fatal(err)
+	}
 
+	createFollowedFolder(t, root, "assets", missing)
 	write(t, root, "assets/scan.png", "PNG\n")
 	write(t, root, "Note.md", "# Note\n\nedited\n")
 
-	if got := next(); !slices.Equal(got, []string{"Note.md", "assets/scan.png"}) {
-		t.Errorf("reported %v, want the note and the image", got)
-	}
+	waitForReports(t, changes, "Note.md", "assets/scan.png")
 }
 
 // TestWhatTheVaultIgnoresIsNotReported. The rules answer for the watcher and

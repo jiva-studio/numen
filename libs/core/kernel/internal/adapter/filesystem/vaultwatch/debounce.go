@@ -28,11 +28,11 @@ func newDebounceState() *debounceState {
 }
 
 func (s *debounceState) reset() {
+	// The queued folders stay: reading the vault again places the watch on none of them.
 	clear(s.pending)
 	clear(s.inReady)
 	s.ready = nil
 	s.hold = nil
-	s.queued = nil
 }
 
 func (s *debounceState) rescan(lostChan chan<- struct{}) {
