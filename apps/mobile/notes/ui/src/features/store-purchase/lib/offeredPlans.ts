@@ -1,5 +1,13 @@
 import type { SubscriptionPlan } from '@/entities/subscription'
-import type { PlanOffer } from '../api/playBilling'
+
+/** A base plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
+export interface PlanOffer {
+  readonly productId: string
+  readonly basePlanId: string
+  readonly price: string
+  readonly priceMicros: number
+  readonly currency: string
+}
 
 /** A plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
 export interface OfferedPlan extends SubscriptionPlan {

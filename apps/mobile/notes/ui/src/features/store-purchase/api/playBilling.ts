@@ -4,20 +4,12 @@
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { asFailure, asValue, type Result } from '@numen/result'
+import type { PlanOffer } from '../lib/offeredPlans'
 
 /** The message and the code of every rejection of the native plugin. */
 const PLAY_BILLING_FAILED = 'failed'
 
 export type PlayBillingFailure = typeof PLAY_BILLING_FAILED
-
-/** A base plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
-export interface PlanOffer {
-  readonly productId: string
-  readonly basePlanId: string
-  readonly price: string
-  readonly priceMicros: number
-  readonly currency: string
-}
 
 /** The base plan to buy, and the id of the account server that Google keeps with the purchase. */
 interface PurchaseRequest {
