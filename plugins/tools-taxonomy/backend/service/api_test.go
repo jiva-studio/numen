@@ -155,8 +155,8 @@ func TestMountExposesToolsAndFunctions(t *testing.T) {
 		names = append(names, tool.GetName())
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"tag_add", "tag_list", "tag_remove"}) {
-		t.Fatalf("ListTools = %v, want tag_list, tag_add and tag_remove", names)
+	if !slices.Equal(names, []string{"tag_add", "tag_list", "tag_remove", "tag_rename"}) {
+		t.Fatalf("ListTools = %v, want tag_list, tag_add, tag_remove and tag_rename", names)
 	}
 
 	fnClient := searchfunctiontest.NewClient(web.Client(), web.URL, "plugin-token")

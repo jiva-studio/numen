@@ -45,7 +45,7 @@ type App struct {
 // NewApp returns the plugin over the vaults open returns.
 func NewApp(open Open) (*App, error) {
 	cache := tagcache.New(open, storefile.Tags{})
-	editor := edittags.New(func(id domain.VaultID) edittags.Vault {
+	editor := edittags.New(cache, func(id domain.VaultID) edittags.Vault {
 		vault := open(id)
 		return edittags.Vault{Files: vault.Files, Properties: vault.Properties}
 	})

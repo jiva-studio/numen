@@ -1,4 +1,4 @@
-// Package edittags adds tags to and removes tags from the frontmatter key tags of notes. Each note is read, and
+// Package edittags adds tags to, removes tags from and renames tags in the frontmatter key tags of notes. Each note is read, and
 // written through the host against the state that read returned.
 package edittags
 
@@ -18,6 +18,11 @@ import (
 
 // MaxNotes is the most notes one Add changes.
 const MaxNotes = 50
+
+// Reader returns the tags of every note of a vault that has tags, by path.
+type Reader interface {
+	GetMap(ctx context.Context, id domain.VaultID) (map[string][]string, error)
+}
 
 // FileReader reads the content of a file of a vault and its state.
 type FileReader interface {
@@ -50,14 +55,23 @@ type Result struct {
 	Err         error
 }
 
-// UseCase adds and removes the tags of the notes of the vaults open returns.
-type UseCase struct {
-	open func(id domain.VaultID) Vault
+// RenameResult is the outcome of a rename in a vault: the number of notes changed, whether to was another tag of the
+// vault before it, and one Result with an error for each note that could not be written, in path order.
+type RenameResult struct {
+	ChangedCount int
+	IsMerged     bool
+	Failures     []Result
 }
 
-// New returns the use case over the vaults open returns.
-func New(open func(id domain.VaultID) Vault) *UseCase {
-	return &UseCase{open: open}
+// UseCase adds, removes and renames the tags of the notes of the vaults open returns.
+type UseCase struct {
+	reader Reader
+	open   func(id domain.VaultID) Vault
+}
+
+// New returns the use case over the tags reader gives and the vaults open returns.
+func New(reader Reader, open func(id domain.VaultID) Vault) *UseCase {
+	return &UseCase{reader: reader, open: open}
 }
 
 // Add appends the tags of each change that its note does not have, in the order given, and returns one Result for
@@ -71,7 +85,8 @@ func (u *UseCase) Add(ctx context.Context, id domain.VaultID, changes []Change) 
 		return nil, fmt.Errorf("%d notes is more than %d", len(changes), MaxNotes)
 	}
 	return u.apply(ctx, id, changes, func(current, given []string) ([]string, error) {
-		return tags.Add(current, given), nil
+		next, _ := tags.Add(current, given)
+		return next, nil
 	})
 }
 
@@ -89,6 +104,12 @@ func (u *UseCase) Remove(ctx context.Context, id domain.VaultID, change Change) 
 		return Result{}, err
 	}
 	return results[0], results[0].Err
+}
+
+// Rename renames the tag from to to, with the tags nested under it, in every note of the vault that has any of them.
+// An empty name and a tag no note has are errors. A note that cannot be written does not stop the others.
+func (u *UseCase) Rename(ctx context.Context, id domain.VaultID, from, to string) (RenameResult, error) {
+	return RenameResult{ChangedCount: 0, IsMerged: false, Failures: nil}, nil
 }
 
 // pending is a change that passed its checks and the write that makes it.

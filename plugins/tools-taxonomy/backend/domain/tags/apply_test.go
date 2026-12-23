@@ -51,21 +51,57 @@ func TestApplyDoesNotModifyItsInput(t *testing.T) {
 	}
 }
 
-func TestAddAppendsTheTagsTheNoteHasNot(t *testing.T) {
+func TestAddAppendsTheTagsTheNoteHasNotAndReportsTheOnesInAnotherSpelling(t *testing.T) {
 	for name, c := range map[string]struct {
-		current []string
-		added   []string
-		want    []string
+		current, added, want, conflicting []string
 	}{
-		"a new tag is appended":                     {current: []string{"Port"}, added: []string{"Sea"}, want: []string{"Port", "Sea"}},
-		"a tag the note has stays once":             {current: []string{"Port"}, added: []string{"port", "#Port"}, want: []string{"Port"}},
-		"a nested tag is cleaned and appended":      {current: nil, added: []string{" Projects / Web "}, want: []string{"Projects/Web"}},
-		"a parent of a nested tag is another tag":   {current: []string{"Projects/Web"}, added: []string{"Projects"}, want: []string{"Projects/Web", "Projects"}},
-		"a tag that cleans to nothing is not added": {current: []string{"Port"}, added: []string{"#", "/"}, want: []string{"Port"}},
-		"a tag given twice is appended once":        {current: nil, added: []string{"Sea", "SEA"}, want: []string{"Sea"}},
+		"a new tag is appended":                         {current: []string{"Port"}, added: []string{"Sea"}, want: []string{"Port", "Sea"}},
+		"a tag the note has in the same spelling stays": {current: []string{"Port"}, added: []string{"Port", " #Port "}, want: []string{"Port"}},
+		"a tag in another Unicode form is the same":     {current: []string{"Caf\u00e9"}, added: []string{"Cafe\u0301"}, want: []string{"Caf\u00e9"}},
+		"a tag the note has in another case conflicts":  {current: []string{"Port", "Sea"}, added: []string{"port"}, want: []string{"Port", "Sea"}, conflicting: []string{"Port"}},
+		"a nested tag in another case conflicts whole":  {current: []string{"Projects/Web"}, added: []string{"Projects/web"}, want: []string{"Projects/Web"}, conflicting: []string{"Projects/Web"}},
+		"a nested tag is cleaned and appended":          {current: nil, added: []string{" Projects / Web "}, want: []string{"Projects/Web"}},
+		"a parent of a nested tag is another tag":       {current: []string{"Projects/Web"}, added: []string{"Projects"}, want: []string{"Projects/Web", "Projects"}},
+		"a tag that cleans to nothing is not added":     {current: []string{"Port"}, added: []string{"#", "/"}, want: []string{"Port"}},
+		"a new tag given in two cases is appended once": {current: nil, added: []string{"Sea", "SEA"}, want: []string{"Sea"}},
 	} {
-		if got := tags.Add(c.current, c.added); !slices.Equal(got, c.want) {
-			t.Errorf("%s: Add(%q, %q) = %q, want %q", name, c.current, c.added, got, c.want)
+		got, conflicting := tags.Add(c.current, c.added)
+		if !slices.Equal(got, c.want) || !slices.Equal(conflicting, c.conflicting) {
+			t.Errorf("%s: Add(%q, %q) = %q, %q, want %q, %q", name, c.current, c.added, got, conflicting, c.want, c.conflicting)
+		}
+	}
+}
+
+func TestRenameMovesTheTagAndItsNestedTags(t *testing.T) {
+	for name, c := range map[string]struct {
+		current  []string
+		from, to string
+		want     []string
+	}{
+		"the tag keeps its place":                          {current: []string{"Port", "River", "Sea"}, from: "River", to: "Lake", want: []string{"Port", "Lake", "Sea"}},
+		"only the case changes":                            {current: []string{"Port", "river"}, from: "river", to: "River", want: []string{"Port", "River"}},
+		"the tag is found in any case":                     {current: []string{"RIVER"}, from: "river", to: "River", want: []string{"River"}},
+		"the same name gives another spelling that name":   {current: []string{"RIVER"}, from: "River", to: "River", want: []string{"River"}},
+		"the new name is cleaned":                          {current: []string{"River"}, from: " #river ", to: " #Water / Lake ", want: []string{"Water/Lake"}},
+		"nested tags move and keep their own spelling":     {current: []string{"projects/Web/api", "Projects"}, from: "Projects", to: "Work", want: []string{"Work/Web/api", "Work"}},
+		"a tag that begins with the same letters stays":    {current: []string{"ProjectsOld", "Projects"}, from: "Projects", to: "Work", want: []string{"ProjectsOld", "Work"}},
+		"a level under another parent stays":               {current: []string{"Archive/Projects"}, from: "Projects", to: "Work", want: []string{"Archive/Projects"}},
+		"a nested tag moves without its parent":            {current: []string{"Projects", "Projects/Web/Api"}, from: "Projects/Web", to: "Sites", want: []string{"Projects", "Sites/Api"}},
+		"a fold of another length keeps the nested levels": {current: []string{"Stra\u00dfe/Ost"}, from: "STRASSE", to: "Road", want: []string{"Road/Ost"}},
+		"a note with both has one, at the first place":     {current: []string{"Port", "River", "Sea", "Lake"}, from: "River", to: "Lake", want: []string{"Port", "Lake", "Sea"}},
+		"the tag that was there takes the new spelling":    {current: []string{"lake", "Sea", "River"}, from: "River", to: "Lake", want: []string{"Lake", "Sea"}},
+		"nested tags that become one stay once":            {current: []string{"Work/Web", "Projects/Web"}, from: "Projects", to: "Work", want: []string{"Work/Web"}},
+		"a tag moved under itself moves once":              {current: []string{"A", "A/C"}, from: "A", to: "A/B", want: []string{"A/B", "A/B/C"}},
+		"a tag moved under itself moves the tag there too": {current: []string{"A/B", "A"}, from: "A", to: "A/B", want: []string{"A/B/B", "A/B"}},
+		"a tag moved to its parent":                        {current: []string{"A/B", "A/B/C"}, from: "A/B", to: "A", want: []string{"A", "A/C"}},
+		"a note without the tag keeps its tags":            {current: []string{"Port", "Sea"}, from: "River", to: "Lake", want: []string{"Port", "Sea"}},
+	} {
+		given := slices.Clone(c.current)
+		if got := tags.Rename(given, c.from, c.to); !slices.Equal(got, c.want) {
+			t.Errorf("%s: Rename(%q, %q, %q) = %q, want %q", name, c.current, c.from, c.to, got, c.want)
+		}
+		if !slices.Equal(given, c.current) {
+			t.Errorf("%s: the list given is %q, want it unchanged", name, given)
 		}
 	}
 }
