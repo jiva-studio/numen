@@ -228,6 +228,23 @@ describe('leaving a note', () => {
   })
 })
 
+describe('a save that runs while the screen of the vault is unmounted', () => {
+  it('is not tried again after the core rejects it', async () => {
+    const { core, home } = await openList()
+    await edit(home, EDITED)
+    core.writeGate.close()
+    await goBack(home)
+    core.changeNote(LIST, 'tea\n', false)
+
+    home.unmount()
+    core.writeGate.open()
+    await flushPromises()
+
+    expect(core.written).toEqual([])
+    expect(core.getText(LIST)).toBe('tea\n')
+  })
+})
+
 describe('the app put away while a note is edited', () => {
   it('leaves the note open for more typing, which is saved too', async () => {
     const { core, home } = await openList()

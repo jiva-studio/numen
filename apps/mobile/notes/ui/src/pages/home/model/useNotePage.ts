@@ -3,6 +3,7 @@ import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
 import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
+import { useMountedNotes } from './useMountedNotes'
 import { useNoteLeave } from './useNoteLeave'
 
 /**
@@ -15,6 +16,7 @@ import { useNoteLeave } from './useNoteLeave'
 export function useNotePage(notes: NoteApi, onError: (text: string) => void, onClose: () => void) {
   const editor = shallowRef<NoteEditor | null>(null)
   const isEditing = ref(false)
+  const mountedNotes = useMountedNotes(notes)
 
   let active: NoteEditor | null = null
   let activePath = ref('')
@@ -24,7 +26,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     isEditing.value = false
     const path = ref(opened)
     const next: NoteEditor = createNoteEditor({
-      notes,
+      notes: mountedNotes,
       path,
       onError: (text) => {
         if (isCurrent(next)) onError(text)
