@@ -41,7 +41,11 @@ func (c *SubscriptionClient) ReportStorePurchase(
 // returns the subscription of the account. The refusals are those of accountprotocol.ReadStorePurchaseError without
 // ErrPurchaseOfOtherAccount.
 func (c *SubscriptionClient) RestoreStorePurchase(
-	_ context.Context, _ accountv1.SubscriptionStore, _ string,
+	ctx context.Context, store accountv1.SubscriptionStore, purchaseToken string,
 ) (accountprotocol.Subscription, error) {
-	return accountprotocol.Subscription{}, nil
+	response, err := c.rpc.RestoreStorePurchase(ctx, connect.NewRequest(&accountv1.RestoreStorePurchaseRequest{Store: store, PurchaseToken: purchaseToken}))
+	if err != nil {
+		return accountprotocol.Subscription{}, accountprotocol.ReadStorePurchaseError(err)
+	}
+	return readSubscription(response.Msg.GetSubscription())
 }

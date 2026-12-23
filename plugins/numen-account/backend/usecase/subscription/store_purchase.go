@@ -63,6 +63,9 @@ func NewRestoreStorePurchase(purchases ports.StorePurchases, choose Chooser) *Re
 
 // Execute returns the subscription of the account after the move. The refusals of the server are returned as it sent
 // them: domain.ErrAlreadySubscribed, ErrPurchaseEnded and ErrUnknownPurchase.
-func (u *RestoreStorePurchase) Execute(_ context.Context, _ domain.Store, _ string) (domain.State, error) {
-	return domain.State{}, nil
+func (u *RestoreStorePurchase) Execute(ctx context.Context, store domain.Store, purchaseToken string) (domain.State, error) {
+	if err := choose(ctx, u.choose); err != nil {
+		return domain.State{}, err
+	}
+	return u.purchases.RestoreStorePurchase(ctx, store, purchaseToken)
 }

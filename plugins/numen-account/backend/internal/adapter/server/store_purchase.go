@@ -50,6 +50,10 @@ func getWireStore(store domain.Store) accountv1.SubscriptionStore {
 }
 
 // RestoreStorePurchase moves the subscription of a purchase to the account and returns the subscription of the account.
-func (p *StorePurchases) RestoreStorePurchase(_ context.Context, _ domain.Store, _ string) (domain.State, error) {
-	return domain.State{}, nil
+func (p *StorePurchases) RestoreStorePurchase(ctx context.Context, store domain.Store, purchaseToken string) (domain.State, error) {
+	read, err := p.client.RestoreStorePurchase(ctx, getWireStore(store), purchaseToken)
+	if err != nil {
+		return domain.State{}, err
+	}
+	return getState(read)
 }

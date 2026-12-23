@@ -54,10 +54,11 @@ func TestRestoreStorePurchase_FailsTheCallForAnyOtherFailure(t *testing.T) {
 		refuse refusal
 		want   sdkserver.ErrorCode
 	}{
-		"a server that is away":        {refuse: refusal{status: http.StatusServiceUnavailable, code: "unavailable"}, want: sdkserver.CodeUnavailable},
-		"a server without the store":   {refuse: refusal{status: http.StatusNotImplemented, code: "unimplemented"}, want: sdkserver.CodeFailedPrecondition},
-		"a failure inside the server":  {refuse: refusal{status: http.StatusInternalServerError, code: "internal"}, want: sdkserver.CodeInternal},
-		"a refusal without its reason": {refuse: refusal{status: http.StatusBadRequest, code: "failed_precondition"}, want: sdkserver.CodeInternal},
+		"a server that is away":         {refuse: refusal{status: http.StatusServiceUnavailable, code: "unavailable"}, want: sdkserver.CodeUnavailable},
+		"a server without the store":    {refuse: refusal{status: http.StatusNotImplemented, code: "unimplemented"}, want: sdkserver.CodeFailedPrecondition},
+		"a failure inside the server":   {refuse: refusal{status: http.StatusInternalServerError, code: "internal"}, want: sdkserver.CodeInternal},
+		"a purchase of another account": {refuse: refusal{status: http.StatusBadRequest, code: "failed_precondition", reason: wireOtherAccount}, want: sdkserver.CodeInternal},
+		"a refusal without its reason":  {refuse: refusal{status: http.StatusBadRequest, code: "failed_precondition"}, want: sdkserver.CodeInternal},
 	} {
 		stand := newPurchaseStand(t, &purchaseServer{refuse: &one.refuse})
 
