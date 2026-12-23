@@ -178,7 +178,8 @@ function hasLines(): boolean {
         <DictationWaves
           v-if="hasWaves"
           class="message-field__waves"
-          :get-level="dictation?.getLevel" />
+          :get-level="dictation?.getLevel"
+        />
       </Transition>
       <Transition name="message-field-action">
         <ClearButton

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * What an answer changed, at its end: the names of the notes one after another, each opened by a tap, a deleted one
- * with a mark instead, then the actions for all of them. Of many changes the first ones show, and a tap shows the rest.
+ * with a mark instead, then the actions for all of them. Of many changes the first ones show, and a tap shows the rest
+ * and moves the focus to the first of them that opens, or to the actions.
  */
 import { Trash2, Undo2 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { AnswerAction } from '../answer-card'
 import type { ReplyChange, ReplyChangeWords } from './ReplyText.types'
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{ open: [id: string]; act: [id: string] }>()
 
 const SHOWN_AT_FIRST = 5
 
+const list = useTemplateRef<HTMLElement>('list')
 const isWhole = ref(false)
 const shown = computed(() =>
   isWhole.value || props.changes.length <= SHOWN_AT_FIRST + 1
@@ -26,13 +28,19 @@ const shown = computed(() =>
 )
 const hiddenCount = computed(() => props.changes.length - shown.value.length)
 
+watch(isWhole, focusFirstHidden, { flush: 'post' })
+
 function onShowAll(): void {
   isWhole.value = true
+}
+
+function focusFirstHidden(): void {
+  list.value?.querySelector<HTMLElement>(`li:nth-child(n + ${SHOWN_AT_FIRST + 1}) button`)?.focus()
 }
 </script>
 
 <template>
-  <ul class="reply-changes">
+  <ul ref="list" class="reply-changes">
     <li v-for="one in shown" :key="one.id" class="reply-changes__item">
       <Trash2
         v-if="one.isDeleted"

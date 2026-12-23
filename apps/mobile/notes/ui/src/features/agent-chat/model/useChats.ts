@@ -5,6 +5,7 @@ import {
   findRunReply,
   getChatTitle,
   getReplyActions,
+  getReplyLine,
   getUndoneText,
   setRunUndo,
   type AgentModel,
@@ -95,7 +96,7 @@ export function useChats(options: ChatsOptions) {
         chatId,
         run,
         step: '',
-        text: reply.text || (reply.action ?? ''),
+        text: getReplyLine(reply),
         isRunning: false,
         ...(reply.run ? { agentRun: reply.run } : {}),
       }

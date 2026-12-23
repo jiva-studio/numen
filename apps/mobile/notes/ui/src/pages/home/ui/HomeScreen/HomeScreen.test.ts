@@ -128,7 +128,7 @@ describe('a dictation left behind', () => {
     await tap(home, 'button[aria-label="Chats"]')
     await tap(home, '.chats-view__row')
     await record(home)
-    await tap(home, '.chat-page__head [data-testid="back"]')
+    await tap(home, '.message-field [aria-label="Back"]')
     expect(home.emitted('record')).toEqual([['stop']])
   })
 })

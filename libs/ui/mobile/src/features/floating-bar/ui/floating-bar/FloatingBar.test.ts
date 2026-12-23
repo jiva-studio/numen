@@ -53,7 +53,6 @@ describe('a bar of a chat', () => {
         view: 'list',
         hasPage: true,
         isPinned: true,
-        device: { timer: createManualTimer().timer },
       },
       slots: { lead: '<button type="button" aria-label="Back" />' },
     })

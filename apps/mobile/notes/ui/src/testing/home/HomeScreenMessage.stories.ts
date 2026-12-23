@@ -2,7 +2,6 @@
  * A message to the agent on the home screen: a short one, a long one that takes the whole width, one put aside as a
  * draft, a long one in a chat, and the end of the chat above it.
  */
-import { measureRect } from '@numen/ui'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openView } from '@/testing/home'
@@ -74,11 +73,19 @@ export const TheEndOfAChatAboveALongMessage: Story = {
     last.scrollIntoView({ block: 'end' })
     const scroller = last.closest('.chat-page__turns')!
     scroller.scrollTop = scroller.scrollHeight
-    const getGap = () => measureRect(field).top - measureRect(last).bottom
-    await waitFor(() => expect(getGap()).toBeGreaterThan(0))
+    const chatHeight = scroller.scrollHeight
+    const fieldHeight = field.clientHeight
 
     await userEvent.type(field, `${LONG}. ${LONG}`, { delay: null })
 
-    await waitFor(() => expect(getGap()).toBeGreaterThan(0))
+    await expect(field.clientHeight).toBeGreaterThan(fieldHeight)
+    await waitFor(() =>
+      expect(scroller.scrollHeight - chatHeight).toBeGreaterThanOrEqual(
+        field.clientHeight - fieldHeight,
+      ),
+    )
+    await waitFor(() =>
+      expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBeLessThan(2),
+    )
   },
 }

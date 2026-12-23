@@ -4,6 +4,7 @@ export const WORDS = {
   chats: 'Chats',
   now: 'Now',
   deleted: 'Deleted',
+  changed: 'Changed',
   getMore: (count: number): string => `${count} more`,
   openChat: 'Open chat',
   close: 'Close',
