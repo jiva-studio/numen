@@ -158,3 +158,44 @@ func TestAFailedLookupDoesNotKeepTheProcessFromTheNextRelease(t *testing.T) {
 		t.Errorf("releases = %d, want 1 after the detection that answered", releases)
 	}
 }
+
+// The host tells the release of a lookup from a call on its way by the lease of the lookup, which it returns once it
+// has the answer.
+func TestALookupReleasesTheProcessBeforeItsAnswerIsSent(t *testing.T) {
+	host := processtest.NewHost(t)
+	mux := http.NewServeMux()
+	mux.Handle(NewHandler(Provider{OperationDetected: ServeDetected(detectOneConnection)}, host.NewClient(t)))
+	releasesAtAnswer := -1
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.ServeHTTP(&firstWriteObserver{ResponseWriter: w, observe: func() { releasesAtAnswer = host.CountReleases() }}, r)
+	}))
+	t.Cleanup(server.Close)
+
+	callOperation(t, numenv1connect.NewProviderServiceClient(server.Client(), server.URL), OperationDetected, nil)
+
+	if releasesAtAnswer != 1 {
+		t.Errorf("releases when the answer was sent = %d, want 1", releasesAtAnswer)
+	}
+}
+
+// firstWriteObserver calls observe before the first byte of a response is written.
+type firstWriteObserver struct {
+	http.ResponseWriter
+	observe func()
+}
+
+func (w *firstWriteObserver) Write(data []byte) (int, error) {
+	if w.observe != nil {
+		w.observe()
+		w.observe = nil
+	}
+	return w.ResponseWriter.Write(data)
+}
+
+func (w *firstWriteObserver) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *firstWriteObserver) Flush() {
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}

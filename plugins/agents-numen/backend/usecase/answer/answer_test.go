@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/answer"
 )
@@ -108,9 +111,22 @@ func (meadowModels) ListModels(context.Context, conversation.ChatConnection) ([]
 	return []conversation.ModelOption{{ID: "wren-2", Title: "Wren 2"}}, nil
 }
 
+func newTranscripts(t *testing.T) transcriptfile.Folder {
+	t.Helper()
+	dir := t.TempDir()
+	return transcriptfile.New(func() (string, error) { return dir, nil }, func(err error) { t.Errorf("reported %v, want no failure", err) })
+}
+
 func newAnswererOf(t *testing.T, chat *scriptedChat, tools *fakeTools, store answer.Settings, now ports.Clock) *answer.Answerer {
 	t.Helper()
-	answerer, err := answer.New(answer.Parts{Store: store, Chat: chat, Models: meadowModels{}, Tools: tools, Clock: now})
+	return newAnswererOver(t, chat, tools, store, newTranscripts(t), now)
+}
+
+func newAnswererOver(
+	t *testing.T, chat *scriptedChat, tools *fakeTools, store answer.Settings, transcripts ports.Transcripts, now ports.Clock,
+) *answer.Answerer {
+	t.Helper()
+	answerer, err := answer.New(answer.Parts{Store: store, Chat: chat, Models: meadowModels{}, Tools: tools, Transcripts: transcripts, Clock: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +258,7 @@ func TestATaskWhoseRowNamesNoModelAsksToChooseOneAndStops(t *testing.T) {
 func TestATaskWhoseConnectionsCannotBeListedGoesToTheNextRowAsUnavailable(t *testing.T) {
 	chat := &scriptedChat{}
 	answerer, err := answer.New(answer.Parts{
-		Store: staticSettings{}, Chat: chat, Models: meadowModels{err: errors.New("the core is gone")}, Tools: &fakeTools{}, Clock: clock.System{},
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{err: errors.New("the core is gone")}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -432,7 +448,7 @@ func TestAChatWhoseConnectionLeftLLMChatAsksToChooseAModel(t *testing.T) {
 func TestScreenContextReachesTheModelForOnlyItsOwnTurn(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("done")}}
 	answerer, err := answer.New(answer.Parts{
-		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{}, Clock: clock.System{},
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{},
 		ReadScreenContext: func(context map[string]string) string { return context["app/screen"] },
 	})
 	if err != nil {
@@ -507,6 +523,68 @@ func TestANinthConversationForgetsTheOneUsedLongestAgo(t *testing.T) {
 	turns := chat.turns
 	if kept, forgotten := len(turns[len(turns)-2].Messages), len(turns[len(turns)-1].Messages); kept != 4 || forgotten != 2 {
 		t.Errorf("t2 holds %d messages and t1 %d, want 4 and 2", kept, forgotten)
+	}
+}
+
+func TestAStoppedPluginKeepsTheTimeLimitOfAConversation(t *testing.T) {
+	for name, test := range map[string]struct {
+		pause time.Duration
+		want  int
+	}{
+		"before the limit": {29 * time.Minute, 4},
+		"at the limit":     {30 * time.Minute, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
+			now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
+			transcripts := newTranscripts(t)
+			task := &acp.TaskRequest{Prompt: "q", Conversation: "thread"}
+			runTaskToEnd(t, newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now), task)
+
+			now.Advance(test.pause)
+			runTaskToEnd(t, newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now), task)
+
+			if got := len(chat.turns[1].Messages); got != test.want {
+				t.Errorf("the turn after the restart holds %d messages, want %d", got, test.want)
+			}
+		})
+	}
+}
+
+func TestAStartDeletesTheConversationsPastTheTimeLimit(t *testing.T) {
+	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
+	transcripts := newTranscripts(t)
+	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
+	runTaskToEnd(t, newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now), &acp.TaskRequest{Prompt: "q", Conversation: "thread"})
+
+	now.Advance(30 * time.Minute)
+	newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now)
+
+	if kept, _ := transcripts.Read("thread"); len(kept) != 0 {
+		t.Errorf("the start kept %v, want the conversation deleted", kept)
+	}
+}
+
+func TestAFailingStoreIsReportedAndTheConversationContinues(t *testing.T) {
+	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
+	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
+	file := filepath.Join(t.TempDir(), "taken")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var reported error
+	broken := transcriptfile.New(func() (string, error) { return file, nil }, func(err error) { reported = err })
+	answerer := newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, broken, now)
+	task := &acp.TaskRequest{Prompt: "q", Conversation: "thread"}
+
+	runTaskToEnd(t, answerer, task)
+	runTaskToEnd(t, answerer, task)
+
+	if got := len(chat.turns[1].Messages); got != 4 {
+		t.Errorf("the second turn holds %d messages, want 4", got)
+	}
+	if reported == nil {
+		t.Error("the failure of the store was not reported")
 	}
 }
 
@@ -640,13 +718,14 @@ func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 }
 
 func TestAnAnswererNeedsItsParts(t *testing.T) {
-	full := answer.Parts{Store: staticSettings{}, Chat: &scriptedChat{}, Models: meadowModels{}, Tools: &fakeTools{}, Clock: clock.System{}}
+	full := answer.Parts{Store: staticSettings{}, Chat: &scriptedChat{}, Models: meadowModels{}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{}}
 	for name, modify := range map[string]func(*answer.Parts){
-		"no store":  func(p *answer.Parts) { p.Store = nil },
-		"no chat":   func(p *answer.Parts) { p.Chat = nil },
-		"no models": func(p *answer.Parts) { p.Models = nil },
-		"no tools":  func(p *answer.Parts) { p.Tools = nil },
-		"no clock":  func(p *answer.Parts) { p.Clock = nil },
+		"no store":       func(p *answer.Parts) { p.Store = nil },
+		"no chat":        func(p *answer.Parts) { p.Chat = nil },
+		"no models":      func(p *answer.Parts) { p.Models = nil },
+		"no tools":       func(p *answer.Parts) { p.Tools = nil },
+		"no transcripts": func(p *answer.Parts) { p.Transcripts = nil },
+		"no clock":       func(p *answer.Parts) { p.Clock = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			parts := full

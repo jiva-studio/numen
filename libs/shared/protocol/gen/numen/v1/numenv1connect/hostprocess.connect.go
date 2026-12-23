@@ -49,7 +49,9 @@ type HostProcessServiceClient interface {
 	// ReleaseProcess tells the core that the process of a plugin has finished
 	// its work. The core stops a process that holds no lease at once, and one
 	// that holds a lease as soon as it returns the last. A lease taken after
-	// the call cancels it. A plugin with no process answers success.
+	// the call cancels it, and a release asked while more than one call into the
+	// plugin is open or on its way is dropped. A plugin with no process answers
+	// success.
 	ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error)
 	// KeepProcess tells the core whether to keep the persistent backend of a plugin running. A kept backend starts with
 	// the application, is started again when its process exits and holds a lease, so it is never stopped as idle; one
@@ -120,7 +122,9 @@ type HostProcessServiceHandler interface {
 	// ReleaseProcess tells the core that the process of a plugin has finished
 	// its work. The core stops a process that holds no lease at once, and one
 	// that holds a lease as soon as it returns the last. A lease taken after
-	// the call cancels it. A plugin with no process answers success.
+	// the call cancels it, and a release asked while more than one call into the
+	// plugin is open or on its way is dropped. A plugin with no process answers
+	// success.
 	ReleaseProcess(context.Context, *connect.Request[v1.ReleaseProcessRequest]) (*connect.Response[v1.ReleaseProcessResponse], error)
 	// KeepProcess tells the core whether to keep the persistent backend of a plugin running. A kept backend starts with
 	// the application, is started again when its process exits and holds a lease, so it is never stopped as idle; one

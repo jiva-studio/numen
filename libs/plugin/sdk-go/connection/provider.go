@@ -45,7 +45,7 @@ type Operation func(ctx context.Context, call Call, payload []byte, send func(da
 // map does not hold answers as not implemented.
 type Provider map[string]Operation
 
-// NewHandler creates the Connect-RPC handler for the operations of a Provider. After it answers
+// NewHandler creates the Connect-RPC handler for the operations of a Provider. Before it answers
 // connections.detected or an option list while no other call of the provider is open and the process has
 // served no other operation, it releases the process through releaser; a nil releaser releases nothing.
 func NewHandler(provider Provider, releaser Releaser) (string, http.Handler) {
@@ -78,15 +78,12 @@ func (a *adapter) Call(
 	if !isServed {
 		return connect.NewError(connect.CodeUnimplemented, fmt.Errorf("the operation %q is not served", request.Msg.GetOperation()))
 	}
-	ctx, answered := withLookup(ctx)
-	a.calls.begin()
-	defer a.calls.end(ctx, answered)
 	var sendErr error
 	send := func(data []byte) error {
 		sendErr = stream.Send(&v1.ProviderServiceCallResponse{Frame: &v1.ProviderServiceCallResponse_Data{Data: data}})
 		return sendErr
 	}
-	done, err := operation(ctx, readCall(request.Msg.GetCall()), request.Msg.GetPayload(), send)
+	done, err := a.runOperation(ctx, operation, request.Msg, send)
 	switch {
 	case err == nil:
 		return stream.Send(&v1.ProviderServiceCallResponse{Frame: &v1.ProviderServiceCallResponse_Done{Done: done}})
@@ -96,6 +93,17 @@ func (a *adapter) Call(
 		return connect.NewError(connect.CodeCanceled, err)
 	}
 	return stream.Send(&v1.ProviderServiceCallResponse{Frame: &v1.ProviderServiceCallResponse_Failure{Failure: writeFailure(err)}})
+}
+
+func (a *adapter) runOperation(
+	ctx context.Context, operation Operation, request *v1.ProviderServiceCallRequest, send func(data []byte) error,
+) ([]byte, error) {
+	ctx, answered := withLookup(ctx)
+	a.calls.begin()
+	// The release goes out before the answer: until then the host holds the lease of this call, and by it tells the call
+	// that asked for the release from another one on its way to the plugin.
+	defer a.calls.end(ctx, answered)
+	return operation(ctx, readCall(request.GetCall()), request.GetPayload(), send)
 }
 
 func readCall(wire *v1.ProviderCall) Call {

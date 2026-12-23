@@ -80,7 +80,8 @@ func (t *Teardown) EvictIdle(ctx context.Context, defaultLimit, gracePeriod time
 }
 
 // ReleaseProcess stops the process of the plugin where it holds no lease, and else as soon as it returns the
-// last; a lease taken before that cancels the release. A process without a lease takes no new call from then
+// last; a lease taken before that cancels the release, and a release asked while more than one call holds the
+// process is dropped. A process without a lease takes no new call from then
 // on and is stopped in the background, so ReleaseProcess returns at once: the plugin asks for the release from
 // inside a call it serves, and its process can stop only once that call has its answer. TeardownAll waits for
 // the stops.

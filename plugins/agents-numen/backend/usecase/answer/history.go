@@ -25,15 +25,19 @@ type keptTranscript struct {
 	usedAt   time.Time
 }
 
-// history keeps the transcript of each conversation.
+// history keeps the transcript of each conversation in memory and in the store, where a plugin that was started again
+// finds it.
 type history struct {
 	mu            sync.Mutex
+	store         ports.Transcripts
 	clock         ports.Clock
 	conversations map[string]*keptTranscript
 }
 
-func newHistory(clock ports.Clock) *history {
-	return &history{mu: sync.Mutex{}, clock: clock, conversations: map[string]*keptTranscript{}}
+func newHistory(store ports.Transcripts, clock ports.Clock) *history {
+	h := &history{mu: sync.Mutex{}, store: store, clock: clock, conversations: map[string]*keptTranscript{}}
+	h.pruneStore(clock.Now())
+	return h
 }
 
 func (h *history) get(id string) []conversation.Message {
@@ -42,9 +46,8 @@ func (h *history) get(id string) []conversation.Message {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.forgetIdle(h.clock.Now())
-	one, isKept := h.conversations[id]
-	if !isKept {
+	one := h.find(id, h.clock.Now())
+	if one == nil {
 		return nil
 	}
 	return append([]conversation.Message(nil), one.messages...)
@@ -57,17 +60,39 @@ func (h *history) append(id string, transcript []conversation.Message) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.clock.Now()
-	h.forgetIdle(now)
-	one, isKept := h.conversations[id]
-	if !isKept {
-		if len(h.conversations) >= maxConversations {
-			h.forgetOldest()
-		}
-		one = &keptTranscript{messages: nil, usedAt: now}
-		h.conversations[id] = one
+	one := h.find(id, now)
+	if one == nil {
+		one = h.keep(id, nil, now)
 	}
-	one.messages = append(one.messages, transcript...)
+	one.messages = trimHistory(append(one.messages, transcript...), historyBudget)
 	one.usedAt = now
+	h.store.Write(id, one.messages, now)
+	h.pruneStore(now)
+}
+
+func (h *history) find(id string, now time.Time) *keptTranscript {
+	h.forgetIdle(now)
+	if one, isKept := h.conversations[id]; isKept {
+		return one
+	}
+	messages, usedAt := h.store.Read(id)
+	if len(messages) == 0 || now.Sub(usedAt) >= idleLimit {
+		return nil
+	}
+	return h.keep(id, messages, usedAt)
+}
+
+func (h *history) keep(id string, messages []conversation.Message, usedAt time.Time) *keptTranscript {
+	if len(h.conversations) >= maxConversations {
+		h.forgetOldest()
+	}
+	one := &keptTranscript{messages: messages, usedAt: usedAt}
+	h.conversations[id] = one
+	return one
+}
+
+func (h *history) pruneStore(now time.Time) {
+	h.store.Prune(now.Add(-idleLimit), maxConversations)
 }
 
 func (h *history) forgetIdle(now time.Time) {

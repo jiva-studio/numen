@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 )
 
 // staticSettings gives the settings it was made with.
@@ -48,7 +49,7 @@ func TestRunningCancelsRemainingTasksOnClose(t *testing.T) {
 func TestHistoryIgnoresEmptyIDAndExpiresIdleOnAppend(t *testing.T) {
 	fakeClock := new(clocktest.Fake)
 	fakeClock.Set(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	h := newHistory(fakeClock)
+	h := newHistory(transcriptfile.New(noFolder, func(error) {}), fakeClock)
 
 	h.append("", []conversation.Message{{Role: "user", Text: "ephemeral"}})
 	if len(h.conversations) != 0 {
@@ -121,9 +122,10 @@ func TestFindModelAndModelError(t *testing.T) {
 		Chat: stubChat{stream: func(context.Context, conversation.Turn, func(string) error) (conversation.Reply, error) {
 			return conversation.Reply{}, nil
 		}},
-		Models: stubModels{err: sentinel},
-		Tools:  stubTools{},
-		Clock:  new(clocktest.Fake),
+		Models:      stubModels{err: sentinel},
+		Tools:       stubTools{},
+		Transcripts: transcriptfile.New(noFolder, func(error) {}),
+		Clock:       new(clocktest.Fake),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -156,8 +158,9 @@ func TestRunTaskSendErrNoConnectionIsNotNoModel(t *testing.T) {
 		Models: stubModels{
 			connections: []conversation.ChatConnection{{ID: "c1", Name: "One", ModelField: "model"}},
 		},
-		Tools: stubTools{},
-		Clock: new(clocktest.Fake),
+		Tools:       stubTools{},
+		Transcripts: transcriptfile.New(noFolder, func(error) {}),
+		Clock:       new(clocktest.Fake),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -245,3 +248,5 @@ func TestRunPreservesMessagesOnErrors(t *testing.T) {
 		}
 	})
 }
+
+func noFolder() (string, error) { return "", errors.New("no folder granted") }
