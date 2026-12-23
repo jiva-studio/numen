@@ -3,7 +3,7 @@
  * The vaults of Numen Sync: every vault of this phone with how it syncs, and the synced vaults of the identity in the
  * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
  * vault in the cloud gets it onto the phone; each asks first in a sheet. New vault, at the foot of the page, asks for a
- * name and makes a synced vault of it. A synced vault of the phone is removed from it after
+ * name and makes a synced vault of it. A vault of the phone whose sync is not known yet has no line and opens no sheet. A synced vault of the phone is removed from it after
  * its sheet asks; an error of the core opens the sheet again with the reason.
  */
 import { ref, shallowRef } from 'vue'
@@ -15,7 +15,7 @@ import type { SyncState } from '../../model/useSyncPage'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ sync: SyncState; vaults: PhoneVaults }>()
+const props = defineProps<{ sync: SyncState; vaults: PhoneVaults; hasNoIdentity: boolean }>()
 
 /* --------------------------------- State ---------------------------------- */
 const cloudAsked = shallowRef<RemoteVault | null>(null)
@@ -24,6 +24,7 @@ const { isNaming, removal, asked: phoneAsked } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
 function onPhoneOpen(vault: PhoneVaultRow): void {
+  if (vault.isSynced === undefined) return
   removal.value = ''
   phoneAsked.value = vault
 }
@@ -52,14 +53,14 @@ function onCreate(): void {
 </script>
 
 <template>
-  <PageNote v-if="sync.stage.value === 'noIdentity'">{{ WORDS.noIdentity }}</PageNote>
+  <PageNote v-if="hasNoIdentity && sync.stage.value === 'noIdentity'">{{ WORDS.noIdentity }}</PageNote>
   <template v-else-if="sync.stage.value === 'identity'">
     <SettingsGroup :title="WORDS.onThisPhone">
       <ValueRow
         v-for="vault in vaults.phone.value"
         :key="vault.id"
         :title="vault.name"
-        :detail="vault.detail"
+        :detail="vault.detail || WORDS.emptyLine"
         data-testid="phone-vault"
         :data-vault-name="vault.name"
         @open="onPhoneOpen(vault)"

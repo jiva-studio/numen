@@ -6,7 +6,9 @@
  * updating the payment method. Always: restoring a purchase made with the store account, and the terms and the privacy
  * policy, which open in the browser. No payment is connected yet: buying, changing, renewing, managing, cancelling and
  * restoring only show their rows and sheets.
- * The usage of the allowance is read when the page opens, and shown with and without a subscription once it is known.
+ * While it is not known whether there is a subscription, empty cards of the final size stand in place of the plan and of
+ * the rows under it. The usage of the allowance is read when the page opens, and shown with and without a subscription;
+ * until it is known its card stands empty, except on a phone without an identity, which has no allowance.
  * The plans and Change plan stay hidden until Play Billing is wired (#4671); the page of plans is kept for that.
  */
 import { computed, ref } from 'vue'
@@ -14,6 +16,7 @@ import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui
 import { useUsage, type UsageApi } from '@/entities/usage'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
+import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
 import UsageCard from './UsageCard.vue'
 
@@ -30,7 +33,8 @@ const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
 const { usage: used } = useUsage(props.usage, ref(true))
-const isBuying = computed(() => !current.value || current.value.state === 'expired')
+const isKnown = computed(() => current.value !== undefined)
+const isBuying = computed(() => current.value === null || current.value?.state === 'expired')
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => {
@@ -40,32 +44,32 @@ const planName = computed(() => {
 </script>
 
 <template>
-  <template v-if="isBuying">
-    <PageNote>{{ WORDS.noSubscriptionText }}</PageNote>
-    <UsageCard v-if="used" :usage="used" />
+  <SubscriptionPlaceholder v-if="!isKnown" card="plan" data-testid="subscription-placeholder" />
+  <PageNote v-else-if="isBuying">{{ WORDS.noSubscriptionText }}</PageNote>
+  <SettingsGroup v-else-if="current" :title="WORDS.currentPlan">
+    <ValueRow :title="WORDS.plan" :value="planName" is-static />
+    <ValueRow
+      :title="current.state === 'cancelled' ? WORDS.ends : WORDS.renews"
+      :detail="current.state === 'cancelled' ? WORDS.wontRenew : ''"
+      :value="current.date"
+      is-static
+    />
+    <ValueRow :title="WORDS.storage" :detail="WORDS.storageDetail" :value="current.storage" is-static />
+  </SettingsGroup>
+
+  <UsageCard v-if="used || !sub.hasNoIdentity.value" :usage="used" />
+
+  <SubscriptionPlaceholder v-if="!isKnown" card="actions" />
+  <template v-else-if="isBuying">
     <SubscriptionPlans v-if="isPlanChoiceShown" :sub="sub" />
   </template>
-
-  <template v-else-if="current">
-    <SettingsGroup :title="WORDS.currentPlan">
-      <ValueRow :title="WORDS.plan" :value="planName" is-static />
-      <ValueRow
-        :title="current.state === 'cancelled' ? WORDS.ends : WORDS.renews"
-        :detail="current.state === 'cancelled' ? WORDS.wontRenew : ''"
-        :value="current.date"
-        is-static
-      />
-      <ValueRow :title="WORDS.storage" :detail="WORDS.storageDetail" :value="current.storage" is-static />
-    </SettingsGroup>
-    <UsageCard v-if="used" :usage="used" />
-    <SettingsGroup>
-      <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
-      <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />
-      <ValueRow v-else-if="isPlanChoiceShown" :title="WORDS.changePlan" @open="emit('open', 'plans')" />
-      <ValueRow :title="WORDS.manageInStore" />
-      <ValueRow v-if="current.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
-    </SettingsGroup>
-  </template>
+  <SettingsGroup v-else-if="current">
+    <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
+    <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />
+    <ValueRow v-else-if="isPlanChoiceShown" :title="WORDS.changePlan" @open="emit('open', 'plans')" />
+    <ValueRow :title="WORDS.manageInStore" />
+    <ValueRow v-if="current.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
+  </SettingsGroup>
 
   <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
 

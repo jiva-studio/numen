@@ -1,24 +1,33 @@
 <script setup lang="ts">
-/** The used part of the allowance as a card that fills with a wave: the percent, and the day the allowance resets. */
+/**
+ * The used part of the allowance as a card that fills with a wave: the percent, and the day the allowance resets. While
+ * the usage is not known the card stands empty in its final size.
+ */
 import { computed } from 'vue'
 import { WaveFill } from '@numen/mobile-ui'
 import { getResetDay, type Usage } from '@/entities/usage'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ usage: Usage }>()
+const props = defineProps<{ usage: Usage | undefined }>()
 
 /* --------------------------------- State ---------------------------------- */
-const resetDay = computed(() => getResetDay(props.usage))
+const percent = computed(() => (props.usage ? `${props.usage.percent}%` : WORDS.emptyLine))
+const lines = computed(() =>
+  props.usage ? [WORDS.used, WORDS.resetsOn(getResetDay(props.usage))] : [WORDS.emptyLine],
+)
 </script>
 
 <template>
-  <section class="usage-card" data-testid="usage">
-    <WaveFill :percent="usage.percent" />
+  <section
+    class="usage-card"
+    :aria-hidden="!usage"
+    :data-testid="usage ? 'usage' : 'usage-placeholder'"
+  >
+    <WaveFill v-if="usage" :percent="usage.percent" />
     <p class="usage-card__text">
-      <span class="usage-card__percent">{{ usage.percent }}%</span>
-      <span>{{ WORDS.used }}</span>
-      <span>{{ WORDS.resetsOn(resetDay) }}</span>
+      <span class="usage-card__percent">{{ percent }}</span>
+      <span v-for="line in lines" :key="line">{{ line }}</span>
     </p>
   </section>
 </template>

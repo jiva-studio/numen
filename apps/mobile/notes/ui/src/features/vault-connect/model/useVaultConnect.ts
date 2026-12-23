@@ -1,15 +1,19 @@
-import { ref, shallowRef } from 'vue'
+import { ref } from 'vue'
 import type { ConnectRequest, RemoteVault, SyncApi } from '@/entities/synced-vault'
+import { createKnownValue, type KnownValue } from '@/shared/model/knownValue'
 import { useConnectQuestion } from './useConnectQuestion'
 
 /**
  * Connects the vault of the phone, whose id `vaultId` gives, to a synced vault of the account, or makes a new synced
  * vault of it. When notes of the phone have another text in the synced vault, `confirmation` asks first, and the vault
  * is connected only on its `confirm`. One connection runs at a time, and none while the vault of the phone is not
- * known. `remote` is the synced vaults of the account, which `load` lists.
+ * known. `remote` is the synced vaults of the account, which `load` lists; a list that fails leaves the last one.
  */
-export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined) {
-  const remote = shallowRef<readonly RemoteVault[]>([])
+export function useVaultConnect(
+  api: SyncApi,
+  vaultId: () => string | undefined,
+  remote: KnownValue<readonly RemoteVault[]> = createKnownValue<readonly RemoteVault[]>([]),
+) {
   const problem = ref('')
   const isBusy = ref(false)
   const confirmation = useConnectQuestion(async (request) => {
@@ -24,8 +28,7 @@ export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined)
   })
 
   async function load(): Promise<void> {
-    const listed = await api.listRemoteVaults()
-    remote.value = listed.ok ? listed.value : []
+    const listed = await remote.update(() => api.listRemoteVaults())
     problem.value = listed.ok ? '' : listed.error
   }
 
@@ -70,5 +73,13 @@ export function useVaultConnect(api: SyncApi, vaultId: () => string | undefined)
     })
   }
 
-  return { remote, problem, isBusy, load, connectExisting, connectNew, confirmation }
+  return {
+    remote: remote.current,
+    problem,
+    isBusy,
+    load,
+    connectExisting,
+    connectNew,
+    confirmation,
+  }
 }

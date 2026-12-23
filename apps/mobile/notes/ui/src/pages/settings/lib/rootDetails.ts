@@ -4,32 +4,54 @@ import type { SubscriptionPlan } from '@/entities/subscription'
 import { shortenFingerprint } from './fingerprint'
 import { WORDS } from '../words'
 
-/** What the first page shows of each section; a value unknown yet is undefined. */
+/**
+ * What the first page shows of each section. A value not known yet is undefined; a value that is known to be missing is
+ * null: no identity, no plan, no sync of the open vault, no semantic search on the phone.
+ */
 export interface RootState {
-  readonly identity: PhoneIdentity | undefined
-  readonly plan: SubscriptionPlan | null
+  readonly identity: PhoneIdentity | null | undefined
+  readonly plan: SubscriptionPlan | null | undefined
   readonly themeName: string
-  readonly syncLabel: string
-  readonly isSearchOn: boolean | undefined
+  readonly syncLabel: string | null | undefined
+  readonly isSearchOn: boolean | null | undefined
   readonly languageName: string
 }
 
+/** The sync of the open vault for the first page, from the identity of the phone and what Numen Sync said last. */
+export function getSyncState(
+  identity: PhoneIdentity | null | undefined,
+  isStatusKnown: boolean,
+  label: string,
+): string | null | undefined {
+  if (!identity) return identity
+  if (!isStatusKnown) return undefined
+  return label === '' ? null : label
+}
+
 /**
- * The line of each section that has one of its own; another section keeps the line of sections.json. The account shows
- * the first and the last group of the fingerprint, such as "K7Q2 … 9XMD".
+ * The line of each section that has one of its own, empty while its value is not known; another section keeps the line
+ * of sections.json. The account shows the first and the last group of the fingerprint, such as "K7Q2 … 9XMD".
  */
 export function getRootDetails(state: RootState): Readonly<Record<string, string>> {
   const details: Record<string, string> = {
-    account: state.identity
-      ? WORDS.identityShort(shortenFingerprint(state.identity.accountFingerprint))
-      : WORDS.createIdentity,
-    subscription: state.plan ? WORDS.planName(state.plan.name, state.plan.isYearly) : WORDS.choosePlan,
+    account: getLine(state.identity, WORDS.createIdentity, (one) =>
+      WORDS.identityShort(shortenFingerprint(one.accountFingerprint)),
+    ),
+    subscription: getLine(state.plan, WORDS.choosePlan, (one) => WORDS.planName(one.name, one.isYearly)),
     appearance: WORDS.themeDetail(state.themeName),
     dictation: state.languageName,
   }
-  if (state.syncLabel) details['sync'] = state.syncLabel
-  if (state.isSearchOn !== undefined) {
-    details['search'] = state.isSearchOn ? WORDS.semanticSearchOn : WORDS.semanticSearchOff
-  }
+  if (state.syncLabel !== null) details['sync'] = state.syncLabel ?? ''
+  if (state.isSearchOn !== null) details['search'] = getSearchLine(state.isSearchOn)
   return details
+}
+
+function getLine<T>(value: T | null | undefined, missing: string, getText: (value: T) => string): string {
+  if (value === undefined) return ''
+  return value === null ? missing : getText(value)
+}
+
+function getSearchLine(isOn: boolean | undefined): string {
+  if (isOn === undefined) return ''
+  return isOn ? WORDS.semanticSearchOn : WORDS.semanticSearchOff
 }

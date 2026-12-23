@@ -1,0 +1,148 @@
+/**
+ * The read of the subscription against the plugin Numen Account behind `fetch`: the account server is chosen by the
+ * first ListPlans, and until then the plugin answers GetSubscription with nothing and asks no server.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { asFailure, asValue, type Result } from '@numen/result'
+import { createPluginCaller } from '@/shared/api/pluginService'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { PluginRefusal, createPluginFetch } from '@/shared/testing/pluginFetch'
+import { createSubscriptionApi } from './subscription'
+
+const GARDENER = { accountFingerprint: '3F2A 91C0' }
+const BAKER = { accountFingerprint: '5B8E 20D4' }
+const NOT_CHOSEN = {
+  hasIdentity: true,
+  isChosen: false,
+  phase: '',
+  plan: '',
+  quotaBytes: 0,
+  usedBytes: 0,
+}
+const ACTIVE = {
+  ...NOT_CHOSEN,
+  isChosen: true,
+  phase: 'active',
+  periodEndAt: '2027-03-12T00:00:00Z',
+  plan: 'plus-year',
+  quotaBytes: 20 * 2 ** 30,
+  usedBytes: 2 ** 30,
+}
+const PLUS = {
+  id: 'plus-year',
+  name: 'Plus',
+  quotaBytes: 20 * 2 ** 30,
+  priceCents: 12000,
+  currency: 'USD',
+  period: 'year',
+}
+const SERVER_AWAY = new PluginRefusal('unavailable', 'the server is away', 503)
+
+type Identity = Result<typeof GARDENER | undefined, string>
+
+function createPhone(answers: Parameters<typeof createPluginFetch>[0]) {
+  const phone: { identity: Identity } = { identity: asValue(GARDENER) }
+  const plugin = createPluginFetch(answers)
+  const storage = createMemoryStorage()
+  const start = () =>
+    createSubscriptionApi(
+      createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch),
+      'test.account.service',
+      {
+        storage,
+        identity: { getIdentity: () => Promise.resolve(phone.identity) },
+      },
+    )
+  return Object.assign(phone, { plugin, start })
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00Z') })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('the first read of the subscription', () => {
+  it('reads the subscription again once the plans chose the account server', async () => {
+    let isChosen = false
+    const phone = createPhone({
+      GetSubscription: () => (isChosen ? ACTIVE : NOT_CHOSEN),
+      ListPlans: () => {
+        isChosen = true
+        return { plans: [PLUS] }
+      },
+    })
+    const api = phone.start()
+
+    expect(await api.read()).toBe('')
+
+    expect(api.known.value?.subscription?.planId).toBe('plus-year')
+    expect(api.known.value?.choice?.isChosen).toBe(true)
+    expect(phone.plugin.getRequests('GetSubscription')).toHaveLength(2)
+  })
+
+  it('does not know whether there is a subscription while the account server is not chosen', async () => {
+    const phone = createPhone({ GetSubscription: NOT_CHOSEN, ListPlans: SERVER_AWAY })
+    const api = phone.start()
+
+    expect(await api.read()).toBe('the server is away')
+
+    expect(api.known.value).toBeUndefined()
+  })
+})
+
+describe('a read of which one part failed', () => {
+  it('keeps the plans when only the subscription could not be read', async () => {
+    const answers = { GetSubscription: SERVER_AWAY as object, ListPlans: { plans: [PLUS] } }
+    const phone = createPhone({ ...answers, GetSubscription: () => answers.GetSubscription })
+    const api = phone.start()
+
+    expect(await api.read()).toBe('the server is away')
+
+    expect(api.known.value?.subscription).toBeUndefined()
+    expect(api.known.value?.plans.map((one) => one.id)).toStrictEqual(['plus-year'])
+  })
+
+  it('leaves the last subscription when the identity could not be read', async () => {
+    const phone = createPhone({ GetSubscription: ACTIVE, ListPlans: { plans: [PLUS] } })
+    const api = phone.start()
+    await api.read()
+    phone.identity = asFailure('the core stopped')
+
+    expect(await api.read()).toBe('the core stopped')
+
+    expect(api.known.value?.subscription?.planId).toBe('plus-year')
+  })
+})
+
+describe('the kept subscription', () => {
+  it('is known after a restart, and not for another identity', async () => {
+    const phone = createPhone({ GetSubscription: ACTIVE, ListPlans: { plans: [PLUS] } })
+    await phone.start().read()
+
+    const restarted = phone.start()
+    await flushPromises()
+    expect(restarted.known.value?.subscription?.date).toBe('12 March 2027')
+
+    phone.identity = asValue(BAKER)
+    restarted.reloadForIdentity()
+    expect(restarted.known.value).toBeUndefined()
+    await flushPromises()
+    expect(restarted.known.value).toBeUndefined()
+  })
+
+  it('knows that a phone without an identity has none and asks no server', async () => {
+    const phone = createPhone({ GetSubscription: ACTIVE, ListPlans: { plans: [PLUS] } })
+    phone.identity = asValue(undefined)
+    const api = phone.start()
+    await flushPromises()
+
+    expect(await api.read()).toBe('')
+
+    expect(api.hasNoIdentity.value).toBe(true)
+    expect(phone.plugin.requests).toHaveLength(0)
+  })
+})

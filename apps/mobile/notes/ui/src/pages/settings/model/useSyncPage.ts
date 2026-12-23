@@ -1,6 +1,12 @@
-import { computed, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
-import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
-import { getSyncLabel, useSyncStatus, type SyncApi } from '@/entities/synced-vault'
+import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import {
+  createKnownIdentity,
+  readIdentity,
+  type IdentityApi,
+  type KnownIdentity,
+  type PhoneIdentity,
+} from '@/entities/identity'
+import { createKnownSync, getSyncLabel, useSyncStatus, type KnownSync, type SyncApi } from '@/entities/synced-vault'
 import { useIdentityCreate } from '@/features/identity-create'
 import { useIdentityRestore } from '@/features/identity-restore'
 import { useRecoveryWords } from '@/features/recovery-words'
@@ -14,13 +20,16 @@ import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
  */
 type SyncStage = 'loading' | 'noIdentity' | 'create' | 'restore' | 'replace' | 'identity'
 
+/** The stages with no step of the person under way. */
+const RESTING: readonly SyncStage[] = ['loading', 'noIdentity', 'identity']
+
 /** What the steps of a restore change and call on the screen. */
 interface RestoreContext {
   readonly stage: Ref<SyncStage>
-  readonly phoneIdentity: ShallowRef<PhoneIdentity | undefined>
   readonly hasNoIdentity: () => boolean
   readonly restore: ReturnType<typeof useIdentityRestore>
   readonly hideWords: () => void
+  readonly leaveStep: () => void
   readonly open: () => Promise<void>
   readonly showIdentity: (found: PhoneIdentity) => Promise<void>
 }
@@ -36,6 +45,7 @@ function createRestoreSteps(context: RestoreContext) {
     },
     async cancelRestore(): Promise<void> {
       context.restore.cancel()
+      context.leaveStep()
       await context.open()
     },
     async finishRestore(): Promise<void> {
@@ -45,45 +55,54 @@ function createRestoreSteps(context: RestoreContext) {
   }
 }
 
+function getFirstStage(identity: PhoneIdentity | null | undefined): SyncStage {
+  if (identity === undefined) return 'loading'
+  return identity === null ? 'noIdentity' : 'identity'
+}
+
 function readConnectedLabel(current: ReturnType<typeof useSyncStatus>['status']['value']): string {
   return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current)
 }
 
 /**
- * The Numen Sync screen: the identity of the phone is read first; with none, the person creates or restores one, and a
+ * The Numen Sync screen: the identity of the phone last known in `known` is shown and read again; a read that answers
+ * while the person makes or restores an identity does not end that step. With no identity, the person creates or restores one, and a
  * created identity asks for three of its words, which make its backup; with one, the vault of the phone is connected
  * and its status followed. Until the backup is made the words can be shown and checked, and a restore may replace the
  * identity once the person agrees.
  */
-export function useSyncPage(apis: {
-  identity: IdentityApi
-  sync: SyncApi
-  words: RecoveryWordsApi
-}) {
-  const stage = ref<SyncStage>('loading')
-  const phoneIdentity = shallowRef<PhoneIdentity | undefined>()
+export function useSyncPage(
+  apis: { identity: IdentityApi; sync: SyncApi; words: RecoveryWordsApi },
+  known: { readonly identity: KnownIdentity; readonly sync: KnownSync } = {
+    identity: createKnownIdentity(),
+    sync: createKnownSync(),
+  },
+) {
+  const { current } = known.identity
+  const stage = ref<SyncStage>(getFirstStage(current.value))
+  const phoneIdentity: ComputedRef<PhoneIdentity | undefined> = computed(() => current.value ?? undefined)
   const problem = ref('')
-  let hasNoIdentity = false
   const recoveryWords = useRecoveryWords(apis)
   const create = useIdentityCreate(apis.identity)
   const restore = useIdentityRestore(apis.identity)
-  const { status } = useSyncStatus(apis.sync, () => stage.value === 'identity')
-  const connect = useVaultConnect(apis.sync, () => status.value?.vault?.id)
+  const { status } = useSyncStatus(apis.sync, () => stage.value === 'identity', known.sync.status)
+  const connect = useVaultConnect(apis.sync, () => status.value?.vault?.id, known.sync.remote)
 
   async function showIdentity(found: PhoneIdentity): Promise<void> {
-    hasNoIdentity = false
-    phoneIdentity.value = found
+    known.identity.set(found)
     stage.value = 'identity'
     await connect.load()
   }
 
+  function leaveStep(): void {
+    stage.value = current.value ? 'identity' : 'noIdentity'
+  }
+
   async function open(): Promise<void> {
-    const found = await apis.identity.getIdentity()
-    if (!found.ok) problem.value = found.error
-    hasNoIdentity = found.ok && found.value === undefined
-    if (found.ok && found.value !== undefined) return showIdentity(found.value)
-    phoneIdentity.value = undefined
-    stage.value = 'noIdentity'
+    const found = await readIdentity(known.identity, apis.identity)
+    problem.value = found.ok ? '' : found.error
+    if (RESTING.includes(stage.value)) leaveStep()
+    if (current.value) await connect.load()
   }
 
   async function startCreate(): Promise<void> {
@@ -102,8 +121,8 @@ export function useSyncPage(apis: {
 
   /** Makes the backup when the three words are right, and shows the identity with its backup. */
   async function confirmWords(): Promise<void> {
-    const known = phoneIdentity.value
-    if (known && (await recoveryWords.actions.confirm())) phoneIdentity.value = { ...known, isBackedUp: true }
+    const checked = phoneIdentity.value
+    if (checked && (await recoveryWords.actions.confirm())) known.identity.set({ ...checked, isBackedUp: true })
   }
 
   const isConnectable = computed(() => status.value?.vault?.state === 'notConnected')
@@ -128,10 +147,10 @@ export function useSyncPage(apis: {
       confirmWords,
       ...createRestoreSteps({
         stage,
-        phoneIdentity,
-        hasNoIdentity: () => hasNoIdentity,
+        hasNoIdentity: () => current.value === null,
         restore,
         hideWords: recoveryWords.actions.hide,
+        leaveStep,
         open,
         showIdentity,
       }),

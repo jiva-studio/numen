@@ -12,25 +12,26 @@ import { getSyncLabel, type RemoteVault, type SyncApi } from '@/entities/synced-
 import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { useVaultSwitch } from '@/features/vault-switch'
+import type { KnownValue } from '@/shared/model/knownValue'
 import type { SyncState } from './useSyncPage'
 import { WORDS } from '../words'
 
-/** A vault of the phone as the Sync page shows it. */
+/** A vault of the phone as the Sync page shows it; while its sync is not known, `isSynced` is undefined and it has no detail. */
 export interface PhoneVaultRow {
   readonly id: string
   readonly name: string
   readonly detail: string
-  readonly isSynced: boolean
+  readonly isSynced: boolean | undefined
 }
 
 export function usePhoneVaults(
   apis: { vaults: VaultApi; sync: SyncApi; identity: IdentityApi; onVaultOpen: (vault: Vault) => void },
   sync: SyncState,
+  vaults: KnownValue<readonly Vault[]>,
 ) {
   const switcher = useVaultSwitch(apis.vaults, apis.identity, apis.onVaultOpen)
   const removal = ref('')
   const asked = shallowRef<PhoneVaultRow | null>(null)
-  const vaults = shallowRef<readonly Vault[]>([])
   const problem = ref('')
   const isBusy = ref(false)
   const isNaming = ref(false)
@@ -38,10 +39,11 @@ export function usePhoneVaults(
   const remote: Ref<readonly RemoteVault[]> = sync.connection.connect.remote
 
   const phone = computed<readonly PhoneVaultRow[]>(() =>
-    vaults.value.map((vault) => {
+    vaults.current.value.map((vault) => {
       const current = status.value
-      const synced = current?.vaults.find((one) => one.id === vault.id)
-      const isSynced = current !== undefined && synced !== undefined && synced.state !== 'notConnected'
+      if (current === undefined) return { id: vault.id, name: vault.name, detail: '', isSynced: undefined }
+      const synced = current.vaults.find((one) => one.id === vault.id)
+      const isSynced = synced !== undefined && synced.state !== 'notConnected'
       return {
         id: vault.id,
         name: vault.name,
@@ -53,9 +55,8 @@ export function usePhoneVaults(
   const cloud = computed(() => remote.value.filter((one) => !one.isConnected))
 
   async function load(): Promise<void> {
-    const listed = await apis.vaults.listVaults()
-    if (listed.ok) vaults.value = listed.value
-    else problem.value = listed.error
+    const listed = await vaults.update(() => apis.vaults.listVaults())
+    if (!listed.ok) problem.value = listed.error
   }
 
   async function run(step: () => Promise<Result<unknown, string>>): Promise<void> {

@@ -1,4 +1,4 @@
-import { onScopeDispose, shallowRef, watch, type Ref } from 'vue'
+import { onScopeDispose, shallowRef, watch, type Ref, type ShallowRef } from 'vue'
 import type { SyncApi } from '../api/syncService'
 import type { SyncStatus } from '../lib/syncedVault'
 
@@ -8,13 +8,13 @@ const RETRY_MS = 1000
 /**
  * Follows the status of Numen Sync while `isActive` is true, and again a second after the stream ended. Stops when
  * `isActive` turns false and when the scope that called it ends. `status` is the last status, undefined before the
- * first.
+ * first; a caller that keeps the last status passes the ref that holds it.
  */
 export function useSyncStatus(
   api: SyncApi,
   isActive: () => boolean,
+  status: ShallowRef<SyncStatus | undefined> = shallowRef(),
 ): { status: Readonly<Ref<SyncStatus | undefined>> } {
-  const status = shallowRef<SyncStatus | undefined>()
   let following: AbortController | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
 

@@ -4,11 +4,18 @@
  * `problem`. `joined` are the notes of the devices that joined the identity since the page was last left, which
  * `markSeen` records on this phone.
  */
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import type { Result } from '@numen/result'
 import { formatDay, getNow } from '@numen/ui'
-import type { IdentityApi, PhoneDevice } from '@/entities/identity'
-import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
+import {
+  createDevicesState,
+  readSeenAt,
+  writeSeenAt,
+  type DevicesState,
+  type IdentityApi,
+  type PhoneDevice,
+} from '@/entities/identity'
+import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
 import { WORDS } from '../words'
 
@@ -29,23 +36,21 @@ function getDetail(device: PhoneDevice, now: number): string {
   return WORDS.deviceLinked(formatDay(device.addedAt, now))
 }
 
-const SEEN_KEY = 'devices.seenAt'
-
 export function useDevices(
   identity: IdentityApi,
   reloadIdentity: () => Promise<void>,
-  preferences: DevicePreferences = createDevicePreferences(),
-  now: () => number = getNow,
+  preferences: DevicePreferences,
+  state: DevicesState = createDevicesState(),
 ) {
-  const devices = shallowRef<readonly PhoneDevice[]>([])
-  const seenAt = shallowRef<string | undefined>()
+  const { seenAt } = state
+  const devices = state.list.current
   const problem = ref('')
   const isBusy = ref(false)
   const rows = computed<readonly DeviceRow[]>(() =>
     devices.value.map((device) => ({
       name: device.name,
       fingerprint: device.fingerprint,
-      detail: getDetail(device, now()),
+      detail: getDetail(device, getNow()),
       isThis: device.isThis,
       isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
     })),
@@ -54,25 +59,23 @@ export function useDevices(
   const joined = computed<readonly string[]>(() =>
     seenAt.value === undefined
       ? []
-      : listJoinedDevices(devices.value, seenAt.value, now()).map((device) =>
+      : listJoinedDevices(devices.value, seenAt.value, getNow()).map((device) =>
           (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
             device.name,
-            formatDay(device.addedAt, now()),
+            formatDay(device.addedAt, getNow()),
           ),
         ),
   )
 
   async function load(): Promise<void> {
-    const listed = await identity.devices.list()
-    if (listed.ok) devices.value = listed.value
-    else problem.value = listed.error
-    seenAt.value ??= (await preferences.getItem(SEEN_KEY)) ?? ''
+    const listed = await state.list.update(() => identity.devices.list())
+    if (!listed.ok) problem.value = listed.error
+    await readSeenAt(state, preferences)
   }
 
   async function markSeen(): Promise<void> {
     if (seenAt.value === undefined) return
-    seenAt.value = getLatestLink(devices.value, seenAt.value)
-    await preferences.setItem(SEEN_KEY, seenAt.value)
+    await writeSeenAt(state, preferences, getLatestLink(devices.value, seenAt.value))
   }
 
   async function run(step: () => Promise<Result<undefined, string>>, after: () => Promise<void>): Promise<void> {

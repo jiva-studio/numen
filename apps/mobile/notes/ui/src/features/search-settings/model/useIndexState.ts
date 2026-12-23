@@ -1,9 +1,10 @@
-import { onScopeDispose, shallowRef } from 'vue'
+import { onScopeDispose, type ShallowRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
-import type { SearchSettingsApi } from '@/entities/semantic-search'
-import { isEmbedding, type IndexState } from '../lib/indexState'
+import type { IndexState, SearchSettingsApi } from '@/entities/semantic-search'
+import { isEmbedding } from '../lib/indexState'
 
 interface IndexStateOptions {
+  readonly index: ShallowRef<IndexState | undefined>
   readonly api: Pick<SearchSettingsApi, 'listRecipes' | 'readIndexProgress' | 'isScanning'>
   readonly timer: Timer
   readonly isSearchOn: () => boolean
@@ -14,10 +15,9 @@ const refreshDelay = 2000
 
 /**
  * Reads the stored vectors, how far the vault is indexed by meaning while semantic search is on, and whether its first
- * scan still runs, and reads them again every two seconds while the vault is scanned or indexed by meaning.
+ * scan still runs, into `index`, and reads them again every two seconds while the vault is scanned or indexed by meaning.
  */
-export function useIndexState({ api, timer, isSearchOn, report }: IndexStateOptions) {
-  const index = shallowRef<IndexState>({ recipes: [], progress: undefined, isScanning: false })
+export function useIndexState({ index, api, timer, isSearchOn, report }: IndexStateOptions) {
   let refresh: number | undefined
   let generation = 0
   let isClosed = false
@@ -33,8 +33,8 @@ export function useIndexState({ api, timer, isSearchOn, report }: IndexStateOpti
     stopRefresh()
   })
 
-  function refreshWhileIndexing(): void {
-    if (!index.value.isScanning && !(isSearchOn() && isEmbedding(index.value))) return
+  function refreshWhileIndexing(read: IndexState): void {
+    if (!read.isScanning && !(isSearchOn() && isEmbedding(read))) return
     refresh = timer.start(() => {
       refresh = undefined
       loadIndexState().catch(report)
@@ -52,8 +52,8 @@ export function useIndexState({ api, timer, isSearchOn, report }: IndexStateOpti
     ])
     if (reading !== generation) return
     index.value = { recipes, progress, isScanning }
-    refreshWhileIndexing()
+    refreshWhileIndexing(index.value)
   }
 
-  return { index, loadIndexState }
+  return { loadIndexState }
 }

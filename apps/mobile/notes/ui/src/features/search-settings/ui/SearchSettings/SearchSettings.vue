@@ -2,19 +2,27 @@
 /**
  * The search settings of the phone: the switch "Semantic search" with how far indexing the notes and indexing them
  * by meaning are under it, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
+ * What `state` holds from the last opening is shown until it is read again.
  */
 import { SettingsGroup, SwitchRow, type Timer } from '@numen/mobile-ui'
-import type { SearchSettingsApi } from '@/entities/semantic-search'
+import {
+  createSearchState,
+  type SearchSettingsApi,
+  type SearchState,
+} from '@/entities/semantic-search'
 import { useSearchSettings } from '../../model/useSearchSettings'
 import { WORDS } from '../../words'
 import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ api: SearchSettingsApi; timer: Timer }>()
+const props = withDefaults(
+  defineProps<{ api: SearchSettingsApi; timer: Timer; state?: SearchState }>(),
+  { state: createSearchState },
+)
 
 /* --------------------------------- State ---------------------------------- */
 const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove } =
-  useSearchSettings(props.api, props.timer)
+  useSearchSettings(props.api, props.timer, props.state)
 </script>
 
 <template>

@@ -1,6 +1,8 @@
 /** The words of the settings screen of the phone. */
 export const WORDS = {
   settings: 'Settings',
+  /** A line that keeps the height of its row while its text is not known. */
+  emptyLine: '\u00a0',
   back: 'Back',
   done: 'Done',
   delete: 'Delete',

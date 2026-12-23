@@ -6,6 +6,7 @@ import type { SearchSettingsApi } from '@/entities/semantic-search'
 import type { SyncApi } from '@/entities/synced-vault'
 import type { Vault, VaultApi } from '@/entities/vault'
 import type { useDictationLanguage } from '@/features/dictation'
+import type { SettingsState } from '@/features/settings-state'
 import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
@@ -15,12 +16,13 @@ import type { ThemeSource } from '@/entities/theme'
 import type { UsageApi } from '@/entities/usage'
 
 /**
- * What the settings of the phone read and change, the opener of a web page in the browser of the phone, the window
+ * What the settings of the phone read and change, what they showed last (`state`), the opener of a web page in the browser of the phone, the window
  * that shows the vault the core opened, the addresses of the terms and the privacy policy of Numen Account, the
  * usage of the allowance, the camera that reads the QR code of another device, the one of the phone when none is given,
  * and the previews a setting may name, drawn above the options of its sheet.
  */
 export interface SettingsApis {
+  readonly state: SettingsState
   readonly identity: IdentityApi
   readonly sync: SyncApi
   readonly vaults: VaultApi
