@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 19 December 2026
+updated: 23 December 2026
 ---
 
 ## 1. Contact
@@ -15,19 +15,21 @@ updated: 19 December 2026
 
 **2.1** A description of what happened and what you expected, the version of Numen and your operating system.
 
-**2.2** For a question about a payment: the email address used for the payment, or the receipt.
+**2.2** For a question about a payment: the email address used for the payment, or the receipt. For a purchase in Google Play: the order number, which starts with GPA.
 
 **2.3** Never send your Recovery Words. We do not need them and will never ask for them.
 
 ## 3. Cancelling a Subscription
 
-**3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Subscription card of Numen Account. For a website purchase linked by key, sign in with the email address used for the payment.
+**3.1** For a Subscription bought on the website or in the Numen desktop application, open Settings in the application, go to Identity and licenses and choose Manage subscription on the Subscription card of Numen Account. For a website purchase linked by key, sign in with the email address used for the payment.
 
-**3.2** In the customer portal of Paddle, signing in with the email address used for the payment. The receipt contains a link to the portal. You can also ask Paddle to cancel at [paddle.net](https://www.paddle.net).
+**3.2** You can also cancel such a Subscription in the customer portal of Paddle, signing in with the email address used for the payment. The receipt contains a link to the portal. You can also ask Paddle to cancel at [paddle.net](https://www.paddle.net).
 
-**3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment, or with the Paddle transaction ID.
+**3.3** You can also cancel it by writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment, or with the Paddle transaction ID.
 
-**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first. After a refund or the release of a key the days count from that date, as clause 5.1 of the Terms states.
+**3.3.1** Cancel a Subscription bought in Google Play in Google Play, under Payments and subscriptions. The row Manage in the store in Numen Notes opens it. Removing the application does not cancel the Subscription.
+
+**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first. After a refund, the release of a key or a move with Restore purchases the days count from that date, as clause 5.1 of the Terms states.
 
 ## 4. Lost Recovery Words
 
@@ -36,6 +38,8 @@ updated: 19 December 2026
 **4.2** The Subscription can still be cancelled in the ways described in section 3, so that it does not renew.
 
 **4.3** A new Identity can be created in the Numen application. Save the Recovery Kit when it is created.
+
+**4.4** You can move a Subscription bought in Google Play to the new Identity. Create the Identity on a phone with the same Google account and choose Restore purchases in Numen Notes.
 
 ## 5. Security reports
 
@@ -71,9 +75,11 @@ updated: 19 December 2026
 
 ## 9. Paid, but nothing on the Subscription card
 
-**9.1** Check that you linked the key in the Numen desktop application and that the device uses the same Identity.
+**9.1** For a website purchase, check that you linked the key in the Numen desktop application and that the device uses the same Identity.
 
-**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment.
+**9.1.1** For a purchase in Google Play, choose Restore purchases in Numen Notes on a phone with the same Google account.
+
+**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment, or with the order number of Google Play.
 
 ## 10. Limit or restriction on an Identity
 

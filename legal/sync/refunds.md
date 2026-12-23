@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Refund Policy
-updated: 22 December 2026
+updated: 23 December 2026
 ---
 
 This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalised terms have the meaning given in the Terms.
@@ -21,15 +21,17 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 3. How to request a refund
 
-**3.1** Write to [{{seller.email}}](mailto:{{seller.email}}) and state the email address used at checkout or the Paddle transaction ID, so that we can locate the payment. A refund is identified by the Paddle transaction ID.
+**3.1** For a purchase through Paddle, write to [{{seller.email}}](mailto:{{seller.email}}) and state the email address used at checkout or the Paddle transaction ID, so that we can locate the payment. A refund is identified by the Paddle transaction ID.
+
+**3.1.1** For a purchase in Google Play, ask Google Play for the refund, or write to [{{seller.email}}](mailto:{{seller.email}}) and state the order number of Google Play, which starts with GPA.
 
 **3.2** Never include your Recovery Words in a message. We will never ask for them.
 
-**3.3** We respond within 3 business days (Monday to Friday, excluding public holidays in Serbia). If the matter remains unresolved, you can contact Paddle at [paddle.net](https://www.paddle.net).
+**3.3** We respond within 3 business days (Monday to Friday, excluding public holidays in Serbia). If the matter remains unresolved and you paid through Paddle, you can contact Paddle at [paddle.net](https://www.paddle.net).
 
 ## 4. Payment of the refund
 
-**4.1** We submit an approved refund to Paddle without delay. It is paid to the payment method used for the original payment. The time it takes to appear depends on Paddle and your payment provider.
+**4.1** We submit an approved refund without delay to Paddle or, for a purchase in Google Play, to Google Play, which pays the money back. It is paid to the payment method used for the original payment. The time it takes to appear depends on Paddle or Google Play and on your payment provider.
 
 ## 5. Effect on the Subscription
 
@@ -37,4 +39,4 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 6. Statutory rights
 
-**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. Section 6 and section 15 of the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms) explain how to exercise a statutory right of withdrawal with Paddle.
+**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. For a purchase through Paddle, section 6 and section 15 of the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms) explain how to exercise a statutory right of withdrawal with Paddle.

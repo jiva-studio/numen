@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 22 December 2026
+updated: 23 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -16,13 +16,13 @@ updated: 22 December 2026
 - “Cloud Data” means the data that you choose to synchronise, as stored by the Service in encrypted form;
 - “Plan” means a package of storage, a monthly allowance of Numen Compute and a price, described in clause 3;
 - “Subscription” means your paid subscription to a Plan;
-- “Buyer” means the person who paid for a Subscription through Paddle. The Buyer chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. The Buyer makes the payment and any request to cancel or refund the Subscription;
+- “Buyer” means the person who paid for a Subscription, through Paddle or in Google Play. A Buyer who paid through Paddle chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. Clause 3.3.7 states which Identity receives a Subscription bought in Google Play. The Buyer makes the payment and any request to cancel or refund the Subscription;
 - “Paid Period” means the period for which a payment has been made;
-- “Paddle” means Paddle.com Market Limited, or the other Paddle entity that the Paddle Buyer Terms name for the country of the Buyer, the merchant of record and authorised reseller that sells Subscriptions and processes payments.
+- “Paddle” means Paddle.com Market Limited, or the other Paddle entity that the Paddle Buyer Terms name for the country of the Buyer, the merchant of record and authorised reseller that sells the Subscriptions bought on the website or in the Numen desktop application and processes their payments.
 
 **1.4** The Service is an optional paid addition to the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms).
+**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription through Paddle you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms). A purchase in Google Play is made under the [Google Play Terms of Service](https://play.google.com/about/play-terms/).
 
 ## 2. Identity and Recovery Words
 
@@ -47,7 +47,7 @@ updated: 22 December 2026
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
-**3.3** A Plan is purchased in the Numen application or on the website numen.md. A purchase made on the website is linked to an Identity with the license key that we issue with it.
+**3.3** A Plan is purchased on the website numen.md or in the Numen desktop application, where Paddle sells it, or in Numen Notes for Android, where Google Play takes the payment. A purchase made on the website is linked to an Identity with the license key that we issue with it.
 
 **3.3.1** Enter the key in the Numen desktop application. The Subscription is available on supported devices linked to the same Identity.
 
@@ -61,17 +61,25 @@ updated: 22 December 2026
 
 **3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key is not linked. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
+**3.3.7** A Subscription bought in Google Play belongs to the Identity on the phone that bought it and has no license key. Restore purchases in Numen Notes moves it to another Identity on a phone with the same Google account, as often as you want. The Identity that had it loses the Subscription at once and is read-only from the day of the move, as clause 5.1 states. Clause 5.1.1 does not apply to a move. The limits of clause 3.3.4 are for license keys only.
+
 **3.4** In countries where prices are shown to consumers with tax, the prices include value-added tax and similar sales taxes. In countries where prices are shown before tax, such as the United States and Canada, Paddle adds the tax at checkout. You see the total before you pay.
 
-**3.5** Subscriptions are sold by Paddle as merchant of record and reseller. We provide the Service. Paddle collects the payment, remits the applicable taxes and issues the receipt. The Paddle Buyer Terms apply to the purchase.
+**3.4.1** Google Play shows the price in the currency of your store account. It can differ from the price in clause 3.1 and on the website.
 
-**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price of the Subscription, and is charged to the payment method you provided, until you cancel it.
+**3.5** Subscriptions bought on the website or in the Numen desktop application are sold by Paddle as merchant of record and reseller. We provide the Service. Paddle collects the payment, remits the applicable taxes and issues the receipt. The Paddle Buyer Terms apply to the purchase.
+
+**3.5.1** For a Subscription bought in Numen Notes for Android, Google Play takes the payment. The [Google Play Terms of Service](https://play.google.com/about/play-terms/) apply to the purchase.
+
+**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price of the Subscription, and is charged to the payment method you provided, until you cancel it. Google Play charges a Subscription bought there until it is cancelled in Google Play.
 
 **3.7** We may change the prices and the Plans. A change applies only to Subscriptions purchased after it. An existing Subscription keeps its Plan and its price.
 
 ## 4. Cancellation
 
-**4.1** You may cancel a Subscription at any time, in the Numen application, in the customer portal of Paddle, or by writing to [{{seller.email}}](mailto:{{seller.email}}) and stating the email address used at checkout or the Paddle transaction ID.
+**4.1** You may cancel a Subscription bought through Paddle at any time, in the Numen application, in the customer portal of Paddle, or by writing to [{{seller.email}}](mailto:{{seller.email}}) and stating the email address used at checkout or the Paddle transaction ID.
+
+**4.1.1** You may cancel a Subscription bought in Google Play at any time in Google Play, under Payments and subscriptions. The row Manage in the store in Numen Notes opens it. Removing the application does not cancel the Subscription.
 
 **4.2** A cancellation takes effect at the end of the Paid Period. Until then you continue to have access to the Service under your Plan.
 
@@ -79,12 +87,12 @@ updated: 22 December 2026
 
 ## 5. End of the Subscription
 
-**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. A payment dispute (chargeback) ends the Subscription as a refund does: count the days from the date of the dispute. When an Identity releases a key under clause 3.3.5, count them from the date of the release. The Identity is read-only until the Cloud Data is deleted, subject to clause 5.1.1:
+**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. A payment dispute (chargeback) ends the Subscription as a refund does: count the days from the date of the dispute. When an Identity releases a key under clause 3.3.5, count them from the date of the release. When a Subscription moves to another Identity under clause 3.3.7, count them for the Identity that had it from the date of the move. The Identity is read-only until the Cloud Data is deleted, subject to clause 5.1.1:
 
 - on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
 
-**5.1.1** Where the Subscription ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
+**5.1.1** Where a Subscription ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
 
 **5.2** You are responsible for ensuring, before the Cloud Data is deleted, that you hold a complete copy of your data. Copies on your devices are not affected by the deletion.
 
@@ -92,7 +100,7 @@ updated: 22 December 2026
 
 ## 6. Deleting Cloud Data
 
-**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity, and the Subscription bought in Google Play that it holds. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
 
 **6.2** After a key is released with Unlink key or Delete cloud data, the Buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
 
@@ -142,7 +150,7 @@ updated: 22 December 2026
 
 ## 12. General
 
-**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. The purchase of a Subscription is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms), which prevail on purchase, payment, taxes, refunds and withdrawal.
+**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. A purchase through Paddle is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms), and a purchase in Google Play by the [Google Play Terms of Service](https://play.google.com/about/play-terms/). Those terms prevail on purchase, payment, taxes, refunds and withdrawal.
 
 **12.2** If a provision of these Terms is invalid, the other provisions remain in force.
 
