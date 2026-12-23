@@ -7,7 +7,7 @@ import { createNoteApi } from '../api/notes'
 import type { NoteApi } from '../lib/note'
 import { createOpenNote } from './createOpenNote'
 
-const STAMP = { path: 'Kept.md', size: 10n, mtime: 1n }
+const STAMP = { path: 'Kept.md', size: 10n, mtime: 1n, hash: 'f1' }
 
 describe('createOpenNote', () => {
   it('counts as being read before its first read starts', () => {
@@ -251,5 +251,42 @@ describe('createOpenNote keepEdits', () => {
     await note.keepEdits()
 
     expect(bodies).toStrictEqual({ 'Kept.md': 'One line.', 'Moved.md': 'Two lines.' })
+  })
+})
+
+describe('createOpenNote typing during a save', () => {
+  it('writes the text typed while the save before it was running', async () => {
+    let body = 'One line.\n'
+    let hash = 'f1'
+    const holds: Array<() => void> = []
+    const getStat = () => ({ path: 'Kept.md', size: BigInt(body.length), mtime: 1n, hash })
+    const transport = createCoreTransport({
+      notes: {
+        readNote: () => ({ body, fileStat: getStat() }),
+        writeNote: async (request) => {
+          await new Promise<void>((resolve) => holds.push(resolve))
+          const { prose, fileStat } = request.baseline ?? {}
+          if (prose !== body && fileStat?.hash !== hash) return { error: NOTE_ERROR_CODE.CHANGED }
+          body = request.body.endsWith('\n') ? request.body : `${request.body}\n`
+          hash += '+'
+          return { fileStat: getStat() }
+        },
+      },
+    })
+    const note = createOpenNote(createNoteApi(createMobileClients(transport).notes), 'Kept.md')
+    await note.read()
+
+    note.prose.value = 'Two'
+    const first = note.keepEdits()
+    await vi.waitFor(() => expect(holds).toHaveLength(1))
+    note.prose.value = 'Two lines.'
+    holds[0]?.()
+    await first
+    const second = note.keepEdits()
+    await vi.waitFor(() => expect(holds).toHaveLength(2))
+    holds[1]?.()
+
+    expect(await second).toStrictEqual({ ok: true, value: null })
+    expect(body).toBe('Two lines.\n')
   })
 })

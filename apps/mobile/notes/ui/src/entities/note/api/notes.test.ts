@@ -10,7 +10,7 @@ import { createMobileClients } from '@/shared/api/clients'
 import { createNoteApi, createOpeningPathReader } from './notes'
 
 /** The file a note was read from, as the wire writes it. */
-const FILE = { path: 'Kept.md', size: '10', mtime: '7' }
+const FILE = { path: 'Kept.md', size: '10', mtime: '7', hash: 'f1' }
 
 function answerWith(answer: object) {
   const requests: unknown[] = []
@@ -82,7 +82,7 @@ describe('createNoteApi.readNote', () => {
 
     expect(await api.readNote('Kept.md')).toStrictEqual({
       ok: true,
-      value: { prose: 'One line.\n', stamp: { path: 'Kept.md', size: 10n, mtime: 7n } },
+      value: { prose: 'One line.\n', stamp: { path: 'Kept.md', size: 10n, mtime: 7n, hash: 'f1' } },
     })
     expect(requests).toStrictEqual([{ path: 'Kept.md' }])
   })
@@ -101,15 +101,18 @@ describe('createNoteApi.readNote', () => {
 })
 
 describe('createNoteApi.writeNote', () => {
-  it('sends the prose with the read baseline', async () => {
-    const { api, requests } = answerWith({})
+  it('sends the prose with the read baseline and returns the file written', async () => {
+    const { api, requests } = answerWith({ fileStat: { ...FILE, hash: 'f2' } })
 
     const answer = await api.writeNote('Kept.md', 'Two lines.\n', {
       prose: 'One line.\n',
-      stamp: { path: 'Kept.md', size: 10n, mtime: 7n },
+      stamp: { path: 'Kept.md', size: 10n, mtime: 7n, hash: 'f1' },
     })
 
-    expect(answer).toStrictEqual({ ok: true, value: null })
+    expect(answer).toStrictEqual({
+      ok: true,
+      value: { path: 'Kept.md', size: 10n, mtime: 7n, hash: 'f2' },
+    })
     expect(requests).toStrictEqual([
       {
         path: 'Kept.md',

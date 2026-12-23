@@ -66,8 +66,9 @@ export function createOpenNote(
     // A read started before the write gives the text from before it.
     lastRead += 1
     readProse = text
-    baseline = baseline && { ...baseline, prose: text }
-    return answer
+    const stamp = answer.value ?? baseline?.stamp
+    baseline = stamp ? { prose: text, stamp } : null
+    return asValue(null)
   }
 
   function runAfterLastWrite(run: () => Promise<Result<null>>): Promise<Result<null>> {
@@ -82,7 +83,7 @@ export function createOpenNote(
   async function writeEdits(): Promise<Result<null>> {
     if (!hasEdits()) return asValue(null)
     const answer = await write()
-    // The core ends the text with a line break, so the baseline of the next write is the text it holds.
+    // The core ends the text with a line break, and the field shows the text it holds.
     if (answer.ok) runInBackground(refresh(), reportFailure)
     return answer
   }
