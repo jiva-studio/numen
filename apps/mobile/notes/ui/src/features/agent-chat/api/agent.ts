@@ -192,14 +192,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         vaultId: question.vaultId,
         toolContext: {
           [RUN_CONTEXT]: crypto.randomUUID(),
-          ...(question.screen
-            ? {
-                [SCREEN_CONTEXT]: JSON.stringify({
-                  kind: question.screen.kind,
-                  notePath: question.screen.notePath,
-                }),
-              }
-            : {}),
+          ...(question.screen ? { [SCREEN_CONTEXT]: JSON.stringify(question.screen) } : {}),
         },
       })
       try {

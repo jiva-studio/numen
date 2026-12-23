@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createMobileClients } from '@/shared/api/clients'
@@ -198,5 +199,57 @@ describe('createOpenNote refresh', () => {
     await note.refresh()
 
     expect(note.prose.value).toBe('')
+  })
+})
+
+describe('createOpenNote keepEdits', () => {
+  it('writes the edits once, and nothing when there are none', async () => {
+    const { notes, bodies } = createVault({ 'Kept.md': 'One line.' })
+    const written: string[] = []
+    const note = createOpenNote(
+      {
+        ...notes,
+        writeNote: (path, prose, baseline) => {
+          written.push(prose)
+          return notes.writeNote(path, prose, baseline)
+        },
+      },
+      'Kept.md',
+    )
+    await note.read()
+    await note.keepEdits()
+    expect(written).toStrictEqual([])
+
+    note.prose.value = 'Two lines.'
+    await Promise.all([note.keep(), note.keepEdits()])
+
+    expect(written).toStrictEqual(['Two lines.'])
+    expect(bodies['Kept.md']).toBe('Two lines.')
+  })
+
+  it('shows a change made after the edits were written', async () => {
+    const { notes, bodies } = createVault({ 'Kept.md': 'One line.' })
+    const note = createOpenNote(notes, 'Kept.md')
+    await note.read()
+    note.prose.value = 'Two lines.'
+    await note.keepEdits()
+
+    bodies['Kept.md'] = 'Two lines.\nThree.'
+    await note.refresh()
+
+    expect(note.prose.value).toBe('Two lines.\nThree.')
+  })
+
+  it('writes at the new path after a rename', async () => {
+    const { notes, bodies } = createVault({ 'Kept.md': 'One line.' })
+    const path = ref('Kept.md')
+    const note = createOpenNote(notes, path)
+    await note.read()
+    note.prose.value = 'Two lines.'
+
+    path.value = 'Moved.md'
+    await note.keepEdits()
+
+    expect(bodies).toStrictEqual({ 'Kept.md': 'One line.', 'Moved.md': 'Two lines.' })
   })
 })

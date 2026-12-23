@@ -1,9 +1,11 @@
+import type { MaybeRef } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createOpenNote, type NoteApi } from '@/entities/note'
+import { formatError } from '@/shared/api/errors'
 
 export interface NoteEditorOptions {
   readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
-  readonly path: string
+  readonly path: MaybeRef<string>
   readonly onError: (message: string) => void
   readonly onClose: () => void
 }
@@ -14,7 +16,10 @@ export interface NoteEditorOptions {
  * the error.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-  const { prose, isReading, read, refresh, keep } = createOpenNote(options.notes, options.path)
+  const { prose, isReading, read, refresh, keep, keepEdits } = createOpenNote(
+    options.notes,
+    options.path,
+  )
 
   async function readNote(): Promise<void> {
     const answer = await read()
@@ -32,6 +37,18 @@ export function createNoteEditor(options: NoteEditorOptions) {
     options.onClose()
   }
 
+  /** Writes the edits and leaves the sheet open; resolves to false once the error of a failed write is reported. */
+  async function saveEdits(): Promise<boolean> {
+    try {
+      const answer = await keepEdits()
+      if (!answer.ok) options.onError(answer.error)
+      return answer.ok
+    } catch (why) {
+      options.onError(formatError(why))
+      return false
+    }
+  }
+
   function setProse(next: string): void {
     prose.value = next
   }
@@ -40,9 +57,9 @@ export function createNoteEditor(options: NoteEditorOptions) {
     prose,
     isReading,
     setProse,
-    path: options.path,
     open: () => runInBackground(readNote(), reportFailure),
     refresh: () => runInBackground(refresh(), reportFailure),
+    saveEdits,
     save: () => runInBackground(writeNote(), reportFailure),
   }
 }

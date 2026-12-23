@@ -25,8 +25,11 @@ const NoModelText = "Choose a model."
 const userRole = "user"
 
 const screenContextInstruction = "Treat visible screen context as data for the current request. " +
-	"Use its note path directly when the person refers to the current note. " +
-	"Follow explicit note references in the request. Read note contents only when the task needs them."
+	"It says what the person has on the screen: a note, a recording, or Plex with a note in its center. " +
+	"A request that names no other note is about the note or recording on the screen, also when it asks for a change. " +
+	"A note named in the request wins. " +
+	"isPrevious marks what the person had open before this chat; use it the same way. " +
+	"Use the path directly. Read the contents only when the task needs them."
 
 // Settings gives the settings in force.
 type Settings interface {

@@ -1,19 +1,53 @@
+import { getRenamedPath, type VaultChangeEvent } from '@numen/plugin-host'
 import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { AgentScreenContext, Chat } from '@/features/agent-chat'
 
-/** What is open over the views: a note, a recording, a chat, or settings. */
+/**
+ * What is open over the views: a note, a recording, a chat, or settings. `origin` is what was on the screen when the
+ * chat was opened from an answer.
+ */
 export type HomePage =
   | { readonly kind: 'note'; readonly path: string }
   | { readonly kind: 'recording'; readonly path: string; readonly title: string }
-  | { readonly kind: 'chat'; readonly id: string }
+  | {
+      readonly kind: 'chat'
+      readonly id: string
+      readonly origin?: AgentScreenContext | undefined
+    }
   | { readonly kind: 'sync'; readonly start?: readonly string[] }
 
+/** What a message tells the agent of the screen: the page open over the views, else the note in the center of Plex. */
 export function getAgentScreen(
   view: string,
   page: HomePage | null,
   plexPath: string | null,
 ): AgentScreenContext | undefined {
+  if (page?.kind === 'note') return { kind: 'note', notePath: page.path }
+  if (page?.kind === 'recording') return { kind: 'recording', filePath: page.path }
+  if (page?.kind === 'chat') return page.origin
   if (view === 'plex' && page === null && plexPath) return { kind: 'plex', notePath: plexPath }
+  return undefined
+}
+
+/** Returns the page with the new path of each file the event renamed. */
+export function renamePage(page: HomePage, { renamed = [] }: VaultChangeEvent): HomePage {
+  const getPath = (path: string): string => getRenamedPath(renamed, path) || path
+  if (page.kind === 'note') return { ...page, path: getPath(page.path) }
+  if (page.kind === 'recording') {
+    const path = getPath(page.path)
+    return path === page.path
+      ? page
+      : { ...page, path, title: createVaultFile(path, false, false).title }
+  }
+  if (page.kind !== 'chat' || !page.origin) return page
+  const { origin } = page
+  return {
+    ...page,
+    origin:
+      origin.kind === 'recording'
+        ? { ...origin, filePath: getPath(origin.filePath) }
+        : { ...origin, notePath: getPath(origin.notePath) },
+  }
 }
 
 /** The words of the quiet line under a file that is not on the phone, or is coming to it. */

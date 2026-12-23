@@ -136,6 +136,64 @@ describe('useNotePage', () => {
     wrapper.unmount()
   })
 
+  it('saves the edits and leaves the page open in editing', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const { page, getClosed, wrapper } = openPage(vault)
+    page.open('Cooking.md')
+    await flushPromises()
+    page.toggle()
+    page.editor.value?.setProse('pepper')
+
+    expect(await page.saveEdits()).toBe(true)
+    await flushPromises()
+
+    expect(vault.bodies['Cooking.md']).toBe('pepper')
+    expect(page.isEditing.value).toBe(true)
+    expect(getClosed()).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('writes the edits once when they are saved while Done is writing them', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const { page, errors, getClosed, wrapper } = openPage(vault)
+    page.open('Cooking.md')
+    await flushPromises()
+    page.toggle()
+    page.editor.value?.setProse('pepper')
+    vault.isHeld.value = true
+    page.toggle()
+    const saved = page.saveEdits()
+    await flushPromises()
+    vault.isHeld.value = false
+    vault.bodies['Cooking.md'] = 'pepper'
+    vault.writes[0]?.({})
+
+    expect(await saved).toBe(true)
+    await flushPromises()
+    expect(vault.writes).toHaveLength(1)
+    expect(page.isEditing.value).toBe(false)
+    expect(page.editor.value?.prose.value).toBe('pepper')
+    expect(errors).toStrictEqual([])
+    expect(getClosed()).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('reports a write that does not reach the core and keeps the edits', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const notes = { ...vault.notes, writeNote: () => Promise.reject(new Error('no core')) }
+    const { page, errors, wrapper } = openPage({ ...vault, notes })
+    page.open('Cooking.md')
+    await flushPromises()
+    page.toggle()
+    page.editor.value?.setProse('pepper')
+
+    expect(await page.saveEdits()).toBe(false)
+
+    expect(errors).toHaveLength(1)
+    expect(page.editor.value?.prose.value).toBe('pepper')
+    wrapper.unmount()
+  })
+
   it('says why and closes the page when the note is not read', async () => {
     const { page, errors, getClosed, wrapper } = openPage(createVault({}))
     page.open('Gone.md')

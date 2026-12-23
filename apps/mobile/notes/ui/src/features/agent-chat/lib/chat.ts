@@ -98,11 +98,14 @@ export interface AgentModel {
   readonly title: string
 }
 
-/** The visible screen state captured when a message is sent. */
-export interface AgentScreenContext {
-  readonly kind: 'plex'
-  readonly notePath: string
-}
+/**
+ * What the person has on the screen when a message is sent: Plex with a note in its center, an open note or an open
+ * recording. In a chat opened from an answer it is what was open before the chat, marked with `isPrevious`.
+ */
+export type AgentScreenContext = (
+  | { readonly kind: 'plex' | 'note'; readonly notePath: string }
+  | { readonly kind: 'recording'; readonly filePath: string }
+) & { readonly isPrevious?: true }
 
 /** A message put to the agent: its text, the chat and the vault it belongs to, and the model it is put to. */
 interface Question {

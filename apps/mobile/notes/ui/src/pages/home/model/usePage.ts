@@ -1,5 +1,6 @@
 import { computed, shallowRef } from 'vue'
-import type { HomePage } from '../lib/home'
+import type { VaultChangeEvent } from '@numen/plugin-host'
+import { renamePage, type HomePage } from '../lib/home'
 
 /** The page open over the views, and the page shown there, which stays while the page slides away. */
 export function usePage() {
@@ -18,6 +19,11 @@ export function usePage() {
     open,
     back: (): void => {
       page.value = null
+    },
+    /** Keeps the page on its file, and a chat on the file it was opened from, under the new path after a rename. */
+    followRenames: (event: VaultChangeEvent): void => {
+      page.value = page.value && renamePage(page.value, event)
+      shown.value = shown.value && renamePage(shown.value, event)
     },
   }
 }
