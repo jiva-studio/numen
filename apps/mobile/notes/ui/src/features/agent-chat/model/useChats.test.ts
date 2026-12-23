@@ -4,7 +4,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import type { AgentModel, Ask, Chat, LiveTurn, Undo } from '../lib/chat'
 import { getReplyActions } from '../lib/chat'
-import { useAgentModels } from './useAgentModels'
+import { createAgentModel } from './createAgentModel'
 import { useChats } from './useChats'
 
 type Question = Parameters<Ask>[0]
@@ -185,7 +185,7 @@ describe('useChats', () => {
   it('says in the chat why the models of the agent could not be listed, without asking it', async () => {
     const reason = 'the provider of the connection is unavailable: unavailable'
     const agent = createAgent(asValue({ text: 'Peas' }))
-    const models = useAgentModels(() => Promise.resolve(asFailure(reason)))
+    const models = createAgentModel(() => Promise.resolve(asFailure(reason)))
     const talk = startChats([], agent.ask, models.getModel)
     talk.send('Add peas', null)
     await flushPromises()

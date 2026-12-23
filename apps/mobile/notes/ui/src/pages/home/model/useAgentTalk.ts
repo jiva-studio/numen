@@ -1,9 +1,9 @@
-import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { onMounted, watch, type Ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import {
   CHAT_WORDS,
-  useAgentModels,
+  createAgentModel,
   useChats,
   type Agent,
   type AgentScreenContext,
@@ -27,7 +27,6 @@ interface AgentTalkOptions {
   readonly getScreen: () => AgentScreenContext | undefined
   readonly saveNote: () => Promise<boolean>
   readonly leaveNote: () => Promise<boolean>
-  readonly onError: (text: string) => void
 }
 
 /**
@@ -35,40 +34,32 @@ interface AgentTalkOptions {
  * page, if any, and only once the phone holds an identity, which Numen Compute needs; on a phone with none Numen
  * Sync opens, where the identity is made, and the message goes back to the bar. The edits of the open note are saved
  * before the agent is asked, and the message goes back to the bar when they cannot be. A message carries what was on
- * the screen when it was sent. `isChoosing` is the sheet of models, read again each time it opens.
+ * the screen when it was sent.
  */
 export function useAgentTalk(options: AgentTalkOptions) {
   const { pages } = options
-  const models = useAgentModels(options.agent.listModels)
+  const model = createAgentModel(options.agent.listModels)
   const talk = useChats({
     initial: options.chats,
     ask: options.agent.ask,
     undo: options.agent.undo,
     now: CHAT_WORDS.now,
     vaultId: options.vaultId,
-    getModel: models.getModel,
+    getModel: model.getModel,
     clock: browserClock,
   })
-  const isChoosing = ref(false)
 
-  async function loadModelsWhenSignedIn(): Promise<void> {
-    if (models.models.value.length > 0) return
+  async function loadModelWhenSignedIn(): Promise<void> {
     const identity = await options.identity.getIdentity()
-    if (identity.ok && identity.value !== undefined) await models.load()
+    if (identity.ok && identity.value !== undefined) await model.getModel()
   }
 
-  async function loadForDisplay(): Promise<void> {
-    await models.load()
-    const problem = models.problem.value
-    if (problem && (!isChoosing.value || models.models.value.length > 0)) options.onError(problem)
-  }
-
-  onMounted(() => runInBackground(loadModelsWhenSignedIn(), reportFailure))
+  onMounted(() => runInBackground(loadModelWhenSignedIn(), reportFailure))
   watch(
     () => pages.page.value?.kind,
     (kind, previous) => {
       if (previous === 'sync' && kind !== 'sync')
-        runInBackground(loadModelsWhenSignedIn(), reportFailure)
+        runInBackground(loadModelWhenSignedIn(), reportFailure)
     },
   )
 
@@ -96,14 +87,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
     talk.dismiss()
     talk.remember(chatId)
     pages.open({ kind: 'chat', id: chatId, origin })
-    if (models.models.value.length === 0) runInBackground(loadForDisplay(), reportFailure)
   }
 
   return {
     talk,
-    models,
-    isChoosing,
-    inUse: computed(() => models.chosen.value ?? models.models.value.at(0) ?? null),
     /** The reply the agent is giving now in the chat, if it is giving one there. */
     getLive: (chatId: string) => {
       const live = talk.live.value
@@ -111,13 +98,9 @@ export function useAgentTalk(options: AgentTalkOptions) {
     },
     send: (text: string): void => runInBackground(sendTo(text), reportFailure),
     /**
-     * Opens the chat on the page in place of the card once the open note is left, and reads the models for the name of
-     * the one in use. The chat keeps what was on the screen, which over the list of chats is nothing.
+     * Opens the chat on the page in place of the card once the open note is left. The chat keeps what was on the screen,
+     * which over the list of chats is nothing.
      */
     openChat: (chatId: string): void => runInBackground(openChat(chatId), reportFailure),
-    chooseModel: (): void => {
-      isChoosing.value = true
-      runInBackground(loadForDisplay(), reportFailure)
-    },
   }
 }

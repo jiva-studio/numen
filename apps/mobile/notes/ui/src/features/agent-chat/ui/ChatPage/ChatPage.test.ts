@@ -37,16 +37,10 @@ describe('a chat page', () => {
     expect(page.emitted('undo')).toEqual([['run-peas']])
   })
 
-  it('names the model the agent answers with on the title, and a tap on it asks to choose another', async () => {
-    const page = mount(ChatPage, { props: { chat: CHAT, files: [], modelTitle: 'Heron' } })
-    const title = page.get('button[aria-label="Peas, Model: Heron"]')
-    await title.trigger('click')
-    expect(page.emitted('choose-model')).toHaveLength(1)
-  })
-
-  it('names the title alone while the model is not known', () => {
+  it('shows the title as a heading that cannot be pressed', () => {
     const page = mount(ChatPage, { props: { chat: CHAT, files: [] } })
-    expect(page.get('.chat-page__title').attributes('aria-label')).toBe('Peas, Model')
+    expect(page.get('h1').text()).toBe('Peas')
+    expect(page.findAll('.chat-page__head button')).toHaveLength(0)
   })
 
   it('grows the reply the agent is giving under the turns, with the step it runs', () => {
