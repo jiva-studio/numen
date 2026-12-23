@@ -2,13 +2,14 @@
  * Google Play in memory in place of the native plugin PlayBilling: the plans it sells in euros, the dialog of a purchase
  * and the subscriptions the Google account pays for. The tokens and the prices are invented.
  */
-import { createStorePurchases, type StorePurchases } from '@/features/store-purchase'
 import {
   createPlayBillingApi,
+  createStorePurchases,
   type PlanOffer,
   type PlayBillingPlugin,
   type StorePurchase,
-} from '@/shared/api/playBilling'
+  type StorePurchases,
+} from '@/features/store-purchase'
 
 const MICROS = 1_000_000
 

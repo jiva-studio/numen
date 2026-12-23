@@ -1,5 +1,5 @@
 import type { SubscriptionPlan } from '@/entities/subscription'
-import type { PlanOffer } from '@/shared/api/playBilling'
+import type { PlanOffer } from '../api/playBilling'
 
 /** A plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
 export interface OfferedPlan extends SubscriptionPlan {
