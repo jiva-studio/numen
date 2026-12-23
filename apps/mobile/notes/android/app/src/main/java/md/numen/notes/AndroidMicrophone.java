@@ -10,6 +10,7 @@ import android.media.MediaRecorder;
 import androidx.core.content.ContextCompat;
 
 import java.util.function.BiConsumer;
+import java.util.function.ObjDoubleConsumer;
 
 /** Streams microphone samples into the core's audio session. */
 final class AndroidMicrophone {
@@ -17,10 +18,18 @@ final class AndroidMicrophone {
     private static final int SAMPLE_RATE = 16000;
     private static final int FALLBACK_RATE = 44100;
     private static final int CHUNK_MS = 40;
+    // One report of the loudness covers this many reads, which makes 12 reports a second.
+    private static final int READS_PER_LEVEL = 2;
+    private static final double QUIETEST_DB = -60;
+    private static final double FULL_SCALE = 32768;
 
     private Capture active;
 
-    synchronized String open(Context context, core.Audio audio, BiConsumer<String, Exception> onFailure) throws Exception {
+    synchronized String open(
+            Context context,
+            core.Audio audio,
+            ObjDoubleConsumer<String> onLevel,
+            BiConsumer<String, Exception> onFailure) throws Exception {
         if (active != null) {
             throw new IllegalStateException("The microphone is already recording.");
         }
@@ -37,7 +46,7 @@ final class AndroidMicrophone {
                 throw new IllegalStateException("The microphone could not start recording.");
             }
             String sourceId = audio.open(recorder.getSampleRate());
-            active = new Capture(recorder, audio, sourceId, onFailure);
+            active = new Capture(recorder, audio, sourceId, onLevel, onFailure);
             active.worker.start();
             return sourceId;
         } catch (Exception why) {
@@ -97,16 +106,23 @@ final class AndroidMicrophone {
         private final AudioRecord recorder;
         private final core.Audio audio;
         private final String sourceId;
+        private final ObjDoubleConsumer<String> onLevel;
         private final BiConsumer<String, Exception> onFailure;
         private final Thread worker = new Thread(this, "Numen microphone");
         private volatile boolean isStopping;
         private volatile boolean shouldDiscard;
         private boolean isReleased;
 
-        Capture(AudioRecord recorder, core.Audio audio, String sourceId, BiConsumer<String, Exception> onFailure) {
+        Capture(
+                AudioRecord recorder,
+                core.Audio audio,
+                String sourceId,
+                ObjDoubleConsumer<String> onLevel,
+                BiConsumer<String, Exception> onFailure) {
             this.recorder = recorder;
             this.audio = audio;
             this.sourceId = sourceId;
+            this.onLevel = onLevel;
             this.onFailure = onFailure;
         }
 
@@ -152,6 +168,8 @@ final class AndroidMicrophone {
 
         private void readSound() throws Exception {
             short[] samples = new short[recorder.getSampleRate() * CHUNK_MS / 1000];
+            int reads = 0;
+            double loudest = 0;
             while (!isStopping) {
                 int count = recorder.read(samples, 0, samples.length, AudioRecord.READ_BLOCKING);
                 if (count < 0) {
@@ -160,6 +178,13 @@ final class AndroidMicrophone {
                 if (count > 0 && !shouldDiscard && !audio.write(sourceId, encodeSamples(samples, count))) {
                     return;
                 }
+                loudest = Math.max(loudest, getLevel(samples, count));
+                reads++;
+                if (reads == READS_PER_LEVEL) {
+                    onLevel.accept(sourceId, loudest);
+                    reads = 0;
+                    loudest = 0;
+                }
             }
         }
 
@@ -167,6 +192,19 @@ final class AndroidMicrophone {
             isReleased = true;
             recorder.release();
         }
+    }
+
+    /** The loudness of the first samples from 0 to 1: 0 at 60 dB below the loudest sound and under it, 1 at the loudest. */
+    static double getLevel(short[] samples, int count) {
+        double sum = 0;
+        for (int i = 0; i < count; i++) {
+            sum += (double) samples[i] * samples[i];
+        }
+        if (sum == 0) {
+            return 0;
+        }
+        double decibels = 20 * Math.log10(Math.sqrt(sum / count) / FULL_SCALE);
+        return Math.max(0, Math.min(1, 1 - decibels / QUIETEST_DB));
     }
 
     static byte[] encodeSamples(short[] samples, int count) {

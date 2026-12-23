@@ -1,6 +1,6 @@
 /**
  * A simulated voice for the stories of a dictation. While a recording runs it
- * speaks a fixed message of about 20 seconds with pauses: the loudness follows
+ * plays a fixed message of about 20 seconds with pauses: the loudness follows
  * the words, and the recognition writes each word a moment after it is spoken.
  * After a stop the final text arrives, whole and with its punctuation.
  */

@@ -152,7 +152,7 @@ const recordAnswer = async (browser) => {
   await expect(page.getByRole('textbox', { name: 'Message to Numen' })).toHaveValue(REQUEST, {
     timeout: PATIENCE,
   })
-  const send = page.getByRole('button', { name: 'Send to Numen; hold to talk' })
+  const send = page.getByRole('button', { name: 'Send to Numen', exact: true })
   await expect(send).toBeVisible()
   await page.waitForTimeout(SETTLING)
   await page.evaluate(() => document.activeElement?.blur())

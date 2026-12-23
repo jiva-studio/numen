@@ -3,24 +3,25 @@
  * The agent button of a floating bar and the message field that grows out of
  * it. A tap opens the field and leaves the focus out of it, so no keyboard
  * comes up; the next tap starts a dictation and one more stops it (`record`
- * start and stop); with words in the field a tap sends them. While a dictation
- * runs, waves take the row beside the button and the words appear above them.
- * The field grows with its text up
- * to six lines and scrolls after that; a text of more than one line takes the
- * whole width, over a row with the buttons. A swipe down
- * or Escape closes the field and keeps its text as a draft. Clear, under a
- * long text, empties it. A pinned field stays open.
+ * start and stop); with words in the field a tap sends them, and a microphone
+ * beside the button goes on with the dictation. While a dictation runs, waves
+ * take the row beside the button and the words appear above them. The field
+ * grows with its text up to six lines and scrolls after that; a text of more
+ * than one line takes the whole width, over a row with the buttons. A swipe
+ * down or Escape closes the field, stops a running dictation and keeps the text
+ * as a draft; while the final words of a dictation arrive neither closes it.
+ * Clear, under a long text, empties it. A pinned field stays open.
  */
 import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
-import { browserTimer, type Timer } from '@/shared/api/timer'
-import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { getAgentLabel } from '../../lib/agent'
+import { createDismissSwipe } from '../../model/createDismissSwipe'
 import { useDictationPreview } from '../../model/useDictationPreview'
 import { useFieldScroll } from '../../model/useFieldScroll'
 import { useMessageField } from '../../model/useMessageField'
 import { useWideField } from '../../model/useWideField'
+import ClearButton from './ClearButton.vue'
 import DictateMoreButton from './DictateMoreButton.vue'
 import DictationPreview from './DictationPreview.vue'
 import DictationWaves from './DictationWaves.vue'
@@ -36,16 +37,12 @@ const props = withDefaults(
     isPinned?: boolean
     startInset?: string
     words?: MessageFieldWords
-    timer?: Timer
     dictation?: DictationStatus | undefined
-    canDictateMore?: boolean
   }>(),
   {
     isPinned: false,
-    canDictateMore: false,
     startInset: '0rem',
     words: () => MESSAGE_FIELD_WORDS,
-    timer: () => browserTimer,
   },
 )
 
@@ -87,29 +84,14 @@ const isLong = useFieldScroll(field, {
   getRecognition: () => props.dictation?.recognition,
 })
 const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.value)
-const hasMicrophone = computed(
-  () => props.canDictateMore && state.value.isOpen && state.value.hasText && !hasWaves.value,
-)
+const canClose = computed(() => !props.isPinned && !isFinishing.value)
+const hasMicrophone = computed(() => state.value.isOpen && state.value.hasText && !hasWaves.value)
 
-let swipeFrom: number | null = null
+const { onSwipeStart, onSwipeEnd } = createDismissSwipe('.message-field__grip', () => {
+  if (canClose.value) message.close()
+})
 
 /* -------------------------------- Handlers -------------------------------- */
-function onClose(): void {
-  if (!props.isPinned && !hasWaves.value) message.close()
-}
-
-function onSwipeStart(event: PointerEvent): void {
-  // A mouse selects the text it is dragged over, so only its drag of the grip closes the field.
-  const isOnGrip = event.target instanceof Element && event.target.matches('.message-field__grip')
-  swipeFrom = event.pointerType === 'mouse' && !isOnGrip ? null : event.clientY
-}
-
-function onSwipeEnd(event: PointerEvent): void {
-  const from = swipeFrom
-  swipeFrom = null
-  if (from !== null && isDismissSwipe(event.clientY - from)) onClose()
-}
-
 function onClear(event: MouseEvent): void {
   message.clear()
   // A click made by a key leaves the focus on Clear, which goes away.
@@ -117,13 +99,17 @@ function onClear(event: MouseEvent): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || props.isPinned || hasWaves.value) return
+  if (event.key !== 'Escape' || !canClose.value) return
   event.preventDefault()
   message.close()
   agent.value?.focus()
 }
 
 /* -------------------------------- Helpers --------------------------------- */
+function getLevel(): number {
+  return state.value.isRecording ? (props.dictation?.getLevel?.() ?? 0) : 0
+}
+
 function hasLines(): boolean {
   const { clientHeight = 0 } = grow.value ?? {}
   const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
@@ -180,18 +166,10 @@ function hasLines(): boolean {
         {{ dictation.error }}
       </p>
       <Transition name="message-field-waves">
-        <DictationWaves v-if="hasWaves" :level="state.isRecording ? (dictation?.level ?? 0) : 0" />
+        <DictationWaves v-if="hasWaves" :get-level="getLevel" />
       </Transition>
       <Transition name="message-field-action">
-        <button
-          v-if="canClear"
-          type="button"
-          class="message-field__clear"
-          @pointerdown.prevent
-          @click="onClear"
-        >
-          {{ words.clearLabel }}
-        </button>
+        <ClearButton v-if="canClear" :label="words.clearLabel" @click="onClear" />
       </Transition>
     </div>
     <span class="message-field__label" role="status">
@@ -300,30 +278,6 @@ function hasLines(): boolean {
 .message-field-waves-leave-to,
 .message-field-action-enter-from {
   opacity: 0;
-}
-
-.message-field__clear {
-  position: absolute;
-  inset-inline-start: 0.5rem;
-  inset-block-end: 0.4375rem;
-  display: grid;
-  place-items: center;
-  block-size: 2.5rem;
-  padding: 0 0.75rem;
-  border: 0;
-  background: transparent;
-  color: var(--numen-hushed);
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: var(--numen-weight-semibold);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.message-field__clear:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: calc(-1 * var(--numen-ring-width));
-  border-radius: var(--numen-radius);
 }
 
 .message-field__feedback {

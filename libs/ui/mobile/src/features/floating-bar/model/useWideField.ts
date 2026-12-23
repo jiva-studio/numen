@@ -5,8 +5,8 @@ const NARROW_AGAIN = 0.5
 
 /**
  * Whether the text of a message field takes the whole width, with the buttons in a row under it. It does once it no
- * longer fits on one line between them, or once a dictation that takes the row has text over it, and goes back only
- * when it is much shorter, so it does not jump at the edge.
+ * longer fits on one line between them, or once a dictation that takes the row has text over it. It stays wide while
+ * the dictation takes the row, and goes back only when the text is much shorter, so it does not jump at the edge.
  */
 export function useWideField(
   text: Ref<string>,
@@ -20,7 +20,7 @@ export function useWideField(
   const update = (): void => {
     const { length } = text.value.trim()
     if (isWide.value) {
-      isWide.value = length >= widenedAt * NARROW_AGAIN && length > 0
+      isWide.value = isRowTaken() || (length >= widenedAt * NARROW_AGAIN && length > 0)
     } else if (hasLines() || (isRowTaken() && length > 0)) {
       isWide.value = true
       widenedAt = length

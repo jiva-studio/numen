@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type Ref } from 'vue'
+import { computed, onScopeDispose, watch, type ComputedRef, type Ref } from 'vue'
 import { getAgentIcon, getAgentTap, getAgentTone, hasWords, type AgentState } from '../lib/agent'
 
 /** What a message field holds and what it tells its caller. */
@@ -27,7 +27,8 @@ export interface MessageField {
  * in the field it sends the text. The caller owns the dictation: it says
  * whether one runs and writes the recognized words into the text. A pinned
  * field is never closed. Closing keeps the text as a draft; only clearing it
- * or sending it empties the field.
+ * or sending it empties the field. A field that closes or is removed while a
+ * dictation runs stops the dictation.
  */
 export function useMessageField(ports: MessageFieldPorts): MessageField {
   const state = computed<AgentState>(() => ({
@@ -35,6 +36,20 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
     isRecording: ports.isRecording(),
     hasText: hasWords(ports.text.value),
   }))
+
+  const stopDictation = (): void => {
+    if (ports.isRecording()) ports.record('stop')
+  }
+
+  watch(
+    () => state.value.isOpen,
+    (isOpen) => {
+      if (!isOpen) stopDictation()
+    },
+  )
+  onScopeDispose(() => {
+    if (state.value.isOpen) stopDictation()
+  })
 
   const close = (): void => {
     ports.isOpen.value = false

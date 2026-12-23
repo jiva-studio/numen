@@ -1,4 +1,4 @@
-import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
+import type { DictationStatus, Keyboard } from '@numen/mobile-ui'
 import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 import type { ReplyAction } from '@/features/agent-chat'
@@ -42,7 +42,6 @@ export interface HomeFootProps {
   readonly answer: FootAnswer | null
   readonly page: FootPage
   readonly device: {
-    readonly timer: Timer
     readonly keyboard: Keyboard
     readonly dictation?: DictationStatus
   }

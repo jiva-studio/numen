@@ -138,7 +138,7 @@ describe('dictation feedback', () => {
     expect(bar.emitted('record')).toEqual([['start'], ['stop']])
   })
 
-  it('offers to go on with the dictation beside Send', async () => {
+  it('offers to go on with the dictation next to Send', async () => {
     const bar = mountBar({
       composing: true,
       message: 'Buy tomatoes',

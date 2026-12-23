@@ -1,3 +1,5 @@
+import { asValue } from '@numen/result'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { DictationApi, DictationFrame } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
 import { createDictationMeasurements } from './dictationMeasurements'
@@ -65,6 +67,20 @@ export async function followRecording(
     return
   }
   listener.onEnd()
+}
+
+/** Closes the microphone of a session, whose recognition goes on to its final text. */
+export async function stopRecording(session: RecordingSession) {
+  if (session.sourceId === undefined) return asValue(null)
+  return session.api.close(session.sourceId, false)
+}
+
+/** Ends a session: cancels its recognition and closes its microphone. */
+export function discardRecording(session: RecordingSession): void {
+  session.controller.abort()
+  if (session.sourceId === undefined) return
+  runInBackground(session.api.close(session.sourceId, true), reportFailure)
+  delete session.sourceId
 }
 
 export function applyRecordingFrame(session: RecordingSession, frame: DictationFrame) {

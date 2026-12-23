@@ -123,7 +123,7 @@ describe('a dictation', () => {
     expect(field.emitted('update:open')).toBeUndefined()
   })
 
-  it('is told to a screen reader, and shown by waves in place of the placeholder', async () => {
+  it('is announced to a screen reader, and shown by waves in place of the placeholder', async () => {
     const { field } = createMessageField({ open: true })
     const isTold = () => field.get('[role="status"]').text()
     expect(field.get('textarea').attributes('placeholder')).toBe('Message')
@@ -167,7 +167,7 @@ describe('a dictation', () => {
     expect(field.emitted('send')).toEqual([['Buy tomatoes']])
   })
 
-  it('can go on from the microphone beside Send', async () => {
+  it('can go on from the microphone next to Send', async () => {
     const { field, getButton, hasButton, onRecord } = createMessageField({
       open: true,
       modelValue: 'Buy tomatoes',

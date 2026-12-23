@@ -10,13 +10,13 @@ interface Interval {
 }
 
 /**
- * Measures one hold of dictation: from the hold to the open microphone, from the open microphone to the first frame of
- * recognition, from the hold to the first words in the field, and the longest wait between two changes of the text.
+ * Measures one dictation: from its start to the open microphone, from the open microphone to the first frame of
+ * recognition, from its start to the first words in the field, and the longest wait between two changes of the text.
  * The measures carry no text.
  */
 export function createDictationMeasurements() {
   for (const phase of PHASES) performance.clearMeasures(getMeasureName(phase))
-  const holdAt = getMonotonicNow()
+  const startAt = getMonotonicNow()
   let openAt: number | undefined
   let hasFrame = false
   let lastChangeAt: number | undefined
@@ -25,7 +25,7 @@ export function createDictationMeasurements() {
   return {
     openAudio(): void {
       openAt = getMonotonicNow()
-      recordMeasure('open-audio', { start: holdAt, end: openAt })
+      recordMeasure('open-audio', { start: startAt, end: openAt })
     },
     receiveFrame(): void {
       if (hasFrame || openAt === undefined) return
@@ -34,7 +34,7 @@ export function createDictationMeasurements() {
     },
     changeText(): void {
       const time = getMonotonicNow()
-      if (lastChangeAt === undefined) recordMeasure('first-text', { start: holdAt, end: time })
+      if (lastChangeAt === undefined) recordMeasure('first-text', { start: startAt, end: time })
       else if (!longestGap || time - lastChangeAt > longestGap.end - longestGap.start) {
         longestGap = { start: lastChangeAt, end: time }
       }

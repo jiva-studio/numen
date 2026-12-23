@@ -12,7 +12,7 @@ import { chromium } from '@playwright/test'
 
 const { PHONE, OUT } = process.env
 /** How long each recording lasts, in milliseconds: the length of its voice file and a short pause. */
-const HOLDS = [2960, 2560]
+const SPEECHES = [2960, 2560]
 const FPS = Number(process.env.FPS ?? 60)
 const SLOWDOWN = Number(process.env.SLOWDOWN ?? 10)
 const SCREEN = { width: 412, height: 732 }
@@ -168,17 +168,15 @@ const tap = async (locator, travel) => {
   await tapHere()
 }
 
-const speak = async (hold) => {
-  const button = page.locator('.message-field__agent')
-  await moveTo(await getCenter(button), 400)
-  await touch('touchStart')
-  await press()
-  while ((await page.locator('.message-field--open').count()) === 0) await play(1000 / FPS)
+/** Opens the message, dictates for `ms` between two taps on the microphone, and sends the words. */
+const speak = async (ms) => {
+  await tap(page.getByRole('button', { name: 'Ask Numen', exact: true }), 400)
+  await play(380)
+  await tapHere()
   mark('listen')
-  await play(hold)
-  await touch('touchEnd')
+  await play(ms)
+  await tapHere()
   mark('heard')
-  await lift()
   await play(380)
   await tapHere()
   mark('sent')
@@ -211,7 +209,7 @@ try {
   await tap(getNode('Lisbon in April'), 380)
   await play(500)
 
-  await speak(HOLDS[0])
+  await speak(SPEECHES[0])
   await play(900)
   await getNode('Rainy day in Lisbon').waitFor()
   await play(3300)
@@ -225,7 +223,7 @@ try {
   await tap(page.getByRole('button', { name: 'Where to eat' }).last(), 380)
   await play(700)
 
-  await speak(HOLDS[1])
+  await speak(SPEECHES[1])
   await play(4700)
   mark('end')
 } finally {

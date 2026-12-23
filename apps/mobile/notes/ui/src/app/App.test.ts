@@ -826,7 +826,7 @@ describe('App and a dictation', () => {
     app.unmount()
   })
 
-  it('stops the microphone when a tap beside the message closes it', async () => {
+  it('stops the microphone when a tap outside the message closes it', async () => {
     const app = await startDictation()
     await tap(app, '.home-foot__veil')
     expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)

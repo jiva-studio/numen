@@ -165,7 +165,8 @@ public class NumenCorePlugin extends Plugin {
                 return;
             }
             try {
-                String sourceId = microphone.open(getContext(), getCore().getAudio(), this::reportMicrophoneError);
+                String sourceId = microphone.open(
+                        getContext(), getCore().getAudio(), this::reportMicrophoneLevel, this::reportMicrophoneError);
                 JSObject answer = new JSObject();
                 answer.put("sourceId", sourceId);
                 call.resolve(answer);
@@ -175,6 +176,13 @@ public class NumenCorePlugin extends Plugin {
                 call.reject("The microphone could not be started.", why);
             }
         });
+    }
+
+    private void reportMicrophoneLevel(String sourceId, double level) {
+        JSObject event = new JSObject();
+        event.put("sourceId", sourceId);
+        event.put("level", level);
+        getActivity().runOnUiThread(() -> notifyListeners("microphoneLevel", event));
     }
 
     private void reportMicrophoneError(String sourceId, Exception why) {

@@ -53,7 +53,7 @@ const mountWaves = () => {
   return { level, manual, waves }
 }
 
-describe('the waves beside the button', () => {
+describe('the waves next to the button', () => {
   it('lie flat in silence, rise with the voice and lie flat again after it', () => {
     const { level, manual } = mountWaves()
     manual.advance(1000)
@@ -76,7 +76,7 @@ describe('the waves beside the button', () => {
     expect(manual.isWaiting).toBe(false)
   })
 
-  it('run no frames once they are gone', () => {
+  it('run no frames after they are removed', () => {
     const { manual, waves } = mountWaves()
     expect(manual.isWaiting).toBe(true)
     waves.unmount()

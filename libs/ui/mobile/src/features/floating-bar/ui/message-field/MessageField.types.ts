@@ -1,10 +1,10 @@
-/** Dictation feedback shown beside the message draft. `level` is the loudness of the voice, from 0 to 1. */
+/** Dictation feedback shown beside the message draft. `getLevel` reads the loudness of the voice, from 0 to 1. */
 export interface DictationStatus {
   readonly error: string | null
   readonly recognition?: { readonly draft: string; readonly start: number }
   readonly isRecording?: boolean
   readonly isFinishing: boolean
-  readonly level?: number
+  readonly getLevel?: () => number
 }
 
 /** The words of a message field, each with an English default. */

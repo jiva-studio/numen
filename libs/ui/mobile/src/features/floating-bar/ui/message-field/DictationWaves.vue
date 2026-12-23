@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
- * The sign of a running dictation, in the last row of its positioned parent: bars that start beside the button at the right
- * edge and run to the left, each as high as the voice was when it left. `level` is the loudness of the voice from 0 to
- * 1. With reduced motion the bars stand still at the height of the level. It is decoration: the field names the
- * dictation for a screen reader.
+ * The sign of a running dictation, in the last row of its positioned parent: bars that start beside the button at the
+ * right edge and run to the left, each as high as the voice was when it left. `getLevel` reads the loudness of the
+ * voice, from 0 to 1. With reduced motion the bars stand still at the height of the level. It is decoration: the field
+ * names the dictation for a screen reader.
  */
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { browserClock, type Clock } from '@numen/ui'
 import { EMPTY_TRAIL, advanceTrail, getTrailBars, type WaveBox } from '../../lib/waves'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<{ level: number; clock?: Clock }>(), {
+const props = withDefaults(defineProps<{ getLevel: () => number; clock?: Clock }>(), {
   clock: () => browserClock,
 })
 
@@ -50,7 +50,7 @@ function onResize({ width, height }: WaveBox): void {
 
 function onFrame(): void {
   const now = props.clock.now()
-  trail = advanceTrail(trail, props.level, now - advancedAt, box)
+  trail = advanceTrail(trail, props.getLevel(), now - advancedAt, box)
   advancedAt = now
   drawTrail()
   frame = props.clock.schedule(onFrame)
@@ -82,7 +82,7 @@ function drawTrail(): void {
     <canvas ref="canvas" class="dictation-waves__trail" />
     <span
       class="dictation-waves__still"
-      :style="{ transform: `scaleY(${Math.max(0.06, level * 0.6)})` }"
+      :style="{ transform: `scaleY(${Math.max(0.06, getLevel() * 0.6)})` }"
     />
   </span>
 </template>

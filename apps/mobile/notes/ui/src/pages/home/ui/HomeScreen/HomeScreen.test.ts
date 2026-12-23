@@ -114,7 +114,7 @@ describe('a dictation left behind', () => {
     expect(home.emitted('record')).toBeUndefined()
   }
 
-  it('ends when a tap beside the message closes it', async () => {
+  it('ends when a tap outside the message closes it', async () => {
     const home = await mountHome()
     await tap(home, '.message-field__agent')
     await record(home)

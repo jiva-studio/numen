@@ -104,6 +104,8 @@ export function createDictationApi(
     },
     watchMicrophone: (onError: (event: { sourceId: string; message: string }) => void) =>
       capture.addListener('microphoneError', onError),
+    watchLevel: (onLevel: (event: { sourceId: string; level: number }) => void) =>
+      capture.addListener('microphoneLevel', onLevel),
   }
 }
 
