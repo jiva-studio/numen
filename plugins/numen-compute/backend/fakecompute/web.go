@@ -157,12 +157,12 @@ func (s *Server) serveContext(w http.ResponseWriter, r *http.Request) {
 	for _, address := range request.URLs {
 		page, isKnown := s.pages[address]
 		if !isKnown {
-			results = append(results, map[string]any{"url": address, "status": map[string]any{"type": "crawl_failed"}})
+			results = append(results, map[string]any{"url": address, "status": getStatus("crawl_failed")})
 			continue
 		}
 		fetched++
 		results = append(results, map[string]any{
-			"url": address, "markdown": page.Markdown, "status": map[string]any{"type": "ok"},
+			"url": address, "markdown": page.Markdown, "status": getStatus("ok"),
 			"metadata": map[string]any{"source_url": address, "title": page.Title},
 		})
 	}
@@ -196,4 +196,8 @@ func (s *Server) countWebRequest(w http.ResponseWriter) bool {
 	}
 	s.used++
 	return true
+}
+
+func getStatus(kind string) map[string]any {
+	return map[string]any{"type": kind}
 }
