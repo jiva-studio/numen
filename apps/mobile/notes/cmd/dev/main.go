@@ -40,14 +40,15 @@ type options struct {
 
 // servingLine is the line the command writes once the core serves.
 type servingLine struct {
-	Port           int    `json:"port"`
-	Token          string `json:"token"`
-	Dir            string `json:"dir"`
-	SyncService    string `json:"syncService"`
-	AccountService string `json:"accountService"`
-	ComputeService string `json:"computeService"`
-	TermsURL       string `json:"termsUrl"`
-	PrivacyURL     string `json:"privacyUrl"`
+	Port             int    `json:"port"`
+	Token            string `json:"token"`
+	Dir              string `json:"dir"`
+	SyncService      string `json:"syncService"`
+	AccountService   string `json:"accountService"`
+	ComputeService   string `json:"computeService"`
+	TermsURL         string `json:"termsUrl"`
+	PrivacyURL       string `json:"privacyUrl"`
+	SubscriptionsURL string `json:"subscriptionsUrl"`
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -89,7 +90,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	line, err := json.Marshal(servingLine{
 		Port: port, Token: core.Token(), Dir: opts.dir,
 		SyncService: core.GetServiceName("sync"), AccountService: core.GetServiceName("account"), ComputeService: core.GetServiceName("compute"),
-		TermsURL: core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"),
+		TermsURL: core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"), SubscriptionsURL: core.GetSubscriptionsURL(),
 	})
 	if err == nil {
 		_, err = fmt.Fprintf(stdout, "%s\n", line)

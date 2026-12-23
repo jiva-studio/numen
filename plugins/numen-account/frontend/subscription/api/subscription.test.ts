@@ -104,6 +104,7 @@ describe('the fixtures of the subscription methods', () => {
           period: 'month',
           isRecommended: true,
           usageMultiple: 5,
+          storeProducts: [{ store: 'googlePlay', productId: 'plus', basePlanId: 'monthly' }],
         },
         {
           id: 'plus-yearly',

@@ -92,10 +92,20 @@ func (c *SubscriptionClient) ListPlans(ctx context.Context) ([]accountprotocol.P
 		plans = append(plans, accountprotocol.Plan{
 			ID: plan.GetId(), Name: plan.GetName(), QuotaBytes: plan.GetQuotaBytes(), PriceCents: plan.GetPriceCents(), Currency: plan.GetCurrency(),
 			Period: plan.GetPeriod(), IsChargedNow: plan.IsChargedNow, IsRecommended: plan.GetIsRecommended(),
-			UsageMultiple: plan.GetUsageMultiple(),
+			UsageMultiple: plan.GetUsageMultiple(), StoreProducts: readStoreProducts(plan.GetStoreProducts()),
 		})
 	}
 	return plans, nil
+}
+
+func readStoreProducts(wire []*accountv1.StoreProduct) []accountprotocol.StoreProduct {
+	var products []accountprotocol.StoreProduct
+	for _, product := range wire {
+		products = append(products, accountprotocol.StoreProduct{
+			Store: product.GetStore(), ProductID: product.GetProductId(), BasePlanID: product.GetBasePlanId(),
+		})
+	}
+	return products
 }
 
 // ChangePlan moves the active subscription of the account of the session to the plan and returns the subscription

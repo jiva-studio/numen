@@ -104,6 +104,7 @@ function onChooseTransition(id: string): void {
       v-else-if="block === 'subscription'"
       :sub="subscription"
       :legal="apis.legal"
+      :subscriptions-url="apis.subscriptionsUrl"
       :usage="apis.usage"
       @open="emit('open', $event)"
       @open-link="apis.openLink"

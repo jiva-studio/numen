@@ -96,6 +96,7 @@ public class NumenCorePlugin extends Plugin {
                 said.put("computeService", core.getServiceName("compute"));
                 said.put("termsUrl", core.getLegalURL("terms"));
                 said.put("privacyUrl", core.getLegalURL("privacy"));
+                said.put("subscriptionsUrl", core.getSubscriptionsURL());
                 call.resolve(said);
             } catch (Exception why) {
                 call.reject(why.getMessage(), why);

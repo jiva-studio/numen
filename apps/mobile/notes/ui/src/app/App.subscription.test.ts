@@ -1,7 +1,8 @@
 /**
  * The subscription in the whole application: the last one read is kept on the phone for its identity, shown at once
- * and changed in place, and a subscription that is not known is not shown as none. The native half, the preferences of
- * the phone and the core behind `fetch` are stood in for; a restart is a new application over the same preferences.
+ * and changed in place, and a subscription that is not known is not shown as none; one bought in Google Play is managed
+ * there. The native half, the preferences of the phone, its opener of an address and the core behind `fetch` are stood in
+ * for; a restart is a new application over the same preferences.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -24,6 +25,7 @@ import {
   type PhoneCore,
   type PhoneCoreState,
 } from '@/testing/settings/phoneCore'
+import { createPlaySubscription } from '@/testing/settings/playSubscription'
 import App from './App.vue'
 
 const phone = vi.hoisted(() => ({
@@ -80,11 +82,50 @@ async function restartPhone(state: Partial<PhoneCoreState> = {}) {
   return { core, app: await startApp(core) }
 }
 
+const STORE_ROW = /^(Update payment method|Renew .+|Manage in the store|Cancel subscription)$/
+const ALL_SUBSCRIPTIONS = 'https://play.google.com/store/account/subscriptions'
+const PLUS_IN_GOOGLE_PLAY = `${ALL_SUBSCRIPTIONS}?sku=plus&package=md.numen.notes`
+
+const listStoreRows = (app: VueWrapper): string[] =>
+  app
+    .findAll('button')
+    .map((button) => button.text())
+    .filter((text) => STORE_ROW.test(text))
+
+/** The addresses the page gave to the phone to open. */
+const openedLinks: string[] = []
+
+async function openSubscription(state: Partial<PhoneCoreState>) {
+  const started = await startPhone(state)
+  await openSettings('subscription')
+  return started
+}
+
+const readSheet = (): string => document.querySelector('[role="dialog"]')?.textContent ?? ''
+
+function setVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+async function returnToApp(): Promise<void> {
+  setVisibility('hidden')
+  setVisibility('visible')
+  await flushPromises()
+}
+
+async function wait(ms: number): Promise<void> {
+  vi.advanceTimersByTime(ms)
+  await flushPromises()
+}
+
 const has = (app: VueWrapper, testId: string): boolean => app.find(`[data-testid="${testId}"]`).exists()
 
 beforeEach(() => {
   phone.native.start = async () => STARTED_CORE
   phone.preferences.clear()
+  openedLinks.length = 0
+  vi.stubGlobal('location', Object.assign(new URL(location.href), { assign: (url: string) => openedLinks.push(url) }))
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00Z') })
 })
 
@@ -261,6 +302,25 @@ describe('the kept subscription', () => {
     expect(core.countCalls('test.account.service/ListPlans')).toBe(1)
   })
 
+  it.each(['store', 'googlePlay'])('is dropped when an older version stored it without %s', async (field) => {
+    const { core } = await startPhone({ subscription: createPlaySubscription('active') })
+    await openSettings()
+    const kept = [...phone.preferences].filter(([, value]) => value.includes('plus-year'))
+    expect(kept).not.toHaveLength(0)
+    for (const [key, value] of kept) {
+      const older: unknown = JSON.parse(value, (name, part: unknown) => (name === field ? undefined : part))
+      phone.preferences.set(key, JSON.stringify(older))
+    }
+    const app = await startApp(core)
+    const answers = core.hold('GetSubscription', 'ListPlans')
+
+    await openSettings('subscription')
+    expect(has(app, 'subscription-placeholder')).toBe(true)
+
+    await answers.answer()
+    expect(app.text()).toContain('Plus yearly')
+  })
+
   it.each(['', 'half', 'null', '42', '[]', '{}', `{"accountFingerprint":"${PHONE_IDENTITY.accountFingerprint}"}`])(
     'is ignored when the storage holds %o in its place',
     async (unreadable) => {
@@ -348,5 +408,169 @@ describe('the kept subscription and another identity', () => {
     core.hold('GetSubscription', 'ListPlans')
     await openSettings()
     expect(readLine(restarted, 'subscription')).toBe('')
+  })
+})
+
+describe('a subscription bought in Google Play', () => {
+  it.each([
+    ['active', ['Manage in the store', 'Cancel subscription']],
+    ['cancelled', ['Renew Plus yearly', 'Manage in the store']],
+    ['paymentFailed', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
+    ['onHold', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
+  ] as const)('that is %s has the rows of the store, which open its page there', async (state, rows) => {
+    const { app } = await openSubscription({ subscription: createPlaySubscription(state) })
+    expect(listStoreRows(app)).toEqual(rows)
+
+    const opening = rows.filter((row) => row !== 'Cancel subscription')
+    for (const row of opening) await tap(row)
+
+    expect(openedLinks).toEqual(opening.map(() => PLUS_IN_GOOGLE_PLAY))
+  })
+
+  it('opens the page of all subscriptions while its product is not known', async () => {
+    await openSubscription({ subscription: createPlaySubscription('active'), plans: NO_NETWORK })
+
+    await tap('Manage in the store')
+
+    expect(openedLinks).toEqual([ALL_SUBSCRIPTIONS])
+  })
+
+  it('is cancelled in Google Play, which only the confirmed sheet opens', async () => {
+    await openSubscription({ subscription: createPlaySubscription('active') })
+
+    await tap('Cancel subscription')
+    expect(readSheet()).toContain('Your vaults keep syncing until 12 March 2027.')
+    await tap('Keep subscription')
+    expect(openedLinks).toEqual([])
+
+    await tap('Cancel subscription')
+    await tap('Cancel subscription')
+    expect(openedLinks).toEqual([PLUS_IN_GOOGLE_PLAY])
+  })
+
+  it('shows its plan and storage without a date while it is on hold, and why', async () => {
+    const { app } = await openSubscription({ subscription: createPlaySubscription('onHold') })
+
+    expect(app.text()).toContain('Current plan')
+    expect(app.text()).toContain('Plus yearly')
+    expect(app.text()).toContain('12.4 GB of 20 GB')
+    expect(app.text()).not.toContain('Renews')
+    expect(app.text()).not.toContain('12 April 2027')
+    expect(app.text()).toContain('Payment failed')
+    expect(app.text()).toContain(
+      'The payment did not go through. Your vaults in the cloud can only be read. Update the payment method to sync again.',
+    )
+  })
+
+  it('shows its plan and storage without a date to renew after a failed payment', async () => {
+    const { app } = await openSubscription({ subscription: createPlaySubscription('paymentFailed') })
+
+    expect(app.text()).toContain('Plus yearly')
+    expect(app.text()).toContain('12.4 GB of 20 GB')
+    expect(app.text()).not.toContain('Renews')
+  })
+
+  it('has no date in the cancel sheet while it is on hold', async () => {
+    await openSubscription({ subscription: createPlaySubscription('onHold') })
+
+    await tap('Cancel subscription')
+
+    expect(readSheet()).toContain('Cancel the subscription?')
+    expect(readSheet()).toContain('The vaults in the cloud can only be read. Nothing on your devices is deleted.')
+    expect(readSheet()).not.toMatch(/until|2027/)
+  })
+})
+
+describe('a subscription with no row of a store', () => {
+  it.each([
+    ['bought on the website', { ...createSubscription('active'), store: 'website' }],
+    ['of the website whose payment failed', { ...createPlaySubscription('onHold'), store: 'website' }],
+    ['bought in the App Store', { ...createSubscription('active'), store: 'appStore' }],
+    ['of a store the phone does not know', { ...createSubscription('active'), store: 'other' }],
+    ['of a server that sends no store', createSubscription('active')],
+    ['that another person pays', { ...createPlaySubscription('active'), role: 'member' }],
+  ])('is one %s, and its plan is shown', async (_kind, subscription) => {
+    const { app } = await openSubscription({ subscription })
+
+    expect(app.text()).toContain('Plus yearly')
+    expect(app.text()).toContain('12.4 GB of 20 GB')
+    expect(listStoreRows(app)).toEqual([])
+  })
+})
+
+describe('the row that restores a purchase', () => {
+  it.each([
+    ['with a subscription', createPlaySubscription('active')],
+    ['without one', createSubscription('none')],
+  ])('is hidden %s while it does nothing', async (_state, subscription) => {
+    const { app } = await openSubscription({ subscription })
+
+    expect(app.text()).toContain('Terms of Use')
+    expect(has(app, 'restore-purchases')).toBe(false)
+  })
+})
+
+describe('a return to the app from Google Play', () => {
+  const READ = 'test.account.service/GetSubscription'
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date('2026-12-23T12:00:00Z'),
+    })
+  })
+
+  afterEach(() => setVisibility('visible'))
+
+  it('reads the subscription again while the settings are open', async () => {
+    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
+    expect(core.countCalls(READ)).toBe(1)
+    core.state.subscription = createPlaySubscription('cancelled')
+
+    await returnToApp()
+
+    expect(core.countCalls(READ)).toBe(2)
+    expect(listStoreRows(app)).toEqual(['Renew Plus yearly', 'Manage in the store'])
+  })
+
+  it('reads it once more 10 seconds later, for a change that reached the server late', async () => {
+    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
+    await returnToApp()
+    core.state.subscription = createPlaySubscription('cancelled')
+
+    await wait(9_999)
+    expect(core.countCalls(READ)).toBe(2)
+    await wait(1)
+    expect(core.countCalls(READ)).toBe(3)
+    expect(listStoreRows(app)).toEqual(['Renew Plus yearly', 'Manage in the store'])
+
+    await wait(60_000)
+    expect(core.countCalls(READ)).toBe(3)
+  })
+
+  it('reads it once more only after the last return', async () => {
+    const { core } = await openSubscription({ subscription: createPlaySubscription('active') })
+    await returnToApp()
+    await wait(5_000)
+    await returnToApp()
+    expect(core.countCalls(READ)).toBe(3)
+
+    await wait(9_999)
+    expect(core.countCalls(READ)).toBe(3)
+    await wait(1)
+    expect(core.countCalls(READ)).toBe(4)
+  })
+
+  it('reads nothing more once the settings are closed', async () => {
+    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
+    await returnToApp()
+    expect(core.countCalls(READ)).toBe(2)
+
+    await closeSettings(app)
+    await wait(10_000)
+    await returnToApp()
+    await wait(10_000)
+
+    expect(core.countCalls(READ)).toBe(2)
   })
 })

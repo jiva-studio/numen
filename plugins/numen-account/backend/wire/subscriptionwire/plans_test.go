@@ -68,3 +68,26 @@ func TestListPlans_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
 		t.Errorf("ListPlans = %v after %d calls, want ErrNoIdentity and no call", err, plans.asked)
 	}
 }
+
+func TestListPlans_AnswersTheProductsOfTheStores(t *testing.T) {
+	plans := &shelf{plans: []subscription.Plan{
+		{ID: "plus", Period: subscription.PeriodMonth, StoreProducts: []subscription.StoreProduct{
+			{Store: subscription.StoreGooglePlay, ProductID: "plus", BasePlanID: "monthly"},
+			{Store: subscription.StoreAppStore, ProductID: "plus.monthly"},
+		}},
+		{ID: "max", Period: subscription.PeriodMonth},
+	}}
+
+	got, err := newPlanMethods(identity{}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
+
+	want := []api.Plan{
+		{ID: "plus", Period: api.PeriodMonth, StoreProducts: []api.StoreProduct{
+			{Store: api.StoreGooglePlay, ProductID: "plus", BasePlanID: "monthly"},
+			{Store: api.StoreAppStore, ProductID: "plus.monthly"},
+		}},
+		{ID: "max", Period: api.PeriodMonth},
+	}
+	if err != nil || !reflect.DeepEqual(got.Plans, want) {
+		t.Errorf("ListPlans = %+v, %v; want %+v", got.Plans, err, want)
+	}
+}

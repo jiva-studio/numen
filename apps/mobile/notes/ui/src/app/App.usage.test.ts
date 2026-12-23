@@ -26,6 +26,7 @@ const phone = vi.hoisted(() => ({
       computeService: 'test.compute.service',
       termsUrl: 'https://example.com/terms',
       privacyUrl: 'https://example.com/privacy',
+      subscriptionsUrl: 'https://example.com/subscriptions',
     }),
   },
 }))
@@ -187,7 +188,7 @@ describe('the used allowance in the application', () => {
     await flushPromises()
 
     expect(core.countReads()).toBe(2)
-    expect(app.find('[data-testid="restore-purchases"]').exists()).toBe(true)
+    expect(app.text()).toContain('Terms of Use')
     expect(app.find('[data-testid="usage"]').exists()).toBe(true)
     expect(app.get('[data-testid="usage"]').text()).toContain('42%')
   })

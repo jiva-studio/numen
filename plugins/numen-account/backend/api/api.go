@@ -128,17 +128,26 @@ const (
 
 // Plan is a plan of the account server: its id, its name, how many bytes it holds, its price for one period in cents
 // of the currency and that period. The price is information; the payment page holds the one that is charged.
-// UsageMultiple is its usage as a multiple of the smallest plan, 0 when the server does not tell it.
+// UsageMultiple is its usage as a multiple of the smallest plan, 0 when the server does not tell it. StoreProducts are the
+// products of the app stores that sell the plan.
 type Plan struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	QuotaBytes    uint64 `json:"quotaBytes"`
-	PriceCents    uint64 `json:"priceCents"`
-	Currency      string `json:"currency"`
-	Period        Period `json:"period"`
-	IsChargedNow  *bool  `json:"isChargedNow,omitempty"`
-	IsRecommended bool   `json:"isRecommended,omitempty"`
-	UsageMultiple uint32 `json:"usageMultiple,omitempty"`
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	QuotaBytes    uint64         `json:"quotaBytes"`
+	PriceCents    uint64         `json:"priceCents"`
+	Currency      string         `json:"currency"`
+	Period        Period         `json:"period"`
+	IsChargedNow  *bool          `json:"isChargedNow,omitempty"`
+	IsRecommended bool           `json:"isRecommended,omitempty"`
+	UsageMultiple uint32         `json:"usageMultiple,omitempty"`
+	StoreProducts []StoreProduct `json:"storeProducts,omitempty"`
+}
+
+// StoreProduct names a plan in an app store. BasePlanID is empty for a store without base plans.
+type StoreProduct struct {
+	Store      Store  `json:"store"`
+	ProductID  string `json:"productId"`
+	BasePlanID string `json:"basePlanId"`
 }
 
 // ListPlansResponse holds the plans ascending by quota and then by period.

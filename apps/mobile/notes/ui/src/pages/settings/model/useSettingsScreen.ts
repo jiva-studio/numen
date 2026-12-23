@@ -2,7 +2,7 @@
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the Account page, the
  * settings of the plugins, the subscription, the problems they make, and whether semantic search is on, null on a phone
  * without it. Each starts with what the app knows and is read again here, the subscription also whenever the phone has
- * another identity.
+ * another identity and on each return to the app.
  */
 import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -13,6 +13,7 @@ import { useAccountPage } from './useAccountPage'
 import { useProblems } from './useProblems'
 import { useSettingsNav } from './useSettingsNav'
 import { useSubscription } from './useSubscription'
+import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
@@ -53,6 +54,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
     },
     { immediate: true },
   )
+  useSubscriptionRefresh(subscription.load, apis.timer)
   return {
     nav,
     sync,

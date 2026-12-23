@@ -83,14 +83,14 @@ const DECLARING = [
 
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
-  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 1200, currency: 'USD', period: 'month' },
-  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 2500, currency: 'USD', period: 'month' },
-  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 5000, currency: 'USD', period: 'month' },
-  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 4800, currency: 'USD', period: 'year' },
-  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 12000, currency: 'USD', period: 'year' },
-  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 24000, currency: 'USD', period: 'year' },
-  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 48000, currency: 'USD', period: 'year' },
+  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 500, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'light', basePlanId: 'monthly' }] },
+  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 1200, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'plus', basePlanId: 'monthly' }] },
+  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 2500, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'max', basePlanId: 'monthly' }] },
+  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 5000, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'ultra', basePlanId: 'monthly' }] },
+  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 4800, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'light', basePlanId: 'yearly' }] },
+  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 12000, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'plus', basePlanId: 'yearly' }] },
+  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 24000, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'max', basePlanId: 'yearly' }] },
+  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 48000, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'ultra', basePlanId: 'yearly' }] },
 ] as const
 
 /** The subscription of the identity as the account server answers it. */
@@ -228,6 +228,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     openLink: (url) => opened.push(url),
     onVaultOpen: (vault) => shown.push(vault),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
+    subscriptionsUrl: 'https://example.com/subscriptions',
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
   waitForStream(plugin)

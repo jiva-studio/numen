@@ -15,6 +15,7 @@ interface DevCore {
   readonly computeService: string
   readonly termsUrl: string
   readonly privacyUrl: string
+  readonly subscriptionsUrl: string
 }
 
 function createNotRunningError(cause?: unknown): Error {
@@ -31,6 +32,7 @@ const TEXTS = [
   'computeService',
   'termsUrl',
   'privacyUrl',
+  'subscriptionsUrl',
 ] as const satisfies readonly (keyof DevCore)[]
 
 function isDevCore(value: unknown): value is DevCore {

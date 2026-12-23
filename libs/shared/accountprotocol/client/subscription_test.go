@@ -621,3 +621,29 @@ func TestGetSubscription_ReadsTheStoreAndTheFailedPayment(t *testing.T) {
 		t.Errorf("store %v and failed payment %v, want Google Play and true", got.Store, got.IsPaymentFailed)
 	}
 }
+
+func TestListPlans_ReadsTheProductsOfTheStores(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
+	stub.plans = []*accountv1.Plan{
+		{Id: "plus", StoreProducts: []*accountv1.StoreProduct{
+			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY, ProductId: "plus", BasePlanId: "monthly"},
+		}},
+		{Id: "max"},
+	}
+
+	got, err := newSubscriptionClient(address).ListPlans(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []accountprotocol.Plan{
+		{ID: "plus", StoreProducts: []accountprotocol.StoreProduct{
+			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY, ProductID: "plus", BasePlanID: "monthly"},
+		}},
+		{ID: "max"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("plans = %+v, want %+v", got, want)
+	}
+}

@@ -14,7 +14,8 @@ type BillingPeriod = accountv1.BillingPeriod
 
 // Plan is a plan the server sells: its id, its name, how many bytes it holds, its price for one period in cents
 // of the currency, tax included, and that period. The price is information; the payment page holds the one that is
-// charged. UsageMultiple is its usage as a multiple of the smallest plan, 0 when the server does not tell it.
+// charged. UsageMultiple is its usage as a multiple of the smallest plan, 0 when the server does not tell it. StoreProducts
+// are the products of the app stores that sell the plan, nil when the server sent none.
 type Plan struct {
 	IsChargedNow  *bool
 	ID            string
@@ -25,6 +26,14 @@ type Plan struct {
 	Period        BillingPeriod
 	IsRecommended bool
 	UsageMultiple uint32
+	StoreProducts []StoreProduct
+}
+
+// StoreProduct names a plan in an app store. BasePlanID is empty for a store without base plans.
+type StoreProduct struct {
+	Store      accountv1.SubscriptionStore
+	ProductID  string
+	BasePlanID string
 }
 
 // Subscription is the subscription of an account. A time the server did not send is the zero time. PlanID is empty

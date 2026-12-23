@@ -158,10 +158,18 @@ func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (a
 		response.Plans = append(response.Plans, api.Plan{
 			ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency,
 			Period: getPeriod(plan.Period), IsChargedNow: plan.IsChargedNow, IsRecommended: plan.IsRecommended,
-			UsageMultiple: plan.UsageMultiple,
+			UsageMultiple: plan.UsageMultiple, StoreProducts: getStoreProducts(plan.StoreProducts),
 		})
 	}
 	return response, nil
+}
+
+func getStoreProducts(products []subscription.StoreProduct) []api.StoreProduct {
+	var wire []api.StoreProduct
+	for _, product := range products {
+		wire = append(wire, api.StoreProduct{Store: getStore(product.Store), ProductID: product.ProductID, BasePlanID: product.BasePlanID})
+	}
+	return wire
 }
 
 func getPeriod(period subscription.Period) api.Period {

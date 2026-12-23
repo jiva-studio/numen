@@ -13,6 +13,7 @@ const plan = (quotaBytes: number, isYearly: boolean, priceCents: number): Subscr
   isYearly,
   price: '',
   priceCents,
+  googlePlay: null,
 })
 
 describe('getSavingText', () => {

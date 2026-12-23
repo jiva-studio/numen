@@ -14,6 +14,7 @@ const DEV_CORE = {
   computeService: 'test.compute.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
+  subscriptionsUrl: 'https://example.com/subscriptions',
 }
 const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'

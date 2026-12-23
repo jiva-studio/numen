@@ -67,6 +67,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         openLink,
         onVaultOpen: onVaultOpened,
         legal: services.value.account.legal,
+        subscriptionsUrl: services.value.account.subscriptionsUrl,
         previews: { plex: plexPreview },
       }
     : undefined,

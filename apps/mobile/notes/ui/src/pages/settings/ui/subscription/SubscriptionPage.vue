@@ -1,20 +1,22 @@
 <script setup lang="ts">
 /**
  * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
- * the plans. With one: its plan, the date it renews or ends and the space used; then changing the plan (a page), or
- * renewing a cancelled one, managing it in the store, and cancelling it, which asks first. A failed payment adds
- * updating the payment method. Always: restoring a purchase made with the store account, and the terms and the privacy
- * policy, which open in the browser. No payment is connected yet: buying, changing, renewing, managing, cancelling and
- * restoring only show their rows and sheets.
+ * the plans. With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in
+ * Google Play, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
+ * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
+ * A subscription bought elsewhere has no such row, and the page does not say where it is managed: Google Play forbids
+ * leading to another way to pay. Always: the terms and the privacy policy, which open in the browser.
  * While it is not known whether there is a subscription, cards of the final size with skeletons stand in place of the
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
  * opens, and shown with and without a subscription; until it is known its card has skeletons, except on a phone without
  * an identity, which has no allowance.
- * The plans and Change plan stay hidden until Play Billing is wired (#4671); the page of plans is kept for that.
+ * The plans and Change plan stay hidden until Play Billing is wired (#4671); the page of plans is kept for that. The row
+ * that restores a purchase stays hidden until it has an action (#4780).
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { useUsage, type UsageApi } from '@/entities/usage'
+import { getManageAddress } from '../../lib/googlePlay'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
@@ -25,6 +27,7 @@ import UsageCard from './UsageCard.vue'
 const props = defineProps<{
   sub: SubscriptionState
   legal: { readonly terms: string; readonly privacy: string }
+  subscriptionsUrl: string
   usage: UsageApi
 }>()
 
@@ -37,12 +40,23 @@ const { usage: used } = useUsage(props.usage, ref(true))
 const isKnown = computed(() => current.value !== undefined)
 const isAwaited = !isKnown.value
 const isBuying = computed(() => current.value === null || current.value?.state === 'expired')
+const isManagedInGooglePlay = computed(
+  () => current.value?.store === 'googlePlay' && props.sub.state.choice.value?.role !== 'member',
+)
+const isPaymentFailed = computed(() => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold')
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
+const isRestoreShown = false
 const planName = computed(() => {
   const plan = props.sub.plan.value
   return plan ? WORDS.planName(plan.name, plan.isYearly) : ''
 })
+const cancelText = computed(() => WORDS.cancelText(current.value?.state === 'onHold' ? '' : (current.value?.date ?? '')))
+
+/* -------------------------------- Handlers -------------------------------- */
+function onManage(): void {
+  emit('open-link', getManageAddress(props.subscriptionsUrl, props.sub.plan.value?.googlePlay?.productId ?? ''))
+}
 </script>
 
 <template>
@@ -57,6 +71,7 @@ const planName = computed(() => {
   >
     <ValueRow :title="WORDS.plan" :value="planName" is-static />
     <ValueRow
+      v-if="!isPaymentFailed"
       :title="current.state === 'cancelled' ? WORDS.ends : WORDS.renews"
       :detail="current.state === 'cancelled' ? WORDS.wontRenew : ''"
       :value="current.date"
@@ -71,17 +86,17 @@ const planName = computed(() => {
   <template v-else-if="isBuying">
     <SubscriptionPlans v-if="isPlanChoiceShown" :sub="sub" />
   </template>
-  <SettingsGroup v-else-if="current" :class="{ 'subscription-page__arrived': isAwaited }">
-    <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
-    <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />
+  <SettingsGroup v-else-if="isManagedInGooglePlay" :class="{ 'subscription-page__arrived': isAwaited }">
+    <ValueRow v-if="isPaymentFailed" :title="WORDS.updatePaymentMethod" @open="onManage" />
+    <ValueRow v-if="current?.state === 'cancelled'" :title="WORDS.renewPlan(planName)" @open="onManage" />
     <ValueRow v-else-if="isPlanChoiceShown" :title="WORDS.changePlan" @open="emit('open', 'plans')" />
-    <ValueRow :title="WORDS.manageInStore" />
-    <ValueRow v-if="current.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
+    <ValueRow :title="WORDS.manageInStore" @open="onManage" />
+    <ValueRow v-if="current?.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
   </SettingsGroup>
 
   <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
 
-  <SettingsGroup>
+  <SettingsGroup v-if="isRestoreShown">
     <ValueRow :title="WORDS.restorePurchases" :detail="WORDS.restorePurchasesDetail" data-testid="restore-purchases" />
   </SettingsGroup>
   <SettingsGroup>
@@ -92,11 +107,12 @@ const planName = computed(() => {
   <ActionSheet
     v-model:open="isCancelAsked"
     :title="WORDS.cancelQuestion"
-    :detail="WORDS.cancelText(current?.date ?? '')"
+    :detail="cancelText"
     :items="[]"
     :cancel-label="WORDS.keepSubscription"
     :done-label="WORDS.cancelSubscription"
     done-tone="alarm"
+    @done="onManage"
   />
 </template>
 
