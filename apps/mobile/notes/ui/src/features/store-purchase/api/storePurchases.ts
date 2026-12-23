@@ -6,8 +6,8 @@ import { computed, shallowRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { UsageApi } from '@/entities/usage'
-import type { PlayBillingApi, PlayBillingFailure, StorePurchase } from '@/shared/api/playBilling'
 import type { PluginCaller } from '@/shared/api/pluginService'
+import type { PlayBillingApi, PlayBillingFailure, StorePurchase } from './playBilling'
 
 /** Why the server did not give the subscription of a paid purchase to the identity. */
 type StorePurchaseError = 'alreadySubscribed' | 'otherIdentity' | 'ended' | 'unknownPurchase'

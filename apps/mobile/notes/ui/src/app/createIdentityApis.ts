@@ -2,10 +2,9 @@ import { getNow } from '@numen/ui'
 import { createIdentityApi } from '@/entities/identity'
 import { createSubscriptionApi } from '@/entities/subscription'
 import { createUsageApi } from '@/entities/usage'
-import { createStorePurchases } from '@/features/store-purchase'
+import { createPlayBillingApi, createStorePurchases } from '@/features/store-purchase'
 import type { MobileClients } from '@/shared/api/clients'
 import { createDevicePreferences } from '@/shared/api/devicePreferences'
-import { createPlayBillingApi } from '@/shared/api/playBilling'
 import type { PluginCaller } from '@/shared/api/pluginService'
 
 /**

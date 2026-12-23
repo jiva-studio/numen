@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SubscriptionPlan } from '@/entities/subscription'
-import type { PlanOffer } from '@/shared/api/playBilling'
+import type { PlanOffer } from '../api/playBilling'
 import { getOfferedPlans } from './offeredPlans'
 
 const plan = (id: string, googlePlay: SubscriptionPlan['googlePlay']): SubscriptionPlan => ({

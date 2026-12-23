@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import type { SubscriptionApi } from '@/entities/subscription'
-import type { PlanOffer } from '@/shared/api/playBilling'
+import type { PlanOffer } from '../api/playBilling'
 import type { StorePurchases } from '../api/storePurchases'
 import { getOfferedPlans, type OfferedPlan } from '../lib/offeredPlans'
 import { createPurchaseRestore } from './createPurchaseRestore'

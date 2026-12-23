@@ -1,3 +1,4 @@
+export { createPlayBillingApi, type PlanOffer, type PlayBillingPlugin, type StorePurchase } from './api/playBilling'
 export { createStorePurchases, type StorePurchases } from './api/storePurchases'
 export type { OfferedPlan } from './lib/offeredPlans'
 export { useOfferRefresh } from './model/useOfferRefresh'
