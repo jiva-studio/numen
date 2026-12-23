@@ -31,17 +31,19 @@ type Settings interface {
 }
 
 // Parts are what an answerer works with: its settings, the model, the connections of llm.chat, the tools
-// of the host and the clock that ages conversations.
+// of the host, the transcripts kept across restarts and the clock that ages conversations.
 type Parts struct {
 	Store             Settings
 	Chat              ports.Chat
 	Models            ports.Models
 	Tools             ports.Tools
+	Transcripts       ports.Transcripts
 	Clock             ports.Clock
 	ReadScreenContext func(map[string]string) string
 }
 
-// Answerer carries out the tasks of the agent. A conversation continues from the transcript kept for it.
+// Answerer carries out the tasks of the agent. A conversation continues from the transcript kept for it, also after
+// the plugin was stopped and started again.
 type Answerer struct {
 	store             Settings
 	chat              ports.Chat
@@ -56,12 +58,12 @@ var _ acp.Runner = (*Answerer)(nil)
 
 // New returns an answerer over the parts.
 func New(parts Parts) (*Answerer, error) {
-	if parts.Store == nil || parts.Chat == nil || parts.Models == nil || parts.Tools == nil || parts.Clock == nil {
-		return nil, errors.New("an answerer needs settings, a chat, the connections of llm.chat, the tools and a clock")
+	if parts.Store == nil || parts.Chat == nil || parts.Models == nil || parts.Tools == nil || parts.Transcripts == nil || parts.Clock == nil {
+		return nil, errors.New("an answerer needs settings, a chat, the connections of llm.chat, the tools, the transcripts and a clock")
 	}
 	return &Answerer{
 		store: parts.Store, chat: parts.Chat, models: parts.Models, tools: parts.Tools,
-		history: newHistory(parts.Clock), running: &runningTasks{mu: sync.Mutex{}, cancels: map[*context.CancelFunc]bool{}, isClosed: false},
+		history: newHistory(parts.Transcripts, parts.Clock), running: &runningTasks{mu: sync.Mutex{}, cancels: map[*context.CancelFunc]bool{}, isClosed: false},
 		readScreenContext: parts.ReadScreenContext,
 	}, nil
 }

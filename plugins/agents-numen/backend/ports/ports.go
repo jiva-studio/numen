@@ -1,5 +1,5 @@
-// Package ports declares what the use cases of the agent require from the models, the tools of the host
-// and the clock, in the words of those use cases.
+// Package ports declares what the use cases of the agent require from the models, the tools of the host,
+// the kept transcripts and the clock, in the words of those use cases.
 package ports
 
 import (
@@ -25,6 +25,15 @@ type Models interface {
 type Tools interface {
 	ListTools(ctx context.Context) ([]conversation.Tool, error)
 	CallTool(ctx context.Context, name, arguments string, scope conversation.Scope) conversation.ToolResult
+}
+
+// Transcripts keep the transcript of each conversation while the plugin does not run. Read returns no messages for a
+// conversation that has none. Prune deletes the transcripts last used at usedUntil or before, and the ones used longest
+// ago past limit.
+type Transcripts interface {
+	Read(id string) (messages []conversation.Message, usedAt time.Time, err error)
+	Write(id string, messages []conversation.Message, usedAt time.Time) error
+	Prune(usedUntil time.Time, limit int) error
 }
 
 // Clock tells the time a conversation was last used.

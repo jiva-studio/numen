@@ -90,6 +90,10 @@ func takeReleasedTarget(s *Supervisors, pluginID string, now time.Time) []Target
 	if _, isRunning := sup.GetUsage(); !isRunning {
 		return nil
 	}
+	// The plugin asks from inside one call. A second one may be on its way, and the plugin has not seen it.
+	if sup.CountCalls() > 1 {
+		return nil
+	}
 	if run, ok := s.runs[pluginID]; ok {
 		run.isReleased = true
 	}
