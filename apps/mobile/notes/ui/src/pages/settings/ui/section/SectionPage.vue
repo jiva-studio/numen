@@ -42,6 +42,10 @@ const { settings, sync, subscription, problems } = props.screen
 const { tabTransition, language } = props.apis
 const isTransitionOpen = ref(false)
 const shownProblems = computed(() => problems.shown.value.filter((one) => one.section === props.section.id))
+const wordsProblem = computed(() => {
+  const notice = sync.recoveryWords.notice.value
+  return notice.isProblem ? notice.text : ''
+})
 const languages = [
   { id: 'auto', text: WORDS.automatic },
   ...DICTATION_LANGUAGES.map(([id, text]) => ({ id, text })),
@@ -82,6 +86,7 @@ function onChooseTransition(id: string): void {
     <AccountPage
       v-if="block === 'account'"
       :identity="sync.phoneIdentity.value"
+      :words-problem="wordsProblem"
       :is-replace-asked="sync.stage.value === 'replace'"
       :devices="screen.account.devices"
       :cloud-data="screen.account.cloudData"

@@ -52,6 +52,8 @@ async function tap(name: string | RegExp): Promise<void> {
 
 const getTitle = (screen: VueWrapper): string => screen.get('h1').text()
 
+const getAlerts = (screen: VueWrapper): string[] => screen.findAll('[role="alert"]').map((alert) => alert.text())
+
 async function writeCheckedWords(screen: VueWrapper, words: readonly string[]): Promise<void> {
   for (const field of screen.findAll('input')) {
     const position = Number((field.attributes('aria-label') ?? '').replace('Word ', ''))
@@ -382,6 +384,47 @@ describe('SettingsScreen with an identity without backup', () => {
 
     expect(getTitle(screen)).toBe('Account')
     expect(screen.find('[data-testid="recovery-words"]').exists()).toBe(false)
+    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: the screen lock was cancelled'])
+  })
+
+  it('says on the Account page why the core did not return the words', async () => {
+    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
+    core.failNext('getRecoveryWords')
+
+    await tap(/Back up your identity/)
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(core.calls.getRecoveryWords).toBe(1)
+    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: Numen is not responding; retrying'])
+  })
+
+  it('removes the problem from the Account page once a later attempt shows the words', async () => {
+    numenCore.checkScreenLock.mockRejectedValueOnce(new Error('the screen lock did not pass'))
+    const { screen } = await openSettings({ isBackedUp: false }, ['account'])
+    await tap(/Back up your identity/)
+    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: the screen lock did not pass'])
+
+    await tap(/Back up your identity/)
+    expect(getTitle(screen)).toBe('Recovery words')
+    expect(getAlerts(screen)).toEqual([])
+    await tap('Back')
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(getAlerts(screen)).toEqual([])
+  })
+
+  it('shows no problem on the Account page after Back from a check with wrong words', async () => {
+    const { screen } = await openSettings({ isBackedUp: false }, ['account'])
+    await tap(/Back up your identity/)
+    await tap('Written down')
+    await writeCheckedWords(screen, RECOVERY_WORDS.map(() => 'river'))
+    await tap('Continue')
+    expect(getAlerts(screen)).toEqual(['Some words are not valid.'])
+
+    await tap('Back')
+
+    expect(getTitle(screen)).toBe('Account')
+    expect(getAlerts(screen)).toEqual([])
   })
 })
 
