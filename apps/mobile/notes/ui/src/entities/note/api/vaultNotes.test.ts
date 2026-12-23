@@ -1,6 +1,6 @@
 /**
- * The notes of the vault as the phone lends them to a plugin, read through the real note client from a NoteService
- * held in memory.
+ * The notes of the vault as the phone lends them to a plugin, read through the real note and search clients from a
+ * core held in memory.
  */
 import { describe, expect, it } from 'vitest'
 import { NOTE_ERROR_CODE, NOTE_RELATION } from '@numen/core-client'
@@ -9,10 +9,36 @@ import { createMobileClients } from '@/shared/api/clients'
 import { createNoteApi } from './notes'
 import { createPhoneVaultNotes } from './vaultNotes'
 
-function createVaultNotes() {
+/** The notes of the two vaults on the phone, by the id of the vault. */
+const NOTES: Readonly<Record<string, readonly { path: string; title: string }[]>> = {
+  kitchen: [
+    { path: 'Bread.md', title: 'Bread' },
+    { path: 'baking/Breadcrumbs.md', title: 'Breadcrumbs' },
+    { path: 'Cooking.md', title: 'Cooking' },
+  ],
+  travel: [{ path: 'Bremen.md', title: 'Bremen' }],
+}
+
+function createVaultNotes({ isSearchBroken = false } = {}) {
+  let openVault = 'kitchen'
+  const searched: { query: string; limit: number }[] = []
   const asked: { paths: readonly string[]; depth: number }[] = []
   const written: { path: string; body: string; prose?: string; size?: bigint }[] = []
   const transport = createCoreTransport({
+    vaultsService: {
+      openVault: (request) => {
+        openVault = request.id
+        return {}
+      },
+    },
+    search: {
+      searchNames: ({ query, limit }) => {
+        if (isSearchBroken) throw new Error('the index is closed')
+        searched.push({ query, limit })
+        const found = NOTES[openVault]?.filter(({ title }) => title.startsWith(query)) ?? []
+        return { matches: found.map((note) => ({ note })) }
+      },
+    },
     notes: {
       listRelatedNotes: (request) => {
         asked.push({ paths: [...request.paths], depth: request.depth })
@@ -48,7 +74,13 @@ function createVaultNotes() {
     },
   })
   const clients = createMobileClients(transport)
-  return { notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)), asked, written }
+  return {
+    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
+    vaults: clients.vaults,
+    asked,
+    searched,
+    written,
+  }
 }
 
 describe('createPhoneVaultNotes', () => {
@@ -77,10 +109,40 @@ describe('createPhoneVaultNotes', () => {
     expect((await notes.read('Cooking.md')).body).toBe('salt\n')
   })
 
-  it('finds no note to link, since the phone has no search', async () => {
+  it('finds the notes whose titles start with the typed text, in any folder', async () => {
     const { notes } = createVaultNotes()
 
-    expect(await notes.findNotes('Bre')).toStrictEqual([])
+    expect(await notes.findNotes('Bre')).toStrictEqual([
+      { path: 'Bread.md', title: 'Bread' },
+      { path: 'baking/Breadcrumbs.md', title: 'Breadcrumbs' },
+    ])
+  })
+
+  it('asks for twenty notes when the plugin names no number, and for the number it names', async () => {
+    const { notes, searched } = createVaultNotes()
+
+    await notes.findNotes('Bre')
+    await notes.findNotes('Bre', 5)
+
+    expect(searched).toStrictEqual([
+      { query: 'Bre', limit: 20 },
+      { query: 'Bre', limit: 5 },
+    ])
+  })
+
+  it('finds only the notes of the vault that is open now', async () => {
+    const { notes, vaults } = createVaultNotes()
+    await notes.findNotes('Bre')
+
+    await vaults.openVault({ id: 'travel' })
+
+    expect(await notes.findNotes('Bre')).toStrictEqual([{ path: 'Bremen.md', title: 'Bremen' }])
+  })
+
+  it('fails when the search fails', async () => {
+    const { notes } = createVaultNotes({ isSearchBroken: true })
+
+    await expect(notes.findNotes('Bre')).rejects.toThrow()
   })
 
   it('reads a note with the version of the file it was read from', async () => {

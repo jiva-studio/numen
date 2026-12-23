@@ -73,7 +73,7 @@ async function startTwoPlugins() {
       showError: (text) => errors.push(text),
     }),
     commands: createNoteCommands(() => undefined),
-    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
+    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
     settings: createPluginSettingValues({
       read: () => Promise.resolve(asValue([])),

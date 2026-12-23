@@ -83,7 +83,7 @@ export async function startPlex(deps: PlexDeps) {
       showError,
     }),
     commands: createNoteCommands(deps.askNewNote),
-    notes: createPhoneVaultNotes(deps.clients.notes, notes),
+    notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
     settings: createPluginSettingValues({
       read: () => Promise.resolve(asValue([])),

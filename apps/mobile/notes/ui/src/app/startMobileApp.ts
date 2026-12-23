@@ -175,7 +175,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     commands: createNoteCommands(() => {
       focus.requested.value = { isNewNote: true }
     }),
-    notes: createPhoneVaultNotes(clients.notes, notes),
+    notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     settings: pluginSettings,
     wire,

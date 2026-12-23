@@ -1,6 +1,7 @@
 /**
  * What the core in memory reads out of the files of a made-up vault: the notes around one, with the siblings its
- * parents give it and the labels written on the links, and the notes whose prose holds the words of a search, with the position of each match.
+ * parents give it and the labels written on the links, the notes whose prose holds the words of a search, with the
+ * position of each match, and the notes whose titles have the typed words.
  */
 import { NOTE_MARKER, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import type { Entry } from './entries'
@@ -83,6 +84,22 @@ function findRanges(text: string, word: string) {
     ranges.push({ start: at, end: at + word.length })
   }
   return ranges
+}
+
+/** The notes with a title in which every typed word begins a word, at most `limit` of them. */
+export function findTitles(entries: readonly Entry[], query: string, limit: number) {
+  const typed = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return entries
+    .filter(({ path, title }) => {
+      const words = title.toLowerCase().split(/\s+/)
+      return (
+        path.endsWith('.md') &&
+        typed.length > 0 &&
+        typed.every((start) => words.some((word) => word.startsWith(start)))
+      )
+    })
+    .slice(0, limit)
+    .map(({ path, title }) => ({ note: { path, title } }))
 }
 
 export function findText(entries: readonly Entry[], query: string) {
