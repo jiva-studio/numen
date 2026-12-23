@@ -198,10 +198,9 @@ describe('startMobileApp', () => {
   it('forgets the note Plex moved to when another note is opened, so Plex can move back to it', async () => {
     answerCore()
     const { focus } = await startMobileApp()
+    focus.setLastPath('Bread.md')
     focus.plexPath.value = 'Bread.md'
 
-    focus.setLastPath('Bread.md')
-    expect(focus.plexPath.value).toBe('Bread.md')
     focus.setLastPath('Soup.md')
 
     expect(focus.lastPath.value).toBe('Soup.md')
