@@ -117,6 +117,23 @@ describe('the context menu of a long press while the same finger draws', () => {
   })
 })
 
+describe('a context menu while a pen draws', () => {
+  it('keeps the gesture and does not reach the page', () => {
+    const { gesture } = setUp()
+    gesture.begin('focus', pressOn(drawing(), 1, 'pen'))
+    const onPageContextMenu = vi.fn()
+    document.body.addEventListener('contextmenu', onPageContextMenu)
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+
+    document.body.dispatchEvent(event)
+    document.body.removeEventListener('contextmenu', onPageContextMenu)
+
+    expect(gesture.from.value).toBe('focus')
+    expect(event.defaultPrevented).toBe(true)
+    expect(onPageContextMenu).not.toHaveBeenCalled()
+  })
+})
+
 describe('a second press while a gesture is under way', () => {
   it('removes the listeners of the first pointer', () => {
     const add = vi.spyOn(window, 'addEventListener')
