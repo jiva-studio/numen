@@ -176,13 +176,15 @@ describe('useUsageRefresh', () => {
     const phone = createPhone()
     await phone.start()
     await phone.answer(HALF)
-    void phone.api.getUsage()
+    const opening = phone.api.getUsage()
     await flushPromises()
     expect(phone.countReads()).toBe(2)
 
     await phone.clock.runNext()
 
     expect(phone.countReads()).toBe(2)
+    await phone.answer(FULL)
+    expect(await opening).toStrictEqual({ ok: true, value: FULL })
   })
 
   it('reads nothing on a phone without an identity, and starts once the phone has one', async () => {

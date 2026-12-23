@@ -51,6 +51,32 @@ Feature: Used allowance on the phone
         | no subscription |
         | the plan "Plus" |
 
+  Rule: The phone reads the used allowance while Numen is open
+
+    Scenario: The phone reads the used allowance when Numen opens
+      Given the phone has an identity
+      And 50 percent of the allowance is used
+      When the person opens Numen on the phone
+      Then the phone reads the used allowance
+
+    Scenario: The phone reads the used allowance when the person comes back
+      Given the phone has an identity
+      And Numen is hidden on the phone
+      When the person returns to Numen on the phone
+      Then the phone reads the used allowance
+
+    Scenario: The phone reads the used allowance every five minutes
+      Given the phone has an identity
+      And Numen is open on the phone
+      When five minutes pass
+      Then the phone reads the used allowance
+
+    Scenario: A phone without an identity does not read the used allowance
+      Given the phone has no identity
+      When the person opens Numen on the phone
+      Then the phone does not read the used allowance
+      And the phone has no identity
+
   Rule: The phone shows no used allowance that it does not know
 
     Scenario: A phone without an identity shows no used allowance

@@ -1,11 +1,11 @@
 ---
 title: Privacy Policy
-updated: 22 December 2026
+updated: 23 December 2026
 ---
 
 ## Summary
 
-- The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service, with the one exception of clause 2.3.
+- The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service, with the one exception of clause 2.3: on a phone with an Identity, it asks Numen Compute how much of your allowance is used.
 - The first use of Numen Sync or Numen Compute creates an Identity on your device, which replaces an account with a name and a password. Our account server holds its public key and the list of its devices. It deletes an Identity that holds nothing but its sign-ins 30 days after its last use, and any other Identity 12 months after its last use or after the end of its last paid period, whichever is later.
 - This website uses no analytics, no advertising and no cookies.
 
@@ -19,7 +19,7 @@ updated: 22 December 2026
 
 **2.2** A feature that connects to a service sends data to that service when you use it, as described in the documents of that service. For Numen Sync, see the [Privacy Policy of Numen Sync](/sync/privacy). For Numen Compute, see the [Privacy Policy of Numen Compute](/compute/privacy).
 
-**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute. There is one exception: when the application has an Identity and you open the list of vaults or the subscription page on the phone, it signs in to Numen Compute and asks how much of your monthly allowance is used.
+**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute. There is one exception: on a phone, while the application has an Identity and is on the screen, it signs in to Numen Compute and asks how much of your monthly allowance is used. It asks when it starts, when you return to it, every five minutes, when it gets an Identity, and when you open the list of vaults or the subscription page.
 
 **2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
 

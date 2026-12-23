@@ -9,6 +9,7 @@
 import { computed, defineComponent, h, markRaw, ref } from 'vue'
 import { Unplug } from '@lucide/vue'
 import { ErrorScreen } from '@numen/mobile-ui'
+import { useUsageRefresh } from '@/entities/usage'
 import type { Vault } from '@/entities/vault'
 import { START_WORDS, useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
@@ -33,6 +34,7 @@ const {
 const message = ref('')
 const language = useDictationLanguage()
 const tabTransition = useTabTransition()
+useUsageRefresh(() => services.value?.menu.usage)
 const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 const plexPreview = markRaw(
   defineComponent(() => () => {

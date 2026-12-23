@@ -14,11 +14,19 @@ export interface UsageApi {
   readonly usage: Readonly<Ref<Usage | undefined>>
   /**
    * Reads the usage of the identity of the phone; fails without an identity, and creates none. A usage that was read
-   * replaces `usage`, unless a later read began or the identity changed meanwhile; a failed read leaves it.
+   * replaces `usage`, unless a later read began or the identity changed meanwhile; a failed read leaves it. While a
+   * read of `refreshUsage` waits for its answer, returns that answer and starts no other.
    */
   getUsage(): Promise<Result<Usage, string>>
-  /** Hides `usage` at once and shows it again only if it belongs to the identity the phone has now; asks no server. */
+  /** Reads the usage as `getUsage` does; reads nothing without an identity or while another read waits for its answer. */
+  refreshUsage(): Promise<void>
+  /** Hides `usage` at once, shows it again only if it belongs to the identity the phone has now, and reads a new one. */
   reloadForIdentity(): void
+}
+
+interface PendingRead {
+  readonly isRefresh: boolean
+  readonly answer: Promise<Result<Usage, string>>
 }
 
 export function createUsageApi(
@@ -28,6 +36,7 @@ export function createUsageApi(
 ): UsageApi {
   const store = createUsageStore(device)
   let revision = 0
+  let pending: PendingRead | undefined
   runInBackground(store.load(), reportFailure)
 
   async function callGetUsage(): Promise<Result<Usage, string>> {
@@ -38,23 +47,49 @@ export function createUsageApi(
       : asFailure('The answer holds no usage.')
   }
 
+  async function readUsage(): Promise<Result<Usage, string>> {
+    revision += 1
+    const own = revision
+    const account = await store.readAccount()
+    const answer = await callGetUsage()
+    const currentAccount = await store.readAccount()
+    if (own === revision && answer.ok && account !== undefined && account === currentAccount) {
+      store.save(account, answer.value)
+    }
+    return answer
+  }
+
+  function startRead(isRefresh: boolean): Promise<Result<Usage, string>> {
+    const read: PendingRead = {
+      isRefresh,
+      answer: readUsage().finally(() => {
+        if (pending === read) pending = undefined
+      }),
+    }
+    pending = read
+    return read.answer
+  }
+
+  const isReading = (): boolean => pending !== undefined
+
+  async function refreshUsage(): Promise<void> {
+    store.hideExpiredUsage()
+    if (isReading() || (await store.readAccount()) === undefined || isReading()) return
+    await startRead(true)
+  }
+
   return {
     usage: store.usage,
-    getUsage: async () => {
-      revision += 1
-      const own = revision
+    getUsage: () => {
       store.hideExpiredUsage()
-      const account = await store.readAccount()
-      const answer = await callGetUsage()
-      const currentAccount = await store.readAccount()
-      if (own === revision && answer.ok && account !== undefined && account === currentAccount) {
-        store.save(account, answer.value)
-      }
-      return answer
+      return pending?.isRefresh === true ? pending.answer : startRead(false)
     },
+    refreshUsage,
     reloadForIdentity: () => {
       revision += 1
+      pending = undefined
       runInBackground(store.load(), reportFailure)
+      runInBackground(refreshUsage(), reportFailure)
     },
   }
 }
