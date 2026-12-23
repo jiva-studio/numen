@@ -26,6 +26,7 @@ import { WORDS } from '../../words'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   identity: PhoneIdentity | undefined
+  wordsProblem: string
   isReplaceAsked: boolean
   devices: Devices
   cloudData: CloudDataState
@@ -89,14 +90,17 @@ function onDeleteCloudData(): void {
     <SettingsGroup v-if="identity.isBackedUp" :title="WORDS.recoveryWords">
       <ValueRow :title="WORDS.wordsChecked" :detail="WORDS.noKeptWords" is-static />
     </SettingsGroup>
-    <SettingsGroup v-else>
-      <ValueRow
-        :title="WORDS.restoreFromWords"
-        :detail="WORDS.restoreFromWordsDetail"
-        data-testid="restore-from-words"
-        @open="emit('restore')"
-      />
-    </SettingsGroup>
+    <template v-else>
+      <PageNote v-if="wordsProblem" tone="alarm" role="alert">{{ wordsProblem }}</PageNote>
+      <SettingsGroup>
+        <ValueRow
+          :title="WORDS.restoreFromWords"
+          :detail="WORDS.restoreFromWordsDetail"
+          data-testid="restore-from-words"
+          @open="emit('restore')"
+        />
+      </SettingsGroup>
+    </template>
     <PageNote v-for="text in devices.joined.value" :key="text" role="status">{{ text }}</PageNote>
     <SettingsGroup :title="WORDS.devices">
       <ValueRow
