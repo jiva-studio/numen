@@ -90,7 +90,8 @@ const (
 )
 
 // Plan is a plan the server sells. PriceCents is the price of one Period. UsageMultiple is its usage as a
-// multiple of the smallest plan, 0 when the server does not tell it.
+// multiple of the smallest plan, 0 when the server does not tell it. StoreProducts holds only products of stores this
+// version knows, and is nil when there is none.
 type Plan struct {
 	ID            string
 	Name          string
@@ -101,4 +102,12 @@ type Plan struct {
 	IsChargedNow  *bool
 	IsRecommended bool
 	UsageMultiple uint32
+	StoreProducts []StoreProduct
+}
+
+// StoreProduct names a plan in an app store. BasePlanID is empty for a store without base plans.
+type StoreProduct struct {
+	Store      Store
+	ProductID  string
+	BasePlanID string
 }

@@ -3,6 +3,7 @@ package subscription_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -172,7 +173,34 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 		{ID: "basic-yearly", Name: "Basic", QuotaBytes: 10 << 30, IsChargedNow: &immediate, PriceCents: 4800, Currency: "USD", Period: domain.PeriodYear},
 		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth, IsRecommended: true, UsageMultiple: 5},
 	}
-	if !slices.Equal(got, want) {
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("plans = %+v, want %+v", got, want)
+	}
+}
+
+func TestListPlans_KeepsTheProductsOfTheStoresItKnows(t *testing.T) {
+	plans := []accountprotocol.Plan{
+		{ID: "plus", StoreProducts: []accountprotocol.StoreProduct{
+			{Store: accountv1.SubscriptionStore(99), ProductID: "plus.other", BasePlanID: "monthly"},
+			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY, ProductID: "plus", BasePlanID: "monthly"},
+			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_APP_STORE, ProductID: "plus.monthly"},
+		}},
+		{ID: "max", StoreProducts: []accountprotocol.StoreProduct{{Store: accountv1.SubscriptionStore(99), ProductID: "max.other"}}},
+	}
+
+	got, err := subscription.NewListPlans(subscription.Deps{Subscriptions: serveradapter.NewSubscriptionAccess(server{plans: plans})}).Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []domain.Plan{
+		{ID: "plus", Period: domain.PeriodMonth, StoreProducts: []domain.StoreProduct{
+			{Store: domain.StoreGooglePlay, ProductID: "plus", BasePlanID: "monthly"},
+			{Store: domain.StoreAppStore, ProductID: "plus.monthly"},
+		}},
+		{ID: "max", Period: domain.PeriodMonth},
+	}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("plans = %+v, want %+v", got, want)
 	}
 }
