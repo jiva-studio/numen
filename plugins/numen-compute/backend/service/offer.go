@@ -8,7 +8,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/signin"
 )
 
-// recordedSessions are the sessions of this device, whose every sign-in the offer of transcription to the agent takes.
+// recordedSessions are the sessions of this device, whose every sign-in the offer of the tools of Compute to the agent
+// takes.
 type recordedSessions struct {
 	sessions *signin.SignIn
 	offer    *agentoffer.Offer

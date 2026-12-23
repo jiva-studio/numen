@@ -1,5 +1,5 @@
-// Package agentoffer keeps whether this device can offer the agent transcript_create of Numen Compute: while it holds
-// an identity and the last sign-in, which a use of Compute by the person made, gave it a session. The offer never signs
+// Package agentoffer keeps whether this device can offer the agent the tools of Numen Compute: while it holds an
+// identity and the last sign-in, which a use of Compute by the person made, gave it a session. The offer never signs
 // in itself. The answer is kept across restarts, and the host is notified each time it changes, so the host lists the
 // tools of the plugin again.
 package agentoffer
@@ -50,7 +50,7 @@ type Deps struct {
 	Report   ReportFault
 }
 
-// Offer is whether transcript_create of Numen Compute can be offered. It starts from the answer the store keeps, which
+// Offer is whether the tools of Numen Compute can be offered. It starts from the answer the store keeps, which
 // is the last answer the host was notified of, so the host lists what the plugin offers until an answer differs.
 type Offer struct {
 	deps Deps
@@ -163,7 +163,7 @@ func (o *Offer) take(ctx context.Context, isAvailable bool) {
 	}
 	o.isDelivered = true
 	if err := o.deps.Store.Write(isAvailable); err != nil {
-		o.deps.Report("keep the offer of transcription to the agent", err)
+		o.deps.Report("keep the offer of the tools of Compute to the agent", err)
 	}
 }
 

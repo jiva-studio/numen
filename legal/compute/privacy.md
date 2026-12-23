@@ -1,13 +1,13 @@
 ---
 title: Numen Compute Privacy Policy
-updated: 22 December 2026
+updated: 23 December 2026
 ---
 
-Numen Compute (the “Service”) transcribes recordings and dictation, turns texts into vectors for search by meaning and answers chat requests of the Numen agent, for the Numen application. The Identity, the account server and the Recovery Words are described in clause 3 of the [Privacy Policy](/privacy) of the Numen application. The [Numen Compute Terms of Service](/compute/terms) apply to the use of the Service.
+Numen Compute (the “Service”) transcribes recordings and dictation, turns texts into vectors for search by meaning and answers chat requests of the Numen agent and searches the web and reads web pages for it, for the Numen application. The Identity, the account server and the Recovery Words are described in clause 3 of the [Privacy Policy](/privacy) of the Numen application. The [Numen Compute Terms of Service](/compute/terms) apply to the use of the Service.
 
 ## Summary
 
-- The Service receives only what you ask it to process: a recording you transcribe, the sound while you dictate, the text of the pieces of your notes you index, your search queries and the chat requests of the agent. It returns the result and keeps none of them.
+- The Service receives only what you ask it to process: a recording you transcribe, the sound while you dictate, the text of the pieces of your notes you index, your search queries, the chat requests of the agent, and the web searches and web pages the agent asks for. It returns the result and keeps none of them.
 - It does not receive the names or paths of your files, except in the chat requests of the Numen agent (clause 2.1), and does not read or store your name, your email address or your payment card details.
 - It keeps counters of how much each Identity used, to apply the limits.
 
@@ -17,11 +17,11 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 
 ## 2. Data we process
 
-**2.1** Content you send: a recording when you transcribe it, the sound while you dictate, the text of each piece of a note or a document when you index it through a connection of the Service, each search query you make through it, and each chat request of the Numen agent when it uses a model of the Service. A chat request contains the conversation with the agent, the instructions of the agent and the results of its tools, which can include text of your notes. The paths, names and identifiers of your files stay on your device, except in a chat request: the tools of the agent name the notes they read or change, so a chat request can contain their paths and names. Purpose: providing the result you asked for. Basis: performance of the contract. The Service passes the content to the provider of clause 4 and returns the result. It does not write the content into its database or its logs.
+**2.1** Content you send: a recording when you transcribe it, the sound while you dictate, the text of each piece of a note or a document when you index it through a connection of the Service, each search query you make through it, each chat request of the Numen agent when it uses a model of the Service, and each web search query of the Numen agent and the address of each web page it reads. A chat request contains the conversation with the agent, the instructions of the agent and the results of its tools, which can include text of your notes. The paths, names and identifiers of your files stay on your device, except in a chat request: the tools of the agent name the notes they read or change, so a chat request can contain their paths and names. Purpose: providing the result you asked for. Basis: performance of the contract. The Service passes the content to the providers of clause 4 and returns the result. It does not write the content into its database or its logs.
 
 **2.2** Identity data: the data the account server holds for the Identity, as clause 3.2 of the [Privacy Policy](/privacy) states, used to open a session. Purpose: providing the Service. Basis: performance of the contract.
 
-**2.3** Usage data: for each Identity, each period of the allowance, each day and each feature (transcription and dictation, search by meaning, chat), what the requests cost with the providers of clause 4, without their content. Purpose: applying the free allowance and the allowance of the Plan. Basis: performance of the contract.
+**2.3** Usage data: for each Identity, each period of the allowance, each day and each feature (transcription and dictation, search by meaning, chat, search of the web), what the requests cost with the providers of clause 4, without their content. Purpose: applying the free allowance and the allowance of the Plan. Basis: performance of the contract.
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no content, name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 
@@ -32,6 +32,8 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 ## 4. Providers that process the content
 
 **4.1** Deepgram (Deepgram, Inc.) transcribes recordings and dictation. OpenRouter (OpenRouter, Inc.) passes texts and queries to be turned into vectors, and chat requests, to the host of the model (for example Google for a Gemini model), which returns the result. We use these providers with zero data retention: they keep no content after the answer and do not use it to train models. They act as processors on our behalf and receive the content of clause 2.1 only, without the Identity.
+
+**4.2** Perplexity (Perplexity AI, Inc.) receives the web search queries of the Numen agent and the addresses of the web pages it reads, and returns the search results and the text of the pages. Under its API terms, Perplexity does not use them to train models. Zero data retention is not the default of its API, so Perplexity may keep the queries and addresses as its API terms and data processing addendum allow. It acts as a processor on our behalf and receives these queries and addresses only, without the Identity.
 
 ## 5. Network addresses
 
@@ -45,7 +47,7 @@ Numen Compute (the “Service”) transcribes recordings and dictation, turns te
 
 ## 7. Retention
 
-**7.1** The content of clause 2.1 is not kept after the answer is returned.
+**7.1** The Service does not keep the content of clause 2.1 after the answer is returned. Deepgram and OpenRouter do not keep it either. Perplexity may keep the web search queries and page addresses as clause 4.2 states.
 
 **7.2** Usage data is deleted with the Identity, as clause 3.4 of the [Privacy Policy](/privacy) states.
 

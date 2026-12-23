@@ -1,7 +1,8 @@
 // Package fakecompute is a local Compute server for tests without the network: the OpenAI-compatible endpoints of
 // embeddings, chat completions and models and the pre-recorded transcription endpoint of Deepgram behind a bearer
 // session, with vectors made from the texts, replies and utterances set by the test and a limit of tokens, and the
-// streaming recognition of Deepgram with the texts a test sets, and the usage of the allowance a test sets.
+// streaming recognition of Deepgram with the texts a test sets, the usage of the allowance a test sets, and the search
+// and page reading of Perplexity with the results and pages a test sets.
 package fakecompute
 
 import (
@@ -81,6 +82,11 @@ type Server struct {
 	usedPercent   int
 	resetAt       time.Time
 	usageReads    int
+	searchResults []SearchResult
+	pages         map[string]Page
+	searches      []SearchRequest
+	contexts      []ContextRequest
+	webFailure    int
 }
 
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
@@ -89,6 +95,7 @@ func New(token string) *Server {
 	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, limitCode: LimitReached, embedded: nil,
 		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, isWithoutPlan: false, modelLists: 0, replies: nil, chats: nil,
 		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil, usedPercent: 0, resetAt: time.Unix(LimitEnd, 0), usageReads: 0,
+		searchResults: nil, pages: map[string]Page{}, searches: nil, contexts: nil, webFailure: 0,
 	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
 	s.mux.HandleFunc("POST "+ChatPath, s.serveChat)
@@ -96,6 +103,8 @@ func New(token string) *Server {
 	s.mux.HandleFunc("POST "+ListenPath, s.serveListen)
 	s.mux.HandleFunc("GET "+ListenPath, s.serveListenStream)
 	s.mux.HandleFunc("GET "+UsagePath, s.serveUsage)
+	s.mux.HandleFunc("POST "+SearchPath, s.serveSearch)
+	s.mux.HandleFunc("POST "+ContextPath, s.serveContext)
 	return s
 }
 
@@ -103,8 +112,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
-// SetTokenLimit sets how many tokens the server embeds before it answers 429 until LimitEnd; a chat request or a
-// transcription counts as one token.
+// SetTokenLimit sets how many tokens the server embeds before it answers 429 until LimitEnd; a chat request, a
+// transcription, a search or a page reading counts as one token.
 func (s *Server) SetTokenLimit(limit int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

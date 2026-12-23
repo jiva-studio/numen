@@ -55,14 +55,24 @@ func startComputeStandIn(t *testing.T) computeStandIn {
 
 func startPhoneWithoutIdentityOnCompute(t *testing.T, stand computeStandIn) *phone {
 	t.Helper()
+	return startPhoneWithComputeSettings(t, stand, "")
+}
+
+func startPhoneWithComputeSettings(t *testing.T, stand computeStandIn, extra string) *phone {
+	t.Helper()
 	dir := t.TempDir()
-	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q}}`, computePlugin, stand.url, stand.signIn.URL))
+	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q%s}}`, computePlugin, stand.url, stand.signIn.URL, extra))
 	return startPhone(t, dir, newMemoryKeyVault())
 }
 
 func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
 	t.Helper()
-	p := startPhoneWithoutIdentityOnCompute(t, stand)
+	return startPhoneOnComputeWith(t, stand, "")
+}
+
+func startPhoneOnComputeWith(t *testing.T, stand computeStandIn, extra string) (*phone, numenv1connect.ConnectionCallServiceClient) {
+	t.Helper()
+	p := startPhoneWithComputeSettings(t, stand, extra)
 	createIdentity(t, p)
 	client := numenv1connect.NewConnectionCallServiceClient(
 		&http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port),
@@ -345,28 +355,28 @@ func TestThePhoneAgentIsOfferedTheTranscriptionOfComputeOnceSignedIn(t *testing.
 	row := rows.Msg.GetRows()[0]
 	model := listAgentModels(ctx, t, client, row)[0]
 
-	runTasksUntilTranscriptionIsOffered(ctx, t, stand, client, row, model.GetValue(), getOpenVaultID(t, p))
+	runTasksUntilToolIsOffered(ctx, t, stand, client, row, model.GetValue(), getOpenVaultID(t, p), "transcript_create")
 }
 
-func runTasksUntilTranscriptionIsOffered(
-	ctx context.Context, t *testing.T, stand computeStandIn, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, model, vaultID string,
+func runTasksUntilToolIsOffered(
+	ctx context.Context, t *testing.T, stand computeStandIn, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, model, vaultID, tool string,
 ) {
 	t.Helper()
-	for task := 1; !isTranscriptionOffered(stand); task++ {
+	for task := 1; !isToolOffered(stand, tool); task++ {
 		runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{
 			Prompt: "Transcribe the lecture", Conversation: fmt.Sprintf("lecture-%d", task), VaultId: vaultID,
 		})
 		select {
 		case <-ctx.Done():
-			t.Fatal("no request of the agent to Numen Compute offered transcript_create")
+			t.Fatalf("no request of the agent to Numen Compute offered %s", tool)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
 }
 
-func isTranscriptionOffered(stand computeStandIn) bool {
+func isToolOffered(stand computeStandIn, tool string) bool {
 	sent := stand.compute.ListChatRequests()
-	return len(sent) > 0 && strings.Contains(string(sent[len(sent)-1].Body), `"transcript_create"`)
+	return len(sent) > 0 && strings.Contains(string(sent[len(sent)-1].Body), `"`+tool+`"`)
 }
 
 func runAgentTask(ctx context.Context, t *testing.T, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, model string, task *acp.TaskRequest) {
@@ -409,7 +419,7 @@ func TestTheRequestsOfAConversationRepeatTheStartOfTheRequestBefore(t *testing.T
 	model := listAgentModels(ctx, t, client, row)[0].GetValue()
 	vaultID := getOpenVaultID(t, p)
 	// The first chat signs in, which adds a tool of Compute to the requests after it.
-	runTasksUntilTranscriptionIsOffered(ctx, t, stand, client, row, model, vaultID)
+	runTasksUntilToolIsOffered(ctx, t, stand, client, row, model, vaultID, "transcript_create")
 	signedIn := len(stand.compute.ListChatRequests())
 	plex := map[string]string{"app/screen": `{"kind":"plex","notePath":"Heron.md"}`}
 
@@ -568,4 +578,126 @@ func TestThePhoneUndoesTheChangeTheAgentMadeToANote(t *testing.T) {
 	if after, err := os.ReadFile(note); err != nil || string(after) != string(before) {
 		t.Errorf("Heron.md after Undo = %q, %v, want %q", after, err, before)
 	}
+}
+
+type webAgent struct {
+	phone   *phone
+	client  numenv1connect.ConnectionCallServiceClient
+	row     *v1.CallRow
+	model   string
+	vaultID string
+}
+
+func startWebAgent(t *testing.T, stand computeStandIn) webAgent {
+	t.Helper()
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetSearchResults(
+		fakecompute.SearchResult{Title: "Green tea", URL: "https://example.org/tea", Snippet: "Leaves of the tea plant.", Date: "2026-03-01", LastUpdated: ""},
+		fakecompute.SearchResult{Title: "Coffee beans", URL: "https://example.org/coffee", Snippet: "Seeds of the coffee plant.", Date: "", LastUpdated: ""},
+	)
+	stand.compute.SetPages(fakecompute.Page{URL: "https://example.org/tea", Title: "Green tea", Markdown: "# Green tea\n\nSteep the leaves for two minutes.\n"})
+	p, client := startPhoneOnComputeWith(t, stand, `,"offerTranscriptionToAgent":false`)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0].GetValue()
+	vaultID := getOpenVaultID(t, p)
+	runTasksUntilToolIsOffered(ctx, t, stand, client, row, model, vaultID, "web_search")
+	return webAgent{phone: p, client: client, row: row, model: model, vaultID: vaultID}
+}
+
+// With Transcribe with Numen Compute off, the agent of the phone is offered the search of the web: it searches once
+// for two topics, reads a page, and writes a note that lists the page under Sources. Each result reaches the model.
+func TestThePhoneAgentWritesANoteFromTheWebWithItsSource(t *testing.T) {
+	stand := startComputeStandIn(t)
+	agent := startWebAgent(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	p, client, row, model, vaultID := agent.phone, agent.client, agent.row, agent.model, agent.vaultID
+	if isToolOffered(stand, "transcript_create") {
+		t.Fatal("the agent is offered transcript_create with Transcribe with Numen Compute off")
+	}
+	signedIn := len(stand.compute.ListChatRequests())
+	stand.compute.SetReplies(
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_search", Arguments: `{"queries":["green tea","coffee beans"]}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_fetch", Arguments: `{"url":"https://example.org/tea"}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{
+			Name: "note_create", Arguments: `{"title":"Green tea","text":"# Green tea\n\nSteep the leaves for two minutes.\n\n## Sources\n\n- https://example.org/tea\n"}`,
+		}}},
+		fakecompute.Reply{Text: "I wrote the note on green tea."},
+	)
+
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Add notes on green tea and coffee beans", Conversation: "tea", VaultId: vaultID})
+
+	searches := stand.compute.ListSearchRequests()
+	if len(searches) != 1 || !slices.Equal(searches[0].Query, []string{"green tea", "coffee beans"}) || searches[0].SearchType != "fast" {
+		t.Errorf("Numen Compute got the searches %+v, want one fast search of both topics", searches)
+	}
+	if pages := stand.compute.ListContextRequests(); len(pages) != 1 || !slices.Equal(pages[0].URLs, []string{"https://example.org/tea"}) {
+		t.Errorf("Numen Compute got the page readings %+v, want the page on green tea", pages)
+	}
+	sent := stand.compute.ListChatRequests()[signedIn:]
+	if len(sent) != 4 || !strings.Contains(string(sent[1].Body), "https://example.org/coffee") || !strings.Contains(string(sent[2].Body), "Steep the leaves") {
+		t.Errorf("Numen Compute got %d chats, want four with the results and the page given to the model", len(sent))
+	}
+	text, err := os.ReadFile(filepath.Join(p.dir, "vault", "Green tea.md"))
+	if err != nil || !strings.Contains(string(text), "## Sources\n\n- https://example.org/tea") {
+		t.Errorf("Green tea.md = %q, %v, want the page under Sources", text, err)
+	}
+}
+
+// A search over the monthly limit gives the model the day the limit ends, the next chat is refused, the task stops as
+// rate limited without a note, and the phone shows the limit.
+func TestThePhoneAgentWritesNoNoteWhenTheSearchIsOverTheLimit(t *testing.T) {
+	stand := startComputeStandIn(t)
+	agent := startWebAgent(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	p, client, row, model, vaultID := agent.phone, agent.client, agent.row, agent.model, agent.vaultID
+	stand.compute.SetTokenLimit(len(stand.compute.ListChatRequests()) + 1)
+	stand.compute.SetReplies(
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_search", Arguments: `{"queries":["green tea"]}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Green tea","text":"Tea."}`}}},
+	)
+	payload, err := proto.Marshal(&acp.TaskRequest{Prompt: "Add a note on green tea", Conversation: "tea-limit", VaultId: vaultID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stream, err := client.Call(ctx, connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+		PluginId: "app", Operation: acp.OperationTask, Payload: payload, Priority: v1.Priority_PRIORITY_INTERACTIVE,
+		PreferredRow: &v1.PreferredRow{ConnectionId: row.GetConnectionId(), Options: map[string]string{"model": model}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failure *v1.CallFailure
+	for stream.Receive() {
+		if stopped := stream.Msg().GetFailure(); stopped != nil {
+			failure = stopped
+		}
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatal(err)
+	}
+
+	failures := failure.GetFailures()
+	if len(failures) == 0 || failures[len(failures)-1].GetCode() != v1.FailureReason_FAILURE_REASON_RATE_LIMITED {
+		t.Errorf("the task ended with %v, want a rate-limited stop", failure)
+	}
+	if searches := stand.compute.ListSearchRequests(); len(searches) != 1 {
+		t.Errorf("Numen Compute got %d searches, want one", len(searches))
+	}
+	sent := stand.compute.ListChatRequests()
+	if last := string(sent[len(sent)-1].Body); !strings.Contains(last, "the monthly limit is reached until 2027-01-01") {
+		t.Errorf("the last chat gave the model %s, want the day the limit ends", last)
+	}
+	if _, err := os.Stat(filepath.Join(p.dir, "vault", "Green tea.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the vault holds Green tea.md (%v), want no note", err)
+	}
+	expectMonthlyLimit(ctx, t, p)
 }

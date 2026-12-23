@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/web"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 )
 
@@ -42,4 +43,30 @@ func (l Listener) OpenListen(ctx context.Context, address, token string, stream 
 	listening, err := l.server.OpenListen(ctx, address, token, stream)
 	l.limits.Update(ctx, err)
 	return listening, err
+}
+
+// WebServer is the search of the web and the reading of pages of the Compute server that keeps the health item of the
+// limit.
+type WebServer struct {
+	server ports.WebServer
+	limits *Notice
+}
+
+// NewWebServer returns server with its answers given to limits.
+func NewWebServer(server ports.WebServer, limits *Notice) WebServer {
+	return WebServer{server: server, limits: limits}
+}
+
+// SearchWeb runs the search and reports or clears the limit by the answer.
+func (w WebServer) SearchWeb(ctx context.Context, address, token string, search web.Search) ([]web.Result, error) {
+	results, err := w.server.SearchWeb(ctx, address, token, search)
+	w.limits.Update(ctx, err)
+	return results, err
+}
+
+// FetchPage reads the page and reports or clears the limit by the answer.
+func (w WebServer) FetchPage(ctx context.Context, address, token, pageURL string) (web.Page, error) {
+	page, err := w.server.FetchPage(ctx, address, token, pageURL)
+	w.limits.Update(ctx, err)
+	return page, err
 }

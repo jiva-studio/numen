@@ -47,7 +47,7 @@ func newAgentTools(t *testing.T) *agentTools {
 	t.Cleanup(gate.Close)
 	release := sync.OnceFunc(func() { close(released) })
 	t.Cleanup(release)
-	registry, err := newTools(w.transcriber, w.settings, w.built.offer)
+	registry, err := newTools(w.transcriber, w.settings, w.built.offer, w.built.web)
 	if err != nil {
 		t.Fatal(err)
 	}

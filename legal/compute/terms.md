@@ -1,6 +1,6 @@
 ---
 title: Numen Compute Terms of Service
-updated: 22 December 2026
+updated: 23 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -9,9 +9,9 @@ updated: 22 December 2026
 
 **1.2** “You” means the individual who holds an Identity. “Identity” has the meaning given in clause 3 of the [Privacy Policy](/privacy) of the Numen application.
 
-**1.3** The Service transcribes recordings and dictation, turns texts into vectors for search by meaning and answers chat requests of the Numen agent, for the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
+**1.3** The Service transcribes recordings and dictation, turns texts into vectors for search by meaning and answers chat requests of the Numen agent and searches the web and reads web pages for it, for the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.3.1** The Service passes recordings and dictation to Deepgram, and texts, search queries and chat requests to OpenRouter, which passes them to the host of the model, such as Google. Clause 4 of the [Numen Compute Privacy Policy](/compute/privacy) states what each of them receives.
+**1.3.1** The Service passes recordings and dictation to Deepgram, and texts, search queries and chat requests to OpenRouter, which passes them to the host of the model, such as Google, and the web search queries of the agent and the addresses of the web pages it reads to Perplexity. Clause 4 of the [Numen Compute Privacy Policy](/compute/privacy) states what each of them receives.
 
 **1.4** You agree to these Terms when you first use the Service through the Numen application.
 
@@ -21,7 +21,7 @@ updated: 22 December 2026
 
 **2.2** A Subscription includes a monthly allowance, the size of which depends on the Plan. “Subscription” and “Plan” have the meaning given in the [Numen Sync Terms of Service](/sync/terms), which also state the prices, the renewal and the cancellation. The [Refund Policy](/sync/refunds) applies to the payment.
 
-**2.3** The allowance is shared by all parts of the Service: transcription and dictation, chat requests, and search by meaning. How much of it a request uses depends on the length of the request and on the model. A long recording or a long conversation uses more than a short one.
+**2.3** The allowance is shared by all parts of the Service: transcription and dictation, chat requests, search by meaning, and the search of the web. How much of it a request uses depends on the length of the request and on the model. A long recording or a long conversation uses more than a short one.
 
 **2.4** The allowance of a Plan starts again every month on the day of purchase, and the free allowance on the day the account of the Identity was created (UTC). In a month without that day, it starts again on the last day. An unused part is not carried over.
 
