@@ -1,13 +1,13 @@
 /**
  * The agent button and its message field: at rest, open, holding words,
- * pinned, dictating with one tap to start and one to stop, and the scroll of
- * a text longer than the field. A tap on the microphone in the first story
+ * pinned, dictating with one tap to start and one to stop or while a finger is
+ * held down, and the scroll of a text longer than the field. A tap on the microphone in the first story
  * dictates with a simulated voice.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
 import { nextTick, ref } from 'vue'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
@@ -139,6 +139,12 @@ async function startDictation(canvas: HTMLElement): Promise<void> {
 
 const stopDictation = (canvas: HTMLElement) => userEvent.click(getAgent(canvas, 'Stop dictation'))
 
+const holdDown = (target: HTMLElement) =>
+  fireEvent.pointerDown(target, { pointerId: 1, button: 0, pointerType: 'touch' })
+
+const liftFinger = (target: HTMLElement) =>
+  fireEvent.pointerUp(target, { pointerId: 1, button: 0, pointerType: 'touch' })
+
 async function hearFrame(words: string): Promise<void> {
   manualDictation.writeFrame(words)
   await waitForLayout()
@@ -181,6 +187,35 @@ export const DictatesWithTapsAndGoesOn: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Send' }))
     await expect(args.onRecord).toHaveBeenCalledTimes(4)
     await expect(args.onSend).toHaveBeenCalledWith('Turn the compost and water the peas')
+  },
+}
+
+/** A finger held on the chat button, then on the microphone beside Send, dictates while it is down and sends nothing. */
+export const DictatesWhileAFingerIsHeld: Story = {
+  args: { ...DICTATED, onRecord: fn(), onSend: fn() },
+  play: async ({ canvasElement, args, step }) => {
+    const field = getField(canvasElement)
+    await step('hold the chat button', async () => {
+      await holdDown(getAgent(canvasElement, 'Ask'))
+      await waitFor(() => expect(getAgent(canvasElement, 'Stop dictation')).toBeVisible())
+      await expect(field).not.toHaveFocus()
+      await hearFrame('Turn the compost')
+      await liftFinger(getAgent(canvasElement, 'Stop dictation'))
+      manualDictation.end()
+    })
+    await step('hold the microphone beside Send, which goes away under the finger', async () => {
+      await waitFor(() => expect(getAgent(canvasElement, 'Send')).toBeVisible())
+      const microphone = getAgent(canvasElement, 'Start dictation')
+      await holdDown(microphone)
+      await waitFor(() => expect(microphone).not.toBeInTheDocument())
+      await hearFrame('and water the peas')
+      await liftFinger(field)
+      manualDictation.end()
+    })
+    await expect(args.onRecord).toHaveBeenCalledTimes(4)
+    await waitFor(() => expect(getAgent(canvasElement, 'Send')).toBeVisible())
+    await expect(field).toHaveValue('Turn the compost and water the peas')
+    await expect(args.onSend).not.toHaveBeenCalled()
   },
 }
 

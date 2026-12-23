@@ -1,5 +1,6 @@
 /**
- * A dictation started and stopped by a tap, in the floating bar of a phone.
+ * A dictation started and stopped by a tap, or held with a finger, in the
+ * floating bar of a phone.
  * The first story works from the first tap to the sent message with a
  * simulated voice; the others each keep one state, and only the waves move.
  * The theme, the phone and the size are in the toolbar.
@@ -58,7 +59,7 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-/** The whole path by hand: tap the chat button, tap the microphone, listen for 20 seconds, tap stop, send. */
+/** The whole path by hand: tap the chat button, tap the microphone, listen for 20 seconds, tap stop, send. Or hold the chat button and talk. */
 export const TryIt: Story = { args: { isOpen: false } }
 
 /** Open and empty: no focus in the field, and the button starts a dictation. */
