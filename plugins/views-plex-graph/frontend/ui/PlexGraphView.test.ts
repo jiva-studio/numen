@@ -9,7 +9,6 @@ import { createPlexKind } from '../model/kind'
 import { LONG_PRESS_DELAY } from '../plex/model/interaction/longPress'
 import { WORDS as words } from '../words'
 
-/** One plex unit to the pixel, with the focus in the middle of 1200 by 800. */
 function stubDrawing(svg: SVGSVGElement) {
   const inverse = { a: 1, b: 0, c: 0, d: 1, e: -600, f: -400 }
   Object.defineProperty(svg, 'getScreenCTM', { value: () => ({ inverse: () => inverse }) })
