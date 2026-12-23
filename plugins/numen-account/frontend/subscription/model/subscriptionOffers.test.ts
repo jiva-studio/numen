@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createAccount } from './subscriptionAccount'
+import type { SubscriptionResponse } from '../api/subscription'
+import { applyAnswer, createAccount } from './subscriptionAccount'
 import { useSubscriptionOffers } from './subscriptionOffers'
 
 const GIB = 2 ** 30
@@ -12,6 +13,26 @@ const LIGHT = {
   period: 'month' as const,
 }
 const LIGHT_YEARLY = { ...LIGHT, id: 'light-yearly', priceCents: 9600, period: 'year' as const }
+
+const STORES = [undefined, 'website', 'googlePlay', 'appStore', 'other'] as const
+
+const useOffersOf = (patch: Partial<SubscriptionResponse>) => {
+  const account = createAccount()
+  account.plans.value = [LIGHT, LIGHT_YEARLY]
+  applyAnswer(account, {
+    hasIdentity: true,
+    isChosen: true,
+    phase: 'readOnly',
+    periodEndAt: '2026-11-13T12:00:00Z',
+    writesEndAt: '2026-11-13T12:00:00Z',
+    deleteAt: '2027-01-12T12:00:00Z',
+    plan: 'light',
+    quotaBytes: 100 * GIB,
+    usedBytes: 0,
+    ...patch,
+  })
+  return useSubscriptionOffers(account)
+}
 
 describe('useSubscriptionOffers', () => {
   it('offers plan changes when ready with the server action', () => {
@@ -77,5 +98,29 @@ describe('useSubscriptionOffers', () => {
     expect(offers.actions.canManage.value).toBe(true)
     account.status.value = 'unreachable'
     expect(offers.actions.canManage.value).toBe(false)
+  })
+
+  describe.each(STORES)('for the store %s', (store) => {
+    it.each(['grace', 'readOnly'] as const)(
+      'offers no plan and no key in the phase %s while a payment failed',
+      (phase) => {
+        const offers = useOffersOf({ phase, store, isPaymentFailed: true })
+
+        expect(offers.canBuy.value).toBe(false)
+        expect(offers.buyOffers.value).toStrictEqual([])
+        expect(offers.canLinkKey.value).toBe(false)
+        expect(offers.canChoosePlan.value).toBe(false)
+      },
+    )
+
+    it('offers the plans and a key after the subscription ended', () => {
+      const offers = useOffersOf({ phase: 'readOnly', store })
+
+      expect(offers.buyOffers.value.map((offer) => offer.id)).toStrictEqual([
+        'light',
+        'light-yearly',
+      ])
+      expect(offers.canLinkKey.value).toBe(true)
+    })
   })
 })

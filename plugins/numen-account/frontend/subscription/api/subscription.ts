@@ -10,6 +10,8 @@ import type { SubscriptionRole } from '../../types'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
+export type SubscriptionStore = 'website' | 'googlePlay' | 'appStore' | 'other'
+
 export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink' | 'resume'
 
 /**
@@ -31,6 +33,8 @@ export interface SubscriptionResponse {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isCanceled?: boolean | undefined
+  readonly store?: SubscriptionStore | undefined
+  readonly isPaymentFailed?: boolean | undefined
 }
 
 /** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. usageMultiple is its usage as a multiple of the smallest plan, missing when the server does not tell it. */

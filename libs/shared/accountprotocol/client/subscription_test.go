@@ -603,3 +603,21 @@ func newDetailedError(tb testing.TB, code connect.Code, detail proto.Message) er
 	failure.AddDetail(added)
 	return failure
 }
+
+func TestGetSubscription_ReadsTheStoreAndTheFailedPayment(t *testing.T) {
+	t.Parallel()
+	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
+	stub.state = &accountv1.GetSubscriptionResponse{
+		Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY,
+		Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY, IsPaymentFailed: true,
+	}
+
+	got, err := newSubscriptionClient(address).GetSubscription(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Store != accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY || !got.IsPaymentFailed {
+		t.Errorf("store %v and failed payment %v, want Google Play and true", got.Store, got.IsPaymentFailed)
+	}
+}

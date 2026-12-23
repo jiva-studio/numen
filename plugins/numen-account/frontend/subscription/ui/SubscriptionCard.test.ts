@@ -1056,3 +1056,160 @@ describe('SubscriptionCard cancellation and portal', () => {
     expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
   })
 })
+
+const GOOGLE_PLAY_ON_LIGHT = createResponse({
+  ...ACTIVE_ON_LIGHT,
+  store: 'googlePlay',
+  actions: [],
+})
+
+const PAYMENT_FAILED_IN_GRACE = {
+  phase: 'grace',
+  isPaymentFailed: true,
+  periodEndAt: '2026-11-20T12:00:00Z',
+  writesEndAt: '2026-11-27T12:00:00Z',
+} as const
+
+const getBadges = (wrapper: VueWrapper): string[] =>
+  wrapper.findAll('.subscription__badge').map((one) => one.text())
+
+/** Every button of the card but the "..." menu, by the name it is announced with. */
+const getOfferedButtons = (wrapper: VueWrapper): string[] =>
+  wrapper
+    .findAll('button')
+    .map((one) => one.attributes('aria-label') ?? one.text())
+    .filter((name) => name !== 'More actions')
+
+describe('SubscriptionCard of a subscription bought in Google Play', () => {
+  it('says where an active subscription is managed and offers nothing', async () => {
+    const { wrapper } = await render(GOOGLE_PLAY_ON_LIGHT)
+
+    expect(getBadges(wrapper)).toStrictEqual([])
+    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Renews', 'Storage'])
+    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+  })
+
+  it('says a canceled subscription will not renew and does not sell it again', async () => {
+    const { wrapper } = await render({ ...GOOGLE_PLAY_ON_LIGHT, isCanceled: true })
+
+    expect(getBadges(wrapper)).toStrictEqual(['Won’t renew'])
+    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Ends', 'Storage'])
+    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+  })
+
+  it('says the payment failed and until when changes sync, and offers nothing', async () => {
+    const { wrapper } = await render({ ...GOOGLE_PLAY_ON_LIGHT, ...PAYMENT_FAILED_IN_GRACE })
+
+    expect(getBadges(wrapper)).toStrictEqual(['Payment failed'])
+    expect(wrapper.get('.subscription__note').text()).toContain('November 27, 2026')
+    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Storage'])
+    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+  })
+
+  it('says the vaults can only be read while the payment failed, and offers nothing', async () => {
+    const { wrapper } = await render({
+      ...READ_ONLY_ON_LIGHT,
+      store: 'googlePlay',
+      isPaymentFailed: true,
+    })
+
+    expect(getBadges(wrapper)).toStrictEqual(['Read only'])
+    expect(wrapper.get('.subscription__note').text()).toContain('January 12, 2027')
+    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan'])
+    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+  })
+
+  it('sells a plan after the subscription ended and no longer says where it was managed', async () => {
+    const { wrapper } = await render({ ...READ_ONLY_ON_LIGHT, store: 'googlePlay' })
+
+    expect(getBadges(wrapper)).toStrictEqual(['Read only'])
+    expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    expect(getOfferedButtons(wrapper)).toStrictEqual([
+      'Renew Light monthly',
+      'Choose another plan',
+      'I have a key',
+    ])
+  })
+})
+
+describe.each(['appStore', 'other'] as const)(
+  'SubscriptionCard of a subscription of the store %s',
+  (store) => {
+    it.each([
+      ['active', { ...ACTIVE_ON_LIGHT, actions: [] }],
+      ['canceled', { ...ACTIVE_ON_LIGHT, actions: [], isCanceled: true }],
+      ['in grace', { ...ACTIVE_ON_LIGHT, actions: [], ...PAYMENT_FAILED_IN_GRACE }],
+      ['read only after a failed payment', { ...READ_ONLY_ON_LIGHT, isPaymentFailed: true }],
+    ])('offers nothing and has no Billing row when it is %s', async (_, response) => {
+      const { wrapper } = await render({ ...response, store })
+
+      expect(getOfferedButtons(wrapper)).toStrictEqual([])
+      expect(getRowNames(wrapper)).toContain('Plan')
+      expect(getRowNames(wrapper)).not.toContain('Billing')
+    })
+  },
+)
+
+describe('SubscriptionCard of a subscription bought on the website', () => {
+  it('has no Billing row', async () => {
+    const { wrapper } = await render({ ...ACTIVE_ON_LIGHT, store: 'website' })
+
+    expect(getRowNames(wrapper)).toStrictEqual(['Plan', 'Renews', 'Storage'])
+  })
+
+  it('offers only to update the payment method in grace', async () => {
+    const { wrapper } = await render({
+      ...ACTIVE_ON_LIGHT,
+      ...PAYMENT_FAILED_IN_GRACE,
+      store: 'website',
+      actions: ['openBillingPortal'],
+    })
+
+    expect(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
+    expect(getRowNames(wrapper)).toStrictEqual(['Plan', 'Storage'])
+  })
+
+  it('offers only to update the payment method when read only while the payment failed', async () => {
+    const { wrapper, openExternal } = await render({
+      ...READ_ONLY_ON_LIGHT,
+      store: 'website',
+      isPaymentFailed: true,
+      actions: ['openBillingPortal'],
+    })
+
+    expect(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
+    expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    await findButton(wrapper, 'Update payment method')?.trigger('click')
+    await flushPromises()
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
+  })
+
+  it('offers no payment method to update when the server lists no portal', async () => {
+    const { wrapper } = await render({
+      ...READ_ONLY_ON_LIGHT,
+      store: 'website',
+      isPaymentFailed: true,
+      actions: [],
+    })
+
+    expect(getButtonNames(wrapper)).toStrictEqual([])
+  })
+
+  it('sells a plan and offers no payment method to update after the provider ended it', async () => {
+    const { wrapper } = await render({
+      ...READ_ONLY_ON_LIGHT,
+      store: 'website',
+      actions: ['openBillingPortal'],
+    })
+
+    expect(getButtonNames(wrapper)).toStrictEqual([
+      'Renew Light monthly',
+      'Choose another plan',
+      'I have a key',
+    ])
+  })
+})

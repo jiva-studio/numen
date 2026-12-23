@@ -325,3 +325,42 @@ func TestLinkSubscription_ReturnsServerErrorsUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestReadSubscription_ReturnsTheStoreTheServerSentAndAnUnknownOneAsOther(t *testing.T) {
+	for name, one := range map[string]struct {
+		wire accountv1.SubscriptionStore
+		want domain.Store
+	}{
+		"nothing sent":  {wire: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED, want: domain.StoreNone},
+		"website":       {wire: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_WEBSITE, want: domain.StoreWebsite},
+		"Google Play":   {wire: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY, want: domain.StoreGooglePlay},
+		"App Store":     {wire: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_APP_STORE, want: domain.StoreAppStore},
+		"unknown store": {wire: accountv1.SubscriptionStore(99), want: domain.StoreOther},
+	} {
+		state := accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Store: one.wire}
+
+		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: serveradapter.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
+		if err != nil {
+			t.Errorf("%s: %v, want the store without an error", name, err)
+		}
+
+		if got.Store != one.want {
+			t.Errorf("%s: store = %v, want %v", name, got.Store, one.want)
+		}
+	}
+}
+
+func TestReadSubscription_ReturnsWhetherAPaymentFailed(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		state := accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY, IsPaymentFailed: want}
+
+		got, err := subscription.NewReadSubscription(subscription.Deps{Subscriptions: serveradapter.NewSubscriptionAccess(server{state: state})}).Execute(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got.IsPaymentFailed != want {
+			t.Errorf("failed payment = %v, want %v", got.IsPaymentFailed, want)
+		}
+	}
+}

@@ -645,3 +645,34 @@ export const NoSubscriptionWithoutPurchase: Story = {
     await expect(canvas.queryByLabelText('I have a key')).toBeNull()
   },
 }
+
+const GOOGLE_PLAY = createResponse({
+  phase: 'active',
+  role: 'owner',
+  store: 'googlePlay',
+  periodEndAt: '2026-12-23T12:00:00Z',
+  plan: 'plus',
+  quotaBytes: 20 * GIB,
+  usedBytes: 2 * GIB,
+})
+
+export const GooglePlay: Story = {
+  args: createArgs(() => Promise.resolve(GOOGLE_PLAY)),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Managed in Google Play')).toBeVisible()
+    await expect(await canvas.findByText('December 23, 2026')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Change plan' })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: 'Manage subscription' })).toBeNull()
+  },
+}
+
+export const GooglePlayCanceled: Story = {
+  args: createArgs(() => Promise.resolve({ ...GOOGLE_PLAY, isCanceled: true })),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Won’t renew')).toBeVisible()
+    await expect(await canvas.findByText('Managed in Google Play')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Renew' })).toBeNull()
+  },
+}

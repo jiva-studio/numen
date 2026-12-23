@@ -9,5 +9,7 @@
   "quotaBytes": 107374182400,
   "usedBytes": 2147483648,
   "role": "owner",
-  "actions": ["changePlan", "openBillingPortal"]
+  "actions": ["changePlan", "openBillingPortal"],
+  "store": "website",
+  "isPaymentFailed": true
 }
