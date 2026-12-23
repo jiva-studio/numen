@@ -28,7 +28,7 @@ const current = defineModel<string>({ default: '' })
 const previous = ref(current.value)
 const hasMoved = ref(false)
 const motion = ref(props.motion)
-let start: { x: number; y: number; target: EventTarget | undefined } | null = null
+let start: { x: number; y: number; target: EventTarget | null } | null = null
 
 const position = computed(() => ({
   current: getIndex(current.value),
@@ -49,12 +49,12 @@ watch(current, (_, before) => {
 
 /* -------------------------------- Handlers -------------------------------- */
 function onPointerDown(event: PointerEvent): void {
-  start = { x: event.clientX, y: event.clientY, target: getInnerTarget(event) }
+  start = { x: event.clientX, y: event.clientY, target: event.target }
 }
 
 function onPointerCapture(event: PointerEvent): void {
   // The browser captures a touch to the element it starts on; a capture by another element is a gesture.
-  if (start && getInnerTarget(event) !== start.target) start = null
+  if (start && event.target !== start.target) start = null
 }
 
 function onPointerUp(event: PointerEvent): void {
@@ -72,11 +72,6 @@ function onPointerCancel(): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-function getInnerTarget(event: Event): EventTarget | undefined {
-  // Outside a shadow root `event.target` is its host, and the path starts at the element inside.
-  return event.composedPath()[0]
-}
-
 function getIndex(id: string): number {
   return props.screens.findIndex((one) => one.id === id)
 }

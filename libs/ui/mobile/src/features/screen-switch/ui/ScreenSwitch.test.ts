@@ -74,34 +74,22 @@ describe('a row of screens', () => {
   })
 
   describe('when a pointer is captured during a swipe', () => {
-    const swipeWithCapture = (capturedBy: 'start' | 'parent') => {
-      const switcher = mount(ScreenSwitch, {
-        props: { screens: SCREENS, modelValue: 'list' },
-        slots: { list: '<div class="host"></div>' },
-        attachTo: document.body,
-      })
-      const root = switcher.get('.host').element.attachShadow({ mode: 'open' })
-      const parent = root.appendChild(document.createElement('div'))
-      const child = parent.appendChild(document.createElement('button'))
-      const send = (target: Element, type: string, clientX: number) =>
-        target.dispatchEvent(
-          new MouseEvent(type, { bubbles: true, composed: true, clientX, clientY: 300 }),
-        )
-      send(child, 'pointerdown', 200)
-      const target = capturedBy === 'start' ? child : parent
-      send(target, 'gotpointercapture', 200)
-      send(target, 'pointerup', 100)
-      const emitted = switcher.emitted('update:modelValue')
-      switcher.unmount()
-      return emitted
+    const swipeWithCapture = async (capturedBy: 'section' | 'p') => {
+      const switcher = mountSwitch('list')
+      const list = getScreen(switcher, 'List')
+      await list.get('p').trigger('pointerdown', { clientX: 200, clientY: 300 })
+      const target = capturedBy === 'p' ? list.get('p') : list
+      target.element.dispatchEvent(new MouseEvent('gotpointercapture', { bubbles: true }))
+      await target.trigger('pointerup', { clientX: 100, clientY: 300 })
+      return switcher.emitted('update:modelValue')
     }
 
-    it('goes nowhere when another element captures it', () => {
-      expect(swipeWithCapture('parent')).toBeUndefined()
+    it('goes nowhere when another element captures it', async () => {
+      expect(await swipeWithCapture('section')).toBeUndefined()
     })
 
-    it('goes to the next screen when the element it starts on captures it', () => {
-      expect(swipeWithCapture('start')).toEqual([['chats']])
+    it('goes to the next screen when the element it starts on captures it', async () => {
+      expect(await swipeWithCapture('p')).toEqual([['chats']])
     })
   })
 
