@@ -14,6 +14,7 @@ const DEV_CORE = {
   computeService: 'test.compute.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
+  subscriptionsUrl: 'https://example.com/subscriptions',
 }
 
 afterEach(() => {
@@ -32,18 +33,36 @@ describe('startCore in a desktop browser', () => {
       return new Response('{}', { headers: { 'content-type': 'application/json' } })
     })
 
-    const { port, dir, transport, plugins, syncService, accountService, computeService, legal } =
-      await startCore()
+    const {
+      port,
+      dir,
+      transport,
+      plugins,
+      syncService,
+      accountService,
+      computeService,
+      legal,
+      subscriptionsUrl,
+    } = await startCore()
     await createMobileClients(transport).identity.getIdentity({})
     await plugins.call(syncService, 'ListRemoteVaults', {})
 
-    expect({ port, dir, syncService, accountService, computeService, legal }).toStrictEqual({
+    expect({
+      port,
+      dir,
+      syncService,
+      accountService,
+      computeService,
+      legal,
+      subscriptionsUrl,
+    }).toStrictEqual({
       port: DEV_CORE.port,
       dir: DEV_CORE.dir,
       syncService: DEV_CORE.syncService,
       accountService: DEV_CORE.accountService,
       computeService: DEV_CORE.computeService,
       legal: { terms: DEV_CORE.termsUrl, privacy: DEV_CORE.privacyUrl },
+      subscriptionsUrl: DEV_CORE.subscriptionsUrl,
     })
     expect(request).toEqual([
       `http://127.0.0.1:${DEV_CORE.port}/numen.v1.IdentityService/GetIdentity`,

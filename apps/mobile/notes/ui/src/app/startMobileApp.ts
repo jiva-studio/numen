@@ -86,6 +86,7 @@ interface MobileServices {
     readonly subscription: SubscriptionApi
     readonly cloudData: CloudDataApi
     readonly legal: { readonly terms: string; readonly privacy: string }
+    readonly subscriptionsUrl: string
   }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
@@ -236,6 +237,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       subscription,
       cloudData: createCloudDataApi(plugins, core.accountService),
       legal: core.legal,
+      subscriptionsUrl: core.subscriptionsUrl,
     },
     device: { timer: browserTimer, keyboard: browserKeyboard, storage },
   }

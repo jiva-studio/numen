@@ -228,6 +228,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     openLink: (url) => opened.push(url),
     onVaultOpen: (vault) => shown.push(vault),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
+    subscriptionsUrl: 'https://example.com/subscriptions',
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
   waitForStream(plugin)

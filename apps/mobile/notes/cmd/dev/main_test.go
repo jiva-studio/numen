@@ -66,14 +66,15 @@ func (b *lockedBuffer) String() string {
 // devCore is a run of the command: the line it wrote once serving, its input, its exit code and the rest of its
 // output.
 type devCore struct {
-	Port           int    `json:"port"`
-	Token          string `json:"token"`
-	Dir            string `json:"dir"`
-	SyncService    string `json:"syncService"`
-	AccountService string `json:"accountService"`
-	ComputeService string `json:"computeService"`
-	TermsURL       string `json:"termsUrl"`
-	PrivacyURL     string `json:"privacyUrl"`
+	Port             int    `json:"port"`
+	Token            string `json:"token"`
+	Dir              string `json:"dir"`
+	SyncService      string `json:"syncService"`
+	AccountService   string `json:"accountService"`
+	ComputeService   string `json:"computeService"`
+	TermsURL         string `json:"termsUrl"`
+	PrivacyURL       string `json:"privacyUrl"`
+	SubscriptionsURL string `json:"subscriptionsUrl"`
 
 	input  *io.PipeWriter
 	exit   chan int
@@ -315,7 +316,7 @@ func TestDevCoreAnswersOnlyARequestWithTheToken(t *testing.T) {
 	core := startDev(t, "-dir", dir, "-settings", settings, "-origin", otherPage)
 
 	if core.Port <= 0 || core.Token == "" || core.Dir != dir || core.SyncService != syncapi.Service ||
-		core.AccountService != accountapi.Service || core.ComputeService != computeapi.Service || core.TermsURL == "" || core.PrivacyURL == "" {
+		core.AccountService != accountapi.Service || core.ComputeService != computeapi.Service || core.TermsURL == "" || core.PrivacyURL == "" || core.SubscriptionsURL == "" {
 		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q, account service %q, compute service %q; want a port, a token, %q, %q, %q and %q",
 			core.Port, core.Token, core.Dir, core.SyncService, core.AccountService, core.ComputeService, dir, syncapi.Service, accountapi.Service, computeapi.Service)
 	}

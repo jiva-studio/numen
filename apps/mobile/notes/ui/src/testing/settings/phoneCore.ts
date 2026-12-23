@@ -20,6 +20,7 @@ export const STARTED_CORE = {
   computeService: 'test.compute.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
+  subscriptionsUrl: 'https://play.google.com/store/account/subscriptions',
 } as const
 
 export const PHONE_IDENTITY = {

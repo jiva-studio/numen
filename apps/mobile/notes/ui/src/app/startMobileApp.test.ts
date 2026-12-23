@@ -21,6 +21,7 @@ const native = vi.hoisted(() => ({
     computeService: 'test.compute.service',
     termsUrl: 'https://example.com/terms',
     privacyUrl: 'https://example.com/privacy',
+    subscriptionsUrl: 'https://example.com/subscriptions',
   })),
 }))
 
