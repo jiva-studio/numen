@@ -1,11 +1,7 @@
 /** What the page gets from Google Play: the answers of the native plugin as results, and the watch of its event. */
 import { describe, expect, it, vi } from 'vitest'
-import {
-  createPlayBillingApi,
-  type PlanOffer,
-  type PlayBillingPlugin,
-  type StorePurchase,
-} from './playBilling'
+import type { PlanOffer } from '../lib/offeredPlans'
+import { createPlayBillingApi, type PlayBillingPlugin, type StorePurchase } from './playBilling'
 
 const OFFER: PlanOffer = {
   productId: 'sync_100gb',
