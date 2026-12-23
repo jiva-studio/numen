@@ -338,4 +338,19 @@ describe('SubscriptionCard account actions', () => {
     expect(wrapper.findAll('h3').map((one) => one.text())).toContain('No identity on this device')
     expect(wrapper.text()).not.toContain('1 GB of 100 GB')
   })
+
+  it('asks the same question before it deletes the cloud data of a Google Play subscription', async () => {
+    const { accountClient } = await render(createState(), {
+      ...ACTIVE,
+      store: 'googlePlay',
+      actions: [],
+    })
+    await pressMenu('Delete cloud data')
+
+    expect(getDialogText()).toContain(
+      'Your subscription is cancelled now and is not charged again.',
+    )
+    await pressInDialog('Delete cloud data')
+    expect(accountClient.deleteCloudData).toHaveBeenCalledOnce()
+  })
 })

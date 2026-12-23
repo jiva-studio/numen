@@ -365,3 +365,39 @@ func TestResumeSubscription_ReturnsTheFailureOfTheServer(t *testing.T) {
 		t.Errorf("ResumeSubscription = %+v, %v; want the failure and an empty answer", got, err)
 	}
 }
+
+func TestGetSubscription_AnswersTheStoreOfTheSubscription(t *testing.T) {
+	for store, want := range map[subscription.Store]api.Store{
+		subscription.StoreNone:       "",
+		subscription.StoreWebsite:    api.StoreWebsite,
+		subscription.StoreGooglePlay: api.StoreGooglePlay,
+		subscription.StoreAppStore:   api.StoreAppStore,
+		subscription.StoreOther:      api.StoreOther,
+	} {
+		source := &subscriptions{state: subscription.State{Phase: subscription.PhaseActive, Store: store}}
+
+		got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got.Store != want {
+			t.Errorf("store %v is answered as %q, want %q", store, got.Store, want)
+		}
+	}
+}
+
+func TestGetSubscription_ReturnsWhetherAPaymentFailed(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		source := &subscriptions{state: subscription.State{Phase: subscription.PhaseReadOnly, IsPaymentFailed: want}}
+
+		got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got.IsPaymentFailed != want {
+			t.Errorf("failed payment = %v, want %v", got.IsPaymentFailed, want)
+		}
+	}
+}

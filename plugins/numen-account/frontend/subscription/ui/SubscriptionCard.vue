@@ -11,14 +11,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
 import { CardAction, EmptyBlock, IslandCard } from '@numen/ui'
-import {
-  getEndedPlanLine,
-  getOfferLine,
-  START_PICK,
-  type PlanOffer,
-  type PlanPick,
-} from '../lib/subscriptionView'
+import { getOfferLine, START_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import { runAfterBackup, useSubscription } from '../model/subscription'
+import { isPaymentFailed } from '../model/subscriptionAccount'
 import { WORDS as words } from '../../words'
 import AccountActions from './AccountActions.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'
@@ -41,10 +36,10 @@ const { change, manage, unlink, openPage } = session.actions
 const { status, billing, phase } = session.account
 const { isChanging } = session
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
-const { canManage, canUnlink, canChange } = offers.actions
+const { buyOffers, canBuy, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
+const { canManage, canUpdatePayment, canUnlink, canChange } = offers.actions
 const { offer: renewOffer, canRenew, subscribeAgain } = renewal
-const { view, planLine, usage, usedPercent, isFull, validity } = summary
+const { view, planLine, planRow, usage, usedPercent, isFull, validity, billingLine } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
@@ -55,13 +50,11 @@ const isPaying = computed(() => waiting.value || starting.value)
 const isBusy = computed(() => isPaying.value || isChanging.value)
 const isEnded = computed(() => phase.value === 'readOnly' || phase.value === 'deleted')
 const hasNote = computed(() => phase.value === 'grace' || isEnded.value)
-const shownPlanLine = computed(() =>
-  isEnded.value && planLine.value !== ''
-    ? getEndedPlanLine(planLine.value, session.account.dates.value)
-    : planLine.value,
-)
 
-/** The dialogs an ended subscription opens: another plan and the license key. */
+/**
+ * The dialogs an ended subscription opens: another plan and the license key. A failed payment closes the dialog of the
+ * plans, because no plan can be bought then.
+ */
 const isChoosingAnother = ref(false)
 const isLinkingKey = ref(false)
 const anotherPick = ref<PlanPick>(START_PICK)
@@ -73,7 +66,7 @@ const canChangeAccount = computed(
 
 /**
  * The dialog of the plans stays open when the server turns out to be away while it loads, so it says why it has no plans.
- * A subscription that starts closes it.
+ * A subscription that starts closes it, and so does one with a failed payment, because no plan can be bought then.
  */
 const isChoosingPlan = ref(false)
 
@@ -85,7 +78,7 @@ const isChoosingPlan = ref(false)
 const isStart = computed(
   () =>
     status.value === 'ready' &&
-    ((isChoosingPlan.value && session.account.phase.value !== 'active') ||
+    ((isChoosingPlan.value && canBuy.value) ||
       ((session.account.phase.value === 'none' || !isChosen.value) &&
         (canChoosePlan.value || canLinkKey.value))),
 )
@@ -114,6 +107,12 @@ onMounted(() => run(start))
 watch(isStart, (isShown) => {
   if (!isShown && status.value !== 'unreachable') isChoosingPlan.value = false
 })
+watch(
+  () => isPaymentFailed(session.account),
+  (isFailed) => {
+    if (isFailed) isChoosingAnother.value = false
+  },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
@@ -223,17 +222,17 @@ function onOpenPage(url: string): void {
       <p v-else-if="hasNote" class="subscription__note">{{ view.text }}</p>
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
       <SubscriptionRows
-        :is-member="status === 'ready' && billing.role === 'member'"
-        :plan-line="isStart ? '' : shownPlanLine"
+        :billing-line="billingLine"
+        :plan-line="isStart ? '' : planRow"
         :validity="validity"
         :usage="usage"
         :used-percent="usedPercent"
         :is-full="isFull"
       />
       <SubscriptionActions
-        :can-update-payment="status === 'ready' && phase === 'grace' && canManage"
+        :can-update-payment="canUpdatePayment"
         :can-renew="canRenew"
-        :is-ended="status === 'ready' && isEnded && !isStart"
+        :is-ended="canBuy && isEnded && !isStart"
         :renew-offer="renewOffer"
         :has-buy-offers="buyOffers.length > 0"
         :can-link-key="canLinkKey"

@@ -7,7 +7,7 @@ import StorageMeter from './StorageMeter.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
-  isMember: boolean
+  billingLine: string
   planLine: string
   validity?: { readonly label: string; readonly date: string } | undefined
   usage: string
@@ -17,10 +17,10 @@ defineProps<{
 </script>
 
 <template>
-  <div v-if="isMember" class="subscription__row">
+  <div v-if="billingLine !== ''" class="subscription__row">
     <div class="subscription__label">
       <span class="subscription__name">{{ words.billingRow }}</span>
-      <span class="subscription__detail">{{ words.paidByKeyOwner }}</span>
+      <span class="subscription__detail">{{ billingLine }}</span>
     </div>
   </div>
   <div v-if="planLine !== ''" class="subscription__row">

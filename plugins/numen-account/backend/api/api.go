@@ -62,6 +62,18 @@ const (
 	ActionResume Action = "resume"
 )
 
+// Store is where the subscription was bought and where the person manages it.
+type Store string
+
+const (
+	// StoreWebsite is a payment page of the seller, or a license key bought there.
+	StoreWebsite    Store = "website"
+	StoreGooglePlay Store = "googlePlay"
+	StoreAppStore   Store = "appStore"
+	// StoreOther is a store this version does not know.
+	StoreOther Store = "other"
+)
+
 // GetSubscriptionRequest asks for the subscription of the account.
 type GetSubscriptionRequest struct{}
 
@@ -70,20 +82,23 @@ type GetSubscriptionRequest struct{}
 // Phase is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
 // none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
 // and Actions has none when it sent none, and the view offers only the listed actions. IsCanceled is true while the subscription
-// does not renew; it stays in its phase until PeriodEndAt.
+// does not renew; it stays in its phase until PeriodEndAt. Store is empty when the server sent none. IsPaymentFailed is true while
+// the store may still charge a payment that failed, and nothing can be bought then.
 type GetSubscriptionResponse struct {
-	HasIdentity bool     `json:"hasIdentity"`
-	IsChosen    bool     `json:"isChosen"`
-	Phase       Phase    `json:"phase"`
-	PeriodEndAt string   `json:"periodEndAt"`
-	WritesEndAt string   `json:"writesEndAt"`
-	DeleteAt    string   `json:"deleteAt"`
-	Plan        string   `json:"plan"`
-	QuotaBytes  uint64   `json:"quotaBytes"`
-	UsedBytes   uint64   `json:"usedBytes"`
-	IsCanceled  bool     `json:"isCanceled,omitempty"`
-	Role        Role     `json:"role,omitempty"`
-	Actions     []Action `json:"actions,omitempty"`
+	HasIdentity     bool     `json:"hasIdentity"`
+	IsChosen        bool     `json:"isChosen"`
+	Phase           Phase    `json:"phase"`
+	PeriodEndAt     string   `json:"periodEndAt"`
+	WritesEndAt     string   `json:"writesEndAt"`
+	DeleteAt        string   `json:"deleteAt"`
+	Plan            string   `json:"plan"`
+	QuotaBytes      uint64   `json:"quotaBytes"`
+	UsedBytes       uint64   `json:"usedBytes"`
+	IsCanceled      bool     `json:"isCanceled,omitempty"`
+	Role            Role     `json:"role,omitempty"`
+	Actions         []Action `json:"actions,omitempty"`
+	Store           Store    `json:"store,omitempty"`
+	IsPaymentFailed bool     `json:"isPaymentFailed,omitempty"`
 }
 
 // CreateCheckoutRequest asks for a payment page for the plan with this id. RequestID names the action of the person and is sent

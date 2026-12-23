@@ -123,7 +123,7 @@
 .subscription__note {
   margin-block: var(--row-pad) 0;
   padding: var(--numen-inset) var(--numen-inset-wide);
-  border-radius: var(--numen-radius-panel);
+  border-radius: var(--numen-radius);
   background-color: var(--numen-alarm-bg);
   color: var(--numen-alarm);
 }

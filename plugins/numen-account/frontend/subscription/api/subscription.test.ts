@@ -56,6 +56,8 @@ describe('the fixtures of the subscription methods', () => {
       plan: 'plus',
       quotaBytes: 107374182400,
       usedBytes: 2147483648,
+      store: 'website',
+      isPaymentFailed: true,
     }
 
     expect(read('GetSubscription.request')).toStrictEqual({})

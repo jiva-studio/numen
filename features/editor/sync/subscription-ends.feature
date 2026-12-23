@@ -30,7 +30,7 @@ Feature: Numen Sync after the subscription ends
     Scenario: The page warns that the payment failed
       When the subscription ended 3 days ago
       And the person opens the page "Identity and licenses"
-      Then the person is told "Payment failed"
+      Then the person is told "The payment did not go through."
       And the page offers to update the payment method
 
   Rule: Changes are not sent after the 7 days
@@ -47,7 +47,7 @@ Feature: Numen Sync after the subscription ends
     Scenario: The page tells that the vaults can only be read
       When the subscription ended 10 days ago
       And the person opens the page "Identity and licenses"
-      Then the person is told "Read only"
+      Then the person is told "Changes stay on this device."
 
     @stand
     Scenario: The page tells that the cloud deleted the vaults

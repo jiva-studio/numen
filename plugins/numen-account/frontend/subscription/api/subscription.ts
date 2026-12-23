@@ -10,6 +10,9 @@ import type { SubscriptionRole } from '../../types'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
 
+/** Where the subscription was bought and is managed; other is a store this version does not know. */
+type SubscriptionStore = 'website' | 'googlePlay' | 'appStore' | 'other'
+
 export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink' | 'resume'
 
 /**
@@ -17,6 +20,7 @@ export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink' |
  * (isChosen is false): the server is not asked then. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isCanceled is true while the subscription does not renew; it stays active until periodEndAt. The backend leaves it out otherwise.
+ * The store is missing when the server sent none. isPaymentFailed is true while the store may still charge a payment that failed.
  */
 export interface SubscriptionResponse {
   readonly role?: SubscriptionRole | undefined
@@ -31,6 +35,8 @@ export interface SubscriptionResponse {
   readonly quotaBytes: number
   readonly usedBytes: number
   readonly isCanceled?: boolean | undefined
+  readonly store?: SubscriptionStore | undefined
+  readonly isPaymentFailed?: boolean | undefined
 }
 
 /** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. usageMultiple is its usage as a multiple of the smallest plan, missing when the server does not tell it. */
