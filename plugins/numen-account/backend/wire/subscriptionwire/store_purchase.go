@@ -35,8 +35,8 @@ func (p *StorePurchases) PrepareStorePurchase(ctx context.Context, request api.P
 }
 
 // ReportStorePurchase gives a paid purchase to its account and returns the subscription of the account. A refusal of the
-// server for the purchase is an answer with its reason, not an error. A device with no identity gets ErrNoIdentity, one on
-// which the person did not choose the account server ErrNotChosen, and the server is not asked.
+// server for the purchase is an answer with its reason, not an error. A device with no identity gets ErrNoIdentity and the
+// server is not asked.
 func (p *StorePurchases) ReportStorePurchase(ctx context.Context, request api.ReportStorePurchaseRequest) (api.ReportStorePurchaseResponse, error) {
 	none := api.ReportStorePurchaseResponse{Subscription: getNoSubscriptionResponse(), Error: ""}
 	if _, err := p.identity.GetPublicIdentity(ctx); err != nil {

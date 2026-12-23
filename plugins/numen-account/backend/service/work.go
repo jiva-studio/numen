@@ -54,7 +54,7 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 		}),
 		Payments: subscriptionwire.NewPayments(p.identity, subscription.NewCreateCheckout(subscriptions, choose), subscription.NewCreatePortalSession(subscriptions),
 			subscription.NewResumeSubscription(serveradapter.NewRenewals(subscriptions))),
-		StorePurchases: subscriptionwire.NewStorePurchases(p.identity, subscription.NewPrepareStorePurchase(purchases, choose), subscription.NewReportStorePurchase(purchases)),
+		StorePurchases: subscriptionwire.NewStorePurchases(p.identity, subscription.NewPrepareStorePurchase(purchases, choose), subscription.NewReportStorePurchase(purchases, choose)),
 		Account:        accountwire.New(identitysetup.NewGetOrCreate(p.identity)),
 		Backup:         backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
 	}

@@ -118,7 +118,6 @@ func (s *purchaseServer) checkOneCall(t *testing.T, method string, body []byte) 
 type purchaseStand struct {
 	methods *subscriptionwire.StorePurchases
 	remote  *purchaseServer
-	signIns *signintest.Server
 	choices *datafile.Choices
 }
 
@@ -154,8 +153,8 @@ func newPurchaseStandFor(t *testing.T, remote *purchaseServer, own ports.Identit
 	signIn := signin.New(signin.Deps{Identity: own, Server: address, Clock: fixedClock{now: now()}, Choices: choices})
 	purchases := server.NewStorePurchases(server.NewSubscriptionAPI(address, signIn))
 	choose := choice.NewChoose(choice.Deps{Identity: own, Choices: choices, Wake: nil})
-	methods := subscriptionwire.NewStorePurchases(own, usecase.NewPrepareStorePurchase(purchases, choose), usecase.NewReportStorePurchase(purchases))
-	return purchaseStand{methods: methods, remote: remote, signIns: signIns, choices: choices}
+	methods := subscriptionwire.NewStorePurchases(own, usecase.NewPrepareStorePurchase(purchases, choose), usecase.NewReportStorePurchase(purchases, choose))
+	return purchaseStand{methods: methods, remote: remote, choices: choices}
 }
 
 func (s purchaseStand) choose(t *testing.T) {
@@ -269,16 +268,17 @@ func TestReportStorePurchase_FailsTheCallForAnyOtherFailure(t *testing.T) {
 	}
 }
 
-func TestReportStorePurchase_NeitherChoosesNorAsksTheServerBeforeThePersonChoseIt(t *testing.T) {
+func TestReportStorePurchase_ChoosesTheServerOnADeviceThatNeverChoseIt(t *testing.T) {
 	stand := newPurchaseStand(t, &purchaseServer{})
 
-	_, err := stand.methods.ReportStorePurchase(t.Context(), createReportRequest())
+	got, err := stand.methods.ReportStorePurchase(t.Context(), createReportRequest())
 
-	if !errors.Is(err, sessiondomain.ErrNotChosen) {
-		t.Errorf("ReportStorePurchase = %v, want ErrNotChosen", err)
+	if err != nil || got.Error != "" || got.Subscription.Phase != api.PhaseActive {
+		t.Errorf("ReportStorePurchase = %+v, %v; want the active subscription", got, err)
 	}
-	if stand.isChosen(t) || len(stand.remote.calls) != 0 || stand.signIns.CountSignIns() != 0 {
-		t.Errorf("chosen %v after %d calls and %d sign-ins, want nothing chosen and no call", stand.isChosen(t), len(stand.remote.calls), stand.signIns.CountSignIns())
+	stand.remote.checkOneCall(t, reportMethod, append(encodeNumber(1, wireGooglePlay), encodeText(2, purchaseToken)...))
+	if !stand.isChosen(t) {
+		t.Error("the choice of the account server is not recorded, want it recorded")
 	}
 }
 

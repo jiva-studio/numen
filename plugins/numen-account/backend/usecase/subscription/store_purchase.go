@@ -28,17 +28,23 @@ func (u *PrepareStorePurchase) Execute(ctx context.Context, plan string, store d
 	return u.purchases.PrepareStorePurchase(ctx, plan, store)
 }
 
-// ReportStorePurchase reports a paid purchase to the server. It records no choice: the app reports by itself, and only
-// the person chooses the account server.
-type ReportStorePurchase struct{ purchases ports.StorePurchases }
+// ReportStorePurchase reports a paid purchase to the server. Reporting chooses the account server on this device: the
+// person chose it with the payment, and an app installed again does not know that choice.
+type ReportStorePurchase struct {
+	purchases ports.StorePurchases
+	choose    Chooser
+}
 
-// NewReportStorePurchase returns the use case over the purchases of the server.
-func NewReportStorePurchase(purchases ports.StorePurchases) *ReportStorePurchase {
-	return &ReportStorePurchase{purchases: purchases}
+// NewReportStorePurchase returns the use case over the purchases of the server and the choice, which is optional.
+func NewReportStorePurchase(purchases ports.StorePurchases, choose Chooser) *ReportStorePurchase {
+	return &ReportStorePurchase{purchases: purchases, choose: choose}
 }
 
 // Execute returns the subscription of the account after the report. The refusals of the server are returned as it sent
 // them: domain.ErrAlreadySubscribed, ErrPurchaseOfOtherAccount, ErrPurchaseEnded and ErrUnknownPurchase.
 func (u *ReportStorePurchase) Execute(ctx context.Context, store domain.Store, purchaseToken string) (domain.State, error) {
+	if err := choose(ctx, u.choose); err != nil {
+		return domain.State{}, err
+	}
 	return u.purchases.ReportStorePurchase(ctx, store, purchaseToken)
 }

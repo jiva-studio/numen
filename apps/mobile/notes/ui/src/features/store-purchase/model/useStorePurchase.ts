@@ -57,7 +57,6 @@ function usePlanOffers({ purchases, subscription }: StorePurchaseApis, isBusy: R
     if (isBusy.value) return
     loads += 1
     const own = loads
-    // A report the plugin refused before the person chose the account server is answered after it.
     if (purchases.isUnconfirmed.value) await purchases.reportUnfinished()
     const products = new Set(plans.value.flatMap((one) => one.googlePlay?.productId ?? []))
     const found = await purchases.play.getOffers([...products])
