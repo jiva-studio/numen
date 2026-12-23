@@ -1,25 +1,44 @@
-import { effectScope, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { createManualTimer } from '@/shared/fixtures/timer'
 import { useMessageField } from './useMessageField'
 
 const createField = (text = '', isOpen = false, isPinned = false) => {
+  const manual = createManualTimer()
   const isRecording = ref(false)
+  const isFinishing = ref(false)
   const ports = {
+    timer: manual.timer,
     text: ref(text),
     isOpen: ref(isOpen),
     isPinned: () => isPinned,
     isRecording: () => isRecording.value,
+    isFinishing: () => isFinishing.value,
     send: vi.fn(),
-    record: vi.fn(),
+    record: vi.fn((step: 'start' | 'stop') => {
+      isRecording.value = step === 'start'
+      isFinishing.value = step === 'stop'
+    }),
   }
-  const field = effectScope().run(() => useMessageField(ports))!
-  return { ports, field, isRecording }
+  const scope = effectScope()
+  const field = scope.run(() => useMessageField(ports))!
+  return { ports, field, manual, scope, isRecording, isFinishing }
 }
+
+type Press = ReturnType<typeof createField>['field']['agentPress']
+
+const tap = (press: Press) => press.onClick(new MouseEvent('click', { detail: 1 }))
+
+const pressDown = (press: Press) =>
+  press.onPointerDown(new PointerEvent('pointerdown', { pointerId: 1, button: 0 }))
+
+const lift = (type: 'pointerup' | 'pointercancel' = 'pointerup') =>
+  window.dispatchEvent(new PointerEvent(type, { pointerId: 1 }))
 
 describe('a tap on the agent button', () => {
   it('opens a closed field and starts no dictation', () => {
     const { ports, field } = createField()
-    field.onTap()
+    tap(field.agentPress)
     expect(ports.isOpen.value).toBe(true)
     expect(ports.send).not.toHaveBeenCalled()
     expect(ports.record).not.toHaveBeenCalled()
@@ -27,7 +46,7 @@ describe('a tap on the agent button', () => {
 
   it('sends the trimmed words of an open field, empties it and closes it', () => {
     const { ports, field } = createField('  peas in March ', true)
-    field.onTap()
+    tap(field.agentPress)
     expect(ports.send).toHaveBeenCalledExactlyOnceWith('peas in March')
     expect(ports.record).not.toHaveBeenCalled()
     expect(ports.text.value).toBe('')
@@ -36,7 +55,7 @@ describe('a tap on the agent button', () => {
 
   it('keeps a pinned field open after sending', () => {
     const { ports, field } = createField('peas', false, true)
-    field.onTap()
+    tap(field.agentPress)
     expect(ports.send).toHaveBeenCalledWith('peas')
     expect(field.state.value.isOpen).toBe(true)
     expect(ports.text.value).toBe('')
@@ -44,33 +63,151 @@ describe('a tap on the agent button', () => {
 
   it('leaves an open pinned field open after sending', () => {
     const { ports, field } = createField('peas', true, true)
-    field.onTap()
+    tap(field.agentPress)
     expect(ports.send).toHaveBeenCalledWith('peas')
     expect(ports.isOpen.value).toBe(true)
   })
 
   it('starts a dictation in an open field that holds only blanks', () => {
     const { ports, field } = createField('   ', true)
-    field.onTap()
+    tap(field.agentPress)
     expect(ports.record).toHaveBeenCalledExactlyOnceWith('start')
     expect(ports.send).not.toHaveBeenCalled()
     expect(ports.isOpen.value).toBe(true)
   })
 
   it('ends a running dictation, keeps the words heard and sends them only with the next tap', () => {
-    const { ports, field, isRecording } = createField('', true)
-    field.onTap()
-    isRecording.value = true
+    const { ports, field, isFinishing } = createField('', true)
+    tap(field.agentPress)
     ports.text.value = 'buy seeds'
-    field.onTap()
+    tap(field.agentPress)
     expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
     expect(ports.send).not.toHaveBeenCalled()
     expect(ports.text.value).toBe('buy seeds')
     expect(ports.isOpen.value).toBe(true)
 
-    isRecording.value = false
-    field.onTap()
+    isFinishing.value = false
+    tap(field.agentPress)
     expect(ports.send).toHaveBeenCalledExactlyOnceWith('buy seeds')
+  })
+})
+
+describe('a finger that holds the agent button', () => {
+  it('opens a closed field and dictates until it is lifted, and sends nothing', () => {
+    const { ports, field, manual } = createField()
+    pressDown(field.agentPress)
+    expect(ports.isOpen.value).toBe(false)
+    manual.fire()
+    expect(ports.isOpen.value).toBe(true)
+    expect(ports.record.mock.calls).toEqual([['start']])
+    ports.text.value = 'buy seeds'
+    lift()
+    tap(field.agentPress)
+    expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+    expect(ports.send).not.toHaveBeenCalled()
+    expect(ports.isOpen.value).toBe(true)
+    expect(ports.text.value).toBe('buy seeds')
+  })
+
+  it('goes on from the draft of a closed field', () => {
+    const { ports, field, manual } = createField('peas')
+    pressDown(field.agentPress)
+    manual.fire()
+    expect(ports.record.mock.calls).toEqual([['start']])
+    expect(ports.text.value).toBe('peas')
+  })
+
+  it('dictates in a pinned field and leaves it as pinned only', () => {
+    const { ports, field, manual } = createField('', false, true)
+    pressDown(field.agentPress)
+    manual.fire()
+    lift()
+    expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+    expect(ports.isOpen.value).toBe(false)
+  })
+
+  it('stops the dictation and keeps the words when the system takes the touch away', () => {
+    const { ports, field, manual } = createField('', true)
+    pressDown(field.agentPress)
+    manual.fire()
+    ports.text.value = 'buy seeds'
+    lift('pointercancel')
+    expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+    expect(ports.text.value).toBe('buy seeds')
+    expect(ports.isOpen.value).toBe(true)
+  })
+
+  it('has only a tap where it sends, where it stops and while the final words arrive', () => {
+    const sending = createField('peas', true)
+    pressDown(sending.field.agentPress)
+    expect(sending.manual.isWaiting).toBe(false)
+
+    const stopping = createField('', true)
+    stopping.isRecording.value = true
+    pressDown(stopping.field.agentPress)
+    expect(stopping.manual.isWaiting).toBe(false)
+
+    const finishing = createField('', true)
+    finishing.isFinishing.value = true
+    pressDown(finishing.field.agentPress)
+    pressDown(finishing.field.microphonePress)
+    expect(finishing.manual.isWaiting).toBe(false)
+  })
+
+  it('stops the dictation once when the field closes under it', async () => {
+    const { ports, field, manual } = createField('', true)
+    pressDown(field.agentPress)
+    manual.fire()
+    field.close()
+    await nextTick()
+    lift()
+    expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+    expect(ports.isOpen.value).toBe(false)
+  })
+
+  it('stops the dictation once when the field is removed', () => {
+    const { ports, field, manual, scope } = createField('', true)
+    pressDown(field.agentPress)
+    manual.fire()
+    scope.stop()
+    lift()
+    expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+  })
+
+  it('stops nothing when the dictation could not start', () => {
+    const { ports, field, manual, isRecording } = createField('', true)
+    pressDown(field.agentPress)
+    manual.fire()
+    isRecording.value = false
+    lift()
+    expect(ports.record.mock.calls).toEqual([['start']])
+  })
+})
+
+describe('the microphone next to Send', () => {
+  it('starts a dictation on a tap', () => {
+    const { ports, field } = createField('peas', true)
+    tap(field.microphonePress)
+    expect(ports.record.mock.calls).toEqual([['start']])
+    expect(ports.send).not.toHaveBeenCalled()
+  })
+
+  it('dictates while a finger holds it', () => {
+    const { ports, field, manual } = createField('peas', true)
+    pressDown(field.microphonePress)
+    manual.fire()
+    expect(ports.record.mock.calls).toEqual([['start']])
+    lift()
+    expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+    expect(ports.send).not.toHaveBeenCalled()
+  })
+
+  it('starts nothing when the field closed before the delay ended', () => {
+    const { ports, field, manual } = createField('peas', true)
+    pressDown(field.microphonePress)
+    field.close()
+    manual.fire()
+    expect(ports.record).not.toHaveBeenCalled()
   })
 })
 

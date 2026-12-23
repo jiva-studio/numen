@@ -828,6 +828,31 @@ describe('App and a dictation', () => {
     app.unmount()
   })
 
+  it('opens the message and records while a finger holds the chat button', async () => {
+    answerWith({})
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const button = getButton(app, 'Ask Numen')
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await button.trigger('pointerdown', { button: 0, pointerId: 1 })
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(plugin.openAudio).toHaveBeenCalledOnce()
+    expect(app.get('.message-field__box').attributes('inert')).toBeUndefined()
+    expect(document.activeElement).not.toBe(app.get('.message-field textarea').element)
+    expect(plugin.closeAudio).not.toHaveBeenCalled()
+
+    button.element.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }))
+    button.element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+    await flushPromises()
+    expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)
+    expect(plugin.openAudio).toHaveBeenCalledOnce()
+    expect(app.get('.message-field__box').attributes('inert')).toBeUndefined()
+    app.unmount()
+  })
+
   it('stops the microphone when a tap outside the message closes it', async () => {
     const app = await startDictation()
     await tap(app, '.home-foot__veil')

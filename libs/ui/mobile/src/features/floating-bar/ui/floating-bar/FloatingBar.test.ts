@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { createManualKeyboard } from '@/shared/fixtures/keyboard'
+import { createManualTimer } from '@/shared/fixtures/timer'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
 import { BAR_WORDS } from '../../fixtures/words'
 import FloatingBar from './FloatingBar.vue'
@@ -154,6 +155,24 @@ describe('dictation feedback', () => {
     })
     await bar.get('[aria-label="Stop dictation"]').trigger('click')
     expect(bar.emitted('record')).toEqual([['start'], ['stop']])
+  })
+
+  it('opens the message and dictates while a finger holds the agent button', async () => {
+    const manual = createManualTimer()
+    const getDevice = (isRecording: boolean) => ({
+      timer: manual.timer,
+      dictation: { error: null, isRecording, isFinishing: false },
+    })
+    const bar = mountBar({ device: getDevice(false) })
+    await bar.get('.message-field__agent').trigger('pointerdown', { button: 0, pointerId: 1 })
+    manual.fire()
+    expect(bar.emitted('update:composing')).toEqual([[true]])
+    expect(bar.emitted('record')).toEqual([['start']])
+
+    await bar.setProps({ composing: true, device: getDevice(true) })
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }))
+    expect(bar.emitted('record')).toEqual([['start'], ['stop']])
+    expect(bar.emitted('send')).toBeUndefined()
   })
 
   it('offers to go on with the dictation next to Send', async () => {
