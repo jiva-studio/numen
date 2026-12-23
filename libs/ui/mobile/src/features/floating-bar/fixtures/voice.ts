@@ -100,7 +100,7 @@ export function useSimulatedVoice(message: Ref<string>, scene: VoiceScene) {
     error: scene.error,
     isRecording: stage.value === 'recording',
     isFinishing: stage.value === 'finishing',
-    level: level.value,
+    getLevel: () => level.value,
     ...(recognition.value && { recognition: recognition.value }),
   }))
 
@@ -134,7 +134,6 @@ function getSpokenText(time: number): string {
     .join(' ')
 }
 
-/** The words recognized so far: the last one has no punctuation until the phrase goes on or a pause follows it. */
 function getRecognizedText(time: number): string {
   const text = getSpokenText(time)
   const last = WORDS.filter(({ from }) => from < time).at(-1)

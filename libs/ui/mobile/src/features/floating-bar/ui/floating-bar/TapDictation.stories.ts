@@ -14,15 +14,13 @@ import FloatingBar from './FloatingBar.vue'
 
 interface Knobs extends VoiceScene {
   isOpen: boolean
-  canDictateMore: boolean
   onSend?: (text: string) => void
 }
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Tap dictation',
   component: FloatingBar,
-  argTypes: { canDictateMore: { control: 'boolean' } },
-  args: { isOpen: true, canDictateMore: false, stage: 'idle', text: '', error: null },
+  args: { isOpen: true, stage: 'idle', text: '', error: null },
   render: (args) => ({
     components: { FloatingBar },
     setup: () => {
@@ -51,7 +49,6 @@ const meta: Meta<Knobs> = {
         <FloatingBar v-model:view="view" v-model:query="query" v-model:searching="isSearching"
           v-model:message="message" v-model:composing="isComposing"
           :views="views" :avatar="avatar" :words="words" :device="{ dictation: status }"
-          :can-dictate-more="args.canDictateMore"
           @send="args.onSend?.($event)" @record="record" />
       </div>
     `,
@@ -63,11 +60,6 @@ type Story = StoryObj<Knobs>
 
 /** The whole path by hand: tap the chat button, tap the microphone, listen for 20 seconds, tap stop, send. */
 export const TryIt: Story = { args: { isOpen: false } }
-
-/** The whole path with a microphone that stays beside the send button, so a second dictation adds to the text. */
-export const TryItWithAMicrophoneBesideSend: Story = {
-  args: { isOpen: false, canDictateMore: true },
-}
 
 /** Open and empty: no focus in the field, and the button starts a dictation. */
 export const OpenAndEmpty: Story = {}
@@ -94,17 +86,9 @@ export const Finishing: Story = {
   args: { stage: 'finishing', text: 'Add a note about the seeds for next spring' },
 }
 
-/** Stopped with text: the button sends. */
+/** Stopped with text: the button sends, and the microphone beside it goes on with the dictation. */
 export const StoppedWithText: Story = {
   args: { text: 'Add a note about the seeds for next spring. We need two rows of peas.' },
-}
-
-/** Stopped with text, and the microphone beside the send button. */
-export const StoppedWithTextAndAMicrophone: Story = {
-  args: {
-    text: 'Add a note about the seeds for next spring. We need two rows of peas.',
-    canDictateMore: true,
-  },
 }
 
 /** The dictation could not start. */

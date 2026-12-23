@@ -1,38 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { getAgentIcon, getAgentTap, getAgentTone, hasWords } from './agent'
+import { getAgentIcon, getAgentLabel, getAgentTap, getAgentTone, hasWords } from './agent'
 
-const AT_REST = { isOpen: false, isRecording: false, hasText: false }
-const OPEN = { isOpen: true, isRecording: false, hasText: false }
-const WRITTEN = { isOpen: true, isRecording: false, hasText: true }
-const RECORDING = { isOpen: true, isRecording: true, hasText: true }
+const describeButton = (state: Parameters<typeof getAgentIcon>[0]) => ({
+  icon: getAgentIcon(state),
+  tone: getAgentTone(state),
+  tap: getAgentTap(state),
+  label: getAgentLabel(state),
+})
 
 describe('the agent button', () => {
-  it('shows the chat mark on glass at rest, and a tap opens the field', () => {
-    expect([getAgentIcon(AT_REST), getAgentTone(AT_REST), getAgentTap(AT_REST)]).toEqual([
-      'chat',
-      'glass',
-      'open',
-    ])
+  it('opens the field at rest, also over a draft', () => {
+    const expected = { icon: 'chat', tone: 'glass', tap: 'open', label: 'openLabel' }
+    expect(describeButton({ isOpen: false, isRecording: false, hasText: false })).toEqual(expected)
+    expect(describeButton({ isOpen: false, isRecording: false, hasText: true })).toEqual(expected)
   })
 
-  it('shows a microphone on the accent in an empty field, and a tap does nothing', () => {
-    expect([getAgentIcon(OPEN), getAgentTone(OPEN), getAgentTap(OPEN)]).toEqual([
-      'microphone',
-      'accent',
-      'none',
-    ])
+  it('starts a dictation in an empty field', () => {
+    expect(describeButton({ isOpen: true, isRecording: false, hasText: false })).toEqual({
+      icon: 'microphone',
+      tone: 'accent',
+      tap: 'start',
+      label: 'talkLabel',
+    })
   })
 
-  it('shows an arrow on the accent over words, and a tap sends them', () => {
-    expect([getAgentIcon(WRITTEN), getAgentTone(WRITTEN), getAgentTap(WRITTEN)]).toEqual([
-      'send',
-      'accent',
-      'send',
-    ])
+  it('sends the words of an open field', () => {
+    expect(describeButton({ isOpen: true, isRecording: false, hasText: true })).toEqual({
+      icon: 'send',
+      tone: 'accent',
+      tap: 'send',
+      label: 'sendLabel',
+    })
   })
 
-  it('shows a microphone on the alarm while recording, whatever the field holds', () => {
-    expect([getAgentIcon(RECORDING), getAgentTone(RECORDING)]).toEqual(['microphone', 'alarm'])
+  it.each([true, false])('stops a running dictation, with words heard: %s', (hasText) => {
+    expect(describeButton({ isOpen: true, isRecording: true, hasText })).toEqual({
+      icon: 'stop',
+      tone: 'alarm',
+      tap: 'stop',
+      label: 'stopLabel',
+    })
   })
 })
 

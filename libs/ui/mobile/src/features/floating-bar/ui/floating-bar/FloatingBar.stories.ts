@@ -147,11 +147,10 @@ export const SwitchesOpensAndSends: Story = {
     )
     await userEvent.click(canvas.getByRole('button', { name: 'Garden, switch' }))
     await expect(args.onOpenAvatar).toHaveBeenCalledTimes(1)
-    await userEvent.click(canvas.getByRole('button', { name: 'Ask; hold to talk' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Ask' }))
     const field = canvas.getByRole('textbox', { name: 'Message' })
-    await waitFor(() => expect(field).toHaveFocus())
     await userEvent.type(field, 'Group my notes')
-    await userEvent.click(canvas.getByRole('button', { name: 'Send; hold to talk' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }))
     await expect(args.onSend).toHaveBeenCalledWith('Group my notes')
   },
 }

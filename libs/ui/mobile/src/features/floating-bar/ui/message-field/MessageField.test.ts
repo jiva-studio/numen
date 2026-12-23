@@ -1,20 +1,40 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
-import { createManualTimer } from '@/shared/fixtures/timer'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import DictationPreview from './DictationPreview.vue'
+import DictationWaves from './DictationWaves.vue'
 import MessageField from './MessageField.vue'
 
+const IDLE = { error: null, isRecording: false, isFinishing: false }
+const RECORDING = { ...IDLE, isRecording: true }
+const FINISHING = { ...IDLE, isFinishing: true }
+
 const createMessageField = (props: Record<string, unknown> = {}) => {
-  const manual = createManualTimer()
+  const onRecord = vi.fn()
   const field = mount(MessageField, {
-    props: { timer: manual.timer, ...props },
+    props: {
+      dictation: IDLE,
+      onRecord,
+      'onUpdate:open': (open: boolean) => field.setProps({ open }),
+      'onUpdate:modelValue': (modelValue: string) => field.setProps({ modelValue }),
+      ...props,
+    },
     attachTo: document.body,
   })
   const agent = () => field.get('.message-field__agent')
-  return { field, manual, agent }
+  const getButton = (name: string) => field.get(`button[aria-label="${name}"]`)
+  const hasButton = (name: string) => field.find(`button[aria-label="${name}"]`).exists()
+  const hear = (draft: string, start = 0) =>
+    field.setProps({
+      modelValue: draft,
+      dictation: { ...RECORDING, recognition: { draft, start } },
+    })
+  return { field, agent, getButton, hasButton, hear, onRecord }
 }
 
-const down = { clientX: 300, button: 0, pointerId: 1 }
+const swipeDown = async (target: { trigger(event: string, init: object): Promise<void> }) => {
+  await target.trigger('pointerdown', { clientY: 100, pointerType: 'touch' })
+  await target.trigger('pointerup', { clientY: 140 })
+}
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -23,52 +43,47 @@ afterEach(() => {
 describe('the agent button at rest', () => {
   it('asks for a message and keeps the field out of reach', () => {
     const { field, agent } = createMessageField()
-    expect(agent().attributes('aria-label')).toBe('Write a message; hold to talk')
+    expect(agent().attributes('aria-label')).toBe('Write a message')
     expect(field.get('.message-field__box').attributes('inert')).toBeDefined()
   })
 
-  it('opens the field on a tap', async () => {
-    const { field, agent } = createMessageField()
-    await agent().trigger('pointerdown', down)
-    await agent().trigger('pointerup')
+  it('opens the field on a tap, with the focus out of it and no dictation started', async () => {
+    const { field, agent, onRecord } = createMessageField()
     await agent().trigger('click')
-    expect(field.emitted('update:open')).toEqual([[true]])
+    expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
+    expect(document.activeElement).not.toBe(field.get('textarea').element)
+    expect(onRecord).not.toHaveBeenCalled()
   })
 
-  it('opens the field on a key press as well', async () => {
-    const { field, agent } = createMessageField()
-    await agent().trigger('keydown', { key: 'Enter' })
-    await agent().trigger('click')
-    expect(field.emitted('update:open')).toEqual([[true]])
+  it('does nothing while a finger stays down on it', async () => {
+    const { field, agent, onRecord } = createMessageField()
+    vi.useFakeTimers()
+    await agent().trigger('pointerdown', { button: 0, pointerId: 1 })
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(field.emitted('update:open')).toBeUndefined()
+    expect(onRecord).not.toHaveBeenCalled()
   })
 })
 
 describe('an open field', () => {
-  it('takes focus when it opens', async () => {
-    const { field } = createMessageField()
-    await field.setProps({ open: true })
-    expect(document.activeElement).toBe(field.get('textarea').element)
-  })
-
   it('sends its words on a tap of the agent button', async () => {
-    const { field, agent } = createMessageField({ open: true, modelValue: 'peas in March' })
-    expect(agent().attributes('aria-label')).toBe('Send; hold to talk')
-    await agent().trigger('click')
+    const { field, getButton } = createMessageField({ open: true, modelValue: 'peas in March' })
+    await getButton('Send').trigger('click')
     expect(field.emitted('send')).toEqual([['peas in March']])
   })
 
   it('closes on Escape and keeps its words', async () => {
-    const { field } = createMessageField({ open: true, modelValue: 'peas' })
+    const { field, onRecord } = createMessageField({ open: true, modelValue: 'peas' })
     await field.get('textarea').trigger('keydown', { key: 'Escape' })
     expect(field.emitted('update:open')).toEqual([[false]])
     expect(field.emitted('update:modelValue')).toBeUndefined()
+    expect(onRecord).not.toHaveBeenCalled()
   })
 
   it('closes on a swipe down and keeps its words', async () => {
     const { field } = createMessageField({ open: true, modelValue: 'peas' })
-    const text = field.get('textarea')
-    await text.trigger('pointerdown', { clientY: 100, pointerType: 'touch' })
-    await text.trigger('pointerup', { clientY: 140 })
+    await swipeDown(field.get('textarea'))
     expect(field.emitted('update:open')).toEqual([[false]])
     expect(field.emitted('update:modelValue')).toBeUndefined()
   })
@@ -95,115 +110,190 @@ describe('a pinned field', () => {
   })
 })
 
-describe('a hold of the agent button', () => {
-  it('emits start on a hold, shows the listening placeholder, and emits stop on pointerup', async () => {
-    const { field, manual, agent } = createMessageField()
-    await agent().trigger('pointerdown', down)
-    manual.fire()
-    await field.setProps({ open: true })
-    expect(field.emitted('record')).toEqual([['start']])
-    expect(field.get('textarea').attributes('placeholder')).toBe('Listening…')
-    expect(field.get('textarea').attributes('readonly')).toBeDefined()
-    await agent().trigger('pointerup')
-    expect(field.emitted('record')).toEqual([['start'], ['stop']])
+describe('a dictation', () => {
+  it('starts with one tap on the microphone and ends with the next', async () => {
+    const { field, getButton, hasButton, onRecord } = createMessageField({ open: true })
+    await getButton('Start dictation').trigger('click')
+    expect(onRecord.mock.calls).toEqual([['start']])
+
+    await field.setProps({ dictation: RECORDING })
+    expect(hasButton('Start dictation')).toBe(false)
+    await getButton('Stop dictation').trigger('click')
+    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
+    expect(field.emitted('update:open')).toBeUndefined()
   })
 
-  it('keeps the field open for the final text after release', async () => {
-    const { field, manual, agent } = createMessageField({
-      dictation: { error: null, isFinishing: false },
+  it('is told to a screen reader, and shown by waves in place of the placeholder', async () => {
+    const { field } = createMessageField({ open: true })
+    const isTold = () => field.get('[role="status"]').text()
+    expect(field.get('textarea').attributes('placeholder')).toBe('Message')
+    expect(isTold()).toBe('')
+    expect(field.findComponent(DictationWaves).exists()).toBe(false)
+
+    await field.setProps({ dictation: RECORDING })
+    expect(field.get('textarea').attributes('placeholder')).toBe('')
+    expect(isTold()).toBe('Listening…')
+    expect(field.get('[role="status"]').element.closest('[inert], [aria-hidden]')).toBeNull()
+    expect(field.findComponent(DictationWaves).exists()).toBe(true)
+
+    await field.setProps({ dictation: IDLE })
+    expect(isTold()).toBe('')
+    expect(field.findComponent(DictationWaves).exists()).toBe(false)
+  })
+
+  it('moves its waves with the loudness it is given', () => {
+    let level = 0.2
+    const { field } = createMessageField({
+      open: true,
+      dictation: { ...RECORDING, getLevel: () => level },
     })
-    await agent().trigger('pointerdown', down)
-    manual.fire()
-    await field.setProps({ open: true })
-    await agent().trigger('pointerup')
-    expect(field.emitted('record')).toEqual([['start'], ['stop']])
-    expect(field.emitted('update:open')).toEqual([[true]])
-
-    await field.setProps({ modelValue: 'Buy tomatoes' })
-    expect(field.get('textarea').element.value).toBe('Buy tomatoes')
-    expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
+    const { getLevel } = field.getComponent(DictationWaves).props() as { getLevel?: () => number }
+    expect(getLevel?.()).toBe(0.2)
+    level = 0.7
+    expect(getLevel?.()).toBe(0.7)
   })
+
+  it('keeps the words heard before the stop and sends them with the next tap', async () => {
+    const { field, getButton, hear } = createMessageField({ open: true, dictation: RECORDING })
+    await hear('Buy tomatoes')
+    await getButton('Stop dictation').trigger('click')
+    await field.setProps({ dictation: FINISHING })
+    expect(field.get('textarea').attributes('readonly')).toBeDefined()
+    expect(field.get('.message-field__agent').attributes('disabled')).toBeDefined()
+
+    await field.setProps({ dictation: IDLE })
+    expect(field.get('textarea').attributes('readonly')).toBeUndefined()
+    await getButton('Send').trigger('click')
+    expect(field.emitted('send')).toEqual([['Buy tomatoes']])
+  })
+
+  it('can go on from the microphone beside Send', async () => {
+    const { field, getButton, hasButton, onRecord } = createMessageField({
+      open: true,
+      modelValue: 'Buy tomatoes',
+    })
+    expect(hasButton('Send')).toBe(true)
+    await getButton('Start dictation').trigger('click')
+    expect(onRecord.mock.calls).toEqual([['start']])
+    expect(field.emitted('send')).toBeUndefined()
+
+    await field.setProps({ dictation: RECORDING })
+    expect(hasButton('Start dictation')).toBe(false)
+  })
+
+  it('offers one microphone in an empty field and none in a closed one', () => {
+    const getLabels = (props: Record<string, unknown>) =>
+      createMessageField(props)
+        .field.findAll('button')
+        .map((button) => button.attributes('aria-label'))
+    expect(getLabels({ open: true })).toEqual(['Start dictation'])
+    expect(getLabels({ open: false, modelValue: 'peas' })).toEqual(['Write a message'])
+  })
+
+  it('shows why it ended and can be started again', async () => {
+    const { field, getButton, onRecord } = createMessageField({ open: true, dictation: RECORDING })
+    await field.setProps({ dictation: { ...IDLE, error: 'Could not use the microphone.' } })
+    expect(field.get('[role="alert"]').text()).toBe('Could not use the microphone.')
+    expect(field.findComponent(DictationWaves).exists()).toBe(false)
+    await getButton('Start dictation').trigger('click')
+    expect(onRecord.mock.calls).toEqual([['start']])
+  })
+})
+
+describe('a field closed while a dictation runs', () => {
+  const createRecording = (props: Record<string, unknown> = {}) =>
+    createMessageField({
+      open: true,
+      modelValue: 'Buy tomatoes',
+      dictation: RECORDING,
+      ...props,
+    })
+
+  it('ends the dictation when its owner closes it', async () => {
+    const { field, onRecord } = createRecording()
+    await field.setProps({ open: false })
+    expect(onRecord.mock.calls).toEqual([['stop']])
+    expect(field.get('textarea').element.value).toBe('Buy tomatoes')
+  })
+
+  it('closes and ends the dictation on a swipe down', async () => {
+    const { field, onRecord } = createRecording()
+    await swipeDown(field.get('textarea'))
+    expect(field.emitted('update:open')).toEqual([[false]])
+    expect(onRecord.mock.calls).toEqual([['stop']])
+  })
+
+  it('closes and ends the dictation on Escape', async () => {
+    const { field, onRecord } = createRecording()
+    await field.get('textarea').trigger('keydown', { key: 'Escape' })
+    expect(field.emitted('update:open')).toEqual([[false]])
+    expect(onRecord.mock.calls).toEqual([['stop']])
+  })
+
+  it('ends the dictation when it is no longer pinned', async () => {
+    const { field, onRecord } = createRecording({ open: false, isPinned: true })
+    await field.setProps({ isPinned: false })
+    expect(onRecord.mock.calls).toEqual([['stop']])
+  })
+
+  it('ends the dictation when it is removed from the screen', () => {
+    const { field, onRecord } = createRecording()
+    field.unmount()
+    expect(onRecord.mock.calls).toEqual([['stop']])
+  })
+
+  it('ends nothing when no dictation runs', async () => {
+    const { field, onRecord } = createRecording({ dictation: IDLE })
+    await field.setProps({ open: false })
+    field.unmount()
+    expect(onRecord).not.toHaveBeenCalled()
+  })
+
+  it('goes on in a pinned field, which Escape does not close', async () => {
+    const { field, onRecord } = createRecording({ open: false, isPinned: true })
+    await field.get('textarea').trigger('keydown', { key: 'Escape' })
+    expect(onRecord).not.toHaveBeenCalled()
+  })
+})
+
+describe('the words of a dictation', () => {
+  const WORD = '.dictation-preview__word'
 
   it('keeps the draft available and fades each new or revised recognition word', async () => {
-    const { field, manual, agent } = createMessageField({
-      open: true,
-      modelValue: 'Plan:',
-      dictation: { error: null, isFinishing: false },
-    })
+    const { field, hear } = createMessageField({ open: true, modelValue: 'Plan:' })
     const input = field.get('textarea')
-    const suffix = '.dictation-preview__word'
-    await agent().trigger('pointerdown', down)
-    manual.fire()
-    await field.setProps({
-      modelValue: 'Plan: buy ripe',
-      dictation: {
-        error: null,
-        isFinishing: false,
-        recognition: { draft: 'Plan: buy ripe', start: 5 },
-      },
-    })
+    await hear('Plan: buy ripe', 5)
     expect(input.element.value).toBe('Plan: buy ripe')
-    expect(field.findAll(suffix).map((word) => word.text())).toEqual(['buy', 'ripe'])
+    expect(field.findAll(WORD).map((word) => word.text())).toEqual(['buy', 'ripe'])
     expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
 
-    await field.setProps({
-      modelValue: 'Plan: buy ripe peas',
-      dictation: {
-        error: null,
-        isFinishing: false,
-        recognition: { draft: 'Plan: buy ripe peas', start: 5 },
-      },
-    })
+    await hear('Plan: buy ripe peas', 5)
     expect(input.element.value).toBe('Plan: buy ripe peas')
-    expect(field.get(suffix).text()).toBe('peas')
+    expect(field.get(WORD).text()).toBe('peas')
     expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
 
-    await field.setProps({
-      modelValue: 'Plan: buy ripe pears',
-      dictation: {
-        error: null,
-        isFinishing: false,
-        recognition: { draft: 'Plan: buy ripe pears', start: 5 },
-      },
-    })
+    await hear('Plan: buy ripe pears', 5)
     expect(input.element.value).toBe('Plan: buy ripe pears')
-    expect(field.get(suffix).text()).toBe('pears')
+    expect(field.get(WORD).text()).toBe('pears')
   })
 
   it('lines the faded words up with the field scrolled to its last line', async () => {
-    const { field, manual, agent } = createMessageField({
-      open: true,
-      modelValue: 'Plan:',
-      dictation: { error: null, isFinishing: false },
-    })
+    const { field, hear } = createMessageField({ open: true, modelValue: 'Plan:' })
     const input = field.get('textarea').element
     const lineHeight = 24
     Object.defineProperty(input, 'scrollTop', {
       get: () => (input.value.split('\n').length - 1) * lineHeight,
     })
-    await agent().trigger('pointerdown', down)
-    manual.fire()
-    await field.setProps({
-      modelValue: 'Plan:\nbuy ripe\npeas',
-      dictation: {
-        error: null,
-        isFinishing: false,
-        recognition: { draft: 'Plan:\nbuy ripe\npeas', start: 5 },
-      },
-    })
+    await hear('Plan:\nbuy ripe\npeas', 5)
     expect(field.getComponent(DictationPreview).props('scrollTop')).toBe(2 * lineHeight)
   })
 
   it('keeps the fade when the stream closes on the final draft', async () => {
-    const { field, manual, agent } = createMessageField({ open: true })
-    await agent().trigger('pointerdown', down)
-    manual.fire()
+    const { field, hear } = createMessageField({ open: true })
+    await hear('Buy peas')
     await field.setProps({
-      modelValue: 'Buy peas',
-      dictation: { error: null, isFinishing: false, recognition: { draft: 'Buy peas', start: 0 } },
+      dictation: { ...FINISHING, recognition: { draft: 'Buy peas', start: 0 } },
     })
-    expect(field.find('.dictation-preview').exists()).toBe(true)
-    await agent().trigger('pointerup')
     expect(field.find('.dictation-preview').exists()).toBe(true)
     const letters = field.findAll('.dictation-preview__letter')
     await letters[0]!.trigger('animationend')
@@ -214,25 +304,12 @@ describe('a hold of the agent button', () => {
   })
 
   it('shows the letters of a word one after another', async () => {
-    const { field, manual, agent } = createMessageField({ open: true })
-    await agent().trigger('pointerdown', down)
-    manual.fire()
-    await field.setProps({
-      modelValue: 'peas',
-      dictation: { error: null, isFinishing: false, recognition: { draft: 'peas', start: 0 } },
-    })
+    const { field, hear } = createMessageField({ open: true })
+    await hear('peas')
     const letters = field.findAll('.dictation-preview__letter')
     expect(letters.map((letter) => letter.text())).toEqual(['p', 'e', 'a', 's'])
     expect(letters.map((letter) => letter.attributes('style'))).toEqual(
       ['0ms', '30ms', '60ms', '90ms'].map((delay) => `animation-delay: ${delay};`),
     )
-  })
-
-  it('keeps focus out of the field opened by a hold, so no keyboard opens', async () => {
-    const { field, manual, agent } = createMessageField()
-    await agent().trigger('pointerdown', down)
-    manual.fire()
-    await field.setProps({ open: true })
-    expect(document.activeElement).not.toBe(field.get('textarea').element)
   })
 })

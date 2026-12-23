@@ -6,15 +6,26 @@ const LINE = 20
 
 const createWideField = () => {
   const text = ref('')
+  const isRowTaken = ref(false)
   const isWide = effectScope().run(() =>
-    useWideField(text, ref(true), () => text.value.length > LINE),
+    useWideField(
+      text,
+      ref(true),
+      () => text.value.length > LINE,
+      () => isRowTaken.value,
+    ),
   )!
   const write = async (length: number) => {
     text.value = 'a'.repeat(length)
     await nextTick()
     await nextTick()
   }
-  return { isWide, write }
+  const takeRow = async (isTaken: boolean) => {
+    isRowTaken.value = isTaken
+    await nextTick()
+    await nextTick()
+  }
+  return { isWide, write, takeRow }
 }
 
 describe('the width of a message field', () => {
@@ -44,5 +55,21 @@ describe('the width of a message field', () => {
     await write(LINE + 2)
     await write(0)
     expect(isWide.value).toBe(false)
+  })
+
+  it('takes the whole width with the first word of a dictation, and not before it', async () => {
+    const { isWide, write, takeRow } = createWideField()
+    await takeRow(true)
+    expect(isWide.value).toBe(false)
+    await write(1)
+    expect(isWide.value).toBe(true)
+  })
+
+  it('keeps the whole width while the dictation runs, however much of the text it takes back', async () => {
+    const { isWide, write, takeRow } = createWideField()
+    await takeRow(true)
+    await write(LINE)
+    await write(4)
+    expect(isWide.value).toBe(true)
   })
 })
