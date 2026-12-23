@@ -6,20 +6,22 @@ const Service = "md.numen.account"
 
 // The methods of the service.
 const (
-	MethodGetSubscription     = "GetSubscription"
-	MethodCreateCheckout      = "CreateCheckout"
-	MethodListPlans           = "ListPlans"
-	MethodChangePlan          = "ChangePlan"
-	MethodLinkSubscription    = "LinkSubscription"
-	MethodUnlinkSubscription  = "UnlinkSubscription"
-	MethodResumeSubscription  = "ResumeSubscription"
-	MethodCreatePortalSession = "CreatePortalSession"
-	MethodGetAccountState     = "GetAccountState"
-	MethodDeleteCloudData     = "DeleteCloudData"
-	MethodExportAccountData   = "ExportAccountData"
-	MethodGetBackup           = "GetBackup"
-	MethodMarkBackedUp        = "MarkBackedUp"
-	MethodGetOrCreateIdentity = "GetOrCreateIdentity"
+	MethodGetSubscription      = "GetSubscription"
+	MethodCreateCheckout       = "CreateCheckout"
+	MethodListPlans            = "ListPlans"
+	MethodChangePlan           = "ChangePlan"
+	MethodLinkSubscription     = "LinkSubscription"
+	MethodUnlinkSubscription   = "UnlinkSubscription"
+	MethodResumeSubscription   = "ResumeSubscription"
+	MethodPrepareStorePurchase = "PrepareStorePurchase"
+	MethodReportStorePurchase  = "ReportStorePurchase"
+	MethodCreatePortalSession  = "CreatePortalSession"
+	MethodGetAccountState      = "GetAccountState"
+	MethodDeleteCloudData      = "DeleteCloudData"
+	MethodExportAccountData    = "ExportAccountData"
+	MethodGetBackup            = "GetBackup"
+	MethodMarkBackedUp         = "MarkBackedUp"
+	MethodGetOrCreateIdentity  = "GetOrCreateIdentity"
 )
 
 // Phase is where the subscription of the account stands, as the account server tells it.
@@ -243,6 +245,45 @@ type ResumeSubscriptionRequest struct {
 // ResumeSubscriptionResponse is the subscription of the account after the resumption.
 type ResumeSubscriptionResponse struct {
 	Subscription GetSubscriptionResponse `json:"subscription"`
+}
+
+// PrepareStorePurchaseRequest asks whether the account may buy the plan with this id in the app store.
+type PrepareStorePurchaseRequest struct {
+	Plan  string `json:"plan"`
+	Store Store  `json:"store"`
+}
+
+// PrepareStorePurchaseResponse is the id the app gives to the app store with the purchase.
+type PrepareStorePurchaseResponse struct {
+	PurchaserID string `json:"purchaserId"`
+}
+
+// ReportStorePurchaseRequest reports a paid purchase. PurchaseToken is what the app store gave the app for it.
+type ReportStorePurchaseRequest struct {
+	Store         Store  `json:"store"`
+	PurchaseToken string `json:"purchaseToken"`
+}
+
+// StorePurchaseError says why the server did not give the subscription of a purchase to the account. The empty value
+// means it did.
+type StorePurchaseError string
+
+const (
+	// StorePurchaseErrorAlreadySubscribed is an account with another subscription that is not over.
+	StorePurchaseErrorAlreadySubscribed StorePurchaseError = "alreadySubscribed"
+	// StorePurchaseErrorOtherIdentity is a purchase of another identity.
+	StorePurchaseErrorOtherIdentity StorePurchaseError = "otherIdentity"
+	// StorePurchaseErrorEnded is a purchase whose subscription is over, refunded or revoked.
+	StorePurchaseErrorEnded StorePurchaseError = "ended"
+	// StorePurchaseErrorUnknownPurchase is a purchase the app store does not know or that is not paid.
+	StorePurchaseErrorUnknownPurchase StorePurchaseError = "unknownPurchase"
+)
+
+// ReportStorePurchaseResponse is the subscription of the account after the report, or the reason the purchase was
+// refused.
+type ReportStorePurchaseResponse struct {
+	Subscription GetSubscriptionResponse `json:"subscription"`
+	Error        StorePurchaseError      `json:"error,omitempty"`
 }
 
 // GetBackupRequest asks whether the account server records a backup of the identity of the account.

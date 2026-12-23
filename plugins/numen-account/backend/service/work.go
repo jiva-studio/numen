@@ -22,10 +22,11 @@ import (
 
 // Backend answers the methods of the views, each group of them through the handlers of its area.
 type Backend struct {
-	Subscription *subscriptionwire.Subscription
-	Payments     *subscriptionwire.Payments
-	Account      *accountwire.Account
-	Backup       *backupwire.Backup
+	Subscription   *subscriptionwire.Subscription
+	Payments       *subscriptionwire.Payments
+	StorePurchases *subscriptionwire.StorePurchases
+	Account        *accountwire.Account
+	Backup         *backupwire.Backup
 }
 
 func newWork(p parts, address string) (*Backend, map[string]func(context.Context) error) {
@@ -45,6 +46,7 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 	uses, choosing := subscription.Deps{Subscriptions: access, Choose: nil}, subscription.Deps{Subscriptions: access, Choose: choose}
 	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: remote, Account: accountSide, Deletion: signIn, Marks: p.data.GetDeletions(address)}
 	backupDeps := backup.Deps{Identity: p.identity, Backups: accountSide}
+	purchases := serveradapter.NewStorePurchases(subscriptions)
 	backend := &Backend{
 		Subscription: subscriptionwire.New(p.identity, subscriptionwire.UseCases{
 			Read: subscription.NewReadSubscription(uses), List: subscription.NewListPlans(choosing), Change: subscription.NewChangePlan(uses),
@@ -52,8 +54,9 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 		}),
 		Payments: subscriptionwire.NewPayments(p.identity, subscription.NewCreateCheckout(subscriptions, choose), subscription.NewCreatePortalSession(subscriptions),
 			subscription.NewResumeSubscription(serveradapter.NewRenewals(subscriptions))),
-		Account: accountwire.New(identitysetup.NewGetOrCreate(p.identity)),
-		Backup:  backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
+		StorePurchases: subscriptionwire.NewStorePurchases(p.identity, subscription.NewPrepareStorePurchase(purchases, choose), subscription.NewReportStorePurchase(purchases)),
+		Account:        accountwire.New(identitysetup.NewGetOrCreate(p.identity)),
+		Backup:         backupwire.New(backup.NewReadBackup(backupDeps), backup.NewMarkBackedUp(backupDeps)),
 	}
 	backend.Account.Use(accountdata.NewReadState(accountDeps), accountdata.NewDeleteCloudData(accountDeps), accountdata.NewExportAccount(accountDeps))
 	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.core, Chain: accountSide, Revokes: accountSide, Choose: choose}
