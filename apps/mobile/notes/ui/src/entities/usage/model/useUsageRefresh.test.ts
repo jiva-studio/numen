@@ -218,6 +218,23 @@ describe('useUsageRefresh', () => {
     expect(phone.api.usage.value).toStrictEqual(FULL)
   })
 
+  it('reads for an identity that changed while the app is hidden only on the return', async () => {
+    const phone = createPhone()
+    await phone.start()
+    await phone.answer(HALF)
+
+    setVisibility('hidden')
+    phone.account = BAKER
+    phone.api.reloadForIdentity()
+    await flushPromises()
+    expect(phone.api.usage.value).toBeUndefined()
+    expect(phone.countReads()).toBe(1)
+
+    setVisibility('visible')
+    await flushPromises()
+    expect(phone.countReads()).toBe(2)
+  })
+
   it('stops with the scope that called it', async () => {
     const phone = createPhone()
     await phone.start()

@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PluginCaller } from '@/shared/api/pluginService'
+import { isScreenShown } from '@/shared/api/screen'
 import { hasResetDay, type Usage } from '../lib/usage'
 import { createUsageStore, type UsageDevice } from './usageStore'
 
@@ -18,9 +19,15 @@ export interface UsageApi {
    * read of `refreshUsage` waits for its answer, returns that answer and starts no other.
    */
   getUsage(): Promise<Result<Usage, string>>
-  /** Reads the usage as `getUsage` does; reads nothing without an identity or while another read waits for its answer. */
+  /**
+   * Reads the usage as `getUsage` does; reads nothing without an identity, while the app is hidden or while another
+   * read waits for its answer.
+   */
   refreshUsage(): Promise<void>
-  /** Hides `usage` at once, shows it again only if it belongs to the identity the phone has now, and reads a new one. */
+  /**
+   * Hides `usage` at once, shows it again only if it belongs to the identity the phone has now, and reads a new one as
+   * `refreshUsage` does.
+   */
   reloadForIdentity(): void
 }
 
@@ -74,7 +81,8 @@ export function createUsageApi(
 
   async function refreshUsage(): Promise<void> {
     store.hideExpiredUsage()
-    if (isReading() || (await store.readAccount()) === undefined || isReading()) return
+    if (isReading() || (await store.readAccount()) === undefined) return
+    if (isReading() || !isScreenShown()) return
     await startRead(true)
   }
 
