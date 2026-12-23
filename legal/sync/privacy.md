@@ -23,9 +23,9 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.3** Subscription data: the Plan, the storage limit, the monthly allowance of Numen Compute, the dates, and the reference numbers that Paddle assigns to the Subscription, the checkout and the customer. Purpose: granting and ending access according to the Terms. Basis: performance of the contract.
 
-**2.3.1** For a Subscription bought in Google Play, we receive from Google Play the purchase token, the order number, the product, the dates and the state of the Subscription. We receive no name, email address or payment card details. We give Google a random number that stands for your account, the same for every purchase of the account. It is not the public key of your Identity. The purpose and the basis are those of clause 2.3.
-
 **2.3.1** For a license key entered in the Numen application, the Service stores a hash of the key and the identifier of the Subscription. It does not store the key itself, an email address or a name. Paddle holds the email address and name and is a separate controller.
+
+**2.3.2** For a Subscription bought in Google Play, we receive from Google Play the purchase token, the order number, the product, the dates and the state of the Subscription. We receive no name, email address or payment card details. We give Google a random number that stands for your account, the same for every purchase of the account. It is not the public key of your Identity. The purpose and the basis are those of clause 2.3.
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour), payment event and checkout records (up to 90 days) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 
@@ -47,7 +47,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **4.1** For a purchase through Paddle, Paddle, as merchant of record, is an independent controller of the data it processes to take the payment, under its own [privacy notice](https://www.paddle.com/legal/privacy). The notifications that Paddle sends us about a payment contain details of the buyer. The Service keeps Subscription data as described in clause 2.3. It does not read or store the buyer details in those notifications.
 
-**4.2** For a purchase in Google Play, Google is an independent controller of the data it processes to take the payment, under its own [privacy policy](https://policies.google.com/privacy). Clause 2.3.1 states what we receive from Google Play and what we give to Google.
+**4.2** For a purchase in Google Play, Google is an independent controller of the data it processes to take the payment, under its own [privacy policy](https://policies.google.com/privacy). Clause 2.3.2 states what we receive from Google Play and what we give to Google.
 
 ## 5. Network addresses
 
