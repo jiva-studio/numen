@@ -580,6 +580,75 @@ func TestThePhoneUndoesTheChangeTheAgentMadeToANote(t *testing.T) {
 	}
 }
 
+// A tag the agent renames changes in every note that has it, in any case, the tags the Plex reads follow, and Undo of the
+// run gives each note the spelling it had.
+func TestThePhoneUndoesTheTagRenameOfTheAgent(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	stand.compute.SetReplies(
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "tag_rename", Arguments: `{"from":"river","to":"River"}`}}},
+		fakecompute.Reply{Text: "I renamed the tag."},
+	)
+	p, client := startPhoneOnCompute(t, stand)
+	before := map[string]string{
+		"Delta.md": "---\ntags: [port, river]\n---\nThe delta.\n",
+		"Ford.md":  "---\ntags: [RIVER]\n---\nThe ford.\n",
+		"Quay.md":  "---\ntags: [port]\n---\nThe quay.\n",
+	}
+	for name, text := range before {
+		if err := os.WriteFile(filepath.Join(p.dir, "vault", name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	tagged := map[string][]string{"Delta.md": {"port", "river"}, "Ford.md": {"RIVER"}, "Quay.md": {"port"}}
+	waitTagMap(t, p, tagged)
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	vaultID := getOpenVaultID(t, p)
+
+	runAgentTask(ctx, t, client, row, listAgentModels(ctx, t, client, row)[0].GetValue(), &acp.TaskRequest{
+		Prompt: "Write the tag river with a capital letter", Conversation: "river-undo", VaultId: vaultID,
+		ToolContext: map[string]string{"app/run": "run-river"},
+	})
+	waitTagMap(t, p, map[string][]string{"Delta.md": {"port", "River"}, "Ford.md": {"River"}, "Quay.md": {"port"}})
+
+	undone := p.ask(t, numenv1connect.HistoryServiceUndoRunProcedure, map[string]any{"vaultId": vaultID, "run": "run-river"})
+
+	if paths := fmt.Sprint(undone["undone"]); !strings.Contains(paths, "Delta.md") || !strings.Contains(paths, "Ford.md") || strings.Contains(paths, "Quay.md") {
+		t.Errorf("UndoRun answered %v, want Delta.md and Ford.md undone", undone)
+	}
+	waitTagMap(t, p, tagged)
+	for name, text := range before {
+		if after, err := os.ReadFile(filepath.Join(p.dir, "vault", name)); err != nil || string(after) != text {
+			t.Errorf("%s after Undo = %q, %v, want %q", name, after, err, text)
+		}
+	}
+}
+
+func waitTagMap(t *testing.T, p *phone, want map[string][]string) {
+	t.Helper()
+	timeout := time.After(time.Minute)
+	for {
+		status, answer := p.send(t, "/md.numen.tools.taxonomy/GetTagMap", map[string]any{}, true)
+		var got struct {
+			Tags map[string][]string `json:"tags"`
+		}
+		if status == http.StatusOK && json.Unmarshal(answer, &got) == nil && maps.EqualFunc(got.Tags, want, slices.Equal) {
+			return
+		}
+		select {
+		case <-timeout:
+			t.Fatalf("GetTagMap answered %d: %s, want %v", status, answer, want)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 type webAgent struct {
 	phone   *phone
 	client  numenv1connect.ConnectionCallServiceClient

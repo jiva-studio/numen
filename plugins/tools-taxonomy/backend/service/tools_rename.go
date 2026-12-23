@@ -28,9 +28,16 @@ type TagRenameOutput struct {
 
 func registerTagRename(registry *tools.Registry, editor *edittags.UseCase) error {
 	return tools.Add(registry, tools.Spec{
-		Name:         "tag_rename",
-		Title:        "Rename tag",
-		Description:  "Rename a tag in every note of the vault that has it, with the tags nested under it.",
+		Name:  "tag_rename",
+		Title: "Rename tag",
+		Description: "Rename a tag in the whole vault: in every note that has it, in the frontmatter key tags, with the tags nested " +
+			"under it, so with Projects renamed to Work, Projects/Web becomes Work/Web. The tag is found in any case and the new " +
+			"name is written as given; it may differ from the old one only in case, and river renamed to River changes every " +
+			"spelling of the tag to River. The notes need not be listed or read first, and a note without the tag is not " +
+			"written. When the vault has the new name as another tag, the two become one and isMerged is true; renaming back " +
+			"does not split them. A tag no note has is an error. A note in failures could not be written and the others were; " +
+			"call again with the same names for it, but when the new name is nested under the old one use tag_add and " +
+			"tag_remove on that note, because a second rename moves the renamed tags again.",
 		Effect:       tools.ReadWrite,
 		Instructions: nil,
 		Requires:     nil,

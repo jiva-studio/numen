@@ -1,6 +1,6 @@
 // Package service is the backend of the tags plugin: it builds the host clients and the cache of the
-// tags, registers the tools tag_list, tag_add and tag_remove, the query functions hasTag, hasTagExactly and hasAnyTag and the service of its
-// frontend, and brings the tags up to date on each onFilesChanged event.
+// tags, registers the tools tag_list, tag_add, tag_remove and tag_rename, the query functions hasTag, hasTagExactly
+// and hasAnyTag and the service of its frontend, and brings the tags up to date on each onFilesChanged event.
 package service
 
 import (
@@ -103,7 +103,7 @@ func (a *App) Mount(s *server.Server) {
 	mountAPI(s, a.cache, a.setter, a.lister)
 }
 
-// Tools is the registry of the tools tag_list, tag_add and tag_remove.
+// Tools is the registry of the tools tag_list, tag_add, tag_remove and tag_rename.
 func (a *App) Tools() *tools.Registry { return a.tools }
 
 // HandleEvent brings the tags of the vault an onFilesChanged event names up to date with its file change
