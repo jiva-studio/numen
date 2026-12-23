@@ -3,7 +3,7 @@
  * dialog of Google for a purchase and lists the subscriptions the Google account pays for.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import type { Result } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
 
 /** The message and the code of every rejection of the native plugin. */
 export const PLAY_BILLING_FAILED = 'failed'
@@ -61,9 +61,23 @@ export const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling', {
     : undefined,
 })
 
-export function createPlayBillingApi(_plugin: PlayBillingPlugin = PlayBilling): PlayBillingApi {
-  const refuse = (): never => {
-    throw new Error('not implemented')
+function readAnswer<T>(answer: Promise<T>): Promise<Result<T, PlayBillingFailure>> {
+  return answer.then(asValue, () => asFailure(PLAY_BILLING_FAILED))
+}
+
+export function createPlayBillingApi(plugin: PlayBillingPlugin = PlayBilling): PlayBillingApi {
+  return {
+    getOffers: (productIds) =>
+      readAnswer(plugin.getOffers({ productIds }).then(({ offers }) => offers)),
+    purchase: (request) => readAnswer(plugin.purchase(request)),
+    getPurchases: () => readAnswer(plugin.getPurchases().then(({ purchases }) => purchases)),
+    watchPurchases(listener) {
+      const adding = plugin.addListener('purchasesChanged', listener)
+      // getPurchases still returns a purchase whose event was not heard.
+      adding.catch(() => undefined)
+      return () => {
+        adding.then((handle) => handle.remove()).catch(() => undefined)
+      }
+    },
   }
-  return { getOffers: refuse, purchase: refuse, getPurchases: refuse, watchPurchases: refuse }
 }
