@@ -33,6 +33,7 @@ import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { getStoryNow, NO_IDENTITY } from '../usage'
+import { createStoryPurchases, type PlayStoreSetup } from './playStore'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
@@ -112,7 +113,7 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 /**
  * What a story starts the phone with; `answers` replace the answers of the plugin service, by method; `hasJoinedDevice`
  * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names
- * gets no answer. The computer the phone links with offers the identity of the computer.
+ * gets no answer. `play` is what Google Play sells and what its account pays for. The computer the phone links with offers the identity of the computer.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -125,6 +126,7 @@ export interface PhoneSetup {
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
   readonly usage?: Usage
+  readonly play?: PlayStoreSetup
   readonly unansweredMethods?: readonly string[]
 }
 
@@ -205,6 +207,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   )
   const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi })
   reloads.push(() => subscriptionApi.reloadForIdentity())
+  const usage = createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow })
   const apis: SettingsApis = {
     state: createSettingsState({ identity: identityApi, vaults: vaults.api, settings, search, storage }),
     identity: identityApi,
@@ -217,7 +220,8 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings,
     subscription: subscriptionApi,
-    usage: createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow }),
+    purchases: createStoryPurchases({ plugins, subscription: subscriptionApi, usage }, setup.play),
+    usage,
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search,
     timer: browserTimer,

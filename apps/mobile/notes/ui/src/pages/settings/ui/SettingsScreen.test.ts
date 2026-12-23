@@ -522,28 +522,23 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
 })
 
 describe('SettingsScreen with the subscription', () => {
-  it.each([
-    ['without a subscription', createSubscription('none')],
-    ['with an expired subscription', createSubscription('readOnly')],
-    ['with a subscription', createSubscription('active')],
-  ])('offers no plan to choose %s', async (_state, subscription) => {
-    const { screen } = await openSettings({ subscription }, ['subscription'])
+  it('offers no plan to choose with a subscription', async () => {
+    const { screen } = await openSettings({ subscription: createSubscription('active') }, ['subscription'])
 
     expect(screen.find('[data-testid="plan"]').exists()).toBe(false)
-    expect(screen.text()).not.toContain('$')
     expect(screen.text()).not.toContain('Change plan')
   })
 
   it('keeps the page of plans, which nothing opens, showing the prices of the period chosen', async () => {
     const { screen } = await openSettings({ subscription: createSubscription('none') }, ['subscription', 'plans'])
-    expect(screen.text()).toContain('$5 / month')
+    expect(screen.text()).toContain('6,00 € / month')
 
     screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
 
-    expect(screen.text()).toContain('$48 / year')
-    expect(screen.text()).not.toContain('$5 / month')
-    expect(screen.text()).toContain('Save 17%')
+    expect(screen.text()).toContain('54,00 € / year')
+    expect(screen.text()).not.toContain('6,00 € / month')
+    expect(screen.text()).toContain('Save 25%')
   })
 
   it('says what each plan gives and its storage, and marks the current plan', async () => {

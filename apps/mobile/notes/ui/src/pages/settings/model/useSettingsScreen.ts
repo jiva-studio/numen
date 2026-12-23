@@ -1,12 +1,13 @@
 /**
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the Account page, the
- * settings of the plugins, the subscription, the problems they make, and whether semantic search is on, null on a phone
+ * settings of the plugins, the subscription and a purchase of it, the problems they make, and whether semantic search is on, null on a phone
  * without it. Each starts with what the app knows and is read again here, the subscription also whenever the phone has
  * another identity and on each return to the app.
  */
 import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
+import { useStorePurchase } from '@/features/store-purchase'
 import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
 import { useAccountPage } from './useAccountPage'
@@ -23,7 +24,14 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
   const nav = useSettingsNav(start)
   const sync = useSyncPage(apis, state)
   const phoneVaults = usePhoneVaults(apis, sync, state.vaults)
-  const subscription = useSubscription(apis.subscription)
+  const subscription = useSubscription(
+    apis.subscription,
+    useStorePurchase({
+      purchases: apis.purchases,
+      subscription: apis.subscription,
+      hasBackup: () => sync.phoneIdentity.value?.isBackedUp === true,
+    }),
+  )
   const account = useAccountPage(apis, sync, nav, subscription.state.choice)
   const problems = useProblems(
     computed(() =>

@@ -109,8 +109,7 @@ export const WORDS = {
   cloudDataDeleted: 'The cloud data of this identity is deleted. Syncing is stopped.',
   // The subscription, as plugins/numen-account says it; the store's lines are the phone's own.
   subscription: 'Subscription',
-  noSubscriptionText:
-    'Your vaults on all your devices, with the Numen agent and dictation. Change the plan any time.',
+  noSubscriptionText: 'Your vaults on all your devices, with the Numen agent and dictation.',
   choosePlan: 'Choose a plan',
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
@@ -120,6 +119,8 @@ export const WORDS = {
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',
+  pricePerPeriod: (price: string, isYearly: boolean): string =>
+    `${price} / ${isYearly ? 'year' : 'month'}`,
   saveShare: (percent: number): string => `Save ${percent}%`,
   subscribe: 'Subscribe',
   switchQuestion: (name: string): string => `Switch to ${name}?`,

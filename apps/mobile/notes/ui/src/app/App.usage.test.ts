@@ -17,6 +17,7 @@ const phone = vi.hoisted(() => ({
   preferences: new Map<string, string>(),
   core: {
     addListener: async () => ({ remove: async () => undefined }),
+    getPurchases: async () => ({ purchases: [] }),
     start: async () => ({
       port: 45123,
       dir: '/data',

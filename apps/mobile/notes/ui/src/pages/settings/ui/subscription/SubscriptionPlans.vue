@@ -7,7 +7,8 @@
  */
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
-import type { SubscriptionPlan } from '@/entities/subscription'
+import type { OfferedPlan } from '@/features/store-purchase'
+import { getSavingText } from '../../lib/saving'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
 
@@ -15,13 +16,14 @@ import { WORDS } from '../../words'
 const props = defineProps<{ sub: SubscriptionState }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { isYearly, plans } = props.sub.state
-const asked = shallowRef<SubscriptionPlan | null>(null)
+const { isYearly } = props.sub.state
+const plans = computed(() => props.sub.purchase.offers.value ?? [])
+const asked = shallowRef<OfferedPlan | null>(null)
 const isChange = computed(() => props.sub.state.subscription.value?.state === 'active')
 const shown = computed(() => plans.value.filter((one) => one.isYearly === isYearly.value))
 const periods = computed(() => [
   { id: 'monthly', text: WORDS.monthly },
-  { id: 'yearly', text: WORDS.yearly, badge: props.sub.saving.value },
+  { id: 'yearly', text: WORDS.yearly, badge: getSavingText(plans.value) },
 ])
 const period = computed({
   get: () => (isYearly.value ? 'yearly' : 'monthly'),
@@ -32,7 +34,7 @@ const period = computed({
 const askedName = computed(() => (asked.value ? WORDS.planName(asked.value.name, asked.value.isYearly) : ''))
 
 /* -------------------------------- Helpers --------------------------------- */
-function isCurrent(plan: SubscriptionPlan): boolean {
+function isCurrent(plan: OfferedPlan): boolean {
   return isChange.value && plan.id === props.sub.plan.value?.id
 }
 </script>
@@ -50,7 +52,7 @@ function isCurrent(plan: SubscriptionPlan): boolean {
       :key="plan.id"
       :title="plan.name"
       :detail="isCurrent(plan) ? WORDS.currentPlan : WORDS.planDetail(plan.usageMultiple, plan.size)"
-      :value="plan.price"
+      :value="WORDS.pricePerPeriod(plan.price, plan.isYearly)"
       :is-static="isCurrent(plan)"
       data-testid="plan"
       @open="asked = plan"
@@ -61,7 +63,7 @@ function isCurrent(plan: SubscriptionPlan): boolean {
     v-if="asked"
     open
     :title="isChange ? WORDS.switchQuestion(askedName) : askedName"
-    :detail="WORDS.autoRenew(asked.price)"
+    :detail="WORDS.autoRenew(WORDS.pricePerPeriod(asked.price, asked.isYearly))"
     :items="[]"
     :cancel-label="WORDS.cancel"
     :done-label="isChange ? WORDS.switchTo(askedName) : WORDS.subscribe"
