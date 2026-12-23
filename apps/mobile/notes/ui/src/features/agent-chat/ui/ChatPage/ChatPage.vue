@@ -2,16 +2,14 @@
 /**
  * A chat with the agent, opened over the views: its title at the top, and its turns, which scroll under the title, the
  * latest last. While the agent answers in this chat, its reply grows under the turns with the step it runs now. A tap
- * on the title is emitted as `choose-model`, and one on Undo as `undo` with the run of the reply. The turns end above
- * the foot of the screen, which is `footHeight` pixels high.
+ * on Undo is emitted as `undo` with the run of the reply. The turns end above the foot of the screen, which is
+ * `footHeight` pixels high.
  */
-import { computed, useTemplateRef } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { useTemplateRef } from 'vue'
 import { Spinner } from '@numen/ui'
 import type { VaultFile } from '@/entities/file'
 import type { Chat, LiveTurn } from '../../lib/chat'
 import { useEndScroll } from '../../model/useEndScroll'
-import { WORDS } from '../../words'
 import ChatTurn from '../ChatTurn/ChatTurn.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -20,25 +18,19 @@ const props = withDefaults(
     chat: Chat
     files: readonly VaultFile[]
     live?: LiveTurn | null
-    modelTitle?: string
     footHeight?: number
   }>(),
-  { live: null, modelTitle: '', footHeight: 0 },
+  { live: null, footHeight: 0 },
 )
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   open: [path: string]
   undo: [run: string]
-  'choose-model': []
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const turns = useTemplateRef<HTMLElement>('turns')
-const titleLabel = computed(() => {
-  const model = props.modelTitle ? `${WORDS.model}: ${props.modelTitle}` : WORDS.model
-  return `${props.chat.title}, ${model}`
-})
 
 useEndScroll(turns, () => props.footHeight)
 
@@ -50,24 +42,12 @@ function onOpen(path: string): void {
 function onUndo(run: string | undefined): void {
   if (run) emit('undo', run)
 }
-
-function onChooseModel(): void {
-  emit('choose-model')
-}
 </script>
 
 <template>
   <div class="chat-page">
     <div class="chat-page__head">
-      <button
-        type="button"
-        class="chat-page__title"
-        :aria-label="titleLabel"
-        @click="onChooseModel"
-      >
-        <span class="chat-page__name">{{ chat.title }}</span>
-        <ChevronDown class="chat-page__more" :size="18" aria-hidden="true" />
-      </button>
+      <h1 class="chat-page__title">{{ chat.title }}</h1>
     </div>
     <div ref="turns" class="chat-page__turns" :style="{ '--foot': `${footHeight}px` }">
       <ChatTurn
@@ -111,36 +91,13 @@ function onChooseModel(): void {
 }
 
 .chat-page__title {
-  display: flex;
-  gap: 0.25rem;
-  align-items: center;
-  max-inline-size: 100%;
+  overflow: hidden;
+  margin: 0;
   padding: 0.5rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--numen-ink);
-  font: inherit;
   font-size: var(--numen-phone-text);
   font-weight: var(--numen-weight-semibold);
-  text-align: start;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.chat-page__name {
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-page__more {
-  flex: none;
-  color: var(--numen-hushed);
-}
-
-.chat-page__title:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  border-radius: var(--numen-radius);
 }
 
 .chat-page__turns {

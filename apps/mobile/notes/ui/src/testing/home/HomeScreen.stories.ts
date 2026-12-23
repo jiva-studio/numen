@@ -106,20 +106,6 @@ export const AChat: Story = {
   },
 }
 
-/** The model of a chat: Heron at first, Wren once chosen in the sheet. */
-export const AModel: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const body = within(canvasElement.ownerDocument.body)
-    await openView(canvasElement, 'Chats')
-    await userEvent.click(canvas.getByRole('button', { name: /What we decided about sync/ }))
-    await userEvent.click(await canvas.findByRole('button', { name: /Model: Heron$/ }))
-    const sheet = await body.findByRole('dialog', { name: 'Model' })
-    await userEvent.click(within(sheet).getByRole('button', { name: /^Wren/ }))
-    await expect(await canvas.findByRole('button', { name: /Model: Wren$/ })).toBeVisible()
-  },
-}
-
 /** A search of the notes for a topic: every note that mentions it, each with its line. */
 export const ASearch: Story = {
   play: async ({ canvasElement }) => {

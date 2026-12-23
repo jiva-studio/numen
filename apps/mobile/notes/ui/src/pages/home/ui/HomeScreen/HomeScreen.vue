@@ -8,7 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { ChatPage, ModelSheet } from '@/features/agent-chat'
+import { ChatPage } from '@/features/agent-chat'
 import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
 import { PluginHealthStatus, usePluginHealth } from '@/features/plugin-health'
@@ -80,7 +80,6 @@ const { talk, ...agentTalk } = useAgentTalk({
     getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
   saveNote: items.note.saveEdits,
   leaveNote: items.note.leaving.save,
-  onError: notice.show,
 })
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
@@ -161,11 +160,9 @@ function onFindItem(path: string): void {
         :chat="chat"
         :files="items.files.value"
         :live="agentTalk.getLive(chat.id)"
-        :model-title="agentTalk.inUse.value?.title ?? ''"
         :foot-height="footHeight"
         @open="onOpenItem"
         @undo="talk.undo"
-        @choose-model="agentTalk.chooseModel"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
         <slot
@@ -220,14 +217,6 @@ function onFindItem(path: string): void {
       <PluginHealthStatus :lines="health.lines.value" />
     </template>
   </VaultSheet>
-  <ModelSheet
-    v-model:open="agentTalk.isChoosing.value"
-    :models="agentTalk.models.models.value"
-    :in-use="agentTalk.inUse.value"
-    :is-loading="agentTalk.models.isLoading.value"
-    :problem="agentTalk.models.problem.value"
-    @choose="agentTalk.models.choose"
-  />
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
   <BackupReminder
     :identity="identity"

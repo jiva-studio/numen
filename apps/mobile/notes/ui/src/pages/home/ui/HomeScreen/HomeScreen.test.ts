@@ -768,27 +768,6 @@ describe('the home screen', () => {
     expect(asked).toStrictEqual([])
   })
 
-  it('puts the next message to the model chosen on the chat page', async () => {
-    const asked: Question[] = []
-    const home = await mountHome({ agent: createListeningAgent(asked) })
-    await tap(home, 'button[aria-label="Chats"]')
-    await tap(home, '.chats-view__row')
-    await tap(home, 'button[aria-label$="Model: Heron"]')
-    const wren = [...document.querySelectorAll('button')].find((one) =>
-      one.textContent?.includes('Wren'),
-    )
-    wren?.click()
-    await flushPromises()
-    expect(home.find('button[aria-label$="Model: Wren"]').exists()).toBe(true)
-
-    await home.get('.message-field__input').setValue('And beans?')
-    await home.get('.message-field__agent').trigger('click')
-    await flushPromises()
-    expect(asked).toMatchObject([
-      { text: 'And beans?', chatId: 'sync', model: { value: 'example/wren' } },
-    ])
-  })
-
   it('keeps the message field open on a chat page', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Chats"]')
