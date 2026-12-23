@@ -78,7 +78,7 @@ func writeRequest(messages []conversation.Message, cut cutAnswer) []conversation
 		return messages
 	}
 	return append(appendCut(slices.Clone(messages), cut),
-		conversation.Message{Role: "user", Text: continueInstruction, ToolCalls: nil, ToolCallID: ""})
+		conversation.Message{Role: userRole, Text: continueInstruction, ToolCalls: nil, ToolCallID: ""})
 }
 
 // turnResult is the state of a run after a turn: the messages, the answer to continue, why the turn stopped and
