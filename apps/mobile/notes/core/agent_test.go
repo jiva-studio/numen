@@ -430,6 +430,8 @@ func TestTheRequestsOfAConversationRepeatTheStartOfTheRequestBefore(t *testing.T
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron","text":"Nests by the reeds."}`}}},
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_read", Arguments: `{"path":"Heron.md"}`}}},
 		fakecompute.Reply{Text: "I wrote the note on the heron."},
+		fakecompute.Reply{Text: "I added the list."},
+		fakecompute.Reply{Text: "I made it shorter."},
 	)
 	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": plex}})
 	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Add a list of tools here", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": openNote}})
