@@ -37,6 +37,10 @@ function getSubscriptionProblems(subscription: Subscription | null): readonly Se
     const detail = WORDS.paymentFailedText(subscription.date)
     return [{ id: 'subscription/payment', title: WORDS.paymentFailed, tone: 'alarm', section: 'subscription', detail }]
   }
+  if (subscription?.state === 'onHold') {
+    const detail = WORDS.onHoldText
+    return [{ id: 'subscription/payment', title: WORDS.paymentFailed, tone: 'alarm', section: 'subscription', detail }]
+  }
   if (subscription?.state === 'expired') {
     const detail = WORDS.readOnlyText(subscription.date)
     return [{ id: 'subscription/expired', title: WORDS.readOnly, tone: 'alarm', section: 'subscription', detail }]

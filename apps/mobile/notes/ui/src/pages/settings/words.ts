@@ -138,8 +138,11 @@ export const WORDS = {
   updatePaymentMethod: 'Update payment method',
   cancelSubscription: 'Cancel subscription',
   cancelQuestion: 'Cancel the subscription?',
+  /** The date is empty for a subscription on hold. */
   cancelText: (date: string): string =>
-    `Your vaults keep syncing until ${date}. Then the vaults in the cloud can only be read. Nothing on your devices is deleted.`,
+    date === ''
+      ? 'The vaults in the cloud can only be read. Nothing on your devices is deleted.'
+      : `Your vaults keep syncing until ${date}. Then the vaults in the cloud can only be read. Nothing on your devices is deleted.`,
   keepSubscription: 'Keep subscription',
   manageInStore: 'Manage in the store',
   restorePurchases: 'Restore purchases',
@@ -150,6 +153,8 @@ export const WORDS = {
   paymentFailed: 'Payment failed',
   paymentFailedText: (writesEnd: string): string =>
     `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,
+  onHoldText:
+    'The payment did not go through. Your vaults in the cloud can only be read. Update the payment method to sync again.',
   readOnly: 'Read only',
   readOnlyText: (deleteAt: string): string =>
     `Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,

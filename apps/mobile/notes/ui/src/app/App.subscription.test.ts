@@ -458,8 +458,16 @@ describe('a subscription bought in Google Play', () => {
     expect(app.text()).not.toContain('12 April 2027')
     expect(app.text()).toContain('Payment failed')
     expect(app.text()).toContain(
-      'The payment did not go through, so your vaults in the cloud can only be read. Update the payment method to sync again.',
+      'The payment did not go through. Your vaults in the cloud can only be read. Update the payment method to sync again.',
     )
+  })
+
+  it('shows its plan and storage without a date to renew after a failed payment', async () => {
+    const { app } = await openSubscription({ subscription: createPlaySubscription('paymentFailed') })
+
+    expect(app.text()).toContain('Plus yearly')
+    expect(app.text()).toContain('12.4 GB of 20 GB')
+    expect(app.text()).not.toContain('Renews')
   })
 
   it('has no date in the cancel sheet while it is on hold', async () => {
@@ -468,6 +476,7 @@ describe('a subscription bought in Google Play', () => {
     await tap('Cancel subscription')
 
     expect(readSheet()).toContain('Cancel the subscription?')
+    expect(readSheet()).toContain('The vaults in the cloud can only be read. Nothing on your devices is deleted.')
     expect(readSheet()).not.toMatch(/until|2027/)
   })
 })
