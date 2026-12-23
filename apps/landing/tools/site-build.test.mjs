@@ -161,6 +161,6 @@ test('the status page shows the cards of Site, Sync, Account and Compute under t
     ['Site', ['Website', 'Docs', 'Forum']],
     ['Sync', ['Sync', 'Files']],
     ['Account', ['Account']],
-    ['Compute', ['Compute', 'Chat', 'Search', 'Transcription']],
+    ['Compute', ['Compute', 'Agent', 'Search', 'Transcription']],
   ])
 })
