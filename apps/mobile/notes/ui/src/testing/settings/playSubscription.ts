@@ -1,6 +1,11 @@
 import { createSubscription } from './phone'
 
-const PLAY_PHASES = { active: 'active', cancelled: 'active', paymentFailed: 'grace', onHold: 'readOnly' } as const
+const PLAY_PHASES = {
+  active: 'active',
+  cancelled: 'active',
+  paymentFailed: 'grace',
+  onHold: 'readOnly',
+} as const
 
 /** The subscription bought in Google Play, as the account server answers it. */
 export function createPlaySubscription(state: keyof typeof PLAY_PHASES) {

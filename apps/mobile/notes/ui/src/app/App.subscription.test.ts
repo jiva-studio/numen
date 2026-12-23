@@ -539,6 +539,19 @@ describe('a return to the app from Google Play', () => {
     expect(core.countCalls(READ)).toBe(3)
   })
 
+  it('reads it once more only after the last return', async () => {
+    const { core } = await openSubscription({ subscription: createPlaySubscription('active') })
+    await returnToApp()
+    await wait(5_000)
+    await returnToApp()
+    expect(core.countCalls(READ)).toBe(3)
+
+    await wait(9_999)
+    expect(core.countCalls(READ)).toBe(3)
+    await wait(1)
+    expect(core.countCalls(READ)).toBe(4)
+  })
+
   it('reads nothing more once the settings are closed', async () => {
     const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
     await returnToApp()

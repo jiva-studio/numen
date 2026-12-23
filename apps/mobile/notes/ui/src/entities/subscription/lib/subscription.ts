@@ -112,6 +112,11 @@ function formatDate(time: string): string {
   return Number.isNaN(at) ? '' : LONG_DATE.format(at)
 }
 
+function readGooglePlay(plan: ServedPlan): SubscriptionPlan['googlePlay'] {
+  const product = plan.storeProducts?.find((one) => one.store === 'googlePlay')
+  return product ? { productId: product.productId, basePlanId: product.basePlanId } : null
+}
+
 /** The plans for the settings, each with its price for its period. */
 export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPlan[] {
   return plans.map((one) => {
@@ -125,7 +130,7 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
       isYearly: one.period === 'year',
       price: one.period === 'year' ? WORDS.pricePerYear(price) : WORDS.pricePerMonth(price),
       priceCents: one.priceCents,
-      googlePlay: null,
+      googlePlay: readGooglePlay(one),
     }
   })
 }
@@ -133,12 +138,14 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
 const readState = (served: ServedSubscription): Subscription['state'] | undefined => {
   if (served.phase === 'active') return served.isCanceled === true ? 'cancelled' : 'active'
   if (served.phase === 'grace') return 'paymentFailed'
-  return served.phase === 'readOnly' ? 'expired' : undefined
+  if (served.phase !== 'readOnly') return undefined
+  return served.isPaymentFailed === true ? 'onHold' : 'expired'
 }
 
 const readDate = (served: ServedSubscription, state: Subscription['state']): string => {
   if (state === 'paymentFailed') return formatDate(served.writesEndAt)
-  return formatDate(state === 'expired' ? served.deleteAt : served.periodEndAt)
+  const isReadOnly = state === 'expired' || state === 'onHold'
+  return formatDate(isReadOnly ? served.deleteAt : served.periodEndAt)
 }
 
 /** The subscription of the identity, or null with none to show: no identity, no plan bought, or one deleted. */
@@ -150,7 +157,7 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
     date: readDate(served, state),
     storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
     state,
-    store: '',
+    store: served.store ?? '',
   }
 }
 

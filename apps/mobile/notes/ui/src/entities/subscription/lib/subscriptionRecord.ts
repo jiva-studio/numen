@@ -20,6 +20,7 @@ const STATES: readonly unknown[] = [
   'active',
   'cancelled',
   'paymentFailed',
+  'onHold',
   'expired',
 ] satisfies Subscription['state'][]
 
@@ -31,17 +32,21 @@ const hasTexts = (value: Readonly<Record<string, unknown>>, keys: readonly strin
 
 const isSubscription = (value: unknown): value is Subscription =>
   isObject(value) &&
-  hasTexts(value, ['planId', 'date', 'storage']) &&
+  hasTexts(value, ['planId', 'date', 'storage', 'store']) &&
   STATES.includes(value['state'])
 
 const isChoice = (value: unknown): value is AccountChoice =>
   isObject(value) && typeof value['isChosen'] === 'boolean' && hasTexts(value, ['role'])
 
+const isGooglePlayProduct = (value: unknown): value is SubscriptionPlan['googlePlay'] =>
+  value === null || (isObject(value) && hasTexts(value, ['productId', 'basePlanId']))
+
 const isPlan = (value: unknown): value is SubscriptionPlan =>
   isObject(value) &&
   hasTexts(value, ['id', 'name', 'size', 'price']) &&
   ['quotaBytes', 'usageMultiple', 'priceCents'].every((key) => typeof value[key] === 'number') &&
-  typeof value['isYearly'] === 'boolean'
+  typeof value['isYearly'] === 'boolean' &&
+  isGooglePlayProduct(value['googlePlay'])
 
 /** Whether a stored value is a record of the subscription. */
 export const isSubscriptionRecord = (value: unknown): value is SubscriptionRecord =>
