@@ -102,8 +102,10 @@ function createFocus() {
     plexPath,
     requested,
     errorMessage,
+    /** Moves Plex to the note, which leaves the one Plex moved to by itself. */
     setLastPath: (path: string): void => {
       lastPath.value = path
+      if (plexPath.value !== path) plexPath.value = null
     },
     open: (path: string): void => {
       requested.value = { path }

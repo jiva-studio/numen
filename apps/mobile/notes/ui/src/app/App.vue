@@ -104,7 +104,7 @@ function onVaultOpened(vault: Vault): void {
         },
       }"
       :requested="services.focus.requested.value"
-      :plex-path="services.focus.plexPath.value"
+      :plex-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
       @record="dictation.record"
