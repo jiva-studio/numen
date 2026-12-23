@@ -14,83 +14,92 @@ import (
 
 func getMorning() time.Time { return time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC) }
 
-func newFolder(t *testing.T) (transcriptfile.Folder, string) {
+// testFolder is a folder of transcripts in a new data folder, with the failures it reported.
+type testFolder struct {
+	transcriptfile.Folder
+	path     string
+	failures []error
+}
+
+func newFolder(t *testing.T) *testFolder {
 	t.Helper()
 	dir := t.TempDir()
-	return transcriptfile.New(func() (string, error) { return dir, nil }), filepath.Join(dir, "conversations")
+	folder := &testFolder{path: filepath.Join(dir, "conversations")}
+	folder.Folder = transcriptfile.New(func() (string, error) { return dir, nil }, folder.report)
+	return folder
 }
 
-func write(t *testing.T, folder transcriptfile.Folder, id string, usedAt time.Time) {
-	t.Helper()
-	if err := folder.Write(id, []conversation.Message{{Role: "user", Text: "question of " + id}}, usedAt); err != nil {
-		t.Fatal(err)
-	}
+func (f *testFolder) report(err error) { f.failures = append(f.failures, err) }
+
+func (f *testFolder) writeQuestion(id string, usedAt time.Time) {
+	f.Write(id, []conversation.Message{{Role: "user", Text: "question of " + id}}, usedAt)
 }
 
-func isKept(t *testing.T, folder transcriptfile.Folder, id string) bool {
-	t.Helper()
-	messages, _, err := folder.Read(id)
-	if err != nil {
-		t.Fatal(err)
-	}
+func (f *testFolder) isKept(id string) bool {
+	messages, _ := f.Read(id)
 	return len(messages) > 0
 }
 
+func (f *testFolder) expectFailures(t *testing.T, want int) {
+	t.Helper()
+	if len(f.failures) != want {
+		t.Errorf("reported %v, want %d failures", f.failures, want)
+	}
+}
+
 func TestReadAfterWriteReturnsTheTranscript(t *testing.T) {
-	folder, path := newFolder(t)
+	folder := newFolder(t)
 	want := []conversation.Message{
 		{Role: "user", Text: "When does the ferry leave?"},
 		{Role: "assistant", ToolCalls: []conversation.ToolCall{{ID: "read-1", Name: "note_read", Arguments: `{"path":"Ferry.md"}`, About: "Ferry.md", Path: "Ferry.md"}}},
 		{Role: "tool", ToolCallID: "read-1", Text: "At dawn."},
 	}
 
-	if err := folder.Write("window:trips/ferry", want, getMorning()); err != nil {
-		t.Fatal(err)
-	}
+	folder.Write("window:trips/ferry", want, getMorning())
 
-	got, usedAt, err := folder.Read("window:trips/ferry")
-	if err != nil || !reflect.DeepEqual(got, want) || !usedAt.Equal(getMorning()) {
-		t.Errorf("Read = %+v, %v, %v, want %+v used at %v", got, usedAt, err, want, getMorning())
+	got, usedAt := folder.Read("window:trips/ferry")
+	if !reflect.DeepEqual(got, want) || !usedAt.Equal(getMorning()) {
+		t.Errorf("Read = %+v, %v, want %+v used at %v", got, usedAt, want, getMorning())
 	}
-	files, err := os.ReadDir(path)
+	files, err := os.ReadDir(folder.path)
 	if err != nil || len(files) != 1 {
 		t.Errorf("the folder holds %v, %v, want one file", files, err)
 	}
+	folder.expectFailures(t, 0)
 }
 
 func TestReadOfAnUnknownConversationReturnsNoMessages(t *testing.T) {
-	folder, _ := newFolder(t)
+	folder := newFolder(t)
 
-	if isKept(t, folder, "ferry") {
+	if folder.isKept("ferry") {
 		t.Error("a conversation that was never written has a transcript")
 	}
-	if err := folder.Prune(getMorning(), 1); err != nil {
-		t.Errorf("Prune without a folder = %v", err)
-	}
+	folder.Prune(getMorning(), 1)
+
+	folder.expectFailures(t, 0)
 }
 
 func TestPruneDeletesTheOldAndTheOnesPastTheLimit(t *testing.T) {
-	folder, _ := newFolder(t)
-	write(t, folder, "expired", getMorning())
-	write(t, folder, "third", getMorning().Add(time.Minute))
-	write(t, folder, "newest", getMorning().Add(3*time.Minute))
-	write(t, folder, "second", getMorning().Add(2*time.Minute))
+	folder := newFolder(t)
+	folder.writeQuestion("expired", getMorning())
+	folder.writeQuestion("third", getMorning().Add(time.Minute))
+	folder.writeQuestion("newest", getMorning().Add(3*time.Minute))
+	folder.writeQuestion("second", getMorning().Add(2*time.Minute))
 
-	if err := folder.Prune(getMorning(), 2); err != nil {
-		t.Fatal(err)
-	}
+	folder.Prune(getMorning(), 2)
 
 	for id, want := range map[string]bool{"expired": false, "third": false, "second": true, "newest": true} {
-		if got := isKept(t, folder, id); got != want {
+		if got := folder.isKept(id); got != want {
 			t.Errorf("%s is kept = %v, want %v", id, got, want)
 		}
 	}
+	folder.expectFailures(t, 0)
 }
 
-func TestADamagedTranscriptIsAnError(t *testing.T) {
-	folder, path := newFolder(t)
-	write(t, folder, "ferry", getMorning())
-	files, err := filepath.Glob(filepath.Join(path, "*"))
+func TestADamagedTranscriptIsReported(t *testing.T) {
+	folder := newFolder(t)
+	folder.writeQuestion("ferry", getMorning())
+	files, err := filepath.Glob(filepath.Join(folder.path, "*"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("files = %v, %v", files, err)
 	}
@@ -98,34 +107,33 @@ func TestADamagedTranscriptIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := folder.Read("ferry"); err == nil {
+	if folder.isKept("ferry") {
 		t.Error("a damaged transcript was read")
 	}
+	folder.expectFailures(t, 1)
 }
 
-func TestAFolderThatCannotBeUsedIsAnError(t *testing.T) {
-	folder, path := newFolder(t)
-	if err := os.WriteFile(path, []byte("a file where the folder belongs"), 0o600); err != nil {
+func TestAFolderThatCannotBeUsedIsReported(t *testing.T) {
+	folder := newFolder(t)
+	if err := os.WriteFile(folder.path, []byte("a file where the folder belongs"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := folder.Write("ferry", nil, getMorning()); err == nil {
-		t.Error("Write returned no error")
-	}
-	if err := folder.Prune(getMorning(), 1); err == nil {
-		t.Error("Prune returned no error")
-	}
+	folder.writeQuestion("ferry", getMorning())
+	folder.expectFailures(t, 1)
+	folder.Prune(getMorning(), 1)
+	folder.expectFailures(t, 2)
 }
 
 func TestAMissingDataFolderStoresNothing(t *testing.T) {
-	folder := transcriptfile.New(func() (string, error) { return "", errors.New("no folder granted") })
+	folder := &testFolder{}
+	folder.Folder = transcriptfile.New(func() (string, error) { return "", errors.New("no folder granted") }, folder.report)
 
-	write(t, folder, "ferry", getMorning())
+	folder.writeQuestion("ferry", getMorning())
+	folder.Prune(getMorning(), 1)
 
-	if isKept(t, folder, "ferry") {
+	if folder.isKept("ferry") {
 		t.Error("a transcript was kept without a folder")
 	}
-	if err := folder.Prune(getMorning(), 1); err != nil {
-		t.Errorf("Prune = %v", err)
-	}
+	folder.expectFailures(t, 0)
 }

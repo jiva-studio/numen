@@ -26,13 +26,14 @@ const (
 
 // Folder is the folder of the transcripts. The time of a file is when the last turn of its conversation ended.
 type Folder struct {
-	getDir func() (string, error)
+	getDir      func() (string, error)
+	reportError func(error)
 }
 
 // New opens nothing: getDir returns the data folder of the plugin and is called at each use. Where it returns none,
-// nothing is kept.
-func New(getDir func() (string, error)) Folder {
-	return Folder{getDir: getDir}
+// nothing is kept. reportError receives every failure of the folder.
+func New(getDir func() (string, error), reportError func(error)) Folder {
+	return Folder{getDir: getDir, reportError: reportError}
 }
 
 // LogError logs a failure of the folder: the conversation continues from memory until the plugin stops.
@@ -41,7 +42,16 @@ func LogError(err error) {
 }
 
 // Read returns the transcript kept for the conversation and when it was last used, and no messages where none is kept.
-func (f Folder) Read(id string) ([]conversation.Message, time.Time, error) {
+func (f Folder) Read(id string) ([]conversation.Message, time.Time) {
+	messages, usedAt, err := f.read(id)
+	if err != nil {
+		f.reportError(err)
+		return nil, time.Time{}
+	}
+	return messages, usedAt
+}
+
+func (f Folder) read(id string) ([]conversation.Message, time.Time, error) {
 	folder, isGranted := f.getPath()
 	if !isGranted {
 		return nil, time.Time{}, nil
@@ -66,7 +76,13 @@ func (f Folder) Read(id string) ([]conversation.Message, time.Time, error) {
 }
 
 // Write keeps the transcript of the conversation, whole, as last used at usedAt.
-func (f Folder) Write(id string, messages []conversation.Message, usedAt time.Time) error {
+func (f Folder) Write(id string, messages []conversation.Message, usedAt time.Time) {
+	if err := f.write(id, messages, usedAt); err != nil {
+		f.reportError(err)
+	}
+}
+
+func (f Folder) write(id string, messages []conversation.Message, usedAt time.Time) error {
 	folder, isGranted := f.getPath()
 	if !isGranted {
 		return nil
@@ -97,7 +113,13 @@ func replaceFile(temporary, path string, data []byte, usedAt time.Time) error {
 }
 
 // Prune deletes the transcripts last used at usedUntil or before, and the ones used longest ago past limit.
-func (f Folder) Prune(usedUntil time.Time, limit int) error {
+func (f Folder) Prune(usedUntil time.Time, limit int) {
+	if err := f.prune(usedUntil, limit); err != nil {
+		f.reportError(err)
+	}
+}
+
+func (f Folder) prune(usedUntil time.Time, limit int) error {
 	folder, isGranted := f.getPath()
 	if !isGranted {
 		return nil

@@ -148,7 +148,7 @@ func newTestAgent(t *testing.T, model ports.Chat, hostURL string) *agent {
 func newTranscripts(t *testing.T) transcriptfile.Folder {
 	t.Helper()
 	dir := t.TempDir()
-	return transcriptfile.New(func() (string, error) { return dir, nil })
+	return transcriptfile.New(func() (string, error) { return dir, nil }, func(err error) { t.Errorf("reported %v, want no failure", err) })
 }
 
 func getGull() connection.Call {

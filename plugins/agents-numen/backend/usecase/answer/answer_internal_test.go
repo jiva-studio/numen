@@ -49,7 +49,7 @@ func TestRunningCancelsRemainingTasksOnClose(t *testing.T) {
 func TestHistoryIgnoresEmptyIDAndExpiresIdleOnAppend(t *testing.T) {
 	fakeClock := new(clocktest.Fake)
 	fakeClock.Set(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	h := newHistory(transcriptfile.New(noFolder), func(error) {}, fakeClock)
+	h := newHistory(transcriptfile.New(noFolder, func(error) {}), fakeClock)
 
 	h.append("", []conversation.Message{{Role: "user", Text: "ephemeral"}})
 	if len(h.conversations) != 0 {
@@ -124,8 +124,7 @@ func TestFindModelAndModelError(t *testing.T) {
 		}},
 		Models:      stubModels{err: sentinel},
 		Tools:       stubTools{},
-		Transcripts: transcriptfile.New(noFolder),
-		ReportError: func(error) {},
+		Transcripts: transcriptfile.New(noFolder, func(error) {}),
 		Clock:       new(clocktest.Fake),
 	})
 	if err != nil {
@@ -160,8 +159,7 @@ func TestRunTaskSendErrNoConnectionIsNotNoModel(t *testing.T) {
 			connections: []conversation.ChatConnection{{ID: "c1", Name: "One", ModelField: "model"}},
 		},
 		Tools:       stubTools{},
-		Transcripts: transcriptfile.New(noFolder),
-		ReportError: func(error) {},
+		Transcripts: transcriptfile.New(noFolder, func(error) {}),
 		Clock:       new(clocktest.Fake),
 	})
 	if err != nil {

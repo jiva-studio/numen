@@ -41,7 +41,7 @@ type host struct {
 }
 
 func mount(s *server.Server, reach host) error {
-	agent, err := newAgent(reach, transcriptfile.New(s.GetDataDir))
+	agent, err := newAgent(reach, transcriptfile.New(s.GetDataDir, transcriptfile.LogError))
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ type agent struct {
 func newAgent(reach host, transcripts ports.Transcripts) (*agent, error) {
 	store := new(hostsettings.Store)
 	answerer, err := answer.New(answer.Parts{
-		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Transcripts: transcripts, ReportError: transcriptfile.LogError, Clock: clock.System{},
+		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Transcripts: transcripts, Clock: clock.System{},
 		ReadScreenContext: screencontext.ReadScreenContext,
 	})
 	if err != nil {

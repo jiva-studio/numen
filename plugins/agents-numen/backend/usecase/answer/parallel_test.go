@@ -95,7 +95,7 @@ func callsReply(calls ...conversation.ToolCall) conversation.Reply {
 func newParallelAnswerer(t *testing.T, chat *scriptedChat, tools *heldTools) *answer.Answerer {
 	t.Helper()
 	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	answerer, err := answer.New(answer.Parts{Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: tools, Transcripts: newTranscripts(t), ReportError: failOnError(t), Clock: now})
+	answerer, err := answer.New(answer.Parts{Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: tools, Transcripts: newTranscripts(t), Clock: now})
 	if err != nil {
 		t.Fatal(err)
 	}
