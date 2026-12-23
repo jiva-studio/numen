@@ -24,6 +24,7 @@ const MONTHLY = 'monthly'
 const CURRENT_PLAN = 'Current plan'
 const SWITCH_QUESTION = /^Switch to .+\?$/
 const CANCEL = 'Cancel'
+const VAULTS_DELETED = 'The cloud deleted your vaults. Buy a subscription to sync again.'
 const RENEWS = 'Renews'
 const RENEW = 'Renew'
 const RECOMMENDED = 'Recommended'
@@ -185,7 +186,7 @@ export class SubscriptionDriver {
     const card = this.getCard(await this.showPage())
     await card.getByRole('button', { name: CANCEL, exact: true }).click({ timeout: SUBSCRIPTION_LIMIT_MS })
     await this.openPage()
-    await this.expectSubscription('Deleted')
+    await this.expectSubscription(VAULTS_DELETED)
   }
 
   /** Expects the card to show an active subscription: the row with the day it renews. */

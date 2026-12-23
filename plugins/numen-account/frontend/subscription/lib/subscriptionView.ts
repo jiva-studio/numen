@@ -52,12 +52,14 @@ export interface PlanOffer {
 
 /**
  * What the card shows; the server address and the plan name are empty when the client does not know them. failure is
- * the reason of a failed read.
+ * the reason of a failed read. isPaymentFailed is a failed payment that the store may still charge.
  */
 interface SubscriptionSnapshot {
   readonly status: SubscriptionStatus
   readonly phase: SubscriptionPhase | ''
   readonly dates: SubscriptionDates
+  readonly isInGooglePlay?: boolean | undefined
+  readonly isPaymentFailed?: boolean | undefined
   readonly server?: string | undefined
   readonly failure?: string | undefined
 }
@@ -73,33 +75,41 @@ function formatDate(time: string): string {
   return Number.isNaN(at) ? '' : LONG_DATE.format(at)
 }
 
-const getPhaseView = (phase: SubscriptionPhase, dates: SubscriptionDates): SubscriptionView => {
+const getGraceText = (snapshot: SubscriptionSnapshot): string => {
+  const writesEnd = formatDate(snapshot.dates.writesEnd)
+  return snapshot.isInGooglePlay === true
+    ? words.googlePlayPaymentFailedText(writesEnd)
+    : words.paymentFailedText(writesEnd)
+}
+
+const getReadOnlyText = (snapshot: SubscriptionSnapshot): string => {
+  const deleteAt = formatDate(snapshot.dates.deleteAt)
+  return snapshot.isPaymentFailed === true
+    ? words.readOnlyPaymentFailedText(deleteAt)
+    : words.readOnlyText(deleteAt)
+}
+
+const getPhaseView = (
+  phase: SubscriptionPhase,
+  snapshot: SubscriptionSnapshot,
+): SubscriptionView => {
   switch (phase) {
     case 'none':
       return { badge: '', text: words.noSubscriptionText, tone: 'neutral' }
     case 'active':
       return { badge: '', text: '', tone: 'positive' }
     case 'grace':
-      return {
-        badge: words.paymentFailed,
-        text: words.paymentFailedText(formatDate(dates.writesEnd)),
-        tone: 'warning',
-      }
+      return { badge: '', text: getGraceText(snapshot), tone: 'warning' }
     case 'readOnly':
-      return {
-        badge: words.readOnly,
-        text: words.readOnlyText(formatDate(dates.deleteAt)),
-        tone: 'warning',
-      }
+      return { badge: '', text: getReadOnlyText(snapshot), tone: 'warning' }
     case 'deleted':
-      return { badge: words.deleted, text: words.deletedText, tone: 'warning' }
+      return { badge: '', text: words.deletedText, tone: 'warning' }
   }
 }
 
 /**
- * The badge and the text of the card for what the server told. A badge appears only where it adds to the
- * text and to the plans: the plan of an active subscription, the state of an ended one, and the identity a
- * device without one needs.
+ * The badge and the text of the card for what the server told. The badge is empty, because the text or the plans say the
+ * state; the summary adds the badge of a subscription that does not renew.
  */
 export function getSubscriptionView(snapshot: SubscriptionSnapshot): SubscriptionView {
   switch (snapshot.status) {
@@ -122,7 +132,7 @@ export function getSubscriptionView(snapshot: SubscriptionSnapshot): Subscriptio
     case 'ready':
       return snapshot.phase === ''
         ? { badge: '', text: '', tone: 'neutral' }
-        : getPhaseView(snapshot.phase, snapshot.dates)
+        : getPhaseView(snapshot.phase, snapshot)
   }
 }
 
@@ -222,14 +232,15 @@ export function getPlanOffer(plan: PlanSize): PlanOffer {
 
 /**
  * The plan row of the card: the name, the price for a month and how often it is billed, such as
- * "Plus, $10 / month, billed yearly". A plan with no price shows only its name.
+ * "Plus, $10 / month, billed yearly". A plan with no price shows only its name. A plan bought in Google Play leaves out
+ * the price, because Google may have charged another sum in another currency.
  */
-export function getPlanLine(plan: PlanSize): string {
+export function getPlanLine(plan: PlanSize, isInGooglePlay = false): string {
   const price = formatPrice(getMonthCents(plan), plan.currency)
   const name = getPlanTitle(plan.name)
   if (price === '') return name
   const billed = plan.period === 'year' ? words.billedYearly : words.billedMonthly
-  return [name, words.pricePerMonth(price), billed].join(', ')
+  return (isInGooglePlay ? [name, billed] : [name, words.pricePerMonth(price), billed]).join(', ')
 }
 
 /**

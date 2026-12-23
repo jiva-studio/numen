@@ -190,7 +190,7 @@ export const Grace: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Payment failed')).toBeVisible()
+    await expect(await canvas.findByText(/^The payment did not go through\./)).toBeVisible()
     await expect(await canvas.findByRole('button', { name: 'Update payment method' })).toBeVisible()
   },
 }
@@ -210,7 +210,6 @@ export const ReadOnly: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Read only')).toBeVisible()
     await expect(
       await canvas.findByText(
         'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
@@ -226,7 +225,9 @@ export const Deleted: Story = {
   args: createArgs(() => Promise.resolve(createResponse({ phase: 'deleted' }))),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Deleted')).toBeVisible()
+    await expect(
+      await canvas.findByText('The cloud deleted your vaults. Buy a subscription to sync again.'),
+    ).toBeVisible()
     await expect(await canvas.findByRole('button', { name: 'Choose another plan' })).toBeVisible()
   },
 }

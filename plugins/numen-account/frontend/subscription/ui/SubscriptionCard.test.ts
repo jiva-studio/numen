@@ -326,7 +326,7 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    expect(wrapper.get('.subscription__badge').text()).toBe('Payment failed')
+    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.get('.subscription__note').text()).toBe(
       'The payment did not go through. Changes keep syncing until November 27, 2026; update the payment method to keep syncing.',
     )
@@ -337,7 +337,7 @@ describe('SubscriptionCard', () => {
   it('says the vaults can only be read and when the cloud deletes them, and offers to renew', async () => {
     const { wrapper } = await render(READ_ONLY_ON_LIGHT)
 
-    expect(wrapper.get('.subscription__badge').text()).toBe('Read only')
+    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.get('.subscription__note').text()).toBe(
       'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
     )
@@ -353,8 +353,8 @@ describe('SubscriptionCard', () => {
   it('says the cloud deleted the vaults and offers another plan and a key', async () => {
     const { wrapper } = await render(ENDED)
 
-    expect(wrapper.text()).toContain('Deleted')
-    expect(wrapper.text()).toContain(
+    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect(wrapper.get('.subscription__note').text()).toBe(
       'The cloud deleted your vaults. Buy a subscription to sync again.',
     )
     expect(getButtonNames(wrapper)).toStrictEqual(['Choose another plan', 'I have a key'])
@@ -509,6 +509,31 @@ describe('SubscriptionCard', () => {
     expect(getContent(wrapper).attributes('inert')).toBeUndefined()
     expect(getButtonNames(wrapper)).toHaveLength(3)
   })
+
+  it('closes Choose another plan when the server says that a payment failed', async () => {
+    const client = createClient(() => Promise.resolve(READ_ONLY_ON_LIGHT))
+    const wrapper = mountCard({
+      client,
+      openExternal: vi.fn(() => Promise.resolve(asValue(null))),
+      now: () => NOW,
+      refreshMs: { noIdentity: 60_000, ready: 50, unreachable: 60_000 },
+    })
+    await flushPromises()
+    await findButton(wrapper, 'Choose another plan')?.trigger('click')
+    await flushPromises()
+    expect(findDialog('Choose a plan')).toBeDefined()
+
+    client.getSubscription.mockResolvedValue({ ...READ_ONLY_ON_LIGHT, isPaymentFailed: true })
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('Renew Light monthly'))
+
+    expect(findDialog('Choose a plan')).toBeUndefined()
+
+    client.getSubscription.mockResolvedValue(READ_ONLY_ON_LIGHT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Renew Light monthly'))
+
+    expect(findDialog('Choose a plan')).toBeUndefined()
+  })
+
   it('renews a plan the server sells no more only through another plan', async () => {
     const { wrapper } = await render(READ_ONLY_ON_LIGHT, {}, (plans) =>
       plans.filter((plan) => plan.id !== 'light'),
@@ -1070,6 +1095,9 @@ const PAYMENT_FAILED_IN_GRACE = {
   writesEndAt: '2026-11-27T12:00:00Z',
 } as const
 
+const READ_ONLY_PAYMENT_FAILED_TEXT =
+  'The payment did not go through. Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.'
+
 const getBadges = (wrapper: VueWrapper): string[] =>
   wrapper.findAll('.subscription__badge').map((one) => one.text())
 
@@ -1086,6 +1114,7 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
     expect(getBadges(wrapper)).toStrictEqual([])
     expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Renews', 'Storage'])
     expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly')
     expect(getOfferedButtons(wrapper)).toStrictEqual([])
   })
 
@@ -1101,8 +1130,10 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
   it('says the payment failed and until when changes sync, and offers nothing', async () => {
     const { wrapper } = await render({ ...GOOGLE_PLAY_ON_LIGHT, ...PAYMENT_FAILED_IN_GRACE })
 
-    expect(getBadges(wrapper)).toStrictEqual(['Payment failed'])
-    expect(wrapper.get('.subscription__note').text()).toContain('November 27, 2026')
+    expect(getBadges(wrapper)).toStrictEqual([])
+    expect(wrapper.get('.subscription__note').text()).toBe(
+      'The payment did not go through. Changes keep syncing until November 27, 2026; update the payment method in Google Play to keep syncing.',
+    )
     expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Storage'])
     expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
     expect(getOfferedButtons(wrapper)).toStrictEqual([])
@@ -1115,8 +1146,9 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
       isPaymentFailed: true,
     })
 
-    expect(getBadges(wrapper)).toStrictEqual(['Read only'])
-    expect(wrapper.get('.subscription__note').text()).toContain('January 12, 2027')
+    expect(getBadges(wrapper)).toStrictEqual([])
+    expect(wrapper.get('.subscription__note').text()).toBe(READ_ONLY_PAYMENT_FAILED_TEXT)
+    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly')
     expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan'])
     expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
     expect(getOfferedButtons(wrapper)).toStrictEqual([])
@@ -1125,8 +1157,12 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
   it('sells a plan after the subscription ended and no longer says where it was managed', async () => {
     const { wrapper } = await render({ ...READ_ONLY_ON_LIGHT, store: 'googlePlay' })
 
-    expect(getBadges(wrapper)).toStrictEqual(['Read only'])
+    expect(getBadges(wrapper)).toStrictEqual([])
+    expect(wrapper.get('.subscription__note').text()).toBe(
+      'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
+    )
     expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly — ended November 13, 2026')
     expect(getOfferedButtons(wrapper)).toStrictEqual([
       'Renew Light monthly',
       'Choose another plan',
@@ -1137,22 +1173,18 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
 
 describe('SubscriptionCard of a device that chooses the account server', () => {
   it.each([
-    ['in grace', { ...GOOGLE_PLAY_ON_LIGHT, ...PAYMENT_FAILED_IN_GRACE }, 'Payment failed'],
-    [
-      'read only',
-      { ...READ_ONLY_ON_LIGHT, store: 'website' as const, isPaymentFailed: true },
-      'Read only',
-    ],
+    ['in grace', { ...GOOGLE_PLAY_ON_LIGHT, ...PAYMENT_FAILED_IN_GRACE }],
+    ['read only', { ...READ_ONLY_ON_LIGHT, store: 'website' as const, isPaymentFailed: true }],
   ])(
     'closes the plans when the subscription turns out to be %s after a failed payment',
-    async (_, response, badge) => {
+    async (_, response) => {
       const { wrapper, client } = await render(createResponse({ isChosen: false, phase: '' }))
       client.getSubscription.mockResolvedValue(response)
 
       await openBuyDialog(wrapper)
 
       expect(findDialog('Choose a plan')).toBeUndefined()
-      expect(getBadges(wrapper)).toStrictEqual([badge])
+      expect(wrapper.get('.subscription__note').text()).toContain('The payment did not go through.')
       expect(getRow(wrapper, 'Plan')).toContain('Light')
     },
   )
@@ -1204,7 +1236,9 @@ describe('SubscriptionCard of a subscription bought on the website', () => {
     })
 
     expect(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
+    expect(wrapper.get('.subscription__note').text()).toBe(READ_ONLY_PAYMENT_FAILED_TEXT)
     expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, $10 / month, billed monthly')
     await findButton(wrapper, 'Update payment method')?.trigger('click')
     await flushPromises()
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)

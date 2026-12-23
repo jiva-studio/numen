@@ -90,6 +90,11 @@ describe('getPlanLine', () => {
   it('shows only the name of a plan with no price', () => {
     expect(getPlanLine({ ...LIGHT, priceCents: 0 })).toBe('Light')
   })
+
+  it('leaves out the price of a plan bought in Google Play', () => {
+    expect(getPlanLine(LIGHT, true)).toBe('Light, billed monthly')
+    expect(getPlanLine(LIGHT_YEARLY, true)).toBe('Light, billed yearly')
+  })
 })
 
 describe('getPlanOffer', () => {
@@ -167,10 +172,10 @@ describe('getSubscriptionView', () => {
     expect(ready('active')).toStrictEqual({ badge: '', text: '', tone: 'positive' })
   })
 
-  it('badges a failed payment and an ended subscription with how it ended', () => {
-    expect(ready('grace')).toMatchObject({ badge: 'Payment failed', tone: 'warning' })
-    expect(ready('readOnly')).toMatchObject({ badge: 'Read only', tone: 'warning' })
-    expect(ready('deleted')).toMatchObject({ badge: 'Deleted', tone: 'warning' })
+  it('has no badge for a failed payment and an ended subscription, because the text says it', () => {
+    expect(ready('grace')).toMatchObject({ badge: '', tone: 'warning' })
+    expect(ready('readOnly')).toMatchObject({ badge: '', tone: 'warning' })
+    expect(ready('deleted')).toMatchObject({ badge: '', tone: 'warning' })
   })
 
   it('says until when changes sync after a failed payment, and when the cloud deletes the vaults of an ended one', () => {

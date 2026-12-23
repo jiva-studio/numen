@@ -67,6 +67,11 @@ export function isInAppStore(account: SubscriptionAccount): boolean {
   return store !== undefined && store !== 'website'
 }
 
+/** Whether the subscription was bought in Google Play. */
+export function isInGooglePlay(account: SubscriptionAccount): boolean {
+  return account.billing.value.store === 'googlePlay'
+}
+
 /** Whether a payment failed that the store may still charge, so the server refuses a new purchase. */
 export function isPaymentFailed(account: SubscriptionAccount): boolean {
   return account.billing.value.isPaymentFailed === true

@@ -67,6 +67,7 @@ export const WORDS = {
     'This key stops paying for Numen Sync on your account. Then the vaults in the cloud can only be read; the cloud deletes them 60 days later unless you add a plan or a key.',
   unlinkKeyStays: 'The key stays valid: you can link it again.',
   billingRow: 'Billing',
+  managedInGooglePlay: 'Managed in Google Play',
   paidByKeyOwner: 'Paid and managed by the owner of the license key',
   activeUntil: 'Active until',
   deleteMemberKey:
@@ -102,18 +103,19 @@ export const WORDS = {
   saveUpToShare: (percent: number): string => `Save up to ${percent}%`,
   planName: (name: string, isYearly: boolean): string =>
     `${name} ${isYearly ? 'yearly' : 'monthly'}`,
-  paymentFailed: 'Payment failed',
   paymentFailedText: (writesEnd: string): string =>
     `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,
+  googlePlayPaymentFailedText: (writesEnd: string): string =>
+    `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method in Google Play to keep syncing.`,
   updatePaymentMethod: 'Update payment method',
-  readOnly: 'Read only',
   readOnlyText: (deleteAt: string): string =>
     `Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
+  readOnlyPaymentFailedText: (deleteAt: string): string =>
+    `The payment did not go through. Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
   endedPlan: (line: string, date: string): string =>
     date === '' ? `${line} — ended` : `${line} — ended ${date}`,
   renewPlan: (name: string): string => `Renew ${name}`,
   chooseAnotherPlan: 'Choose another plan',
-  deleted: 'Deleted',
   deletedText: 'The cloud deleted your vaults. Buy a subscription to sync again.',
   noIdentityText:
     'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',

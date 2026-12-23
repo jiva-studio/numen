@@ -1,6 +1,7 @@
 import { computed, ref, type Ref } from 'vue'
 import {
   formatSize,
+  getEndedPlanLine,
   getPlanLine,
   getSubscriptionView,
   getUsagePercent,
@@ -9,11 +10,17 @@ import {
   type Validity,
 } from '../lib/subscriptionView'
 import { WORDS as words } from '../../words'
-import { isChosen, type SubscriptionAccount } from './subscriptionAccount'
+import {
+  isChosen,
+  isInGooglePlay,
+  isPaymentFailed,
+  type SubscriptionAccount,
+} from './subscriptionAccount'
 
 /**
- * What the card tells of the identity: the badge and the text, the plan, the space used and how long it is paid for.
- * failure is the reason of the last read that failed.
+ * What the card tells of the identity: the badge of a subscription that does not renew, the text, the plan, the space
+ * used and how long it is paid for. The billing line names who pays and where a running subscription of Google Play is
+ * managed. failure is the reason of the last read that failed.
  */
 export function useSubscriptionSummary(
   account: SubscriptionAccount,
@@ -28,6 +35,8 @@ export function useSubscriptionSummary(
       status: status.value,
       phase: phase.value,
       dates: account.dates.value,
+      isInGooglePlay: isInGooglePlay(account),
+      isPaymentFailed: isPaymentFailed(account),
       server: server.value,
       failure: failure.value,
     })
@@ -45,7 +54,16 @@ export function useSubscriptionSummary(
   const planLine = computed(() => {
     if (plan.value === '') return ''
     if (knownPlan.value === undefined) return formatSize(quotaBytes.value)
-    return getPlanLine({ ...knownPlan.value, quotaBytes: quotaBytes.value })
+    return getPlanLine(
+      { ...knownPlan.value, quotaBytes: quotaBytes.value },
+      isInGooglePlay(account),
+    )
+  })
+  const planRow = computed(() => {
+    const isEnded = phase.value === 'readOnly' || phase.value === 'deleted'
+    return isEnded && !isPaymentFailed(account) && planLine.value !== ''
+      ? getEndedPlanLine(planLine.value, account.dates.value)
+      : planLine.value
   })
   const hasUsage = computed(
     () =>
@@ -67,5 +85,13 @@ export function useSubscriptionSummary(
       : undefined,
   )
 
-  return { view, planLine, usage, usedPercent, isFull, validity }
+  const billingLine = computed(() => {
+    if (status.value !== 'ready') return ''
+    if (account.billing.value.role === 'member') return words.paidByKeyOwner
+    const isRunning =
+      phase.value === 'active' || phase.value === 'grace' || isPaymentFailed(account)
+    return isInGooglePlay(account) && isRunning ? words.managedInGooglePlay : ''
+  })
+
+  return { view, planLine, planRow, usage, usedPercent, isFull, validity, billingLine }
 }

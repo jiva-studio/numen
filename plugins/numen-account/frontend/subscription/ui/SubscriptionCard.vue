@@ -11,14 +11,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
 import { CardAction, EmptyBlock, IslandCard } from '@numen/ui'
-import {
-  getEndedPlanLine,
-  getOfferLine,
-  START_PICK,
-  type PlanOffer,
-  type PlanPick,
-} from '../lib/subscriptionView'
+import { getOfferLine, START_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import { runAfterBackup, useSubscription } from '../model/subscription'
+import { isPaymentFailed } from '../model/subscriptionAccount'
 import { WORDS as words } from '../../words'
 import AccountActions from './AccountActions.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'
@@ -44,7 +39,7 @@ const { waiting, starting, startPurchase, cancel } = payment
 const { buyOffers, canBuy, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
 const { canManage, canUpdatePayment, canUnlink, canChange } = offers.actions
 const { offer: renewOffer, canRenew, subscribeAgain } = renewal
-const { view, planLine, usage, usedPercent, isFull, validity } = summary
+const { view, planLine, planRow, usage, usedPercent, isFull, validity, billingLine } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
 
 const legal = computed(() => props.legal ?? [])
@@ -55,13 +50,11 @@ const isPaying = computed(() => waiting.value || starting.value)
 const isBusy = computed(() => isPaying.value || isChanging.value)
 const isEnded = computed(() => phase.value === 'readOnly' || phase.value === 'deleted')
 const hasNote = computed(() => phase.value === 'grace' || isEnded.value)
-const shownPlanLine = computed(() =>
-  isEnded.value && planLine.value !== ''
-    ? getEndedPlanLine(planLine.value, session.account.dates.value)
-    : planLine.value,
-)
 
-/** The dialogs an ended subscription opens: another plan and the license key. */
+/**
+ * The dialogs an ended subscription opens: another plan and the license key. A failed payment closes the dialog of the
+ * plans, because no plan can be bought then.
+ */
 const isChoosingAnother = ref(false)
 const isLinkingKey = ref(false)
 const anotherPick = ref<PlanPick>(START_PICK)
@@ -114,6 +107,12 @@ onMounted(() => run(start))
 watch(isStart, (isShown) => {
   if (!isShown && status.value !== 'unreachable') isChoosingPlan.value = false
 })
+watch(
+  () => isPaymentFailed(session.account),
+  (isFailed) => {
+    if (isFailed) isChoosingAnother.value = false
+  },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
@@ -223,8 +222,8 @@ function onOpenPage(url: string): void {
       <p v-else-if="hasNote" class="subscription__note">{{ view.text }}</p>
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
       <SubscriptionRows
-        :is-member="status === 'ready' && billing.role === 'member'"
-        :plan-line="isStart ? '' : shownPlanLine"
+        :billing-line="billingLine"
+        :plan-line="isStart ? '' : planRow"
         :validity="validity"
         :usage="usage"
         :used-percent="usedPercent"
