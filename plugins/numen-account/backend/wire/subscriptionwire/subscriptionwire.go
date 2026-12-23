@@ -85,7 +85,7 @@ func getNoSubscriptionResponse() api.GetSubscriptionResponse {
 	// gomutants:disable-next-line RETURN_ZERO reason="the response of no subscription is the zero response"
 	return api.GetSubscriptionResponse{
 		HasIdentity: false, IsChosen: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "",
-		QuotaBytes: 0, UsedBytes: 0, IsCanceled: false, Role: "", Actions: nil,
+		QuotaBytes: 0, UsedBytes: 0, IsCanceled: false, Role: "", Actions: nil, Store: "", IsPaymentFailed: false,
 	}
 }
 
@@ -94,7 +94,7 @@ func getSubscriptionResponse(state subscription.State) api.GetSubscriptionRespon
 		HasIdentity: true, IsChosen: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
 		WritesEndAt: formatTime(state.WritesEnd), DeleteAt: formatTime(state.DeleteAt),
 		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsCanceled: state.IsCanceled,
-		Role: getRole(state.Role), Actions: getActions(state.Actions),
+		Role: getRole(state.Role), Actions: getActions(state.Actions), Store: getStore(state.Store), IsPaymentFailed: state.IsPaymentFailed,
 	}
 }
 
@@ -105,6 +105,21 @@ func getRole(role subscription.Role) api.Role {
 	case subscription.RoleMember:
 		return api.RoleMember
 	case subscription.RoleNone:
+	}
+	return ""
+}
+
+func getStore(store subscription.Store) api.Store {
+	switch store {
+	case subscription.StoreWebsite:
+		return api.StoreWebsite
+	case subscription.StoreGooglePlay:
+		return api.StoreGooglePlay
+	case subscription.StoreAppStore:
+		return api.StoreAppStore
+	case subscription.StoreOther:
+		return api.StoreOther
+	case subscription.StoreNone:
 	}
 	return ""
 }

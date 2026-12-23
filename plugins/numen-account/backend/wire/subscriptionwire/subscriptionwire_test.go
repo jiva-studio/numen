@@ -387,7 +387,7 @@ func TestGetSubscription_AnswersTheStoreOfTheSubscription(t *testing.T) {
 	}
 }
 
-func TestGetSubscription_AnswersWhetherAPaymentFailed(t *testing.T) {
+func TestGetSubscription_ReturnsWhetherAPaymentFailed(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		source := &subscriptions{state: subscription.State{Phase: subscription.PhaseReadOnly, IsPaymentFailed: want}}
 

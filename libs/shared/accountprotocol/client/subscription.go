@@ -39,16 +39,18 @@ func readSubscription(message *accountv1.GetSubscriptionResponse) (accountprotoc
 		return accountprotocol.Subscription{}, errors.New("the account server sent a subscription without a phase")
 	}
 	return accountprotocol.Subscription{
-		Phase:      message.GetPhase(),
-		Role:       message.GetRole(),
-		Actions:    message.GetActions(),
-		PeriodEnd:  readUnixTime(message.GetPeriodEndAt()),
-		WritesEnd:  readUnixTime(message.GetWritesEndAt()),
-		DeleteAt:   readUnixTime(message.GetDeleteAt()),
-		PlanID:     message.GetPlan(),
-		QuotaBytes: message.GetQuotaBytes(),
-		UsedBytes:  message.GetUsedBytes(),
-		IsCanceled: message.GetIsCanceled(),
+		Phase:           message.GetPhase(),
+		Role:            message.GetRole(),
+		Actions:         message.GetActions(),
+		PeriodEnd:       readUnixTime(message.GetPeriodEndAt()),
+		WritesEnd:       readUnixTime(message.GetWritesEndAt()),
+		DeleteAt:        readUnixTime(message.GetDeleteAt()),
+		PlanID:          message.GetPlan(),
+		QuotaBytes:      message.GetQuotaBytes(),
+		UsedBytes:       message.GetUsedBytes(),
+		IsCanceled:      message.GetIsCanceled(),
+		Store:           message.GetStore(),
+		IsPaymentFailed: message.GetIsPaymentFailed(),
 	}, nil
 }
 

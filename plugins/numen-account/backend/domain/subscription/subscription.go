@@ -54,9 +54,7 @@ const (
 	StoreNone Store = iota
 	// StoreWebsite is a payment page of the seller, or a license key bought there.
 	StoreWebsite
-	// StoreGooglePlay is Google Play.
 	StoreGooglePlay
-	// StoreAppStore is the App Store.
 	StoreAppStore
 	// StoreOther is a store this version does not know.
 	StoreOther
@@ -65,6 +63,7 @@ const (
 // State is the subscription with its times. A time the server did not send is the zero time. PlanID is empty while
 // the phase is none, and UsedBytes may be above QuotaBytes. IsCanceled is true while the subscription does not renew; it keeps its phase until
 // PeriodEnd. Role is RoleNone and Actions is empty when the server sent none; the server alone decides what an account may do.
+// Store is StoreNone when the server sent none. IsPaymentFailed is true while the store may still charge a payment that failed.
 type State struct {
 	Role            Role
 	Actions         []Action

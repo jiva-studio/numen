@@ -87,6 +87,7 @@ func getState(read accountprotocol.Subscription) (domain.State, error) {
 	return domain.State{
 		Role: getRole(read.Role), Actions: getActions(read.Actions), Phase: phase, PeriodEnd: read.PeriodEnd, WritesEnd: read.WritesEnd, DeleteAt: read.DeleteAt,
 		PlanID: read.PlanID, QuotaBytes: read.QuotaBytes, UsedBytes: read.UsedBytes, IsCanceled: read.IsCanceled,
+		Store: getStore(read.Store), IsPaymentFailed: read.IsPaymentFailed,
 	}, nil
 }
 
@@ -100,6 +101,21 @@ func getRole(wire accountv1.SubscriptionRole) domain.Role {
 	}
 	// gomutants:disable-next-line RETURN_ZERO reason="RoleNone is the zero value of domain.Role"
 	return domain.RoleNone
+}
+
+func getStore(wire accountv1.SubscriptionStore) domain.Store {
+	switch wire {
+	case accountv1.SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED:
+		// gomutants:disable-next-line RETURN_ZERO reason="StoreNone is the zero value of domain.Store"
+		return domain.StoreNone
+	case accountv1.SubscriptionStore_SUBSCRIPTION_STORE_WEBSITE:
+		return domain.StoreWebsite
+	case accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY:
+		return domain.StoreGooglePlay
+	case accountv1.SubscriptionStore_SUBSCRIPTION_STORE_APP_STORE:
+		return domain.StoreAppStore
+	}
+	return domain.StoreOther
 }
 
 func getActions(wire []accountv1.SubscriptionAction) []domain.Action {

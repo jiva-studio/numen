@@ -67,11 +67,9 @@ type Store string
 
 const (
 	// StoreWebsite is a payment page of the seller, or a license key bought there.
-	StoreWebsite Store = "website"
-	// StoreGooglePlay is Google Play.
+	StoreWebsite    Store = "website"
 	StoreGooglePlay Store = "googlePlay"
-	// StoreAppStore is the App Store.
-	StoreAppStore Store = "appStore"
+	StoreAppStore   Store = "appStore"
 	// StoreOther is a store this version does not know.
 	StoreOther Store = "other"
 )
@@ -84,7 +82,8 @@ type GetSubscriptionRequest struct{}
 // Phase is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
 // none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
 // and Actions has none when it sent none, and the view offers only the listed actions. IsCanceled is true while the subscription
-// does not renew; it stays in its phase until PeriodEndAt.
+// does not renew; it stays in its phase until PeriodEndAt. Store is empty when the server sent none. IsPaymentFailed is true while
+// the store may still charge a payment that failed, and nothing can be bought then.
 type GetSubscriptionResponse struct {
 	HasIdentity     bool     `json:"hasIdentity"`
 	IsChosen        bool     `json:"isChosen"`
