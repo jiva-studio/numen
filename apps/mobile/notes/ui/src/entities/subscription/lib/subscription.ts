@@ -7,7 +7,8 @@ import { WORDS } from '../words'
 
 /**
  * A plan Numen Account sells, for one period: its id, its name, its storage, its usage as a multiple of the smallest
- * plan (0 when the server does not tell it), and its price for the period.
+ * plan (0 when the server does not tell it), and its price for the period. `googlePlay` names it in Google Play, null
+ * for a plan that is not sold there.
  */
 export interface SubscriptionPlan {
   readonly id: string
@@ -18,18 +19,22 @@ export interface SubscriptionPlan {
   readonly isYearly: boolean
   readonly price: string
   readonly priceCents: number
+  readonly googlePlay: { readonly productId: string; readonly basePlanId: string } | null
 }
 
 /**
  * The subscription of the identity in Numen Account: its plan, the date it renews or ends, the space used, and its
  * state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
- * expired one leaves the vaults in the cloud read only.
+ * expired one leaves the vaults in the cloud read only, and so does one on hold, whose failed payment the store may still
+ * charge; both dates are the day the cloud deletes the vaults. `store` is where it was bought, empty when the server did
+ * not say.
  */
 export interface Subscription {
   readonly planId: string
   readonly date: string
   readonly storage: string
-  readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'expired'
+  readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'onHold' | 'expired'
+  readonly store: ServedStore | ''
 }
 
 /**
@@ -47,6 +52,9 @@ export interface SubscriptionRead {
   readonly choice: AccountChoice
 }
 
+/** Where a subscription is bought; `other` is a store Numen Account does not know. */
+type ServedStore = 'website' | 'googlePlay' | 'appStore' | 'other'
+
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
 export interface ServedPlan {
   readonly id: string
@@ -56,6 +64,11 @@ export interface ServedPlan {
   readonly currency: string
   readonly period: 'month' | 'year'
   readonly usageMultiple?: number
+  readonly storeProducts?: readonly {
+    readonly store: ServedStore
+    readonly productId: string
+    readonly basePlanId: string
+  }[]
 }
 
 /** The subscription as the plugin answers it; a time is RFC 3339. */
@@ -71,6 +84,8 @@ export interface ServedSubscription {
   readonly isCanceled?: boolean | undefined
   readonly isChosen?: boolean | undefined
   readonly role?: string | undefined
+  readonly store?: ServedStore | undefined
+  readonly isPaymentFailed?: boolean | undefined
 }
 
 const BYTES_IN_GB = 2 ** 30
@@ -110,6 +125,7 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
       isYearly: one.period === 'year',
       price: one.period === 'year' ? WORDS.pricePerYear(price) : WORDS.pricePerMonth(price),
       priceCents: one.priceCents,
+      googlePlay: null,
     }
   })
 }
@@ -134,6 +150,7 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
     date: readDate(served, state),
     storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
     state,
+    store: '',
   }
 }
 

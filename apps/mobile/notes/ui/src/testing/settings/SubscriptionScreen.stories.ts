@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from './phone'
+import { createPlaySubscription } from './playSubscription'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings/Subscription', ...SETTINGS_STORY }
@@ -67,7 +68,7 @@ export const SubscriptionChangePlan: Story = {
 
 /** Cancel subscription asks first, in the alarm colour. */
 export const SubscriptionCancel: Story = {
-  args: { start: ['subscription'] },
+  args: { setup: { subscription: createPlaySubscription('active') }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Cancel subscription/ }))
@@ -76,14 +77,19 @@ export const SubscriptionCancel: Story = {
   },
 }
 
-/** Cancelled: it stays active until its date and does not renew. */
+/** Cancelled in Google Play: it stays active until its date and does not renew. */
 export const SubscriptionCancelled: Story = {
-  args: { setup: { subscription: createSubscription('active', true) }, start: ['subscription'] },
+  args: { setup: { subscription: createPlaySubscription('cancelled') }, start: ['subscription'] },
 }
 
-/** A failed payment heads the page, with the row that updates the payment method. */
+/** A failed payment in Google Play heads the page, with the row that updates the payment method. */
 export const SubscriptionPaymentFailed: Story = {
-  args: { setup: { subscription: createSubscription('grace') }, start: ['subscription'] },
+  args: { setup: { subscription: createPlaySubscription('paymentFailed') }, start: ['subscription'] },
+}
+
+/** On hold in Google Play: the payment failed and the vaults in the cloud can only be read; there is no date row. */
+export const SubscriptionOnHold: Story = {
+  args: { setup: { subscription: createPlaySubscription('onHold') }, start: ['subscription'] },
 }
 
 /** Expired: the vaults in the cloud can only be read, and the plans are offered again. */

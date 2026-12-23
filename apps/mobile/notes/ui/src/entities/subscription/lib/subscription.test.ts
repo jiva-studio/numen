@@ -27,6 +27,20 @@ describe('readPlans', () => {
       ['Plus', '100 GB', 0, '48.50 CHF / year', true],
     ])
   })
+
+  it('reads the product of a plan in Google Play, and none for a plan that is not sold there', () => {
+    const sold = { name: 'Plus', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' } as const
+    const appStore = { store: 'appStore', productId: 'plus.monthly', basePlanId: '' } as const
+    const googlePlay = { store: 'googlePlay', productId: 'plus', basePlanId: 'monthly' } as const
+
+    const plans = readPlans([
+      { ...sold, id: 'both', storeProducts: [appStore, googlePlay] },
+      { ...sold, id: 'app-store', storeProducts: [appStore] },
+      { ...sold, id: 'website' },
+    ])
+
+    expect(plans.map((one) => one.googlePlay)).toEqual([{ productId: 'plus', basePlanId: 'monthly' }, null, null])
+  })
 })
 
 describe('readSubscription', () => {
@@ -36,6 +50,7 @@ describe('readSubscription', () => {
       date: '12 March 2027',
       storage: '12.4 GB of 100 GB',
       state: 'active',
+      store: '',
     })
   })
 
@@ -46,6 +61,19 @@ describe('readSubscription', () => {
     })
     expect(readSubscription(served({ phase: 'grace' }))).toMatchObject({ state: 'paymentFailed', date: '4 January 2027' })
     expect(readSubscription(served({ phase: 'readOnly' }))).toMatchObject({ state: 'expired', date: '12 April 2027' })
+  })
+
+  it('reads a failed payment after the grace as on hold, with the date the vaults are deleted', () => {
+    expect(readSubscription(served({ phase: 'readOnly', isPaymentFailed: true }))).toMatchObject({
+      state: 'onHold',
+      date: '12 April 2027',
+    })
+    expect(readSubscription(served({ phase: 'readOnly', isPaymentFailed: false }))).toMatchObject({ state: 'expired' })
+    expect(readSubscription(served({ phase: 'grace', isPaymentFailed: true }))).toMatchObject({ state: 'paymentFailed' })
+  })
+
+  it.each(['website', 'googlePlay', 'appStore', 'other'] as const)('reads the store %s', (store) => {
+    expect(readSubscription(served({ store }))?.store).toBe(store)
   })
 
   it('reads no subscription without an identity, without a plan, or once it is deleted', () => {
