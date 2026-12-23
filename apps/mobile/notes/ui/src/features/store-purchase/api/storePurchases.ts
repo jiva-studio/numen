@@ -17,6 +17,8 @@ type ReportResult = Result<StorePurchaseError | undefined, string>
 /** Why the server did not move the subscription of a purchase to the identity. */
 type StoreRestoreError = Exclude<StorePurchaseError, 'otherIdentity'>
 
+type RestoreResult = Result<StoreRestoreError | undefined, string>
+
 /** `isUnconfirmed` is true while a paid purchase has no answer of the account server, or the server does not know it yet. */
 export interface StorePurchases {
   readonly play: PlayBillingApi
@@ -37,7 +39,7 @@ export interface StorePurchases {
    * Moves the subscription of a purchase to the identity of the phone, also from another identity, and then reads the
    * subscription and the usage again. Only the person asks for it.
    */
-  restore(purchaseToken: string): Promise<Result<StoreRestoreError | undefined, string>>
+  restore(purchaseToken: string): Promise<RestoreResult>
 }
 
 export interface StorePurchaseDeps {
@@ -49,6 +51,32 @@ export interface StorePurchaseDeps {
 }
 
 const STORE = 'googlePlay'
+
+async function sendPrepare(
+  plugins: PluginCaller,
+  service: string,
+  planId: string,
+): Promise<Result<string, string>> {
+  const answer = await plugins.call<object, { purchaserId: string }>(
+    service,
+    'PrepareStorePurchase',
+    { plan: planId, store: STORE },
+  )
+  return answer.ok ? asValue(answer.value.purchaserId) : asFailure(answer.error.message)
+}
+
+async function sendRestore(
+  plugins: PluginCaller,
+  service: string,
+  purchaseToken: string,
+): Promise<RestoreResult> {
+  const answer = await plugins.call<object, { error?: StoreRestoreError }>(
+    service,
+    'RestoreStorePurchase',
+    { store: STORE, purchaseToken },
+  )
+  return answer.ok ? asValue(answer.value.error) : asFailure(answer.error.message)
+}
 
 export function createStorePurchases({
   plugins,
@@ -91,6 +119,14 @@ export function createStorePurchases({
     return sent
   }
 
+  async function restore(purchaseToken: string): Promise<RestoreResult> {
+    const restored = await sendRestore(plugins, service, purchaseToken)
+    if (!restored.ok || restored.value !== undefined) return restored
+    setUnconfirmed(purchaseToken, false)
+    await readAgain()
+    return restored
+  }
+
   /** Forgets, of the ones `known` before Google was asked, the purchases Google no longer lists, and those the server confirmed in an answer that was lost. */
   async function forgetSettled(
     known: ReadonlySet<string>,
@@ -105,14 +141,7 @@ export function createStorePurchases({
   return {
     play,
     isUnconfirmed: computed(() => unconfirmed.value.size > 0),
-    async prepare(planId) {
-      const answer = await plugins.call<object, { purchaserId: string }>(
-        service,
-        'PrepareStorePurchase',
-        { plan: planId, store: STORE },
-      )
-      return answer.ok ? asValue(answer.value.purchaserId) : asFailure(answer.error.message)
-    },
+    prepare: (planId) => sendPrepare(plugins, service, planId),
     report,
     async reportUnfinished() {
       const known = unconfirmed.value
@@ -129,6 +158,6 @@ export function createStorePurchases({
       )
       return asValue(listed.value.filter((one) => !ended.has(one.purchaseToken)))
     },
-    restore: () => Promise.resolve(asValue(undefined)),
+    restore,
   }
 }

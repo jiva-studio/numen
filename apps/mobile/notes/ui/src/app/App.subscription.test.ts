@@ -503,18 +503,6 @@ describe('a subscription with no row of a store', () => {
   })
 })
 
-describe('the row that restores a purchase', () => {
-  it.each([
-    ['with a subscription', createPlaySubscription('active')],
-    ['without one', createSubscription('none')],
-  ])('is hidden %s while it does nothing', async (_state, subscription) => {
-    const { app } = await openSubscription({ subscription })
-
-    expect(app.text()).toContain('Terms of Use')
-    expect(has(app, 'restore-purchases')).toBe(false)
-  })
-})
-
 describe('a return to the app from Google Play', () => {
   const READ = 'test.account.service/GetSubscription'
 

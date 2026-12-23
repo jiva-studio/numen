@@ -128,7 +128,6 @@ function failReport(core: PhoneCore): void {
   core.state.storePurchase = { ...core.state.storePurchase, report: () => NO_NETWORK }
 }
 
-/** What the account server answers to a restore, by the token: its error, a failure, or the subscription it moves. */
 function answerRestore(core: PhoneCore, store: PlayStore, answers: Readonly<Record<string, string | object>>): void {
   core.state.restorePurchase = (purchaseToken) => {
     const answer = answers[purchaseToken] ?? NO_NETWORK
@@ -144,7 +143,6 @@ const getRestoreRequests = (core: PhoneCore): readonly object[] => core.getReque
 
 const restorePurchases = (): Promise<void> => tap(/^Restore purchases/)
 
-/** Checks that the page has the text after the row "Restore purchases" and before the rows of the terms. */
 function expectUnderRestore(app: VueWrapper, text: string): void {
   const page = app.text()
   expect(page).toContain(text)
@@ -902,5 +900,127 @@ describe('a restore that moves nothing', () => {
 
     expectUnderRestore(app, NOT_SOLD)
     expect(getRestoreRequests(core)).toEqual([])
+  })
+})
+
+describe('a restore and what the page shows already', () => {
+  it('of an identity that got a subscription elsewhere meanwhile shows that one and no plans', async () => {
+    const { app, core } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    expect(findPlans(app)).toHaveLength(4)
+    core.state.restorePurchase = () => {
+      core.state.subscription = MAX_ON_WEBSITE
+      return { subscription: { hasIdentity: false, phase: '' }, error: 'alreadySubscribed' }
+    }
+
+    await restorePurchases()
+
+    expect(app.text()).toContain('Max monthly')
+    expect(findPlans(app)).toHaveLength(0)
+    expectUnderRestore(app, HAS_SUBSCRIPTION)
+  })
+
+  it('removes the text of another identity', async () => {
+    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
+    await subscribeToPlus()
+    expect(app.text()).toContain(PAYS_FOR_OTHER)
+
+    await restorePurchases()
+    core.state.subscription = NO_SUBSCRIPTION
+    await returnToApp()
+
+    expect(findPlans(app)).toHaveLength(4)
+    expectNoText()
+  })
+
+  it('removes the text of a purchase that is not confirmed, also when the subscription cannot be read', async () => {
+    const { app, core } = await openSubscription()
+    failReport(core)
+    await subscribeToPlus()
+    expect(app.text()).toContain(NOT_CONFIRMED)
+    core.state.restorePurchase = () => {
+      core.state.subscription = NO_NETWORK
+      return { subscription: PLUS_IN_PLAY }
+    }
+
+    await restorePurchases()
+
+    expect(getRestoreRequests(core)).toEqual([createReport('invented-token-1')])
+    expectNoText()
+  })
+
+  it('removes its text when a purchase starts', async () => {
+    const { app } = await openSubscription()
+    await restorePurchases()
+    expectUnderRestore(app, NOT_FOUND)
+
+    await subscribeToPlus()
+
+    expect(app.text()).toContain('Plus monthly')
+    expectNoText()
+  })
+})
+
+describe('a restore and a purchase', () => {
+  it('do not run together: no plan takes a tap during a restore', async () => {
+    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    answerRestore(core, store, { 'invented-paid': 'ended' })
+    const restore = core.hold('RestoreStorePurchase')
+    await restorePurchases()
+
+    for (const row of findPlans(app)) await row.trigger('click')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    await restore.answer()
+    await tap(/^Plus/)
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  })
+
+  it('do not run together: the row takes no tap during a purchase', async () => {
+    const { app, core, store } = await openSubscription()
+    const endDialog = store.holdDialog()
+    await subscribeToPlus()
+    const reads = store.countCalls('getPurchases')
+
+    await restorePurchases()
+    expect(store.countCalls('getPurchases')).toBe(reads)
+
+    endDialog()
+    await flushPromises()
+    expect(getRestoreRequests(core)).toEqual([])
+    expect(app.text()).toContain('Plus monthly')
+  })
+})
+
+describe('a restore the person leaves', () => {
+  it.each([
+    [
+      'the settings are closed',
+      async () => {
+        await tap('Back')
+        await tap('Back')
+      },
+    ],
+    [
+      'the identity is deleted',
+      async () => {
+        await tap('Back')
+        await tapTestId('settings-account')
+        await tap(/^Delete identity/)
+        await tap('Delete')
+      },
+    ],
+  ])('tries no other purchase after %s', async (_way, leave) => {
+    const purchases = [{ ...PAID_BEFORE, purchasedAt: 2 }, { ...PAID_BEFORE, purchaseToken: 'invented-second', purchasedAt: 1 }]
+    const { core, store } = await openSubscription({}, { purchases })
+    answerRestore(core, store, { 'invented-paid': 'ended', 'invented-second': PLUS_IN_PLAY })
+    const restore = core.hold('RestoreStorePurchase')
+    await restorePurchases()
+
+    await leave()
+    await restore.answer()
+
+    expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
+    expectNoText()
   })
 })
