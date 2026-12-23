@@ -14,15 +14,17 @@ const (
 	ContextPath = "/v1/context"
 	// PageCost is what the fake names as the cost of each page it reads, in US dollars.
 	PageCost = 0.001
+	// urlKey is the key of the address of a page in the answers of Perplexity.
+	urlKey = "url"
 )
 
-// SearchResult is one item of the results of /v1/search, under the JSON keys of Perplexity.
+// SearchResult is one item of the results of /v1/search, answered under the JSON keys of Perplexity.
 type SearchResult struct {
-	Title       string `json:"title"`
-	URL         string `json:"url"`
-	Snippet     string `json:"snippet"`
-	Date        string `json:"date"`
-	LastUpdated string `json:"last_updated"`
+	Title       string
+	URL         string
+	Snippet     string
+	Date        string
+	LastUpdated string
 }
 
 // Page is a page of the web the fake reads: its address, its title and its markdown.
@@ -110,12 +112,14 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 	if !s.countWebRequest(w) {
 		return
 	}
-	results := slices.Clone(s.searchResults)
-	if results == nil {
-		results = []SearchResult{}
-	}
-	if request.MaxResults > 0 && len(results) > request.MaxResults {
-		results = results[:request.MaxResults]
+	results := make([]map[string]any, 0, len(s.searchResults))
+	for _, one := range s.searchResults {
+		if request.MaxResults > 0 && len(results) == request.MaxResults {
+			break
+		}
+		results = append(results, map[string]any{
+			"title": one.Title, urlKey: one.URL, "snippet": one.Snippet, "date": one.Date, "last_updated": one.LastUpdated,
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": "search-1", "results": results})
 }
@@ -157,12 +161,12 @@ func (s *Server) serveContext(w http.ResponseWriter, r *http.Request) {
 	for _, address := range request.URLs {
 		page, isKnown := s.pages[address]
 		if !isKnown {
-			results = append(results, map[string]any{"url": address, "status": getStatus("crawl_failed")})
+			results = append(results, map[string]any{urlKey: address, "status": getStatus("crawl_failed")})
 			continue
 		}
 		fetched++
 		results = append(results, map[string]any{
-			"url": address, "markdown": page.Markdown, "status": getStatus("ok"),
+			urlKey: address, "markdown": page.Markdown, "status": getStatus("ok"),
 			"metadata": map[string]any{"source_url": address, "title": page.Title},
 		})
 	}
