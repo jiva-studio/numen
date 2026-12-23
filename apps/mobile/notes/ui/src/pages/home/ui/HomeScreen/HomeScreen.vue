@@ -147,6 +147,7 @@ function onBack(): void {
     <template #page>
       <NotePage
         v-if="noteFile && items.note.editor.value"
+        :key="noteFile.path"
         :prose="items.note.editor.value.prose.value"
         :file="noteFile"
         :vault-name="vault.name"
