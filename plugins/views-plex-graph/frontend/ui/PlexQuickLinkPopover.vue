@@ -2,8 +2,9 @@
 /**
  * Native Plex-style thought creation combobox: the input and its options in one frame.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { SearchableList, type ListItem } from '@numen/ui'
+import { useQuickLinkPosition } from '../model/useQuickLinkPosition'
 import { useSearchResults } from '../model/useSearchResults'
 import { WORDS as words } from '../words'
 import type { PlexRelation } from '../lib/plexGraph'
@@ -30,9 +31,17 @@ const items = computed<readonly ListItem[]>(() =>
   results.value.map((note) => ({ id: note.path, text: note.title || note.path })),
 )
 
+const popover = useTemplateRef<HTMLElement>('popover')
+const frame = useTemplateRef<InstanceType<typeof SearchableList>>('frame')
+const position = useQuickLinkPosition({
+  popover,
+  getFrame: () => frame.value?.$el,
+  getAnchor: () => props.at,
+})
+
 const positionStyle = computed(() => ({
-  left: `${Math.round(props.at.x)}px`,
-  top: `${Math.round(props.at.y)}px`,
+  left: `${Math.round(position.value.x)}px`,
+  top: `${Math.round(position.value.y)}px`,
   '--relation-color': `var(--numen-relation-${props.relation}, var(--numen-accent))`,
 }))
 
@@ -42,6 +51,7 @@ watch(query, (text) => setQuery(text))
 
 <template>
   <div
+    ref="popover"
     class="plex-quick-link"
     :class="`plex-quick-link--${relation}`"
     :style="positionStyle"
@@ -49,6 +59,7 @@ watch(query, (text) => setQuery(text))
     :aria-label="words.newThought"
   >
     <SearchableList
+      ref="frame"
       v-model:query="query"
       class="plex-quick-link__frame"
       :items="items"
@@ -77,7 +88,7 @@ watch(query, (text) => setQuery(text))
   --plex-quick-link-width: 14rem;
 }
 
-/* The frame is centered on the point of the node it was asked from, by the middle of its search line. */
+/* The frame is centered on the point of the popover by the middle of its search line. */
 .plex-quick-link :deep(.plex-quick-link__frame) {
   position: absolute;
   margin-inline-start: calc(var(--plex-quick-link-width) / -2);

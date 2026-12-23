@@ -1,0 +1,103 @@
+/**
+ * A finger on the plex of the phone: resting on a note and dragging makes a line to a new note, whose title is typed
+ * where the finger is lifted; a quick move sideways goes to the next view.
+ */
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, waitFor, within } from 'storybook/test'
+import { getPointerPosition } from '@numen/ui/testing'
+import { createNote } from './fixtures/entries'
+import { lowerKeyboard, raiseKeyboard, type KeyboardEffect } from './fixtures/keyboard'
+import {
+  dragLineFromNote,
+  getScreenPosition,
+  swipeFromNote,
+  reportTouchPoints,
+} from './fixtures/touch'
+import type { StoryVault } from './fixtures/vaults'
+import { PHONE_STORY } from './phoneStory'
+
+/** One note, so every place around it is free for a new one. */
+const GARDEN: readonly StoryVault[] = [
+  {
+    id: 'garden',
+    name: 'Garden',
+    home: 'Garden.md',
+    entries: [createNote('Garden.md', ['# Garden'])],
+  },
+]
+
+const meta: Meta = {
+  title: 'Phone/Drag on the plex',
+  ...PHONE_STORY,
+  parameters: { onPhone: GARDEN },
+  beforeEach: () => {
+    const restoreScreen = reportTouchPoints()
+    return () => {
+      restoreScreen()
+      lowerKeyboard()
+    }
+  },
+}
+
+export default meta
+type Story = StoryObj
+
+const getView = (canvasElement: HTMLElement, name: string) =>
+  within(canvasElement).getByLabelText(name, { selector: 'section[aria-hidden]' })
+
+const findNote = async (canvasElement: HTMLElement) => {
+  const note = await within(canvasElement).findByLabelText('Garden, focus')
+  await waitFor(() => expect(note).toBeVisible())
+  return note
+}
+
+const findTitleField = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement).findByLabelText('New thought')).getByRole('combobox', {
+    hidden: true,
+  })
+
+const getElementAt = ({ clientX, clientY }: { clientX: number; clientY: number }) =>
+  document.elementFromPoint(clientX, clientY)
+
+const nameNoteUnderKeyboard = async (canvasElement: HTMLElement, effect: KeyboardEffect) => {
+  const place = getScreenPosition(canvasElement, 0.5, 0.75)
+  await dragLineFromNote(await findNote(canvasElement), place)
+  const field = await findTitleField(canvasElement)
+  await expect(getElementAt(place)).toBe(field)
+
+  raiseKeyboard(canvasElement, effect)
+
+  await waitFor(() => expect(getElementAt(getPointerPosition(field))).toBe(field))
+}
+
+/** The keyboard makes the page shorter, as on Android: the title field moves up and stays in reach. */
+export const KeepsTheTitleFieldOnAShorterPage: Story = {
+  play: ({ canvasElement }) => nameNoteUnderKeyboard(canvasElement, 'shortens the page'),
+}
+
+/** The keyboard covers the foot of the page, as on iOS: the title field moves up and stays in reach. */
+export const KeepsTheTitleFieldAboveTheKeyboard: Story = {
+  play: ({ canvasElement }) => nameNoteUnderKeyboard(canvasElement, 'covers the page'),
+}
+
+/** A line dragged sideways from a note asks for the title of the new note, and Plex stays the view. */
+export const StaysOnPlexWhenALineIsDraggedSideways: Story = {
+  play: async ({ canvasElement }) => {
+    const place = getScreenPosition(canvasElement, 0.15, 0.5)
+    await dragLineFromNote(await findNote(canvasElement), place)
+    await findTitleField(canvasElement)
+    await expect(getView(canvasElement, 'Plex')).not.toHaveAttribute('inert')
+    await expect(getView(canvasElement, 'Notes')).toHaveAttribute('inert')
+  },
+}
+
+/** A quick move sideways that starts on a note goes to the notes and makes no new note. */
+export const GoesToTheNotesOnASwipe: Story = {
+  play: async ({ canvasElement }) => {
+    const place = getScreenPosition(canvasElement, 0.15, 0.5)
+    await swipeFromNote(await findNote(canvasElement), place)
+    await waitFor(() => expect(getView(canvasElement, 'Notes')).not.toHaveAttribute('inert'))
+    await expect(getView(canvasElement, 'Plex')).toHaveAttribute('inert')
+    await expect(within(canvasElement).queryByLabelText('New thought')).toBeNull()
+  },
+}

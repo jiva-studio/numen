@@ -114,7 +114,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       }
     },
     template: `
-      <div style="position: relative; block-size: 100dvh; overflow: hidden">
+      <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
           :menu="{ vaults, health, usage }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">

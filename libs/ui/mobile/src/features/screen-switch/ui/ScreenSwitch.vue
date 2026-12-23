@@ -2,7 +2,8 @@
 /**
  * A row of full screens, one in force, like the desktops of a computer. When
  * another screen is put in force, the panels slide using the selected motion. A
- * swipe across sideways goes to the neighbouring screen when `isSwipeable`.
+ * swipe across sideways goes to the neighbouring screen when `isSwipeable`,
+ * unless an element of the screen captures the pointer for a gesture of its own.
  * The screens out of force are out of reach. The content of each screen is
  * the slot named by its id.
  */
@@ -27,7 +28,7 @@ const current = defineModel<string>({ default: '' })
 const previous = ref(current.value)
 const hasMoved = ref(false)
 const motion = ref(props.motion)
-let start: { x: number; y: number } | null = null
+let start: { x: number; y: number; target: EventTarget | null } | null = null
 
 const position = computed(() => ({
   current: getIndex(current.value),
@@ -48,7 +49,12 @@ watch(current, (_, before) => {
 
 /* -------------------------------- Handlers -------------------------------- */
 function onPointerDown(event: PointerEvent): void {
-  start = { x: event.clientX, y: event.clientY }
+  start = { x: event.clientX, y: event.clientY, target: event.target }
+}
+
+function onPointerCapture(event: PointerEvent): void {
+  // The browser captures a touch to the element it starts on; a capture by another element is a gesture.
+  if (start && event.target !== start.target) start = null
 }
 
 function onPointerUp(event: PointerEvent): void {
@@ -76,6 +82,7 @@ function getIndex(id: string): number {
     class="numen screen-switch"
     :class="[`screen-switch--${motion}`, { 'screen-switch--swipeable': isSwipeable }]"
     @pointerdown="onPointerDown"
+    @gotpointercapture="onPointerCapture"
     @pointerup="onPointerUp"
     @pointercancel="onPointerCancel"
   >
