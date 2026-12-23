@@ -164,7 +164,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
-  const identity = createIdentityApi(clients.identity)
+  const identity = createIdentityApi(clients.identity, () => usage.reloadForIdentity())
   const storage = createDevicePreferences()
   const usage = createUsageApi(plugins, computeService, { storage, identity, getNow })
   const focus = createFocus()
