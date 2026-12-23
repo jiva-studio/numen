@@ -66,6 +66,12 @@ afterEach(() => {
 })
 
 describe('the first read of the subscription', () => {
+  it('says once why neither the subscription nor the plans could be read', async () => {
+    const phone = createPhone({ GetSubscription: SERVER_AWAY, ListPlans: SERVER_AWAY })
+
+    expect(await phone.start().read()).toBe('the server is away')
+  })
+
   it('reads the subscription again once the plans chose the account server', async () => {
     let isChosen = false
     const phone = createPhone({

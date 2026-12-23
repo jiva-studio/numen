@@ -78,13 +78,14 @@ export function createSubscriptionApi(
     // Numen Account asks its server for no subscription until ListPlans has chosen the server on this phone.
     const isAskedEarly = first.ok && !readChoice(first.value).isChosen
     const served = isAskedEarly ? await call<ServedSubscription>('GetSubscription') : first
+    const refusals = [served, listed].flatMap((one) => (one.ok ? [] : [one.error]))
     const isAnswered = served.ok && (listed.ok || readChoice(served.value).isChosen)
     return {
       read: isAnswered
         ? { subscription: readSubscription(served.value), choice: readChoice(served.value) }
         : undefined,
       plans: listed.ok ? readPlans(listed.value.plans ?? []) : undefined,
-      problem: [served, listed].flatMap((one) => (one.ok ? [] : [one.error])).join(' '),
+      problem: [...new Set(refusals)].join(' '),
     }
   }
 
