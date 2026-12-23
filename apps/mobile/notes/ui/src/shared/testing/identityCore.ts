@@ -59,6 +59,7 @@ interface IdentityCoreOptions {
     readonly getIdentity?: number
     readonly generateRecoveryWords?: number
     readonly createIdentity?: number
+    readonly getRecoveryWords?: number
   }
 }
 
@@ -84,7 +85,13 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
   }
   let identity: Fingerprints | undefined
   let keptWords: readonly string[] | undefined
-  const failing = { getIdentity: 0, generateRecoveryWords: 0, createIdentity: 0, ...options.failingCalls }
+  const failing = {
+    getIdentity: 0,
+    generateRecoveryWords: 0,
+    createIdentity: 0,
+    getRecoveryWords: 0,
+    ...options.failingCalls,
+  }
   const devices = createDevicesCore(() => identity?.deviceFingerprint)
   const link = createLinkCore(
     {
@@ -153,6 +160,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
       },
       getRecoveryWords: () => {
         calls.getRecoveryWords += 1
+        if (calls.getRecoveryWords <= failing.getRecoveryWords) throw createLostConnection('the core stopped')
         return keptWords === undefined
           ? { error: WIRE_ERROR_CODE.NOT_FOUND, detail: 'no recovery words are kept' }
           : { words: [...keptWords] }
