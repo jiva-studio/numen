@@ -129,7 +129,6 @@ func (r *run) runTurn(ctx context.Context, messages []conversation.Message, cut 
 	return turnResult{messages: messages, cut: none, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}, err
 }
 
-// readCut ends the run when a continuation adds no text: the next one would be cut off at the same place.
 func readCut(messages []conversation.Message, cut cutAnswer, added string) turnResult {
 	if cut.isResumed && added == "" {
 		return turnResult{messages: appendCut(messages, cut), cut: cut, reason: acp.StopReason_STOP_REASON_MAX_TOKENS, isDone: true}
