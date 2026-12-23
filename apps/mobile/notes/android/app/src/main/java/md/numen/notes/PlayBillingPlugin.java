@@ -5,6 +5,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import androidx.lifecycle.Lifecycle;
+
 import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClient.BillingResponseCode;
 import com.android.billingclient.api.BillingClient.ProductType;
@@ -42,33 +44,29 @@ public class PlayBillingPlugin extends Plugin {
     private static final String TAG = "PlayBilling";
     private static final String FAILED = "failed";
 
-    /** PendingRequest is a call that waits for the connection to Google Play. */
-    private record PendingRequest(PluginCall call, Runnable request) {}
+    // The library gives Google Play 30 seconds for each request, the check that ends the setup too, but sets no limit
+    // for Android to connect the service. A shorter limit would end a setup the library still waits for.
+    private static final long CONNECTION_LIMIT_MS = 30_000;
 
     private final Handler mainThread = new Handler(Looper.getMainLooper());
-    private final List<PendingRequest> pendingRequests = new ArrayList<>();
+    private final PlayBillingConnection connection = new PlayBillingConnection(new PlayBillingConnection.Client() {
+        @Override
+        public void start(int attempt) {
+            startClient(attempt);
+        }
+
+        @Override
+        public void end() {
+            client.endConnection();
+            client = null;
+        }
+    });
 
     private BillingClient client;
-    private boolean isConnected;
 
     // The one purchase call without an answer, and whether the dialog of Google was opened for it.
     private PluginCall runningPurchase;
     private boolean isDialogOpen;
-
-    private final BillingClientStateListener connectionListener = new BillingClientStateListener() {
-        @Override
-        public void onBillingSetupFinished(BillingResult result) {
-            mainThread.post(() -> finishConnecting(result));
-        }
-
-        @Override
-        public void onBillingServiceDisconnected() {
-            mainThread.post(() -> {
-                isConnected = false;
-                rejectWaitingCalls("the connection to Google Play was lost");
-            });
-        }
-    };
 
     /** Returns the price of each base plan of the products; a product Google does not return is left out. */
     @PluginMethod
@@ -135,11 +133,9 @@ public class PlayBillingPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        rejectWaitingCalls("the activity is gone");
-        if (client != null) {
-            client.endConnection();
-            client = null;
-            isConnected = false;
+        connection.close("the activity is gone");
+        if (runningPurchase != null) {
+            reject(runningPurchase, "the activity is gone");
         }
         super.handleOnDestroy();
     }
@@ -149,19 +145,30 @@ public class PlayBillingPlugin extends Plugin {
             reject(call, "the activity is gone");
             return;
         }
-        if (isConnected) {
-            request.run();
-            return;
-        }
-        boolean isConnecting = !pendingRequests.isEmpty();
-        pendingRequests.add(new PendingRequest(call, request));
-        if (isConnecting) {
-            return;
-        }
-        if (client == null) {
-            client = createClient();
-        }
-        client.startConnection(connectionListener);
+        connection.run(request, reason -> reject(call, reason));
+    }
+
+    private void startClient(int attempt) {
+        client = createClient();
+        client.startConnection(new BillingClientStateListener() {
+            @Override
+            public void onBillingSetupFinished(BillingResult result) {
+                mainThread.post(() -> {
+                    if (result.getResponseCode() == BillingResponseCode.OK) {
+                        connection.finish(attempt);
+                    } else {
+                        connection.fail(attempt, describe(result));
+                    }
+                });
+            }
+
+            @Override
+            public void onBillingServiceDisconnected() {
+                mainThread.post(() -> connection.fail(attempt, "the connection to Google Play was lost"));
+            }
+        });
+        mainThread.postDelayed(
+                () -> connection.fail(attempt, "Google Play did not answer the connection"), CONNECTION_LIMIT_MS);
     }
 
     private BillingClient createClient() {
@@ -170,23 +177,6 @@ public class PlayBillingPlugin extends Plugin {
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .enableAutoServiceReconnection()
                 .build();
-    }
-
-    private void finishConnecting(BillingResult result) {
-        isConnected = client != null && result.getResponseCode() == BillingResponseCode.OK;
-        for (PendingRequest pending : takePendingRequests()) {
-            if (isConnected) {
-                pending.request().run();
-            } else {
-                reject(pending.call(), result);
-            }
-        }
-    }
-
-    private List<PendingRequest> takePendingRequests() {
-        List<PendingRequest> taken = new ArrayList<>(pendingRequests);
-        pendingRequests.clear();
-        return taken;
     }
 
     private void queryProducts(PluginCall call, List<String> productIds, Consumer<List<ProductDetails>> onProducts) {
@@ -226,7 +216,7 @@ public class PlayBillingPlugin extends Plugin {
 
     private void openDialog(
             PluginCall call, List<ProductDetails> products, String productId, String basePlanId, String purchaserId) {
-        // A lost connection has already rejected the call while Google was looking for the product.
+        // The end of the activity has already rejected the call while Google was looking for the product.
         if (call != runningPurchase) {
             return;
         }
@@ -237,6 +227,11 @@ public class PlayBillingPlugin extends Plugin {
         }
         if (isActivityGone()) {
             reject(call, "the activity is gone");
+            return;
+        }
+        // Android does not open the dialog over another app and tells nobody, so the call would never get an answer.
+        if (!getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+            reject(call, "the app is in the background");
             return;
         }
         BillingFlowParams params = BillingFlowParams.newBuilder()
@@ -282,17 +277,8 @@ public class PlayBillingPlugin extends Plugin {
         }
     }
 
-    private void rejectWaitingCalls(String reason) {
-        for (PendingRequest pending : takePendingRequests()) {
-            reject(pending.call(), reason);
-        }
-        if (runningPurchase != null) {
-            reject(runningPurchase, reason);
-        }
-    }
-
     private void reject(PluginCall call, BillingResult result) {
-        reject(call, "response code " + result.getResponseCode() + ", " + result.getDebugMessage());
+        reject(call, describe(result));
     }
 
     private void reject(PluginCall call, String reason) {
@@ -301,6 +287,10 @@ public class PlayBillingPlugin extends Plugin {
             releasePurchase();
         }
         call.reject(FAILED, FAILED);
+    }
+
+    private static String describe(BillingResult result) {
+        return "response code " + result.getResponseCode() + ", " + result.getDebugMessage();
     }
 
     private void releasePurchase() {
