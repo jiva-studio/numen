@@ -6,6 +6,7 @@ import type { SearchSettingsApi } from '@/entities/semantic-search'
 import type { SyncApi } from '@/entities/synced-vault'
 import type { Vault, VaultApi } from '@/entities/vault'
 import type { useDictationLanguage } from '@/features/dictation'
+import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
@@ -18,9 +19,9 @@ import type { UsageApi } from '@/entities/usage'
 /**
  * What the settings of the phone read and change, what they showed last (`state`), the opener of a web page in the
  * browser of the phone, the window that shows the vault the core opened, the addresses of the terms and the privacy
- * policy of Numen Account and of the page of Google Play with the subscriptions of the person, the usage of the
- * allowance, the camera that reads the QR code of another device, the one of the phone when none is given, and the
- * previews a setting may name, drawn above the options of its sheet.
+ * policy of Numen Account and of the page of Google Play with the subscriptions of the person, the purchases
+ * in the store of the phone, the usage of the allowance, the camera that reads the QR code of another device, the one
+ * of the phone when none is given, and the previews a setting may name, drawn above the options of its sheet.
  */
 export interface SettingsApis {
   readonly state: SettingsState
@@ -30,6 +31,7 @@ export interface SettingsApis {
   readonly words: RecoveryWordsApi
   readonly settings: PluginSettingsApi
   readonly subscription: SubscriptionApi
+  readonly purchases: StorePurchases
   readonly cloudData: CloudDataApi
   readonly search: SearchSettingsApi
   readonly timer: Timer

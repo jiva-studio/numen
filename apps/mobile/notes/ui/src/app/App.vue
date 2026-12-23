@@ -13,6 +13,7 @@ import { useUsageRefresh } from '@/entities/usage'
 import type { Vault } from '@/entities/vault'
 import { START_WORDS, useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
+import { useUnfinishedPurchases } from '@/features/store-purchase'
 import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
 import { PlexPreview, PlexTab } from '@/pages/plex'
@@ -35,6 +36,7 @@ const message = ref('')
 const language = useDictationLanguage()
 const tabTransition = useTabTransition()
 useUsageRefresh(() => services.value?.menu.usage)
+useUnfinishedPurchases(() => services.value?.account.purchases)
 const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 const plexPreview = markRaw(
   defineComponent(() => () => {
@@ -57,6 +59,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         words: services.value.words,
         settings: services.value.account.settings,
         subscription: services.value.account.subscription,
+        purchases: services.value.account.purchases,
         usage: services.value.menu.usage,
         cloudData: services.value.account.cloudData,
         search: services.value.searchSettings,

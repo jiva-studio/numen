@@ -39,6 +39,12 @@ var (
 	ErrKeyUsed = errors.New("the license key is used by another account")
 	// ErrPaymentReversed means the payment of the subscription of the key was refunded or disputed.
 	ErrPaymentReversed = errors.New("the payment of the subscription was refunded")
+	// ErrPurchaseOfOtherAccount means the purchase belongs to another account, from which only the person moves it.
+	ErrPurchaseOfOtherAccount = errors.New("the purchase belongs to another account")
+	// ErrPurchaseEnded means the subscription of the purchase is over, refunded or revoked.
+	ErrPurchaseEnded = errors.New("the subscription of the purchase is over")
+	// ErrUnknownPurchase means the app store knows no such purchase, or it is not paid.
+	ErrUnknownPurchase = errors.New("the app store knows no such paid purchase")
 )
 
 // AccountRestrictedError means the operator restricted the account: it can read and cannot write, whatever its

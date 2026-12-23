@@ -70,7 +70,6 @@ function onChoose(value: AcceptableValue): void {
   inline-size: calc((100% - 2 * var(--pad)) / var(--count));
   border-radius: var(--numen-radius-sheet-row);
   background: var(--numen-raised);
-  box-shadow: var(--numen-panel-shadow);
   transform: translateX(calc(var(--at) * 100%));
   transition: transform var(--numen-motion-page) var(--numen-easing-screen);
 }

@@ -28,7 +28,12 @@ import App from './App.vue'
 
 const phone = vi.hoisted(() => ({
   preferences: new Map<string, string>(),
-  native: { addListener: async () => ({ remove: async () => undefined }), start: async () => ({}) },
+  native: {
+    addListener: async () => ({ remove: async () => undefined }),
+    getPurchases: async () => ({ purchases: [] }),
+    getOffers: async () => ({ offers: [] }),
+    start: async () => ({}),
+  },
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => {

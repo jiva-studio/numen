@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
+	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
 
 // SubscriptionAPI is the subscription of the account of the session on the server.
@@ -67,6 +68,20 @@ func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey strin
 func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error) {
 	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (accountprotocol.Subscription, error) {
 		return client.UnlinkSubscription(ctx, requestID)
+	})
+}
+
+// PrepareStorePurchase returns the id the app gives to the app store with a purchase of the plan.
+func (c *SubscriptionAPI) PrepareStorePurchase(ctx context.Context, plan string, store accountv1.SubscriptionStore) (string, error) {
+	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (string, error) {
+		return client.PrepareStorePurchase(ctx, plan, store)
+	})
+}
+
+// ReportStorePurchase gives a paid purchase to its account and returns the subscription of the account.
+func (c *SubscriptionAPI) ReportStorePurchase(ctx context.Context, store accountv1.SubscriptionStore, purchaseToken string) (accountprotocol.Subscription, error) {
+	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) (accountprotocol.Subscription, error) {
+		return client.ReportStorePurchase(ctx, store, purchaseToken)
 	})
 }
 

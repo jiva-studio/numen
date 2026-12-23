@@ -14,6 +14,7 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   ...(await importOriginal<typeof Capacitor>()),
   registerPlugin: () => ({
     addListener: async () => ({ remove: async () => undefined }),
+    getPurchases: async () => ({ purchases: [] }),
     start: async () => ({
       port: 45123,
       dir: '/data',

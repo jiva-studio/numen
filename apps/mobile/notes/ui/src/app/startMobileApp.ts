@@ -37,6 +37,7 @@ import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
 import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
+import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
   createAgentClients,
@@ -53,7 +54,7 @@ import { createIdentityApis } from './createIdentityApis'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
-import { startPhonePlugins } from './plugins/startPhonePlugins'
+import { startShippedPlugins } from './plugins/startShippedPlugins'
 
 /** The health item Numen Compute reports while its limit is reached; its text names the day the limit ends. */
 const COMPUTE_LIMIT = 'md.numen.compute/limit'
@@ -84,6 +85,7 @@ interface MobileServices {
   readonly account: {
     readonly settings: PluginSettingsApi
     readonly subscription: SubscriptionApi
+    readonly purchases: StorePurchases
     readonly cloudData: CloudDataApi
     readonly legal: { readonly terms: string; readonly privacy: string }
     readonly subscriptionsUrl: string
@@ -136,10 +138,6 @@ function createChangeReporter(
   }
 }
 
-function getShippedPlugins(): readonly string[] {
-  return JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
-}
-
 function createLimitLineReader(health: PluginHealthApi): () => Promise<string | undefined> {
   return async () => {
     const lines = await health.readHealthLines()
@@ -165,7 +163,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, wire, dir } = core
   const clients = createMobileClients(transport)
   // The stored usage and subscription load while the reads below run, so the first opening finds them.
-  const { identity, storage, usage, subscription } = createIdentityApis(clients, core)
+  const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
   const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
@@ -196,9 +194,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  const loading = pluginSettings.api
-    .read()
-    .then(() => startPhonePlugins(phone, getShippedPlugins()))
+  const loading = startShippedPlugins(phone, pluginSettings.api)
   runInBackground(loading, reportFailure)
   const { searchSettings, settingsState } = createSettingsServices(transport, clients, {
     identity,
@@ -235,6 +231,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     account: {
       settings: pluginSettings.api,
       subscription,
+      purchases,
       cloudData: createCloudDataApi(plugins, core.accountService),
       legal: core.legal,
       subscriptionsUrl: core.subscriptionsUrl,

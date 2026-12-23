@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         registerPlugin(NumenCorePlugin.class);
+        registerPlugin(PlayBillingPlugin.class);
         super.onCreate(state);
         hideOnBack();
     }

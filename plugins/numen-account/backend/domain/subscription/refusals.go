@@ -28,6 +28,15 @@ var (
 	ErrPaymentReversed = errors.New("the payment of the subscription was refunded")
 )
 
+var (
+	// ErrPurchaseOfOtherAccount means the purchase in the app store belongs to another account.
+	ErrPurchaseOfOtherAccount = errors.New("the purchase belongs to another account")
+	// ErrPurchaseEnded means the subscription of the purchase is over, refunded or revoked.
+	ErrPurchaseEnded = errors.New("the subscription of the purchase is over")
+	// ErrUnknownPurchase means the app store knows no such purchase, or it is not paid.
+	ErrUnknownPurchase = errors.New("the app store knows no such paid purchase")
+)
+
 // KeyRateLimitedError means the server refuses license keys of this account for now. RetryAfter is how long to wait.
 type KeyRateLimitedError struct {
 	RetryAfter time.Duration

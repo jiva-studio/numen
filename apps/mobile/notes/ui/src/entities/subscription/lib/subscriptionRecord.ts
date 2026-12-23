@@ -43,8 +43,8 @@ const isGooglePlayProduct = (value: unknown): value is SubscriptionPlan['googleP
 
 const isPlan = (value: unknown): value is SubscriptionPlan =>
   isObject(value) &&
-  hasTexts(value, ['id', 'name', 'size', 'price']) &&
-  ['quotaBytes', 'usageMultiple', 'priceCents'].every((key) => typeof value[key] === 'number') &&
+  hasTexts(value, ['id', 'name', 'size']) &&
+  ['quotaBytes', 'usageMultiple'].every((key) => typeof value[key] === 'number') &&
   typeof value['isYearly'] === 'boolean' &&
   isGooglePlayProduct(value['googlePlay'])
 

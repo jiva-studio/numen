@@ -197,6 +197,7 @@ func TestEveryReaderReturnsAFailureThatDidNotComeFromTheServerUnchanged(t *testi
 		"ReadChangePlanError":        ReadChangePlanError,
 		"ReadResumeError":            ReadResumeError,
 		"ReadLinkError":              ReadLinkError,
+		"ReadStorePurchaseError":     ReadStorePurchaseError,
 	} {
 		if err := read(failure); !errors.Is(err, failure) {
 			t.Errorf("%s = %v, want the failure unchanged", name, err)
@@ -219,6 +220,7 @@ func TestServiceReaders_ReturnAGeneralErrorForAnyCode(t *testing.T) {
 			"ReadAccountError":           {read: ReadAccountError, code: connect.CodePermissionDenied, wrong: ErrWriteNotAllowed},
 			"ReadEndDeviceSessionsError": {read: ReadEndDeviceSessionsError, code: connect.CodeNotFound, wrong: ErrNoDevice},
 			"ReadLinkError":              {read: ReadLinkError, code: connect.CodeNotFound, wrong: ErrKeyNotFound},
+			"ReadStorePurchaseError":     {read: ReadStorePurchaseError, code: connect.CodeNotFound, wrong: ErrUnknownPurchase},
 		} {
 			err := call.read(connect.NewError(call.code, cause))
 
@@ -377,6 +379,11 @@ func TestEveryReaderReadsTheDetailThatFollowsADetailOfANewerServer(t *testing.T)
 			read:    ReadLinkError,
 			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.LinkRefused{Reason: accountv1.LinkRefusal_LINK_REFUSAL_PAYMENT_REVERSED}),
 			want:    ErrPaymentReversed,
+		},
+		"a refused purchase": {
+			read:    ReadStorePurchaseError,
+			failure: newFailedPrecondition(t, newUnknownDetail(), &accountv1.StorePurchaseFailed{Error: accountv1.StorePurchaseError_STORE_PURCHASE_ERROR_ENDED}),
+			want:    ErrPurchaseEnded,
 		},
 		"a server of another version": {
 			read:    readUpdateRequired,

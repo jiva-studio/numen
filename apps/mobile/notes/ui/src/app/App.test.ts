@@ -35,6 +35,7 @@ const plugin = vi.hoisted(() => {
     send: (event: string, payload: object) => {
       for (const one of listeners) if (one.event === event) one.listener(payload)
     },
+    getPurchases: async () => ({ purchases: [] }),
     openAudio: vi.fn(async () => ({ sourceId: 'audio-session' })),
     closeAudio: vi.fn(async (_request: { sourceId: string; shouldDiscard: boolean }) => undefined),
     start: vi.fn(async () => ({

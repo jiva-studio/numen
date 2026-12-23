@@ -69,6 +69,13 @@ type Shop interface {
 	CreatePortalSession(ctx context.Context) (string, error)
 }
 
+// StorePurchases is what the server does for a purchase in an app store.
+type StorePurchases interface {
+	// PrepareStorePurchase returns the id the app gives to the store with the purchase.
+	PrepareStorePurchase(ctx context.Context, plan string, store subscription.Store) (string, error)
+	ReportStorePurchase(ctx context.Context, store subscription.Store, purchaseToken string) (subscription.State, error)
+}
+
 // Choices are the accounts whose person chose on this device to use the account server: they opened the plans, paid,
 // linked a license key, linked or removed a device, or restored an identity the server holds.
 type Choices interface {

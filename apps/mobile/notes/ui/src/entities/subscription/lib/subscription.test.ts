@@ -16,15 +16,15 @@ const served = (overrides: Partial<ServedSubscription>): ServedSubscription => (
 })
 
 describe('readPlans', () => {
-  it('reads the name without Numen in front, the size, the usage and the price for the period of each plan', () => {
+  it('reads the name without Numen in front, the size, the usage and the period of each plan', () => {
     const plans = readPlans([
       { id: 'plus-month', name: 'Numen Plus', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month', usageMultiple: 5 },
       { id: 'plus-year', name: 'Plus', quotaBytes: 100 * GB, priceCents: 4850, currency: 'CHF', period: 'year' },
     ])
 
-    expect(plans.map((one) => [one.name, one.size, one.usageMultiple, one.price, one.isYearly])).toEqual([
-      ['Plus', '100 GB', 5, '$5 / month', false],
-      ['Plus', '100 GB', 0, '48.50 CHF / year', true],
+    expect(plans.map((one) => [one.name, one.size, one.usageMultiple, one.isYearly])).toEqual([
+      ['Plus', '100 GB', 5, false],
+      ['Plus', '100 GB', 0, true],
     ])
   })
 

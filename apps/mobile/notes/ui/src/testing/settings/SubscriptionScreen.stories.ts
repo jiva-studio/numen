@@ -22,7 +22,7 @@ const HALF_USED = { percent: 50, resetsAt: '2027-01-13T12:00:00Z' }
 /** A subscription: its plan, the date it renews, the space used, and what can be done with it. */
 export const Subscription: Story = { args: { start: ['subscription'] } }
 
-/** No subscription: what Numen Sync gives; the plans are hidden until Play Billing is wired. */
+/** No subscription: what Numen Sync gives, and the plans at the prices of Google Play. */
 export const SubscriptionNone: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
 }
@@ -37,14 +37,14 @@ export const SubscriptionYearly: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription', 'plans'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
-    await expect(await canvas.findByText('$5 / month')).toBeVisible()
+    await expect(await canvas.findByText('6,00 € / month')).toBeVisible()
     await userEvent.click(canvas.getByRole('radio', { name: /Yearly/ }))
-    await expect(await canvas.findByText('$48 / year')).toBeVisible()
-    await expect(canvas.queryByText('$5 / month')).toBeNull()
+    await expect(await canvas.findByText('54,00 € / year')).toBeVisible()
+    await expect(canvas.queryByText('6,00 € / month')).toBeNull()
   },
 }
 
-/** A plan chosen: the sheet says the price and that it renews by itself; no payment is connected yet. */
+/** A plan chosen: the sheet says the price and that it renews by itself. */
 export const SubscriptionChoose: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription', 'plans'] },
   play: async ({ canvasElement }) => {
@@ -121,6 +121,6 @@ export const SubscriptionNotKnown: Story = {
     const canvas = getCanvas(canvasElement)
     await expect(await canvas.findByTestId('subscription-placeholder')).toBeInTheDocument()
     await expect(canvas.getByTestId('usage-placeholder')).toBeInTheDocument()
-    await expect(canvas.queryByText(/Change the plan any time/)).toBeNull()
+    await expect(canvas.queryByText(/Your vaults on all your devices/)).toBeNull()
   },
 }

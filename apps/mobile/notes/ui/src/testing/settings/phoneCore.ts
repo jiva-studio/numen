@@ -4,11 +4,12 @@
  * the answers back until the test gives them, each as it was when it was asked for. Everything is invented.
  */
 import { flushPromises } from '@vue/test-utils'
-import { COMPUTER_IDENTITY } from '@/shared/testing/identityCore'
+import { COMPUTER_IDENTITY, RECOVERY_WORDS } from '@/shared/testing/identityCore'
 import { OTHER_DEVICE } from '@/shared/testing/devicesCore'
 import { createRemoteVault, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { answerOpenStream } from '@/shared/testing/vaultsCore'
 import { createSubscription, PLANS } from './phone'
+import { createSettingsAnswer, DEFAULT_SETTINGS } from './phoneSettings'
 
 /** What the native half answers to the start of the core. */
 export const STARTED_CORE = {
@@ -28,18 +29,6 @@ export const PHONE_IDENTITY = {
   deviceFingerprint: '1234 5678 9ABC DEF0 1234 5678 9ABC DEF0',
   isBackedUp: true,
 }
-
-const SYNC = 'md.numen.sync'
-const PLEX = 'md.numen.views.plex.graph'
-const AGENT = 'md.numen.agents.numen'
-const SEARCH = 'test.search-source'
-
-const DECLARED = [
-  { owner: SYNC, key: 'downloadOnDemand', type: 'boolean', title: 'Keep big files in the cloud', description: 'Downloads a big file only when you open it' },
-  { owner: SYNC, key: 'syncIntervalSeconds', type: 'number', title: 'Sync interval', description: 'Seconds between checks' },
-  { owner: PLEX, key: 'lineThickness', type: 'range', title: 'Line thickness', description: 'Width of the lines between notes' },
-  { owner: AGENT, key: 'maxSteps', type: 'number', title: 'Max Steps', description: 'Most model requests one task may make' },
-] as const
 
 /** A failure as the core and a plugin answer it. */
 class Failure {
@@ -68,6 +57,7 @@ export interface PhoneCoreState {
   identity: Identity | undefined
   subscription: object | Failure
   plans: object | Failure
+  storePurchase: { readonly prepare: () => object; readonly report: (purchaseToken: string) => object }
   usage: object | Failure
   remoteVaults: object | Failure
   isCloudDataDeleted: boolean
@@ -96,22 +86,6 @@ function createStatusStream(message: object, signal: AbortSignal | null | undefi
   return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
 }
 
-const createSettingsAnswer = (settings: PhoneCoreState['settings'], version: number): object => ({
-  settingsJson: JSON.stringify(settings),
-  version: String(version),
-  plugins: [
-    ...[SYNC, PLEX, AGENT].map((id) => ({
-      id,
-      name: id,
-      settings: DECLARED.filter((one) => one.owner === id).map(({ owner, ...declared }) => ({
-        ...declared,
-        valueJson: JSON.stringify(settings[owner][declared.key]),
-      })),
-    })),
-    { id: SEARCH, name: 'Search', capabilities: ['search.source'], isOffByDefault: true },
-  ],
-})
-
 function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, (body: Body) => object>>> {
   let openId = 'vault-1'
   let version = 1
@@ -128,6 +102,11 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
       return {}
     },
     GetIdentity: () => (state.identity === undefined ? {} : { identity: state.identity }),
+    GetRecoveryWords: () => ({ words: RECOVERY_WORDS }),
+    ConfirmRecoveryWords: () => {
+      if (state.identity) state.identity = { ...state.identity, isBackedUp: true }
+      return {}
+    },
     DeleteIdentity: () => {
       state.identity = undefined
       return {}
@@ -161,6 +140,8 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
     'test.sync.service/ListRemoteVaults': () => state.remoteVaults,
     'test.account.service/GetSubscription': () => state.subscription,
     'test.account.service/ListPlans': () => state.plans,
+    'test.account.service/PrepareStorePurchase': () => state.storePurchase.prepare(),
+    'test.account.service/ReportStorePurchase': (body) => state.storePurchase.report(String(body['purchaseToken'])),
     'test.account.service/GetAccountState': () => ({
       hasIdentity: state.identity !== undefined,
       account: 'invented',
@@ -179,22 +160,19 @@ export function createPhoneCore(overrides: Partial<PhoneCoreState> = {}) {
     identity: PHONE_IDENTITY,
     subscription: createSubscription('active'),
     plans: { plans: PLANS },
+    storePurchase: { prepare: () => NO_NETWORK, report: () => NO_NETWORK },
     usage: { percent: 42, resetsAt: '2027-01-13T21:38:47Z' },
     remoteVaults: { vaults: [createRemoteVault('Recipes')] },
     isCloudDataDeleted: false,
     isVaultSynced: true,
     hasJoinedDevice: false,
-    settings: {
-      [SYNC]: { downloadOnDemand: true, syncIntervalSeconds: 60 },
-      [PLEX]: { lineThickness: 2 },
-      [AGENT]: { maxSteps: 25 },
-      [SEARCH]: { enabled: true },
-    },
+    settings: { ...DEFAULT_SETTINGS },
     ...overrides,
   }
   const handlers = createHandlers(state)
   const holds: HoldState[] = []
   const calls: string[] = []
+  const requests: { readonly method: string; readonly body: Body }[] = []
 
   const getResponse = (name: string, body: Body, signal: AbortSignal | null | undefined): Response => {
     const method = name.split('/').pop() ?? ''
@@ -211,8 +189,10 @@ export function createPhoneCore(overrides: Partial<PhoneCoreState> = {}) {
     const name = request.url.split('/').slice(-2).join('/')
     calls.push(name)
     const text = name.includes('/Watch') ? '' : await request.text()
-    const response = getResponse(name, (text === '' ? {} : JSON.parse(text)) as Body, init?.signal ?? request.signal)
+    const body = (text === '' ? {} : JSON.parse(text)) as Body
     const method = name.split('/').pop() ?? ''
+    requests.push({ method, body })
+    const response = getResponse(name, body, init?.signal ?? request.signal)
     const hold = holds.find((one) => one.isActive && (one.methods.length === 0 || one.methods.includes(method)))
     if (hold === undefined) return response
     return new Promise((resolve) => hold.waiting.push(() => resolve(response)))
@@ -223,6 +203,8 @@ export function createPhoneCore(overrides: Partial<PhoneCoreState> = {}) {
     fetch: fetchCore,
     /** How many times a method was called, named with its service or alone. */
     countCalls: (name: string): number => calls.filter((one) => one === name || one.endsWith(`/${name}`)).length,
+    /** The bodies of the calls of a method, in their order. */
+    getRequests: (method: string): readonly Body[] => requests.filter((one) => one.method === method).map((one) => one.body),
     /** Holds back the answers of the methods, of every method when none is named. */
     hold: (...methods: string[]): Hold => {
       const hold: HoldState = { methods, waiting: [], isActive: true }
