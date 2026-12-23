@@ -364,6 +364,60 @@ describe('the notes of the vault a plugin is handed', () => {
     expect(search.searchNames).toHaveBeenNthCalledWith(2, 'On', 5)
   })
 
+  describe('finds each note once', () => {
+    const createMatch = (path: string, title: string, heading = '') => ({
+      path,
+      title,
+      heading,
+      line: heading ? 1 : -1,
+      at: [],
+      type: 'note' as const,
+    })
+
+    it('when its title and a heading in it match, in the order of the search', async () => {
+      const { notes, search } = createNotes()
+      search.searchNames.mockResolvedValueOnce([
+        createMatch('Tide.md', 'Tide'),
+        createMatch('Harbour.md', 'Harbour', 'Tide tables'),
+        createMatch('Tide.md', 'Tide', 'Tide'),
+        createMatch('Coast.md', 'Coast', 'Tide pools'),
+      ])
+
+      expect(await notes.findNotes('Tide')).toStrictEqual([
+        { path: 'Tide.md', title: 'Tide' },
+        { path: 'Harbour.md', title: 'Harbour' },
+        { path: 'Coast.md', title: 'Coast' },
+      ])
+    })
+
+    it('when only headings in it match', async () => {
+      const { notes, search } = createNotes()
+      search.searchNames.mockResolvedValueOnce([
+        createMatch('Harbour.md', 'Harbour', 'Tide tables'),
+        createMatch('Harbour.md', 'Harbour', 'Tide gauge'),
+      ])
+
+      expect(await notes.findNotes('Tide')).toStrictEqual([
+        { path: 'Harbour.md', title: 'Harbour' },
+      ])
+    })
+
+    it('when another folder has a note with the same title', async () => {
+      const { notes, search } = createNotes()
+      search.searchNames.mockResolvedValueOnce([
+        createMatch('Tide.md', 'Tide'),
+        createMatch('sea/Tide.md', 'Tide'),
+        createMatch('Tide.md', 'Tide', 'Tide'),
+        createMatch('sea/Tide.md', 'Tide', 'Tide'),
+      ])
+
+      expect(await notes.findNotes('Tide')).toStrictEqual([
+        { path: 'Tide.md', title: 'Tide' },
+        { path: 'sea/Tide.md', title: 'Tide' },
+      ])
+    })
+  })
+
   it('makes notes through the note maker, untitled at the root of the vault', async () => {
     const { notes, making } = createNotes()
 

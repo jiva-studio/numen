@@ -23,7 +23,7 @@ import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { Task } from '@/entities/window'
 import type { PluginNotes } from './pluginNotes'
-import type { NoteBuffer } from '@numen/plugin-host'
+import { removeDuplicateNotes, type NoteBuffer } from '@numen/plugin-host'
 
 /** The window and the notes a plugin is given. */
 export interface PluginServices {
@@ -199,7 +199,9 @@ export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
     },
     getHeadings: (paths) => notes.listHeadings(paths),
     findNotes: async (query, limit = FOUND_LIMIT) =>
-      (await search.searchNames(query, limit)).map(({ path, title }) => ({ path, title })),
+      removeDuplicateNotes(
+        (await search.searchNames(query, limit)).map(({ path, title }) => ({ path, title })),
+      ),
     createUntitledNote: () => making.createUntitledNote(''),
     read: (path) => pluginNotes.readNote(path),
     writeBody: pluginNotes.write,

@@ -178,6 +178,7 @@ export {
   mapConnection,
   mapConnectionToWire,
   mapNoteGraph,
+  removeDuplicateNotes,
   roleCodes,
   writeMarker,
   type ConnectionWire,
