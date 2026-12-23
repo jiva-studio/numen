@@ -1,5 +1,10 @@
 import { parseFingerprint } from '@numen/core-client'
-import { formatFingerprint, mapNoteGraph, type VaultNotes } from '@numen/plugin-host'
+import {
+  formatFingerprint,
+  mapNoteGraph,
+  removeDuplicateNotes,
+  type VaultNotes,
+} from '@numen/plugin-host'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import type { NoteApi } from '../lib/note'
@@ -18,8 +23,10 @@ export function createPhoneVaultNotes(
       (await notes.listRelatedNotes({ paths: [...paths], depth })).graphs.map(mapNoteGraph),
     getHeadings: () => Promise.resolve(new Map()),
     findNotes: async (query, limit = FOUND_LIMIT) =>
-      (await search.searchNames({ query, limit })).matches.flatMap(({ note }) =>
-        note ? [{ path: note.path, title: note.title }] : [],
+      removeDuplicateNotes(
+        (await search.searchNames({ query, limit })).matches.flatMap(({ note }) =>
+          note ? [{ path: note.path, title: note.title }] : [],
+        ),
       ),
     createUntitledNote: () => Promise.resolve(''),
     read: async (path) => {
