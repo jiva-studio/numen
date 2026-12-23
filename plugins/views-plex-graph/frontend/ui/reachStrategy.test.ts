@@ -101,6 +101,68 @@ describe('resting on a node', () => {
   })
 })
 
+describe('the context menu Android sends for a long press', () => {
+  const touch = (type: string, x: number, y: number) =>
+    pointer(type, x, y, { pointerType: 'touch', cancelable: true })
+
+  const pressNode = async (props: Partial<InstanceType<typeof Plex>['$props']> = {}) => {
+    vi.useFakeTimers()
+    const { plex, svg } = await mountPlex(props)
+    const node = plex.get('[aria-label^="A node"]').element
+    node.dispatchEvent(touch('pointerdown', 600, 400))
+    return { plex, svg, node }
+  }
+
+  /** Chromium sends the event to the node under the finger, although the drawing has captured the pointer. */
+  const holdUntilContextMenu = async () => {
+    const held = await pressNode()
+    vi.advanceTimersByTime(LONG_PRESS_DELAY)
+    await nextTick()
+    expect(held.plex.find('.plex__thread').exists()).toBe(true)
+
+    vi.advanceTimersByTime(100)
+    const contextMenu = touch('contextmenu', 600, 400)
+    held.node.dispatchEvent(contextMenu)
+    await nextTick()
+    return { ...held, contextMenu }
+  }
+
+  it('leaves the line under the finger', async () => {
+    const { plex } = await holdUntilContextMenu()
+    expect(plex.find('.plex__thread').exists()).toBe(true)
+  })
+
+  it('opens neither the menu of the node nor the menu of the browser during a line', async () => {
+    const { plex, contextMenu } = await holdUntilContextMenu()
+    expect(contextMenu.defaultPrevented).toBe(true)
+    expect(plex.emitted('menu')).toBeUndefined()
+  })
+
+  it('lets the drag that follows create a note', async () => {
+    const { plex, svg } = await holdUntilContextMenu()
+
+    svg.dispatchEvent(touch('pointermove', 600, 40))
+    svg.dispatchEvent(touch('pointerup', 600, 40))
+    await nextTick()
+
+    expect(plex.emitted('create')).toStrictEqual([['focus', 'parent']])
+    expect(plex.find('.plex__thread').exists()).toBe(false)
+  })
+
+  it('asks for the menu of the node when no line can be drawn', async () => {
+    const { plex, node } = await pressNode({ drag: { creatable: [] } })
+    vi.advanceTimersByTime(LONG_PRESS_DELAY + 100)
+    const contextMenu = touch('contextmenu', 600, 400)
+
+    node.dispatchEvent(contextMenu)
+    await nextTick()
+
+    expect(plex.find('.plex__thread').exists()).toBe(false)
+    expect(plex.emitted('menu')).toStrictEqual([['focus', { x: 600, y: 400 }, 'pointer']])
+    expect(contextMenu.defaultPrevented).toBe(true)
+  })
+})
+
 describe('asking for a node on its own', () => {
   it('answers the second click where the hand is the reader', async () => {
     const { plex } = await mountPlex({ behavior: { showing: byDoubleClick } })
