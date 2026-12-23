@@ -20,7 +20,7 @@ Recordings and screenshots of the app are not in the repository. Before a render
 
 - `pro/public/screens/agent/`: run `pro/shoot.mjs`.
 - `pro/public/home/*.mp4`: record the scenes on macOS as described below; `pro/shootLecture.mjs` puts the long lecture into its scene.
-- `pro/public/phone/screen.mp4`, for `PhoneTour`, the upright video for Google Play: see below.
+- `pro/public/phone/screen.mp4`, for `PhoneTour`, the upright video of the phone, and `screen-wide.mp4`, for `PhoneTourWide`, the 16:9 video for Google Play: see below.
 - The other pictures of `pro/public/screens/` and `pro/public/home/window.webp` are screenshots of the app, named in the scenes that show them.
 
 The voice and the music are stored in [Git LFS](https://git-lfs.com). Without `git-lfs`, a checkout has small text pointers in their place:
@@ -40,6 +40,15 @@ PHONE=http://127.0.0.1:6232 OUT=/tmp/tour node shootPhone.mjs
 ffmpeg -framerate 60 -i /tmp/tour/%05d.jpg -vf format=yuv420p -c:v libx264 -crf 13 -g 12 public/phone/screen.mp4
 python3 ../scripts/make_phone_sounds.py
 npx remotion render src/index.ts PhoneTour out/phone.mp4 --codec=h264 --crf=17 --pixel-format=yuv420p
+```
+
+The wide video shows the whole phone in a frame, so film the story on a taller screen, the shape of a real phone. The last command brings the sound to the loudness of YouTube:
+
+```bash
+PHONE=http://127.0.0.1:6232 OUT=/tmp/tour-wide HEIGHT=892 node shootPhone.mjs
+ffmpeg -framerate 60 -i /tmp/tour-wide/%05d.jpg -vf format=yuv420p -c:v libx264 -crf 13 -g 12 public/phone/screen-wide.mp4
+npx remotion render src/index.ts PhoneTourWide out/phone-wide.mp4 --codec=h264 --crf=17 --pixel-format=yuv420p
+ffmpeg -i out/phone-wide.mp4 -c:v copy -af loudnorm=I=-16:TP=-1.5 -ar 48000 -c:a aac -b:a 192k -movflags +faststart out/phone-wide-loud.mp4
 ```
 
 ## Regenerate voiceover & music
