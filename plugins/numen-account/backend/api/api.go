@@ -15,6 +15,7 @@ const (
 	MethodResumeSubscription   = "ResumeSubscription"
 	MethodPrepareStorePurchase = "PrepareStorePurchase"
 	MethodReportStorePurchase  = "ReportStorePurchase"
+	MethodRestoreStorePurchase = "RestoreStorePurchase"
 	MethodCreatePortalSession  = "CreatePortalSession"
 	MethodGetAccountState      = "GetAccountState"
 	MethodDeleteCloudData      = "DeleteCloudData"
@@ -282,6 +283,20 @@ const (
 // ReportStorePurchaseResponse is the subscription of the account after the report, or the reason the purchase was
 // refused.
 type ReportStorePurchaseResponse struct {
+	Subscription GetSubscriptionResponse `json:"subscription"`
+	Error        StorePurchaseError      `json:"error,omitempty"`
+}
+
+// RestoreStorePurchaseRequest asks for the subscription of a purchase of the app store, also one of another identity.
+// PurchaseToken is what the app store gave the app for it.
+type RestoreStorePurchaseRequest struct {
+	Store         Store  `json:"store"`
+	PurchaseToken string `json:"purchaseToken"`
+}
+
+// RestoreStorePurchaseResponse is the subscription of the account after the move, or the reason the purchase was refused:
+// alreadySubscribed, ended or unknownPurchase.
+type RestoreStorePurchaseResponse struct {
 	Subscription GetSubscriptionResponse `json:"subscription"`
 	Error        StorePurchaseError      `json:"error,omitempty"`
 }

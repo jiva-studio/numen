@@ -74,6 +74,8 @@ type StorePurchases interface {
 	// PrepareStorePurchase returns the id the app gives to the store with the purchase.
 	PrepareStorePurchase(ctx context.Context, plan string, store subscription.Store) (string, error)
 	ReportStorePurchase(ctx context.Context, store subscription.Store, purchaseToken string) (subscription.State, error)
+	// RestoreStorePurchase moves the subscription of the purchase to the account, also from another one.
+	RestoreStorePurchase(ctx context.Context, store subscription.Store, purchaseToken string) (subscription.State, error)
 }
 
 // Choices are the accounts whose person chose on this device to use the account server: they opened the plans, paid,

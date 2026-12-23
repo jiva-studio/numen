@@ -38,6 +38,7 @@ const (
 
 	prepareMethod = "PrepareStorePurchase"
 	reportMethod  = "ReportStorePurchase"
+	restoreMethod = "RestoreStorePurchase"
 
 	// The values of SubscriptionPhase, SubscriptionStore and StorePurchaseError of the account protocol.
 	wireActive            = 2
@@ -81,7 +82,7 @@ type purchaseCall struct {
 }
 
 // purchaseServer is the subscription service of an account server that sells in an app store: the purchaser id, and an
-// active subscription on the plan plus from Google Play after a report. Every call is refused with refuse when it is set.
+// active subscription on the plan plus from Google Play after a report and after a restore. Every call is refused with refuse when it is set.
 type purchaseServer struct {
 	refuse *refusal
 	calls  []purchaseCall
@@ -145,6 +146,7 @@ func newPurchaseStandFor(t *testing.T, remote *purchaseServer, own ports.Identit
 	mux.Handle("/", httputil.NewSingleHostReverseProxy(signInAddress))
 	mux.HandleFunc("/numen.account.v1.SubscriptionService/"+prepareMethod, remote.handle(prepareMethod, encodeText(1, purchaserID)))
 	mux.HandleFunc("/numen.account.v1.SubscriptionService/"+reportMethod, remote.handle(reportMethod, encodeText(1, string(subscription))))
+	mux.HandleFunc("/numen.account.v1.SubscriptionService/"+restoreMethod, remote.handle(restoreMethod, encodeText(1, string(subscription))))
 	web := httptest.NewServer(mux)
 	t.Cleanup(web.Close)
 	signIns.URL = web.URL
@@ -153,7 +155,8 @@ func newPurchaseStandFor(t *testing.T, remote *purchaseServer, own ports.Identit
 	signIn := signin.New(signin.Deps{Identity: own, Server: address, Clock: fixedClock{now: now()}, Choices: choices})
 	purchases := server.NewStorePurchases(server.NewSubscriptionAPI(address, signIn))
 	choose := choice.NewChoose(choice.Deps{Identity: own, Choices: choices, Wake: nil})
-	methods := subscriptionwire.NewStorePurchases(own, usecase.NewPrepareStorePurchase(purchases, choose), usecase.NewReportStorePurchase(purchases, choose))
+	methods := subscriptionwire.NewStorePurchases(own, usecase.NewPrepareStorePurchase(purchases, choose), usecase.NewReportStorePurchase(purchases, choose),
+		usecase.NewRestoreStorePurchase(purchases, choose))
 	return purchaseStand{methods: methods, remote: remote, choices: choices}
 }
 

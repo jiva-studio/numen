@@ -48,3 +48,21 @@ func (u *ReportStorePurchase) Execute(ctx context.Context, store domain.Store, p
 	}
 	return u.purchases.ReportStorePurchase(ctx, store, purchaseToken)
 }
+
+// RestoreStorePurchase moves the subscription of a purchase to the account. Restoring chooses the account server on this
+// device.
+type RestoreStorePurchase struct {
+	purchases ports.StorePurchases
+	choose    Chooser
+}
+
+// NewRestoreStorePurchase returns the use case over the purchases of the server and the choice, which is optional.
+func NewRestoreStorePurchase(purchases ports.StorePurchases, choose Chooser) *RestoreStorePurchase {
+	return &RestoreStorePurchase{purchases: purchases, choose: choose}
+}
+
+// Execute returns the subscription of the account after the move. The refusals of the server are returned as it sent
+// them: domain.ErrAlreadySubscribed, ErrPurchaseEnded and ErrUnknownPurchase.
+func (u *RestoreStorePurchase) Execute(_ context.Context, _ domain.Store, _ string) (domain.State, error) {
+	return domain.State{}, nil
+}

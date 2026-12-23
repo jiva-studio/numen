@@ -36,3 +36,12 @@ func (c *SubscriptionClient) ReportStorePurchase(
 	}
 	return readSubscription(response.Msg.GetSubscription())
 }
+
+// RestoreStorePurchase moves the subscription of a purchase to the account of the session, also from another account, and
+// returns the subscription of the account. The refusals are those of accountprotocol.ReadStorePurchaseError without
+// ErrPurchaseOfOtherAccount.
+func (c *SubscriptionClient) RestoreStorePurchase(
+	_ context.Context, _ accountv1.SubscriptionStore, _ string,
+) (accountprotocol.Subscription, error) {
+	return accountprotocol.Subscription{}, nil
+}

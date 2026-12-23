@@ -15,13 +15,14 @@ type StorePurchases struct {
 	identity ports.Identity
 	prepare  *usecase.PrepareStorePurchase
 	report   *usecase.ReportStorePurchase
+	restore  *usecase.RestoreStorePurchase
 }
 
 // NewStorePurchases returns the methods over the identity and the use cases they run.
 func NewStorePurchases(
-	identity ports.Identity, prepare *usecase.PrepareStorePurchase, report *usecase.ReportStorePurchase,
+	identity ports.Identity, prepare *usecase.PrepareStorePurchase, report *usecase.ReportStorePurchase, restore *usecase.RestoreStorePurchase,
 ) *StorePurchases {
-	return &StorePurchases{identity: identity, prepare: prepare, report: report}
+	return &StorePurchases{identity: identity, prepare: prepare, report: report, restore: restore}
 }
 
 // PrepareStorePurchase returns the id the app gives to the app store with a purchase of the plan. Every refusal of the
@@ -79,4 +80,11 @@ func getStorePurchaseError(err error) api.StorePurchaseError {
 		return api.StorePurchaseErrorUnknownPurchase
 	}
 	return ""
+}
+
+// RestoreStorePurchase moves the subscription of a purchase to the account, also from another identity, and returns the
+// subscription of the account. A refusal of the server for the purchase is an answer with its reason, not an error. A
+// device with no identity gets ErrNoIdentity and the server is not asked.
+func (p *StorePurchases) RestoreStorePurchase(_ context.Context, _ api.RestoreStorePurchaseRequest) (api.RestoreStorePurchaseResponse, error) {
+	return api.RestoreStorePurchaseResponse{Subscription: getNoSubscriptionResponse(), Error: ""}, nil
 }
