@@ -10,7 +10,8 @@
  * than one line takes the whole width, over a row with the buttons. A swipe
  * down or Escape closes the field, stops a running dictation and keeps the text
  * as a draft; while the final words of a dictation arrive neither closes it.
- * Clear, under a long text, empties it. A pinned field stays open.
+ * Clear, under a long text, empties it. A pinned field stays open. The `lead`
+ * slot is a button at the start of the field, beside Clear under a long text.
  */
 import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
@@ -134,12 +135,14 @@ function hasLines(): boolean {
       :class="{
         'message-field__box--wide': isWide,
         'message-field__box--two-buttons': hasMicrophone,
+        'message-field__box--led': $slots.lead,
       }"
       :style="{ marginInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
       @pointerdown="onSwipeStart"
       @pointerup="onSwipeEnd"
     >
+      <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
       <span v-if="isWide && !isPinned" class="message-field__grip" />
       <label ref="grow" class="message-field__grow" :data-text="`${text} `">
         <span class="message-field__label">{{ words.fieldLabel }}</span>
@@ -172,10 +175,19 @@ function hasLines(): boolean {
         {{ dictation.error }}
       </p>
       <Transition name="message-field-waves">
-        <DictationWaves v-if="hasWaves" :get-level="dictation?.getLevel" />
+        <DictationWaves
+          v-if="hasWaves"
+          class="message-field__waves"
+          :get-level="dictation?.getLevel"
+        />
       </Transition>
       <Transition name="message-field-action">
-        <ClearButton v-if="canClear" :label="words.clearLabel" @click="onClear" />
+        <ClearButton
+          v-if="canClear"
+          class="message-field__clear"
+          :label="words.clearLabel"
+          @click="onClear"
+        />
       </Transition>
     </div>
     <span class="message-field__label" role="status">
@@ -250,6 +262,21 @@ function hasLines(): boolean {
 
 .message-field--pinned .message-field__box--wide {
   padding-block-start: 0.9375rem;
+}
+
+.message-field .message-field__box--led:not(.message-field__box--wide) {
+  padding-inline-start: 3.25rem;
+}
+
+.message-field__lead {
+  position: absolute;
+  inset-inline-start: 0.375rem;
+  inset-block-end: 0.375rem;
+}
+
+.message-field__box--led .message-field__waves,
+.message-field__box--led .message-field__clear {
+  inset-inline-start: 3.125rem;
 }
 
 /* The grip takes a finger over a larger area than its mark. */

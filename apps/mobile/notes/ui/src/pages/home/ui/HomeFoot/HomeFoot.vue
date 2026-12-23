@@ -3,9 +3,11 @@
  * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
  * row that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
  * the agent gave outside its chat, with a button for each of its actions and OK after them. The avatar of the vault
- * opens the vaults; on a page the bar offers Back, and Edit or Done for a note; a chat has Back at its top.
+ * opens the vaults; on a page the bar offers Back, and Edit or Done for a note; a chat has Back in the message field.
+ * `resize` gives the height of the foot in pixels.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useWholeViewport } from '@numen/ui'
 import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
 import type { NoteRole } from '@/entities/note'
 import { getVaultAvatar } from '@/entities/vault'
@@ -19,6 +21,7 @@ import {
 import { NoteRoleChoice } from '@/features/note-create'
 import { VIEWS } from '../../model/screens'
 import { getBarWords, WORDS } from '../../words'
+import ChatBack from '../ChatBack/ChatBack.vue'
 import PageButtons from '../PageButtons/PageButtons.vue'
 import SearchResults from '../SearchResults/SearchResults.vue'
 import type { HomeFootProps } from './HomeFoot.types'
@@ -45,9 +48,11 @@ const emit = defineEmits<{
   record: [step: 'start' | 'stop' | 'cancel']
   back: []
   edit: []
+  resize: [height: number]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
 const words = computed(() => getBarWords(props.vault.name))
 const avatar = computed(() => ({
@@ -67,6 +72,9 @@ const answerButtons = computed(() => {
   return buttons.length > 0 ? [...buttons, { id: 'ok', text: CHAT_WORDS.ok, isMain: true }] : []
 })
 const answerLinks = computed(() => getReplyLinkPieces(props.answer?.text ?? '', props.files))
+
+/* --------------------------------- Hooks ---------------------------------- */
+watch(viewport, ({ height }) => emit('resize', height))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, press: MouseEvent): void {
@@ -107,7 +115,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 </script>
 
 <template>
-  <div class="home-foot">
+  <div ref="foot" class="home-foot">
     <div
       v-if="isComposing && page.kind !== 'chat'"
       class="home-foot__veil"
@@ -164,6 +172,9 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       @send="onSend"
       @record="onRecord"
     >
+      <template v-if="page.kind === 'chat'" #lead>
+        <ChatBack @click="emit('back')" />
+      </template>
       <template #page>
         <PageButtons
           :is-note="page.kind === 'note'"

@@ -4,6 +4,8 @@ import type { Agent, Chat } from '@/features/agent-chat'
 
 type Reply = Extract<Awaited<ReturnType<Agent['ask']>>, { ok: true }>['value']
 
+const CHECKLIST = 'Projects/Launch checklist.md'
+
 const TOPICS: NonNullable<Reply['groups']> = [
   {
     name: 'Atlas',
@@ -61,11 +63,9 @@ const PLAN = [
 
 const ADDED_PLAN: Reply = {
   text: PLAN,
-  action: 'Added a plan to Launch checklist',
-  path: 'Projects/Launch checklist.md',
+  changes: [{ path: CHECKLIST }],
 }
 
-const CHECKLIST = 'Projects/Launch checklist.md'
 const SYNC_DESIGN = 'Projects/Offline sync design.md'
 
 const addRun = (reply: Reply): Reply => ({ ...reply, run: crypto.randomUUID() })
@@ -85,9 +85,36 @@ export const CHATS: readonly Chat[] = [
       {
         isMine: false,
         text: 'It is the last item under Open questions, with Anna as its owner.',
-        action: 'Added “Conflict screen” to Offline sync design',
-        path: SYNC_DESIGN,
+        changes: [{ path: SYNC_DESIGN }],
         run: 'run-conflict-screen',
+      },
+      { isMine: true, text: 'Move the badge work to March in every note about it' },
+      {
+        isMine: false,
+        text: 'The badge is planned for March everywhere now. Launch checklist keeps the old date of the beta.',
+        run: 'run-march',
+        changes: [
+          { path: SYNC_DESIGN },
+          { path: CHECKLIST },
+          { path: 'Projects/Atlas decisions.md' },
+        ],
+      },
+      { isMine: true, text: 'Tidy up the notes of the project' },
+      {
+        isMine: false,
+        text: 'I merged the drafts into Atlas and linked the rest from it.',
+        run: 'run-tidy',
+        changes: [
+          { path: 'Projects/Atlas.md' },
+          { path: 'Projects/Atlas draft.md', isDeleted: true },
+          { path: SYNC_DESIGN },
+          { path: CHECKLIST },
+          { path: 'Projects/Hiring.md' },
+          {
+            path: 'Projects/Field interviews with the northern team and what they said about the old icon.md',
+          },
+          { path: 'Meetings/Atlas weekly 12 Jan.md' },
+        ],
       },
       { isMine: true, text: 'What is still open before the beta?' },
       { isMine: false, text: BETA },
@@ -95,8 +122,7 @@ export const CHATS: readonly Chat[] = [
       {
         isMine: false,
         text: '',
-        action: 'Added “Write the first-morning guide, by 17 Feb” to Launch checklist',
-        path: CHECKLIST,
+        changes: [{ path: CHECKLIST }],
         run: 'run-guide',
       },
     ],
@@ -128,8 +154,7 @@ const MODELS = [
 
 const MOCKUPS = {
   text: 'Added “Review Anna’s badge mockups” to Launch checklist, before the beta build on 24 February. Linked it from Atlas weekly 12 Jan, where she took the action.',
-  action: 'Added “Review Anna’s badge mockups” to Launch checklist',
-  path: 'Projects/Launch checklist.md',
+  changes: [{ path: CHECKLIST }],
 }
 
 /**
@@ -144,10 +169,12 @@ export const agent: Agent = {
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
-  undo: (_vaultId, run) =>
-    Promise.resolve(
-      asValue({ undone: [run === 'run-conflict-screen' ? SYNC_DESIGN : CHECKLIST], kept: [] }),
-    ),
+  undo: (_vaultId, run) => Promise.resolve(asValue({ undone: getRunPaths(run), kept: [] })),
+}
+
+function getRunPaths(run: string): readonly string[] {
+  const reply = CHATS.flatMap((chat) => chat.turns).find((turn) => turn.run === run)
+  return reply?.changes?.map((change) => change.path) ?? [CHECKLIST]
 }
 
 async function streamPlan(
@@ -168,7 +195,7 @@ async function streamPlan(
 
 function answer(text: string): Reply {
   if (/^(add|create|link|move|rename|delete|put)\b/i.test(text)) {
-    return /mockup|anna/i.test(text) ? addRun(MOCKUPS) : { text: '', action: 'Done' }
+    return /mockup|anna/i.test(text) ? addRun(MOCKUPS) : { text: 'Done' }
   }
   if (/group|sort|topic/i.test(text))
     return { text: 'Your notes fall into three topics.', groups: TOPICS }

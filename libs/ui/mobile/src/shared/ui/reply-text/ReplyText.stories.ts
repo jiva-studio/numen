@@ -1,38 +1,58 @@
-/** What the agent answered: plain text, an action with Open, a list under the text, and its Undo. */
+/** What the agent answered: plain text, a list under the text, and what the answer changed with its Undo. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { LONG, RUSSIAN } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import type { AnswerAction } from '../answer-card'
 import ReplyText from './ReplyText.vue'
+import type { ReplyChange } from './ReplyText.types'
 
 interface Knobs {
   text: string
-  action: string
   note: string
+  changes: readonly ReplyChange[]
   actions: readonly AnswerAction[]
-  onOpen?: () => void
+  onOpen?: (id: string) => void
   onAct?: (id: string) => void
 }
 
 const UNDO: readonly AnswerAction[] = [{ id: 'undo', text: 'Undo' }]
+
+const createChange = (text: string, isDeleted = false): ReplyChange => ({
+  id: `Garden/${text}.md`,
+  text,
+  isDeleted,
+})
+
+const COMPOST = [createChange('Compost')]
+
+const MANY = [
+  createChange('Old seed list', true),
+  ...['Seeds 2027', 'Beds', 'Compost', 'Watering plan for the south beds and the greenhouse'].map(
+    (text) => createChange(text),
+  ),
+  ...['Tomatoes', 'Kale', 'Tools'].map((text) => createChange(text)),
+]
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Reply text',
   component: ReplyText,
   args: {
     text: 'Peas, kale and spinach can go out in March. Start the tomato seedlings indoors.',
-    action: '',
     note: '',
+    changes: [],
     actions: [],
   },
   render: (args) => ({
     components: { ReplyText },
-    setup: () => ({ args }),
+    setup: () => ({
+      args,
+      words: { deleted: 'Deleted', getMore: (count: number) => `${count} more` },
+    }),
     template: `
       <div style="padding: 1.5rem">
-        <ReplyText :text="args.text" :action="args.action" open-label="Open" :note="args.note"
-          :actions="args.actions" @open="args.onOpen?.()" @act="args.onAct?.($event)" />
+        <ReplyText :text="args.text" :changes="args.changes" :change-words="words" :note="args.note"
+          :actions="args.actions" @open="args.onOpen?.($event)" @act="args.onAct?.($event)" />
       </div>
     `,
   }),
@@ -44,13 +64,30 @@ type Story = StoryObj<Knobs>
 /** A plain answer. */
 export const AReplyText: Story = {}
 
-/** An answer that did something, with Open. */
-export const WithAnAction: Story = {
-  args: { text: '', action: 'Added “Buy tomato seeds” to Seeds 2027' },
+/** An answer that changed one note: its name opens it, and Undo is after it. */
+export const WithAChange: Story = {
+  args: { changes: COMPOST, actions: UNDO, onOpen: fn(), onAct: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Compost' }))
+    await expect(args.onOpen).toHaveBeenCalledWith('Garden/Compost.md')
+    await userEvent.click(canvas.getByRole('button', { name: 'Undo' }))
+    await expect(args.onAct).toHaveBeenCalledWith('undo')
+  },
 }
 
-/** An action and a text together. */
-export const ActionAndText: Story = { args: { action: 'Moved Compost to Beds' } }
+/** Of many changes the first five show, a deleted note with its mark. */
+export const WithManyChanges: Story = { args: { changes: MANY, actions: UNDO } }
+
+/** A tap on the count shows the rest of the changes. */
+export const WithEveryChange: Story = {
+  args: { changes: MANY, actions: UNDO },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: '3 more' }))
+    await expect(canvas.getByRole('button', { name: 'Tools' })).toBeVisible()
+  },
+}
 
 export const FarTooLong: Story = { args: { text: `${LONG} ${LONG}` } }
 
@@ -61,9 +98,12 @@ export const OtherScripts: Story = { args: { text: RUSSIAN } }
 export const WithAList: Story = {
   render: () => ({
     components: { ReplyText },
+    setup: () => ({
+      words: { deleted: 'Deleted', getMore: (count: number) => `${count} more` },
+    }),
     template: `
       <div style="padding: 1.5rem">
-        <ReplyText text="Your notes fall into three topics." open-label="Open">
+        <ReplyText text="Your notes fall into three topics." :change-words="words">
           <ul style="margin: 0; padding-inline-start: 1.25rem"><li>Beds</li><li>Plans</li><li>Kitchen</li></ul>
         </ReplyText>
       </div>
@@ -74,45 +114,20 @@ export const WithAList: Story = {
   },
 }
 
-/** An action in the dark. */
+/** Many changes in the dark. */
 export const Dark: Story = {
   globals: DARK,
-  args: { action: 'Added a row to Seeds' },
+  args: { changes: MANY, actions: UNDO },
   play: async ({ canvasElement }) => {
     await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('button', { name: 'Open' })).toBeVisible()
-  },
-}
-
-/** Open hands on the press. */
-export const Opens: Story = {
-  args: { text: '', action: 'Added a row to Seeds', onOpen: fn() },
-  play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Open' }))
-    await expect(args.onOpen).toHaveBeenCalledTimes(1)
-  },
-}
-
-/** An answer whose change can be undone has Undo under it. */
-export const WithUndo: Story = {
-  args: { action: 'Moved Compost to Beds', actions: UNDO, onAct: fn() },
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Undo' }))
-    await expect(args.onAct).toHaveBeenCalledWith('undo')
+    await expect(within(canvasElement).getByRole('button', { name: 'Beds' })).toBeVisible()
   },
 }
 
 /** After its undo the answer stays and says what was undone. */
-export const Undone: Story = {
-  args: { action: 'Moved Compost to Beds', note: 'Undone: Compost' },
-}
+export const Undone: Story = { args: { note: 'Undone: Compost' } }
 
 /** An undo that failed says why, and Undo is offered again. */
 export const UndoFailed: Story = {
-  args: {
-    action: 'Moved Compost to Beds',
-    note: 'The changes could not be undone',
-    actions: UNDO,
-  },
+  args: { changes: COMPOST, note: 'The changes could not be undone', actions: UNDO },
 }

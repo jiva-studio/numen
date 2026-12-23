@@ -1,4 +1,11 @@
 import type { Result } from '@numen/result'
+import { WORDS } from '../words'
+
+/** A note a reply changed, by the path it has now, or deleted, by the path it had. */
+export interface TurnChange {
+  readonly path: string
+  readonly isDeleted?: boolean
+}
 
 /** Notes an agent's answer groups under a name. */
 interface TurnGroup {
@@ -7,13 +14,12 @@ interface TurnGroup {
 }
 
 /**
- * What the agent answers: plain text, a thing it did and the note it did it in, or notes in groups. `run` names the
- * run of the question when it completed a change, which the core can undo.
+ * What the agent answers: plain text, the notes it changed, or notes in groups. `run` names the run of the question
+ * when it changed notes, which the core can undo; it comes without `changes` when they could not be read.
  */
 export interface Reply {
   readonly text: string
-  readonly action?: string
-  readonly path?: string
+  readonly changes?: readonly TurnChange[]
   readonly groups?: readonly TurnGroup[]
   readonly run?: string
 }
@@ -27,7 +33,9 @@ export interface Undone {
 /** Undoes a run of the agent in the vault, or resolves to the line that says why it cannot. */
 export type Undo = (vaultId: string, run: string) => Promise<Result<Undone, string>>
 
-const getNoteName = (path: string): string => (path.split('/').at(-1) ?? path).replace(/\.md$/, '')
+/** Formats the name of a note from its path. */
+export const getNoteName = (path: string): string =>
+  (path.split('/').at(-1) ?? path).replace(/\.md$/, '')
 
 /** Formats what an undo did: the names of the notes it undid, then the names of those it kept. */
 export function getUndoneText(result: Undone, words: { undone: string; kept: string }): string {
@@ -125,10 +133,25 @@ export type Ask = (
   show: (live: LiveTurn) => void,
 ) => Promise<Result<Reply, string>>
 
-/** The text a chat is shown by: the last thing the agent did, or the last thing said. */
+const splitChanges = (changes: readonly TurnChange[] = []) => ({
+  deleted: changes.filter((change) => change.isDeleted),
+  kept: changes.filter((change) => !change.isDeleted),
+})
+
+/** Formats a reply as one line: its text, or without one the names of the notes it deleted and changed. */
+export function getReplyLine({ text, changes, run }: Reply): string {
+  if (text) return text
+  const { deleted, kept } = splitChanges(changes)
+  const formatNames = (word: string, notes: readonly TurnChange[]): string =>
+    notes.length > 0 ? `${word}: ${notes.map(({ path }) => getNoteName(path)).join(', ')}` : ''
+  const names = [formatNames(WORDS.deleted, deleted), formatNames(WORDS.changed, kept)]
+  return names.filter(Boolean).join('. ') || (run ? WORDS.changed : '')
+}
+
+/** The text a chat is shown by: the line of its last turn. */
 export function getChatPreview(chat: Chat): string {
   const last = chat.turns.at(-1)
-  return last?.action || last?.text || ''
+  return last ? getReplyLine(last) : ''
 }
 
 /** The title of a chat opened by a message: the message, cut to fit one row. */
@@ -144,4 +167,11 @@ export interface Agent {
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo
+}
+
+/** Lists what the reply changed, the deleted notes first; nothing once the changes were undone. */
+export function getReplyChanges(turn: ChatTurn): readonly TurnChange[] {
+  if (turn.undo && !turn.undo.isOffered) return []
+  const { deleted, kept } = splitChanges(turn.changes)
+  return [...deleted, ...kept]
 }

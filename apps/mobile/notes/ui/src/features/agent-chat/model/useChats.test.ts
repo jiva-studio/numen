@@ -27,7 +27,7 @@ const startChats = (
   undo: Undo = () => Promise.resolve(asValue({ undone: ['Seeds.md'], kept: [] })),
 ) => useChats({ initial, ask, undo, now: 'Now', vaultId: 'garden', getModel, clock: browserClock })
 
-const PEAS = { text: 'Added peas', action: 'note write Seeds', path: 'Seeds.md', run: 'run-peas' }
+const PEAS = { text: 'Added peas', changes: [{ path: 'Seeds.md' }], run: 'run-peas' }
 
 const askAboutPeas: Ask = (question) =>
   Promise.resolve(asValue(question.text === 'Add peas' ? PEAS : { text: question.text }))
@@ -47,16 +47,16 @@ function createAgent(reply: Awaited<ReturnType<Ask>>, steps: readonly LiveTurn[]
 
 describe('useChats', () => {
   it('starts a chat for a message sent from the views and shows the reply in the card', async () => {
-    const agent = createAgent(asValue({ text: '', action: 'note write Seeds', path: 'Seeds.md' }))
+    const agent = createAgent(asValue({ text: '', changes: [{ path: 'Lists/Seeds.md' }] }))
     const talk = startChats([CHAT], agent.ask)
     talk.send('Add peas to the list', null)
     await flushPromises()
     expect(talk.chats.value[0]).toMatchObject({ title: 'Add peas to the list', when: 'Now' })
     expect(talk.chats.value[0]?.turns.at(-1)).toMatchObject({
-      action: 'note write Seeds',
+      changes: [{ path: 'Lists/Seeds.md' }],
       isMine: false,
     })
-    expect(talk.card.value).toMatchObject({ text: 'note write Seeds', isRunning: false })
+    expect(talk.card.value).toMatchObject({ text: 'Changed: Seeds', isRunning: false })
   })
 
   it('shows the step and the text in the card while the agent works', async () => {

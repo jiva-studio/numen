@@ -45,6 +45,7 @@ const view = ref('plex')
 const isVaultsOpen = ref(false)
 const health = usePluginHealth(props.menu.health, isVaultsOpen)
 const isSwitching = ref(false)
+const footHeight = ref(0)
 const notice = useNotice(props.device.timer)
 const pages = usePage()
 const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
@@ -165,10 +166,10 @@ function onBack(): void {
         :files="items.files.value"
         :live="agentTalk.getLive(chat.id)"
         :model-title="agentTalk.inUse.value?.title ?? ''"
+        :foot-height="footHeight"
         @open="onOpenItem"
         @undo="talk.undo"
         @choose-model="agentTalk.chooseModel"
-        @back="onBack"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" :start="pages.page.value.start ?? []" :close="onBack" />
@@ -202,6 +203,7 @@ function onBack(): void {
     @record="emit('record', $event)"
     @back="onBack"
     @edit="items.note.toggle"
+    @resize="footHeight = $event"
   />
   <VaultSheet
     v-model:open="isVaultsOpen"

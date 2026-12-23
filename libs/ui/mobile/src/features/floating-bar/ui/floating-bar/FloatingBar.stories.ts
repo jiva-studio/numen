@@ -68,6 +68,11 @@ const meta: Meta<Knobs> = {
           :views="views" :avatar="avatar" :words="words" :has-page="args.hasPage" :is-pinned="isPinned"
           :device="{ dictation: status }"
           @open-avatar="args.onOpenAvatar?.()" @send="args.onSend?.($event)" @record="record">
+          <template v-if="isPinned" #lead>
+            <button type="button" aria-label="Back" style="display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--numen-ink)">
+              <ChevronLeft :size="24" aria-hidden="true" />
+            </button>
+          </template>
           <template #page>
             <FloatingButton label="Back"><ChevronLeft :size="22" aria-hidden="true" /></FloatingButton>
             <FloatingButton v-if="!isPinned" label="Edit" text="Edit"><Pencil :size="20" aria-hidden="true" /></FloatingButton>
@@ -103,13 +108,13 @@ export const AMessageOfSeveralLines: Story = {
 /** Under a page: Back and Edit rise, the agent button stays. */
 export const UnderAPage: Story = { args: { hasPage: true } }
 
-/** Under a chat page: Back, and the message field open beside it from the start. */
+/** Under a chat page: the message field open from the start, with Back in it. */
 export const UnderAChat: Story = {
   args: { hasPage: true, isPinned: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole('textbox', { name: 'Message' })).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
+    await expect(canvas.getByRole('button', { name: 'Back' })).toBeVisible()
   },
 }
 

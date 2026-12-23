@@ -43,6 +43,24 @@ describe('a bar at rest', () => {
   })
 })
 
+describe('a bar of a chat', () => {
+  it('holds its lead button in the pinned message field, within reach', () => {
+    const bar = mount(FloatingBar, {
+      props: {
+        views: VIEWS,
+        avatar: AVATAR,
+        words: BAR_WORDS,
+        view: 'list',
+        hasPage: true,
+        isPinned: true,
+      },
+      slots: { lead: '<button type="button" aria-label="Back" />' },
+    })
+    expect(bar.findAll('[aria-label="Back"]')).toHaveLength(1)
+    expect(isReachable(bar, '.message-field [aria-label="Back"]')).toBe(true)
+  })
+})
+
 describe('a bar in a search', () => {
   it('puts the capsule and the agent button out of reach', () => {
     const bar = mountBar({ searching: true })

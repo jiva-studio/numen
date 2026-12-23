@@ -120,12 +120,12 @@ export const AChatWithUndo: Story = {
   play: async ({ canvasElement }) => {
     const page = await openSyncChat(canvasElement)
     const buttons = await page.findAllByRole('button', { name: 'Undo' })
-    await expect(buttons).toHaveLength(2)
+    await expect(buttons).toHaveLength(4)
     buttons[0]!.scrollIntoView({ block: 'center' })
   },
 }
 
-/** An earlier change is undone in the chat: the reply stays and says what was undone, and the later one keeps Undo. */
+/** An earlier change is undone in the chat: the reply stays and says what was undone, and the later ones keep Undo. */
 export const AnUndoneReplyInAChat: Story = {
   play: async ({ canvasElement }) => {
     const page = await openSyncChat(canvasElement)
@@ -136,6 +136,6 @@ export const AnUndoneReplyInAChat: Story = {
     await expect(within(canvasElement).getByRole('region', { name: 'Page' })).toHaveTextContent(
       'It is the last item under Open questions',
     )
-    await expect(page.getAllByRole('button', { name: 'Undo' })).toHaveLength(1)
+    await expect(page.getAllByRole('button', { name: 'Undo' })).toHaveLength(3)
   },
 }

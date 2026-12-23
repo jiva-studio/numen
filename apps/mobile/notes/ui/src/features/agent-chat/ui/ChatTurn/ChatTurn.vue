@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
  * One turn of a chat: the person's message in a bubble, or the agent's reply as Markdown. A reply that did
- * something says what, with Open; a reply that groups notes lists each group under its name. Undo is under a reply
- * while its changes can be undone, after the line that says how an undo of it went.
+ * something lists the notes it changed; a reply that groups notes lists each group under its name. Undo is under a
+ * reply while its changes can be undone, after the line that says how an undo of it went.
  */
 import { computed } from 'vue'
 import { Prose } from '@numen/ui'
 import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { getActionButtons } from '../../lib/actionButtons'
-import { getReplyActions, type ChatTurn } from '../../lib/chat'
+import { getNoteName, getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
 import { getReplyLinkPieces, isExternalReplyLink, readReplyLinkPath } from '../../lib/replyLinks'
 import { WORDS } from '../../words'
 
@@ -22,6 +22,13 @@ const emit = defineEmits<{ open: [path: string]; undo: [] }>()
 /* --------------------------------- State ---------------------------------- */
 const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
 const buttons = computed(() => getActionButtons(getReplyActions(props.turn)))
+const changes = computed(() =>
+  getReplyChanges(props.turn).map(({ path, isDeleted = false }) => ({
+    id: path,
+    text: getTitle(path) || getNoteName(path),
+    isDeleted,
+  })),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, event: MouseEvent): void {
@@ -48,11 +55,11 @@ function getTitle(path: string): string {
   <MessageBubble v-if="turn.isMine">{{ turn.text }}</MessageBubble>
   <ReplyText
     v-else
-    :action="turn.action ?? ''"
-    :open-label="WORDS.openNote"
+    :changes="changes"
+    :change-words="WORDS"
     :note="turn.undo?.note ?? ''"
     :actions="buttons"
-    @open="onOpen(turn.path)"
+    @open="onOpen"
     @act="onAct"
   >
     <Prose

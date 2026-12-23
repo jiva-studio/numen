@@ -123,7 +123,7 @@ export function createTourAgent(clients: MobileClients, models: Agent['listModel
     await wait(1300)
     const text = `Added [[${RAINY}]]: the aquarium, a warm lunch, then **tiles and books**. It is under Lisbon in April.`
     await streamText(show, `note create ${RAINY}`, text)
-    return asValue({ text, action: `Added ${RAINY}`, path: `${RAINY}.md`, run: 'run-rainy' })
+    return asValue({ text, changes: [{ path: `${RAINY}.md` }], run: 'run-rainy' })
   }
 
   const addBreakfast = async (show: Show) => {
@@ -139,7 +139,7 @@ export function createTourAgent(clients: MobileClients, models: Agent['listModel
     }
     const text = 'Added three things to order under **Breakfast**.'
     await streamText(show, 'note edit Where to eat', text)
-    return asValue({ text, action: 'Added three lines', path: EAT, run: 'run-breakfast' })
+    return asValue({ text, changes: [{ path: EAT }], run: 'run-breakfast' })
   }
 
   return {
