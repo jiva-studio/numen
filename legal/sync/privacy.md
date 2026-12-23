@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 21 December 2026
+updated: 23 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms). The Identity and the account server are described in clause 3 of the [Privacy Policy](/privacy) of the Numen application.
@@ -9,7 +9,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 - The Service does not read or store your name, your email address or your payment card details.
 - The Service stores the public key of your Identity, the state of your Subscription and your files in encrypted form, which we cannot read.
-- Payments are processed by Paddle, which is responsible for the data it collects for that purpose.
+- Payments are processed by Paddle or, for a purchase in Google Play, by Google. Each is responsible for the data it collects for that purpose.
 
 ## 1. Controller
 
@@ -23,6 +23,8 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.3** Subscription data: the Plan, the storage limit, the monthly allowance of Numen Compute, the dates, and the reference numbers that Paddle assigns to the Subscription, the checkout and the customer. Purpose: granting and ending access according to the Terms. Basis: performance of the contract.
 
+**2.3.1** For a Subscription bought in Google Play, we receive from Google Play the purchase token, the order number, the product, the dates and the state of the Subscription. We receive no name, email address or payment card details. We give Google a random number that stands for your account, the same for every purchase of the account. It is not the public key of your Identity. The purpose and the basis are those of clause 2.3.
+
 **2.3.1** For a license key entered in the Numen application, the Service stores a hash of the key and the identifier of the Subscription. It does not store the key itself, an email address or a name. Paddle holds the email address and name and is a separate controller.
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour), payment event and checkout records (up to 90 days) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
@@ -33,7 +35,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.5** Correspondence: if you write to us by email, we receive your email address, your name if you give it, and the content of your message. This is mail that you send to us. The Service does not read or store these data. Purpose: answering you. Basis: performance of the contract or our legitimate interest. We keep it for 12 months after the matter is closed.
 
-**2.6** Paddle holds the email address, name and country of a buyer. We see them only in the dashboard of Paddle, and we use them as needed to administer the purchase, including cancellation and refund requests, and to respond to billing questions. The bases are performance of the contract for administering the purchase and our legitimate interest in answering billing questions. The Sync service does not read or store these fields. If they form part of correspondence with us, the 12-month period in clause 2.5 applies. Where the law requires us to keep a record containing those data, we keep the record for the period that law requires.
+**2.6** Paddle holds the email address, name and country of a buyer who paid through Paddle. We see them only in the dashboard of Paddle, and we use them as needed to administer the purchase, including cancellation and refund requests, and to respond to billing questions. The bases are performance of the contract for administering the purchase and our legitimate interest in answering billing questions. The Sync service does not read or store these fields. If they form part of correspondence with us, the 12-month period in clause 2.5 applies. Where the law requires us to keep a record containing those data, we keep the record for the period that law requires.
 
 **2.7** Without the data in clauses 2.1 to 2.3 we cannot provide the Service.
 
@@ -43,7 +45,9 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 4. Payments
 
-**4.1** Paddle, as merchant of record, is an independent controller of the data it processes to take the payment, under its own [privacy notice](https://www.paddle.com/legal/privacy). The notifications that Paddle sends us about a payment contain details of the buyer. The Service keeps Subscription data as described in clause 2.3. It does not read or store the buyer details in those notifications.
+**4.1** For a purchase through Paddle, Paddle, as merchant of record, is an independent controller of the data it processes to take the payment, under its own [privacy notice](https://www.paddle.com/legal/privacy). The notifications that Paddle sends us about a payment contain details of the buyer. The Service keeps Subscription data as described in clause 2.3. It does not read or store the buyer details in those notifications.
+
+**4.2** For a purchase in Google Play, Google is an independent controller of the data it processes to take the payment, under its own [privacy policy](https://policies.google.com/privacy). Clause 2.3.1 states what we receive from Google Play and what we give to Google.
 
 ## 5. Network addresses
 
@@ -51,7 +55,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 6. Recipients and transfers
 
-**6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files and the daily backups of the database. GitHub (GitHub, Inc.) tests recovery: once a month the encrypted backup of the database is decrypted and restored on a GitHub-hosted machine to check that it can be restored, and is then discarded. All three act as processors on our behalf. Paddle processes payments as an independent controller.
+**6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files and the daily backups of the database. GitHub (GitHub, Inc.) tests recovery: once a month the encrypted backup of the database is decrypted and restored on a GitHub-hosted machine to check that it can be restored, and is then discarded. All three act as processors on our behalf. Paddle and, for a purchase in Google Play, Google process payments as independent controllers.
 
 **6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files and the daily database backups are stored in the United States. The monthly recovery test runs on GitHub-hosted machines in the United States. The [AWS Data Processing Addendum](https://docs.aws.amazon.com/whitepapers/latest/navigating-gdpr-compliance/aws-data-processing-addendum-dpa.html), the [Backblaze controller-to-processor addendum](https://www.backblaze.com/company/policy/dpa-module-2) and the GitHub Data Protection Agreement describe the safeguards for transfers, including the European Commission’s Standard Contractual Clauses where applicable. To request a copy of the safeguards applicable to your data, write to [{{seller.email}}](mailto:{{seller.email}}). The providers cannot read the content of the encrypted files.
 
