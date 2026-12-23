@@ -22,6 +22,8 @@ const REQUEST: Parameters<PlayBillingPlugin['purchase']>[0] = {
 }
 const FAILED = { ok: false, error: 'failed' }
 
+const createRejection = (code: string): Error => Object.assign(new Error(code), { code })
+
 function createPlugin() {
   const listeners = new Set<() => void>()
   const remove = vi.fn<() => Promise<void>>()
@@ -98,6 +100,35 @@ describe('createPlayBillingApi getPurchases', () => {
   it('fails when the phone rejects the call', async () => {
     const { api, plugin } = createPlugin()
     plugin.getPurchases.mockRejectedValue(new Error('failed'))
+
+    expect(await api.getPurchases()).toStrictEqual(FAILED)
+  })
+})
+
+describe('createPlayBillingApi failures', () => {
+  it.each(['noConnection', 'billingUnavailable', 'notOffered', 'failed'])(
+    'returns the reason %s of the phone from every call',
+    async (code) => {
+      const { api, plugin } = createPlugin()
+      plugin.getOffers.mockRejectedValue(createRejection(code))
+      plugin.purchase.mockRejectedValue(createRejection(code))
+      plugin.getPurchases.mockRejectedValue(createRejection(code))
+
+      const failure = { ok: false, error: code }
+      expect(await api.getOffers(['sync_100gb'])).toStrictEqual(failure)
+      expect(await api.purchase(REQUEST)).toStrictEqual(failure)
+      expect(await api.getPurchases()).toStrictEqual(failure)
+    },
+  )
+
+  it.each([
+    createRejection('UNIMPLEMENTED'),
+    createRejection('toString'),
+    undefined,
+    'noConnection',
+  ])('returns no reason it does not know: %s', async (rejection) => {
+    const { api, plugin } = createPlugin()
+    plugin.getPurchases.mockRejectedValue(rejection)
 
     expect(await api.getPurchases()).toStrictEqual(FAILED)
   })

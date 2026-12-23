@@ -1,15 +1,10 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import type { SubscriptionApi } from '@/entities/subscription'
+import type { PlayBillingFailure } from '../api/playBilling'
 import type { StorePurchases } from '../api/storePurchases'
 import { getOfferedPlans, type OfferedPlan, type PlanOffer } from '../lib/offeredPlans'
 import { createPurchaseRestore } from './createPurchaseRestore'
-
-/**
- * Why no plan can be bought now: the store sells nothing on this phone (`unavailable`), a paid purchase waits for the
- * account server (`unconfirmed`), or the Google account pays for another identity (`otherIdentity`), which leaves the
- * plans on the page.
- */
-type PurchaseNotice = 'unavailable' | 'unconfirmed' | 'otherIdentity'
+import type { PurchaseNotice } from './purchaseNotice'
 
 /** `getAccount` returns the fingerprint of the identity of the phone now, undefined without one. */
 export interface StorePurchaseApis {
@@ -21,7 +16,8 @@ export interface StorePurchaseApis {
 
 /**
  * `offers` are the plans Google sells, undefined until they were read once; `backup.isAsked` is true while a purchase
- * waits for the check of the recovery words. `restoreProblem` is the text of the last restore that moved nothing.
+ * waits for the check of the recovery words. `notice` is why no plan can be bought now, and `restoreNotice` why the last
+ * restore moved nothing.
  */
 export interface StorePurchaseState {
   readonly offers: Readonly<Ref<readonly OfferedPlan[] | undefined>>
@@ -36,7 +32,7 @@ export interface StorePurchaseState {
    * purchase or another restore runs.
    */
   restore(): Promise<void>
-  readonly restoreProblem: Readonly<Ref<string>>
+  readonly restoreNotice: Readonly<Ref<PurchaseNotice | undefined>>
   readonly backup: {
     readonly isAsked: Ref<boolean>
     /** Goes on with the purchase after the check passed; does nothing when none waits. */
@@ -54,6 +50,7 @@ interface PlanOrder {
 
 function usePlanOffers({ purchases, subscription }: StorePurchaseApis, isBusy: Ref<boolean>) {
   const loaded = shallowRef<readonly PlanOffer[]>()
+  const failure = ref<PlayBillingFailure>()
   const problem = ref<PurchaseNotice>()
   const plans = computed(() => subscription.known.value?.plans ?? [])
   const offers = computed(() => loaded.value && getOfferedPlans(plans.value, loaded.value))
@@ -69,10 +66,17 @@ function usePlanOffers({ purchases, subscription }: StorePurchaseApis, isBusy: R
     const found = await purchases.play.getOffers([...products])
     if (own !== loads) return
     loaded.value = found.ok ? found.value : []
-    if (found.ok && problem.value === 'unavailable') problem.value = undefined
+    failure.value = found.ok ? undefined : found.error
+    if (problem.value?.reason !== 'otherIdentity') problem.value = undefined
   }
 
-  return { offers, problem, loadOffers }
+  const notice = computed<PurchaseNotice | undefined>(() => {
+    if (purchases.isUnconfirmed.value) return { reason: 'unconfirmed' }
+    if (problem.value) return problem.value
+    return offers.value?.length === 0 ? { reason: failure.value ?? 'notOffered' } : undefined
+  })
+
+  return { offers, notice, problem, loadOffers }
 }
 
 function createPurchaseSteps(
@@ -95,30 +99,35 @@ function createPurchaseSteps(
   async function checkAccount(): Promise<boolean> {
     const held = await purchases.reportUnfinished()
     if (!held.ok) {
-      problem.value = 'unavailable'
+      problem.value = { reason: held.error }
       return false
     }
     if (purchases.isUnconfirmed.value) return false
     if (held.value.length === 0) return true
     const failure = await subscription.read()
-    if (!hasSubscription()) problem.value = failure === '' ? 'otherIdentity' : 'unavailable'
+    if (!hasSubscription()) {
+      problem.value =
+        failure === '' ? { reason: 'otherIdentity' } : { reason: 'serverFailed', message: failure }
+    }
     return false
   }
 
   async function reportPaid(purchaseToken: string): Promise<void> {
     const reported = await purchases.report(purchaseToken)
     if (reported.ok && reported.value === undefined) return
-    await stop(reported.ok && reported.value === 'otherIdentity' ? 'otherIdentity' : undefined)
+    await stop(
+      reported.ok && reported.value === 'otherIdentity' ? { reason: 'otherIdentity' } : undefined,
+    )
   }
 
   async function purchasePlan(order: PlanOrder): Promise<void> {
     const { id, googlePlay } = order.plan
     if (googlePlay === null || isDropped(order)) return
     const prepared = await purchases.prepare(id)
-    if (!prepared.ok) return stop('unavailable')
+    if (!prepared.ok) return stop({ reason: 'serverFailed', message: prepared.error })
     if (isDropped(order)) return
     const bought = await purchases.play.purchase({ ...googlePlay, purchaserId: prepared.value })
-    if (!bought.ok) problem.value = 'unavailable'
+    if (!bought.ok) problem.value = { reason: bought.error }
     else if (bought.value.result === 'purchased') await reportPaid(bought.value.purchaseToken)
   }
 
@@ -132,19 +141,20 @@ function createPurchaseSteps(
 export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
   const isBusy = ref(false)
   const isAsked = ref(false)
-  const { offers, problem, loadOffers } = usePlanOffers(apis, isBusy)
-  const restoreProblem = ref('')
-  const restorePurchases = createPurchaseRestore(apis.purchases, apis.subscription, restoreProblem)
+  const { offers, notice, problem, loadOffers } = usePlanOffers(apis, isBusy)
+  const restoreNotice = ref<PurchaseNotice>()
+  const restorePurchases = createPurchaseRestore(apis.purchases, apis.subscription, restoreNotice)
   let waiting: PlanOrder | undefined
   let isClosed = false
 
   const isDropped = (order: Pick<PlanOrder, 'account'>): boolean =>
     isClosed || order.account !== apis.getAccount()
   const purchaseSteps = createPurchaseSteps(apis, problem, isDropped)
-  const notice = computed(() => {
-    if (apis.purchases.isUnconfirmed.value) return 'unconfirmed'
-    return problem.value ?? (offers.value?.length === 0 ? 'unavailable' : undefined)
-  })
+
+  function clearNotices(): void {
+    problem.value = undefined
+    restoreNotice.value = undefined
+  }
 
   async function run(work: () => Promise<void>): Promise<void> {
     if (isBusy.value) return
@@ -155,8 +165,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
   }
 
   async function startOrder(order: PlanOrder): Promise<void> {
-    problem.value = undefined
-    restoreProblem.value = ''
+    clearNotices()
     if (!(await purchaseSteps.checkAccount())) return
     if (apis.hasBackup()) return purchaseSteps.purchasePlan(order)
     waiting = order
@@ -165,8 +174,8 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
 
   async function restore(): Promise<void> {
     const account = apis.getAccount()
-    restoreProblem.value = ''
-    if (await restorePurchases(() => isDropped({ account }))) problem.value = undefined
+    clearNotices()
+    await restorePurchases(() => isDropped({ account }))
   }
 
   function drop(): void {
@@ -175,8 +184,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
   }
 
   watch(apis.getAccount, () => {
-    problem.value = undefined
-    restoreProblem.value = ''
+    clearNotices()
     drop()
   })
   onScopeDispose(() => {
@@ -190,7 +198,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
     start: (plan) => run(() => startOrder({ plan, account: apis.getAccount() })),
     loadOffers,
     restore: () => run(restore),
-    restoreProblem,
+    restoreNotice,
     backup: {
       isAsked,
       resume: async () => {
