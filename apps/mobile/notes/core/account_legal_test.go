@@ -1,22 +1,21 @@
 package core_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/core"
 )
 
-func TestGetLegalURLReadsTheAccountManifest(t *testing.T) {
+func TestGetLegalURLReturnsThePageForTheApp(t *testing.T) {
 	phone := core.NewCore()
 
-	if terms := phone.GetLegalURL("terms"); !strings.HasPrefix(terms, "https://") || !strings.Contains(terms, "terms") {
-		t.Errorf(`GetLegalURL("terms") = %q, want the address of the terms`, terms)
-	}
-	if privacy := phone.GetLegalURL("privacy"); !strings.HasPrefix(privacy, "https://") || !strings.Contains(privacy, "privacy") {
-		t.Errorf(`GetLegalURL("privacy") = %q, want the address of the privacy policy`, privacy)
-	}
-	if unknown := phone.GetLegalURL("unknown"); unknown != "" {
-		t.Errorf(`GetLegalURL("unknown") = %q, want ""`, unknown)
+	for id, want := range map[string]string{
+		"terms":   "https://numen.md/in-app/sync/terms/",
+		"privacy": "https://numen.md/in-app/sync/privacy/",
+		"unknown": "",
+	} {
+		if got := phone.GetLegalURL(id); got != want {
+			t.Errorf("GetLegalURL(%q) = %q, want %q", id, got, want)
+		}
 	}
 }

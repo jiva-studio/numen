@@ -1,0 +1,25 @@
+---
+/**
+ * A legal document as the phone opens it: the text of its full page without the header and the
+ * footer of the site.
+ */
+import { getCollection } from 'astro:content'
+import LegalText from '../../components/page/LegalText.astro'
+import Page from '../../layouts/Page.astro'
+import { IN_APP_DOCUMENTS, renderInAppDocument } from '../../plugins/in-app-documents.mjs'
+
+export async function getStaticPaths() {
+  const documents = await getCollection('legal', (entry) => IN_APP_DOCUMENTS.includes(entry.id))
+  return documents.map((entry) => ({ params: { doc: entry.id }, props: { entry } }))
+}
+
+const { entry } = Astro.props
+const { title, updated } = entry.data
+const html = await renderInAppDocument(entry.body ?? '')
+---
+
+<Page title={`${title} — numen`} description={title} noindex>
+  <LegalText title={title} updated={updated}>
+    <Fragment set:html={html} />
+  </LegalText>
+</Page>
