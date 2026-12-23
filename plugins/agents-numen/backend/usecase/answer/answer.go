@@ -71,8 +71,9 @@ func New(parts Parts) (*Answerer, error) {
 // RunTask carries out one turn of the task with the model the row of the task names in llm.OptionModel, a
 // model of a connection that serves llm.chat. The model is asked the distinct instruction sentences of the
 // tools, in the order of the listing, then the transcript kept for the conversation, then the prompt with
-// its attached notes; it is asked again after each tool call until it answers without one, its answer is
-// cut off or the steps of the settings are used up. A tool call frame shows the title of the tool, its kind
+// its attached notes; it is asked again after each tool call until it answers without one or the steps
+// of the settings are used up. An answer cut off at the length limit of the model is continued in the same message,
+// which takes a step; the task stops for the length when a continuation adds no text. A tool call frame shows the title of the tool, its kind
 // by the effect, and the query, about or title of the arguments, else their path, with the path of the
 // note. A row that names no model, or a model of a connection that no longer serves llm.chat, sends
 // NoModelText and stops for a reason of invalid request. A task whose model cannot be asked stops for the
@@ -115,7 +116,6 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 		model:       model,
 		sessionID:   getSessionID(id),
 		temperature: cfg.Temperature,
-		maxTokens:   cfg.GetMaxTokens(),
 		tools:       a.tools,
 		offered:     offered,
 		listed:      listed,

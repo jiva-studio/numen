@@ -401,12 +401,87 @@ func TestARunThatKeepsCallingToolsStopsAtTheLimitOfSteps(t *testing.T) {
 	}
 }
 
-func TestAnAnswerEndedByTheLengthLimitStopsAtMaxTokens(t *testing.T) {
-	chat := &scriptedChat{replies: []conversation.Reply{{Message: conversation.Message{Role: "assistant", Text: "long"}, IsCut: true}}}
+func cutReply(text string, calls ...conversation.ToolCall) conversation.Reply {
+	return conversation.Reply{Message: conversation.Message{Role: "assistant", Text: text, ToolCalls: calls}, IsCut: true}
+}
+
+func readChunks(frames []*acp.TaskFrame) (text string, messageIDs []string) {
+	for _, frame := range frames {
+		if chunk := frame.GetAgentMessageChunk(); chunk != nil {
+			text += chunk.GetText()
+			if !slices.Contains(messageIDs, chunk.GetMessageId()) {
+				messageIDs = append(messageIDs, chunk.GetMessageId())
+			}
+		}
+	}
+	return text, messageIDs
+}
+
+func TestAnAnswerCutOffAtTheLengthLimitIsContinuedInTheSameMessage(t *testing.T) {
+	chat := &scriptedChat{replies: []conversation.Reply{cutReply("The ferry le"), cutReply("aves at "), textReply("nine.")}}
 	answerer, _ := newAnswerer(t, chat, &fakeTools{})
 
-	if _, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "hi"}); reason != acp.StopReason_STOP_REASON_MAX_TOKENS {
-		t.Errorf("stop = %v, want max tokens", reason)
+	frames, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "When?", Conversation: "trip"})
+
+	text, ids := readChunks(frames)
+	if text != "The ferry leaves at nine." || !slices.Equal(ids, []string{"message-1"}) || reason != acp.StopReason_STOP_REASON_END_TURN {
+		t.Errorf("text = %q in %v, stop = %v", text, ids, reason)
+	}
+	sent := chat.turns[2].Messages
+	if partial, last := sent[len(sent)-2], sent[len(sent)-1]; partial.Role != "assistant" || partial.Text != "The ferry leaves at " ||
+		last.Role != "user" || !strings.Contains(last.Text, "Continue") {
+		t.Errorf("the continuation was asked with %+v, %+v", partial, last)
+	}
+
+	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "Thanks", Conversation: "trip"})
+	kept := chat.turns[3].Messages
+	if len(kept) != 4 || kept[1].Text != "When?" || kept[2].Text != "The ferry leaves at nine." || kept[3].Text != "Thanks" {
+		t.Errorf("the next question was asked with %+v", kept)
+	}
+}
+
+func TestAToolCallCutOffAtTheLengthLimitDoesNotRunAndIsAskedForAgain(t *testing.T) {
+	partial := conversation.ToolCall{ID: "1", Name: "note_read", Arguments: `{"path":"Tri`}
+	chat := &scriptedChat{replies: []conversation.Reply{cutReply("", partial), noteCallReply("2", "note_read", "Trips/Ferry.md"), textReply("done")}}
+	tools := &fakeTools{}
+	answerer, _ := newAnswerer(t, chat, tools)
+
+	_, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "read it"})
+
+	if reason != acp.StopReason_STOP_REASON_END_TURN || len(tools.called) != 1 || tools.called[0].arguments != `{"path":"Trips/Ferry.md"}` {
+		t.Errorf("stop = %v after the calls %+v", reason, tools.called)
+	}
+	if sent := chat.turns[1].Messages; sent[len(sent)-2].Role != "user" || sent[len(sent)-2].Text != "read it" {
+		t.Errorf("the call was asked for again with %+v", sent)
+	}
+	if sent := chat.turns[2].Messages; sent[len(sent)-3].Text != "read it" || sent[len(sent)-1].ToolCallID != "2" {
+		t.Errorf("the result was sent with %+v", sent)
+	}
+}
+
+func TestAContinuationThatAddsNoTextStopsAtMaxTokens(t *testing.T) {
+	chat := &scriptedChat{replies: []conversation.Reply{cutReply("long"), cutReply("")}}
+	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+
+	frames, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "hi"})
+
+	if text, _ := readChunks(frames); text != "long" || reason != acp.StopReason_STOP_REASON_MAX_TOKENS || len(chat.turns) != 2 {
+		t.Errorf("text = %q, stop = %v after %d turns", text, reason, len(chat.turns))
+	}
+}
+
+func TestAnAnswerContinuedToTheLimitOfStepsKeepsItsText(t *testing.T) {
+	chat := &scriptedChat{replies: []conversation.Reply{cutReply("la ")}}
+	answerer := newAnswererOf(t, chat, &fakeTools{}, staticSettings{value: settings.Settings{MaxSteps: 3}}, clock.System{})
+
+	_, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "sing", Conversation: "song"})
+	if reason != acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS || len(chat.turns) != 3 {
+		t.Errorf("stop = %v after %d turns", reason, len(chat.turns))
+	}
+
+	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "again", Conversation: "song"})
+	if kept := chat.turns[3].Messages; len(kept) != 4 || kept[2].Text != "la la la " {
+		t.Errorf("the next question was asked with %+v", kept)
 	}
 }
 

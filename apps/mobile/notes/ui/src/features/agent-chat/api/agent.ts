@@ -33,6 +33,12 @@ const RUN_CONTEXT = 'app/run'
 /** The kinds of a tool call that change the vault: the thing the agent did. */
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
 
+/** The line that ends an answer an own limit of the agent or the model stopped. */
+const LIMIT_WORDS: ReadonlyMap<acp.StopReason, string> = new Map([
+  [acp.StopReason.MAX_TOKENS, WORDS.lengthLimit],
+  [acp.StopReason.MAX_TURN_REQUESTS, WORDS.stepLimit],
+])
+
 /** What one tool call says: the step line and the note it works on. */
 interface Step {
   readonly line: string
@@ -158,9 +164,8 @@ async function runTask(
       const change = done ? { action: done.line, path: done.path, run } : undefined
       if (!next.value.ok) return { answered: asFailure(next.value.error), change }
       const { stopReason } = fromBinary(acp.TaskDoneSchema, next.value.value)
-      const said =
-        stopReason === acp.StopReason.MAX_TURN_REQUESTS ? addLine(text, WORDS.stepLimit) : text
-      return { answered: asValue(said), change }
+      const limit = LIMIT_WORDS.get(stopReason)
+      return { answered: asValue(limit ? addLine(text, limit) : text), change }
     }
   } finally {
     measurements.publish()

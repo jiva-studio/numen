@@ -264,15 +264,15 @@ func TestTheOptionsOfTheSettingsGoWithEveryRequest(t *testing.T) {
 	model := &fakeModel{turns: []turn{newTextTurn("hi")}}
 	host := &fakeHost{}
 	s := newTestAgent(t, model, host.serve(t))
-	s.settings.Configure(map[string]string{"temperature": "0.5", "maxTokens": "2048"})
+	s.settings.Configure(map[string]string{"temperature": "0.5"})
 
 	if _, _, err := runTask(t.Context(), t, s, &acp.TaskRequest{Prompt: "Hello?"}); err != nil {
 		t.Fatal(err)
 	}
 
 	request := model.getRequests()[0]
-	if request.Temperature == nil || *request.Temperature != 0.5 || request.MaxTokens != 2048 {
-		t.Errorf("temperature = %v, max tokens = %d", request.Temperature, request.MaxTokens)
+	if request.Temperature == nil || *request.Temperature != 0.5 {
+		t.Errorf("temperature = %v, want 0.5", request.Temperature)
 	}
 }
 
@@ -440,7 +440,7 @@ func TestTheMountedServerConfiguresTheAgentAndClosesItsRunningTasks(t *testing.T
 	web := httptest.NewServer(handler)
 	defer web.Close()
 
-	if err := servertest.NewLifecycleClient(web.Client(), web.URL, testToken).Configure(t.Context(), map[string]string{"maxTokens": "2048"}); err != nil {
+	if err := servertest.NewLifecycleClient(web.Client(), web.URL, testToken).Configure(t.Context(), map[string]string{"temperature": "0.5"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -455,8 +455,8 @@ func TestTheMountedServerConfiguresTheAgentAndClosesItsRunningTasks(t *testing.T
 	case <-done:
 		t.Fatal("the task ended before the model started")
 	}
-	if got := model.getTurn().MaxTokens; got != 2048 {
-		t.Errorf("max tokens = %d, want 2048", got)
+	if got := model.getTurn().Temperature; got == nil || *got != 0.5 {
+		t.Errorf("temperature = %v, want 0.5", got)
 	}
 	if err := mounted.Close(); err != nil {
 		t.Fatal(err)

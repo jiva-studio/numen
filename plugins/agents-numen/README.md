@@ -14,5 +14,4 @@ Built-in AI assistant that chats through a connection to a cloud service (OpenRo
 
 - **Parallel requests** (on the Numen agent connection): How many tasks of the connection run at once (1 by default).
 - **Temperature**: How creative or focused the replies should be (`0.0` is more focused, `1.0` is more creative).
-- **Max tokens**: The maximum length of each reply.
 - **Max steps**: How many requests to the model one task may make before it is stopped (25 by default).
