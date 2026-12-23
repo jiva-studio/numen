@@ -5,6 +5,7 @@ export interface NoteStamp {
   readonly path: string
   readonly size: bigint
   readonly mtime: bigint
+  readonly hash: string
 }
 
 /** What a caller last saw of a note: its prose and the file that prose came out of. */
@@ -36,8 +37,12 @@ export interface NoteApi {
   /** The note the vault opens on, and null while it has none. */
   getOpeningPath(): Promise<string | null>
   readNote(path: string): Promise<Result<NoteRead>>
-  /** Writes against `baseline`; a null baseline writes over whatever the note now holds. */
-  writeNote(path: string, prose: string, baseline: NoteBaseline | null): Promise<Result<null>>
+  /** Writes against `baseline`, or over whatever the note now holds when it is null, and returns the file written. */
+  writeNote(
+    path: string,
+    prose: string,
+    baseline: NoteBaseline | null,
+  ): Promise<Result<NoteStamp | null>>
   /** Makes a note called `title` at the top of the vault and returns where it is filed. */
   createNote(title: string): Promise<Result<string>>
   /** Makes a note called `title` that is the `role` of the note at `from`, and returns where it is filed. */

@@ -1,5 +1,7 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { NoteApi } from '@/entities/note'
+import { followRenames } from '@/entities/vault'
 import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
 
 /**
@@ -14,10 +16,12 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
   const isEditing = ref(false)
 
   let active: NoteEditor | null = null
+  let activePath = ref('')
   const isCurrent = (one: NoteEditor): boolean => active === one
 
-  function open(path: string): void {
+  function open(opened: string): void {
     isEditing.value = false
+    const path = ref(opened)
     const next: NoteEditor = createNoteEditor({
       notes,
       path,
@@ -36,6 +40,7 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     })
     editor.value = next
     active = next
+    activePath = path
     next.open()
   }
 
@@ -49,11 +54,15 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
 
   /**
    * Reads the open note again when `paths` names it, or names nothing: a stream of the changes that opens again, or
-   * a vault to be read again, does not say what changed. Edits not yet written stay.
+   * a vault to be read again, does not say what changed. A renamed note is read and written at its new path. Edits
+   * not yet written stay.
    */
-  function applyChange(paths: readonly string[]): void {
+  function applyChange(paths: readonly string[], renamed: VaultChangeEvent['renamed'] = []): void {
     if (active === null) return
-    if (paths.length === 0 || paths.includes(active.path)) active.refresh()
+    const previousPath = activePath.value
+    followRenames({ paths, renamed }, [activePath])
+    const path = activePath.value
+    if (paths.length === 0 || paths.includes(path) || path !== previousPath) active.refresh()
   }
 
   onBeforeUnmount(() => {
@@ -67,6 +76,8 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     open,
     toggle,
     applyChange,
+    /** Writes the edits of the open note, which stays as it is, and resolves to whether none is left unwritten. */
+    saveEdits: (): Promise<boolean> => active?.saveEdits() ?? Promise.resolve(true),
     stop: (): void => {
       isEditing.value = false
       active = null

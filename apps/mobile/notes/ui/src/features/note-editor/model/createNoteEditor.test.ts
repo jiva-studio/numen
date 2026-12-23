@@ -40,7 +40,7 @@ describe('createNoteEditor', () => {
   })
 
   it('writes the edited text against the read baseline once reading finishes', async () => {
-    const stamp = { path: 'Important.md', size: 8n, mtime: 1n }
+    const stamp = { path: 'Important.md', size: 8n, mtime: 1n, hash: 'f1' }
     const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
     const notes: Pick<NoteApi, 'readNote' | 'writeNote'> = {
       readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: 'Existing', stamp } }),

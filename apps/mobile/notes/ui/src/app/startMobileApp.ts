@@ -102,8 +102,10 @@ function createFocus() {
     plexPath,
     requested,
     errorMessage,
+    /** Sets the note for Plex to move to, so the note Plex moved to by itself is not the one it shows any more. */
     setLastPath: (path: string): void => {
       lastPath.value = path
+      plexPath.value = null
     },
     open: (path: string): void => {
       requested.value = { path }
@@ -178,8 +180,8 @@ export async function startMobileApp(): Promise<MobileServices> {
       readOpeningPath: createOpeningPathReader(notes, focus.lastPath),
       open: focus.open,
       select: (path) => {
-        focus.plexPath.value = path
         focus.setLastPath(path)
+        focus.plexPath.value = path
       },
       showError: focus.showError,
     }),

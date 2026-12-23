@@ -195,6 +195,18 @@ describe('startMobileApp', () => {
     expect(services.focus.errorMessage.value).toBe('Soup could not be linked')
   })
 
+  it('forgets the note Plex moved to when another note is opened, so Plex can move back to it', async () => {
+    answerCore()
+    const { focus } = await startMobileApp()
+    focus.setLastPath('Bread.md')
+    focus.plexPath.value = 'Bread.md'
+
+    focus.setLastPath('Soup.md')
+
+    expect(focus.lastPath.value).toBe('Soup.md')
+    expect(focus.plexPath.value).toBeNull()
+  })
+
   it('forgets the note in focus, the note to open and the error when the vault changes', async () => {
     answerCore()
     const services = await startMobileApp()

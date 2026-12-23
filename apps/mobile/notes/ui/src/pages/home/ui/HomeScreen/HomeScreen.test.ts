@@ -1132,3 +1132,303 @@ describe('the undo of an agent run on the home screen', () => {
     expect(card).not.toContain('Waiting for an answer…')
   })
 })
+
+const SHAKSHUKA = 'Recipes/Shakshuka.md'
+const WEEKLY = 'Meetings/Atlas weekly 12 Jan.m4a'
+const ATLAS = 'Projects/Atlas.md'
+const OPEN_CHAT = '.home-foot [role="status"] button'
+
+async function openFromList(home: Home, path: string): Promise<void> {
+  await tap(home, 'button[aria-label="Notes"]')
+  await tap(home, `[data-testid="note-list"] [data-testid="file-row"][data-path="${path}"]`)
+}
+
+async function sendText(home: Home, text: string): Promise<void> {
+  const isOpen = home.find('.message-field--open').exists()
+  if (!isOpen) await tap(home, '.message-field__agent')
+  await home.get('.message-field__input').setValue(text)
+  await tap(home, '.message-field__agent')
+}
+
+async function openChatOfAnswer(home: Home): Promise<void> {
+  await sendText(home, 'What is this about?')
+  await tap(home, OPEN_CHAT)
+}
+
+describe('the screen sent to the agent with a message', () => {
+  const SCREENS = [
+    {
+      name: 'note',
+      open: (home: Home) => openFromList(home, SHAKSHUKA),
+      screen: { kind: 'note', notePath: SHAKSHUKA },
+      renamed: { kind: 'note', notePath: 'Recipes/Baked eggs.md' },
+      move: { from: SHAKSHUKA, to: 'Recipes/Baked eggs.md' },
+    },
+    {
+      name: 'recording',
+      open: (home: Home) => openFromList(home, WEEKLY),
+      screen: { kind: 'recording', filePath: WEEKLY },
+      renamed: { kind: 'recording', filePath: 'Meetings/Weekly.m4a' },
+      move: { from: WEEKLY, to: 'Meetings/Weekly.m4a' },
+    },
+  ]
+  const PLEX = {
+    name: 'Plex',
+    open: () => Promise.resolve(),
+    screen: { kind: 'plex', notePath: ATLAS },
+    renamed: { kind: 'plex', notePath: 'Projects/Map.md' },
+    move: { from: ATLAS, to: 'Projects/Map.md' },
+  }
+
+  async function mountWithStream() {
+    const asked: Question[] = []
+    const stream = createVaultStream()
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      plexPath: ATLAS,
+      watchVault: stream.watch,
+    })
+    return { home, asked, stream }
+  }
+
+  it.each(SCREENS)('is the open $name', async ({ open, screen }) => {
+    const { home, asked } = await mountWithStream()
+    await open(home)
+
+    await sendText(home, 'Add a list of tools here')
+
+    expect(asked[0]?.screen).toEqual(screen)
+  })
+
+  it('is the note opened over Plex, and Plex again once the note is closed', async () => {
+    const { home, asked } = await mountWithStream()
+    await home.setProps({ requested: { path: SHAKSHUKA } })
+    await flushPromises()
+    await sendText(home, 'Add a list of tools here')
+    await tap(home, '[data-testid="back"]')
+    await sendText(home, 'Add a child note')
+
+    expect(asked.map((question) => question.screen)).toEqual([
+      { kind: 'note', notePath: SHAKSHUKA },
+      { kind: 'plex', notePath: ATLAS },
+    ])
+  })
+
+  it('keeps the note of the moment of sending when another note opens before the request starts', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    let readIdentity = phone.identity.getIdentity
+    const home = await mountHome(
+      {
+        agent: createListeningAgent(asked),
+        identity: { ...phone.identity, getIdentity: () => readIdentity() },
+      },
+      phone,
+    )
+    await openFromList(home, SHAKSHUKA)
+    const identity = await phone.identity.getIdentity()
+    let finishIdentity: () => void = () => undefined
+    readIdentity = () => new Promise((resolve) => (finishIdentity = () => resolve(identity)))
+
+    await sendText(home, 'Add a list of tools here')
+    await home.setProps({ requested: { path: ATLAS } })
+    await flushPromises()
+    finishIdentity()
+    await flushPromises()
+
+    expect(asked[0]?.screen).toEqual({ kind: 'note', notePath: SHAKSHUKA })
+  })
+
+  it.each([...SCREENS, PLEX])(
+    'is the $name the person came from in a chat opened from its answer',
+    async ({ open, screen }) => {
+      const { home, asked } = await mountWithStream()
+      await open(home)
+      await openChatOfAnswer(home)
+
+      await sendText(home, 'Make it shorter')
+      await sendText(home, 'And add a title')
+
+      expect(asked.slice(1).map((question) => question.screen)).toEqual([
+        { ...screen, isPrevious: true },
+        { ...screen, isPrevious: true },
+      ])
+    },
+  )
+
+  it('is nothing in the same chat opened later from the list of chats', async () => {
+    const { home, asked } = await mountWithStream()
+    await openFromList(home, SHAKSHUKA)
+    await openChatOfAnswer(home)
+    await sendText(home, 'Make it shorter')
+    await tap(home, '[data-testid="back"]')
+    await tap(home, 'button[aria-label="Chats"]')
+    await tap(home, '.chats-view__row')
+
+    await sendText(home, 'And add a title')
+
+    expect(asked.slice(1).map((question) => question.screen)).toEqual([
+      { kind: 'note', notePath: SHAKSHUKA, isPrevious: true },
+      undefined,
+    ])
+    expect(asked[2]?.chatId).toBe(asked[1]?.chatId)
+  })
+
+  it('is nothing in a chat opened from an answer shown over the list of notes', async () => {
+    const { home, asked } = await mountWithStream()
+    await tap(home, 'button[aria-label="Notes"]')
+    await openChatOfAnswer(home)
+
+    await sendText(home, 'Make it shorter')
+
+    expect(asked).toHaveLength(2)
+    expect(asked.map((question) => question.screen)).toEqual([undefined, undefined])
+  })
+
+  it.each(SCREENS)('has the new path of the open $name after a rename', async (one) => {
+    const { home, asked, stream } = await mountWithStream()
+    await one.open(home)
+
+    stream.send({ paths: [], renamed: [one.move] })
+    await flushPromises()
+    await sendText(home, 'Add a list of tools here')
+
+    expect(asked[0]?.screen).toEqual(one.renamed)
+  })
+
+  it.each([...SCREENS, PLEX])(
+    'has the new path of the $name the person came from after a rename',
+    async (one) => {
+      const { home, asked, stream } = await mountWithStream()
+      await one.open(home)
+      await openChatOfAnswer(home)
+
+      stream.send({ paths: [], renamed: [one.move] })
+      await flushPromises()
+      await sendText(home, 'Make it shorter')
+
+      expect(asked[1]?.screen).toEqual({ ...one.renamed, isPrevious: true })
+    },
+  )
+})
+
+describe('the open note the agent works on', () => {
+  const EDITED = '# Shakshuka\nBuy six eggs.'
+  const ADDED = '- a cast iron pan'
+
+  /** An agent that adds a line to the note as the core holds it; `read` is the text it found at each message. */
+  function createWritingAgent(phone: ReturnType<typeof createStoryPhone>) {
+    const read: string[] = []
+    const writing: Agent = {
+      ...agent,
+      ask: async () => {
+        const { body } = await phone.clients.notes.readNote({ path: SHAKSHUKA })
+        read.push(body)
+        await phone.clients.notes.writeNote({ path: SHAKSHUKA, body: `${body}\n${ADDED}` })
+        return asValue({ text: 'Added the pan' })
+      },
+    }
+    return { agent: writing, read }
+  }
+
+  const getBody = (phone: ReturnType<typeof createStoryPhone>, path: string) =>
+    phone.getEntries().find((entry) => entry.path === path)?.body
+
+  async function editNote(home: Home, text: string): Promise<void> {
+    await tap(home, '[data-testid="edit"]')
+    await home.get('[data-testid="editor"]').setValue(text)
+  }
+
+  function readPage(home: Home): string {
+    const field = home.find<HTMLTextAreaElement>('[data-testid="editor"]')
+    return field.exists() ? field.element.value : home.get('[data-testid="note-page"]').text()
+  }
+
+  it('saves the edits before the request starts, and shows them with the change of the agent', async () => {
+    const phone = createStoryPhone()
+    const writing = createWritingAgent(phone)
+    const home = await mountHome({ agent: writing.agent }, phone)
+    await openFromList(home, SHAKSHUKA)
+    await editNote(home, EDITED)
+
+    await sendText(home, 'Add a list of tools here')
+
+    expect(writing.read).toEqual([EDITED])
+    expect(getBody(phone, SHAKSHUKA)).toBe(`${EDITED}\n${ADDED}`)
+    expect(readPage(home)).toContain('Buy six eggs.')
+    expect(readPage(home)).toContain('a cast iron pan')
+  })
+
+  it('saves the edits left under a chat before the next request of that chat starts', async () => {
+    const phone = createStoryPhone()
+    const writing = createWritingAgent(phone)
+    const home = await mountHome({ agent: writing.agent }, phone)
+    await openFromList(home, SHAKSHUKA)
+    await sendText(home, 'Add a list of tools here')
+    await editNote(home, EDITED)
+    await tap(home, OPEN_CHAT)
+
+    await sendText(home, 'And a title')
+
+    expect(writing.read[1]).toBe(EDITED)
+    expect(getBody(phone, SHAKSHUKA)).toBe(`${EDITED}\n${ADDED}`)
+  })
+
+  it('keeps the edits and the message and starts no request when the edits cannot be saved', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    const notes = {
+      ...phone.notes,
+      writeNote: () => Promise.resolve(asFailure('the note changed since it was read')),
+    }
+    const home = await mountHome({ agent: createListeningAgent(asked), notes }, phone)
+    await openFromList(home, SHAKSHUKA)
+    await editNote(home, EDITED)
+
+    await sendText(home, 'Add a list of tools here')
+
+    expect(asked).toEqual([])
+    expect(readPage(home)).toBe(EDITED)
+    expect(home.text()).toContain('the note changed since it was read')
+    expect(home.get<HTMLTextAreaElement>('.message-field__input').element.value).toBe(
+      'Add a list of tools here',
+    )
+  })
+
+  it('is not written by a message when it has no edits', async () => {
+    const phone = createStoryPhone()
+    const asked: Question[] = []
+    const written: string[] = []
+    const notes: typeof phone.notes = {
+      ...phone.notes,
+      writeNote: (path, prose, baseline) => {
+        written.push(path)
+        return phone.notes.writeNote(path, prose, baseline)
+      },
+    }
+    const home = await mountHome({ agent: createListeningAgent(asked), notes }, phone)
+    await openFromList(home, SHAKSHUKA)
+
+    await sendText(home, 'Add a list of tools here')
+
+    expect(asked).toHaveLength(1)
+    expect(written).toEqual([])
+  })
+
+  it('stays open under its new path after a rename, and keeps the edits not saved yet', async () => {
+    const phone = createStoryPhone()
+    const home = await mountHome({}, phone)
+    await openFromList(home, SHAKSHUKA)
+    await editNote(home, EDITED)
+
+    phone.renameNote(SHAKSHUKA, 'Recipes/Baked eggs.md')
+    await flushPromises()
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Recipes/Baked eggs.md',
+    )
+    expect(readPage(home)).toBe(EDITED)
+    await tap(home, '[data-testid="edit"]')
+
+    expect(getBody(phone, 'Recipes/Baked eggs.md')).toBe(EDITED)
+  })
+})

@@ -11,7 +11,7 @@ const ROLES: Readonly<Record<NoteRole, NoteRoleCode>> = {
   jump: NOTE_ROLE.JUMP,
 }
 
-type Stat = { path: string; size: bigint; mtime: bigint }
+type Stat = { path: string; size: bigint; mtime: bigint; hash: string }
 
 /** What the core answers to a note it was asked to make. */
 type MadeAnswer = { path: string; error: number; isNameExhausted: boolean }
@@ -26,7 +26,7 @@ const readMadePath = (answer: MadeAnswer): Result<string> => {
 }
 
 const mapStamp = (stat: Stat | undefined): NoteStamp | null =>
-  stat ? { path: stat.path, size: stat.size, mtime: stat.mtime } : null
+  stat ? { path: stat.path, size: stat.size, mtime: stat.mtime, hash: stat.hash } : null
 
 /** The calls of the note service over `notes`, in the window's own types. */
 export function createNoteApi(notes: MobileClients['notes']): NoteApi {
@@ -46,7 +46,7 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
         baseline: baseline ? { prose: baseline.prose, fileStat: baseline.stamp } : undefined,
       })
       if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
-      return { ok: true, value: null }
+      return { ok: true, value: mapStamp(answer.fileStat) }
     },
     async createNote(title) {
       return readMadePath(await notes.createNote({ title, path: '' }))

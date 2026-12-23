@@ -9,6 +9,7 @@ import type * as Capacitor from '@capacitor/core'
 import type * as Ui from '@numen/ui'
 import { CapacitorException } from '@capacitor/core'
 import { START_WORDS } from '@/features/app-start'
+import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
 import {
@@ -247,6 +248,7 @@ describe('App startup and page wiring', () => {
     expect(app.get('[data-testid="note-page"]').attributes('data-path')).toBe('Cooking.md')
     expect(app.get('[data-testid="note-page"]').text()).toContain('salt')
     expect(app.getComponent(PlexTab).props('path')).toBe('Cooking.md')
+    expect(app.getComponent(HomeScreen).props('plexPath')).toBe('Cooking.md')
 
     await tap(app, '[data-testid="edit"]')
     await app.get('[data-testid="editor"]').setValue('pepper')

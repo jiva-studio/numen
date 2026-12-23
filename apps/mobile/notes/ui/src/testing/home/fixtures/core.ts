@@ -1,7 +1,7 @@
 /**
  * A core held in memory for the phone screen: the two made-up vaults of the phone with their files, notes and
  * relations, the vault it shows, and one vault in Numen Sync. It finds a note by the words of its prose or its title,
- * joins two notes, makes a note at the top of the vault, joined to the note it is made from, tells who listens that
+ * joins two notes, makes a note at the top of the vault, joined to the note it is made from, renames a note, tells who listens that
  * the vault changed, and refuses a name a file already has. The vaults of Numen Sync are the Sync plugin's, so that one call is stood in for at the
  * edge, in the window's own types.
  */
@@ -129,6 +129,10 @@ export function createStoryCore(
     for (const listen of listeners) listen({ paths: [path] })
     return { path }
   }
+  const renameNote = (from: string, to: string): void => {
+    setEntry(from, { path: to, title: getName(to).replace(/\.md$/, ''), folder: getFolder(to) })
+    for (const listen of listeners) listen({ paths: [from, to], renamed: [{ from, to }] })
+  }
   const transport = createCoreTransport({
     notes: {
       createNote: (request) => addNote(request.title),
@@ -218,6 +222,7 @@ export function createStoryCore(
     clients: { ...createMobileClients(transport), remoteVaults },
     transport,
     getVault,
+    renameNote,
     listen,
   }
 }

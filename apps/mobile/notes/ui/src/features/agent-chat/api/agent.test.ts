@@ -14,7 +14,7 @@ import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testin
 import { acp } from '@numen/plugin-sdk/contracts'
 import { createAgentClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
-import type { LiveTurn } from '../lib/chat'
+import type { AgentScreenContext, LiveTurn } from '../lib/chat'
 import { WORDS } from '../words'
 import { createAgentApi } from './agent'
 
@@ -192,6 +192,25 @@ describe('the agent of the core', () => {
       contextNotes: [],
       toolContext: { 'app/screen': '{"kind":"plex","notePath":"Beds/Compost.md"}' },
     })
+  })
+
+  const SCREENS: readonly AgentScreenContext[] = [
+    { kind: 'note', notePath: 'Beds/Compost.md' },
+    { kind: 'recording', filePath: 'Talks/Pruning.m4a' },
+    { kind: 'note', notePath: 'Beds/Compost.md', isPrevious: true },
+    { kind: 'recording', filePath: 'Talks/Pruning.m4a', isPrevious: true },
+    { kind: 'plex', notePath: 'Beds/Compost.md', isPrevious: true },
+  ]
+
+  it.each(SCREENS)('sends the screen %j with the message', async (screen) => {
+    const core = createAgentCore([DONE])
+    await core.agent.ask(
+      { text: 'Add a list', chatId: 'march', vaultId: 'garden', model: HERON, screen },
+      () => undefined,
+    )
+
+    const { toolContext } = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload)
+    expect(JSON.parse(toolContext['app/screen'] ?? 'null')).toStrictEqual(screen)
   })
 
   it('shows each step and the text as they arrive, and answers with what the agent changed', async () => {

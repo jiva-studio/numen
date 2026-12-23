@@ -77,6 +77,7 @@ const { talk, ...agentTalk } = useAgentTalk({
   message,
   getScreen: () =>
     getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
+  saveNote: items.note.saveEdits,
   onError: notice.show,
 })
 

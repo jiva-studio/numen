@@ -39,6 +39,7 @@ export const focusInPlex = async (canvasElement: HTMLElement, titles: readonly s
   return plex
 }
 
+/** Sends a message to the agent from the bar and returns the card with its answer once the card has risen. */
 export const sendMessage = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await userEvent.click(getButton(canvasElement, 'Ask Numen'))
@@ -48,7 +49,7 @@ export const sendMessage = async (canvasElement: HTMLElement) => {
   )
   await userEvent.click(getButton(canvasElement, 'Send to Numen'))
   // Plex says in a status of its own how many notes it has no room for.
-  return waitFor(() => {
+  const card = await waitFor(() => {
     const found = canvas
       .getAllByRole('status')
       .find((one) =>
@@ -57,4 +58,6 @@ export const sendMessage = async (canvasElement: HTMLElement) => {
     if (!found) throw new Error('no answer yet')
     return found
   })
+  await Promise.allSettled(card.getAnimations().map((rise) => rise.finished))
+  return card
 }

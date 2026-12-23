@@ -553,6 +553,36 @@ func TestScreenContextReachesTheModelForOnlyItsOwnTurn(t *testing.T) {
 	}
 }
 
+// The model learns three rules with the screen: a request that names no other note is about the note on the screen, a note
+// named in the request wins, and the contents are read only for a task that needs them. It also learns what isPrevious says.
+func TestTheScreenInstructionNamesTheNoteOfARequest(t *testing.T) {
+	const screen = `{"kind":"note","notePath":"Notes/Index.md","isPrevious":true}`
+	chat := &scriptedChat{replies: []conversation.Reply{textReply("done")}}
+	answerer, err := answer.New(answer.Parts{
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{},
+		ReadScreenContext: func(context map[string]string) string { return context["app/screen"] },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	runTaskToEnd(t, answerer, &acp.TaskRequest{
+		Prompt: "Add a list of tools here.", Conversation: "thread", ToolContext: map[string]string{"app/screen": screen},
+	})
+
+	sent := chat.turns[0].Messages
+	question := sent[len(sent)-1].Text
+	instruction := strings.TrimSuffix(strings.TrimPrefix(question, "Add a list of tools here."), screen)
+	if instruction == question || !strings.HasSuffix(question, screen) {
+		t.Fatalf("question = %q, want the text of the person, the instruction and the screen", question)
+	}
+	for _, part := range []string{"names no other note", "on the screen", "named in the request", "only when the task needs", "isPrevious"} {
+		if !strings.Contains(instruction, part) {
+			t.Errorf("the instruction %q does not say %q", instruction, part)
+		}
+	}
+}
+
 func TestTheTurnsOfAConversationCarryOneSessionID(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{noteCallReply("1", "note_read", "Trips/Ferry.md"), textReply("done")}}
 	answerer, _ := newAnswerer(t, chat, &fakeTools{})

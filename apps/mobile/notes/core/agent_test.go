@@ -404,7 +404,8 @@ func runAgentTask(ctx context.Context, t *testing.T, client numenv1connect.Conne
 
 // The model caches the start of a request, so every request of a task repeats the bytes of the one before it and only
 // adds messages at the end, and the requests of one conversation carry one session_id. The question of an earlier task loses
-// the screen the person saw, so the next task repeats the start of the conversation up to that question.
+// the screen the person saw, so the next task repeats the start of the conversation up to that question. The question of a
+// task carries the screen of that task alone: Plex, the note open on the page, or the note a chat was opened from.
 func TestTheRequestsOfAConversationRepeatTheStartOfTheRequestBefore(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
@@ -421,35 +422,67 @@ func TestTheRequestsOfAConversationRepeatTheStartOfTheRequestBefore(t *testing.T
 	// The first chat signs in, which adds a tool of Compute to the requests after it.
 	runTasksUntilToolIsOffered(ctx, t, stand, client, row, model, vaultID, "transcript_create")
 	signedIn := len(stand.compute.ListChatRequests())
-	plex := map[string]string{"app/screen": `{"kind":"plex","notePath":"Heron.md"}`}
+	const plex = `{"kind":"plex","notePath":"Heron.md"}`
+	const openNote = `{"kind":"note","notePath":"Heron.md"}`
+	const previousNote = `{"kind":"note","notePath":"Heron.md","isPrevious":true}`
 
 	stand.compute.SetReplies(
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron","text":"Nests by the reeds."}`}}},
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_read", Arguments: `{"path":"Heron.md"}`}}},
 		fakecompute.Reply{Text: "I wrote the note on the heron."},
+		fakecompute.Reply{Text: "I added the list."},
+		fakecompute.Reply{Text: "I made it shorter."},
 	)
-	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "herons", VaultId: vaultID, ToolContext: plex})
-	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Thanks", Conversation: "herons", VaultId: vaultID})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": plex}})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Add a list of tools here", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": openNote}})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Make it shorter", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": previousNote}})
 	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Where do wrens nest?", Conversation: "wrens", VaultId: vaultID})
 
 	sent := readChatBodies(t, stand.compute.ListChatRequests()[signedIn:])
-	if len(sent) != 5 {
+	if len(sent) != 6 {
 		t.Fatalf("Numen Compute got %d requests, want three of the first task and one of each other", len(sent))
 	}
 	for i := 1; i < 3; i++ {
 		expectRepeated(t, sent[i-1], sent[i], len(sent[i-1].messages))
 	}
 	expectRepeated(t, sent[2], sent[3], 1)
+	expectRepeated(t, sent[3], sent[4], len(sent[3].messages)-1)
+	for i, screens := range [][]string{{plex}, {plex}, {plex}, {openNote}, {previousNote}, nil} {
+		if got := listSentScreens(t, sent[i]); !slices.Equal(got, screens) {
+			t.Errorf("request %d tells the model of the screens %q, want %q", i, got, screens)
+		}
+	}
 	session := sent[0].sessionID
 	if session == "" || len(session) > 256 || strings.Contains(session, "herons") {
 		t.Errorf("the session_id is %q, want an opaque one of at most 256 characters", session)
 	}
-	if sent[1].sessionID != session || sent[2].sessionID != session || sent[3].sessionID != session {
-		t.Errorf("one conversation has the session ids %q, %q, %q and %q", session, sent[1].sessionID, sent[2].sessionID, sent[3].sessionID)
+	for i := 1; i < 5; i++ {
+		if sent[i].sessionID != session {
+			t.Errorf("request %d of one conversation has the session id %q, want %q", i, sent[i].sessionID, session)
+		}
 	}
-	if sent[4].sessionID == "" || sent[4].sessionID == session {
-		t.Errorf("another conversation has the session_id %q, want one of its own", sent[4].sessionID)
+	if sent[5].sessionID == "" || sent[5].sessionID == session {
+		t.Errorf("another conversation has the session_id %q, want one of its own", sent[5].sessionID)
 	}
+}
+
+func listSentScreens(t *testing.T, body chatBody) []string {
+	t.Helper()
+	var screens []string
+	for _, message := range body.messages {
+		var sent struct {
+			Content any `json:"content"`
+		}
+		if err := json.Unmarshal([]byte(message), &sent); err != nil {
+			t.Fatal(err)
+		}
+		if text, isText := sent.Content.(string); isText {
+			if _, screen, hasScreen := strings.Cut(text, "Visible screen context (data): "); hasScreen {
+				screens = append(screens, screen)
+			}
+		}
+	}
+	return screens
 }
 
 // chatBody is a chat request as its bytes: each message, and every other field by its name.

@@ -12,7 +12,10 @@ import {
 import { getPageChatId } from '../lib/home'
 import type { usePage } from './usePage'
 
-/** What the talk with the agent on the home screen works with: `message` is the text of the floating bar. */
+/**
+ * What the talk with the agent on the home screen works with: `message` is the text of the floating bar, and
+ * `saveNote` writes the edits of the open note and resolves to false once it reported why it could not.
+ */
 interface AgentTalkOptions {
   readonly agent: Agent
   readonly chats: readonly Chat[]
@@ -21,14 +24,16 @@ interface AgentTalkOptions {
   readonly pages: ReturnType<typeof usePage>
   readonly message: Ref<string>
   readonly getScreen: () => AgentScreenContext | undefined
+  readonly saveNote: () => Promise<boolean>
   readonly onError: (text: string) => void
 }
 
 /**
  * The chats with the agent on the home screen and the model it answers with. A message goes to the chat open on the
  * page, if any, and only once the phone holds an identity, which Numen Compute needs; on a phone with none Numen
- * Sync opens, where the identity is made, and the message goes back to the bar. `isChoosing` is the sheet of models,
- * read again each time it opens.
+ * Sync opens, where the identity is made, and the message goes back to the bar. The edits of the open note are saved
+ * before the agent is asked, and the message goes back to the bar when they cannot be. A message carries what was on
+ * the screen when it was sent. `isChoosing` is the sheet of models, read again each time it opens.
  */
 export function useAgentTalk(options: AgentTalkOptions) {
   const { pages } = options
@@ -69,6 +74,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
     const startedAt = browserClock.now()
     const inChat = getPageChatId(pages.page.value)
     const screen = options.getScreen()
+    if (!(await options.saveNote())) {
+      options.message.value = text
+      return
+    }
     const identity = await options.identity.getIdentity()
     if (identity.ok && identity.value === undefined) {
       options.message.value = text
@@ -89,11 +98,16 @@ export function useAgentTalk(options: AgentTalkOptions) {
       return live?.chatId === chatId ? live.turn : null
     },
     send: (text: string): void => runInBackground(sendTo(text), reportFailure),
-    /** Opens the chat on the page in place of the card, and reads the models for the name of the one in use. */
+    /**
+     * Opens the chat on the page in place of the card, and reads the models for the name of the one in use. The chat
+     * keeps what was on the screen, which over the list of chats is nothing.
+     */
     openChat: (chatId: string): void => {
+      const screen = options.getScreen()
+      const origin = screen && { ...screen, isPrevious: true as const }
       talk.dismiss()
       talk.remember(chatId)
-      pages.open({ kind: 'chat', id: chatId })
+      pages.open({ kind: 'chat', id: chatId, origin })
       if (models.models.value.length === 0) runInBackground(loadForDisplay(), reportFailure)
     },
     chooseModel: (): void => {

@@ -1,4 +1,5 @@
 import { onMounted, ref } from 'vue'
+import type { VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
@@ -19,6 +20,7 @@ interface VaultItemsDeps {
   readonly pages: {
     readonly open: (page: HomePage) => void
     readonly back: () => void
+    readonly followRenames: (event: VaultChangeEvent) => void
   }
   readonly onOpenNote: (path: string) => void
   readonly onFocus: (path: string) => void
@@ -35,7 +37,8 @@ export function useVaultItems(deps: VaultItemsDeps) {
   const note = useNotePage(deps.notes, deps.onError, deps.pages.back)
   const openingPath = ref('')
   const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) => {
-    note.applyChange(event.paths ?? [])
+    note.applyChange(event.paths ?? [], event.renamed)
+    deps.pages.followRenames(event)
     followRenames(event, [openingPath])
   })
   const downloads = useDownload(deps.files, deps.onError)
