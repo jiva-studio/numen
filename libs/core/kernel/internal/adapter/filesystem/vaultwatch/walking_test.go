@@ -162,3 +162,51 @@ func TestAFolderWithNoFileIsAChange(t *testing.T) {
 		})
 	}
 }
+
+// TestAFolderWaitingBehindAnEmptyOneIsPlaced. An empty folder asks for the vault to be read
+// again, which finds the files of every folder and places the watch on none.
+func TestAFolderWaitingBehindAnEmptyOneIsPlaced(t *testing.T) {
+	root, shape := makeVaultAndShape(t)
+	empty := filepath.Join(root, "empty")
+	if err := os.Mkdir(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	waiting := writeFolderOfNotes(t, root, "library", 1)
+
+	proceed := make(chan struct{})
+	placed := make(chan struct{})
+	shape.SetBeforeRead(func(dir string) error {
+		switch dir {
+		case empty:
+			<-proceed
+		case waiting:
+			close(placed)
+		}
+		return nil
+	})
+
+	raw := make(chan notify.EventInfo, 4)
+	changes := make(chan []string)
+	missing := make(chan struct{}, 1)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	queue := newQueue(64)
+	go forwardEvents(ctx, raw, queue)
+	go debounce(ctx, shape, vaultconfig.Options{DebounceDelay: 10 * time.Millisecond}, queue, changes, missing)
+
+	raw <- event{path: empty}
+	raw <- event{path: waiting}
+	waitForQueue(t, queue, func() bool { return shape.IsKnownFolder("library") })
+	close(proceed)
+
+	select {
+	case <-missing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the empty folder did not ask for the vault to be read again")
+	}
+	select {
+	case <-placed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the folder that waited behind the empty one was never placed")
+	}
+}
