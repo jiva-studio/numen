@@ -53,3 +53,5 @@ The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `
 ## A retried change of the subscription acts once
 
 `CreateCheckout`, `ChangePlan`, `UnlinkSubscription` and `ResumeSubscription` carry a `request_id` that names one action of the person: the client makes it at random for the action and sends it again on every retry of that action, so a retry after a lost answer gets the outcome of the first call. `CheckRequestID` is the shape both sides check: 1 to `MaxRequestID` (64) bytes of ASCII letters, digits, `-` and `_`.
+
+`PrepareStorePurchase`, `ReportStorePurchase` and `RestoreStorePurchase` carry no `request_id`. `PrepareStorePurchase` returns the same id for the account each time and buys nothing, and `purchase_token` names the purchase in the other two.

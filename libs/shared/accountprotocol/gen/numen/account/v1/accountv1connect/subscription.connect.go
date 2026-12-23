@@ -63,6 +63,15 @@ const (
 	// SubscriptionServiceResumeSubscriptionProcedure is the fully-qualified name of the
 	// SubscriptionService's ResumeSubscription RPC.
 	SubscriptionServiceResumeSubscriptionProcedure = "/numen.account.v1.SubscriptionService/ResumeSubscription"
+	// SubscriptionServicePrepareStorePurchaseProcedure is the fully-qualified name of the
+	// SubscriptionService's PrepareStorePurchase RPC.
+	SubscriptionServicePrepareStorePurchaseProcedure = "/numen.account.v1.SubscriptionService/PrepareStorePurchase"
+	// SubscriptionServiceReportStorePurchaseProcedure is the fully-qualified name of the
+	// SubscriptionService's ReportStorePurchase RPC.
+	SubscriptionServiceReportStorePurchaseProcedure = "/numen.account.v1.SubscriptionService/ReportStorePurchase"
+	// SubscriptionServiceRestoreStorePurchaseProcedure is the fully-qualified name of the
+	// SubscriptionService's RestoreStorePurchase RPC.
+	SubscriptionServiceRestoreStorePurchaseProcedure = "/numen.account.v1.SubscriptionService/RestoreStorePurchase"
 )
 
 // SubscriptionServiceClient is a client for the numen.account.v1.SubscriptionService service.
@@ -72,8 +81,8 @@ type SubscriptionServiceClient interface {
 	// ListPlans returns the plans the server sells, ascending by quota and then by period, with the name, the price and the period of each.
 	ListPlans(context.Context, *connect.Request[v1.ListPlansRequest]) (*connect.Response[v1.ListPlansResponse], error)
 	// CreateCheckout returns the address of a payment page for the plan and the account of the session. It is
-	// ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan. A repeat of its
-	// request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
+	// ALREADY_EXISTS in the same cases as PrepareStorePurchase and INVALID_ARGUMENT for an empty or unknown plan. A repeat
+	// of its request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
 	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
 	// ChangePlan moves the ACTIVE subscription of the account to another plan and returns the subscription after the
 	// change. It is FAILED_PRECONDITION without an active subscription bought by payment, ALREADY_EXISTS for the plan
@@ -104,6 +113,27 @@ type SubscriptionServiceClient interface {
 	// It is UNAVAILABLE when the payment provider fails. A repeat of its request_id gets the subscription of the account
 	// and resumes nothing (see CreateCheckoutRequest).
 	ResumeSubscription(context.Context, *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error)
+	// PrepareStorePurchase asks whether the account may buy the plan in an app store, and returns the id the app gives to
+	// the store with the purchase. The app calls it before every purchase and keeps no id itself. A call without a purchase
+	// has no effect. It is ALREADY_EXISTS while the account has a subscription, bought anywhere, that can still be charged
+	// or resumed: it runs, a payment of it failed, or it was canceled and the cancellation can be taken back. Two do not
+	// count: one the provider ended for good, and a canceled one linked by a license key. It is RESOURCE_EXHAUSTED with the
+	// detail RateLimited after too many calls, INVALID_ARGUMENT for an unknown plan, for a plan the store does not sell and
+	// for a store that is not an app store, and UNIMPLEMENTED on a server that sells nothing through the store.
+	PrepareStorePurchase(context.Context, *connect.Request[v1.PrepareStorePurchaseRequest]) (*connect.Response[v1.PrepareStorePurchaseResponse], error)
+	// ReportStorePurchase gives the subscription of a paid purchase to the account whose purchaser_id it carries and
+	// returns the subscription of the account of the session. A purchase with no id, or with one the server does not know,
+	// goes to the account of the session. It never takes a purchase from another account. The same purchase reported again
+	// gets the subscription and nothing changes. The app reports a paid purchase until the store says it is acknowledged;
+	// the server acknowledges it, the app never does. It is NOT_FOUND for a purchase the store does not know or that is not
+	// paid, FAILED_PRECONDITION with the detail StorePurchaseFailed, UNAVAILABLE when the store does not answer and
+	// UNIMPLEMENTED on a server that sells nothing through the store.
+	ReportStorePurchase(context.Context, *connect.Request[v1.ReportStorePurchaseRequest]) (*connect.Response[v1.ReportStorePurchaseResponse], error)
+	// RestoreStorePurchase moves the subscription of a purchase to the account of the session, also from another account,
+	// and returns the subscription of the account. Only the person asks for it. A purchase the account holds already gets
+	// the subscription and changes nothing. A purchase moves any number of times: the store account proves the right. Its
+	// errors are those of ReportStorePurchase without STORE_PURCHASE_ERROR_OTHER_ACCOUNT.
+	RestoreStorePurchase(context.Context, *connect.Request[v1.RestoreStorePurchaseRequest]) (*connect.Response[v1.RestoreStorePurchaseResponse], error)
 }
 
 // NewSubscriptionServiceClient constructs a client for the numen.account.v1.SubscriptionService
@@ -177,21 +207,42 @@ func NewSubscriptionServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(subscriptionServiceMethods.ByName("ResumeSubscription")),
 			connect.WithClientOptions(opts...),
 		),
+		prepareStorePurchase: connect.NewClient[v1.PrepareStorePurchaseRequest, v1.PrepareStorePurchaseResponse](
+			httpClient,
+			baseURL+SubscriptionServicePrepareStorePurchaseProcedure,
+			connect.WithSchema(subscriptionServiceMethods.ByName("PrepareStorePurchase")),
+			connect.WithClientOptions(opts...),
+		),
+		reportStorePurchase: connect.NewClient[v1.ReportStorePurchaseRequest, v1.ReportStorePurchaseResponse](
+			httpClient,
+			baseURL+SubscriptionServiceReportStorePurchaseProcedure,
+			connect.WithSchema(subscriptionServiceMethods.ByName("ReportStorePurchase")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreStorePurchase: connect.NewClient[v1.RestoreStorePurchaseRequest, v1.RestoreStorePurchaseResponse](
+			httpClient,
+			baseURL+SubscriptionServiceRestoreStorePurchaseProcedure,
+			connect.WithSchema(subscriptionServiceMethods.ByName("RestoreStorePurchase")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // subscriptionServiceClient implements SubscriptionServiceClient.
 type subscriptionServiceClient struct {
-	getSubscription     *connect.Client[v1.GetSubscriptionRequest, v1.GetSubscriptionResponse]
-	listPlans           *connect.Client[v1.ListPlansRequest, v1.ListPlansResponse]
-	createCheckout      *connect.Client[v1.CreateCheckoutRequest, v1.CreateCheckoutResponse]
-	changePlan          *connect.Client[v1.ChangePlanRequest, v1.ChangePlanResponse]
-	listProducts        *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
-	getEntitlements     *connect.Client[v1.GetEntitlementsRequest, v1.GetEntitlementsResponse]
-	createPortalSession *connect.Client[v1.CreatePortalSessionRequest, v1.CreatePortalSessionResponse]
-	linkSubscription    *connect.Client[v1.LinkSubscriptionRequest, v1.LinkSubscriptionResponse]
-	unlinkSubscription  *connect.Client[v1.UnlinkSubscriptionRequest, v1.UnlinkSubscriptionResponse]
-	resumeSubscription  *connect.Client[v1.ResumeSubscriptionRequest, v1.ResumeSubscriptionResponse]
+	getSubscription      *connect.Client[v1.GetSubscriptionRequest, v1.GetSubscriptionResponse]
+	listPlans            *connect.Client[v1.ListPlansRequest, v1.ListPlansResponse]
+	createCheckout       *connect.Client[v1.CreateCheckoutRequest, v1.CreateCheckoutResponse]
+	changePlan           *connect.Client[v1.ChangePlanRequest, v1.ChangePlanResponse]
+	listProducts         *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
+	getEntitlements      *connect.Client[v1.GetEntitlementsRequest, v1.GetEntitlementsResponse]
+	createPortalSession  *connect.Client[v1.CreatePortalSessionRequest, v1.CreatePortalSessionResponse]
+	linkSubscription     *connect.Client[v1.LinkSubscriptionRequest, v1.LinkSubscriptionResponse]
+	unlinkSubscription   *connect.Client[v1.UnlinkSubscriptionRequest, v1.UnlinkSubscriptionResponse]
+	resumeSubscription   *connect.Client[v1.ResumeSubscriptionRequest, v1.ResumeSubscriptionResponse]
+	prepareStorePurchase *connect.Client[v1.PrepareStorePurchaseRequest, v1.PrepareStorePurchaseResponse]
+	reportStorePurchase  *connect.Client[v1.ReportStorePurchaseRequest, v1.ReportStorePurchaseResponse]
+	restoreStorePurchase *connect.Client[v1.RestoreStorePurchaseRequest, v1.RestoreStorePurchaseResponse]
 }
 
 // GetSubscription calls numen.account.v1.SubscriptionService.GetSubscription.
@@ -244,6 +295,21 @@ func (c *subscriptionServiceClient) ResumeSubscription(ctx context.Context, req 
 	return c.resumeSubscription.CallUnary(ctx, req)
 }
 
+// PrepareStorePurchase calls numen.account.v1.SubscriptionService.PrepareStorePurchase.
+func (c *subscriptionServiceClient) PrepareStorePurchase(ctx context.Context, req *connect.Request[v1.PrepareStorePurchaseRequest]) (*connect.Response[v1.PrepareStorePurchaseResponse], error) {
+	return c.prepareStorePurchase.CallUnary(ctx, req)
+}
+
+// ReportStorePurchase calls numen.account.v1.SubscriptionService.ReportStorePurchase.
+func (c *subscriptionServiceClient) ReportStorePurchase(ctx context.Context, req *connect.Request[v1.ReportStorePurchaseRequest]) (*connect.Response[v1.ReportStorePurchaseResponse], error) {
+	return c.reportStorePurchase.CallUnary(ctx, req)
+}
+
+// RestoreStorePurchase calls numen.account.v1.SubscriptionService.RestoreStorePurchase.
+func (c *subscriptionServiceClient) RestoreStorePurchase(ctx context.Context, req *connect.Request[v1.RestoreStorePurchaseRequest]) (*connect.Response[v1.RestoreStorePurchaseResponse], error) {
+	return c.restoreStorePurchase.CallUnary(ctx, req)
+}
+
 // SubscriptionServiceHandler is an implementation of the numen.account.v1.SubscriptionService
 // service.
 type SubscriptionServiceHandler interface {
@@ -252,8 +318,8 @@ type SubscriptionServiceHandler interface {
 	// ListPlans returns the plans the server sells, ascending by quota and then by period, with the name, the price and the period of each.
 	ListPlans(context.Context, *connect.Request[v1.ListPlansRequest]) (*connect.Response[v1.ListPlansResponse], error)
 	// CreateCheckout returns the address of a payment page for the plan and the account of the session. It is
-	// ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan. A repeat of its
-	// request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
+	// ALREADY_EXISTS in the same cases as PrepareStorePurchase and INVALID_ARGUMENT for an empty or unknown plan. A repeat
+	// of its request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
 	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
 	// ChangePlan moves the ACTIVE subscription of the account to another plan and returns the subscription after the
 	// change. It is FAILED_PRECONDITION without an active subscription bought by payment, ALREADY_EXISTS for the plan
@@ -284,6 +350,27 @@ type SubscriptionServiceHandler interface {
 	// It is UNAVAILABLE when the payment provider fails. A repeat of its request_id gets the subscription of the account
 	// and resumes nothing (see CreateCheckoutRequest).
 	ResumeSubscription(context.Context, *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error)
+	// PrepareStorePurchase asks whether the account may buy the plan in an app store, and returns the id the app gives to
+	// the store with the purchase. The app calls it before every purchase and keeps no id itself. A call without a purchase
+	// has no effect. It is ALREADY_EXISTS while the account has a subscription, bought anywhere, that can still be charged
+	// or resumed: it runs, a payment of it failed, or it was canceled and the cancellation can be taken back. Two do not
+	// count: one the provider ended for good, and a canceled one linked by a license key. It is RESOURCE_EXHAUSTED with the
+	// detail RateLimited after too many calls, INVALID_ARGUMENT for an unknown plan, for a plan the store does not sell and
+	// for a store that is not an app store, and UNIMPLEMENTED on a server that sells nothing through the store.
+	PrepareStorePurchase(context.Context, *connect.Request[v1.PrepareStorePurchaseRequest]) (*connect.Response[v1.PrepareStorePurchaseResponse], error)
+	// ReportStorePurchase gives the subscription of a paid purchase to the account whose purchaser_id it carries and
+	// returns the subscription of the account of the session. A purchase with no id, or with one the server does not know,
+	// goes to the account of the session. It never takes a purchase from another account. The same purchase reported again
+	// gets the subscription and nothing changes. The app reports a paid purchase until the store says it is acknowledged;
+	// the server acknowledges it, the app never does. It is NOT_FOUND for a purchase the store does not know or that is not
+	// paid, FAILED_PRECONDITION with the detail StorePurchaseFailed, UNAVAILABLE when the store does not answer and
+	// UNIMPLEMENTED on a server that sells nothing through the store.
+	ReportStorePurchase(context.Context, *connect.Request[v1.ReportStorePurchaseRequest]) (*connect.Response[v1.ReportStorePurchaseResponse], error)
+	// RestoreStorePurchase moves the subscription of a purchase to the account of the session, also from another account,
+	// and returns the subscription of the account. Only the person asks for it. A purchase the account holds already gets
+	// the subscription and changes nothing. A purchase moves any number of times: the store account proves the right. Its
+	// errors are those of ReportStorePurchase without STORE_PURCHASE_ERROR_OTHER_ACCOUNT.
+	RestoreStorePurchase(context.Context, *connect.Request[v1.RestoreStorePurchaseRequest]) (*connect.Response[v1.RestoreStorePurchaseResponse], error)
 }
 
 // NewSubscriptionServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -353,6 +440,24 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 		connect.WithSchema(subscriptionServiceMethods.ByName("ResumeSubscription")),
 		connect.WithHandlerOptions(opts...),
 	)
+	subscriptionServicePrepareStorePurchaseHandler := connect.NewUnaryHandler(
+		SubscriptionServicePrepareStorePurchaseProcedure,
+		svc.PrepareStorePurchase,
+		connect.WithSchema(subscriptionServiceMethods.ByName("PrepareStorePurchase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	subscriptionServiceReportStorePurchaseHandler := connect.NewUnaryHandler(
+		SubscriptionServiceReportStorePurchaseProcedure,
+		svc.ReportStorePurchase,
+		connect.WithSchema(subscriptionServiceMethods.ByName("ReportStorePurchase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	subscriptionServiceRestoreStorePurchaseHandler := connect.NewUnaryHandler(
+		SubscriptionServiceRestoreStorePurchaseProcedure,
+		svc.RestoreStorePurchase,
+		connect.WithSchema(subscriptionServiceMethods.ByName("RestoreStorePurchase")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.account.v1.SubscriptionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SubscriptionServiceGetSubscriptionProcedure:
@@ -375,6 +480,12 @@ func NewSubscriptionServiceHandler(svc SubscriptionServiceHandler, opts ...conne
 			subscriptionServiceUnlinkSubscriptionHandler.ServeHTTP(w, r)
 		case SubscriptionServiceResumeSubscriptionProcedure:
 			subscriptionServiceResumeSubscriptionHandler.ServeHTTP(w, r)
+		case SubscriptionServicePrepareStorePurchaseProcedure:
+			subscriptionServicePrepareStorePurchaseHandler.ServeHTTP(w, r)
+		case SubscriptionServiceReportStorePurchaseProcedure:
+			subscriptionServiceReportStorePurchaseHandler.ServeHTTP(w, r)
+		case SubscriptionServiceRestoreStorePurchaseProcedure:
+			subscriptionServiceRestoreStorePurchaseHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -422,4 +533,16 @@ func (UnimplementedSubscriptionServiceHandler) UnlinkSubscription(context.Contex
 
 func (UnimplementedSubscriptionServiceHandler) ResumeSubscription(context.Context, *connect.Request[v1.ResumeSubscriptionRequest]) (*connect.Response[v1.ResumeSubscriptionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.account.v1.SubscriptionService.ResumeSubscription is not implemented"))
+}
+
+func (UnimplementedSubscriptionServiceHandler) PrepareStorePurchase(context.Context, *connect.Request[v1.PrepareStorePurchaseRequest]) (*connect.Response[v1.PrepareStorePurchaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.account.v1.SubscriptionService.PrepareStorePurchase is not implemented"))
+}
+
+func (UnimplementedSubscriptionServiceHandler) ReportStorePurchase(context.Context, *connect.Request[v1.ReportStorePurchaseRequest]) (*connect.Response[v1.ReportStorePurchaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.account.v1.SubscriptionService.ReportStorePurchase is not implemented"))
+}
+
+func (UnimplementedSubscriptionServiceHandler) RestoreStorePurchase(context.Context, *connect.Request[v1.RestoreStorePurchaseRequest]) (*connect.Response[v1.RestoreStorePurchaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.account.v1.SubscriptionService.RestoreStorePurchase is not implemented"))
 }
