@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/agentoffer"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/websearch"
 )
 
 // The instruction sentences of transcript_create: when to call it and what it returns.
@@ -24,7 +25,9 @@ const (
 // so the host keeps a listing of what the sign-in server answers rather than of what the last process kept.
 const firstAnswerWait = 5 * time.Second
 
-func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store, offer *agentoffer.Offer) (*tools.Registry, error) {
+func newTools(
+	transcriber *transcribe.Transcriber, settings *hostsettings.Store, offer *agentoffer.Offer, searcher *websearch.Web,
+) (*tools.Registry, error) {
 	formats := recording.JoinFormatNames()
 	useSentence := "Use transcript_create on a " + formats + " recording of the vault that has no transcript, when its words are needed now."
 	registry := tools.New()
@@ -40,18 +43,23 @@ func newTools(transcriber *transcribe.Transcriber, settings *hostsettings.Store,
 		Effect:       tools.ReadWrite,
 		Instructions: []string{useSentence, transcriptSlowSentence, transcriptBackgroundSentence, transcriptOnceSentence},
 		IsOffered: func(ctx context.Context) bool {
-			if !settings.IsTranscriptionOffered() {
-				return false
-			}
-			wait, cancel := context.WithTimeout(ctx, firstAnswerWait)
-			defer cancel()
-			offer.WaitFirstAnswer(wait)
-			return offer.IsAvailable()
+			return settings.IsTranscriptionOffered() && isComputeOffered(ctx, offer)
 		},
 	}, func(ctx context.Context, in api.TranscriptCreateInput) (api.TranscriptCreateOutput, error) {
 		return createTranscript(ctx, transcriber, in)
 	})
-	return registry, err
+	// gomutants:disable-next-line BRANCH_IF reason="the tool spec is constant and valid, so transcript_create is always added and the branch never runs"
+	if err != nil {
+		return nil, err
+	}
+	return registry, addWebTools(registry, searcher, offer)
+}
+
+func isComputeOffered(ctx context.Context, offer *agentoffer.Offer) bool {
+	wait, cancel := context.WithTimeout(ctx, firstAnswerWait)
+	defer cancel()
+	offer.WaitFirstAnswer(wait)
+	return offer.IsAvailable()
 }
 
 func createTranscript(ctx context.Context, transcriber *transcribe.Transcriber, in api.TranscriptCreateInput) (api.TranscriptCreateOutput, error) {

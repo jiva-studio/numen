@@ -1,6 +1,7 @@
 // Package service is the backend of Numen Compute: the composition root, the provider of its connection type, its
-// handler of the shared command app:file.createText, its agent tool transcript_create, its service md.numen.compute, and
-// the transcription of the recordings the file change feed names on each onFilesChanged event.
+// handler of the shared command app:file.createText, its agent tools transcript_create, web_search and web_fetch, its
+// service md.numen.compute, and the transcription of the recordings the file change feed names on each onFilesChanged
+// event.
 package service
 
 import (
@@ -40,14 +41,15 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/signin"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/usage"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/websearch"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/wire/usagewire"
 )
 
 const (
 	// requestTimeout bounds one call of a server that sends and answers little.
 	requestTimeout = time.Minute
-	// identityReadInterval is how often the identity of this device is read for a change that decides the offer of
-	// transcription to the agent; the host sends no event for it.
+	// identityReadInterval is how often the identity of this device is read for a change that decides the offer of the
+	// tools of Compute to the agent; the host sends no event for it.
 	identityReadInterval = time.Minute
 )
 
@@ -102,9 +104,7 @@ func (a *App) Mount(s *server.Server) error {
 	s.SetUpdateConfig(func(values map[string]string) {
 		settings.Apply(values)
 		auto.UpdateSettings(lifetime, values)
-		if settings.IsTranscriptionOffered() {
-			built.offer.StartWatch(watch, identityTicks.C)
-		}
+		built.offer.StartWatch(watch, identityTicks.C)
 	})
 	commands, err := newCommands(transcriber)
 	// gomutants:disable-next-line BRANCH_IF reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and the branch never runs"
@@ -112,7 +112,7 @@ func (a *App) Mount(s *server.Server) error {
 		// gomutants:disable-next-line RETURN_ERROR_NIL reason="a fresh registry adds its one command without a duplicate, so newCommands never fails and this return never runs"
 		return err
 	}
-	agentTools, err := newTools(transcriber, settings, built.offer)
+	agentTools, err := newTools(transcriber, settings, built.offer, built.web)
 	// gomutants:disable-next-line BRANCH_IF reason="the tool spec is constant and valid, so newTools never fails and the branch never runs"
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the tool spec is constant and valid, so newTools never fails and this return never runs"
@@ -171,13 +171,15 @@ type machine struct {
 }
 
 // services is what build makes: the provider of the connection type, the sessions of this device, the transcription
-// service of the Compute server, the offer of its transcription to the agent and the service of the plugin.
+// service of the Compute server, the offer of its tools to the agent, the service of the plugin and the search of the
+// web.
 type services struct {
 	provider *provider
 	sessions ports.AccessSessions
 	speech   ports.SpeechServer
 	offer    *agentoffer.Offer
 	usage    *usagewire.Usage
+	web      *websearch.Web
 }
 
 func build(machine machine, settings *hostsettings.Store, httpClient, streamClient, fileClient *http.Client) services {
@@ -188,8 +190,8 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 		Servers:  settings,
 	}
 	signIn := signin.New(signInDeps)
-	// A live session of signIn means the person used Compute: it offers transcript_create to the agent and has the server
-	// asked for its models. A look at the usage is no such use, so it keeps a session of its own.
+	// A live session of signIn means the person used Compute: it offers the tools of Compute to the agent and has the
+	// server asked for its models. A look at the usage is no such use, so it keeps a session of its own.
 	usageSignIn := signin.New(signInDeps)
 	offer := agentoffer.New(agentoffer.Deps{
 		Sessions: signIn, Identity: machine.identity, Store: machine.offers, Tools: machine.tools, Report: agentoffer.ReportFault(machine.report),
@@ -206,6 +208,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 		speech:   limitnotice.NewSpeechServer(compute.New(fileClient), limits),
 		offer:    offer,
 		usage:    usagewire.New(usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)}), machine.logFailure),
+		web:      websearch.New(websearch.Deps{Sessions: sessions, Server: limitnotice.NewWebServer(compute.New(httpClient), limits)}),
 	}
 }
 

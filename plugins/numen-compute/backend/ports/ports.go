@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/usage"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/web"
 )
 
 // Health is the list of health items of the host, where the plugin says what does not work.
@@ -103,4 +104,13 @@ type SpeechServer interface {
 type UsageServer interface {
 	// GetUsage returns the usage of the account of the session of token from the Compute server at address.
 	GetUsage(ctx context.Context, address, token string) (usage.Usage, error)
+}
+
+// WebServer is the search of the web and the reading of a page of the Compute server. Its errors are those of
+// Embedder, and web.PageUnreadError for a page the server could not read.
+type WebServer interface {
+	// SearchWeb runs the search with the session of token at the Compute server at address and returns its results.
+	SearchWeb(ctx context.Context, address, token string, search web.Search) ([]web.Result, error)
+	// FetchPage reads the page at pageURL with the session of token at the Compute server at address.
+	FetchPage(ctx context.Context, address, token, pageURL string) (web.Page, error)
 }

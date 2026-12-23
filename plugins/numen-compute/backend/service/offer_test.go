@@ -170,7 +170,7 @@ func TestAListingInAProcessJustStartedSignsInNowhere(t *testing.T) {
 		hostsettings.SettingServer: w.standURL + "/", hostsettings.SettingSignInServer: w.signIn.URL,
 		hostsettings.SettingOfferTranscriptionToAgent: "true",
 	})
-	registry, err := newTools(nil, w.settings, w.built.offer)
+	registry, err := newTools(nil, w.settings, w.built.offer, w.built.web)
 	if err != nil {
 		t.Fatal(err)
 	}
