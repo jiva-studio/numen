@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +19,7 @@ import (
 
 // The page of the phone lists what a run of the agent changed from the history of the core, because the frames of the run
 // name no path for a call on several notes. The history names every note the run wrote, moved or removed, with a note
-// whose link followed a rename, and no note of a call that failed.
+// whose link followed a rename and a note whose links changed, and no note of a call that failed.
 func TestTheHistoryNamesEveryNoteARunOfTheAgentChanged(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
@@ -28,6 +29,9 @@ func TestTheHistoryNamesEveryNoteARunOfTheAgentChanged(t *testing.T) {
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_rename", Arguments: `{"path":"Quay.md","title":"Pier"}`}}},
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_move", Arguments: `{"paths":["Ford.md","Pier.md"],"folder":"Water"}`}}},
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "tag_rename", Arguments: `{"from":"river","to":"River"}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "link_add", Arguments: `{"links":[{"from":"Water/Ford.md","address":"Delta","role":"jump"}]}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "link_update", Arguments: `{"from":"Water/Ford.md","address":"Delta","label":"downstream"}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "link_remove", Arguments: `{"from":"Water/Ford.md","address":"Delta"}`}}},
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_remove", Arguments: `{"paths":["Old.md"]}`}}},
 		fakecompute.Reply{Text: "I tidied up the notes."},
 	)
@@ -58,7 +62,7 @@ func TestTheHistoryNamesEveryNoteARunOfTheAgentChanged(t *testing.T) {
 
 	want := []string{
 		"create Delta.md", "move Quay.md Pier.md", "write Bay.md", "move Ford.md Water/Ford.md", "move Pier.md Water/Pier.md",
-		"write Bay.md", "remove Old.md .trash/Old.md",
+		"write Bay.md", "write Water/Ford.md", "write Water/Ford.md", "write Water/Ford.md", "remove Old.md .trash/Old.md",
 	}
 	if got := listRunChanges(t, p, vaultID, "run-tidy"); !slices.Equal(got, want) {
 		t.Errorf("the history of the run is\n%q, want\n%q", got, want)
@@ -68,16 +72,29 @@ func TestTheHistoryNamesEveryNoteARunOfTheAgentChanged(t *testing.T) {
 func listRunChanges(t *testing.T, p *phone, vaultID, run string) []string {
 	t.Helper()
 	answer := p.ask(t, numenv1connect.HistoryServiceListChangesProcedure, map[string]any{"vaultId": vaultID, "source": "HISTORY_SOURCE_AGENT"})
-	listed, _ := answer["changes"].([]any)
+	data, err := json.Marshal(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history struct {
+		Changes []struct {
+			Run        string `json:"run"`
+			Kind       string `json:"kind"`
+			Path       string `json:"path"`
+			PathBefore string `json:"pathBefore"`
+		} `json:"changes"`
+	}
+	if err := json.Unmarshal(data, &history); err != nil {
+		t.Fatal(err)
+	}
 	var changes []string
-	for _, one := range slices.Backward(listed) {
-		change, _ := one.(map[string]any)
-		if change["run"] != run {
+	for _, change := range slices.Backward(history.Changes) {
+		if change.Run != run {
 			continue
 		}
-		line, _ := change["kind"].(string)
-		for _, key := range []string{"pathBefore", "path"} {
-			if path, _ := change[key].(string); path != "" {
+		line := change.Kind
+		for _, path := range []string{change.PathBefore, change.Path} {
+			if path != "" {
 				line += " " + path
 			}
 		}
