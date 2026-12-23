@@ -4,17 +4,20 @@
  * it. A tap opens the field and leaves the focus out of it, so no keyboard
  * comes up; the next tap starts a dictation and one more stops it (`record`
  * start and stop); with words in the field a tap sends them, and a microphone
- * beside the button goes on with the dictation. While a dictation runs, waves
- * take the row beside the button and the words appear above them. The field
- * grows with its text up to six lines and scrolls after that; a text of more
- * than one line takes the whole width, over a row with the buttons. A swipe
- * down or Escape closes the field, stops a running dictation and keeps the text
- * as a draft; while the final words of a dictation arrive neither closes it.
+ * beside the button goes on with the dictation. A finger held on the button at
+ * rest or on a microphone dictates while it is down and leaves the field open
+ * with the words. While a dictation runs, waves take the row beside the button
+ * and the words appear above them. The field grows with its text up to six
+ * lines and scrolls after that; a text of more than one line takes the whole
+ * width, over a row with the buttons. A swipe down or Escape closes the field,
+ * stops a running dictation and keeps the text as a draft; while the final
+ * words of a dictation arrive neither closes it.
  * Clear, under a long text, empties it. A pinned field stays open. The `lead`
  * slot is a button at the start of the field, beside Clear under a long text.
  */
 import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
+import { browserTimer, type Timer } from '@/shared/api/timer'
 import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { getAgentLabel } from '../../lib/agent'
@@ -38,12 +41,14 @@ const props = withDefaults(
     isPinned?: boolean
     startInset?: string
     words?: MessageFieldWords
+    timer?: Timer | undefined
     dictation?: DictationStatus | undefined
   }>(),
   {
     isPinned: false,
     startInset: '0rem',
     words: () => MESSAGE_FIELD_WORDS,
+    timer: () => browserTimer,
   },
 )
 
@@ -64,15 +69,16 @@ const message = useMessageField({
   isOpen,
   isPinned: () => props.isPinned,
   isRecording: () => props.dictation?.isRecording === true,
+  isFinishing: () => props.dictation?.isFinishing === true,
+  timer: props.timer,
   send: (words) => emit('send', words),
   record: (step) => emit('record', step),
 })
 
-const { state, icon, tone } = message
+const { agentPress, microphonePress, state, icon, tone, isFinishing } = message
 
 const agentLabel = computed(() => props.words[getAgentLabel(state.value)])
 
-const isFinishing = computed(() => props.dictation?.isFinishing === true)
 const hasWaves = computed(() => state.value.isRecording || isFinishing.value)
 const dictationPreview = useDictationPreview(text, () => props.dictation?.recognition, field)
 const { preview, scrollTop } = dictationPreview
@@ -194,11 +200,7 @@ function hasLines(): boolean {
       {{ state.isRecording ? words.listening : '' }}
     </span>
     <Transition name="message-field-action">
-      <DictateMoreButton
-        v-if="hasMicrophone"
-        :label="words.talkLabel"
-        @click="emit('record', 'start')"
-      />
+      <DictateMoreButton v-if="hasMicrophone" :label="words.talkLabel" :press="microphonePress" />
     </Transition>
     <FloatingButton
       ref="agent"
@@ -206,7 +208,8 @@ function hasLines(): boolean {
       :tone="tone"
       :label="agentLabel"
       :disabled="isFinishing"
-      @click="message.onTap"
+      @pointerdown="agentPress.onPointerDown"
+      @click="agentPress.onClick"
       @contextmenu.prevent
     >
       <MessageCircle v-if="icon === 'chat'" :size="24" fill="currentColor" aria-hidden="true" />

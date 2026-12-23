@@ -1,5 +1,7 @@
 import { computed, onScopeDispose, watch, type ComputedRef, type Ref } from 'vue'
+import type { Timer } from '@/shared/api/timer'
 import { getAgentIcon, getAgentTap, getAgentTone, hasWords, type AgentState } from '../lib/agent'
+import { useHoldPress, type HoldPress } from './useHoldPress'
 
 /** What a message field holds and what it tells its caller. */
 export interface MessageFieldPorts {
@@ -7,28 +9,34 @@ export interface MessageFieldPorts {
   readonly isOpen: Ref<boolean>
   readonly isPinned: () => boolean
   readonly isRecording: () => boolean
+  readonly isFinishing: () => boolean
+  readonly timer: Timer
   readonly send: (text: string) => void
   readonly record: (step: 'start' | 'stop') => void
 }
 
-/** The state of a message field and the tap of its agent button. */
+/** The state of a message field and the presses of its agent button and of the microphone beside it. */
 export interface MessageField {
-  readonly onTap: () => void
+  readonly agentPress: HoldPress
+  readonly microphonePress: HoldPress
   readonly state: ComputedRef<AgentState>
   readonly icon: ComputedRef<ReturnType<typeof getAgentIcon>>
   readonly tone: ComputedRef<ReturnType<typeof getAgentTone>>
+  readonly isFinishing: ComputedRef<boolean>
   readonly close: () => void
   readonly clear: () => void
 }
 
 /**
- * The meaning of each tap of the agent button. It opens the field; in an open,
- * empty field it starts a dictation, and while one runs it stops it; with text
- * in the field it sends the text. The caller owns the dictation: it says
- * whether one runs and writes the recognized words into the text. A pinned
- * field is never closed. Closing keeps the text as a draft; only clearing it
- * or sending it empties the field. A field that closes or is removed while a
- * dictation runs stops the dictation.
+ * The meaning of each press of the agent button. A tap opens the field; in an
+ * open, empty field it starts a dictation, and while one runs it stops it; with
+ * text in the field it sends the text. A finger held where a tap opens the field
+ * or starts a dictation dictates while it is down, and leaves the field open.
+ * The microphone beside the agent button starts a dictation in the same two
+ * ways. The caller owns the dictation: it reports a running one and writes the
+ * recognized words into the text. A pinned field is never closed. Closing keeps
+ * the text as a draft; only clearing it or sending it empties the field. A
+ * field that closes or is removed while a dictation runs stops the dictation.
  */
 export function useMessageField(ports: MessageFieldPorts): MessageField {
   const state = computed<AgentState>(() => ({
@@ -36,6 +44,8 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
     isRecording: ports.isRecording(),
     hasText: hasWords(ports.text.value),
   }))
+
+  const isFinishing = computed(ports.isFinishing)
 
   const stopDictation = (): void => {
     if (ports.isRecording()) ports.record('stop')
@@ -65,16 +75,39 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
     if (!ports.isPinned()) close()
   }
 
-  return {
+  const startDictation = (): void => {
+    ports.record('start')
+  }
+
+  const agentPress = useHoldPress(ports.timer, {
+    canHold: () => !isFinishing.value && ['open', 'start'].includes(getAgentTap(state.value)),
     onTap: () => {
       const tap = getAgentTap(state.value)
       if (tap === 'open') ports.isOpen.value = true
       else if (tap === 'send') sendText()
       else ports.record(tap)
     },
+    onHoldStart: () => {
+      if (!state.value.isOpen) ports.isOpen.value = true
+      startDictation()
+    },
+    onHoldEnd: stopDictation,
+  })
+
+  const microphonePress = useHoldPress(ports.timer, {
+    canHold: () => state.value.isOpen && !state.value.isRecording && !isFinishing.value,
+    onTap: startDictation,
+    onHoldStart: startDictation,
+    onHoldEnd: stopDictation,
+  })
+
+  return {
+    agentPress,
+    microphonePress,
     state,
     icon: computed(() => getAgentIcon(state.value)),
     tone: computed(() => getAgentTone(state.value)),
+    isFinishing,
     close,
     clear,
   }

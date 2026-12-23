@@ -2,13 +2,20 @@
 /** A microphone to the left of the button at the end of a message field: as large as it, without a ground. */
 import { Mic } from '@lucide/vue'
 import { FloatingButton } from '@/shared/ui/floating-button'
+import type { HoldPress } from '../../model/useHoldPress'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ label: string }>()
+defineProps<{ label: string; press: HoldPress }>()
 </script>
 
 <template>
-  <FloatingButton class="numen dictate-more-button" :label="label">
+  <FloatingButton
+    class="numen dictate-more-button"
+    :label="label"
+    @pointerdown="press.onPointerDown"
+    @click="press.onClick"
+    @contextmenu.prevent
+  >
     <Mic :size="24" aria-hidden="true" />
   </FloatingButton>
 </template>
@@ -24,6 +31,10 @@ defineProps<{ label: string }>()
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transform: scale(0.714);
 }
 </style>

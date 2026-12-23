@@ -1,5 +1,7 @@
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createManualTimer } from '@/shared/fixtures/timer'
 import DictationPreview from './DictationPreview.vue'
 import DictationWaves from './DictationWaves.vue'
 import MessageField from './MessageField.vue'
@@ -52,16 +54,6 @@ describe('the agent button at rest', () => {
     await agent().trigger('click')
     expect(field.get('.message-field__box').attributes('inert')).toBeUndefined()
     expect(document.activeElement).not.toBe(field.get('textarea').element)
-    expect(onRecord).not.toHaveBeenCalled()
-  })
-
-  it('does nothing while a finger stays down on it', async () => {
-    const { field, agent, onRecord } = createMessageField()
-    vi.useFakeTimers()
-    await agent().trigger('pointerdown', { button: 0, pointerId: 1 })
-    vi.runAllTimers()
-    vi.useRealTimers()
-    expect(field.emitted('update:open')).toBeUndefined()
     expect(onRecord).not.toHaveBeenCalled()
   })
 })
@@ -213,6 +205,116 @@ describe('a dictation', () => {
     expect(field.findComponent(DictationWaves).exists()).toBe(false)
     await getButton('Start dictation').trigger('click')
     expect(onRecord.mock.calls).toEqual([['start']])
+  })
+})
+
+describe('a finger that holds a button', () => {
+  const createHeldField = (props: Record<string, unknown> = {}) => {
+    const manual = createManualTimer()
+    const onRecord = vi.fn(async (step: string): Promise<void> => {
+      await created.field.setProps({ dictation: step === 'start' ? RECORDING : FINISHING })
+    })
+    const created = createMessageField({ timer: manual.timer, onRecord, ...props })
+    const holdDown = async (name: string) => {
+      const button = created.getButton(name)
+      await button.trigger('pointerdown', { button: 0, pointerId: 1 })
+      manual.fire()
+      await nextTick()
+      return button.element
+    }
+    return { ...created, onRecord, holdDown }
+  }
+
+  const lift = async (target: Element, type = 'pointerup') => {
+    target.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }))
+    await nextTick()
+  }
+
+  const click = async (target: Element) => {
+    target.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+    await nextTick()
+  }
+
+  it('opens the field from the chat button without the focus and dictates while it is down', async () => {
+    const { field, hear, holdDown, onRecord } = createHeldField()
+    const button = await holdDown('Write a message')
+    expect(field.emitted('update:open')).toEqual([[true]])
+    expect(document.activeElement).not.toBe(field.get('textarea').element)
+    expect(button.getAttribute('aria-label')).toBe('Stop dictation')
+    expect(button.isConnected).toBe(true)
+
+    await hear('Buy tomatoes')
+    await lift(button)
+    await field.setProps({ dictation: IDLE })
+    await click(button)
+    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
+    expect(field.emitted('send')).toBeUndefined()
+    expect(field.emitted('update:open')).toEqual([[true]])
+    expect(field.get('textarea').element.value).toBe('Buy tomatoes')
+    expect(document.activeElement).not.toBe(field.get('textarea').element)
+  })
+
+  it('sends the words with the tap after the hold', async () => {
+    const { field, getButton, hear, holdDown } = createHeldField({ open: true })
+    const button = await holdDown('Start dictation')
+    await hear('Buy tomatoes')
+    await lift(button)
+    await field.setProps({ dictation: IDLE })
+    const send = getButton('Send')
+    await send.trigger('pointerdown', { button: 0, pointerId: 1 })
+    await lift(send.element)
+    await click(send.element)
+    expect(field.emitted('send')).toEqual([['Buy tomatoes']])
+  })
+
+  it('dictates from the microphone next to Send, which disappears during the hold', async () => {
+    const { field, holdDown, onRecord } = createHeldField({ open: true, modelValue: 'peas' })
+    const microphone = await holdDown('Start dictation')
+    expect(onRecord.mock.calls).toEqual([['start']])
+    expect(microphone.isConnected).toBe(false)
+    await lift(field.get('.message-field__waves').element)
+    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
+    expect(field.emitted('send')).toBeUndefined()
+    expect(field.emitted('update:open')).toBeUndefined()
+  })
+
+  it('ends the dictation and keeps the words when the system takes the touch away', async () => {
+    const { field, hear, holdDown, onRecord } = createHeldField({ open: true })
+    const button = await holdDown('Start dictation')
+    await hear('Buy tomatoes')
+    await lift(button, 'pointercancel')
+    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
+    expect(field.get('textarea').element.value).toBe('Buy tomatoes')
+  })
+
+  it('ends the dictation once when Escape closes the field', async () => {
+    const { field, holdDown, onRecord } = createHeldField({ open: true })
+    const button = await holdDown('Start dictation')
+    await field.get('textarea').trigger('keydown', { key: 'Escape' })
+    await lift(button)
+    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
+    expect(field.emitted('update:open')).toEqual([[false]])
+  })
+
+  it('ends the dictation once when the field is removed from the screen', async () => {
+    const { field, holdDown, onRecord } = createHeldField({ open: true })
+    await holdDown('Start dictation')
+    field.unmount()
+    await lift(document.body)
+    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
+  })
+
+  it('starts nothing on Send', async () => {
+    const { holdDown, onRecord } = createHeldField({ open: true, modelValue: 'peas' })
+    await holdDown('Send')
+    expect(onRecord).not.toHaveBeenCalled()
+  })
+
+  it.each(['Send', 'Start dictation'])('opens no context menu on %s', (name) => {
+    const { getButton } = createHeldField({ open: true, modelValue: 'peas' })
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    getButton(name).element.dispatchEvent(menu)
+    expect(menu.defaultPrevented).toBe(true)
   })
 })
 

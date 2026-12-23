@@ -103,6 +103,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :inert="places.agent !== 'shown' || undefined"
       :is-pinned="isPinned"
       :words="words.message"
+      :timer="device?.timer"
       :dictation="device?.dictation"
       @send="onSend"
       @record="onRecord"
