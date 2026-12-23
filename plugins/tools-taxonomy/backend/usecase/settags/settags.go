@@ -60,6 +60,9 @@ func New(reader Reader, open func(id domain.VaultID) Vault, recent RecentCodec) 
 	return &UseCase{reader: reader, open: open, recent: recent}
 }
 
+// writeLimit is the most notes one call to the host writes.
+const writeLimit = 1000
+
 // recentFile is the file of the plugin's store folder the recent tags are kept in, and recentLimit the most it holds.
 const (
 	recentFile  = "recent.json"
@@ -75,7 +78,9 @@ type change struct {
 
 // Execute toggles each tag of toggles on the notes at paths and returns one Result for each path, in order. With
 // several notes a tag that every note has is removed from all, and any other is set on all. A note left with no tag
-// loses the key tags. A note that cannot be written costs the others nothing. It remembers the tags it set as recent.
+// loses the key tags. A note that cannot be written costs the others nothing. The error of the first
+// call to the host is returned, and the error of a later call goes to the results of its notes. It remembers the tags it
+// set as recent.
 func (u *UseCase) Execute(ctx context.Context, id domain.VaultID, paths, toggles []string) ([]Result, error) {
 	current, err := u.reader.GetMap(ctx, id)
 	if err != nil {
@@ -119,21 +124,33 @@ func (u *UseCase) ListRecent(ctx context.Context, id domain.VaultID) ([]string, 
 }
 
 func writeChanges(ctx context.Context, writer PropertyWriter, changes []change) ([]host.FrontmatterResult, error) {
-	if len(changes) == 0 {
-		return nil, nil
-	}
 	writes := make([]host.FrontmatterWrite, len(changes))
 	for i, one := range changes {
 		writes[i] = one.write
 	}
-	outcomes, err := writer.WriteFrontmatter(ctx, writes)
-	if err != nil {
-		return nil, fmt.Errorf("write the tags of %d notes: %w", len(writes), err)
-	}
-	if len(outcomes) != len(writes) {
-		return nil, fmt.Errorf("write the tags of %d notes: the host answered for %d", len(writes), len(outcomes))
+	outcomes := make([]host.FrontmatterResult, 0, len(writes))
+	for batch := range slices.Chunk(writes, writeLimit) {
+		results, err := writeBatch(ctx, writer, batch)
+		if err != nil && len(outcomes) == 0 {
+			return nil, err
+		}
+		if err != nil {
+			results = slices.Repeat([]host.FrontmatterResult{{Stat: domain.FileStat{}, Err: err}}, len(batch))
+		}
+		outcomes = append(outcomes, results...)
 	}
 	return outcomes, nil
+}
+
+func writeBatch(ctx context.Context, writer PropertyWriter, batch []host.FrontmatterWrite) ([]host.FrontmatterResult, error) {
+	results, err := writer.WriteFrontmatter(ctx, batch)
+	if err != nil {
+		return nil, fmt.Errorf("write the tags of %d notes: %w", len(batch), err)
+	}
+	if len(results) != len(batch) {
+		return nil, fmt.Errorf("write the tags of %d notes: the host answered for %d", len(batch), len(results))
+	}
+	return results, nil
 }
 
 func getValue(list []string) any {
