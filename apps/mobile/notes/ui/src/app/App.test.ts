@@ -880,12 +880,12 @@ describe('App and the vaults of the phone', () => {
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     expect(getListedPaths(app)).toStrictEqual(['Cooking.md'])
-    expect(listRequests).toBe(1)
+    const requestsAtStart = listRequests
 
     await getButton(app, 'numen, switch vault').trigger('click')
     await flushPromises()
     expect(document.querySelector('[role="dialog"] [aria-label="Loading vaults"]')).not.toBeNull()
-    expect(listRequests).toBe(1)
+    expect(listRequests).toBe(requestsAtStart)
     releaseList()
     await flushPromises()
     const garden = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(

@@ -110,7 +110,8 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 
 /**
  * What a story starts the phone with; `answers` replace the answers of the plugin service, by method; `hasJoinedDevice`
- * adds a device that joined the identity yesterday. The computer the phone links with offers the identity of the computer.
+ * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names
+ * gets no answer. The computer the phone links with offers the identity of the computer.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -123,6 +124,7 @@ export interface PhoneSetup {
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
   readonly usage?: Usage
+  readonly unansweredMethods?: readonly string[]
 }
 
 function createPluginSettings() {
@@ -188,7 +190,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     ListPlans: { plans: PLANS },
     GetUsage: () => setup.usage ?? NO_IDENTITY,
     ...setup.answers,
-  })
+  }, setup.unansweredMethods)
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   const storage = createMemoryStorage()
   const opened: string[] = []
@@ -203,7 +205,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       copy: () => Promise.resolve({ ok: true, value: undefined }),
     },
     settings: createPluginSettings(),
-    subscription: createSubscriptionApi(plugins, 'test.account.service'),
+    subscription: createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi }),
     usage: createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow }),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(
