@@ -24,7 +24,7 @@ let resizeCallbacks: (() => void)[]
 beforeEach(() => {
   containerHeight = 800
   container = document.body.appendChild(document.createElement('div'))
-  container.getBoundingClientRect = () => 
+  container.getBoundingClientRect = () =>
     createRect({ left: 0, top: 0, width: 400, height: containerHeight })
   viewport = new Viewport()
   vi.stubGlobal('visualViewport', viewport)
@@ -60,7 +60,7 @@ const mountAt = (at: { x: number; y: number }) =>
         })
         const setUpPopover = (element: HTMLElement) => {
           Object.defineProperty(element, 'offsetParent', { value: container })
-          element.getBoundingClientRect = () => 
+          element.getBoundingClientRect = () =>
             createRect({ left: position.value.x, top: position.value.y, width: 0, height: 0 })
         }
         const setUpFrame = (element: HTMLElement) => {
