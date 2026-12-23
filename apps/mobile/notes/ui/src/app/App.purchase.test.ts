@@ -87,8 +87,7 @@ async function startApp(core: PhoneCore, store: PlayStore): Promise<VueWrapper> 
   return app
 }
 
-/** The account server gives a paid purchase to the identity, which has the plan Plus then. */
-function createSelling(core: PhoneCore, store: PlayStore): PhoneCoreState['storePurchase'] {
+function createSaleAnswers(core: PhoneCore, store: PlayStore): PhoneCoreState['storePurchase'] {
   return {
     prepare: () => ({ purchaserId: PURCHASER }),
     report: (purchaseToken) => {
@@ -102,7 +101,7 @@ function createSelling(core: PhoneCore, store: PlayStore): PhoneCoreState['store
 async function startPhone(state: Partial<PhoneCoreState> = {}, play: PlayStoreSetup = {}) {
   const store = createPlayStore(play)
   const core = createPhoneCore({ subscription: NO_SUBSCRIPTION, ...state })
-  if (state.storePurchase === undefined) core.state.storePurchase = createSelling(core, store)
+  if (state.storePurchase === undefined) core.state.storePurchase = createSaleAnswers(core, store)
   return { core, store, app: await startApp(core, store) }
 }
 
@@ -112,7 +111,6 @@ async function openSubscription(state: Partial<PhoneCoreState> = {}, play: PlayS
   return started
 }
 
-/** Lets the server refuse the purchase for `error`, with `subscription` as the one the identity has then. */
 function refuseReport(core: PhoneCore, error: string, subscription: object = NO_SUBSCRIPTION): void {
   core.state.storePurchase = {
     ...core.state.storePurchase,
@@ -135,7 +133,7 @@ const has = (app: VueWrapper, testId: string): boolean => app.find(`[data-testid
 
 const readPage = (): string => document.body.textContent
 
-const listReported = (core: PhoneCore): readonly object[] => core.getRequests('ReportStorePurchase')
+const listReports = (core: PhoneCore): readonly object[] => core.getRequests('ReportStorePurchase')
 
 const createReport = (purchaseToken: string) => ({ store: 'googlePlay', purchaseToken })
 
@@ -242,7 +240,7 @@ describe('the plans', () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('14,00 € / month, renewed automatically')
   })
 
-  it('are not said to be changeable, which the phone cannot do yet', async () => {
+  it('have no row that changes the plan', async () => {
     const { app } = await openSubscription()
 
     expect(app.text()).toContain('Your vaults on all your devices, with the Numen agent and dictation.')
@@ -272,7 +270,7 @@ describe('a purchase', () => {
 
     expect(core.getRequests('PrepareStorePurchase')).toEqual([{ plan: 'plus-month', store: 'googlePlay' }])
     expect(store.requests).toEqual([{ productId: 'plus', basePlanId: 'monthly', purchaserId: PURCHASER }])
-    expect(listReported(core)).toEqual([createReport('invented-token-1')])
+    expect(listReports(core)).toEqual([createReport('invented-token-1')])
     expect(app.text()).toContain('Plus monthly')
     expect(findPlans(app)).toHaveLength(0)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
@@ -294,6 +292,18 @@ describe('a purchase', () => {
     expect(core.countCalls('PrepareStorePurchase')).toBe(1)
   })
 
+  it('is dropped when the settings are closed before Google opens', async () => {
+    const { core, store } = await openSubscription()
+    const prepare = core.hold('PrepareStorePurchase')
+    await subscribeToPlus()
+    await tap('Back')
+    await tap('Back')
+    await prepare.answer()
+
+    expect(core.countCalls('PrepareStorePurchase')).toBe(1)
+    expect(store.requests).toEqual([])
+  })
+
   it('closed in the dialog of Google leaves the plans without a text, and another one can start', async () => {
     const { app, core, store } = await openSubscription()
     store.state.dialogEnd = 'closes'
@@ -302,14 +312,14 @@ describe('a purchase', () => {
     expect(store.requests).toHaveLength(1)
     expect(findPlans(app)).toHaveLength(4)
     expectNoText()
-    expect(listReported(core)).toEqual([])
+    expect(listReports(core)).toEqual([])
 
     store.state.dialogEnd = 'pays'
     await subscribeToPlus()
     expect(app.text()).toContain('Plus monthly')
   })
 
-  it('that finishes after Google rejected it is reported once Google tells of it', async () => {
+  it('is reported after a rejected purchase when Google sends a change', async () => {
     const { app, core, store } = await openSubscription()
     store.state.dialogEnd = 'fails'
     await subscribeToPlus()
@@ -318,7 +328,7 @@ describe('a purchase', () => {
     store.pay('invented-late')
     await tellOfChange(store)
 
-    expect(listReported(core)).toEqual([createReport('invented-late')])
+    expect(listReports(core)).toEqual([createReport('invented-late')])
     expect(app.text()).toContain('Plus monthly')
     expectNoText()
   })
@@ -329,7 +339,7 @@ describe('a purchase', () => {
 
     await subscribeToPlus()
 
-    expect(listReported(core)).toEqual([createReport('invented-paid')])
+    expect(listReports(core)).toEqual([createReport('invented-paid')])
     expect(core.countCalls('PrepareStorePurchase')).toBe(0)
     expect(store.requests).toEqual([])
     expect(app.text()).toContain('Plus monthly')
@@ -416,7 +426,7 @@ describe('a purchase that is not possible', () => {
 
     expect(app.text()).toContain(NOT_SOLD)
     expect(findPlans(app)).toHaveLength(0)
-    expect(listReported(core)).toEqual([])
+    expect(listReports(core)).toEqual([])
   })
 
   it.each([
@@ -452,10 +462,10 @@ describe('a paid purchase the server did not answer', () => {
     expect(app.text()).toContain(NOT_CONFIRMED)
     expect(findPlans(app)).toHaveLength(0)
 
-    core.state.storePurchase = createSelling(core, store)
+    core.state.storePurchase = createSaleAnswers(core, store)
     await returnToApp()
 
-    expect(new Set(listReported(core).map((one) => JSON.stringify(one))).size).toBe(1)
+    expect(new Set(listReports(core).map((one) => JSON.stringify(one))).size).toBe(1)
     expect(app.text()).toContain('Plus monthly')
     expectNoText()
   })
@@ -499,7 +509,7 @@ describe('an identity that has a subscription', () => {
 
     await subscribeToPlus()
 
-    expect(listReported(core)).toHaveLength(1)
+    expect(listReports(core)).toHaveLength(1)
     expect(app.text()).toContain('Max monthly')
     expect(findPlans(app)).toHaveLength(0)
     expectNoText()
@@ -520,7 +530,7 @@ describe('an identity that has a subscription', () => {
 })
 
 describe('a Google account that pays for another identity', () => {
-  it('buys nothing, and the text stands between the plans and the rows under them', async () => {
+  it('buys nothing and shows the text between the plans and the rows under them', async () => {
     const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
 
     await subscribeToPlus()
@@ -538,7 +548,7 @@ describe('a Google account that pays for another identity', () => {
     const { app, core, store } = await startPhone({}, { purchases: [PAID] })
     refuseReport(core, 'otherIdentity')
     await returnToApp()
-    expect(listReported(core).length).toBeGreaterThan(0)
+    expect(listReports(core).length).toBeGreaterThan(0)
     core.state.subscription = NO_SUBSCRIPTION
     const restarted = await startApp(core, store)
     await openSettings('subscription')
@@ -572,10 +582,10 @@ describe('a paid purchase that was not reported', () => {
   it('is reported at the start, and the subscription and the usage are read again', async () => {
     const store = createPlayStore({ purchases: [PAID] })
     const core = createPhoneCore({ subscription: NO_SUBSCRIPTION })
-    core.state.storePurchase = createSelling(core, store)
+    core.state.storePurchase = createSaleAnswers(core, store)
     const report = core.hold('ReportStorePurchase')
     await startApp(core, store)
-    expect(listReported(core)).toEqual([createReport('invented-paid')])
+    expect(listReports(core)).toEqual([createReport('invented-paid')])
     const usageReads = core.countCalls('GetUsage')
     expect(core.countCalls('GetSubscription')).toBe(0)
 
@@ -594,7 +604,7 @@ describe('a paid purchase that was not reported', () => {
 
     await trigger(store)
 
-    expect(listReported(core)).toEqual([createReport('invented-paid')])
+    expect(listReports(core)).toEqual([createReport('invented-paid')])
   })
 
   it('is reported once for triggers at the same moment, and again after a report that failed', async () => {
@@ -608,11 +618,11 @@ describe('a paid purchase that was not reported', () => {
     store.tellOfChange()
     await flushPromises()
     await tellOfChange(store)
-    expect(listReported(core)).toHaveLength(1)
+    expect(listReports(core)).toHaveLength(1)
 
     await report.answer()
     await returnToApp()
-    expect(listReported(core)).toHaveLength(2)
+    expect(listReports(core)).toHaveLength(2)
   })
 
   it('is reported once by the purchase and a trigger at the same moment', async () => {
@@ -629,7 +639,7 @@ describe('a paid purchase that was not reported', () => {
     await subscribeToPlus()
     await returnToApp()
     await tellOfChange(store)
-    expect(listReported(core)).toEqual([createReport('invented-token-1')])
+    expect(listReports(core)).toEqual([createReport('invented-token-1')])
 
     await report.answer()
 
@@ -639,8 +649,8 @@ describe('a paid purchase that was not reported', () => {
   it('is each reported when there are two', async () => {
     const { core } = await startPhone({}, { purchases: [PAID, { ...PAID, purchaseToken: 'invented-second' }] })
 
-    expect(listReported(core)).toHaveLength(2)
-    expect(listReported(core)).toEqual(
+    expect(listReports(core)).toHaveLength(2)
+    expect(listReports(core)).toEqual(
       expect.arrayContaining([createReport('invented-paid'), createReport('invented-second')]),
     )
   })

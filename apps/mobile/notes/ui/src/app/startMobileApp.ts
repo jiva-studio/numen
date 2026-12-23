@@ -54,7 +54,7 @@ import { createIdentityApis } from './createIdentityApis'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
-import { startPhonePlugins } from './plugins/startPhonePlugins'
+import { startShippedPlugins } from './plugins/startShippedPlugins'
 
 /** The health item Numen Compute reports while its limit is reached; its text names the day the limit ends. */
 const COMPUTE_LIMIT = 'md.numen.compute/limit'
@@ -138,10 +138,6 @@ function createChangeReporter(
   }
 }
 
-function getShippedPlugins(): readonly string[] {
-  return JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
-}
-
 function createLimitLineReader(health: PluginHealthApi): () => Promise<string | undefined> {
   return async () => {
     const lines = await health.readHealthLines()
@@ -198,9 +194,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  const loading = pluginSettings.api
-    .read()
-    .then(() => startPhonePlugins(phone, getShippedPlugins()))
+  const loading = startShippedPlugins(phone, pluginSettings.api)
   runInBackground(loading, reportFailure)
   const { searchSettings, settingsState } = createSettingsServices(transport, clients, {
     identity,

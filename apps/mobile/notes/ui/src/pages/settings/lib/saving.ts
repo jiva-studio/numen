@@ -8,6 +8,7 @@ const MONTHS_IN_YEAR = 12
  * Empty unless every size is sold by the month and by the year, every size saves and all prices are in one currency.
  */
 export function getSavingText(plans: readonly OfferedPlan[]): string {
+  if (new Set(plans.map((plan) => plan.currency)).size > 1) return ''
   const sizes = [...new Set(plans.map((plan) => plan.quotaBytes))]
   const shares = sizes.map((quotaBytes) => {
     const month = plans.find((plan) => plan.quotaBytes === quotaBytes && !plan.isYearly)

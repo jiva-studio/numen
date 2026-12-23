@@ -6,7 +6,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { asFailure, asValue, type Result } from '@numen/result'
 
 /** The message and the code of every rejection of the native plugin. */
-export const PLAY_BILLING_FAILED = 'failed'
+const PLAY_BILLING_FAILED = 'failed'
 
 export type PlayBillingFailure = typeof PLAY_BILLING_FAILED
 
@@ -20,13 +20,13 @@ export interface PlanOffer {
 }
 
 /** The base plan to buy, and the id of the account server that Google keeps with the purchase. */
-export interface PurchaseRequest {
+interface PurchaseRequest {
   readonly productId: string
   readonly basePlanId: string
   readonly purchaserId: string
 }
 
-export type PurchaseResult =
+type PurchaseResult =
   | { readonly result: 'purchased'; readonly purchaseToken: string }
   | { readonly result: 'cancelled' }
 
@@ -55,7 +55,7 @@ export interface PlayBillingApi {
   watchPurchases(listener: () => void): () => void
 }
 
-export const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling', {
+const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling', {
   web: import.meta.env.DEV
     ? () => import('./playBillingDev').then((dev) => dev.createDevPlayBilling())
     : undefined,

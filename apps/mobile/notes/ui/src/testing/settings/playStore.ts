@@ -7,8 +7,6 @@ import {
   createPlayBillingApi,
   type PlanOffer,
   type PlayBillingPlugin,
-  type PurchaseRequest,
-  type PurchaseResult,
   type StorePurchase,
 } from '@/shared/api/playBilling'
 
@@ -49,7 +47,7 @@ export interface PlayStoreSetup {
   readonly isAway?: boolean
 }
 
-function createHeld() {
+function createGate() {
   let release = (): void => undefined
   const promise = new Promise<undefined>((resolve) => {
     release = () => resolve(undefined)
@@ -65,22 +63,22 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     dialogEnd: 'pays' as DialogEnd,
   }
   const calls: string[] = []
-  const requests: PurchaseRequest[] = []
+  const requests: Parameters<PlayBillingPlugin['purchase']>[0][] = []
   const listeners = new Set<() => void>()
   let openDialog: Promise<undefined> | undefined
   let heldOffers: Promise<undefined> | undefined
 
   const reject = (): Promise<never> => Promise.reject(Object.assign(new Error('failed'), { code: 'failed' }))
 
-  const pay = (purchaseToken: string): void => {
+  const addPurchase = (purchaseToken: string): void => {
     state.purchases.push({ purchaseToken, isAcknowledged: false, purchasedAt: 0 })
   }
 
-  async function finishDialog(purchaseToken: string): Promise<PurchaseResult> {
+  async function finishDialog(purchaseToken: string): ReturnType<PlayBillingPlugin['purchase']> {
     await openDialog
     if (state.dialogEnd === 'closes') return { result: 'cancelled' }
     if (state.dialogEnd === 'fails') return reject()
-    pay(purchaseToken)
+    addPurchase(purchaseToken)
     return { result: 'purchased', purchaseToken }
   }
 
@@ -122,7 +120,7 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     requests,
     countCalls: (name: string): number => calls.filter((one) => one === name).length,
     /** Pays for a subscription outside a running purchase. */
-    pay,
+    pay: addPurchase,
     tellOfChange: (): void => {
       for (const listener of listeners) listener()
     },
@@ -134,15 +132,15 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     },
     /** Keeps the dialog of Google open until the returned call ends it. */
     holdDialog: (): (() => void) => {
-      const held = createHeld()
-      openDialog = held.promise
-      return held.release
+      const gate = createGate()
+      openDialog = gate.promise
+      return gate.release
     },
     /** Holds back the offers until the returned call gives them. */
     holdOffers: (): (() => void) => {
-      const held = createHeld()
-      heldOffers = held.promise
-      return held.release
+      const gate = createGate()
+      heldOffers = gate.promise
+      return gate.release
     },
   }
 }

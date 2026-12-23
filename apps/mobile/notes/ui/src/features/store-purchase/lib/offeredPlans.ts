@@ -10,8 +10,17 @@ export interface OfferedPlan extends SubscriptionPlan {
 
 /** The plans that have an offer, in the order of `plans`, each with the price of its offer. */
 export function getOfferedPlans(
-  _plans: readonly SubscriptionPlan[],
-  _offers: readonly PlanOffer[],
+  plans: readonly SubscriptionPlan[],
+  offers: readonly PlanOffer[],
 ): readonly OfferedPlan[] {
-  return []
+  return plans.flatMap((plan) => {
+    const offer = offers.find(
+      (one) =>
+        one.productId === plan.googlePlay?.productId &&
+        one.basePlanId === plan.googlePlay.basePlanId,
+    )
+    if (offer === undefined) return []
+    const { price, priceMicros, currency } = offer
+    return [{ ...plan, price, priceMicros, currency }]
+  })
 }

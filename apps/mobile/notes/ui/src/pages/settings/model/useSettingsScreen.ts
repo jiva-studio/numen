@@ -1,8 +1,8 @@
 /**
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the Account page, the
- * settings of the plugins, the subscription and a purchase of it, the problems they make, and whether semantic search is on, null on a phone
- * without it. Each starts with what the app knows and is read again here, the subscription also whenever the phone has
- * another identity and on each return to the app.
+ * settings of the plugins, the subscription and a purchase of it, the problems they make, and whether semantic search
+ * is on, null on a phone without it. Each starts with what the app knows and is read again here, the subscription also
+ * whenever the phone has another identity and on each return to the app.
  */
 import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -29,6 +29,7 @@ export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) 
     useStorePurchase({
       purchases: apis.purchases,
       subscription: apis.subscription,
+      getAccount: () => sync.phoneIdentity.value?.accountFingerprint,
       hasBackup: () => sync.phoneIdentity.value?.isBackedUp === true,
     }),
   )

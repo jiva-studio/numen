@@ -40,7 +40,7 @@ const screen = useSettingsScreen(props.apis, props.start)
 const themes = useThemeChoice(props.apis.themes)
 const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
 const { link } = screen.account
-const account = useAccountSteps(sync, nav)
+const account = useAccountSteps(sync, nav, subscription.purchase.backup)
 const sections = computed(() =>
   (SECTIONS as { sections: readonly Section[] }).sections.filter((one) => hasContent(one)),
 )
@@ -86,7 +86,7 @@ function onOpenProblem(id: string): void {
   const problem = problems.find(id)
   if (!problem) return
   if (page.value !== problem.section) nav.open(problem.section)
-  if (problem.page === 'words') runInBackground(account.openWords(), reportFailure)
+  if (problem.page === 'words') account.showWords()
 }
 
 function onFootAct(id: string): void {

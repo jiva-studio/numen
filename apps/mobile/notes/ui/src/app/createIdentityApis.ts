@@ -10,7 +10,8 @@ import type { PluginCaller } from '@/shared/api/pluginService'
 
 /**
  * Creates the calls of the identity and what the phone keeps for it in its storage: the usage of the allowance, the
- * subscription and the purchases of it. The first two start to load at once, and load again after each call that may change the identity.
+ * subscription and the purchases of it. The first two start to load at once, and load again after each call that may
+ * change the identity.
  */
 export function createIdentityApis(
   clients: MobileClients,
@@ -30,12 +31,12 @@ export function createIdentityApis(
     storage,
     identity,
   })
-  const purchases = createStorePurchases({
+  const storePurchases = createStorePurchases({
     plugins: core.plugins,
     service: core.accountService,
     play: createPlayBillingApi(),
     subscription,
     usage,
   })
-  return { storage, identity, usage, subscription, purchases }
+  return { storage, identity, usage, subscription, purchases: storePurchases }
 }

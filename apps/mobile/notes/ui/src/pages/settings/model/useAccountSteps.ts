@@ -1,14 +1,21 @@
 /**
  * The pages of the identity under its own, over the identity and its recovery words: the new words (`create`), the
  * kept ones (`words`), the check of three of them (`check`) and the restore from the 12 words (`restore`). The action
- * a page floats beside Back moves to the page that follows, or back once the step is done.
+ * a page floats beside Back moves to the page that follows, or back once the step is done. A purchase that waits for the
+ * check of the words (`backup`) goes on after it.
  */
 import { computed } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
+import type { StorePurchaseState } from '@/features/store-purchase'
+import { createPurchaseBackup } from './purchaseBackup'
 import type { SettingsNav } from './useSettingsNav'
 import type { SyncState } from './useSyncPage'
 
-export function useAccountSteps(sync: SyncState, nav: SettingsNav) {
+export function useAccountSteps(
+  sync: SyncState,
+  nav: SettingsNav,
+  backup: StorePurchaseState['backup'],
+) {
   const { recoveryWords, create, steps } = sync
   const words = computed(() => (nav.page.value === 'create' ? create.words.value : recoveryWords.shown.value))
 
@@ -54,13 +61,15 @@ export function useAccountSteps(sync: SyncState, nav: SettingsNav) {
     if (page === 'create') create.clear()
   }
 
+  const wordSteps = createPurchaseBackup({ openWords, confirm, leave }, nav, backup)
+
   return {
     words,
     startCreate,
     startRestore,
-    openWords,
-    confirm,
-    leave,
+    showWords: (): void => runInBackground(wordSteps.openWords(), reportFailure),
+    confirm: wordSteps.confirm,
+    leave: wordSteps.leave,
     share: (): Promise<void> => recoveryWords.handOff.share(words.value),
     copy: (): Promise<void> => recoveryWords.handOff.copy(words.value),
   }

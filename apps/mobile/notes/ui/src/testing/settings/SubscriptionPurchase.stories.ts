@@ -23,7 +23,7 @@ export const PurchaseOtherCurrency: Story = {
   },
 }
 
-/** Google Play sells nothing on this phone: the reason stands in place of the plans. */
+/** Google Play sells nothing on this phone: the reason replaces the plans. */
 export const PurchaseUnavailable: Story = {
   args: { setup: { subscription, play: { isAway: true } }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
@@ -33,7 +33,7 @@ export const PurchaseUnavailable: Story = {
   },
 }
 
-/** The Google account pays for another identity: the reason stands under the plans. */
+/** The Google account pays for another identity: the reason is under the plans. */
 export const PurchaseOtherIdentity: Story = {
   args: {
     setup: {

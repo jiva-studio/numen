@@ -4,7 +4,6 @@ import {
   createPlayBillingApi,
   type PlanOffer,
   type PlayBillingPlugin,
-  type PurchaseRequest,
   type StorePurchase,
 } from './playBilling'
 
@@ -20,7 +19,7 @@ const PURCHASE: StorePurchase = {
   isAcknowledged: false,
   purchasedAt: 1_700_000_000_000,
 }
-const REQUEST: PurchaseRequest = {
+const REQUEST: Parameters<PlayBillingPlugin['purchase']>[0] = {
   productId: 'sync_100gb',
   basePlanId: 'monthly',
   purchaserId: 'purchaser-1',

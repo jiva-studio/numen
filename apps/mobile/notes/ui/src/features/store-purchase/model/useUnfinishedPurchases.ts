@@ -1,4 +1,6 @@
-import { watch } from 'vue'
+import { onScopeDispose, watch } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
+import { watchScreenShown } from '@/shared/api/screen'
 import type { StorePurchases } from '../api/storePurchases'
 
 /**
@@ -7,5 +9,26 @@ import type { StorePurchases } from '../api/storePurchases'
  * server nothing when there is none. Stops with the scope that called it.
  */
 export function useUnfinishedPurchases(getPurchases: () => StorePurchases | undefined): void {
-  watch(getPurchases, () => undefined)
+  let stopWatchingStore = (): void => undefined
+
+  function check(): void {
+    const purchases = getPurchases()
+    if (purchases) runInBackground(purchases.reportUnfinished(), reportFailure)
+  }
+
+  watch(
+    getPurchases,
+    (purchases) => {
+      stopWatchingStore()
+      // Google keeps no event sent while no listener is added.
+      stopWatchingStore = purchases?.play.watchPurchases(check) ?? (() => undefined)
+      check()
+    },
+    { immediate: true },
+  )
+  const stopShown = watchScreenShown(check)
+  onScopeDispose(() => {
+    stopWatchingStore()
+    stopShown()
+  })
 }
