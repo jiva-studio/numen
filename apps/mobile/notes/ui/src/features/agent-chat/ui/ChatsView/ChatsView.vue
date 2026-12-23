@@ -39,6 +39,7 @@ function onOpen(id: string): void {
   box-sizing: border-box;
   block-size: 100%;
   overflow-y: auto;
+  touch-action: pan-y;
   padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }
 

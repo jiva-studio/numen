@@ -34,8 +34,33 @@ const sendPointer: BrowserCommand<[step: PointerStep, at?: Position]> = async (
   if (step === 'up') await page.mouse.up()
 }
 
+const DRAG_STEPS = 10
+
+const dragFinger: BrowserCommand<[from: Position, to: Position]> = async (
+  { page, context },
+  from,
+  to,
+) => {
+  // The DevTools protocol of Chromium sends real touches: the browser decides whether the drag scrolls the page.
+  const devtools = await context.newCDPSession(page)
+  await devtools.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: from.x, y: from.y }],
+  })
+  for (let step = 1; step <= DRAG_STEPS; step += 1) {
+    const part = step / DRAG_STEPS
+    await devtools.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }],
+    })
+  }
+  await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await devtools.detach()
+}
+
 declare module 'vitest/browser' {
   interface BrowserCommands {
+    dragFinger: (from: Position, to: Position) => Promise<void>
     sendPointer: (step: PointerStep, at?: Position) => Promise<void>
     sweep: (from: Position, to: Position) => Promise<void>
   }
@@ -100,6 +125,6 @@ export const getStoryBrowser = () => {
       },
       { browser: 'webkit' as const },
     ],
-    commands: { sweep },
+    commands: { dragFinger, sweep },
   }
 }
