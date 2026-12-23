@@ -72,12 +72,12 @@ describe('the scroll of a message field', () => {
     expect(await scrollAfter(() => (isWide.value = true))).toBe(0)
   })
 
-  it('does nothing once the field is gone', async () => {
+  it('keeps the scroll after the field is removed', async () => {
     const { field, scrollAfter } = await createField()
     expect(await scrollAfter(() => (field.value = null))).toBe(0)
   })
 
-  it('tells a text longer than the field from one that fits', async () => {
+  it('returns true for a text longer than the field and false for a shorter one', async () => {
     const { input, text, isLong } = await createField()
     text.value = 'a longer draft'
     await nextTick()
