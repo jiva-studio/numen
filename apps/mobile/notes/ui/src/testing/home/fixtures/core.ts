@@ -1,8 +1,8 @@
 /**
  * A core held in memory for the phone screen: the two made-up vaults of the phone with their files, notes and
- * relations, the vault it shows, and one vault in Numen Sync. It finds a note by the words of its prose, makes a note
- * at the top of the vault, joined to the note it is made from, tells who listens that the vault changed, and refuses
- * a name a file already has. The vaults of Numen Sync are the Sync plugin's, so that one call is stood in for at the
+ * relations, the vault it shows, and one vault in Numen Sync. It finds a note by the words of its prose or its title,
+ * joins two notes, makes a note at the top of the vault, joined to the note it is made from, tells who listens that
+ * the vault changed, and refuses a name a file already has. The vaults of Numen Sync are the Sync plugin's, so that one call is stood in for at the
  * edge, in the window's own types.
  */
 import { NOTE_ERROR_CODE, NOTE_ROLE, SEARCH_MODE, type NoteRoleCode } from '@numen/core-client'
@@ -10,7 +10,7 @@ import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { findText, getGraph } from './reading'
+import { findText, findTitles, getGraph } from './reading'
 import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
 
 /** The one health item of the phone: the monthly limit is reached. */
@@ -90,6 +90,13 @@ const SIDES: Partial<Record<NoteRoleCode, 'parents' | 'children' | 'jumps'>> = {
   [NOTE_ROLE.JUMP]: 'jumps',
 }
 
+/** The side of a note that names the note it is joined to, by the role that note has to it. */
+const OWN_SIDES: Partial<Record<NoteRoleCode, 'parents' | 'children' | 'jumps'>> = {
+  [NOTE_ROLE.PARENT]: 'parents',
+  [NOTE_ROLE.CHILD]: 'children',
+  [NOTE_ROLE.JUMP]: 'jumps',
+}
+
 /** The core of the phone screen and the clients the page reaches it through. */
 export function createStoryCore(
   trouble: StoryTrouble = {},
@@ -129,6 +136,14 @@ export function createStoryCore(
         const side = SIDES[request.role]
         return side ? addNote(request.title, { [side]: [request.from] }) : {}
       },
+      createNoteConnectionSide: ({ from, to, side }) => {
+        const own = side ? OWN_SIDES[side.role] : undefined
+        if (!own) return { isInvalid: true }
+        const joined = getVault().entries.find((entry) => entry.path === from)?.[own] ?? []
+        setEntry(from, { [own]: [...joined, to] })
+        for (const listen of listeners) listen({ paths: [from] })
+        return {}
+      },
       getOpeningNote: () => ({ note: { path: getVault().home } }),
       readNote: (request) => ({
         body: getVault().entries.find((entry) => entry.path === request.path)?.body ?? '',
@@ -156,6 +171,9 @@ export function createStoryCore(
       },
     },
     search: {
+      searchNames: (request) => ({
+        matches: findTitles(getVault().entries, request.query, request.limit),
+      }),
       searchText: (request) => ({
         results:
           request.mode === SEARCH_MODE.WORDS ? findText(getVault().entries, request.query) : [],

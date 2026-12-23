@@ -1,9 +1,9 @@
 /**
- * A finger on the plex of the phone: resting on a note and dragging makes a line to a new note, whose title is typed
- * where the finger is lifted; a quick move sideways goes to the next view.
+ * A finger on the plex of the phone: resting on a note and dragging makes a line to a new note, or to a note the vault
+ * has, whose title is typed where the finger is lifted; a quick move sideways goes to the next view.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getPointerPosition } from '@numen/ui/testing'
 import { createNote } from './fixtures/entries'
 import { lowerKeyboard, raiseKeyboard, type KeyboardEffect } from './fixtures/keyboard'
@@ -26,6 +26,25 @@ const GARDEN: readonly StoryVault[] = [
   },
 ]
 
+/** Two vaults, each with a note whose title starts with "Light"; the one of the open vault is in a folder. */
+const COAST: readonly StoryVault[] = [
+  {
+    id: 'coast',
+    name: 'Coast',
+    home: 'Harbour.md',
+    entries: [
+      createNote('Harbour.md', ['# Harbour']),
+      createNote('trips/Lighthouse.md', ['# Lighthouse']),
+    ],
+  },
+  {
+    id: 'workshop',
+    name: 'Workshop',
+    home: 'Light bulbs.md',
+    entries: [createNote('Light bulbs.md', ['# Light bulbs'])],
+  },
+]
+
 const meta: Meta = {
   title: 'Phone/Drag on the plex',
   ...PHONE_STORY,
@@ -45,8 +64,8 @@ type Story = StoryObj
 const getView = (canvasElement: HTMLElement, name: string) =>
   within(canvasElement).getByLabelText(name, { selector: 'section[aria-hidden]' })
 
-const findNote = async (canvasElement: HTMLElement) => {
-  const note = await within(canvasElement).findByLabelText('Garden, focus')
+const findNote = async (canvasElement: HTMLElement, title = 'Garden') => {
+  const note = await within(canvasElement).findByLabelText(`${title}, focus`)
   await waitFor(() => expect(note).toBeVisible())
   return note
 }
@@ -99,5 +118,33 @@ export const GoesToTheNotesOnASwipe: Story = {
     await waitFor(() => expect(getView(canvasElement, 'Notes')).not.toHaveAttribute('inert'))
     await expect(getView(canvasElement, 'Plex')).toHaveAttribute('inert')
     await expect(within(canvasElement).queryByLabelText('New thought')).toBeNull()
+  },
+}
+
+/** A typed part of a title lists the note of the open vault; choosing it links the note and makes no other. */
+export const LinksANoteTheVaultHas: Story = {
+  parameters: { onPhone: COAST },
+  play: async ({ canvasElement, loaded }) => {
+    const { getEntries } = loaded['phone'] as { getEntries: () => StoryVault['entries'] }
+    const place = getScreenPosition(canvasElement, 0.5, 0.75)
+    await dragLineFromNote(await findNote(canvasElement, 'Harbour'), place)
+    const field = await findTitleField(canvasElement)
+    const popover = within(await within(canvasElement).findByLabelText('New thought'))
+
+    await userEvent.type(field, 'Light')
+
+    await waitFor(() =>
+      expect(popover.getAllByRole('option').map((option) => option.textContent.trim())).toEqual([
+        'Create "Light"',
+        'Lighthouse',
+      ]),
+    )
+    await userEvent.click(popover.getByRole('option', { name: 'Lighthouse' }))
+
+    await expect(await within(canvasElement).findByLabelText('Lighthouse, child')).toBeVisible()
+    await expect(getEntries().map((entry) => entry.path)).toEqual([
+      'Harbour.md',
+      'trips/Lighthouse.md',
+    ])
   },
 }

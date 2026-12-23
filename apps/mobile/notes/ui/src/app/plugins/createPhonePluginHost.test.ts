@@ -122,7 +122,7 @@ async function startPlex(
     commands: createNoteCommands(() => {
       asked.newNotes += 1
     }),
-    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes)),
+    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
     settings,
     wire: { origin: 'http://127.0.0.1:41000', token: 'phone-token' },
