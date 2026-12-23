@@ -72,10 +72,7 @@ describe('a turn of a chat', () => {
         turn: {
           isMine: false,
           text: '',
-          changes: [
-            { action: 'Write Note', path: 'Plans/Beds 2027.md' },
-            { action: 'Write Note', path: 'Lists/seeds.md' },
-          ],
+          changes: [{ path: 'Plans/Beds 2027.md' }, { path: 'Lists/seeds.md' }],
         },
         files: [{ ...FILES[0]!, path: 'Lists/seeds.md', title: 'Seeds to buy' }],
       },
@@ -92,10 +89,7 @@ describe('a turn of a chat', () => {
         turn: {
           isMine: false,
           text: '',
-          changes: [
-            { action: 'Write Note', path: 'Seeds.md' },
-            { action: 'Remove Notes', path: 'Old list.md', isDeleted: true },
-          ],
+          changes: [{ path: 'Seeds.md' }, { path: 'Old list.md', isDeleted: true }],
         },
         files: FILES,
       },
@@ -109,7 +103,7 @@ describe('a turn of a chat', () => {
         turn: {
           isMine: false,
           text: 'Added peas',
-          changes: [{ action: 'Write Note', path: 'Seeds.md' }],
+          changes: [{ path: 'Seeds.md' }],
           run: 'run-peas',
           undo: { isOffered: false, note: 'Undone: Seeds' },
         },

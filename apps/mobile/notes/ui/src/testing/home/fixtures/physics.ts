@@ -109,8 +109,7 @@ export const createNoteAgent = (notes: NoteApi): Agent => ({
     if (!created.ok) return asFailure(created.error)
     return asValue({
       text: `Added “${NEW_NOTE}” under Entropy.`,
-      action: `note create ${NEW_NOTE}`,
-      path: created.value,
+      changes: [{ path: created.value }],
       run: 'run-note',
     })
   },

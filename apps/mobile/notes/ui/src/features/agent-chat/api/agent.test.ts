@@ -213,7 +213,7 @@ describe('the agent of the core', () => {
     expect(JSON.parse(toolContext['app/screen'] ?? 'null')).toStrictEqual(screen)
   })
 
-  it('shows each step and the text as they arrive, and answers with what the agent changed', async () => {
+  it('shows each step and the text as they arrive, and answers with the text and the run that changed a note', async () => {
     const core = createAgentCore([
       toFrame({ case: 'toolCall', value: READ }),
       toFrame({ case: 'toolCall', value: WRITE }),
@@ -246,8 +246,6 @@ describe('the agent of the core', () => {
       ok: true,
       value: {
         text: 'Added peas',
-        action: 'note write Seeds 2027',
-        path: 'Plans/Seeds 2027.md',
         run,
       },
     })
@@ -300,8 +298,6 @@ describe('the agent of the core', () => {
       ok: true,
       value: {
         text: LIMIT.text,
-        action: 'note write Seeds 2027',
-        path: 'Plans/Seeds 2027.md',
         run,
       },
     })

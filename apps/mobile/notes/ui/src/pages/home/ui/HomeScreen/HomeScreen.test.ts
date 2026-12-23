@@ -13,6 +13,7 @@ import { createFileTextApi } from '@/features/file-text'
 import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { createRunHistory, type HistoryWrite } from '@/shared/testing/runHistory'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import {
@@ -916,11 +917,12 @@ describe('the reminder to back up the identity', () => {
 })
 
 function createAgentOfTheCore(
-  changes: readonly acp.ToolCall[],
+  changes: readonly (acp.ToolCall & { readonly writes?: readonly HistoryWrite[] })[],
   undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },
 ) {
   const tasks: acp.TaskRequest[] = []
   const undos: Array<{ vaultId: string; run: string }> = []
+  const history = createRunHistory('notebook')
   const frame = (update: MessageInitShape<typeof acp.TaskFrameSchema>['update']) => ({
     frame: {
       case: 'data' as const,
@@ -930,9 +932,12 @@ function createAgentOfTheCore(
   const transport = createCoreTransport({
     connectionCalls: {
       call: async function* (request) {
-        tasks.push(fromBinary(acp.TaskRequestSchema, request.payload))
+        const task = fromBinary(acp.TaskRequestSchema, request.payload)
+        tasks.push(task)
         for (const change of changes) {
           yield frame({ case: 'toolCall', value: change })
+          const written = change.locations.map(({ path }) => ({ kind: 'write' as const, path }))
+          history.add(task.toolContext['app/run'] ?? '', change.writes ?? written)
           yield frame({
             case: 'toolCallUpdate',
             value: { toolCallId: change.toolCallId, status: acp.ToolCallStatus.COMPLETED },
@@ -962,6 +967,7 @@ function createAgentOfTheCore(
       listRowOptions: () => ({ options: [{ value: 'example/heron', title: 'Heron' }] }),
     },
     history: {
+      listChanges: history.listChanges,
       undoRun: (request) => {
         undos.push({ vaultId: request.vaultId, run: request.run })
         return undoRun(request)
@@ -1099,6 +1105,42 @@ describe('the undo of an agent run on the home screen', () => {
     expect(core.undos.map(({ run }) => run)).toEqual([core.tasks[0]?.toolContext['app/run']])
     expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
     expect(findUndoInChat(home)).toBeDefined()
+  })
+
+  it('lists in the chat the notes a run changed, the deleted ones first, until the run is undone', async () => {
+    const removal = Object.assign(
+      create(acp.ToolCallSchema, {
+        toolCallId: 'two',
+        title: 'Remove Notes',
+        kind: acp.ToolKind.EDIT,
+      }),
+      {
+        writes: [
+          {
+            kind: 'remove' as const,
+            path: '.trash/Projects/Atlas draft.md',
+            pathBefore: 'Projects/Atlas draft.md',
+          },
+        ],
+      },
+    )
+    const core = createAgentOfTheCore(
+      [writeOf('one', 'Projects/Launch checklist.md'), removal],
+      () => ({
+        undone: ['Projects/Launch checklist.md', 'Projects/Atlas draft.md'],
+      }),
+    )
+    const home = await mountHome({ message: 'Tidy up', agent: core.agent })
+    await sendFromTheViews(home)
+    await tap(home, '.home-foot [role="status"] button')
+    const listItems = () => home.findAll(`${CHAT_PAGE} li`).map((item) => item.text())
+    expect(listItems()).toEqual(['Atlas draft', 'Launch checklist', 'Undo'])
+
+    await findUndoInChat(home)?.trigger('click')
+    await flushPromises()
+
+    expect(listItems()).toEqual([])
+    expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist, Atlas draft')
   })
 
   it('opens the note of a link in the card', async () => {

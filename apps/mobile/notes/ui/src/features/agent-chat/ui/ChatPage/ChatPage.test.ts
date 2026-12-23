@@ -8,7 +8,7 @@ const CHAT = {
   when: 'Now',
   turns: [
     { isMine: true, text: 'Add peas' },
-    { isMine: false, text: '', action: 'note write Seeds', path: 'Seeds.md' },
+    { isMine: false, text: '', changes: [{ path: 'Seeds.md' }], run: 'run-seeds' },
   ],
 }
 
@@ -42,6 +42,11 @@ describe('a chat page', () => {
     const title = page.get('button[aria-label="Peas, Model: Heron"]')
     await title.trigger('click')
     expect(page.emitted('choose-model')).toHaveLength(1)
+  })
+
+  it('names the title alone while the model is not known', () => {
+    const page = mount(ChatPage, { props: { chat: CHAT, files: [] } })
+    expect(page.get('.chat-page__title').attributes('aria-label')).toBe('Peas, Model')
   })
 
   it('grows the reply the agent is giving under the turns, with the step it runs', () => {

@@ -1,7 +1,8 @@
 /**
  * A message to the agent on the home screen: a short one, a long one that takes the whole width, one put aside as a
- * draft, and a long one in a chat.
+ * draft, a long one in a chat, and the end of the chat above it.
  */
+import { measureRect } from '@numen/ui'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openView } from '@/testing/home'
@@ -58,5 +59,26 @@ export const ALongMessageInAChat: Story = {
       delay: null,
     })
     await waitFor(() => expect(getButton(canvasElement, 'Back')).toBeVisible())
+  },
+}
+
+/** A chat read to its end keeps the end above the message field while the message grows to its full height. */
+export const TheEndOfAChatAboveALongMessage: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openView(canvasElement, 'Chats')
+    await userEvent.click(canvas.getByRole('button', { name: /What we decided about sync/ }))
+    const page = within(await canvas.findByRole('region', { name: 'Page' }))
+    const last = page.getAllByRole('button', { name: 'Undo' }).at(-1)!
+    const field = canvas.getByRole('textbox', { name: 'Message to Numen' })
+    last.scrollIntoView({ block: 'end' })
+    const scroller = last.closest('.chat-page__turns')!
+    scroller.scrollTop = scroller.scrollHeight
+    const getGap = () => measureRect(field).top - measureRect(last).bottom
+    await waitFor(() => expect(getGap()).toBeGreaterThan(0))
+
+    await userEvent.type(field, `${LONG}. ${LONG}`, { delay: null })
+
+    await waitFor(() => expect(getGap()).toBeGreaterThan(0))
   },
 }
