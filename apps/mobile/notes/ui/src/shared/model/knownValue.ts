@@ -15,26 +15,26 @@ export interface KnownValue<T> {
 
 export function createKnownValue<T>(initial: T): KnownValue<T> {
   const current: ShallowRef<T> = shallowRef(initial)
-  let started = 0
-  let taken = 0
+  let lastRevision = 0
+  let appliedRevision = 0
 
-  function take(revision: number, value: T): void {
-    if (revision < taken) return
-    taken = revision
+  function apply(revision: number, value: T): void {
+    if (revision < appliedRevision) return
+    appliedRevision = revision
     current.value = value
   }
 
   return {
     current,
     set: (value) => {
-      started += 1
-      take(started, value)
+      lastRevision += 1
+      apply(lastRevision, value)
     },
     update: async (read) => {
-      started += 1
-      const own = started
+      lastRevision += 1
+      const revision = lastRevision
       const answer = await read()
-      if (answer.ok) take(own, answer.value)
+      if (answer.ok) apply(revision, answer.value)
       return answer
     },
   }

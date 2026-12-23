@@ -12,21 +12,21 @@ type Watcher = (value: SettingValue | undefined) => void
 export function createPluginSettingValues(source: PluginSettingsApi) {
   const values = new Map<string, SettingValue>()
   const watchers = new Map<string, Set<Watcher>>()
-  const writtenDuringReads = new Set<Map<string, SettingValue>>()
+  const writesDuringReads = new Set<Map<string, SettingValue>>()
 
   async function runRead() {
-    const written = new Map<string, SettingValue>()
-    writtenDuringReads.add(written)
+    const writes = new Map<string, SettingValue>()
+    writesDuringReads.add(writes)
     try {
-      return { read: await source.read(), written }
+      return { read: await source.read(), writes }
     } finally {
-      writtenDuringReads.delete(written)
+      writesDuringReads.delete(writes)
     }
   }
 
   const api: PluginSettingsApi = {
     read: async () => {
-      const { read, written } = await runRead()
+      const { read, writes } = await runRead()
       if (!read.ok) return read
       values.clear()
       for (const plugin of read.value) {
@@ -34,16 +34,16 @@ export function createPluginSettingValues(source: PluginSettingsApi) {
           if (setting.value !== undefined) values.set(`${plugin.id}/${setting.key}`, setting.value)
         }
       }
-      for (const [name, value] of written) values.set(name, value)
+      for (const [name, value] of writes) values.set(name, value)
       return read
     },
     write: async (name, value) => {
-      const written = await source.write(name, value)
-      if (!written.ok) return written
+      const result = await source.write(name, value)
+      if (!result.ok) return result
       values.set(name, value)
-      for (const during of writtenDuringReads) during.set(name, value)
+      for (const writes of writesDuringReads) writes.set(name, value)
       for (const watcher of watchers.get(name) ?? []) watcher(value)
-      return written
+      return result
     },
   }
 

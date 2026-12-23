@@ -56,8 +56,8 @@ export function createSubscriptionApi(
     key: 'numen.subscription',
     isRecord: isSubscriptionRecord,
   })
-  let started = 0
-  let taken = 0
+  let lastRevision = 0
+  let appliedRevision = 0
   let loading: Promise<void> = Promise.resolve()
 
   function load(): void {
@@ -78,20 +78,20 @@ export function createSubscriptionApi(
     // Numen Account asks its server for no subscription until ListPlans has chosen the server on this phone.
     const isAskedEarly = first.ok && !readChoice(first.value).isChosen
     const served = isAskedEarly ? await call<ServedSubscription>('GetSubscription') : first
-    const refusals = [served, listed].flatMap((one) => (one.ok ? [] : [one.error]))
+    const errors = [served, listed].flatMap((one) => (one.ok ? [] : [one.error]))
     const isAnswered = served.ok && (listed.ok || readChoice(served.value).isChosen)
     return {
       read: isAnswered
         ? { subscription: readSubscription(served.value), choice: readChoice(served.value) }
         : undefined,
       plans: listed.ok ? readPlans(listed.value.plans ?? []) : undefined,
-      problem: [...new Set(refusals)].join(' '),
+      problem: [...new Set(errors)].join(' '),
     }
   }
 
   async function read(): Promise<string> {
-    started += 1
-    const own = started
+    lastRevision += 1
+    const revision = lastRevision
     const before = await store.readAccount()
     if (!before.ok) return before.error
     if (before.value === undefined) return ''
@@ -100,9 +100,9 @@ export function createSubscriptionApi(
     await loading.catch(() => undefined)
     const after = await store.readAccount()
     if (!after.ok) return after.error
-    if (after.value !== before.value || own < taken) return ''
+    if (after.value !== before.value || revision < appliedRevision) return ''
     if (answer.read || answer.plans) {
-      taken = own
+      appliedRevision = revision
       store.save(updateRecord(before.value, store.record.value, answer.read, answer.plans))
     }
     return answer.problem

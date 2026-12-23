@@ -11,7 +11,7 @@ export function usePluginSettings(api: PluginSettingsApi) {
   const plugins = shallowRef<readonly DeclaringPlugin[]>([])
   const isKnown = ref(false)
   const changed = reactive<Record<string, SettingValue>>({})
-  const written = new Map<string, SettingValue>()
+  const confirmedValues = new Map<string, SettingValue>()
   const running = new Map<string, number>()
   const problem = ref('')
 
@@ -26,15 +26,15 @@ export function usePluginSettings(api: PluginSettingsApi) {
     for (const name of Object.keys(changed)) {
       if (!running.has(name)) Reflect.deleteProperty(changed, name)
     }
-    written.clear()
+    confirmedValues.clear()
   }
 
   async function runWrite(name: string, value: SettingValue) {
     running.set(name, (running.get(name) ?? 0) + 1)
     const answer = await api.write(name, value)
-    const left = (running.get(name) ?? 1) - 1
-    if (left === 0) running.delete(name)
-    else running.set(name, left)
+    const remaining = (running.get(name) ?? 1) - 1
+    if (remaining === 0) running.delete(name)
+    else running.set(name, remaining)
     return answer
   }
 
@@ -43,10 +43,10 @@ export function usePluginSettings(api: PluginSettingsApi) {
     problem.value = ''
     const answer = await runWrite(name, value)
     if (answer.ok) {
-      written.set(name, value)
+      confirmedValues.set(name, value)
       return
     }
-    const inForce = written.get(name)
+    const inForce = confirmedValues.get(name)
     if (inForce === undefined) Reflect.deleteProperty(changed, name)
     else changed[name] = inForce
     problem.value = answer.error
