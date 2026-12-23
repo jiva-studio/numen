@@ -1,0 +1,69 @@
+/**
+ * Google Play on the phone: the PlayBilling plugin of Capacitor, which reads the prices of the subscriptions, opens the
+ * dialog of Google for a purchase and lists the subscriptions the Google account pays for.
+ */
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { Result } from '@numen/result'
+
+/** The message and the code of every rejection of the native plugin. */
+export const PLAY_BILLING_FAILED = 'failed'
+
+export type PlayBillingFailure = typeof PLAY_BILLING_FAILED
+
+/** A base plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
+export interface PlanOffer {
+  readonly productId: string
+  readonly basePlanId: string
+  readonly price: string
+  readonly priceMicros: number
+  readonly currency: string
+}
+
+/** The base plan to buy, and the id of the account server that Google keeps with the purchase. */
+export interface PurchaseRequest {
+  readonly productId: string
+  readonly basePlanId: string
+  readonly purchaserId: string
+}
+
+export type PurchaseResult =
+  | { readonly result: 'purchased'; readonly purchaseToken: string }
+  | { readonly result: 'cancelled' }
+
+/** A paid subscription of the Google account, one on hold too; `purchasedAt` is in Unix milliseconds. */
+export interface StorePurchase {
+  readonly purchaseToken: string
+  readonly isAcknowledged: boolean
+  readonly purchasedAt: number
+}
+
+export interface PlayBillingPlugin {
+  /** Leaves out a product Google does not return. */
+  getOffers(request: { productIds: readonly string[] }): Promise<{ offers: PlanOffer[] }>
+  /** Rejects while another purchase runs. */
+  purchase(request: PurchaseRequest): Promise<PurchaseResult>
+  getPurchases(): Promise<{ purchases: StorePurchase[] }>
+  /** Tells of a purchase that no running `purchase` waits for. */
+  addListener(event: 'purchasesChanged', listener: () => void): Promise<PluginListenerHandle>
+}
+
+export interface PlayBillingApi {
+  getOffers(productIds: readonly string[]): Promise<Result<PlanOffer[], PlayBillingFailure>>
+  purchase(request: PurchaseRequest): Promise<Result<PurchaseResult, PlayBillingFailure>>
+  getPurchases(): Promise<Result<StorePurchase[], PlayBillingFailure>>
+  /** Calls `listener` on each purchase no running `purchase` waits for; returns the stop of the watch. */
+  watchPurchases(listener: () => void): () => void
+}
+
+export const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling', {
+  web: import.meta.env.DEV
+    ? () => import('./playBillingDev').then((dev) => dev.createDevPlayBilling())
+    : undefined,
+})
+
+export function createPlayBillingApi(_plugin: PlayBillingPlugin = PlayBilling): PlayBillingApi {
+  const refuse = (): never => {
+    throw new Error('not implemented')
+  }
+  return { getOffers: refuse, purchase: refuse, getPurchases: refuse, watchPurchases: refuse }
+}
