@@ -19,7 +19,15 @@ const NOTES: Readonly<Record<string, readonly { path: string; title: string }[]>
   travel: [{ path: 'Bremen.md', title: 'Bremen' }],
 }
 
-function createVaultNotes({ isSearchBroken = false } = {}) {
+interface NameMatch {
+  readonly note: { path: string; title: string }
+  readonly heading?: { text: string }
+}
+
+function createVaultNotes({
+  isSearchBroken = false,
+  matches,
+}: { isSearchBroken?: boolean; matches?: NameMatch[] } = {}) {
   let openVault = 'kitchen'
   const searched: { query: string; limit: number }[] = []
   const asked: { paths: readonly string[]; depth: number }[] = []
@@ -35,6 +43,7 @@ function createVaultNotes({ isSearchBroken = false } = {}) {
       searchNames: ({ query, limit }) => {
         if (isSearchBroken) throw new Error('the index is closed')
         searched.push({ query, limit })
+        if (matches) return { matches }
         const found = NOTES[openVault]?.filter(({ title }) => title.startsWith(query)) ?? []
         return { matches: found.map((note) => ({ note })) }
       },
@@ -116,6 +125,50 @@ describe('createPhoneVaultNotes', () => {
       { path: 'Bread.md', title: 'Bread' },
       { path: 'baking/Breadcrumbs.md', title: 'Breadcrumbs' },
     ])
+  })
+
+  describe('finds each note once', () => {
+    const bread = { path: 'Bread.md', title: 'Bread' }
+    const bakedBread = { path: 'baking/Bread.md', title: 'Bread' }
+    const cooking = { path: 'Cooking.md', title: 'Cooking' }
+    const soup = { path: 'Soup.md', title: 'Soup' }
+
+    it('when its title and a heading in it match, in the order of the search', async () => {
+      const { notes } = createVaultNotes({
+        matches: [
+          { note: bread },
+          { note: soup, heading: { text: 'Bread on the side' } },
+          { note: bread, heading: { text: 'Bread' } },
+          { note: cooking, heading: { text: 'Bread oven' } },
+        ],
+      })
+
+      expect(await notes.findNotes('Bread')).toStrictEqual([bread, soup, cooking])
+    })
+
+    it('when only headings in it match', async () => {
+      const { notes } = createVaultNotes({
+        matches: [
+          { note: cooking, heading: { text: 'Bread oven' } },
+          { note: cooking, heading: { text: 'Bread knife' } },
+        ],
+      })
+
+      expect(await notes.findNotes('Bread')).toStrictEqual([cooking])
+    })
+
+    it('when another folder has a note with the same title', async () => {
+      const { notes } = createVaultNotes({
+        matches: [
+          { note: bread },
+          { note: bakedBread },
+          { note: bread, heading: { text: 'Bread' } },
+          { note: bakedBread, heading: { text: 'Bread' } },
+        ],
+      })
+
+      expect(await notes.findNotes('Bread')).toStrictEqual([bread, bakedBread])
+    })
   })
 
   it('asks for twenty notes when the plugin names no number, and for the number it names', async () => {
