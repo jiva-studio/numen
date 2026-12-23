@@ -73,6 +73,8 @@
   /* A wave that fills a box moves by its own length in the first, and the one behind it in the second. */
   --numen-motion-wave: 14s;
   --numen-motion-wave-back: 23s;
+  /* A box that gets its amount fills to it in this. */
+  --numen-motion-fill: 1100ms;
   /* A phone screen changes in this: the screen leaving shrinks, both slide,
      the one arriving grows, each step eased in the second. */
   --numen-motion-screen: 620ms;

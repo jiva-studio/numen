@@ -129,7 +129,6 @@ export const WORDS = {
   wontRenew: 'Won’t renew',
   renewPlan: (name: string): string => `Renew ${name}`,
   storage: 'Storage',
-  storageDetail: 'Space used by your synced vaults',
   used: 'used',
   resetsOn: (day: string): string => `Resets ${day}`,
   planDetail: (usageMultiple: number, size: string): string =>

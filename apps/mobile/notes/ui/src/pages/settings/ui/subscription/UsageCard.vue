@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * The used part of the allowance as a card that fills with a wave: the percent, and the day the allowance resets. While
- * the usage is not known the card stands empty in its final size.
+ * the usage is not known the card has its final size and a skeleton in place of each text; when it arrives the text fades
+ * in and the wave rises to the percent.
  */
-import { computed } from 'vue'
 import { WaveFill } from '@numen/mobile-ui'
+import { Skeleton } from '@numen/ui'
 import { getResetDay, type Usage } from '@/entities/usage'
 import { WORDS } from '../../words'
 
@@ -12,10 +13,7 @@ import { WORDS } from '../../words'
 const props = defineProps<{ usage: Usage | undefined }>()
 
 /* --------------------------------- State ---------------------------------- */
-const percent = computed(() => (props.usage ? `${props.usage.percent}%` : WORDS.emptyLine))
-const lines = computed(() =>
-  props.usage ? [WORDS.used, WORDS.resetsOn(getResetDay(props.usage))] : [WORDS.emptyLine],
-)
+const isAwaited = props.usage === undefined
 </script>
 
 <template>
@@ -24,10 +22,24 @@ const lines = computed(() =>
     :aria-hidden="!usage"
     :data-testid="usage ? 'usage' : 'usage-placeholder'"
   >
-    <WaveFill v-if="usage" :percent="usage.percent" />
-    <p class="usage-card__text">
-      <span class="usage-card__percent">{{ percent }}</span>
-      <span v-for="line in lines" :key="line">{{ line }}</span>
+    <template v-if="usage">
+      <WaveFill :percent="usage.percent" :is-rising="isAwaited" />
+      <p class="usage-card__text" :class="{ 'usage-card__text--arrived': isAwaited }">
+        <span class="usage-card__percent">{{ `${usage.percent}%` }}</span>
+        <span>{{ WORDS.used }}</span>
+        <span>{{ WORDS.resetsOn(getResetDay(usage)) }}</span>
+      </p>
+    </template>
+    <p v-else class="usage-card__text">
+      <span class="usage-card__percent">
+        <Skeleton wide="2em" high="0.75em" />
+        {{ WORDS.emptyLine }}
+      </span>
+      <span>
+        <Skeleton wide="2.5rem" high="0.75em" is-pill />
+        {{ WORDS.emptyLine }}
+      </span>
+      <Skeleton wide="9rem" high="0.75em" is-pill />
     </p>
   </section>
 </template>
@@ -58,5 +70,15 @@ const lines = computed(() =>
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--numen-tracking-figure);
   line-height: var(--numen-line-height-none);
+}
+
+.usage-card__text--arrived {
+  animation: usage-card-arrive var(--numen-motion-page) ease-out;
+}
+
+@keyframes usage-card-arrive {
+  from {
+    opacity: 0;
+  }
 }
 </style>

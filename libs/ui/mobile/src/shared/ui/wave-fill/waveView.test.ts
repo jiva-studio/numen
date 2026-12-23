@@ -11,6 +11,11 @@ describe('getWaveView', () => {
     expect(getWaveView(100).path).toMatch(/^M0 0q25 -?0 50 0/)
   })
 
+  it('returns the height of the crests, and none of an empty box', () => {
+    expect(getWaveView(50).top).toBe(54.5)
+    expect(getWaveView(0).top).toBe(0)
+  })
+
   it('takes the warning colour from 75 percent', () => {
     expect(getWaveView(74).isHigh).toBe(false)
     expect(getWaveView(75).isHigh).toBe(true)
