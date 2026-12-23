@@ -13,7 +13,7 @@ import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
 import { PluginHealthStatus, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageChat, findPageFile, getAgentScreen } from '../../lib/home'
+import { findPageChat, findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
 import { useNewNote } from '../../model/useNewNote'
@@ -26,7 +26,6 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeNotice from '../HomeNotice/HomeNotice.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
-import type { FootPage } from '../HomeFoot/HomeFoot.types'
 import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -83,10 +82,7 @@ const { talk, ...agentTalk } = useAgentTalk({
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
-const footPage = computed<FootPage>(() => ({
-  kind: pages.page.value?.kind ?? 'none',
-  isEditing: items.note.isEditing.value,
-}))
+const footPage = computed(() => getFootPage(pages.page.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(

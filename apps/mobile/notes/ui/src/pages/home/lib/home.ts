@@ -83,3 +83,11 @@ export function getPageChatId(page: HomePage | null): string | null {
 export function findPageChat(chats: readonly Chat[], page: HomePage | null): Chat | undefined {
   return chats.find((one) => one.id === getPageChatId(page))
 }
+
+/** The page the foot is drawn for, `none` when nothing is open over the views. */
+export function getFootPage(
+  page: HomePage | null,
+  isEditing: boolean,
+): { readonly kind: HomePage['kind'] | 'none'; readonly isEditing: boolean } {
+  return { kind: page?.kind ?? 'none', isEditing }
+}
