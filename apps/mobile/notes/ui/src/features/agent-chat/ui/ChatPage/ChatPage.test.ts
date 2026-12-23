@@ -17,7 +17,7 @@ describe('a chat page', () => {
     const page = mount(ChatPage, { props: { chat: CHAT, files: [] } })
     expect(page.get('.chat-page__title').text()).toBe('Peas')
     expect(page.get('.message-bubble').text()).toBe('Add peas')
-    await page.get('.reply-text__button').trigger('click')
+    await page.get('li button').trigger('click')
     expect(page.emitted('open')).toEqual([['Seeds.md']])
   })
 
@@ -37,10 +37,10 @@ describe('a chat page', () => {
     expect(page.emitted('undo')).toEqual([['run-peas']])
   })
 
-  it('shows the model the agent answers with, and a tap on it asks to choose another', async () => {
+  it('names the model the agent answers with on the title, and a tap on it asks to choose another', async () => {
     const page = mount(ChatPage, { props: { chat: CHAT, files: [], modelTitle: 'Heron' } })
-    const model = page.get('button[aria-label="Model: Heron"]')
-    await model.trigger('click')
+    const title = page.get('button[aria-label="Peas, Model: Heron"]')
+    await title.trigger('click')
     expect(page.emitted('choose-model')).toHaveLength(1)
   })
 

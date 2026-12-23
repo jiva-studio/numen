@@ -48,7 +48,7 @@ export const ADraft: Story = {
   },
 }
 
-/** In a chat the way back to the list is at the top of the screen. */
+/** In a chat Back is in the message field, beside Clear under a long text. */
 export const ALongMessageInAChat: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -57,6 +57,6 @@ export const ALongMessageInAChat: Story = {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Message to Numen' }), LONG, {
       delay: null,
     })
-    await expect(getButton(canvasElement, 'Back')).toBeVisible()
+    await waitFor(() => expect(getButton(canvasElement, 'Back')).toBeVisible())
   },
 }

@@ -9,7 +9,7 @@ import { Prose } from '@numen/ui'
 import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { getActionButtons } from '../../lib/actionButtons'
-import { getReplyActions, type ChatTurn } from '../../lib/chat'
+import { getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
 import { getReplyLinkPieces, isExternalReplyLink, readReplyLinkPath } from '../../lib/replyLinks'
 import { WORDS } from '../../words'
 
@@ -22,6 +22,13 @@ const emit = defineEmits<{ open: [path: string]; undo: [] }>()
 /* --------------------------------- State ---------------------------------- */
 const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
 const buttons = computed(() => getActionButtons(getReplyActions(props.turn)))
+const changes = computed(() =>
+  getReplyChanges(props.turn).map(({ action, path = '', isDeleted = false }, at) => ({
+    id: path || String(at),
+    text: path ? getTitle(path) || getFileName(path) : action,
+    isDeleted,
+  })),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, event: MouseEvent): void {
@@ -39,6 +46,10 @@ function onAct(id: string): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
+function getFileName(path: string): string {
+  return (path.split('/').at(-1) ?? path).replace(/\.md$/, '')
+}
+
 function getTitle(path: string): string {
   return props.files.find((item) => item.path === path)?.title ?? ''
 }
@@ -48,11 +59,11 @@ function getTitle(path: string): string {
   <MessageBubble v-if="turn.isMine">{{ turn.text }}</MessageBubble>
   <ReplyText
     v-else
-    :action="turn.action ?? ''"
-    :open-label="WORDS.openNote"
+    :changes="changes"
+    :change-words="WORDS"
     :note="turn.undo?.note ?? ''"
     :actions="buttons"
-    @open="onOpen(turn.path)"
+    @open="onOpen"
     @act="onAct"
   >
     <Prose

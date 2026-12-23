@@ -113,10 +113,10 @@ export const AModel: Story = {
     const body = within(canvasElement.ownerDocument.body)
     await openView(canvasElement, 'Chats')
     await userEvent.click(canvas.getByRole('button', { name: /What we decided about sync/ }))
-    await userEvent.click(await canvas.findByRole('button', { name: 'Model: Heron' }))
+    await userEvent.click(await canvas.findByRole('button', { name: /Model: Heron$/ }))
     const sheet = await body.findByRole('dialog', { name: 'Model' })
     await userEvent.click(within(sheet).getByRole('button', { name: /^Wren/ }))
-    await expect(await canvas.findByRole('button', { name: 'Model: Wren' })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: /Model: Wren$/ })).toBeVisible()
   },
 }
 

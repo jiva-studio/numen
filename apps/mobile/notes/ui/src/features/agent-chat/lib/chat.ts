@@ -1,5 +1,12 @@
 import type { Result } from '@numen/result'
 
+/** One change of a reply: the line of the tool, and the note it changed, if it names one. */
+export interface TurnChange {
+  readonly action: string
+  readonly path?: string
+  readonly isDeleted?: boolean
+}
+
 /** Notes an agent's answer groups under a name. */
 interface TurnGroup {
   readonly name: string
@@ -14,6 +21,7 @@ export interface Reply {
   readonly text: string
   readonly action?: string
   readonly path?: string
+  readonly changes?: readonly TurnChange[]
   readonly groups?: readonly TurnGroup[]
   readonly run?: string
 }
@@ -144,4 +152,17 @@ export interface Agent {
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo
+}
+
+/** Lists what the reply changed, the deleted notes first; nothing once the changes were undone. */
+export function getReplyChanges(turn: ChatTurn): readonly TurnChange[] {
+  if (turn.undo && !turn.undo.isOffered) return []
+  if (turn.changes) {
+    const isDeleted = (change: TurnChange): boolean => change.isDeleted === true
+    return [
+      ...turn.changes.filter(isDeleted),
+      ...turn.changes.filter((change) => !isDeleted(change)),
+    ]
+  }
+  return turn.action ? [{ action: turn.action, ...(turn.path ? { path: turn.path } : {}) }] : []
 }

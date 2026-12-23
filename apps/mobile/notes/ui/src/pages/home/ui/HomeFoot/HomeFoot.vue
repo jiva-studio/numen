@@ -3,7 +3,7 @@
  * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
  * row that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
  * the agent gave outside its chat, with a button for each of its actions and OK after them. The avatar of the vault
- * opens the vaults; on a page the bar offers Back, and Edit or Done for a note; a chat has Back at its top.
+ * opens the vaults; on a page the bar offers Back, and Edit or Done for a note; a chat has Back in the message field.
  */
 import { computed, ref } from 'vue'
 import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
@@ -19,6 +19,7 @@ import {
 import { NoteRoleChoice } from '@/features/note-create'
 import { VIEWS } from '../../model/screens'
 import { getBarWords, WORDS } from '../../words'
+import ChatBack from '../ChatBack/ChatBack.vue'
 import PageButtons from '../PageButtons/PageButtons.vue'
 import SearchResults from '../SearchResults/SearchResults.vue'
 import type { HomeFootProps } from './HomeFoot.types'
@@ -164,6 +165,9 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       @send="onSend"
       @record="onRecord"
     >
+      <template v-if="page.kind === 'chat'" #lead>
+        <ChatBack @click="emit('back')" />
+      </template>
       <template #page>
         <PageButtons
           :is-note="page.kind === 'note'"

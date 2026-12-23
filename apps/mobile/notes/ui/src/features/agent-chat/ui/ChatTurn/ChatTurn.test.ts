@@ -66,15 +66,41 @@ describe('a turn of a chat', () => {
     expect(turn.emitted('open')).toEqual([['Seeds.md']])
   })
 
-  it('offers to open the note the agent changed', async () => {
+  it('names the notes the agent changed by their titles, and opens the one pressed', async () => {
     const turn = mount(ChatTurn, {
       props: {
-        turn: { isMine: false, text: '', action: 'Added peas', path: 'Seeds.md' },
+        turn: {
+          isMine: false,
+          text: '',
+          changes: [
+            { action: 'Write Note', path: 'Plans/Beds 2027.md' },
+            { action: 'Write Note', path: 'Lists/seeds.md' },
+          ],
+        },
+        files: [{ ...FILES[0]!, path: 'Lists/seeds.md', title: 'Seeds to buy' }],
+      },
+    })
+    const names = turn.findAll('li button')
+    expect(names.map((name) => name.text())).toEqual(['Beds 2027', 'Seeds to buy'])
+    await names[1]?.trigger('click')
+    expect(turn.emitted('open')).toEqual([['Lists/seeds.md']])
+  })
+
+  it('lists the deleted notes first', () => {
+    const turn = mount(ChatTurn, {
+      props: {
+        turn: {
+          isMine: false,
+          text: '',
+          changes: [
+            { action: 'Write Note', path: 'Seeds.md' },
+            { action: 'Remove Notes', path: 'Old list.md', isDeleted: true },
+          ],
+        },
         files: FILES,
       },
     })
-    await turn.get('.reply-text__button').trigger('click')
-    expect(turn.emitted('open')).toEqual([['Seeds.md']])
+    expect(turn.findAll('li').map((item) => item.text())).toEqual(['Old list', 'Seeds'])
   })
 
   it('keeps the reply after its undo, says what was undone and offers no Undo', () => {
@@ -83,6 +109,7 @@ describe('a turn of a chat', () => {
         turn: {
           isMine: false,
           text: 'Added peas',
+          changes: [{ action: 'Write Note', path: 'Seeds.md' }],
           run: 'run-peas',
           undo: { isOffered: false, note: 'Undone: Seeds' },
         },

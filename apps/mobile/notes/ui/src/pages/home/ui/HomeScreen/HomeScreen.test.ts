@@ -727,14 +727,14 @@ describe('the home screen', () => {
     expect(home.get('section[aria-label="Chats"]').text()).toContain('Water the beans')
   })
 
-  it('returns to the chat list from Back at the top of the chat', async () => {
+  it('returns to the chat list from Back in the message field', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Chats"]')
     await tap(home, '.chats-view__row')
     expect(isCurrent(home, 'Page')).toBe(true)
     expect(home.findAll('[data-testid="back"]')).toHaveLength(1)
 
-    await tap(home, '.chat-page__head [data-testid="back"]')
+    await tap(home, '.message-field [aria-label="Back"]')
     expect(isCurrent(home, 'Chats')).toBe(true)
   })
 
@@ -772,13 +772,13 @@ describe('the home screen', () => {
     const home = await mountHome({ agent: createListeningAgent(asked) })
     await tap(home, 'button[aria-label="Chats"]')
     await tap(home, '.chats-view__row')
-    await tap(home, 'button[aria-label="Model: Heron"]')
+    await tap(home, 'button[aria-label$="Model: Heron"]')
     const wren = [...document.querySelectorAll('button')].find((one) =>
       one.textContent?.includes('Wren'),
     )
     wren?.click()
     await flushPromises()
-    expect(home.find('button[aria-label="Model: Wren"]').exists()).toBe(true)
+    expect(home.find('button[aria-label$="Model: Wren"]').exists()).toBe(true)
 
     await home.get('.message-field__input').setValue('And beans?')
     await home.get('.message-field__agent').trigger('click')

@@ -2,9 +2,9 @@
 export const WORDS = {
   agent: 'Numen',
   chats: 'Chats',
-  back: 'Back',
   now: 'Now',
-  openNote: 'Open note',
+  deleted: 'Deleted',
+  getMore: (count: number): string => `${count} more`,
   openChat: 'Open chat',
   close: 'Close',
   absent: 'Not downloaded',
