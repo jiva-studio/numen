@@ -159,8 +159,8 @@ test('the status page shows the cards of Site, Sync, Account and Compute under t
   ])
   assert.deepEqual(groups, [
     ['Site', ['Website', 'Docs', 'Forum']],
-    ['Sync', ['Sync', 'Numen Sync Flow']],
+    ['Sync', ['Sync', 'Files']],
     ['Account', ['Account']],
-    ['Compute', ['Compute', 'Numen Compute LLM Flow', 'Numen Compute Search Flow', 'Numen Compute Transcribe Flow']],
+    ['Compute', ['Compute', 'Chat', 'Search', 'Transcription']],
   ])
 })
