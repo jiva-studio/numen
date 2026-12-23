@@ -34,8 +34,10 @@ const loadTour = async () => {
 const useSpeech = () => {
   const message = ref('')
   const recognition = shallowRef<{ draft: string; start: number }>()
+  const isRecording = ref(false)
   let spoken = 0
   const listen = (step: 'start' | 'stop' | 'cancel') => {
+    isRecording.value = step === 'start'
     if (step !== 'start') return
     const words = (REQUESTS[spoken] ?? '').split(' ')
     const times = WORD_TIMES[spoken] ?? []
@@ -46,7 +48,7 @@ const useSpeech = () => {
         recognition.value = { draft: message.value, start: 0 }
       }, time)
   }
-  return { message, recognition, listen }
+  return { message, recognition, isRecording, listen }
 }
 
 const meta: Meta = {
@@ -56,7 +58,7 @@ const meta: Meta = {
     components: { HomeScreen, PlexTab },
     setup: () => {
       const tour = loaded['tour'] as Awaited<ReturnType<typeof loadTour>>
-      const { message, recognition, listen } = useSpeech()
+      const { message, recognition, isRecording, listen } = useSpeech()
       const base = {
         timer: browserTimer,
         keyboard: browserKeyboard,
@@ -64,7 +66,12 @@ const meta: Meta = {
       }
       const device = computed(() => ({
         ...base,
-        dictation: { error: null, recognition: recognition.value, isFinishing: false },
+        dictation: {
+          error: null,
+          recognition: recognition.value,
+          isRecording: isRecording.value,
+          isFinishing: false,
+        },
       }))
       const tourAgent = createTourAgent(tour.clients, agent.listModels)
       return { ...tour, message, listen, device, tourAgent }

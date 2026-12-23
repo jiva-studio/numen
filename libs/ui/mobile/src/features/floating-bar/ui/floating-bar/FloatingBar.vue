@@ -10,7 +10,6 @@
  */
 import { computed } from 'vue'
 import { browserKeyboard } from '@/shared/api/keyboard'
-import { browserTimer } from '@/shared/api/timer'
 import { getBarPlaces, getSearchRest } from '../../lib/layout'
 import { useKeyboardInset } from '../../model/useKeyboardInset'
 import { MessageField } from '../message-field'
@@ -103,7 +102,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :inert="places.agent !== 'shown' || undefined"
       :is-pinned="isPinned"
       :words="words.message"
-      :timer="device?.timer ?? browserTimer"
       :dictation="device?.dictation"
       @send="onSend"
       @record="onRecord"

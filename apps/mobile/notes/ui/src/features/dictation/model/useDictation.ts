@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { DictationApi } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
@@ -6,56 +6,38 @@ import { WORDS } from '../words'
 import {
   applyRecordingFrame,
   createRecordingSession,
+  discardRecording,
   followRecording,
   getDictationText,
+  stopRecording,
   type RecordingSession,
 } from './recordingSession'
+import { useMicrophone } from './useMicrophone'
 
 type RecordStep = 'start' | 'stop' | 'cancel'
 
-function watchMicrophone(
-  getApi: () => DictationApi | undefined,
-  onError: (sourceId: string, message: string) => void,
-): void {
-  watch(
-    getApi,
-    (api, _before, onCleanup) => {
-      if (!api) return
-      const listener = api.watchMicrophone(({ sourceId, message }) => onError(sourceId, message))
-      onCleanup(() =>
-        runInBackground(
-          listener.then((handle) => handle.remove()),
-          reportFailure,
-        ),
-      )
-      runInBackground(listener, reportFailure)
-    },
-    { immediate: true },
-  )
-}
-
-/** Fills the message with live speech and keeps the typed text when dictation is cancelled. */
+/**
+ * Fills the message with live speech and keeps the typed text when dictation is cancelled. `level` is the loudness of
+ * the microphone from 0 to 1, and 0 while no dictation records.
+ */
 export function useDictation(
   message: Ref<string>,
   getApi: () => DictationApi | undefined,
   getLanguage: () => DictationLanguage | Promise<DictationLanguage> = () => 'auto',
 ) {
   const error = ref<string | null>(null)
-  const isFinishing = ref(false)
+  const stage = ref<'idle' | 'recording' | 'finishing'>('idle')
+  const isRecording = computed(() => stage.value === 'recording')
+  const isFinishing = computed(() => stage.value === 'finishing')
   const recognition = shallowRef<{ readonly draft: string; readonly start: number }>()
   let active: RecordingSession | undefined
   let latest: RecordingSession | undefined
 
   function discard(session: RecordingSession): void {
-    session.controller.abort()
-    if (session.sourceId !== undefined) {
-      runInBackground(session.api.close(session.sourceId, true), reportFailure)
-      delete session.sourceId
-    }
-    if (active === session) {
-      active = undefined
-      isFinishing.value = false
-    }
+    discardRecording(session)
+    if (active !== session) return
+    active = undefined
+    stage.value = 'idle'
   }
 
   function fail(session: RecordingSession, reason: string): void {
@@ -75,9 +57,10 @@ export function useDictation(
     const session = createRecordingSession(api, message.value, getLanguage())
     active = session
     latest = session
+    stage.value = 'recording'
     runInBackground(
       followRecording(session, {
-        isListening: () => active === session && !isFinishing.value,
+        isListening: () => active === session && isRecording.value,
         onFrame: (frame) => {
           if (active !== session) return
           recognition.value = applyRecordingFrame(session, frame)
@@ -92,9 +75,8 @@ export function useDictation(
 
   async function stop(session: RecordingSession): Promise<void> {
     if (isFinishing.value) return
-    isFinishing.value = true
-    if (session.sourceId === undefined) return
-    const answer = await session.api.close(session.sourceId, false)
+    stage.value = 'finishing'
+    const answer = await stopRecording(session)
     if (!answer.ok) fail(session, answer.error)
   }
 
@@ -106,8 +88,10 @@ export function useDictation(
     discard(active)
   }
 
-  watchMicrophone(getApi, (id, reason) => {
-    if (active?.sourceId === id) fail(active, reason || WORDS.microphoneFailed)
+  const level = useMicrophone(getApi, {
+    isRecording,
+    getSourceId: () => active?.sourceId,
+    onError: (reason) => active && fail(active, reason || WORDS.microphoneFailed),
   })
   onScopeDispose(() => {
     latest = undefined
@@ -121,5 +105,5 @@ export function useDictation(
     if (step === 'cancel') cancel()
   }
 
-  return { error, recognition, isFinishing, record }
+  return { error, recognition, isRecording, isFinishing, level, record }
 }

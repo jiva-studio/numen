@@ -1,43 +1,48 @@
 /** A dictation that writes a frame into a message field only when a story says so. */
-import type { Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
+import type { DictationStatus } from '../ui/message-field'
 
-interface DictationTarget {
-  readonly text: Ref<string>
-  readonly recognition: Ref<{ draft: string; start: number } | undefined>
-  readonly isFinishing: Ref<boolean>
-}
+type Stage = 'idle' | 'recording' | 'finishing'
 
 export function createManualDictation() {
-  let target: DictationTarget | undefined
+  const stage = shallowRef<Stage>('idle')
+  const recognition = shallowRef<{ draft: string; start: number }>()
+  let message: Ref<string> | undefined
   let before = ''
 
-  const getTarget = (): DictationTarget => {
-    if (!target) throw new Error('No message field is connected to the dictation')
-    return target
+  const status = computed<DictationStatus>(() => ({
+    error: null,
+    isRecording: stage.value === 'recording',
+    isFinishing: stage.value === 'finishing',
+    ...(recognition.value && { recognition: recognition.value }),
+  }))
+
+  const record = (step: 'start' | 'stop' | 'cancel') => {
+    if (step === 'start') {
+      before = message?.value ?? ''
+      recognition.value = undefined
+    }
+    stage.value = step === 'start' ? 'recording' : 'finishing'
   }
 
   return {
-    /** Joins the dictation to a message field and returns what the field calls when a recording starts and stops. */
-    connect(field: DictationTarget) {
-      target = field
-      return (step: 'start' | 'stop' | 'cancel') => {
-        if (step === 'start') {
-          before = field.text.value
-          field.recognition.value = undefined
-        }
-        field.isFinishing.value = step === 'stop'
-      }
+    /** Joins the dictation to a message field that has just been drawn, and returns what the field is given. */
+    connect(text: Ref<string>) {
+      message = text
+      stage.value = 'idle'
+      recognition.value = undefined
+      return { status, record }
     },
     /** Writes everything recognized since the recording started, after the text the field held. */
     writeFrame(words: string) {
-      const { text, recognition } = getTarget()
+      if (!message) throw new Error('No message field is connected to the dictation')
       const draft = before === '' ? words : `${before} ${words}`
       recognition.value = { draft, start: before.length }
-      text.value = draft
+      message.value = draft
     },
     /** Ends the dictation once its final text is written. */
     end() {
-      getTarget().isFinishing.value = false
+      stage.value = 'idle'
     },
   }
 }

@@ -29,12 +29,12 @@ export const AnAnswerCard: Story = {
 export const ALongAnswerCard: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Message to Numen' }),
       'What is still open before the beta?',
     )
-    await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Send to Numen'))
     await expect(
       await canvas.findByRole('heading', { name: 'What to do first' }, { timeout: 15_000 }),
     ).toBeInTheDocument()
@@ -47,12 +47,12 @@ export const ALongAnswerCard: Story = {
 export const ALongAnswerCardWithUndo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Message to Numen' }),
       'Add a plan for the beta to Launch checklist',
     )
-    await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Send to Numen'))
     await expect(
       await canvas.findByRole('button', { name: 'Undo' }, { timeout: 15_000 }),
     ).toBeVisible()
@@ -64,7 +64,7 @@ export const ALongMessageUnderAnAnswer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const card = await sendMessage(canvasElement)
-    await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     const field = canvas.getByRole('textbox', { name: 'Message to Numen' })
     await userEvent.type(
       field,
@@ -93,12 +93,12 @@ export const TheNextAnswer: Story = {
     const canvas = within(canvasElement)
     const card = await sendMessage(canvasElement)
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())
-    await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Message to Numen' }),
       'What is still open before the beta?',
     )
-    await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
+    await userEvent.click(getButton(canvasElement, 'Send to Numen'))
     await waitFor(() => expect(within(card).queryByRole('button', { name: 'Undo' })).toBeNull())
     await expect(within(card).queryByRole('button', { name: 'OK' })).toBeNull()
     await expect(

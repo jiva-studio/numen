@@ -79,6 +79,11 @@ function onVaultOpened(vault: Vault): void {
   services.value.focus.clear()
   services.value.openVault.value = vault
 }
+
+/* -------------------------------- Helpers --------------------------------- */
+function getLevel(): number {
+  return dictation.level.value
+}
 </script>
 
 <template>
@@ -100,7 +105,9 @@ function onVaultOpened(vault: Vault): void {
         dictation: {
           error: dictation.error.value,
           recognition: dictation.recognition.value,
+          isRecording: dictation.isRecording.value,
           isFinishing: dictation.isFinishing.value,
+          getLevel,
         },
       }"
       :requested="services.focus.requested.value"
@@ -121,12 +128,7 @@ function onVaultOpened(vault: Vault): void {
         />
       </template>
       <template #sync="{ start, close }">
-        <SettingsScreen
-          v-if="settingsApis"
-          :apis="settingsApis"
-          :start="start"
-          @close="close"
-        />
+        <SettingsScreen v-if="settingsApis" :apis="settingsApis" :start="start" @close="close" />
       </template>
     </HomeScreen>
     <ErrorScreen

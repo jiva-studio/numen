@@ -11,7 +11,7 @@ import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
-import { useListeningStandIn } from '../../fixtures/listening'
+import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
 import FloatingBar from './FloatingBar.vue'
 
@@ -40,7 +40,11 @@ const meta: Meta<Knobs> = {
       const message = ref(args.message ?? '')
       const isComposing = ref(args.isComposing)
       const isPinned = ref(args.isPinned)
-      const listen = useListeningStandIn(message)
+      const { status, record } = useSimulatedVoice(message, {
+        stage: 'idle',
+        text: '',
+        error: null,
+      })
       return {
         args,
         view,
@@ -49,7 +53,8 @@ const meta: Meta<Knobs> = {
         message,
         isComposing,
         isPinned,
-        listen,
+        status,
+        record,
         views: VIEWS,
         avatar: AVATAR,
         words: BAR_WORDS,
@@ -61,7 +66,8 @@ const meta: Meta<Knobs> = {
         <FloatingBar v-model:view="view" v-model:query="query" v-model:searching="isSearching"
           v-model:message="message" v-model:composing="isComposing"
           :views="views" :avatar="avatar" :words="words" :has-page="args.hasPage" :is-pinned="isPinned"
-          @open-avatar="args.onOpenAvatar?.()" @send="args.onSend?.($event)" @record="listen">
+          :device="{ dictation: status }"
+          @open-avatar="args.onOpenAvatar?.()" @send="args.onSend?.($event)" @record="record">
           <template #page>
             <FloatingButton label="Back"><ChevronLeft :size="22" aria-hidden="true" /></FloatingButton>
             <FloatingButton v-if="!isPinned" label="Edit" text="Edit"><Pencil :size="20" aria-hidden="true" /></FloatingButton>
@@ -141,11 +147,10 @@ export const SwitchesOpensAndSends: Story = {
     )
     await userEvent.click(canvas.getByRole('button', { name: 'Garden, switch' }))
     await expect(args.onOpenAvatar).toHaveBeenCalledTimes(1)
-    await userEvent.click(canvas.getByRole('button', { name: 'Ask; hold to talk' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Ask' }))
     const field = canvas.getByRole('textbox', { name: 'Message' })
-    await waitFor(() => expect(field).toHaveFocus())
     await userEvent.type(field, 'Group my notes')
-    await userEvent.click(canvas.getByRole('button', { name: 'Send; hold to talk' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }))
     await expect(args.onSend).toHaveBeenCalledWith('Group my notes')
   },
 }

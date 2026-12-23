@@ -16,7 +16,7 @@ const LONG =
   'Move the review to Friday, tell me who else has to see the mockups, and add the open questions from the last weekly to the checklist'
 
 const writeOverPlex = async (canvas: HTMLElement, text: string) => {
-  await userEvent.click(getButton(canvas, 'Ask Numen; hold to talk'))
+  await userEvent.click(getButton(canvas, 'Ask Numen'))
   const field = within(canvas).getByRole('textbox', { name: 'Message to Numen' })
   await userEvent.type(field, text, { delay: null })
   return field

@@ -1,6 +1,6 @@
 /**
  * The phone as the Play listing shows it, over the same core in memory as the other stories of the home screen: a
- * message spoken into the agent button over an open note, the vaults over the chats with nothing to warn about, and the QR code
+ * message dictated over an open note, the vaults over the chats with nothing to warn about, and the QR code
  * that links a new device to the identity.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
@@ -13,7 +13,7 @@ const meta: Meta = { title: 'Phone/Home screen/Listing', ...PHONE_STORY }
 export default meta
 type Story = StoryObj
 
-/** The launch checklist opened, then a hold on the agent button records, and the words land in the message as heard. */
+/** The launch checklist opened, then a tap on the microphone records, and the words land in the message as heard. */
 export const ADictation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -22,8 +22,8 @@ export const ADictation: Story = {
     await waitFor(() =>
       expect(canvas.getByRole('heading', { name: 'Launch checklist', level: 1 })).toBeVisible(),
     )
-    const agent = getButton(canvasElement, 'Ask Numen; hold to talk')
-    await userEvent.pointer({ keys: '[MouseLeft>]', target: agent })
+    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
+    await userEvent.click(getButton(canvasElement, 'Start dictation'))
     const field = canvas.getByRole('textbox', { name: 'Message to Numen' })
     await waitFor(() => expect(field).toHaveValue(HEARD), { timeout: 10_000 })
   },

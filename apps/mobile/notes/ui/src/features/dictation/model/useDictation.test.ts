@@ -44,10 +44,23 @@ function createDeferred<T>() {
 }
 
 function createCapture() {
+  const listeners = new Set<{ event: string; listener: (payload: never) => void }>()
   return {
     openAudio: vi.fn(async () => ({ sourceId: SOURCE })),
     closeAudio: vi.fn(async (_request: { sourceId: string; shouldDiscard: boolean }) => undefined),
-    addListener: vi.fn(async () => ({ remove: async () => undefined })),
+    addListener: async (event: string, listener: (payload: never) => void) => {
+      const added = { event, listener }
+      listeners.add(added)
+      return {
+        remove: async () => {
+          listeners.delete(added)
+        },
+      }
+    },
+    getListenedEvents: () => [...listeners].map(({ event }) => event),
+    send(event: string, payload: { sourceId: string; level?: number; message?: string }) {
+      for (const one of listeners) if (one.event === event) one.listener(payload as never)
+    },
   }
 }
 
@@ -62,12 +75,14 @@ function createField(
   const message = ref('Buy ')
   const scope = effectScope()
   scopes.push(scope)
+  const sendLevel = (level: number, sourceId = SOURCE) =>
+    capture.send('microphoneLevel', { sourceId, level })
   const dictation = scope.run(() => useDictation(message, () => api, getLanguage))!
-  return { message, capture, dispose: () => scope.stop(), ...dictation }
+  return { message, capture, sendLevel, dispose: () => scope.stop(), ...dictation }
 }
 
 describe('dictating into the phone message', () => {
-  it('opens the microphone during startup and sends the saved language on the first hold', async () => {
+  it('opens the microphone during startup and sends the saved language with the first dictation', async () => {
     const preference = createDeferred<string>()
     const language = useDictationLanguage({
       getItem: () => preference.promise,
@@ -97,7 +112,7 @@ describe('dictating into the phone message', () => {
     expect(sent).toEqual(['sr'])
   })
 
-  it('submits the captured audio in the saved language after the hold is released', async () => {
+  it('submits the captured audio in the saved language after the stop', async () => {
     const preference = createDeferred<DictationLanguage>()
     const sent: Array<{ language: string; sourceId: string }> = []
     const field = createField(
@@ -162,7 +177,7 @@ describe('dictating into the phone message', () => {
     },
   )
 
-  it('sends the language selected when the hold starts', async () => {
+  it('sends the language selected when the dictation starts', async () => {
     const opening = createDeferred<{ sourceId: string }>()
     const capture = createCapture()
     capture.openAudio.mockReturnValue(opening.promise)
@@ -234,7 +249,7 @@ describe('dictating into the phone message', () => {
     expect(performance.getEntriesByName('numen.dictation.first-text')).toHaveLength(0)
   })
 
-  it('replaces interim text with final text and keeps the unsent message after release', async () => {
+  it('replaces interim text with final text and keeps the unsent message after the stop', async () => {
     const released = createDeferred<void>()
     const requests: Array<{ sourceId: string; payloadSource: string; operation: string }> = []
     const field = createField({
@@ -277,7 +292,7 @@ describe('dictating into the phone message', () => {
     expect(field.error.value).toBeNull()
   })
 
-  it('restores the typed text and cancels the stream when the hold is cancelled', async () => {
+  it('restores the typed text and cancels the stream when the dictation is cancelled', async () => {
     const released = createDeferred<void>()
     const cancelCall = vi.fn(() => ({}))
     const field = createField({
@@ -304,7 +319,7 @@ describe('dictating into the phone message', () => {
     expect(cancelCall).toHaveBeenCalledOnce()
   })
 
-  it('discards the microphone session when permission arrives after the hold ends', async () => {
+  it('discards the microphone session when permission arrives after the stop', async () => {
     const opening = createDeferred<{ sourceId: string }>()
     const capture = createCapture()
     capture.openAudio.mockReturnValue(opening.promise)
@@ -411,5 +426,149 @@ describe('dictating into the phone message', () => {
     expect(field.error.value).toBe(WORDS.noConnection)
     expect(field.capture.closeAudio).toHaveBeenCalledWith({ sourceId: SOURCE, shouldDiscard: true })
     expect(field.message.value).toBe('Buy ')
+  })
+})
+
+const NEVER = new Promise<void>(() => undefined)
+
+const hearAndWait = (words: string): CoreAnswers => ({
+  connectionCalls: {
+    async *call() {
+      yield frame(words)
+      await NEVER
+    },
+  },
+})
+
+describe('a running dictation', () => {
+  it('records from the start until the stop, and then finishes', async () => {
+    const stopped = createDeferred<void>()
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('tomato')
+          await stopped.promise
+          yield frame('tomatoes', true)
+          yield DONE
+        },
+      },
+    })
+    const getState = () => [field.isRecording.value, field.isFinishing.value]
+    expect(getState()).toEqual([false, false])
+
+    field.record('start')
+    expect(getState()).toEqual([true, false])
+    await flushPromises()
+    expect(getState()).toEqual([true, false])
+
+    field.record('stop')
+    expect(getState()).toEqual([false, true])
+    stopped.resolve()
+    await flushPromises()
+    expect(getState()).toEqual([false, false])
+    expect(field.message.value).toBe('Buy tomatoes')
+  })
+
+  it('no longer records when it is cancelled', async () => {
+    const field = createField(hearAndWait('tomato'))
+    field.record('start')
+    await flushPromises()
+    field.record('cancel')
+    expect(field.isRecording.value).toBe(false)
+  })
+
+  it('no longer records when the microphone is denied', async () => {
+    const capture = createCapture()
+    capture.openAudio.mockRejectedValue({ code: 'microphone-denied' })
+    const field = createField({}, capture)
+    field.record('start')
+    await flushPromises()
+    expect(field.isRecording.value).toBe(false)
+    expect(field.error.value).toBe(WORDS.microphoneDenied)
+  })
+
+  it('ends when the microphone fails, and keeps the words heard', async () => {
+    const words = createDeferred<void>()
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('tomatoes', true)
+          words.resolve()
+          await NEVER
+        },
+      },
+    })
+    field.record('start')
+    await words.promise
+    await flushPromises()
+    field.sendLevel(0.6)
+
+    field.capture.send('microphoneError', { sourceId: SOURCE, message: 'The microphone is gone.' })
+    await flushPromises()
+    expect(field.isRecording.value).toBe(false)
+    expect(field.level.value).toBe(0)
+    expect(field.error.value).toBe('The microphone is gone.')
+    expect(field.message.value).toBe('Buy tomatoes')
+    expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
+      sourceId: SOURCE,
+      shouldDiscard: true,
+    })
+  })
+
+  it('adds the words of the next dictation to those of the one before', async () => {
+    const said = ['tomatoes', 'and seeds']
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame(said.shift() ?? '', true)
+          yield DONE
+        },
+      },
+    })
+    field.record('start')
+    await flushPromises()
+    field.record('start')
+    await flushPromises()
+    expect(field.message.value).toBe('Buy tomatoes and seeds')
+  })
+})
+
+describe('the loudness of a dictation', () => {
+  it('follows the microphone and is zero once the dictation is stopped', async () => {
+    const field = createField(hearAndWait('tomato'))
+    expect(field.level.value).toBe(0)
+    field.record('start')
+    await flushPromises()
+
+    field.sendLevel(0.4)
+    expect(field.level.value).toBe(0.4)
+    field.sendLevel(0.7)
+    expect(field.level.value).toBe(0.7)
+
+    field.record('stop')
+    expect(field.level.value).toBe(0)
+    field.sendLevel(0.5)
+    expect(field.level.value).toBe(0)
+  })
+
+  it('leaves out a microphone that is not the one of the dictation', async () => {
+    const field = createField(hearAndWait('tomato'))
+    field.sendLevel(0.9)
+    expect(field.level.value).toBe(0)
+
+    field.record('start')
+    await flushPromises()
+    field.sendLevel(0.3)
+    field.sendLevel(0.9, 'audio-session-before')
+    expect(field.level.value).toBe(0.3)
+  })
+
+  it('is watched until the dictation is disposed', async () => {
+    const field = createField({})
+    await flushPromises()
+    expect(field.capture.getListenedEvents().sort()).toEqual(['microphoneError', 'microphoneLevel'])
+    field.dispose()
+    await flushPromises()
+    expect(field.capture.getListenedEvents()).toEqual([])
   })
 })

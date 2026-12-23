@@ -2,7 +2,6 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { createManualKeyboard } from '@/shared/fixtures/keyboard'
-import { createManualTimer } from '@/shared/fixtures/timer'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
 import { BAR_WORDS } from '../../fixtures/words'
 import FloatingBar from './FloatingBar.vue'
@@ -14,7 +13,6 @@ const mountBar = (props: Record<string, unknown> = {}) =>
       avatar: AVATAR,
       words: BAR_WORDS,
       view: 'list',
-      device: { timer: createManualTimer().timer },
       ...props,
     },
     slots: { page: '<button type="button">Back</button>' },
@@ -117,16 +115,37 @@ describe('dictation feedback', () => {
       device: { dictation: { error: null, isFinishing: true } },
     })
 
-    expect(bar.find('[role="status"]').exists()).toBe(false)
+    expect(bar.get('[role="status"]').text()).toBe('')
     expect(bar.get('textarea').attributes('aria-busy')).toBe('true')
     expect(bar.get('textarea').attributes('readonly')).toBeDefined()
     const agent = bar.get('.message-field__agent')
     expect(agent.attributes('disabled')).toBeDefined()
 
     await bar.setProps({ device: { dictation: { error: null, isFinishing: false } } })
-    expect(bar.find('[role="status"]').exists()).toBe(false)
+    expect(bar.get('[role="status"]').text()).toBe('')
     expect(bar.get('textarea').element.value).toBe('Buy tomatoes')
     await agent.trigger('click')
     expect(bar.emitted('send')).toEqual([['Buy tomatoes']])
+  })
+
+  it('passes the start and the stop of a dictation on', async () => {
+    const bar = mountBar({ composing: true })
+    await bar.get('[aria-label="Start dictation"]').trigger('click')
+    await bar.setProps({
+      device: { dictation: { error: null, isRecording: true, isFinishing: false } },
+    })
+    await bar.get('[aria-label="Stop dictation"]').trigger('click')
+    expect(bar.emitted('record')).toEqual([['start'], ['stop']])
+  })
+
+  it('offers to go on with the dictation next to Send', async () => {
+    const bar = mountBar({
+      composing: true,
+      message: 'Buy tomatoes',
+      device: { dictation: { error: null, isRecording: false, isFinishing: false } },
+    })
+    expect(bar.find('[aria-label="Send"]').exists()).toBe(true)
+    await bar.get('[aria-label="Start dictation"]').trigger('click')
+    expect(bar.emitted('record')).toEqual([['start']])
   })
 })

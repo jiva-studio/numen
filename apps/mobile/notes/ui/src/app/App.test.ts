@@ -2,6 +2,7 @@
  * What the application opens, with the native half and the core's side of the wire stood in for.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentPublicInstance } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
 import type * as Capacitor from '@capacitor/core'
@@ -18,18 +19,34 @@ import {
 } from '@/shared/testing/vaultsCore'
 import App from './App.vue'
 
-const plugin = vi.hoisted(() => ({
-  addListener: async () => ({ remove: async () => undefined }),
-  start: vi.fn(async () => ({
-    port: 45123,
-    dir: '/data',
-    token: 't0ken',
-    syncService: 'test.sync.service',
-    accountService: 'test.account.service',
-    computeService: 'test.compute.service',
-  })),
-  openFile: vi.fn(async (_request: { path: string }) => undefined),
-}))
+const plugin = vi.hoisted(() => {
+  const listeners = new Set<{ event: string; listener: (payload: object) => void }>()
+  return {
+    addListener: async (event: string, listener: (payload: object) => void) => {
+      const added = { event, listener }
+      listeners.add(added)
+      return {
+        remove: async () => {
+          listeners.delete(added)
+        },
+      }
+    },
+    send: (event: string, payload: object) => {
+      for (const one of listeners) if (one.event === event) one.listener(payload)
+    },
+    openAudio: vi.fn(async () => ({ sourceId: 'audio-session' })),
+    closeAudio: vi.fn(async (_request: { sourceId: string; shouldDiscard: boolean }) => undefined),
+    start: vi.fn(async () => ({
+      port: 45123,
+      dir: '/data',
+      token: 't0ken',
+      syncService: 'test.sync.service',
+      accountService: 'test.account.service',
+      computeService: 'test.compute.service',
+    })),
+    openFile: vi.fn(async (_request: { path: string }) => undefined),
+  }
+})
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
   ...(await importOriginal<typeof Capacitor>()),
@@ -45,12 +62,15 @@ vi.mock('@numen/ui', async (importOriginal) => ({
 
 type Answer = object | ((body: Record<string, unknown>) => object | Promise<object>)
 
+/** The streams of the core that send nothing here: the vault, the health of the plugins and the recognized speech. */
+const OPEN_STREAMS = new Set(['WatchVaultChanges', 'WatchHealth', 'Call'])
+
 function answerWith(answers: Record<string, Answer>) {
   const requests: { method: string; body: Record<string, unknown> }[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init)
     const method = request.url.split('/').pop() ?? ''
-    if (method === 'WatchVaultChanges' || method === 'WatchHealth') {
+    if (OPEN_STREAMS.has(method)) {
       return answerOpenStream(init?.signal ?? request.signal)
     }
     const text = await request.text()
@@ -141,6 +161,8 @@ async function openThemes(app: Mounted): Promise<void> {
 }
 
 beforeEach(() => {
+  plugin.openAudio.mockClear()
+  plugin.closeAudio.mockClear()
   plugin.openFile.mockReset()
   plugin.openFile.mockResolvedValue(undefined)
   plugin.start.mockReset()
@@ -365,7 +387,6 @@ describe('App startup and page wiring', () => {
   })
 })
 
-
 const NEW_CORE = {
   port: 45124,
   dir: '/data',
@@ -434,7 +455,9 @@ describe('App and a core the phone unloaded while the app was away', () => {
     answerWith({ ListFiles: { entries: [note('Bread.md')] } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
-    plugin.start.mockRejectedValueOnce(new ConnectError('the vault folder is gone', Code.Unavailable))
+    plugin.start.mockRejectedValueOnce(
+      new ConnectError('the vault folder is gone', Code.Unavailable),
+    )
 
     await showAppAgain()
 
@@ -764,6 +787,64 @@ describe('App and Numen Sync', () => {
     await flushPromises()
     expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
 
+    app.unmount()
+  })
+})
+
+describe('App and a dictation', () => {
+  const CLOSED = { sourceId: 'audio-session', shouldDiscard: false }
+
+  const startDictation = async (updated: string[] = []) => {
+    answerWith({})
+    const app = mount(App, {
+      attachTo: document.body,
+      global: {
+        mixins: [
+          {
+            updated(this: ComponentPublicInstance) {
+              updated.push(this.$options.__name ?? '')
+            },
+          },
+        ],
+      },
+    })
+    await flushPromises()
+    await getButton(app, 'Ask Numen').trigger('click')
+    expect(plugin.openAudio).not.toHaveBeenCalled()
+    await getButton(app, 'Start dictation').trigger('click')
+    await flushPromises()
+    expect(plugin.openAudio).toHaveBeenCalledOnce()
+    return app
+  }
+
+  it('records from the tap on the microphone until the tap on Stop', async () => {
+    const app = await startDictation()
+    expect(plugin.closeAudio).not.toHaveBeenCalled()
+    await getButton(app, 'Stop dictation').trigger('click')
+    await flushPromises()
+    expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)
+    app.unmount()
+  })
+
+  it('stops the microphone when a tap outside the message closes it', async () => {
+    const app = await startDictation()
+    await tap(app, '.home-foot__veil')
+    expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)
+    app.unmount()
+  })
+
+  it('moves the waves with the microphone and draws neither the app nor the screen again', async () => {
+    const updated: string[] = []
+    const app = await startDictation(updated)
+    const waves = app.getComponent({ name: 'DictationWaves' })
+    updated.length = 0
+
+    for (const level of [0.3, 0.8]) {
+      plugin.send('microphoneLevel', { sourceId: 'audio-session', level })
+      await flushPromises()
+      expect((waves.props() as { getLevel?: () => number }).getLevel?.()).toBe(level)
+    }
+    expect(updated.filter((name) => name === 'App' || name === 'HomeScreen')).toEqual([])
     app.unmount()
   })
 })

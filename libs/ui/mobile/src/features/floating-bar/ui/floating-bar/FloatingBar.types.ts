@@ -1,5 +1,4 @@
 import type { Keyboard } from '@/shared/api/keyboard'
-import type { Timer } from '@/shared/api/timer'
 import type { BarAvatar, BarView } from '../../types'
 import type { DictationStatus, MessageFieldWords } from '../message-field'
 
@@ -20,7 +19,6 @@ export interface FloatingBarProps {
   readonly hasPage?: boolean
   readonly isPinned?: boolean
   readonly device?: {
-    readonly timer?: Timer
     readonly keyboard?: Keyboard
     readonly dictation?: DictationStatus
   }

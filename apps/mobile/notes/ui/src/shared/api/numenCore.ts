@@ -32,6 +32,11 @@ export interface NumenCorePlugin {
     event: 'microphoneError',
     listener: (error: { sourceId: string; message: string }) => void,
   ): Promise<PluginListenerHandle>
+  /** Sends the loudness of an open microphone, from 0 to 1. */
+  addListener(
+    event: 'microphoneLevel',
+    listener: (event: { sourceId: string; level: number }) => void,
+  ): Promise<PluginListenerHandle>
 }
 
 export const NumenCore = registerPlugin<NumenCorePlugin>('NumenCore', {

@@ -3,7 +3,7 @@ Numen Notes keeps your notes as plain Markdown files in a folder on your phone. 
 What you can do:
 • Ask the agent about your notes. It answers with links to the notes it read, and it adds to a note when you ask; Undo takes the change back.
 • See how your notes connect in Plex: the note you are on with its parents, its children and the notes it links to, and the labels you gave the links.
-• Hold the agent button and speak; your words are written into the message as you talk.
+• Tap the microphone and speak; your words are written into the message as you talk.
 • Read and edit any note, and follow its links to other notes.
 • Find notes by their title or by what they say.
 • Keep several vaults, such as one for work and one for the family, and switch between them.

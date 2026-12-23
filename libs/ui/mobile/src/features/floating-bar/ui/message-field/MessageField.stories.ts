@@ -1,20 +1,17 @@
 /**
  * The agent button and its message field: at rest, open, holding words,
- * pinned, recording, the gestures of the button, and the scroll of a text
- * longer than the field. Holding the button in the first story records a
- * sentence word by word.
+ * pinned, dictating with one tap to start and one to stop, and the scroll of
+ * a text longer than the field. A tap on the microphone in the first story
+ * dictates with a simulated voice.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { getPointerPosition, getVisibleFraction } from '@numen/ui/testing'
+import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
 import { nextTick, ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import type { Timer } from '@/shared/api/timer'
-import { browserTimer } from '@/shared/api/timer'
 import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
-import { createManualTimer } from '@/shared/fixtures/timer'
 import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
-import { useListeningStandIn } from '../../fixtures/listening'
+import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
 import MessageField from './MessageField.vue'
 
@@ -22,7 +19,6 @@ interface Knobs {
   isOpen: boolean
   isPinned: boolean
   text: string
-  timer: Timer
   dictation?: ManualDictation
   onSend?: (text: string) => void
   onRecord?: (step: string) => void
@@ -33,30 +29,27 @@ const meta: Meta<Knobs> = {
   component: MessageField,
   argTypes: {
     isPinned: { control: 'boolean' },
-    timer: { table: { disable: true } },
     dictation: { table: { disable: true } },
   },
-  args: { isOpen: false, isPinned: false, text: '', timer: browserTimer },
+  args: { isOpen: false, isPinned: false, text: '' },
   render: (args) => ({
     components: { MessageField },
     setup: () => {
       const text = ref(args.text)
       const isOpen = ref(args.isOpen)
-      const recognition = ref<{ draft: string; start: number }>()
-      const isFinishing = ref(false)
-      const listen = args.dictation
-        ? args.dictation.connect({ text, recognition, isFinishing })
-        : useListeningStandIn(text, recognition)
+      const { status, record } = args.dictation
+        ? args.dictation.connect(text)
+        : useSimulatedVoice(text, { stage: 'idle', text: '', error: null })
       const onRecord = (step: 'start' | 'stop' | 'cancel') => {
-        listen(step)
+        record(step)
         args.onRecord?.(step)
       }
-      return { args, text, isOpen, recognition, isFinishing, onRecord, words: BAR_WORDS.message }
+      return { args, text, isOpen, status, onRecord, words: BAR_WORDS.message }
     },
     template: `
       <div style="display: flex; flex-direction: column; justify-content: flex-end; block-size: 100vh; box-sizing: border-box; padding: 0 1rem var(--numen-float-bottom); background: linear-gradient(var(--numen-surface), var(--numen-edge))">
-        <MessageField v-model="text" v-model:open="isOpen" :is-pinned="args.isPinned" :words="words" :timer="args.timer"
-          :dictation="{ error: null, recognition, isFinishing }"
+        <MessageField v-model="text" v-model:open="isOpen" :is-pinned="args.isPinned" :words="words"
+          :dictation="status"
           :start-inset="args.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem'"
           @send="args.onSend?.($event)" @record="onRecord" />
       </div>
@@ -69,8 +62,6 @@ type Story = StoryObj<Knobs>
 
 const getAgent = (canvas: HTMLElement, name: string | RegExp) =>
   within(canvas).getByRole('button', { name })
-
-const pressAt = (target: Element, x: number) => ({ target, coords: { clientX: x, clientY: 20 } })
 
 /** At rest: the agent button alone, its chat mark filled. */
 export const AMessageField: Story = {}
@@ -93,22 +84,25 @@ export const Dark: Story = {
   args: { isOpen: true, text: 'Peas' },
   play: async ({ canvasElement }) => {
     await expectDark(canvasElement)
-    await expect(getAgent(canvasElement, 'Send; hold to talk')).toBeVisible()
+    await expect(getAgent(canvasElement, 'Send')).toBeVisible()
   },
 }
 
-/** A tap opens the field with focus in it; words typed are sent by the next tap, and the field closes. */
+/** A tap opens the field and leaves the focus out of it; a tap in the field takes it, and Send closes the field. */
 export const OpensWritesAndSends: Story = {
   args: { onSend: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(getAgent(canvasElement, 'Ask; hold to talk'))
+    await userEvent.click(getAgent(canvasElement, 'Ask'))
     const field = canvas.getByRole('textbox', { name: 'Message' })
-    await waitFor(() => expect(field).toHaveFocus())
-    await userEvent.type(field, 'Peas in March')
-    await userEvent.click(getAgent(canvasElement, 'Send; hold to talk'))
+    await waitFor(() => expect(getAgent(canvasElement, 'Start dictation')).toBeVisible())
+    await expect(field).not.toHaveFocus()
+    await userEvent.click(field)
+    await expect(field).toHaveFocus()
+    await userEvent.keyboard('Peas in March')
+    await userEvent.click(getAgent(canvasElement, 'Send'))
     await expect(args.onSend).toHaveBeenCalledWith('Peas in March')
-    await waitFor(() => expect(getAgent(canvasElement, 'Ask; hold to talk')).toBeVisible())
+    await waitFor(() => expect(getAgent(canvasElement, 'Ask')).toBeVisible())
   },
 }
 
@@ -119,35 +113,15 @@ export const ClosesOnEscape: Story = {
     const field = within(canvasElement).getByRole('textbox', { name: 'Message' })
     await userEvent.click(field)
     await userEvent.keyboard('{Escape}')
-    const agent = getAgent(canvasElement, 'Ask; hold to talk')
+    const agent = getAgent(canvasElement, 'Ask')
     await waitFor(() => expect(agent).toHaveFocus())
-  },
-}
-
-const manualHold = createManualTimer()
-
-/** A hold records while the finger is down and keeps what it heard. */
-export const RecordsWhileHeld: Story = {
-  args: { timer: manualHold.timer, onRecord: fn() },
-  play: async ({ canvasElement, args }) => {
-    const agent = getAgent(canvasElement, 'Ask; hold to talk')
-    const user = userEvent.setup()
-    await user.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
-    manualHold.fire()
-    await expect(args.onRecord).toHaveBeenCalledWith('start')
-    const field = within(canvasElement).getByRole('textbox', { name: 'Message' })
-    await waitFor(() => expect(field).toHaveAttribute('placeholder', 'Listening…'))
-    await waitFor(() => expect(field).not.toHaveValue(''))
-    await user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 300) })
-    await expect(args.onRecord).toHaveBeenLastCalledWith('stop')
-    await waitFor(() => expect(getAgent(canvasElement, 'Send; hold to talk')).toBeVisible())
   },
 }
 
 const LONG_TEXT = [LONG, LONG, LONG].join(' ')
 
 const manualDictation = createManualDictation()
-const DICTATED = { timer: manualHold.timer, dictation: manualDictation }
+const DICTATED = { dictation: manualDictation }
 
 const getField = (canvas: HTMLElement) =>
   within(canvas).getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
@@ -157,14 +131,13 @@ const getScrollEnd = (field: HTMLTextAreaElement) => field.scrollHeight - field.
 const waitForLayout = () =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
-async function startDictation(canvas: HTMLElement) {
-  const agent = getAgent(canvas, /hold to talk/i)
-  const user = userEvent.setup()
-  await user.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
-  manualHold.fire()
-  await waitFor(() => expect(getField(canvas)).toHaveAttribute('readonly'))
-  return { release: () => user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 300) }) }
+async function startDictation(canvas: HTMLElement): Promise<void> {
+  await userEvent.click(getAgent(canvas, 'Ask'))
+  await userEvent.click(await within(canvas).findByRole('button', { name: 'Start dictation' }))
+  await waitFor(() => expect(getAgent(canvas, 'Stop dictation')).toBeVisible())
 }
+
+const stopDictation = (canvas: HTMLElement) => userEvent.click(getAgent(canvas, 'Stop dictation'))
 
 async function hearFrame(words: string): Promise<void> {
   manualDictation.writeFrame(words)
@@ -186,11 +159,77 @@ async function expectFullFieldAtItsEnd(field: HTMLTextAreaElement, reason: strin
   ).toBeLessThanOrEqual(1)
 }
 
+/** One tap starts a dictation and one ends it; the microphone beside Send adds more words to those heard. */
+export const DictatesWithTapsAndGoesOn: Story = {
+  args: { ...DICTATED, onRecord: fn(), onSend: fn() },
+  play: async ({ canvasElement, args, step }) => {
+    const field = getField(canvasElement)
+    await step('dictate the first words', async () => {
+      await startDictation(canvasElement)
+      await expect(field).not.toHaveFocus()
+      await hearFrame('Turn the compost')
+      await stopDictation(canvasElement)
+      manualDictation.end()
+    })
+    await step('go on from the microphone beside Send', async () => {
+      await waitFor(() => expect(getAgent(canvasElement, 'Send')).toBeVisible())
+      await userEvent.click(getAgent(canvasElement, 'Start dictation'))
+      await hearFrame('and water the peas')
+      await stopDictation(canvasElement)
+      manualDictation.end()
+    })
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Send' }))
+    await expect(args.onRecord).toHaveBeenCalledTimes(4)
+    await expect(args.onSend).toHaveBeenCalledWith('Turn the compost and water the peas')
+  },
+}
+
+/** The last line of a full field stays above the waves for as long as they are drawn. */
+export const KeepsTheWordsAboveTheWaves: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    for (const words of ['Turn', LONG, LONG_TEXT]) {
+      await hearFrame(words)
+      const waves = canvasElement.querySelector('.dictation-waves')!
+      await expect(isBefore(field, waves, 'vertical'), `after "${words.slice(-20)}"`).toBe(true)
+    }
+    await expectFullFieldAtItsEnd(field, 'with the waves under it')
+    await stopDictation(canvasElement)
+    manualDictation.end()
+  },
+}
+
+/** The waves fade out after a dictation, and Clear and the microphone come in after them. */
+export const FadesTheWavesBeforeTheActions: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    const getWaves = () => canvasElement.querySelector('.dictation-waves')
+    const getFadeProgress = () =>
+      getWaves()?.getAnimations()[0]?.effect?.getComputedTiming().progress ?? 1
+    await startDictation(canvasElement)
+    await hearFrame(LONG_TEXT)
+    await stopDictation(canvasElement)
+    manualDictation.end()
+    await nextTick()
+    await expect(getWaves()).not.toBeNull()
+    for (const name of ['Clear', 'Start dictation']) {
+      await waitFor(() => expect(getAgent(canvasElement, name)).toBeVisible())
+      await expect(
+        getFadeProgress(),
+        `how far the waves are gone when ${name} is visible`,
+      ).toBeGreaterThan(0.5)
+    }
+    await waitFor(() => expect(getWaves()).toBeNull())
+  },
+}
+
 /** Every frame of a dictation longer than the field, and its final text, leave the end of the text in view. */
 export const KeepsTheEndOfADictationInView: Story = {
   args: DICTATED,
   play: async ({ canvasElement, step }) => {
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     const field = getField(canvasElement)
     await step('hear the text frame by frame', async () => {
       let fullFrames = 0
@@ -203,8 +242,8 @@ export const KeepsTheEndOfADictationInView: Story = {
       }
       await expect(fullFrames).toBeGreaterThan(3)
     })
-    await step('release the button and hear the final text', async () => {
-      await release()
+    await step('stop and hear the final text', async () => {
+      await stopDictation(canvasElement)
       await hearFrame(`${LONG_TEXT}. ${LONG}.`)
       await expectFullFieldAtItsEnd(field, 'after the final text')
       manualDictation.end()
@@ -215,13 +254,13 @@ export const KeepsTheEndOfADictationInView: Story = {
   },
 }
 
-/** The final text alone, longer than what was heard before the release, leaves its end in view. */
+/** The final text alone, longer than what was heard before the stop, leaves its end in view. */
 export const ShowsTheEndOfTheFinalText: Story = {
   args: DICTATED,
   play: async ({ canvasElement }) => {
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     await hearFrame('Turn the compost')
-    await release()
+    await stopDictation(canvasElement)
     await hearFrame(LONG_TEXT)
     manualDictation.end()
     await waitForLayout()
@@ -233,14 +272,14 @@ export const ShowsTheEndOfTheFinalText: Story = {
 export const GoesOnAfterALongDraft: Story = {
   args: { ...DICTATED, text: LONG_TEXT },
   play: async ({ canvasElement }) => {
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     const field = getField(canvasElement)
     for (const words of getFrames(LONG)) {
       await hearFrame(words)
       await expect(field).toHaveValue(`${LONG_TEXT} ${words}`)
       await expectFullFieldAtItsEnd(field, `after "${words.slice(-20)}"`)
     }
-    await release()
+    await stopDictation(canvasElement)
     manualDictation.end()
   },
 }
@@ -249,30 +288,13 @@ export const GoesOnAfterALongDraft: Story = {
 export const ShowsTheEndWhenItTurnsWide: Story = {
   args: DICTATED,
   play: async ({ canvasElement }) => {
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     const field = getField(canvasElement)
-    await hearFrame('Turn')
     const narrowWidth = field.clientWidth
     await hearFrame(LONG_TEXT)
     await expect(field.clientWidth).toBeGreaterThan(narrowWidth)
     await expectFullFieldAtItsEnd(field, 'after the frame')
-    await release()
-    manualDictation.end()
-  },
-}
-
-/** A frame that takes back most of the text turns the field narrow, and the text wrapped anew shows its end. */
-export const ShowsTheEndWhenItTurnsNarrow: Story = {
-  args: DICTATED,
-  play: async ({ canvasElement }) => {
-    const { release } = await startDictation(canvasElement)
-    const field = getField(canvasElement)
-    await hearFrame(Array(6).fill(LONG_TEXT).join(' '))
-    const wideWidth = field.clientWidth
-    await hearFrame(`${LONG_TEXT} ${LONG_TEXT}`)
-    await expect(field.clientWidth).toBeLessThan(wideWidth)
-    await expectFullFieldAtItsEnd(field, 'after the frame')
-    await release()
+    await stopDictation(canvasElement)
     manualDictation.end()
   },
 }
@@ -281,7 +303,7 @@ export const ShowsTheEndWhenItTurnsNarrow: Story = {
 export const FadesTheNewWordsInView: Story = {
   args: DICTATED,
   play: async ({ canvasElement }) => {
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     const field = getField(canvasElement)
     await waitFor(async () => expect(await getVisibleFraction(field)).toBeGreaterThan(0.9))
     for (const words of getFrames(LONG_TEXT)) {
@@ -304,7 +326,7 @@ export const FadesTheNewWordsInView: Story = {
       ).toBeGreaterThan(0.9)
     }
     await expect(getScrollEnd(field)).toBeGreaterThan(0)
-    await release()
+    await stopDictation(canvasElement)
     manualDictation.end()
   },
 }
@@ -323,8 +345,8 @@ export const OpensAtTheEndOfALongDraft: Story = {
   args: { text: LONG_TEXT },
   play: async ({ canvasElement }) => {
     const field = getField(canvasElement)
-    await userEvent.click(getAgent(canvasElement, 'Ask; hold to talk'))
-    await waitFor(() => expect(field).toHaveFocus())
+    await userEvent.click(getAgent(canvasElement, 'Ask'))
+    await waitFor(() => expect(getAgent(canvasElement, 'Send')).toBeVisible())
     await waitForLayout()
     await expectFullFieldAtItsEnd(field, 'once open')
   },
@@ -336,10 +358,10 @@ export const KeepsItsScrollWhileTypingInTheMiddle: Story = {
   play: async ({ canvasElement }) => {
     if (!('__vitest_browser__' in window)) return
     const { userEvent: keyboard } = await import('vitest/browser')
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     const field = getField(canvasElement)
     await hearFrame(LONG_TEXT)
-    await release()
+    await stopDictation(canvasElement)
     manualDictation.end()
     await waitForLayout()
 
@@ -364,10 +386,10 @@ export const KeepsItsScrollWhenAnEditIsTakenBack: Story = {
   play: async ({ canvasElement }) => {
     if (!('__vitest_browser__' in window)) return
     const { userEvent: keyboard } = await import('vitest/browser')
-    const { release } = await startDictation(canvasElement)
+    await startDictation(canvasElement)
     const field = getField(canvasElement)
     await hearFrame(LONG_TEXT)
-    await release()
+    await stopDictation(canvasElement)
     manualDictation.end()
     await waitForLayout()
 

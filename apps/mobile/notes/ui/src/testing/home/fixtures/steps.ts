@@ -41,12 +41,12 @@ export const focusInPlex = async (canvasElement: HTMLElement, titles: readonly s
 
 export const sendMessage = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
-  await userEvent.click(getButton(canvasElement, 'Ask Numen; hold to talk'))
+  await userEvent.click(getButton(canvasElement, 'Ask Numen'))
   await userEvent.type(
     canvas.getByRole('textbox', { name: 'Message to Numen' }),
     'Add review Anna’s badge mockups',
   )
-  await userEvent.click(getButton(canvasElement, 'Send to Numen; hold to talk'))
+  await userEvent.click(getButton(canvasElement, 'Send to Numen'))
   // Plex says in a status of its own how many notes it has no room for.
   return waitFor(() => {
     const found = canvas
