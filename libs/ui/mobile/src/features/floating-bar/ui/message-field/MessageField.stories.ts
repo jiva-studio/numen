@@ -5,7 +5,7 @@
  * dictates with a simulated voice.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { getPointerPosition, getVisibleFraction } from '@numen/ui/testing'
+import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
 import { nextTick, ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
@@ -193,10 +193,7 @@ export const KeepsTheWordsAboveTheWaves: Story = {
     for (const words of ['Turn', LONG, LONG_TEXT]) {
       await hearFrame(words)
       const waves = canvasElement.querySelector('.dictation-waves')!
-      await expect(
-        field.getBoundingClientRect().bottom,
-        `after "${words.slice(-20)}"`,
-      ).toBeLessThanOrEqual(waves.getBoundingClientRect().top)
+      await expect(isBefore(field, waves, 'vertical'), `after "${words.slice(-20)}"`).toBe(true)
     }
     await expectFullFieldAtItsEnd(field, 'with the waves under it')
     await stopDictation(canvasElement)

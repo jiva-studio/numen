@@ -99,10 +99,15 @@ function drawTrail(): void {
   -webkit-mask-image: linear-gradient(
     to right,
     transparent,
-    #000 3rem calc(100% - 0.5rem),
+    currentcolor 3rem calc(100% - 0.5rem),
     transparent
   );
-  mask-image: linear-gradient(to right, transparent, #000 3rem calc(100% - 0.5rem), transparent);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor 3rem calc(100% - 0.5rem),
+    transparent
+  );
 }
 
 .dictation-waves__trail {
