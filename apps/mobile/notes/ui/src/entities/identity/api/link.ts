@@ -7,6 +7,7 @@ import { createIdentityClient, type IdentityFailure, type LinkInfo } from '@nume
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import type { PhoneLink } from '../lib/link'
+import { runChange } from './change'
 import { describeFailure, runCall } from './failure'
 
 export interface LinkApi {
@@ -33,7 +34,7 @@ const readLink = (link: LinkInfo): PhoneLink => ({
   reason: link.reason,
 })
 
-export function createLinkApi(rpc: MobileClients['identity']): LinkApi {
+export function createLinkApi(rpc: MobileClients['identity'], onChange: () => void): LinkApi {
   const { link } = createIdentityClient(rpc)
   const readAnswer = <T, U>(
     answer: Result<T, IdentityFailure>,
@@ -52,7 +53,7 @@ export function createLinkApi(rpc: MobileClients['identity']): LinkApi {
     decide: (isApproved) =>
       runCall(async () => readAnswer(await link.decideLink(isApproved), done)),
     confirmJoin: (isApproved) =>
-      runCall(async () => readAnswer(await link.confirmJoin(isApproved), done)),
+      runChange(onChange, async () => readAnswer(await link.confirmJoin(isApproved), done)),
     cancel: () => runCall(async () => readAnswer(await link.cancelLink(), done)),
   }
 }

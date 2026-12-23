@@ -59,8 +59,9 @@ Feature: Used allowance on the phone
       Then the phone shows no used allowance
       And the phone has no identity
 
-    Scenario: A phone without a network shows no used allowance
+    Scenario: A phone without a network that has read no used allowance shows none
       Given the phone has an identity
+      And the phone has not read the used allowance
       And the phone has no network
       When the person opens the list of vaults on the phone
       Then the phone shows no used allowance

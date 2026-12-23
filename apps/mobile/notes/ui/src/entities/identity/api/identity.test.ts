@@ -1,13 +1,14 @@
 /**
  * What the identity calls of the phone send to the core and what they make of its answers.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   COMPUTER_IDENTITY,
   COMPUTER_WORDS,
   RECOVERY_WORDS,
   createIdentityCore,
 } from '@/shared/testing/identityCore'
+import { LINK_TEXT } from '@/shared/testing/linkCore'
 import { createIdentityApi } from '@/entities/identity'
 
 describe('createIdentityApi', () => {
@@ -136,5 +137,39 @@ describe('createIdentityApi backup', () => {
 
     expect(confirmed).toStrictEqual({ ok: false, error: 'Some words are not valid.' })
     expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
+  })
+})
+
+describe('createIdentityApi onChange', () => {
+  function createCountedApi() {
+    const core = createIdentityCore({
+      link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint },
+    })
+    const onChange = vi.fn<() => void>()
+    return { core, onChange, api: createIdentityApi(core.rpc, onChange) }
+  }
+
+  it('runs after the identity is created, restored and deleted', async () => {
+    const { api, onChange } = createCountedApi()
+
+    await api.createIdentity(RECOVERY_WORDS)
+    expect(onChange).toHaveBeenCalledTimes(1)
+    await api.startRestore(COMPUTER_WORDS)
+    expect(onChange).toHaveBeenCalledTimes(2)
+    await api.delete()
+    expect(onChange).toHaveBeenCalledTimes(3)
+  })
+
+  it('runs once the phone joined the identity of another device', async () => {
+    const { core, api, onChange } = createCountedApi()
+    await api.link.readCode(LINK_TEXT)
+    core.link.offerAccount()
+    await api.link.getLink()
+    expect(onChange).not.toHaveBeenCalled()
+
+    await api.link.confirmJoin(true)
+
+    expect(core.getIdentity()?.accountFingerprint).toBe(COMPUTER_IDENTITY.accountFingerprint)
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 })

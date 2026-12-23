@@ -8,6 +8,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import type { PhoneIdentity } from '../lib/identity'
 import { type BackupApi, createBackupApi } from './backup'
+import { runChange } from './change'
 import { createDevicesApi, type DevicesApi } from './devices'
 import { describeFailure, runCall } from './failure'
 import { createLinkApi, type LinkApi } from './link'
@@ -35,7 +36,11 @@ const readIdentity = (info: IdentityInfo): PhoneIdentity => ({
   isBackedUp: info.isBackedUp,
 })
 
-export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
+/** The calls of the identity over the core. `onChange` runs after each call that may change which identity the phone has. */
+export function createIdentityApi(
+  rpc: MobileClients['identity'],
+  onChange: () => void = () => undefined,
+): IdentityApi {
   const { account } = createIdentityClient(rpc)
   return {
     getIdentity: () =>
@@ -46,24 +51,24 @@ export function createIdentityApi(rpc: MobileClients['identity']): IdentityApi {
       }),
     generateWords: () => runCall(async () => asValue(await account.generateWords())),
     createIdentity: (words) =>
-      runCall(async () => {
+      runChange(onChange, async () => {
         const created = await account.create(words)
         return created.ok
           ? asValue(readIdentity(created.value))
           : asFailure(describeFailure(created.error))
       }),
     startRestore: (words) =>
-      runCall(async () => {
+      runChange(onChange, async () => {
         const started = await account.startRestore(words, true, true)
         return started.ok ? asValue(undefined) : asFailure(describeFailure(started.error))
       }),
     delete: () =>
-      runCall(async () => {
+      runChange(onChange, async () => {
         await account.delete()
         return asValue(undefined)
       }),
     backup: createBackupApi(rpc),
-    link: createLinkApi(rpc),
+    link: createLinkApi(rpc, onChange),
     devices: createDevicesApi(rpc),
   }
 }

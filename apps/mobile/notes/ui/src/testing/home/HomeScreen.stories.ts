@@ -168,7 +168,9 @@ export const TheVaultsWithUsage: Story = {
     await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
     await userEvent.click(
-      within(sheet).getByRole('button', { name: 'Subscription, 50% used, resets 12 January' }),
+      await within(sheet).findByRole('button', {
+        name: 'Subscription, 50% used, resets 12 January',
+      }),
     )
     const canvas = within(canvasElement)
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Subscription' })).toBeVisible())
