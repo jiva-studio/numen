@@ -1,6 +1,6 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
-import { createRelations } from '@numen/plugin-host'
+import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
@@ -21,9 +21,11 @@ import { createSearchSettingsApi, type SearchSettingsApi } from '@/entities/sema
 import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
 import { createSubscriptionApi, type SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
+import { createUsageApi, type UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
+  followRenames,
   readOpenVault,
   watchVaultChanges,
   type Vault,
@@ -51,8 +53,8 @@ import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPho
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
 
-/** The health item Numen Compute reports while its chat limit is reached; its text names the day the limit ends. */
-const COMPUTE_CHAT_LIMIT = 'md.numen.compute/chat-limit'
+/** The health item Numen Compute reports while its limit is reached; its text names the day the limit ends. */
+const COMPUTE_LIMIT = 'md.numen.compute/limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
@@ -61,6 +63,7 @@ interface MobileServices {
   readonly notes: NoteApi
   readonly files: FileApi & { readonly text: FileTextApi }
   readonly watchVault: WatchVaultChanges
+  readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
@@ -68,7 +71,11 @@ interface MobileServices {
   readonly dictation: DictationApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
-  readonly menu: { readonly vaults: VaultApi; readonly health: PluginHealthApi }
+  readonly menu: {
+    readonly vaults: VaultApi
+    readonly health: PluginHealthApi
+    readonly usage: UsageApi
+  }
   readonly searchSettings: SearchSettingsApi
   readonly themes: ThemeSource | undefined
   readonly account: {
@@ -113,11 +120,34 @@ function createFocus() {
   }
 }
 
+function createChangeReporter(
+  phone: PhonePluginHost,
+  focus: ReturnType<typeof createFocus>,
+): (event: VaultChangeEvent) => void {
+  return (event) => {
+    phone.emitVaultChange(event)
+    followRenames(event, [focus.lastPath, focus.plexPath])
+  }
+}
+
+function getShippedPlugins(): readonly string[] {
+  return JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
+}
+
+function createLimitLineReader(health: PluginHealthApi): () => Promise<string | undefined> {
+  return async () => {
+    const lines = await health.readHealthLines()
+    return lines.find((line) => line.id === COMPUTE_LIMIT)?.text
+  }
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
-  const { transport, plugins, wire, syncService, accountService, dir, legal } = await startCore()
+  const { transport, plugins, wire, syncService, accountService, computeService, dir, legal } =
+    await startCore()
   const clients = createMobileClients(transport)
   const health = createPluginHealthApi(transport)
+  const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   // A phone whose themes cannot be read draws in the theme of Numen.
@@ -128,7 +158,9 @@ export async function startMobileApp(): Promise<MobileServices> {
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
   const focus = createFocus()
-  const pluginSettings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
+  const pluginSettings = createPluginSettingValues(
+    createPluginSettingsApi(createSettingsClients(transport)),
+  )
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -149,10 +181,9 @@ export async function startMobileApp(): Promise<MobileServices> {
     wire,
     onError: (_pluginId, error) => focus.showError(formatError(error)),
   })
-  const shipped = JSON.parse(
-    String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]'),
-  ) as readonly string[]
-  const loading = pluginSettings.api.read().then(() => startPhonePlugins(phone, shipped))
+  const loading = pluginSettings.api
+    .read()
+    .then(() => startPhonePlugins(phone, getShippedPlugins()))
   runInBackground(loading, reportFailure)
   return {
     wire,
@@ -167,16 +198,14 @@ export async function startMobileApp(): Promise<MobileServices> {
       text: createFileTextApi(createFileTextClients(transport)),
     },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
+    reportVaultChange: createChangeReporter(phone, focus),
     phone,
     focus,
     identity,
-    agent: createAgentApi(createAgentClients(transport), async () => {
-      const lines = await health.readHealthLines()
-      return lines.find((line) => line.id === COMPUTE_CHAT_LIMIT)?.text
-    }),
-    dictation: createDictationApi(clients.connectionCalls, NumenCore),
+    agent: createAgentApi(createAgentClients(transport), readLimitLine),
+    dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
-    menu: { vaults, health },
+    menu: { vaults, health, usage: createUsageApi(plugins, computeService) },
     openVault,
     themes,
     words: createRecoveryWordsApi(),

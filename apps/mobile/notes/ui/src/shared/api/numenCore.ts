@@ -16,6 +16,7 @@ export interface NumenCorePlugin {
     token: string
     syncService: string
     accountService: string
+    computeService: string
     termsUrl: string
     privacyUrl: string
   }>

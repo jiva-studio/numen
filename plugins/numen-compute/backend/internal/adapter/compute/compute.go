@@ -173,6 +173,10 @@ func cutText(text string, limit int) string {
 // modelNotInPlan is the code, as JSON, of the refusal of a chat model the account may not use without a plan.
 const modelNotInPlan = `"MODEL_NOT_IN_PLAN"`
 
+// freePoolExhausted is the code, as JSON, of the refusal of a free call once the free use of all accounts is spent for
+// the day.
+const freePoolExhausted = `"FREE_POOL_EXHAUSTED"`
+
 func readStatus(response *http.Response) error {
 	answer := readRefusal(response)
 	status := fmt.Errorf("the Compute server answered %s", response.Status)
@@ -188,7 +192,7 @@ func readStatus(response *http.Response) error {
 		if answer.ResetAt.IsZero() {
 			return errors.Join(session.ErrUnreachable, status)
 		}
-		return errors.Join(session.LimitReachedError{Until: answer.ResetAt}, status)
+		return errors.Join(session.LimitReachedError{Until: answer.ResetAt, IsFreeUsePaused: string(answer.Error.Code) == freePoolExhausted}, status)
 	case code >= http.StatusInternalServerError:
 		return errors.Join(session.ErrUnreachable, status)
 	}

@@ -79,7 +79,7 @@
       }
     ]
   },
-  "services": ["numen.v1.ProviderService"],
+  "services": ["numen.v1.ProviderService", "md.numen.compute"],
   "permissions": ["identity", "vault:read", "vault:write", "audio:read"],
   "settings": [
     {

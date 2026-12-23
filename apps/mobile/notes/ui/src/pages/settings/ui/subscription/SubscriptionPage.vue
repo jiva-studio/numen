@@ -6,22 +6,30 @@
  * updating the payment method. Always: restoring a purchase made with the store account, and the terms and the privacy
  * policy, which open in the browser. No payment is connected yet: buying, changing, renewing, managing, cancelling and
  * restoring only show their rows and sheets.
+ * The usage of the allowance is read when the page opens, and shown with and without a subscription once it is known.
  * The plans and Change plan stay hidden until Play Billing is wired (#4671); the page of plans is kept for that.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { useUsage, type UsageApi } from '@/entities/usage'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
 import SubscriptionPlans from './SubscriptionPlans.vue'
+import UsageCard from './UsageCard.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ sub: SubscriptionState; legal: { readonly terms: string; readonly privacy: string } }>()
+const props = defineProps<{
+  sub: SubscriptionState
+  legal: { readonly terms: string; readonly privacy: string }
+  usage: UsageApi
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
+const { usage: used } = useUsage(props.usage, ref(true))
 const isBuying = computed(() => !current.value || current.value.state === 'expired')
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
@@ -34,6 +42,7 @@ const planName = computed(() => {
 <template>
   <template v-if="isBuying">
     <PageNote>{{ WORDS.noSubscriptionText }}</PageNote>
+    <UsageCard v-if="used" :usage="used" />
     <SubscriptionPlans v-if="isPlanChoiceShown" :sub="sub" />
   </template>
 
@@ -48,6 +57,7 @@ const planName = computed(() => {
       />
       <ValueRow :title="WORDS.storage" :detail="WORDS.storageDetail" :value="current.storage" is-static />
     </SettingsGroup>
+    <UsageCard v-if="used" :usage="used" />
     <SettingsGroup>
       <ValueRow v-if="current.state === 'paymentFailed'" :title="WORDS.updatePaymentMethod" />
       <ValueRow v-if="current.state === 'cancelled'" :title="WORDS.renewPlan(planName)" />

@@ -17,11 +17,17 @@ export interface DictationFrame {
   readonly isFinal: boolean
 }
 
-function getFailureLine(failure: ConnectionCallFailure): string {
+/** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
+type ReadLimitLine = () => Promise<string | undefined>
+
+async function getFailureLine(
+  failure: ConnectionCallFailure,
+  readLimitLine: ReadLimitLine,
+): Promise<string> {
   if (failure.error === 'noConnection') return WORDS.noConnection
   switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
-      return WORDS.limitReached
+      return (await readLimitLine()) ?? WORDS.limitReached
     case 'rejectedKey':
     case 'paymentRequired':
     case 'unavailable':
@@ -35,6 +41,7 @@ function getFailureLine(failure: ConnectionCallFailure): string {
 export function createDictationApi(
   rpc: MobileClients['connectionCalls'],
   capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>,
+  readLimitLine: ReadLimitLine,
 ) {
   const client = createConnectionCallClient(rpc)
   return {
@@ -87,7 +94,7 @@ export function createDictationApi(
           if (next.done)
             return next.value.ok
               ? asValue(null)
-              : asFailure(getFailureLine(next.value.error))
+              : asFailure(await getFailureLine(next.value.error, readLimitLine))
           const { text, isFinal } = fromBinary(speech.DictateFrameSchema, next.value)
           onFrame({ text, isFinal })
         }

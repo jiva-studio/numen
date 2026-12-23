@@ -164,7 +164,7 @@ func Register(mux any) {
 
 func TestRunAPITypes_SortsTheFindingsByPlaceAndText(t *testing.T) {
 	dir := load.WriteTreeFixture(t, listPlantedFiles())
-	l := layout{root: getRealDir(t, dir), modulePath: "fixture/", serverPath: "fixture/libs/plugin/sdk-go/server"}
+	l := layout{root: getRealDir(t, dir), modulePath: "fixture/", serverPath: "fixture/libs/plugin/sdk-go/server", phoneDir: "apps/phone/ui"}
 	findings, _ := runAPITypes(t, load.LoadFixture(t, dir), l)
 	isSorted := slices.IsSortedFunc(findings, func(a, b finding) int {
 		if a.place != b.place {

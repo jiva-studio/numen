@@ -13,7 +13,7 @@ import { BackupReminder } from '@/features/backup-reminder'
 import { FileTextPage } from '@/features/file-text'
 import { PluginHealthStatus, usePluginHealth } from '@/features/plugin-health'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageChat, findPageFile, getAgentScreen } from '../../lib/home'
+import { findPageChat, findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
 import { useNewNote } from '../../model/useNewNote'
@@ -26,7 +26,6 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeNotice from '../HomeNotice/HomeNotice.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
-import type { FootPage } from '../HomeFoot/HomeFoot.types'
 import type { HomeScreenProps } from './HomeScreen.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -83,10 +82,7 @@ const { talk, ...agentTalk } = useAgentTalk({
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
-const footPage = computed<FootPage>(() => ({
-  kind: pages.page.value?.kind ?? 'none',
-  isEditing: items.note.isEditing.value,
-}))
+const footPage = computed(() => getFootPage(pages.page.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
@@ -147,6 +143,7 @@ function onBack(): void {
     <template #page>
       <NotePage
         v-if="noteFile && items.note.editor.value"
+        :key="noteFile.path"
         :prose="items.note.editor.value.prose.value"
         :file="noteFile"
         :vault-name="vault.name"
@@ -168,7 +165,9 @@ function onBack(): void {
         :live="agentTalk.getLive(chat.id)"
         :model-title="agentTalk.inUse.value?.title ?? ''"
         @open="onOpenItem"
+        @undo="talk.undo"
         @choose-model="agentTalk.chooseModel"
+        @back="onBack"
       />
       <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" :start="pages.page.value.start ?? []" :close="onBack" />
@@ -195,7 +194,8 @@ function onBack(): void {
     @choose-role="newNote.choose"
     @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
-    @undo-answer="talk.undo"
+    @follow-link="onOpenItem"
+    @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
     @record="emit('record', $event)"
@@ -207,10 +207,11 @@ function onBack(): void {
     :vaults="menu.vaults"
     :identity="identity"
     :open-id="vault.id"
+    :usage="menu.usage"
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
-    @open-settings="pages.open({ kind: 'sync' })"
+    @open-settings="pages.open({ kind: 'sync', start: $event ? [$event] : [] })"
   >
     <template v-if="health.lines.value.length > 0" #health>
       <PluginHealthStatus :lines="health.lines.value" />

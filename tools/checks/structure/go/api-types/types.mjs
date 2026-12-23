@@ -11,6 +11,9 @@
  * A call made inside a function of the plugin that passes its own parameter as the method, such as a
  * helper that retries, is read at each call of that function, with the type arguments given there.
  *
+ * A phone app calls the plugins without a frontend of their own: the calls of its `PluginCaller`, which take the
+ * service before the method, are read the same way when its directory is given.
+ *
  * A type is printed as a shape: {kind: "string", values?}, {kind: "number"}, {kind: "boolean"},
  * {kind: "any"}, {kind: "array" | "record", element}, {kind: "object", fields: {name: {isOptional, shape}}}
  * or {kind: "other", text}. A type met again inside itself is printed as {kind: "any"}.
@@ -23,6 +26,7 @@ import ts from "typescript";
 
 const SDK_PACKAGE = "@numen/plugin-sdk";
 const API_INTERFACE = "Api";
+const PHONE_INTERFACE = "PluginCaller";
 /** How many functions a method name may pass through before the call that names it. */
 const MAX_DEPTH = 6;
 
@@ -92,10 +96,10 @@ function createProgram(root) {
   return ts.createProgram({ rootNames: [...new Set([...parsed.fileNames, ...virtual.keys()])], options, host });
 }
 
-/** Where the type parameters of a method of the Api stand: the one the request parameter has, and the other. */
-function getTypeSlots(declaration) {
+/** Where the type parameters of a method of the Api stand: the one the parameter after the method name has, and the other. */
+function getTypeSlots(declaration, methodIndex) {
   const names = (declaration.typeParameters ?? []).map((one) => one.name.text);
-  const request = declaration.parameters[1]?.type;
+  const request = declaration.parameters[methodIndex + 1]?.type;
   const index = request && ts.isTypeReferenceNode(request) && ts.isIdentifier(request.typeName) ? names.indexOf(request.typeName.text) : -1;
   return names.length === 2 && index >= 0 ? { request: index, response: 1 - index } : null;
 }
@@ -114,12 +118,14 @@ function readPlugin(dir) {
     return `${path.relative(root, name).split(path.sep).join("/")}:${line + 1}`;
   };
 
-  const isApiMethod = (declaration) =>
-    declaration !== undefined &&
-    ts.isMethodSignature(declaration) &&
-    ts.isInterfaceDeclaration(declaration.parent) &&
-    declaration.parent.name.text === API_INTERFACE &&
-    getPackageName(declaration.getSourceFile().fileName) === SDK_PACKAGE;
+  /** The index of the argument that names the method in a call of the Api or of the PluginCaller of a phone; -1 for another function. */
+  const getMethodIndex = (declaration) => {
+    if (!declaration || !ts.isMethodSignature(declaration) || !ts.isInterfaceDeclaration(declaration.parent)) return -1;
+    const file = declaration.getSourceFile().fileName;
+    const name = declaration.parent.name.text;
+    if (name === API_INTERFACE && getPackageName(file) === SDK_PACKAGE) return 0;
+    return name === PHONE_INTERFACE && isPluginSource(root, file) ? 1 : -1;
+  };
 
   /** The calls of each function, by the declaration of the signature the checker resolves at the call. */
   const callers = new Map();
@@ -249,18 +255,19 @@ function readPlugin(dir) {
   const calls = [];
   const failures = [];
   for (const [declaration, sites] of callers) {
-    if (!isApiMethod(declaration)) continue;
-    const slots = getTypeSlots(declaration);
+    const methodIndex = getMethodIndex(declaration);
+    if (methodIndex < 0) continue;
+    const slots = getTypeSlots(declaration, methodIndex);
     for (const site of sites) {
       if (!slots || site.typeArguments?.length !== 2) {
         failures.push({ place: getPlace(site), reason: "the call of the Api gives no type arguments for its request and response" });
         continue;
       }
-      if (!site.arguments[0]) {
+      if (!site.arguments[methodIndex]) {
         failures.push({ place: getPlace(site), reason: "the call of the Api names no method" });
         continue;
       }
-      for (const one of getMethods(site.arguments[0], new Map(), 0)) {
+      for (const one of getMethods(site.arguments[methodIndex], new Map(), 0)) {
         if (one.reason) {
           failures.push({ place: one.place, reason: one.reason });
           continue;

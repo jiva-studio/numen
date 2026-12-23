@@ -33,7 +33,7 @@ export interface SubscriptionResponse {
   readonly isCanceled?: boolean | undefined
 }
 
-/** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. */
+/** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. usageMultiple is its usage as a multiple of the smallest plan, missing when the server does not tell it. */
 export interface PlanResponse {
   readonly id: string
   readonly name: string
@@ -42,6 +42,7 @@ export interface PlanResponse {
   readonly currency: string
   readonly isChargedNow?: boolean
   readonly isRecommended?: boolean
+  readonly usageMultiple?: number
   readonly period: BillingPeriod
 }
 

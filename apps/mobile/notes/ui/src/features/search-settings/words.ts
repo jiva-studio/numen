@@ -1,9 +1,9 @@
 /** The words of the search settings of the phone. */
 export const WORDS = {
   semanticSearch: 'Semantic search',
-  computeDescription: 'Use Numen Compute to index and find notes by meaning.',
+  computeDescription: 'Index and find notes by meaning.',
   unavailable: 'Semantic search is unavailable.',
-  waitingForVectors: 'Waiting for Numen Compute to index notes.',
+  waitingForVectors: 'Waiting to index notes.',
   indexingNotes: 'Indexing notes',
   indexedByMeaning: (vectors: number, chunks: number) =>
     `Indexed by meaning: ${vectors} of ${chunks}`,

@@ -63,7 +63,7 @@ func TestGetCodeAndGetText_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
 		"no such share":         {err: share.ErrUnknownShare, wantCode: server.CodeNotFound, wantText: "This share does not exist or is not meant for you."},
 		"another error":         {err: errors.New("broken"), wantCode: server.CodeInternal, wantText: GenericText},
 		"changed identity":      {err: share.ErrChangedIdentity, wantCode: server.CodeFailedPrecondition, wantText: "This person has another identity than before"},
-		"refused by the server": {err: share.ErrReaderNotAdded, wantCode: server.CodeFailedPrecondition, wantText: "The reader could not be added; the reader may not have signed in to Numen Sync yet"},
+		"refused by the server": {err: share.ErrReaderNotAdded, wantCode: server.CodeFailedPrecondition, wantText: "The reader could not be added; the reader may not have signed in to sync yet"},
 	} {
 		if got := GetCode(one.err); got != one.wantCode {
 			t.Errorf("%s: code = %q, want %q", name, got, one.wantCode)

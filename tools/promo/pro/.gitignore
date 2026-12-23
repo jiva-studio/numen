@@ -1,0 +1,9 @@
+node_modules/
+out/
+
+# Recordings of the app: the scripts of this folder take them again.
+public/screens/
+public/home/*.mp4
+public/home/*.webp
+public/phone/*.mp4
+public/phone/*.wav

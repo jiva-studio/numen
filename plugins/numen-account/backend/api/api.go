@@ -113,6 +113,7 @@ const (
 
 // Plan is a plan of the account server: its id, its name, how many bytes it holds, its price for one period in cents
 // of the currency and that period. The price is information; the payment page holds the one that is charged.
+// UsageMultiple is its usage as a multiple of the smallest plan, 0 when the server does not tell it.
 type Plan struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -122,6 +123,7 @@ type Plan struct {
 	Period        Period `json:"period"`
 	IsChargedNow  *bool  `json:"isChargedNow,omitempty"`
 	IsRecommended bool   `json:"isRecommended,omitempty"`
+	UsageMultiple uint32 `json:"usageMultiple,omitempty"`
 }
 
 // ListPlansResponse holds the plans ascending by quota and then by period.

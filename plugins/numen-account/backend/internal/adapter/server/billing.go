@@ -54,6 +54,7 @@ func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, erro
 		plans = append(plans, domain.Plan{
 			ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency,
 			Period: period, IsChargedNow: plan.IsChargedNow, IsRecommended: plan.IsRecommended,
+			UsageMultiple: plan.UsageMultiple,
 		})
 	}
 	return plans, nil

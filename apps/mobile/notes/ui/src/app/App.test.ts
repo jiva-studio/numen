@@ -26,6 +26,7 @@ const plugin = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
   })),
   openFile: vi.fn(async (_request: { path: string }) => undefined),
 }))
@@ -149,6 +150,7 @@ beforeEach(() => {
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
   })
 })
 
@@ -189,6 +191,19 @@ describe('App startup and page wiring', () => {
       'Recipes/Soup.md',
     ])
 
+    app.unmount()
+  })
+
+  it('keeps Plex on its note under the new name when the vault renames the note', async () => {
+    answerWith({ GetOpeningNote: { note: { path: 'Cooking.md' } } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const plex = app.getComponent(PlexTab)
+
+    plex.vm.$emit('change', { paths: [], renamed: [{ from: 'Cooking.md', to: 'Cookery.md' }] })
+    await flushPromises()
+
+    expect(plex.props('path')).toBe('Cookery.md')
     app.unmount()
   })
 
@@ -357,6 +372,7 @@ const NEW_CORE = {
   token: 'n3w-t0ken',
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
+  computeService: 'test.compute.service',
 }
 
 function recordOrigins(method: string): string[] {

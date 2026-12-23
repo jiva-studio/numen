@@ -72,7 +72,8 @@ const (
 	PeriodYear
 )
 
-// Plan is a plan the server sells. PriceCents is the price of one Period.
+// Plan is a plan the server sells. PriceCents is the price of one Period. UsageMultiple is its usage as a
+// multiple of the smallest plan, 0 when the server does not tell it.
 type Plan struct {
 	ID            string
 	Name          string
@@ -82,4 +83,5 @@ type Plan struct {
 	Period        Period
 	IsChargedNow  *bool
 	IsRecommended bool
+	UsageMultiple uint32
 }

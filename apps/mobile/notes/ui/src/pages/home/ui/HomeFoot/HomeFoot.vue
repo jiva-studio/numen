@@ -2,15 +2,16 @@
 /**
  * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
  * row that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
- * the agent gave outside its chat, with Undo while its run can be undone. The avatar of the vault opens the vaults; on
- * a page the bar offers Back, and Edit or Done for a note.
+ * the agent gave outside its chat, with a button for each of its actions and OK after them. The avatar of the vault
+ * opens the vaults; on a page the bar offers Back, and Edit or Done for a note; a chat has Back at its top.
  */
-import { computed } from 'vue'
-import { AnswerCard, FloatingBar, RiseTransition, type AnswerAction } from '@numen/mobile-ui'
+import { computed, ref } from 'vue'
+import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
 import type { NoteRole } from '@/entities/note'
 import { getVaultAvatar } from '@/entities/vault'
 import {
   CHAT_WORDS,
+  getActionButtons,
   getReplyLinkPieces,
   isExternalReplyLink,
   readReplyLinkPath,
@@ -36,6 +37,7 @@ const emit = defineEmits<{
   'create-note': []
   'choose-role': [role: NoteRole]
   'open-answer': []
+  'follow-link': [path: string]
   'dismiss-answer': []
   'undo-answer': []
   'open-vaults': []
@@ -46,10 +48,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const ANSWER_ACTIONS: readonly AnswerAction[] = [
-  { id: 'undo', text: CHAT_WORDS.undo },
-  { id: 'ok', text: CHAT_WORDS.ok, isMain: true },
-]
+const isComposing = ref(false)
 const words = computed(() => getBarWords(props.vault.name))
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
@@ -59,6 +58,14 @@ const isPlexSearch = computed(
   () => view.value === 'plex' && isSearching.value && query.value.trim() !== '',
 )
 
+const answerStep = computed(() => {
+  if (!props.answer) return ''
+  return props.answer.step || (props.answer.text ? CHAT_WORDS.agent : CHAT_WORDS.waitingForAnswer)
+})
+const answerButtons = computed(() => {
+  const buttons = getActionButtons(props.answer?.actions ?? [])
+  return buttons.length > 0 ? [...buttons, { id: 'ok', text: CHAT_WORDS.ok, isMain: true }] : []
+})
 const answerLinks = computed(() => getReplyLinkPieces(props.answer?.text ?? '', props.files))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -66,12 +73,16 @@ function onFollow(href: string, press: MouseEvent): void {
   if (isExternalReplyLink(href)) return
   press.preventDefault()
   const path = readReplyLinkPath(href, props.files)
-  if (path) emit('open-item', path)
+  if (path) emit('follow-link', path)
+}
+
+function onLeaveMessage(): void {
+  isComposing.value = false
 }
 
 function onAct(id: string): void {
   if (id === 'undo') emit('undo-answer')
-  else emit('dismiss-answer')
+  if (id === 'ok') emit('dismiss-answer')
 }
 
 function onOpenItem(path: string): void {
@@ -97,6 +108,11 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 
 <template>
   <div class="home-foot">
+    <div
+      v-if="isComposing && page.kind !== 'chat'"
+      class="home-foot__veil"
+      @click="onLeaveMessage"
+    />
     <RiseTransition mode="out-in">
       <NoteRoleChoice
         v-if="isPlexSearch && newNote.isChoosing"
@@ -122,10 +138,10 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :title="answer.note ?? CHAT_WORDS.agent"
         :text="answer.text"
         :links="answerLinks"
-        :step="answer.step || CHAT_WORDS.waitingForAnswer"
+        :step="answerStep"
         :is-running="answer.isRunning"
         :open-label="CHAT_WORDS.openChat"
-        :actions="answer.agentRun ? ANSWER_ACTIONS : []"
+        :actions="answerButtons"
         @open="emit('open-answer')"
         @follow="onFollow"
         @dismiss="emit('dismiss-answer')"
@@ -137,6 +153,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       v-model:query="query"
       v-model:searching="isSearching"
       v-model:message="message"
+      v-model:composing="isComposing"
       :views="VIEWS"
       :avatar="avatar"
       :words="words"
@@ -151,7 +168,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         <PageButtons
           :is-note="page.kind === 'note'"
           :is-editing="page.isEditing"
-          :is-embedded="page.kind === 'chat'"
           @back="emit('back')"
           @edit="emit('edit')"
         />
@@ -183,5 +199,15 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 .home-foot > :not(:last-child) {
   min-block-size: 0;
   margin-inline: 0.75rem;
+}
+
+/* Covers the screen under the card and the bar: a tap there only closes the message. */
+.home-foot > .home-foot__veil {
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 100dvh;
+  margin: 0;
 }
 </style>

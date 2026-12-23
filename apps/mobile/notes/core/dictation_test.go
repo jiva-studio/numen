@@ -75,6 +75,7 @@ func TestTheMicrophoneStopsNormallyWhenDictationReachesTheLimit(t *testing.T) {
 	if rows := failure.GetFailures(); len(rows) != 1 || rows[0].GetCode() != v1.FailureReason_FAILURE_REASON_RATE_LIMITED {
 		t.Fatalf("dictation failure = %v, want the rate limit", failure)
 	}
+	expectMonthlyLimit(ctx, t, p)
 	if isWritten, err := audio.Write(id, samples); isWritten || err != nil {
 		t.Errorf("writing after the dictation ended = %t, %v, want false without error", isWritten, err)
 	}

@@ -16,9 +16,10 @@
  * back what it had. Cancel, Escape or a tap outside closes the sheet with `cancel`.
  *
  * `isMenu` makes it the menu the floating bar opens: one card rising from the bar, the title for a screen reader only,
- * the items with the lead the `lead` slot draws, the foot actions inside the card (emitted as `foot`), and no Cancel.
+ * the items with the lead the `lead` slot draws, the foot actions inside the card (emitted as `foot`), then
+ * what the `foot-end` slot draws, and no Cancel.
  */
-import { computed } from 'vue'
+import { computed, type FunctionalComponent } from 'vue'
 import { DialogContent, DialogOverlay, DialogRoot } from 'reka-ui'
 import type { ActionSheetProps, ActionSheetSlots, SheetLead } from './ActionSheet.types'
 import SheetFoot from './SheetFoot.vue'
@@ -48,6 +49,9 @@ const slots = defineSlots<ActionSheetSlots>()
 /* --------------------------------- State ---------------------------------- */
 const lead = computed<SheetLead | undefined>(() =>
   slots.lead ? (leadProps) => slots.lead?.(leadProps) ?? [] : undefined,
+)
+const footEnd = computed<FunctionalComponent | undefined>(() =>
+  slots['foot-end'] ? () => slots['foot-end']?.() ?? [] : undefined,
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -98,7 +102,12 @@ function onCancel(): void {
           :lead="lead"
           @act="onAct"
         />
-        <SheetFoot v-if="footActions.length > 0" :actions="footActions" @act="onFoot" />
+        <SheetFoot
+          v-if="footActions.length > 0"
+          :actions="footActions"
+          :end="footEnd"
+          @act="onFoot"
+        />
       </div>
       <button
         v-if="doneLabel"

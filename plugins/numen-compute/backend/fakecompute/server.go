@@ -1,7 +1,7 @@
 // Package fakecompute is a local Compute server for tests without the network: the OpenAI-compatible endpoints of
 // embeddings, chat completions and models and the pre-recorded transcription endpoint of Deepgram behind a bearer
 // session, with vectors made from the texts, replies and utterances set by the test and a limit of tokens, and the
-// streaming recognition of Deepgram with the texts a test sets.
+// streaming recognition of Deepgram with the texts a test sets, and the usage of the allowance a test sets.
 package fakecompute
 
 import (
@@ -25,6 +25,10 @@ const (
 	LimitEnd int64 = 1_798_761_600
 	// EmbeddingsPath is the OpenAI-compatible endpoint the fake answers, relative to URL.
 	EmbeddingsPath = "/v1/embeddings"
+	// LimitReached is the code of a 429 for the monthly limit of the account.
+	LimitReached = "LIMIT_REACHED"
+	// FreePoolExhausted is the code of a 429 for the free use of all accounts, spent for the day.
+	FreePoolExhausted = "FREE_POOL_EXHAUSTED"
 )
 
 // EmbedRequest is a request of the embeddings endpoint: its fields and, in Body, the bytes it came as.
@@ -62,6 +66,7 @@ type Server struct {
 	vectorize     func(string, int) []float32
 	used          int
 	limit         int
+	limitCode     string
 	embedded      []EmbedRequest
 	chatModels    []ChatModelInfo
 	accountModels []ChatModelInfo
@@ -73,20 +78,24 @@ type Server struct {
 	listened      []ListenRequest
 	transcripts   []Transcript
 	streams       []ListenStream
+	usedPercent   int
+	resetAt       time.Time
+	usageReads    int
 }
 
 // New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
 // caller.
 func New(token string) *Server {
-	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, embedded: nil,
+	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, limitCode: LimitReached, embedded: nil,
 		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, isWithoutPlan: false, modelLists: 0, replies: nil, chats: nil,
-		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil,
+		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil, usedPercent: 0, resetAt: time.Unix(LimitEnd, 0), usageReads: 0,
 	}
 	s.mux.HandleFunc("POST "+EmbeddingsPath, s.serveEmbeddings)
 	s.mux.HandleFunc("POST "+ChatPath, s.serveChat)
 	s.mux.HandleFunc("GET "+ModelsPath, s.serveModels)
 	s.mux.HandleFunc("POST "+ListenPath, s.serveListen)
 	s.mux.HandleFunc("GET "+ListenPath, s.serveListenStream)
+	s.mux.HandleFunc("GET "+UsagePath, s.serveUsage)
 	return s
 }
 
@@ -100,6 +109,13 @@ func (s *Server) SetTokenLimit(limit int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.limit = limit
+}
+
+// SetLimitCode sets the code of the answers 429, LimitReached until it is called.
+func (s *Server) SetLimitCode(code string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limitCode = code
 }
 
 // SetVectorizer sets the vectors the fake returns for submitted inputs.
@@ -151,7 +167,7 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 		tokens += len(strings.Fields(text))
 	}
 	if s.used+tokens > s.limit {
-		writeLimit(w)
+		writeLimit(w, s.limitCode)
 		return
 	}
 	s.used += tokens
@@ -173,9 +189,9 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]any{errorField: newError(status, message)})
 }
 
-func writeLimit(w http.ResponseWriter) {
+func writeLimit(w http.ResponseWriter, code string) {
 	writeJSON(w, http.StatusTooManyRequests, map[string]any{
-		errorField: newError(http.StatusTooManyRequests, "the limit is reached"),
+		errorField: newError(code, "the limit is reached"),
 		"reset_at": time.Unix(LimitEnd, 0).UTC(),
 	})
 }

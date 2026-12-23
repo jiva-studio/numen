@@ -1,4 +1,11 @@
 ---
+links:
+  - to: "[[Maxwell's demon]]"
+    role: child
+  - to: "[[Entropy of mixing]]"
+    role: child
+  - to: "[[Boltzmann 1877]]"
+    role: jump
 tags:
   - Law
 ---

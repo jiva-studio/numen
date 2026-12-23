@@ -141,6 +141,44 @@ func Mount(a *server.API) {
 	server.Handle(a, "GetAttic", getAttic)
 }
 `),
+		"plugins/meter/backend/service/mount.go": writeGoSource(`package service
+
+import (
+	"context"
+
+	"fixture/libs/plugin/sdk-go/server"
+)
+
+type GetMeterRequest struct{}
+
+type GetMeterResponse struct {
+	Percent  int    'json:"percent"'
+	ResetsAt string 'json:"resetsAt"'
+}
+
+func getMeter(context.Context, GetMeterRequest) (GetMeterResponse, error) {
+	return GetMeterResponse{}, nil
+}
+
+func Mount(a *server.API) {
+	server.Handle(a, "GetMeter", getMeter)
+}
+`),
+		"apps/phone/ui/package.json": `{ "name": "phone" }`,
+		"apps/phone/ui/tsconfig.json": `{
+  "compilerOptions": { "strict": true, "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "noEmit": true, "skipLibCheck": true },
+  "include": ["src/**/*.ts"]
+}`,
+		"apps/phone/ui/src/calls.ts": `export interface PluginCaller {
+  call<Req, Res>(service: string, method: string, request: Req): Promise<Res>
+}
+
+export const readMeter = (plugins: PluginCaller, service: string) =>
+  plugins.call<Record<string, never>, { percent: string; resetsAt: string }>(service, 'GetMeter', {})
+
+export const countBooks = (plugins: PluginCaller, service: string) =>
+  plugins.call<Record<string, never>, { nothing: true }>(service, 'CountBooks', {})
+`,
 		"plugins/tools/backend/api/api.go": writeGoSource(`package api
 
 type ListToolsInput struct {
@@ -252,10 +290,11 @@ export const probe = () => createApi('shelf').call<{ nothing: true }, { nothing:
 // functions that pass it on, on both sides, and fails a field, a value, an enumeration or an optionality
 // on one side only, a method the backend does not serve, a call
 // whose types it cannot name, and a plugin that serves methods its frontend never calls. Test files are
-// out of scope, and a plugin that serves no method has nothing to compare.
+// out of scope, and a plugin that serves no method has nothing to compare. The calls of a plugin without a frontend are
+// those of the phone app.
 func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 	dir := load.WriteTreeFixture(t, listPlantedFiles())
-	l := layout{root: getRealDir(t, dir), modulePath: "fixture/", serverPath: "fixture/libs/plugin/sdk-go/server"}
+	l := layout{root: getRealDir(t, dir), modulePath: "fixture/", serverPath: "fixture/libs/plugin/sdk-go/server", phoneDir: "apps/phone/ui"}
 	findings, count := runAPITypes(t, load.LoadFixture(t, dir), l)
 	var got []string
 	for _, one := range findings {
@@ -264,6 +303,7 @@ func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 	slices.Sort(got)
 	want := []string{
 		"CountBooks response.count: Go has a number, TypeScript has a string",
+		"GetMeter response.percent: Go has a number, TypeScript has a string",
 		"ReadBook response.book.format: Go has an enumeration (ebook, paper), TypeScript has a plain string",
 		"ReadBook response.book.genre: TypeScript has an enumeration (novel, poem), Go has a plain string",
 		"ReadBook response.book.mtime: Go has a string, TypeScript has a number",
@@ -271,15 +311,15 @@ func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 		"ReadBook response.book: field extra is not in Go",
 		"ReadBook response.book: field pages is missing in TypeScript",
 		"ReadBook response.book: field shelf is missing in TypeScript",
-		"the backend serves 1 JSON method(s) and the frontend calls none of them through the Api of @numen/plugin-sdk",
+		"the backend serves 1 JSON method(s), and neither its frontend nor, for a plugin without one, the phone app calls any of them",
 		"the frontend calls BurnBook, which the backend does not serve",
 		"the frontend calls a method whose name or types the type checker cannot read: the call of the Api gives no type arguments for its request and response",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if count.methods != 4 || count.calls != 4 {
-		t.Errorf("%d served methods and %d frontend calls read, want the 4 methods and the 4 calls of the fixture", count.methods, count.calls)
+	if count.methods != 5 || count.calls != 5 {
+		t.Errorf("%d served methods and %d frontend calls read, want the 5 methods and the 5 calls of the fixture", count.methods, count.calls)
 	}
 }
 

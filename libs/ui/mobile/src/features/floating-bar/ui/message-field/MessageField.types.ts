@@ -13,8 +13,7 @@ export interface MessageFieldWords {
   readonly openLabel: string
   readonly sendLabel: string
   readonly talkLabel: string
-  readonly closeLabel: string
-  readonly cancelLabel: string
+  readonly clearLabel: string
 }
 
 export const MESSAGE_FIELD_WORDS: MessageFieldWords = {
@@ -24,6 +23,5 @@ export const MESSAGE_FIELD_WORDS: MessageFieldWords = {
   openLabel: 'Write a message; hold to talk',
   sendLabel: 'Send; hold to talk',
   talkLabel: 'Hold to talk',
-  closeLabel: 'Close',
-  cancelLabel: 'Cancel recording',
+  clearLabel: 'Clear',
 }

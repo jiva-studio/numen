@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hostchat"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/screencontext"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/answer"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/hostsettings"
@@ -40,7 +41,7 @@ type host struct {
 }
 
 func mount(s *server.Server, reach host) error {
-	agent, err := newAgent(reach)
+	agent, err := newAgent(reach, transcriptfile.New(s.GetDataDir, transcriptfile.LogError))
 	if err != nil {
 		return err
 	}
@@ -58,10 +59,10 @@ type agent struct {
 	provider connection.Provider
 }
 
-func newAgent(reach host) (*agent, error) {
+func newAgent(reach host, transcripts ports.Transcripts) (*agent, error) {
 	store := new(hostsettings.Store)
 	answerer, err := answer.New(answer.Parts{
-		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Clock: clock.System{},
+		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Transcripts: transcripts, Clock: clock.System{},
 		ReadScreenContext: screencontext.ReadScreenContext,
 	})
 	if err != nil {

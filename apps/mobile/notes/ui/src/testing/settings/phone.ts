@@ -13,6 +13,7 @@ import { createSyncApi } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createCloudDataApi } from '@/entities/cloud-data'
+import { createUsageApi, type Usage } from '@/entities/usage'
 import { createSubscriptionApi } from '@/entities/subscription'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
@@ -30,6 +31,7 @@ import {
 import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
+import { NO_IDENTITY } from '../usage'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
@@ -81,14 +83,14 @@ const DECLARING = [
 
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
-  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, priceCents: 500, currency: 'USD', period: 'month' },
-  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, priceCents: 1200, currency: 'USD', period: 'month' },
-  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, priceCents: 2500, currency: 'USD', period: 'month' },
-  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 5000, currency: 'USD', period: 'month' },
-  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, priceCents: 4800, currency: 'USD', period: 'year' },
-  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, priceCents: 12000, currency: 'USD', period: 'year' },
-  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, priceCents: 24000, currency: 'USD', period: 'year' },
-  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, priceCents: 48000, currency: 'USD', period: 'year' },
+  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 500, currency: 'USD', period: 'month' },
+  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 1200, currency: 'USD', period: 'month' },
+  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 2500, currency: 'USD', period: 'month' },
+  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 5000, currency: 'USD', period: 'month' },
+  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 4800, currency: 'USD', period: 'year' },
+  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 12000, currency: 'USD', period: 'year' },
+  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 24000, currency: 'USD', period: 'year' },
+  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 48000, currency: 'USD', period: 'year' },
 ] as const
 
 /** The subscription of the identity as the account server answers it. */
@@ -121,6 +123,7 @@ export interface PhoneSetup {
   readonly camera?: ScannerCamera
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
+  readonly usage?: Usage
 }
 
 function createPluginSettings() {
@@ -184,6 +187,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       return {}
     },
     ListPlans: { plans: PLANS },
+    GetUsage: () => setup.usage ?? NO_IDENTITY,
     ...setup.answers,
   })
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
@@ -201,6 +205,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings: createPluginSettings(),
     subscription: createSubscriptionApi(plugins, 'test.account.service'),
+    usage: createUsageApi(plugins, 'test.compute.service'),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(
       createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,

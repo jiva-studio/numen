@@ -1,4 +1,4 @@
-// Package api is the messages of the agent tool the plugin serves.
+// Package api is the messages of the agent tool and of the service the plugin serves.
 package api
 
 type TranscriptCreateInput struct {

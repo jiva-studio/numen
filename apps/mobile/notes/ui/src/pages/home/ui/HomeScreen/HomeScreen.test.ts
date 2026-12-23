@@ -23,6 +23,7 @@ import {
   agent,
   createStoryPhone,
 } from '@/testing/home'
+import { createStoryUsage } from '@/testing/usage'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -58,7 +59,7 @@ async function mountHome(
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      menu: { vaults: phone.vaults, health: phone.health },
+      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage },
       identity: phone.identity,
       watchVault: phone.watch,
       chats: CHATS,
@@ -138,6 +139,27 @@ describe('the home screen', () => {
 
     await tap(home, '[data-testid="back"]')
     expect(isCurrent(home, 'Views')).toBe(true)
+  })
+
+  it('opens the note of a link at its top after the note before it was scrolled', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(
+      home,
+      '[data-testid="note-list"] [data-testid="file-row"][data-path="Reading/The Design of Everyday Things.md"]',
+    )
+    home.get('.note-page__prose').element.scrollTop = 300
+
+    const link = home
+      .findAll('[data-testid="note-page"] button')
+      .find((one) => one.text() === 'Offline sync design')
+    await link?.trigger('click')
+    await flushPromises()
+
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Projects/Offline sync design.md',
+    )
+    expect(home.get('.note-page__prose').element.scrollTop).toBe(0)
   })
 
   it('transcribes a vault recording and shows the live text on its page', async () => {
@@ -454,6 +476,35 @@ describe('the home screen', () => {
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
   })
 
+  it('shows the used allowance in the sheet of vaults and opens the subscription from it', async () => {
+    const phone = createStoryPhone()
+    const usage = createStoryUsage(() => ({ percent: 90, resetsAt: '2027-01-13T12:00:00Z' }))
+    const menu = { vaults: phone.vaults, health: phone.health, usage: usage.api }
+    const home = await mountHome({ menu }, phone)
+    expect(usage.countReads()).toBe(0)
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+    expect(usage.countReads()).toBe(1)
+    const button = document.querySelector<HTMLButtonElement>(
+      '[role="dialog"] [data-testid="open-usage"]',
+    )
+    expect(button?.textContent.trim()).toBe('90')
+    expect(button?.getAttribute('aria-label')).toBe('Subscription, 90% used, resets 13 January')
+
+    button?.click()
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('subscription')
+  })
+
+  it('shows no allowance in the sheet of vaults while its usage is not known', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+
+    expect(document.querySelector('[role="dialog"] [data-testid="open-settings"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="open-usage"]')).toBeNull()
+  })
+
   it('heads the sheet of vaults with what the plugins say does not work', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
@@ -539,6 +590,23 @@ describe('the home screen', () => {
       kind: 'plex',
       notePath: 'Home.md',
     })
+  })
+
+  it('sends the new path of the opening note to the agent after a rename in the vault', async () => {
+    const asked: Question[] = []
+    const stream = createVaultStream()
+    const home = await mountHome({
+      agent: createListeningAgent(asked),
+      message: 'Add a child note',
+      watchVault: stream.watch,
+    })
+
+    stream.send({ paths: [], renamed: [{ from: 'Home.md', to: 'House.md' }] })
+    await flushPromises()
+    await tap(home, '.message-field__agent')
+    await tap(home, '.message-field__agent')
+
+    expect(asked[0]?.screen).toEqual({ kind: 'plex', notePath: 'House.md' })
   })
 
   it('captures the Plex note path when sending', async () => {
@@ -628,15 +696,25 @@ describe('the home screen', () => {
     expect(home.get('section[aria-label="Chats"]').text()).toContain('Water the beans')
   })
 
-  it('returns to the chat list from Back inside the message field', async () => {
+  it('returns to the chat list from Back at the top of the chat', async () => {
     const home = await mountHome()
     await tap(home, 'button[aria-label="Chats"]')
     await tap(home, '.chats-view__row')
     expect(isCurrent(home, 'Page')).toBe(true)
     expect(home.findAll('[data-testid="back"]')).toHaveLength(1)
 
-    await tap(home, '.message-field__box [data-testid="back"]')
+    await tap(home, '.chat-page__head [data-testid="back"]')
     expect(isCurrent(home, 'Chats')).toBe(true)
+  })
+
+  it('closes the message and keeps its words on a tap of the screen behind it', async () => {
+    const home = await mountHome({ message: 'Water the beans' })
+    expect(home.find('.home-foot__veil').exists()).toBe(false)
+    await home.get('.message-field__agent').trigger('click')
+    expect(home.find('.message-field--open').exists()).toBe(true)
+    await home.get('.home-foot__veil').trigger('click')
+    expect(home.find('.message-field--open').exists()).toBe(false)
+    expect(home.emitted('update:message')).toBeUndefined()
   })
 
   it('opens Numen Sync, where the identity is made, for a message sent on a phone with no identity', async () => {
@@ -696,7 +774,7 @@ describe('the home screen', () => {
         return phone.vaults.openVault(id)
       },
     }
-    const home = await mountHome({ menu: { vaults, health: phone.health } })
+    const home = await mountHome({ menu: { vaults, health: phone.health, usage: phone.usage } })
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     const family = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Family'),
@@ -935,5 +1013,91 @@ describe('the undo of an agent run on the home screen', () => {
     expect(home.get('[role="status"]').text()).toContain('Added the seeds')
     expect(findUndo(home)).toBeUndefined()
     expect(core.undos).toEqual([])
+  })
+
+  const CHAT_PAGE = 'section[aria-label="Page"]'
+
+  const findUndoInChat = (home: Home) =>
+    home.findAll(`${CHAT_PAGE} button`).find((button) => button.text() === 'Undo')
+
+  const findCardButtons = (home: Home) =>
+    home.findAll('.home-foot [role="status"] button').map((button) => button.text())
+
+  it('shows Undo and OK on an answer that changed a note, and no action on one that did not', async () => {
+    const changes = [writeOf('one', 'Projects/Launch checklist.md')]
+    const core = createAgentOfTheCore(changes, () => ({}))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+    expect(findCardButtons(home)).toEqual(['Open chat', 'Undo', 'OK'])
+
+    changes.length = 0
+    await home.setProps({ message: 'When do peas go out?' })
+    await sendFromTheViews(home)
+    expect(findCardButtons(home)).toEqual(['Open chat'])
+  })
+
+  it('shows an undo made in the card in the chat', async () => {
+    const core = createAgentOfTheCore([writeOf('one', 'Projects/Launch checklist.md')], () => ({
+      undone: ['Projects/Launch checklist.md'],
+    }))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+    await findUndo(home)?.trigger('click')
+    await flushPromises()
+
+    await tap(home, '.home-foot [role="status"] button')
+
+    expect(home.get(CHAT_PAGE).text()).toContain('Added the seeds')
+    expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
+    expect(findUndoInChat(home)).toBeUndefined()
+  })
+
+  it('undoes an earlier reply in the chat after a new message', async () => {
+    const core = createAgentOfTheCore([writeOf('one', 'Projects/Launch checklist.md')], () => ({
+      undone: ['Projects/Launch checklist.md'],
+    }))
+    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
+    await sendFromTheViews(home)
+    await home.setProps({ message: 'Add beans' })
+    await sendFromTheViews(home)
+    await tap(home, '.home-foot [role="status"] button')
+
+    await findUndoInChat(home)?.trigger('click')
+    await flushPromises()
+
+    expect(core.undos.map(({ run }) => run)).toEqual([core.tasks[0]?.toolContext['app/run']])
+    expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
+    expect(findUndoInChat(home)).toBeDefined()
+  })
+
+  it('opens the note of a link in the card', async () => {
+    const linking: Agent = {
+      ...agent,
+      ask: () => Promise.resolve(asValue({ text: 'See [[Atlas decisions]]' })),
+    }
+    const home = await mountHome({ message: 'Why?', agent: linking })
+    await sendFromTheViews(home)
+
+    await tap(home, '.home-foot [role="status"] a')
+
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Projects/Atlas decisions.md',
+    )
+  })
+
+  it('names Numen over the text that arrives while no step runs', async () => {
+    const writing: Agent = {
+      ...agent,
+      ask: (_question, show) => {
+        show({ step: '', text: 'Peas go', isRunning: true })
+        return new Promise(() => undefined)
+      },
+    }
+    const home = await mountHome({ message: 'When do peas go out?', agent: writing })
+    await sendFromTheViews(home)
+
+    const card = home.get('.home-foot [role="status"]').text()
+    expect(card).toContain('Numen')
+    expect(card).not.toContain('Waiting for an answer…')
   })
 })

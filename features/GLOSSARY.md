@@ -601,6 +601,13 @@ This file lists the things that exist in Numen, the word a person reads for each
 - Texts: "Sync needs a subscription", "Subscription ended: changes are sent until <date>", "Subscription ended: changes stay on this device" (plugins/numen-sync/backend/usecase/subscription/warn.go, plugins/numen-sync/frontend/words.ts).
 - Not: not a license key; there is no key to enter. Nothing about a payment or a card is kept in the app.
 
+### allowance
+
+- Is: What an identity may use in a month of the agent, dictation, transcription and search by meaning, with a subscription or without one. They share one allowance. A larger plan has a larger allowance. The phone shows how much of it is used, in percent, and the day it resets.
+- States: used in part; from 75 percent, with a warning; used up, which is the limit: the agent, dictation, transcription and search by meaning stop until the allowance resets or the person moves to a larger plan, and search by words keeps working; not known (no identity, no network), where nothing is shown.
+- Texts: "Monthly limit reached until <date>"; "Free use is paused until <date>", when the free use of all people together is used up for the day (plugins/numen-compute/backend/usecase/limitnotice/limitnotice.go).
+- Not: not the storage of the plan, which is the space of the synced vaults. A pause of the free use is not the monthly limit: it ends the next day, and a subscription has none.
+
 ### sync server and session
 
 - Is: The sync server is the program plugin "Numen Sync" syncs the vaults with; its address is the setting "Sync server" of the plugin. Numen Sync signs in with the identity of this device at the account server, whose address is the setting "Sign-in server" of the plugin, and the sync server takes the session the account server opened. A session is what the account server gives a device that signed in. Numen Sync keeps it in memory, signs in again before it ends, and and tries again at a fixed interval where it cannot sign in. It signs in again only when the renewal comes due, not at the moment the server ends the session.

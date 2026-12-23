@@ -114,7 +114,8 @@ func (s *Stopper) evictIdlePlugin(ctx context.Context, pluginID string) {
 
 // TakeReleased marks the running plugin released and returns its process as a target to stop where it holds
 // no lease: from then on the process takes no new call. A plugin that holds a lease is stopped once it holds
-// none. StopReleased stops the targets.
+// none. A plugin that more than one call holds is not marked: the release was asked from one of them.
+// StopReleased stops the targets.
 func (s *Stopper) TakeReleased(pluginID string) []Target {
 	return takeReleasedTarget(s.sups, pluginID, s.clock.Now())
 }

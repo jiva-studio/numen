@@ -274,9 +274,20 @@ func (s *Supervisor) Acquire(lease Lease, now time.Time) bool {
 	if !isRunning(s) {
 		return false
 	}
-	s.leases.Add(lease.Holder, lease.isUse(), now)
+	if lease.Kind == OwnLease {
+		s.leases.AddOwn(lease.Holder, now)
+	} else {
+		s.leases.Add(lease.Holder, lease.isUse(), now)
+	}
 	s.state = StateActive
 	return true
+}
+
+// CountCalls returns how many leases the plugin holds for calls into it, without those of its own work.
+func (s *Supervisor) CountCalls() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.leases.CountCalls()
 }
 
 // Release returns the lease and marks a running plugin idle when it holds none. A use lease restarts the

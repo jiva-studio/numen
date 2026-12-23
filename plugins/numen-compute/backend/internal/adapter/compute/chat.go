@@ -54,6 +54,7 @@ type streamBody struct {
 	Stream      bool                 `json:"stream"`
 	Temperature *float64             `json:"temperature,omitempty"`
 	MaxTokens   int                  `json:"max_tokens,omitempty"`
+	SessionID   string               `json:"session_id,omitempty"`
 }
 
 // Chat asks the chat completions endpoint of the server at address for the next turn of the model, made with the
@@ -158,6 +159,6 @@ func newStreamBody(model string, request *llm.ChatRequest) streamBody {
 	}
 	return streamBody{
 		Model: model, Messages: messages, Tools: tools, Stream: true, Temperature: request.Temperature,
-		MaxTokens: int(request.GetMaxTokens()),
+		MaxTokens: int(request.GetMaxTokens()), SessionID: request.GetSessionId(),
 	}
 }

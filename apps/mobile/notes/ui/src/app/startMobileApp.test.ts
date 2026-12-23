@@ -18,6 +18,7 @@ const native = vi.hoisted(() => ({
     token: 't0ken',
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
+    computeService: 'test.compute.service',
     termsUrl: 'https://example.com/terms',
     privacyUrl: 'https://example.com/privacy',
   })),
@@ -41,7 +42,7 @@ const MANIFEST = {
   frontend: {},
 }
 
-/** How the core answers a method a test names, by the last part of its path. */
+/** How the core answers a method a test names, by the last part of its path or by its service and method. */
 type Replies = Readonly<Record<string, () => Response>>
 
 function answerCore(replies: Replies = {}): string[] {
@@ -50,7 +51,7 @@ function answerCore(replies: Replies = {}): string[] {
     const url = String(input instanceof Request ? input.url : input)
     const method = url.split('/').pop() ?? ''
     called.push(method)
-    const reply = replies[method]
+    const reply = replies[method] ?? replies[url.split('/').slice(-2).join('/')]
     if (reply !== undefined) return reply()
     if (url.endsWith('/WatchVaultChanges')) {
       const signal = init?.signal
@@ -80,7 +81,10 @@ function createEnvelope(message: object, isEnd = false): Uint8Array {
 }
 
 const createCoreStream = (messages: readonly object[]) => (): Response => {
-  const envelopes = [...messages.map((message) => createEnvelope(message)), createEnvelope({}, true)]
+  const envelopes = [
+    ...messages.map((message) => createEnvelope(message)),
+    createEnvelope({}, true),
+  ]
   const body = new Uint8Array(envelopes.reduce((size, one) => size + one.length, 0))
   envelopes.reduce((at, one) => {
     body.set(one, at)
@@ -96,7 +100,7 @@ const createJson = (value: object) => (): Response =>
 const RATE_LIMITED = 3
 const SEVERITY_ERROR = 3
 
-/** The agent of Numen Compute refusing a question once the chat limit is reached. */
+/** The core refusing a call to Numen Compute once the monthly limit is reached. */
 const LIMITED_CALL = createCoreStream([
   {
     failure: {
@@ -113,11 +117,11 @@ const OTHER_ITEM = {
   text: 'The speech model is missing',
 }
 
-const CHAT_LIMIT_ITEM = {
+const LIMIT_ITEM = {
   pluginId: 'md.numen.compute',
-  key: 'chat-limit',
+  key: 'limit',
   severity: SEVERITY_ERROR,
-  text: 'Numen Compute chat limit reached until 1 January 2027',
+  text: 'Monthly limit reached until 1 January 2027',
 }
 
 const QUESTION = {
@@ -207,6 +211,24 @@ describe('startMobileApp', () => {
     expect(services.focus.errorMessage.value).toBe('')
   })
 
+  it('keeps the note in focus under its new name when the vault renames it', async () => {
+    answerCore()
+    const { focus, reportVaultChange } = await startMobileApp()
+    focus.setLastPath('Bread.md')
+    focus.plexPath.value = 'Bread.md'
+
+    reportVaultChange({
+      paths: [],
+      renamed: [
+        { from: 'Soup.md', to: 'Broth.md' },
+        { from: 'Bread.md', to: 'Loaf.md' },
+      ],
+    })
+
+    expect(focus.lastPath.value).toBe('Loaf.md')
+    expect(focus.plexPath.value).toBe('Loaf.md')
+  })
+
   it('shows the error a plugin fails with', async () => {
     answerCore()
     const services = await startMobileApp()
@@ -225,22 +247,41 @@ describe('startMobileApp', () => {
     await vi.waitFor(() => expect(called).toContain('manifest.json'))
   })
 
-  it('says until when the chat limit of Numen Compute is reached, from the health of Numen Compute', async () => {
-    answerCore({ Call: LIMITED_CALL, WatchHealth: createCoreStream([{ items: [OTHER_ITEM, CHAT_LIMIT_ITEM] }]) })
+  it('says until when the monthly limit is reached, from the health of Numen Compute', async () => {
+    answerCore({
+      Call: LIMITED_CALL,
+      WatchHealth: createCoreStream([{ items: [OTHER_ITEM, LIMIT_ITEM] }]),
+    })
     const services = await startMobileApp()
 
     const reply = await services.agent.ask(QUESTION, () => undefined)
 
-    expect(reply).toStrictEqual({ ok: false, error: 'Numen Compute chat limit reached until 1 January 2027' })
+    expect(reply).toStrictEqual({ ok: false, error: 'Monthly limit reached until 1 January 2027' })
   })
 
-  it('says that the limit of Numen Compute is reached when the health of Numen Compute has no chat limit', async () => {
+  it('says the same of a dictation at the limit', async () => {
+    answerCore({
+      Call: LIMITED_CALL,
+      WatchHealth: createCoreStream([{ items: [OTHER_ITEM, LIMIT_ITEM] }]),
+    })
+    const services = await startMobileApp()
+
+    const reply = await services.dictation.follow(
+      'kitchen',
+      new AbortController().signal,
+      () => undefined,
+    )
+
+    expect(reply).toStrictEqual({ ok: false, error: 'Monthly limit reached until 1 January 2027' })
+  })
+
+  it('says that the limit is reached with no date when the health of Numen Compute has no limit', async () => {
     answerCore({ Call: LIMITED_CALL, WatchHealth: createCoreStream([{ items: [OTHER_ITEM] }]) })
     const services = await startMobileApp()
 
     const reply = await services.agent.ask(QUESTION, () => undefined)
 
-    expect(reply).toStrictEqual({ ok: false, error: 'The limit of Numen Compute is reached' })
+    expect(reply).toStrictEqual({ ok: false, error: 'Limit reached' })
   })
 
   it('follows the Numen Sync status of the vault the phone shows', async () => {
@@ -248,9 +289,12 @@ describe('startMobileApp', () => {
     answerCore({
       GetVaultState: createJson({ id: PHONE_VAULT_ID, name: 'numen' }),
       WatchStatus: () =>
-        new Response(`data: ${JSON.stringify(createStatusChange({ vaults: [other, createWireVault()] }))}\n\n`, {
-          headers: { 'content-type': 'text/event-stream' },
-        }),
+        new Response(
+          `data: ${JSON.stringify(createStatusChange({ vaults: [other, createWireVault()] }))}\n\n`,
+          {
+            headers: { 'content-type': 'text/event-stream' },
+          },
+        ),
     })
     const services = await startMobileApp()
     const following = new AbortController()
@@ -259,7 +303,22 @@ describe('startMobileApp', () => {
     following.abort()
 
     expect(first.done).toBe(false)
-    expect(first.done === true ? undefined : first.value.vault).toMatchObject({ id: PHONE_VAULT_ID, state: 'notConnected' })
+    expect(first.done === true ? undefined : first.value.vault).toMatchObject({
+      id: PHONE_VAULT_ID,
+      state: 'notConnected',
+    })
+  })
+
+  it('asks the service of Numen Compute for the used allowance only when it is read', async () => {
+    const usage = { percent: 42, resetsAt: '2027-01-13T21:38:47Z' }
+    const called = answerCore({ 'test.compute.service/GetUsage': createJson(usage) })
+    const services = await startMobileApp()
+    await flushPromises()
+    expect(called).not.toContain('GetUsage')
+
+    const read = await services.menu.usage.getUsage()
+
+    expect(read).toStrictEqual({ ok: true, value: usage })
   })
 
   it('follows the changes of the vault through the core', async () => {

@@ -10,4 +10,5 @@ export const WORDS = {
   loading: 'Loading vaults',
   syncedNotListed: 'Could not list the synced vaults',
   settings: 'Settings',
+  usage: (percent: number, day: string): string => `Subscription, ${percent}% used, resets ${day}`,
 } as const

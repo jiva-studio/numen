@@ -2,18 +2,22 @@
  * The whole phone as one screen in a story: Plex, the notes and the chats of the vault the core in memory opens with,
  * a note or a chat opened over them, the settings, and the floating bar. The notes, files and vaults come through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. A story
- * sets the trouble of the core in `trouble` and the vaults on the phone in `onPhone`.
+ * sets the trouble of the core in `trouble`, the vaults on the phone in `onPhone`, the recognized sentence in
+ * `heard`, the agent over the notes of the phone in `createAgent`, and the used percent of the allowance, not known
+ * by default and read when the sheet of vaults or the subscription opens, in the control `usedPercent`.
  */
 import type { Meta } from '@storybook/vue3-vite'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
-import type { NoteRequest } from '@/entities/note'
+import type { NoteApi, NoteRequest } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
+import type { Agent } from '@/features/agent-chat'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SettingsScreen } from '@/pages/settings'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createSettingsPhone } from '@/testing/settings/phone'
+import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
 import { CHATS, agent } from './fixtures/chats'
 import type { StoryTrouble } from './fixtures/core'
@@ -59,8 +63,14 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
 
 type Phone = Awaited<ReturnType<typeof loadPhone>>
 
+/** What a story of the phone sets by a control. */
+export interface PhoneKnobs {
+  usedPercent?: number
+}
+
 /** How a story draws the phone: loaded from its parameters, and drawn as the app draws it. */
-export const PHONE_STORY: Omit<Meta, 'title'> = {
+export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
+  argTypes: { usedPercent: { control: { type: 'range', min: 0, max: 100, step: 1 } } },
   loaders: [
     async ({ parameters }) => ({
       phone: await loadPhone(
@@ -69,11 +79,23 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
       ),
     }),
   ],
-  render: (_args, { loaded }) => ({
+  render: (args, { loaded, parameters }) => ({
     components: { HomeScreen, PlexTab, SettingsScreen },
     setup: () => {
       const phone = loaded['phone'] as Phone
       const message = ref('')
+      const createAgent = parameters['createAgent'] as ((notes: NoteApi) => Agent) | undefined
+      const heard = parameters['heard'] as string | undefined
+      const { listen, recognition } = useListeningStandIn(message, heard)
+      const device = computed(() => ({
+        ...phone.device,
+        dictation: { error: null, recognition: recognition.value, isFinishing: false },
+      }))
+      const usage = createStoryUsage(() =>
+        args.usedPercent === undefined
+          ? undefined
+          : { percent: args.usedPercent, resetsAt: '2027-01-12T12:00:00Z' },
+      ).api
       const onVaultOpened = (opened: Vault) => {
         phone.lastPath.value = null
         phone.plexPath.value = null
@@ -82,24 +104,26 @@ export const PHONE_STORY: Omit<Meta, 'title'> = {
       }
       return {
         ...phone,
+        device,
+        usage,
         message,
         CHATS,
-        agent,
-        listen: useListeningStandIn(message),
+        agent: createAgent?.(phone.notes) ?? agent,
+        listen,
         onVaultOpened,
       }
     },
     template: `
       <div style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
+          :menu="{ vaults, health, usage }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
               :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
           </template>
           <template #sync="{ start, close }">
-            <SettingsScreen :apis="settings.apis" :start="start" @close="close" />
+            <SettingsScreen :apis="{ ...settings.apis, usage }" :start="start" @close="close" />
           </template>
         </HomeScreen>
       </div>

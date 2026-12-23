@@ -351,7 +351,7 @@ func (s *requestFixture) putTranscript(t *testing.T, isWhole bool) domain.TextVe
 	}
 	file := getPartialName(key)
 	if isWhole {
-		if err := transcriptStore.finish(t.Context(), key); err != nil {
+		if err := transcriptStore.writeWhole(t.Context(), key); err != nil {
 			t.Fatal(err)
 		}
 		file = getFileName(key)

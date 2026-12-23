@@ -20,8 +20,8 @@ const PRODUCTS: {
 }[] = [
   { id: 'light', name: 'Light', text: 'Your notes on every computer.', monthly: 5, yearly: 4, usage: 1, gigabytes: 2 },
   { id: 'plus', name: 'Plus', text: 'The agent at hand every day.', monthly: 12, yearly: 10, usage: 5, gigabytes: 20 },
-  { id: 'max', name: 'Max', text: 'Big vaults and a busy agent.', monthly: 25, yearly: 20, usage: 15, gigabytes: 100 },
-  { id: 'ultra', name: 'Ultra', text: 'The agent at work all day.', monthly: 50, yearly: 40, usage: 35, gigabytes: 250 },
+  { id: 'max', name: 'Max', text: 'Big vaults and a busy agent.', monthly: 25, yearly: 20, usage: 10, gigabytes: 100 },
+  { id: 'ultra', name: 'Ultra', text: 'The agent at work all day.', monthly: 50, yearly: 40, usage: 20, gigabytes: 250 },
 ]
 const RECOMMENDED: PlanId = 'plus'
 
@@ -73,7 +73,7 @@ const SUBSCRIBER_LINKS = [
               <dl class="pricing__gives">
                 <div>
                   <dt>Usage</dt>
-                  <dd>{plan.usage}×</dd>
+                  <dd>{plan.usage === 1 ? '1×' : `${plan.usage}× more than Light`}</dd>
                 </div>
                 <div>
                   <dt>Storage</dt>
@@ -99,9 +99,8 @@ const SUBSCRIBER_LINKS = [
       <div class="pricing-note">
         <div>
           <p>
-            Usage is how much of the agent, speech to text and search by meaning you get each month.{' '}
-            <a href={`${DOCS}/subscribe-sync/#the-plans`}>See how much that is</a>. Every plan covers all your vaults,
-            with no device limit.
+            Usage is one monthly allowance for the agent, dictation and search by meaning. Every plan covers all your
+            vaults, with no device limit.
           </p>
           <p>
             You get a key to enter in the app. Or <a href={`${DOCS}/subscribe-sync/#buy-in-the-app`}>subscribe in the app</a>, without a key.

@@ -228,6 +228,28 @@ func TestGetLiveAccessWithoutIdentityReturnsNoTokenAndCreatesNone(t *testing.T) 
 	}
 }
 
+func TestGetExistingAccessWithoutIdentityIsErrNoIdentityAndCreatesNone(t *testing.T) {
+	host := &identity{}
+	sessions, remote := newSignInOver(host)
+
+	_, err := sessions.GetExistingAccess(t.Context())
+
+	if !errors.Is(err, session.ErrNoIdentity) || remote.countSignIns() != 0 || host.countCreates() != 0 {
+		t.Errorf("%v, %d sign-ins, %d identities made; want ErrNoIdentity, no call of the server and no identity", err, remote.countSignIns(), host.countCreates())
+	}
+}
+
+func TestGetExistingAccessSignsInWithTheIdentityOnceForItsLifetime(t *testing.T) {
+	sessions, remote := newSignInOver(newIdentity())
+
+	first, firstErr := sessions.GetExistingAccess(t.Context())
+	second, secondErr := sessions.GetExistingAccess(t.Context())
+
+	if firstErr != nil || secondErr != nil || first.Token != "session-1" || second.Token != "session-1" || remote.countSignIns() != 1 {
+		t.Errorf("tokens %q (%v) and %q (%v) after %d sign-ins, want session-1 twice after one", first.Token, firstErr, second.Token, secondErr, remote.countSignIns())
+	}
+}
+
 func TestGetAccessCreatesTheIdentityOfADeviceWithoutOneAndSignsIn(t *testing.T) {
 	host := &identity{}
 	sessions, remote := newSignInOver(host)

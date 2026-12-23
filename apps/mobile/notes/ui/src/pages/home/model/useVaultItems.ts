@@ -2,7 +2,7 @@ import { onMounted, ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
-import type { WatchVaultChanges } from '@/entities/vault'
+import { followRenames, type WatchVaultChanges } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
 import type { HomePage } from '../lib/home'
 import { getNoAppWords } from '../words'
@@ -33,11 +33,12 @@ interface VaultItemsDeps {
  */
 export function useVaultItems(deps: VaultItemsDeps) {
   const note = useNotePage(deps.notes, deps.onError, deps.pages.back)
-  const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) =>
-    note.applyChange(event.paths ?? []),
-  )
-  const downloads = useDownload(deps.files, deps.onError)
   const openingPath = ref('')
+  const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) => {
+    note.applyChange(event.paths ?? [])
+    followRenames(event, [openingPath])
+  })
+  const downloads = useDownload(deps.files, deps.onError)
 
   async function openInPhoneApp(file: VaultFile): Promise<void> {
     const answer = await deps.files.openInPhoneApp(file.path)

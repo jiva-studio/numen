@@ -21,11 +21,11 @@ updated: 22 December 2026
 
 **2.2** A Subscription includes a monthly allowance, the size of which depends on the Plan. “Subscription” and “Plan” have the meaning given in the [Numen Sync Terms of Service](/sync/terms), which also state the prices, the renewal and the cancellation. The [Refund Policy](/sync/refunds) applies to the payment.
 
-**2.3** The allowance has a separate limit for each part of the Service: transcription and dictation, counted in the length of the recording; chat requests, counted in tokens; and search by meaning, counted in tokens. A long recording or a long conversation uses more than a short one.
+**2.3** The allowance is shared by all parts of the Service: transcription and dictation, chat requests, and search by meaning. How much of it a request uses depends on the length of the request and on the model. A long recording or a long conversation uses more than a short one.
 
-**2.4** The free allowance and the allowance of a Plan start again on the first day of each calendar month (UTC). An unused part is not carried over.
+**2.4** The allowance of a Plan starts again every month on the day of purchase, and the free allowance on the day the account of the Identity was created (UTC). In a month without that day, it starts again on the last day. An unused part is not carried over.
 
-**2.5** When a limit is used up, further requests of that part are refused until it starts again or you move to a larger Plan. Nothing is charged beyond the price of the Plan. A free request may also be refused when the free capacity of the Service is used up for everyone. The Numen application tells you when a request is refused.
+**2.5** When the allowance is used up, further requests are refused until it starts again or you move to a larger Plan. Nothing is charged beyond the price of the Plan. A free request may also be refused when the free capacity of the Service is used up for everyone. The Numen application tells you when a request is refused.
 
 **2.6** We may change the free allowance and the models the Service offers at any time. A change that reduces the allowance of a Plan applies only to Subscriptions purchased after it.
 

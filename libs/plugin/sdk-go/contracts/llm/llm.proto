@@ -56,6 +56,10 @@ message ChatRequest {
   repeated ToolDefinition tools = 2;
   optional double temperature = 3;
   int32 max_tokens = 4;
+  // session_id is one opaque value for all turns of a conversation, at most 256 characters, that tells nothing
+  // about the person, the vault or the notes. A provider may send it to its service, which finds the cached
+  // start of the conversation by it. Empty is a turn of no conversation.
+  string session_id = 5;
 }
 
 // ChatFrame is one data frame of llm.chat: a piece of the answer, never empty, or a complete tool call.

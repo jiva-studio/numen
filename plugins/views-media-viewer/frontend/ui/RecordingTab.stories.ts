@@ -81,10 +81,35 @@ const createRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordi
   },
 })
 
-const createPlayer = (isPlaying: boolean): Player => ({
+const createTranscribedRecordings = (): Recordings => {
+  let cues: readonly Cue[] = []
+  let setWorking: (isWorking: boolean) => void = () => undefined
+  return {
+    ...createRecordings([], true),
+    readTranscript: async () => cues,
+    createText: async () => {
+      setWorking(true)
+      globalThis.addEventListener(
+        'story:transcribed',
+        () => {
+          cues = SPOKEN
+          setWorking(false)
+        },
+        { once: true },
+      )
+    },
+    watchWork: (_, onChange) => {
+      setWorking = onChange
+      onChange(false)
+      return () => undefined
+    },
+  }
+}
+
+const createPlayer = (isPlaying: boolean, position = NOW): Player => ({
   state: {
     url: ref(MEDIA),
-    position: ref(NOW),
+    position: ref(position),
     duration: ref(RUNS),
     isPlaying: ref(isPlaying),
     error: ref(''),
@@ -152,6 +177,19 @@ export const NoTranscript: Story = {
       expect(canvas.getByRole('button', { name: WORDS.transcribe })).toBeVisible(),
     )
   },
+}
+
+/** A long lecture from its start, whose text comes after the button is pressed. */
+export const Transcribed: Story = {
+  render: () => ({
+    components: { RecordingTab },
+    setup: () => ({
+      path: PATH,
+      recordings: createTranscribedRecordings(),
+      how: { audioPlayer: createPlayer(false, 0), plays: () => true },
+    }),
+    template: `<div class="numen h-screen bg-surface"><RecordingTab :path="path" :recordings="recordings" :how="how" /></div>`,
+  }),
 }
 
 const LECTURE = { title: 'Lecture 4', icon: 'audio' }

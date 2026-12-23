@@ -468,6 +468,9 @@ type Plan struct {
 	IsChargedNow *bool `protobuf:"varint,7,opt,name=is_charged_now,json=isChargedNow,proto3,oneof" json:"is_charged_now,omitempty"`
 	// is_recommended is true for the plan the seller recommends; both periods of that plan carry it.
 	IsRecommended bool `protobuf:"varint,8,opt,name=is_recommended,json=isRecommended,proto3" json:"is_recommended,omitempty"`
+	// usage_multiple is how much usage the plan includes, as a whole multiple of the smallest plan on sale, which is 1.
+	// It is 0 when the server does not tell it.
+	UsageMultiple uint32 `protobuf:"varint,9,opt,name=usage_multiple,json=usageMultiple,proto3" json:"usage_multiple,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -556,6 +559,13 @@ func (x *Plan) GetIsRecommended() bool {
 		return x.IsRecommended
 	}
 	return false
+}
+
+func (x *Plan) GetUsageMultiple() uint32 {
+	if x != nil {
+		return x.UsageMultiple
+	}
+	return 0
 }
 
 type ListPlansRequest struct {
@@ -1571,7 +1581,7 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	" \x01(\x0e2\".numen.account.v1.SubscriptionRoleR\x04role\x12>\n" +
 	"\aactions\x18\v \x03(\x0e2$.numen.account.v1.SubscriptionActionR\aactions\x12\x1f\n" +
 	"\vis_canceled\x18\f \x01(\bR\n" +
-	"isCanceled\"\xa6\x02\n" +
+	"isCanceled\"\xcd\x02\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +
@@ -1582,7 +1592,8 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x127\n" +
 	"\x06period\x18\x06 \x01(\x0e2\x1f.numen.account.v1.BillingPeriodR\x06period\x12)\n" +
 	"\x0eis_charged_now\x18\a \x01(\bH\x00R\fisChargedNow\x88\x01\x01\x12%\n" +
-	"\x0eis_recommended\x18\b \x01(\bR\risRecommendedB\x11\n" +
+	"\x0eis_recommended\x18\b \x01(\bR\risRecommended\x12%\n" +
+	"\x0eusage_multiple\x18\t \x01(\rR\rusageMultipleB\x11\n" +
 	"\x0f_is_charged_now\"\x12\n" +
 	"\x10ListPlansRequest\"A\n" +
 	"\x11ListPlansResponse\x12,\n" +

@@ -60,6 +60,23 @@ func TestChatStreamsTheReplyOfTheModelTheRowNames(t *testing.T) {
 	}
 }
 
+func TestAChatCarriesTheSessionIDOfItsRequestAndNoneWithoutOne(t *testing.T) {
+	w := newWorld(t, "session-1")
+	named := newChatRequest("Where does the heron nest?")
+	named.SessionId = "talk-heron"
+
+	for _, request := range []*llm.ChatRequest{named, newChatRequest("Hello")} {
+		if _, err := chatWith(t, w, map[string]string{}, request); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sent := w.stand.ListChatRequests()
+	if len(sent) != 2 || !strings.Contains(string(sent[0].Body), `"session_id":"talk-heron"`) || strings.Contains(string(sent[1].Body), "session_id") {
+		t.Errorf("the server got %+v, want the session_id in the first body alone", sent)
+	}
+}
+
 func TestAChatGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
 	w, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
 
@@ -176,8 +193,8 @@ func TestAChatTheServerRefusesIsLoggedWithTheModelAndWhatTheServerAnswered(t *te
 	}
 
 	until := time.Unix(fakecompute.LimitEnd, 0).UTC().Format(time.DateOnly)
-	want := "chat with example/heron-small: the limit of Numen Compute is reached until " + until +
-		"\nthe Compute server answered 429 Too Many Requests: 429 the limit is reached"
+	want := "chat with example/heron-small: the monthly limit is reached until " + until +
+		"\nthe Compute server answered 429 Too Many Requests: \"LIMIT_REACHED\" the limit is reached"
 	if got := w.failures.take(); !slices.Equal(got, []string{want}) {
 		t.Errorf("the log is %q, want %q", got, want)
 	}

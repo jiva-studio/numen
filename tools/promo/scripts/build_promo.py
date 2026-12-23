@@ -1,6 +1,13 @@
 import datetime, json, pathlib, subprocess, sys, uuid
 
-REF_CURSOR = pathlib.Path.home() / "Library/Application Support/openscreen/recordings/recording-1796299237669.mp4.cursor.json"
+RECORDINGS = pathlib.Path.home() / "Library/Application Support/openscreen/recordings"
+
+def find_reference_cursor() -> pathlib.Path:
+    """Returns the cursor file of the newest Openscreen recording; its cursor pictures are reused."""
+    found = sorted(RECORDINGS.glob("*.mp4.cursor.json"), key=lambda path: path.stat().st_mtime)
+    if not found:
+        raise SystemExit(f"Record anything in Openscreen once: no cursor file in {RECORDINGS}")
+    return found[-1]
 
 def probe_video(mp4: pathlib.Path):
     out = subprocess.check_output([
@@ -11,7 +18,7 @@ def probe_video(mp4: pathlib.Path):
     return int(s["width"]), int(s["height"]), float(s["duration"])
 
 def write_cursor_json(mp4: pathlib.Path, tsv: pathlib.Path, t_frame0: int, dur_ms: int, remap_fn=None):
-    ref_data = json.loads(REF_CURSOR.read_text())
+    ref_data = json.loads(find_reference_cursor().read_text())
     default_asset_id = ref_data["assets"][0]["id"]
     samples = []
     prev = None

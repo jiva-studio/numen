@@ -12,6 +12,7 @@ interface DevCore {
   readonly token: string
   readonly syncService: string
   readonly accountService: string
+  readonly computeService: string
   readonly termsUrl: string
   readonly privacyUrl: string
 }
@@ -22,6 +23,21 @@ function createNotRunningError(cause?: unknown): Error {
 
 const answer = <T>(read: () => T): Promise<T> => Promise.resolve().then(read)
 
+const TEXTS = [
+  'dir',
+  'token',
+  'syncService',
+  'accountService',
+  'computeService',
+  'termsUrl',
+  'privacyUrl',
+] as const satisfies readonly (keyof DevCore)[]
+
+function isDevCore(value: unknown): value is DevCore {
+  const fields = (value ?? {}) as Partial<Record<keyof DevCore, unknown>>
+  return typeof fields.port === 'number' && TEXTS.every((name) => typeof fields[name] === 'string')
+}
+
 function readDevCore(line: string | undefined): DevCore {
   let parsed: unknown
   try {
@@ -29,21 +45,8 @@ function readDevCore(line: string | undefined): DevCore {
   } catch (error) {
     throw createNotRunningError(error)
   }
-  const { port, dir, token, syncService, accountService, termsUrl, privacyUrl } = (parsed ?? {}) as Partial<
-    Record<keyof DevCore, unknown>
-  >
-  if (
-    typeof port !== 'number' ||
-    typeof dir !== 'string' ||
-    typeof token !== 'string' ||
-    typeof syncService !== 'string' ||
-    typeof accountService !== 'string' ||
-    typeof termsUrl !== 'string' ||
-    typeof privacyUrl !== 'string'
-  ) {
-    throw createNotRunningError()
-  }
-  return { port, dir, token, syncService, accountService, termsUrl, privacyUrl }
+  if (!isDevCore(parsed)) throw createNotRunningError()
+  return parsed
 }
 
 class DevMicrophone extends WebPlugin {

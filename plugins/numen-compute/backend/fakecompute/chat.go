@@ -173,7 +173,7 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 		return Reply{Text: "", ToolCalls: nil}, false
 	}
 	if s.used >= s.limit {
-		writeLimit(w)
+		writeLimit(w, s.limitCode)
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
 		return Reply{Text: "", ToolCalls: nil}, false
 	}

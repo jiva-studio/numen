@@ -1,9 +1,10 @@
 <script setup lang="ts">
-/** The foot of a menu sheet: its seldom used actions side by side, each an icon and its words. */
+/** The foot of a menu sheet: its seldom used actions side by side, each an icon and its words, then what `end` draws. */
+import type { FunctionalComponent } from 'vue'
 import type { SheetFootAction } from './ActionSheet.types'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ actions: readonly SheetFootAction[] }>()
+defineProps<{ actions: readonly SheetFootAction[]; end?: FunctionalComponent | undefined }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ act: [id: string] }>()
@@ -22,6 +23,7 @@ const emit = defineEmits<{ act: [id: string] }>()
       <component :is="action.icon" :size="18" aria-hidden="true" />
       {{ action.text }}
     </button>
+    <component :is="end" v-if="end" />
   </div>
 </template>
 

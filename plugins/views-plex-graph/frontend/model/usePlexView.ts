@@ -61,9 +61,11 @@ export function usePlexView(core: RelatedNoteQueries) {
   }
 
   const followMoves = (renames: readonly PathRename[]) => {
-    const to = getRenamedPath(renames, here.value)
-    if (!to) return
-    here.value = to
+    const nextHere = getRenamedPath(renames, here.value)
+    const nextRequested = getRenamedPath(renames, nextPath.value)
+    if (!nextHere && !nextRequested) return
+    if (nextHere) here.value = nextHere
+    if (nextRequested) nextPath.value = nextRequested
     guard.cancel()
   }
 

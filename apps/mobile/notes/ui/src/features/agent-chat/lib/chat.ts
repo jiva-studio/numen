@@ -41,9 +41,24 @@ export function getUndoneText(result: Undone, words: { undone: string; kept: str
   return lines.filter(Boolean).join('. ')
 }
 
-/** One turn of a chat: the person's message, or the agent's reply. */
+/** How the undo of a reply went: `note` says it once it ended, and `isOffered` whether it can be asked for again. */
+interface ReplyUndo {
+  readonly isOffered: boolean
+  readonly note?: string
+}
+
+/** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
+  readonly undo?: ReplyUndo
+}
+
+/** What the person can do with a reply. */
+export type ReplyAction = 'undo'
+
+/** Lists what the person can do with the reply now: a run that changed notes can be undone once. */
+export function getReplyActions(turn: ChatTurn): readonly ReplyAction[] {
+  return turn.run && (turn.undo?.isOffered ?? true) ? ['undo'] : []
 }
 
 /** A conversation with the agent. */
@@ -52,6 +67,21 @@ export interface Chat {
   readonly title: string
   readonly when: string
   readonly turns: readonly ChatTurn[]
+}
+
+/** Finds the reply the run of the agent gave. */
+export function findRunReply(chats: readonly Chat[], run: string): ChatTurn | undefined {
+  return chats.flatMap((chat) => chat.turns).find((turn) => turn.run === run)
+}
+
+/** Returns the chats with how the undo of the run went. */
+export function setRunUndo(chats: readonly Chat[], run: string, undo: ReplyUndo): readonly Chat[] {
+  const isOfRun = (turn: ChatTurn): boolean => turn.run === run
+  return chats.map((chat) =>
+    chat.turns.some(isOfRun)
+      ? { ...chat, turns: chat.turns.map((turn) => (isOfRun(turn) ? { ...turn, undo } : turn)) }
+      : chat,
+  )
 }
 
 /** The reply the agent is giving now: the step it runs, the text so far, and whether it still works. */

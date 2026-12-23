@@ -22,6 +22,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
+	computeapi "github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
@@ -70,6 +71,7 @@ type devCore struct {
 	Dir            string `json:"dir"`
 	SyncService    string `json:"syncService"`
 	AccountService string `json:"accountService"`
+	ComputeService string `json:"computeService"`
 	TermsURL       string `json:"termsUrl"`
 	PrivacyURL     string `json:"privacyUrl"`
 
@@ -313,9 +315,9 @@ func TestDevCoreAnswersOnlyARequestWithTheToken(t *testing.T) {
 	core := startDev(t, "-dir", dir, "-settings", settings, "-origin", otherPage)
 
 	if core.Port <= 0 || core.Token == "" || core.Dir != dir || core.SyncService != syncapi.Service ||
-		core.AccountService != accountapi.Service || core.TermsURL == "" || core.PrivacyURL == "" {
-		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q, account service %q; want a port, a token, %q, %q and %q",
-			core.Port, core.Token, core.Dir, core.SyncService, core.AccountService, dir, syncapi.Service, accountapi.Service)
+		core.AccountService != accountapi.Service || core.ComputeService != computeapi.Service || core.TermsURL == "" || core.PrivacyURL == "" {
+		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q, account service %q, compute service %q; want a port, a token, %q, %q, %q and %q",
+			core.Port, core.Token, core.Dir, core.SyncService, core.AccountService, core.ComputeService, dir, syncapi.Service, accountapi.Service, computeapi.Service)
 	}
 	refused := core.send(t, http.MethodPost, numenv1connect.NoteServiceCreateNoteProcedure, otherPage, []byte(`{"title":"Anemone"}`), false)
 	if refused.status != http.StatusUnauthorized {

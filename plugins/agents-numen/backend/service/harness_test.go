@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 )
 
@@ -137,11 +138,17 @@ func newTestAgent(t *testing.T, model ports.Chat, hostURL string) *agent {
 	s, err := newAgent(host{
 		chat: model, models: chatConnections{},
 		tools: hosttools.New(tools.NewClient(hostcall.Endpoint{BaseURL: hostURL, Token: hostToken})),
-	})
+	}, newTranscripts(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func newTranscripts(t *testing.T) transcriptfile.Folder {
+	t.Helper()
+	dir := t.TempDir()
+	return transcriptfile.New(func() (string, error) { return dir, nil }, func(err error) { t.Errorf("reported %v, want no failure", err) })
 }
 
 func getGull() connection.Call {
@@ -404,7 +411,7 @@ func TestTheModelsOfTheAgentFailWhenTheConnectionsCannotBeListed(t *testing.T) {
 		chat:   &fakeModel{turns: []turn{newTextTurn("hi")}},
 		models: failingConnections{err: failure},
 		tools:  hosttools.New(tools.NewClient(hostcall.Endpoint{BaseURL: (&fakeHost{}).serve(t), Token: hostToken})),
-	})
+	}, newTranscripts(t))
 	if err != nil {
 		t.Fatal(err)
 	}

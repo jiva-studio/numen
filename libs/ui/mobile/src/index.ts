@@ -11,6 +11,7 @@ export { InitialAvatar, type AvatarSize, type Hue } from './shared/ui/initial-av
 export { ListRow, type RowKind } from './shared/ui/list-row'
 export { SettingsGroup } from './shared/ui/settings-group'
 export { ValueRow } from './shared/ui/value-row'
+export { WaveFill } from './shared/ui/wave-fill'
 export { SwitchRow } from './shared/ui/switch-row'
 export { ChoiceRow } from './shared/ui/choice-row'
 export { SettingsPage } from './shared/ui/settings-page'

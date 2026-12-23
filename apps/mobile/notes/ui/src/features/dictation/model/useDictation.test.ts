@@ -27,6 +27,8 @@ const frame = (text: string, isFinal = false) => ({
 const DONE = { frame: { case: 'done' as const, value: new Uint8Array() } }
 /** The reason a connection gives when it refuses the session or the key: FAILURE_REASON_REJECTED_KEY. */
 const REJECTED_KEY = 1
+/** The reason a connection gives at a limit: FAILURE_REASON_RATE_LIMITED. */
+const RATE_LIMITED = 3
 
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => {
@@ -53,9 +55,10 @@ function createField(
   answers: CoreAnswers,
   capture = createCapture(),
   getLanguage?: () => DictationLanguage | Promise<DictationLanguage>,
+  readLimitLine: () => Promise<string | undefined> = () => Promise.resolve(undefined),
 ) {
   const client = createMobileClients(createCoreTransport(answers)).connectionCalls
-  const api = createDictationApi(client, capture)
+  const api = createDictationApi(client, capture, readLimitLine)
   const message = ref('Buy ')
   const scope = effectScope()
   scopes.push(scope)
@@ -339,7 +342,11 @@ describe('dictating into the phone message', () => {
               value: {
                 error: WIRE_ERROR_CODE.ALL_FAILED,
                 failures: [
-                  { connectionName: 'Numen Compute', reason: 'session refused', code: REJECTED_KEY },
+                  {
+                    connectionName: 'Numen Compute',
+                    reason: 'session refused',
+                    code: REJECTED_KEY,
+                  },
                 ],
               },
             },
@@ -351,6 +358,43 @@ describe('dictating into the phone message', () => {
     await flushPromises()
 
     expect(field.error.value).toBe('Could not start dictation.')
+  })
+
+  it.each([
+    [
+      'the line of the reached limit',
+      'Monthly limit reached until 1 January 2027',
+      'Monthly limit reached until 1 January 2027',
+    ],
+    ['that the limit is reached where no line names it', undefined, 'Limit reached'],
+  ])('shows %s and keeps the message', async (_name, line, expected) => {
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call() {
+            yield {
+              frame: {
+                case: 'failure',
+                value: {
+                  error: WIRE_ERROR_CODE.ALL_FAILED,
+                  failures: [
+                    { connectionName: 'Numen Compute', reason: 'limit', code: RATE_LIMITED },
+                  ],
+                },
+              },
+            }
+          },
+        },
+      },
+      createCapture(),
+      undefined,
+      () => Promise.resolve(line),
+    )
+    field.record('start')
+    await flushPromises()
+
+    expect(field.error.value).toBe(expected)
+    expect(field.message.value).toBe('Buy ')
   })
 
   it('stops the microphone and shows when no connection can dictate', async () => {

@@ -41,6 +41,7 @@ type Routes struct {
 type PluginAccess struct {
 	WriteWake indexing.WriteWake
 	Notes     hostvault.NoteChanges
+	Moves     note.TellMove
 	Vaults    pluginvault.ListAccess
 	ShowTab   windowsession.ShowTab
 }
@@ -117,7 +118,8 @@ func Build(
 	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher {
 		return vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository())
 	}}
-	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, vaultwiring.NoteViews{Admission: page.Writes.AdmitWrite}, current, writeWake)
+	tellMove := note.NewTellMoveInShownVault(state.GetShownVault, CreateView(state.Notices))
+	notes, pluginNotes := newWindowNotes(vaultDeps, db, vaultwiring.NoteViews{Moves: tellMove, Admission: page.Writes.AdmitWrite}, current, writeWake)
 	moves := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db)
 
 	diag := windowsession.NewDiagnostics(s.Out, page.Window)
@@ -151,7 +153,8 @@ func Build(
 	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
 	mountRemoteVaults(window, ports, moves.Change, vaultwiring.CreateIdentity(vaultDeps.Options), plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{
-		WriteWake: writeWake, Notes: pluginNotes, Vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
+		WriteWake: writeWake, Notes: pluginNotes, Moves: tellMove,
+		Vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
 	}
 	return window, Launch{
 		Start:  session.cases.start,
@@ -160,13 +163,11 @@ func Build(
 }
 
 func newWindowNotes(
-	vaultDeps vaultwiring.Parts, db *vaultwiring.Index, state *editor.Session, views vaultwiring.NoteViews, current *indexing.CurrentRefresh, wake indexing.WriteWake,
+	vaultDeps vaultwiring.Parts, db *vaultwiring.Index, views vaultwiring.NoteViews, current *indexing.CurrentRefresh, wake indexing.WriteWake,
 ) (vaultwiring.NoteUseCases, hostvault.NoteChanges) {
 	update := indexing.NewUpdateIndex(current.Get).Execute
-	moves := note.NewTellMoveInShownVault(state.GetShownVault, CreateView(state.Notices))
-	views.Moves = moves
 	notes := vaultwiring.CreateNoteUseCases(vaultDeps, db, update, views)
-	pluginNotes := vaultwiring.CreateNoteUseCases(vaultDeps, db, update, vaultwiring.NoteViews{Moves: moves})
+	pluginNotes := vaultwiring.CreateNoteUseCases(vaultDeps, db, update, vaultwiring.NoteViews{Moves: views.Moves})
 	return notes, vaultwiring.GetNoteChanges(pluginNotes, wake.ReportWrites)
 }
 

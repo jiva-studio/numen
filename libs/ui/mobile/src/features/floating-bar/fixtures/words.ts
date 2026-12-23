@@ -13,7 +13,6 @@ export const BAR_WORDS: FloatingBarWords = {
     openLabel: 'Ask; hold to talk',
     sendLabel: 'Send; hold to talk',
     talkLabel: 'Hold to talk',
-    closeLabel: 'Close',
-    cancelLabel: 'Cancel recording',
+    clearLabel: 'Clear',
   },
 }

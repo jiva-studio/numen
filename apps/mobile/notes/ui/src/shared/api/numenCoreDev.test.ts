@@ -11,6 +11,7 @@ const DEV_CORE = {
   dir: '/home/dev/.cache/numen/mobile-dev',
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
+  computeService: 'test.compute.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
 }
@@ -51,6 +52,7 @@ describe('createDevNumenCore start', () => {
       { port: 41234, token: 't0ken', dir: '/home/dev/.cache/numen/mobile-dev' },
     ],
     ['the account service is missing', { ...DEV_CORE, accountService: undefined }],
+    ['the compute service is missing', { ...DEV_CORE, computeService: undefined }],
     ['the address of the terms is missing', { ...DEV_CORE, termsUrl: undefined }],
   ])('rejects when %s', async (_, line) => {
     const { core } = createCore(JSON.stringify(line))

@@ -256,7 +256,7 @@ func TestAFailureTheHostCannotShowIsReportedWithTheFailure(t *testing.T) {
 
 	got := w.reports.take()
 	if len(got) != 2 || got[0] != "show the failure of "+lecture+": the host went away" ||
-		!strings.HasPrefix(got[1], "transcribe "+lecture+": ") || !strings.Contains(got[1], "the limit of Numen Compute is reached") {
+		!strings.HasPrefix(got[1], "transcribe "+lecture+": ") || !strings.Contains(got[1], "the monthly limit is reached") {
 		t.Errorf("the reports are %q, want the failure the host did not show and the failure of the transcription", got)
 	}
 }

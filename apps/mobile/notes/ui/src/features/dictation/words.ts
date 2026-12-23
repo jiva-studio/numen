@@ -4,6 +4,6 @@ export const WORDS = {
   microphoneDenied: 'Microphone access was denied.',
   microphoneFailed: 'Could not use the microphone.',
   noConnection: 'No connection can transcribe speech.',
-  limitReached: 'Numen Compute’s transcription limit was reached.',
+  limitReached: 'Limit reached',
   notStarted: 'Could not start dictation.',
 }

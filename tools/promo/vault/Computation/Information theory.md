@@ -1,11 +1,3 @@
----
-links:
-  - to: "[[Shannon entropy]]"
-    role: child
-  - to: "[[Shannon 1948]]"
-    role: jump
-    label: "founded by"
----
 # Information theory
 
 The mathematical theory of communication, compression, and channel capacity founded by [[Shannon 1948]].

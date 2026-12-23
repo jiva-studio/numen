@@ -33,6 +33,7 @@ export {
   VAULT_SUMMARY,
   formatFingerprint,
   getRelationErrorWords,
+  getRenamedPath,
   isNotePath,
   isUnsavedBuffersError,
   UnsavedBuffersError,

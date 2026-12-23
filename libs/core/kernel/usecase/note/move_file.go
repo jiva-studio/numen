@@ -100,7 +100,10 @@ func (u MoveFile) moveAliasFile(ctx context.Context, v domain.Vault, from, to, h
 	if target == from {
 		return true, nil
 	}
-	return true, u.notes.sources.MoveSources(ctx, v.ID, from, target)
+	if err := u.notes.sources.MoveSources(ctx, v.ID, from, target); err != nil {
+		return true, err
+	}
+	return true, u.notes.drawing(ctx, v, domain.Move{From: from, To: target})
 }
 
 func (u MoveFile) move(ctx context.Context, v domain.Vault, res domain.MoveResult, hash string) (domain.MoveResult, error) {

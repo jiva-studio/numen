@@ -1,21 +1,22 @@
 import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
+import type { ReplyAction } from '@/features/agent-chat'
 
 /**
- * The answer of the agent shown above the bar: the step it runs now, its text, whether it still works, the run it
- * can undo, if any, and `note`, the line that says how its undo went.
+ * The answer of the agent shown above the bar: the step it runs now, its text, whether it still works, what the person
+ * can do with it, and `note`, the line that says how its undo went.
  */
 interface FootAnswer {
   readonly step: string
   readonly text: string
   readonly isRunning: boolean
-  readonly agentRun?: string
-  readonly note?: string
+  readonly actions: readonly ReplyAction[]
+  readonly note?: string | undefined
 }
 
 /** The page open over the views, if any, and whether its note is being edited. */
-export interface FootPage {
+interface FootPage {
   readonly kind: 'none' | 'note' | 'recording' | 'chat' | 'sync'
   readonly isEditing: boolean
 }

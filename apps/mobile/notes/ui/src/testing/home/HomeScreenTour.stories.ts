@@ -1,0 +1,89 @@
+/** The phone as the video shows it: tools/promo drives this story and takes the pictures. */
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { computed, ref, shallowRef } from 'vue'
+import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
+import type { NoteRequest } from '@/entities/note'
+import { HomeScreen } from '@/pages/home'
+import { PlexTab } from '@/pages/plex'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { agent } from './fixtures/chats'
+import { startPlex } from './fixtures/plex'
+import { REQUESTS, TOUR_VAULTS, WORD_TIMES, createTourAgent } from './fixtures/tour'
+import { createStoryPhone } from './index'
+
+const loadTour = async () => {
+  const phone = createStoryPhone({ health: [] }, TOUR_VAULTS)
+  const lastPath = ref<string | null>(null)
+  const plexPath = ref<string | null>(null)
+  const requested = shallowRef<NoteRequest | null>(null)
+  const plex = await startPlex({
+    clients: phone.clients,
+    getEntries: phone.getEntries,
+    lastPath,
+    plexPath,
+    open: (path) => {
+      requested.value = { path }
+    },
+    askNewNote: () => {
+      requested.value = { isNewNote: true }
+    },
+  })
+  return { ...phone, vault: phone.getVault(), lastPath, plexPath, requested, ...plex }
+}
+
+const useSpeech = () => {
+  const message = ref('')
+  const recognition = shallowRef<{ draft: string; start: number }>()
+  let spoken = 0
+  const listen = (step: 'start' | 'stop' | 'cancel') => {
+    if (step !== 'start') return
+    const words = (REQUESTS[spoken] ?? '').split(' ')
+    const times = WORD_TIMES[spoken] ?? []
+    spoken += 1
+    for (const [index, time] of times.entries())
+      setTimeout(() => {
+        message.value = words.slice(0, index + 1).join(' ')
+        recognition.value = { draft: message.value, start: 0 }
+      }, time)
+  }
+  return { message, recognition, listen }
+}
+
+const meta: Meta = {
+  title: 'Phone/Home screen/Tour',
+  loaders: [async () => ({ tour: await loadTour() })],
+  render: (_args, { loaded }) => ({
+    components: { HomeScreen, PlexTab },
+    setup: () => {
+      const tour = loaded['tour'] as Awaited<ReturnType<typeof loadTour>>
+      const { message, recognition, listen } = useSpeech()
+      const base = {
+        timer: browserTimer,
+        keyboard: browserKeyboard,
+        storage: createMemoryStorage(),
+      }
+      const device = computed(() => ({
+        ...base,
+        dictation: { error: null, recognition: recognition.value, isFinishing: false },
+      }))
+      const tourAgent = createTourAgent(tour.clients, agent.listModels)
+      return { ...tour, message, listen, device, tourAgent }
+    },
+    template: `
+      <div style="position: relative; block-size: 100dvh; overflow: hidden">
+        <HomeScreen v-model:message="message" :vault="vault" :notes="notes" :files="files" :menu="{ vaults, health }"
+          :identity="identity" :watch-vault="watch" :device="device" :agent="tourAgent" :requested="requested"
+          :plex-path="plexPath" @focus="lastPath = $event" @record="listen">
+          <template #plex>
+            <PlexTab :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath" :shown-path="plexPath"
+              :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
+          </template>
+        </HomeScreen>
+      </div>
+    `,
+  }),
+}
+
+export default meta
+
+export const Tour: StoryObj = {}

@@ -85,7 +85,7 @@ func TestNumenSyncRecordsWhetherItKeepsRunningOnAPhoneWithoutANamedSettingsFile(
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	waitFor(ctx, t, "the status of Numen Sync", func() bool {
-		status, _ := p.send(t, "/"+p.core.SyncService()+"/GetStatus", map[string]any{}, true)
+		status, _ := p.send(t, "/"+p.core.GetServiceName("sync")+"/GetStatus", map[string]any{}, true)
 		return status == http.StatusOK
 	})
 

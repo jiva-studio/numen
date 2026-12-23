@@ -1,5 +1,6 @@
 export { createAgentApi } from './api/agent'
-export type { Agent, AgentScreenContext, Chat } from './lib/chat'
+export { getActionButtons } from './lib/actionButtons'
+export type { Agent, AgentScreenContext, Chat, ReplyAction } from './lib/chat'
 export { getReplyLinkPieces, isExternalReplyLink, readReplyLinkPath } from './lib/replyLinks'
 export { useAgentModels } from './model/useAgentModels'
 export { useChats } from './model/useChats'

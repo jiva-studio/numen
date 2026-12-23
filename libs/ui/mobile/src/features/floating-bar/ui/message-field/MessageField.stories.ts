@@ -132,23 +132,3 @@ export const RecordsWhileHeld: Story = {
     await waitFor(() => expect(getAgent(canvasElement, 'Send; hold to talk')).toBeVisible())
   },
 }
-
-const manualSlide = createManualTimer()
-
-/** Sliding the held finger left marks the close button, then cancels and drops what was heard. */
-export const CancelsOnASlideLeft: Story = {
-  args: { timer: manualSlide.timer, onRecord: fn() },
-  play: async ({ canvasElement, args }) => {
-    const agent = getAgent(canvasElement, 'Ask; hold to talk')
-    const user = userEvent.setup()
-    await user.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
-    manualSlide.fire()
-    await user.pointer(pressAt(agent, 200))
-    const cancel = within(canvasElement).getByRole('button', { name: 'Cancel recording' })
-    await waitFor(() => expect(cancel).toBeVisible())
-    await user.pointer(pressAt(agent, 150))
-    await expect(args.onRecord).toHaveBeenLastCalledWith('cancel')
-    await user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 150) })
-    await waitFor(() => expect(getAgent(canvasElement, 'Ask; hold to talk')).toBeVisible())
-  },
-}

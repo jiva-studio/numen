@@ -3,7 +3,10 @@ package core_test
 import (
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -50,11 +53,16 @@ func startComputeStandIn(t *testing.T) computeStandIn {
 	return computeStandIn{compute: compute, url: web.URL, signIn: signIn}
 }
 
-func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
+func startPhoneWithoutIdentityOnCompute(t *testing.T, stand computeStandIn) *phone {
 	t.Helper()
 	dir := t.TempDir()
 	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q}}`, computePlugin, stand.url, stand.signIn.URL))
-	p := startPhone(t, dir, newMemoryKeyVault())
+	return startPhone(t, dir, newMemoryKeyVault())
+}
+
+func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
+	t.Helper()
+	p := startPhoneWithoutIdentityOnCompute(t, stand)
 	createIdentity(t, p)
 	client := numenv1connect.NewConnectionCallServiceClient(
 		&http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port),
@@ -248,10 +256,10 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 	}
 }
 
-// A task on a Numen Compute account over its chat limit stops as rate limited, and by the time the window gets the
+// A task on a Numen Compute account over its monthly limit stops as rate limited, and by the time the window gets the
 // stopped call the core already holds the health item of Compute that names the day the limit ends: the first answer
 // of a watch of the health items opened after the call holds it.
-func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing.T) {
+func TestTheWindowReadsTheDayTheMonthlyLimitEndsAfterTheTaskStops(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
 	stand.compute.SetTokenLimit(0)
@@ -290,21 +298,28 @@ func TestTheWindowReadsTheDayTheComputeChatLimitEndsAfterTheTaskStops(t *testing
 		t.Fatalf("the task ended with %v, want a rate-limited stop", failure)
 	}
 
+	expectMonthlyLimit(ctx, t, p)
+}
+
+func expectMonthlyLimit(ctx context.Context, t *testing.T, p *phone) {
+	t.Helper()
 	watchCtx, stopWatch := context.WithCancel(ctx)
 	defer stopWatch()
-	var items []*v1.HealthItem
+	var texts []string
 	select {
-	case items = <-watchHealth(watchCtx, t, p.core, p.port):
+	case items := <-watchHealth(watchCtx, t, p.core, p.port):
+		for _, item := range items {
+			if item.GetPluginId() == computePlugin {
+				texts = append(texts, item.GetKey()+": "+item.GetText())
+			}
+		}
 	case <-ctx.Done():
 		t.Fatal("the health items gave no first answer")
 	}
-	want := "Numen Compute chat limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006, 15:04")
-	for _, item := range items {
-		if item.GetPluginId() == computePlugin && item.GetKey() == "chat-limit" && item.GetText() == want {
-			return
-		}
+	want := "limit: Monthly limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006")
+	if !slices.Equal(texts, []string{want}) {
+		t.Errorf("the health items of Compute are %q, want %q alone", texts, want)
 	}
-	t.Errorf("the first answer of the health items is %v, want the item %s/chat-limit reading %q", items, computePlugin, want)
 }
 
 func createIdentity(t *testing.T, p *phone) {
@@ -330,9 +345,16 @@ func TestThePhoneAgentIsOfferedTheTranscriptionOfComputeOnceSignedIn(t *testing.
 	row := rows.Msg.GetRows()[0]
 	model := listAgentModels(ctx, t, client, row)[0]
 
+	runTasksUntilTranscriptionIsOffered(ctx, t, stand, client, row, model.GetValue(), getOpenVaultID(t, p))
+}
+
+func runTasksUntilTranscriptionIsOffered(
+	ctx context.Context, t *testing.T, stand computeStandIn, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, model, vaultID string,
+) {
+	t.Helper()
 	for task := 1; !isTranscriptionOffered(stand); task++ {
-		runAgentTask(ctx, t, client, row, model.GetValue(), &acp.TaskRequest{
-			Prompt: "Transcribe the lecture", Conversation: fmt.Sprintf("lecture-%d", task), VaultId: getOpenVaultID(t, p),
+		runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{
+			Prompt: "Transcribe the lecture", Conversation: fmt.Sprintf("lecture-%d", task), VaultId: vaultID,
 		})
 		select {
 		case <-ctx.Done():
@@ -367,6 +389,100 @@ func runAgentTask(ctx context.Context, t *testing.T, client numenv1connect.Conne
 	}
 	if err := stream.Err(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The model caches the start of a request, so every request of a task repeats the bytes of the one before it and only
+// adds messages at the end, and the requests of one conversation carry one session_id. The question of an earlier task loses
+// the screen the person saw, so the next task repeats the start of the conversation up to that question.
+func TestTheRequestsOfAConversationRepeatTheStartOfTheRequestBefore(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0].GetValue()
+	vaultID := getOpenVaultID(t, p)
+	// The first chat signs in, which adds a tool of Compute to the requests after it.
+	runTasksUntilTranscriptionIsOffered(ctx, t, stand, client, row, model, vaultID)
+	signedIn := len(stand.compute.ListChatRequests())
+	plex := map[string]string{"app/screen": `{"kind":"plex","notePath":"Heron.md"}`}
+
+	stand.compute.SetReplies(
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Heron","text":"Nests by the reeds."}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_read", Arguments: `{"path":"Heron.md"}`}}},
+		fakecompute.Reply{Text: "I wrote the note on the heron."},
+	)
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "herons", VaultId: vaultID, ToolContext: plex})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Thanks", Conversation: "herons", VaultId: vaultID})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Where do wrens nest?", Conversation: "wrens", VaultId: vaultID})
+
+	sent := readChatBodies(t, stand.compute.ListChatRequests()[signedIn:])
+	if len(sent) != 5 {
+		t.Fatalf("Numen Compute got %d requests, want three of the first task and one of each other", len(sent))
+	}
+	for i := 1; i < 3; i++ {
+		expectRepeated(t, sent[i-1], sent[i], len(sent[i-1].messages))
+	}
+	expectRepeated(t, sent[2], sent[3], 1)
+	session := sent[0].sessionID
+	if session == "" || len(session) > 256 || strings.Contains(session, "herons") {
+		t.Errorf("the session_id is %q, want an opaque one of at most 256 characters", session)
+	}
+	if sent[1].sessionID != session || sent[2].sessionID != session || sent[3].sessionID != session {
+		t.Errorf("one conversation has the session ids %q, %q, %q and %q", session, sent[1].sessionID, sent[2].sessionID, sent[3].sessionID)
+	}
+	if sent[4].sessionID == "" || sent[4].sessionID == session {
+		t.Errorf("another conversation has the session_id %q, want one of its own", sent[4].sessionID)
+	}
+}
+
+// chatBody is a chat request as its bytes: each message, and every other field by its name.
+type chatBody struct {
+	sessionID string
+	messages  []string
+	fields    map[string]string
+}
+
+func readChatBodies(t *testing.T, requests []fakecompute.ChatRequest) []chatBody {
+	t.Helper()
+	bodies := make([]chatBody, len(requests))
+	for i, request := range requests {
+		var fields map[string]json.RawMessage
+		var messages []json.RawMessage
+		if err := errors.Join(json.Unmarshal(request.Body, &fields), json.Unmarshal(fields["messages"], &messages)); err != nil {
+			t.Fatal(err)
+		}
+		delete(fields, "messages")
+		body := chatBody{sessionID: strings.Trim(string(fields["session_id"]), `"`), fields: map[string]string{}}
+		for name, value := range fields {
+			body.fields[name] = string(value)
+		}
+		for _, message := range messages {
+			body.messages = append(body.messages, string(message))
+		}
+		bodies[i] = body
+	}
+	return bodies
+}
+
+func expectRepeated(t *testing.T, before, after chatBody, count int) {
+	t.Helper()
+	if !maps.Equal(before.fields, after.fields) {
+		t.Errorf("the fields beside the messages changed from %v to %v", before.fields, after.fields)
+	}
+	if len(before.messages) < count || len(after.messages) <= count {
+		t.Fatalf("the requests hold %d and %d messages, want the first %d repeated", len(before.messages), len(after.messages), count)
+	}
+	for i := range count {
+		if before.messages[i] != after.messages[i] {
+			t.Errorf("message %d changed from %s to %s", i, before.messages[i], after.messages[i])
+		}
 	}
 }
 

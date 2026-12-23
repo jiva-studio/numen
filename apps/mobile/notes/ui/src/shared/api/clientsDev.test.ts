@@ -11,6 +11,7 @@ const DEV_CORE = {
   dir: '/home/dev/.cache/numen/mobile-dev',
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
+  computeService: 'test.compute.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
 }
@@ -31,15 +32,17 @@ describe('startCore in a desktop browser', () => {
       return new Response('{}', { headers: { 'content-type': 'application/json' } })
     })
 
-    const { port, dir, transport, plugins, syncService, accountService, legal } = await startCore()
+    const { port, dir, transport, plugins, syncService, accountService, computeService, legal } =
+      await startCore()
     await createMobileClients(transport).identity.getIdentity({})
     await plugins.call(syncService, 'ListRemoteVaults', {})
 
-    expect({ port, dir, syncService, accountService, legal }).toStrictEqual({
+    expect({ port, dir, syncService, accountService, computeService, legal }).toStrictEqual({
       port: DEV_CORE.port,
       dir: DEV_CORE.dir,
       syncService: DEV_CORE.syncService,
       accountService: DEV_CORE.accountService,
+      computeService: DEV_CORE.computeService,
       legal: { terms: DEV_CORE.termsUrl, privacy: DEV_CORE.privacyUrl },
     })
     expect(request).toEqual([

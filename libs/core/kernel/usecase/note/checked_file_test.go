@@ -75,7 +75,13 @@ func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testi
 	if !os.SameFile(source, target) {
 		t.Skip("the two spellings resolve to separate files")
 	}
-	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
+	var shown []domain.Move
+	deps := c.moveDeps()
+	deps.Drawing = func(_ context.Context, _ domain.Vault, went domain.Move) error {
+		shown = append(shown, went)
+		return nil
+	}
+	move := note.NewMoveChecked(note.NewMoveFile(note.NewMove(deps), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
 	baseline := domain.FileStat{Path: to, Hash: domain.HashContent([]byte(content))}
 
 	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); err != nil || count != 1 {
@@ -83,6 +89,9 @@ func TestMoveCheckedFile_KeepsTheBytesWhenBothSpellingsReachTheSameFile(t *testi
 	}
 	if got := c.read(t, to); got != content {
 		t.Errorf("file = %q, want the original bytes %q", got, content)
+	}
+	if want := (domain.Move{From: from, To: to}); len(shown) != 1 || shown[0] != want {
+		t.Errorf("the window was shown %+v, want %+v", shown, want)
 	}
 	entries, err := os.ReadDir(c.vault.Path)
 	if err != nil {
