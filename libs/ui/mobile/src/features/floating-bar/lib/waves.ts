@@ -21,10 +21,12 @@ export interface WaveTrail {
 
 export const EMPTY_TRAIL: WaveTrail = { levels: [], count: 0, progress: 0, peak: 0 }
 
+/** The height of the loudest wave, in parts of the height of the box. */
+export const TALLEST = 0.6
+
 /** Measures in parts of the height of the box. */
 const STEP = 1 / 8
 const BAR = 1 / 16
-const TALLEST = 0.6
 /** The ripple a silent bar keeps, so silence still moves. */
 const RIPPLE = 1 / 16
 const RIPPLE_TURN = 0.55

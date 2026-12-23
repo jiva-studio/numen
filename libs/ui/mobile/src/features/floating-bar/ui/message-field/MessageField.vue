@@ -14,9 +14,9 @@
  */
 import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
+import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { getAgentLabel } from '../../lib/agent'
-import { createDismissSwipe } from '../../model/createDismissSwipe'
 import { useDictationPreview } from '../../model/useDictationPreview'
 import { useFieldScroll } from '../../model/useFieldScroll'
 import { useMessageField } from '../../model/useMessageField'
@@ -87,11 +87,21 @@ const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.
 const canClose = computed(() => !props.isPinned && !isFinishing.value)
 const hasMicrophone = computed(() => state.value.isOpen && state.value.hasText && !hasWaves.value)
 
-const { onSwipeStart, onSwipeEnd } = createDismissSwipe('.message-field__grip', () => {
-  if (canClose.value) message.close()
-})
+let swipeFrom: number | null = null
 
 /* -------------------------------- Handlers -------------------------------- */
+function onSwipeStart(event: PointerEvent): void {
+  // A mouse selects the text it is dragged over, so only its drag of the grip closes the field.
+  const isOnGrip = event.target instanceof Element && event.target.matches('.message-field__grip')
+  swipeFrom = event.pointerType === 'mouse' && !isOnGrip ? null : event.clientY
+}
+
+function onSwipeEnd(event: PointerEvent): void {
+  const from = swipeFrom
+  swipeFrom = null
+  if (from !== null && isDismissSwipe(event.clientY - from) && canClose.value) message.close()
+}
+
 function onClear(event: MouseEvent): void {
   message.clear()
   // A click made by a key leaves the focus on Clear, which goes away.
@@ -106,10 +116,6 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-function getLevel(): number {
-  return state.value.isRecording ? (props.dictation?.getLevel?.() ?? 0) : 0
-}
-
 function hasLines(): boolean {
   const { clientHeight = 0 } = grow.value ?? {}
   const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
@@ -166,7 +172,7 @@ function hasLines(): boolean {
         {{ dictation.error }}
       </p>
       <Transition name="message-field-waves">
-        <DictationWaves v-if="hasWaves" :get-level="getLevel" />
+        <DictationWaves v-if="hasWaves" :get-level="dictation?.getLevel" />
       </Transition>
       <Transition name="message-field-action">
         <ClearButton v-if="canClear" :label="words.clearLabel" @click="onClear" />

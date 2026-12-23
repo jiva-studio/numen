@@ -5,85 +5,25 @@
  * voice, from 0 to 1. With reduced motion the bars stand still at the height of the level. It is decoration: the field
  * names the dictation for a screen reader.
  */
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { useTemplateRef } from 'vue'
 import { browserClock, type Clock } from '@numen/ui'
-import { EMPTY_TRAIL, advanceTrail, getTrailBars, type WaveBox } from '../../lib/waves'
+import { useDictationWaves } from '../../model/useDictationWaves'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<{ getLevel: () => number; clock?: Clock }>(), {
-  clock: () => browserClock,
-})
+const props = withDefaults(
+  defineProps<{ getLevel?: (() => number) | undefined; clock?: Clock }>(),
+  { getLevel: () => 0, clock: () => browserClock },
+)
 
 /* --------------------------------- State ---------------------------------- */
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-let box: WaveBox = { width: 0, height: 0 }
-let trail = EMPTY_TRAIL
-let frame: number | null = null
-let advancedAt = 0
-let observer: ResizeObserver | undefined
-
-/* --------------------------------- Hooks ---------------------------------- */
-onMounted(() => {
-  if (typeof ResizeObserver === 'undefined') return
-  observer = new ResizeObserver(([entry]) => {
-    if (entry) onResize(entry.contentRect)
-  })
-  if (canvas.value) observer.observe(canvas.value)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  cancelFrame()
-})
-
-/* -------------------------------- Handlers -------------------------------- */
-function onResize({ width, height }: WaveBox): void {
-  cancelFrame()
-  box = { width, height }
-  // A canvas that reduced motion hides has no size and draws no frame.
-  if (!canvas.value || width === 0) return
-  canvas.value.width = Math.round(width * globalThis.devicePixelRatio)
-  canvas.value.height = Math.round(height * globalThis.devicePixelRatio)
-  advancedAt = props.clock.now()
-  onFrame()
-}
-
-function onFrame(): void {
-  const now = props.clock.now()
-  trail = advanceTrail(trail, props.getLevel(), now - advancedAt, box)
-  advancedAt = now
-  drawTrail()
-  frame = props.clock.schedule(onFrame)
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function cancelFrame(): void {
-  if (frame !== null) props.clock.cancel(frame)
-  frame = null
-}
-
-function drawTrail(): void {
-  const context = canvas.value?.getContext('2d')
-  if (!context) return
-  const ratio = globalThis.devicePixelRatio
-  context.setTransform(ratio, 0, 0, ratio, 0, 0)
-  context.clearRect(0, 0, box.width, box.height)
-  context.fillStyle = getComputedStyle(context.canvas).color
-  context.beginPath()
-  for (const { x, width, height } of getTrailBars(trail, box)) {
-    context.roundRect(x, (box.height - height) / 2, width, height, width / 2)
-  }
-  context.fill()
-}
+const { stillHeight } = useDictationWaves(canvas, props)
 </script>
 
 <template>
   <span class="numen dictation-waves" aria-hidden="true">
     <canvas ref="canvas" class="dictation-waves__trail" />
-    <span
-      class="dictation-waves__still"
-      :style="{ transform: `scaleY(${Math.max(0.06, getLevel() * 0.6)})` }"
-    />
+    <span class="dictation-waves__still" :style="{ transform: `scaleY(${stillHeight})` }" />
   </span>
 </template>
 
