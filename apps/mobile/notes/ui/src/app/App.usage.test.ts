@@ -61,8 +61,8 @@ const createUsage = (percent: number): Usage => ({ percent, resetsAt: '2027-01-1
 const createJson = (value: object): Response =>
   new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
 
-function stubCore() {
-  let identity: object | undefined = PHONE_IDENTITY
+function stubCore(phoneState: { identity?: object } = { identity: PHONE_IDENTITY }) {
+  let identity: object | undefined = phoneState.identity
   let reads = 0
   const waiting: ((response: Response) => void)[] = []
   const setIdentity = (next: object | undefined): object => {
@@ -135,6 +135,29 @@ afterEach(() => {
 })
 
 describe('the used allowance in the application', () => {
+  it('is read at the start of the app, before the list of vaults opens', async () => {
+    const core = stubCore()
+    const app = await startApp()
+    expect(core.countReads()).toBe(1)
+    await core.answerLastRead(createUsage(42))
+
+    await openVaults(app)
+
+    expect(findUsageButton()?.textContent?.trim()).toBe('42')
+  })
+
+  it('is not read at the start of an app without an identity, and is read once one is made', async () => {
+    const core = stubCore({})
+    await startApp()
+    expect(core.countReads()).toBe(0)
+
+    const services = await startMobileApp()
+    await services.identity.createIdentity(COMPUTER_WORDS)
+    await flushPromises()
+
+    expect(core.countReads()).toBe(1)
+  })
+
   it('is in the list of vaults at once after a restart, and the new answer changes it in place', async () => {
     const core = stubCore()
     await openVaults(await startApp())
@@ -143,7 +166,7 @@ describe('the used allowance in the application', () => {
     closeApps()
 
     const restarted = await startApp()
-    expect(core.countReads()).toBe(1)
+    expect(core.countReads()).toBe(2)
     await openVaults(restarted)
     expect(core.countReads()).toBe(2)
     const button = findUsageButton()
