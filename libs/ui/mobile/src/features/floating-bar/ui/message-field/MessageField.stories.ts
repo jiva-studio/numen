@@ -1,16 +1,19 @@
 /**
  * The agent button and its message field: at rest, open, holding words,
- * pinned, recording, and the gestures of the button. Holding the button in the
- * first story records a sentence word by word.
+ * pinned, recording, the gestures of the button, and the scroll of a text
+ * longer than the field. Holding the button in the first story records a
+ * sentence word by word.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref } from 'vue'
+import { getPointerPosition, getVisibleFraction } from '@numen/ui/testing'
+import { nextTick, ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import type { Timer } from '@/shared/api/timer'
 import { browserTimer } from '@/shared/api/timer'
 import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { createManualTimer } from '@/shared/fixtures/timer'
+import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
 import { useListeningStandIn } from '../../fixtures/listening'
 import { BAR_WORDS } from '../../fixtures/words'
 import MessageField from './MessageField.vue'
@@ -20,6 +23,7 @@ interface Knobs {
   isPinned: boolean
   text: string
   timer: Timer
+  dictation?: ManualDictation
   onSend?: (text: string) => void
   onRecord?: (step: string) => void
 }
@@ -27,7 +31,11 @@ interface Knobs {
 const meta: Meta<Knobs> = {
   title: 'Phone/Message field',
   component: MessageField,
-  argTypes: { isPinned: { control: 'boolean' }, timer: { table: { disable: true } } },
+  argTypes: {
+    isPinned: { control: 'boolean' },
+    timer: { table: { disable: true } },
+    dictation: { table: { disable: true } },
+  },
   args: { isOpen: false, isPinned: false, text: '', timer: browserTimer },
   render: (args) => ({
     components: { MessageField },
@@ -35,17 +43,20 @@ const meta: Meta<Knobs> = {
       const text = ref(args.text)
       const isOpen = ref(args.isOpen)
       const recognition = ref<{ draft: string; start: number }>()
-      const listen = useListeningStandIn(text, recognition)
+      const isFinishing = ref(false)
+      const listen = args.dictation
+        ? args.dictation.connect({ text, recognition, isFinishing })
+        : useListeningStandIn(text, recognition)
       const onRecord = (step: 'start' | 'stop' | 'cancel') => {
         listen(step)
         args.onRecord?.(step)
       }
-      return { args, text, isOpen, recognition, onRecord, words: BAR_WORDS.message }
+      return { args, text, isOpen, recognition, isFinishing, onRecord, words: BAR_WORDS.message }
     },
     template: `
       <div style="display: flex; flex-direction: column; justify-content: flex-end; block-size: 100vh; box-sizing: border-box; padding: 0 1rem var(--numen-float-bottom); background: linear-gradient(var(--numen-surface), var(--numen-edge))">
         <MessageField v-model="text" v-model:open="isOpen" :is-pinned="args.isPinned" :words="words" :timer="args.timer"
-          :dictation="{ error: null, recognition, isFinishing: false }"
+          :dictation="{ error: null, recognition, isFinishing }"
           :start-inset="args.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem'"
           @send="args.onSend?.($event)" @record="onRecord" />
       </div>
@@ -130,5 +141,246 @@ export const RecordsWhileHeld: Story = {
     await user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 300) })
     await expect(args.onRecord).toHaveBeenLastCalledWith('stop')
     await waitFor(() => expect(getAgent(canvasElement, 'Send; hold to talk')).toBeVisible())
+  },
+}
+
+const LONG_TEXT = [LONG, LONG, LONG].join(' ')
+
+const manualDictation = createManualDictation()
+const DICTATED = { timer: manualHold.timer, dictation: manualDictation }
+
+const getField = (canvas: HTMLElement) =>
+  within(canvas).getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
+
+const getScrollEnd = (field: HTMLTextAreaElement) => field.scrollHeight - field.clientHeight
+
+const waitForLayout = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+async function startDictation(canvas: HTMLElement) {
+  const agent = getAgent(canvas, /hold to talk/i)
+  const user = userEvent.setup()
+  await user.pointer({ keys: '[MouseLeft>]', ...pressAt(agent, 300) })
+  manualHold.fire()
+  await waitFor(() => expect(getField(canvas)).toHaveAttribute('readonly'))
+  return { release: () => user.pointer({ keys: '[/MouseLeft]', ...pressAt(agent, 300) }) }
+}
+
+async function hearFrame(words: string): Promise<void> {
+  manualDictation.writeFrame(words)
+  await waitForLayout()
+}
+
+function getFrames(text: string): string[] {
+  const words = text.split(' ')
+  return Array.from({ length: Math.ceil(words.length / 4) }, (_, index) =>
+    words.slice(0, (index + 1) * 4).join(' '),
+  )
+}
+
+async function expectFullFieldAtItsEnd(field: HTMLTextAreaElement, reason: string): Promise<void> {
+  await expect(getScrollEnd(field), `${reason}: the field is full`).toBeGreaterThan(0)
+  await expect(
+    Math.abs(getScrollEnd(field) - field.scrollTop),
+    `${reason}: pixels between the visible part and the end of the text`,
+  ).toBeLessThanOrEqual(1)
+}
+
+/** Every frame of a dictation longer than the field, and its final text, leave the end of the text in view. */
+export const KeepsTheEndOfADictationInView: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement, step }) => {
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await step('hear the text frame by frame', async () => {
+      let fullFrames = 0
+      for (const words of getFrames(LONG_TEXT)) {
+        await hearFrame(words)
+        await expect(field).toHaveValue(words)
+        if (getScrollEnd(field) === 0) continue
+        fullFrames += 1
+        await expectFullFieldAtItsEnd(field, `after "${words.slice(-20)}"`)
+      }
+      await expect(fullFrames).toBeGreaterThan(3)
+    })
+    await step('release the button and hear the final text', async () => {
+      await release()
+      await hearFrame(`${LONG_TEXT}. ${LONG}.`)
+      await expectFullFieldAtItsEnd(field, 'after the final text')
+      manualDictation.end()
+      await waitForLayout()
+      await expect(field).not.toHaveAttribute('readonly')
+      await expectFullFieldAtItsEnd(field, 'after the dictation')
+    })
+  },
+}
+
+/** The final text alone, longer than what was heard before the release, leaves its end in view. */
+export const ShowsTheEndOfTheFinalText: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    const { release } = await startDictation(canvasElement)
+    await hearFrame('Turn the compost')
+    await release()
+    await hearFrame(LONG_TEXT)
+    manualDictation.end()
+    await waitForLayout()
+    await expectFullFieldAtItsEnd(getField(canvasElement), 'after the final text')
+  },
+}
+
+/** A dictation that goes on after a draft longer than the field leaves the new words in view. */
+export const GoesOnAfterALongDraft: Story = {
+  args: { ...DICTATED, text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    for (const words of getFrames(LONG)) {
+      await hearFrame(words)
+      await expect(field).toHaveValue(`${LONG_TEXT} ${words}`)
+      await expectFullFieldAtItsEnd(field, `after "${words.slice(-20)}"`)
+    }
+    await release()
+    manualDictation.end()
+  },
+}
+
+/** The frame that fills the field and turns it to the whole width leaves the end of the text in view. */
+export const ShowsTheEndWhenItTurnsWide: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await hearFrame('Turn')
+    const narrowWidth = field.clientWidth
+    await hearFrame(LONG_TEXT)
+    await expect(field.clientWidth).toBeGreaterThan(narrowWidth)
+    await expectFullFieldAtItsEnd(field, 'after the frame')
+    await release()
+    manualDictation.end()
+  },
+}
+
+/** A frame that takes back most of the text turns the field narrow, and the text wrapped anew shows its end. */
+export const ShowsTheEndWhenItTurnsNarrow: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await hearFrame(Array(6).fill(LONG_TEXT).join(' '))
+    const wideWidth = field.clientWidth
+    await hearFrame(`${LONG_TEXT} ${LONG_TEXT}`)
+    await expect(field.clientWidth).toBeLessThan(wideWidth)
+    await expectFullFieldAtItsEnd(field, 'after the frame')
+    await release()
+    manualDictation.end()
+  },
+}
+
+/** The words that fade in are drawn at the scroll of the field, with the last one in view. */
+export const FadesTheNewWordsInView: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await waitFor(async () => expect(await getVisibleFraction(field)).toBeGreaterThan(0.9))
+    for (const words of getFrames(LONG_TEXT)) {
+      manualDictation.writeFrame(words)
+      await nextTick()
+      const line = canvasElement.querySelector('.dictation-preview__line')!
+      for (const fade of line.getAnimations({ subtree: true })) fade.pause()
+      await waitForLayout()
+      const lastWord = [...line.querySelectorAll('.dictation-preview__word')].at(-1)!
+      await expect(lastWord).toHaveTextContent(words.split(' ').at(-1)!)
+      const offset =
+        getPointerPosition(field, 0, 0).clientY - getPointerPosition(line, 0, 0).clientY
+      await expect(
+        Math.abs(offset - field.scrollTop),
+        `after "${words.slice(-20)}": pixels between the scroll of the words and of the field`,
+      ).toBeLessThanOrEqual(1)
+      await expect(
+        await getVisibleFraction(lastWord),
+        `after "${words.slice(-20)}": the visible part of the last word`,
+      ).toBeGreaterThan(0.9)
+    }
+    await expect(getScrollEnd(field)).toBeGreaterThan(0)
+    await release()
+    manualDictation.end()
+  },
+}
+
+/** A chat page drawn with a draft longer than six lines is scrolled to where the text goes on. */
+export const PinnedShowsTheEndOfALongDraft: Story = {
+  args: { isPinned: true, text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    await waitForLayout()
+    await expectFullFieldAtItsEnd(getField(canvasElement), 'once drawn')
+  },
+}
+
+/** A tap that opens the field over a draft longer than the field shows the end of the draft. */
+export const OpensAtTheEndOfALongDraft: Story = {
+  args: { text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    const field = getField(canvasElement)
+    await userEvent.click(getAgent(canvasElement, 'Ask; hold to talk'))
+    await waitFor(() => expect(field).toHaveFocus())
+    await waitForLayout()
+    await expectFullFieldAtItsEnd(field, 'once open')
+  },
+}
+
+/** Typing in the middle of a text that was dictated leaves the scroll where the person put it. */
+export const KeepsItsScrollWhileTypingInTheMiddle: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: keyboard } = await import('vitest/browser')
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await hearFrame(LONG_TEXT)
+    await release()
+    manualDictation.end()
+    await waitForLayout()
+
+    const middle = Math.round(getScrollEnd(field) / 2)
+    await expect(middle).toBeGreaterThan(1)
+    field.scrollTop = middle
+    await keyboard.click(field)
+    await expect(field.selectionStart).toBeLessThan(LONG_TEXT.length)
+    for (const letter of 'peas') {
+      await keyboard.keyboard(letter)
+      await waitForLayout()
+      await expect(Math.abs(field.scrollTop - middle)).toBeLessThanOrEqual(1)
+    }
+    await expect(field.value).toHaveLength(LONG_TEXT.length + 4)
+    await expect(field.value.endsWith('peas')).toBe(false)
+  },
+}
+
+/** An edit taken back, which leaves the text as it was dictated, does not move the scroll. */
+export const KeepsItsScrollWhenAnEditIsTakenBack: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: keyboard } = await import('vitest/browser')
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await hearFrame(LONG_TEXT)
+    await release()
+    manualDictation.end()
+    await waitForLayout()
+
+    const middle = Math.round(getScrollEnd(field) / 2)
+    await expect(middle).toBeGreaterThan(1)
+    field.scrollTop = middle
+    await keyboard.click(field)
+    await keyboard.keyboard('x')
+    await waitForLayout()
+    await expect(field.value).toHaveLength(LONG_TEXT.length + 1)
+    await keyboard.keyboard('{Backspace}')
+    await waitForLayout()
+    await expect(field).toHaveValue(LONG_TEXT)
+    await expect(Math.abs(field.scrollTop - middle)).toBeLessThanOrEqual(1)
   },
 }
