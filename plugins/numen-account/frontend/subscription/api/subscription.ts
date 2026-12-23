@@ -39,7 +39,7 @@ export interface SubscriptionResponse {
   readonly isPaymentFailed?: boolean | undefined
 }
 
-/** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. usageMultiple is its usage as a multiple of the smallest plan, missing when the server does not tell it. */
+/** A plan the server sells. The price is for one period in cents of the currency, tax included, and is information only. usageMultiple is its usage as a multiple of the smallest plan, missing when the server does not tell it. storeProducts are the products of the app stores that sell the plan, missing when there is none. */
 export interface PlanResponse {
   readonly id: string
   readonly name: string
@@ -50,6 +50,14 @@ export interface PlanResponse {
   readonly isRecommended?: boolean
   readonly usageMultiple?: number
   readonly period: BillingPeriod
+  readonly storeProducts?: readonly StoreProduct[]
+}
+
+/** A plan as an app store names it. basePlanId is empty for a store without base plans. */
+interface StoreProduct {
+  readonly store: SubscriptionStore
+  readonly productId: string
+  readonly basePlanId: string
 }
 
 interface ListPlansResponse {

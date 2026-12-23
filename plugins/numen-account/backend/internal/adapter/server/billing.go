@@ -39,7 +39,7 @@ func (b *SubscriptionAccess) GetSubscription(ctx context.Context) (domain.State,
 	return getState(read)
 }
 
-// ListPlans reads a plan with no period as a monthly plan.
+// ListPlans reads a plan with no period as a monthly plan and drops the products of a store this version does not know.
 func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, error) {
 	read, err := b.client.ListPlans(ctx)
 	if err != nil {
@@ -54,7 +54,7 @@ func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, erro
 		plans = append(plans, domain.Plan{
 			ID: plan.ID, Name: plan.Name, QuotaBytes: plan.QuotaBytes, PriceCents: plan.PriceCents, Currency: plan.Currency,
 			Period: period, IsChargedNow: plan.IsChargedNow, IsRecommended: plan.IsRecommended,
-			UsageMultiple: plan.UsageMultiple,
+			UsageMultiple: plan.UsageMultiple, StoreProducts: getStoreProducts(plan.StoreProducts),
 		})
 	}
 	return plans, nil
@@ -116,6 +116,18 @@ func getStore(wire accountv1.SubscriptionStore) domain.Store {
 		return domain.StoreAppStore
 	}
 	return domain.StoreOther
+}
+
+func getStoreProducts(wire []accountprotocol.StoreProduct) []domain.StoreProduct {
+	var products []domain.StoreProduct
+	for _, product := range wire {
+		store := getStore(product.Store)
+		if store == domain.StoreNone || store == domain.StoreOther {
+			continue
+		}
+		products = append(products, domain.StoreProduct{Store: store, ProductID: product.ProductID, BasePlanID: product.BasePlanID})
+	}
+	return products
 }
 
 func getActions(wire []accountv1.SubscriptionAction) []domain.Action {
