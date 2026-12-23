@@ -101,6 +101,37 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+describe('a dictation left behind', () => {
+  const record = async (home: Home) => {
+    await home.setProps({
+      device: {
+        timer: NO_TIMER,
+        keyboard: NO_KEYBOARD,
+        storage: home.storage,
+        dictation: { error: null, isRecording: true, isFinishing: false },
+      },
+    })
+    expect(home.emitted('record')).toBeUndefined()
+  }
+
+  it('ends when a tap beside the message closes it', async () => {
+    const home = await mountHome()
+    await tap(home, '.message-field__agent')
+    await record(home)
+    await tap(home, '.home-foot__veil')
+    expect(home.emitted('record')).toEqual([['stop']])
+  })
+
+  it('ends when the person goes back from a chat', async () => {
+    const home = await mountHome()
+    await tap(home, 'button[aria-label="Chats"]')
+    await tap(home, '.chats-view__row')
+    await record(home)
+    await tap(home, '.chat-page__head [data-testid="back"]')
+    expect(home.emitted('record')).toEqual([['stop']])
+  })
+})
+
 describe('the home screen', () => {
   it('opens on the plex centered on the note the vault opens with, and the capsule switches to the notes', async () => {
     const home = await mountHome()

@@ -1,6 +1,6 @@
 /**
- * One request to the agent on the phone, step by step, over the vault of physics notes: the words heard while the
- * agent button is held, the message ready to send, and the answer card.
+ * One request to the agent on the phone, step by step, over the vault of physics notes: the words as they are
+ * heard, the message ready to send, and the answer card.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -27,20 +27,18 @@ const waitForPlex = async (canvas: HTMLElement) => {
   await waitFor(() => expect(plex.getByLabelText('Entropy, focus')).toBeVisible())
 }
 
-const holdAndSpeak = async (canvas: HTMLElement) => {
+const dictate = async (canvas: HTMLElement) => {
   await waitForPlex(canvas)
-  const agent = getButton(canvas, 'Ask Numen; hold to talk')
-  const user = userEvent.setup()
-  await user.pointer({ keys: '[MouseLeft>]', target: agent })
+  await userEvent.click(getButton(canvas, 'Ask Numen'))
+  await userEvent.click(getButton(canvas, 'Start dictation'))
   const field = within(canvas).getByRole('textbox', { name: 'Message to Numen' })
   await waitFor(() => expect(field).toHaveValue(NOTE_REQUEST), { timeout: 15_000 })
-  return { user, agent }
 }
 
 const speakAndSend = async (canvas: HTMLElement) => {
-  const { user, agent } = await holdAndSpeak(canvas)
-  await user.pointer({ keys: '[/MouseLeft]', target: agent })
-  await userEvent.click(getButton(canvas, 'Send to Numen; hold to talk'))
+  await dictate(canvas)
+  await userEvent.click(getButton(canvas, 'Stop dictation'))
+  await userEvent.click(getButton(canvas, 'Send to Numen'))
   await waitFor(() => expect(getButton(canvas, 'Undo')).toBeVisible())
   const card = getButton(canvas, 'Undo').closest<HTMLElement>('[role="status"]')
   if (!card) throw new Error('the answer has no card')
@@ -52,21 +50,20 @@ export const TheVault: Story = {
   play: ({ canvasElement }) => waitForPlex(canvasElement),
 }
 
-/** The agent button held, and the words in the message as they were heard. */
+/** The dictation runs, and the words are in the message as they were heard. */
 export const Speaking: Story = {
   play: async ({ canvasElement }) => {
-    await holdAndSpeak(canvasElement)
+    await dictate(canvasElement)
+    await expect(getButton(canvasElement, 'Stop dictation')).toBeVisible()
   },
 }
 
-/** The button is released: the words stay in the message until Send is pressed. */
+/** The dictation is stopped: the words stay in the message until Send is pressed. */
 export const ReadyToSend: Story = {
   play: async ({ canvasElement }) => {
-    const { user, agent } = await holdAndSpeak(canvasElement)
-    await user.pointer({ keys: '[/MouseLeft]', target: agent })
-    await waitFor(() =>
-      expect(getButton(canvasElement, 'Send to Numen; hold to talk')).toBeVisible(),
-    )
+    await dictate(canvasElement)
+    await userEvent.click(getButton(canvasElement, 'Stop dictation'))
+    await waitFor(() => expect(getButton(canvasElement, 'Send to Numen')).toBeVisible())
   },
 }
 

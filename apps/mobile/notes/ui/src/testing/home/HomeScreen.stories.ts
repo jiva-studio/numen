@@ -3,7 +3,7 @@
  * chat opened over them, and the floating bar. The notes, files and vaults come from a core held in memory through the
  * real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. Everything
  * can be used: the capsule and a swipe switch the views, a row opens its note, the agent button opens the message
- * field (hold it to talk), and the avatar opens the vaults.
+ * field, a tap on the microphone in it dictates, and the avatar opens the vaults.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
