@@ -28,21 +28,18 @@ interface AccountRecordOptions<T extends AccountRecord> {
   readonly isHiddenOnFailure?: boolean
 }
 
-/** The record to show, undefined while none is known for the identity of the phone, and the ways it changes. */
+/**
+ * The record to show, undefined while none is known for the identity of the phone, and the ways it changes.
+ * `hasNoIdentity` is the last answer of the core, false until it answered. `load` hides the record, then shows the stored
+ * one if it is valid and belongs to the identity; `hide` leaves the stored one. `readAccount` is undefined without an
+ * identity, and removes a record of another account and any record of a phone without an identity.
+ */
 interface AccountRecordStore<T extends AccountRecord> {
   readonly record: Readonly<Ref<T | undefined>>
-  /** Whether the last answer about the identity was that the phone has none. */
   readonly hasNoIdentity: Readonly<Ref<boolean>>
-  /** Hides the record, then shows the stored one if it is valid and belongs to the identity of the phone. */
   readonly load: () => Promise<void>
-  /** Hides the record and leaves the stored one. */
   hide(): void
-  /**
-   * Reads the account of the phone; undefined without an identity. Removes a record of another account, and any record
-   * of a phone without an identity.
-   */
   readonly readAccount: () => Promise<Result<string | undefined, string>>
-  /** Shows the record and stores it. */
   save(record: T): void
 }
 

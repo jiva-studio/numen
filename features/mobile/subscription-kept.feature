@@ -42,7 +42,7 @@ Feature: The last known subscription on the phone
       When the person opens the subscription on the phone
       Then the phone shows that there is no subscription
 
-  Rule: The phone asks for the subscription only when the person opens the settings
+  Rule: The phone reads the subscription only when the settings open
 
     Scenario: The phone does not read the subscription when Numen opens
       Given the phone has an identity

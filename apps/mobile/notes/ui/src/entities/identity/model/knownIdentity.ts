@@ -9,7 +9,6 @@ export type KnownIdentity = KnownValue<PhoneIdentity | null | undefined>
 export const createKnownIdentity = (): KnownIdentity =>
   createKnownValue<PhoneIdentity | null | undefined>(undefined)
 
-/** Reads the identity of the phone into `known`. */
 export const readIdentity = (
   known: KnownIdentity,
   api: Pick<IdentityApi, 'getIdentity'>,

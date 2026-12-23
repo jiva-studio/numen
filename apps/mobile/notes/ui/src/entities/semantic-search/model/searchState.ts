@@ -18,7 +18,6 @@ export const createSearchState = (): SearchState => ({
   index: shallowRef(),
 })
 
-/** Reads whether semantic search is on into the state. */
 export const readSearch = (
   state: SearchState,
   api: Pick<SearchSettingsApi, 'read'>,
