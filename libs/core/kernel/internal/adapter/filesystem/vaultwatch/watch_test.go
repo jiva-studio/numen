@@ -38,13 +38,12 @@ func watchVault(t *testing.T, hub *watchhub.Hub, root string) func() []string {
 	}
 }
 
-// createFollowedFolder makes a folder in a vault being watched and returns once the watcher has read it.
-// An empty folder asks for the vault to be read again, and changes made before that are not named.
 func createFollowedFolder(t *testing.T, root, name string, missing <-chan struct{}) {
 	t.Helper()
 	if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// An empty folder asks for the vault to be read again, and changes made before that are not named.
 	select {
 	case <-missing:
 	case <-time.After(5 * time.Second):
@@ -52,7 +51,6 @@ func createFollowedFolder(t *testing.T, root, name string, missing <-chan struct
 	}
 }
 
-// waitForReports reads batches until they name as many files as wanted, and requires those files.
 func waitForReports(t *testing.T, changes <-chan []string, want ...string) {
 	t.Helper()
 	var reported []string

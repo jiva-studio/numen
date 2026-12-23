@@ -163,9 +163,9 @@ func TestAFolderWithNoFileIsAChange(t *testing.T) {
 	}
 }
 
-// TestAFolderWaitingBehindAnEmptyOneIsPlaced. An empty folder asks for the vault to be read
+// TestDebounce_PlacesQueuedFolderAfterEmptyFolder. An empty folder asks for the vault to be read
 // again, which finds the files of every folder and places the watch on none.
-func TestAFolderWaitingBehindAnEmptyOneIsPlaced(t *testing.T) {
+func TestDebounce_PlacesQueuedFolderAfterEmptyFolder(t *testing.T) {
 	root, shape := makeVaultAndShape(t)
 	empty := filepath.Join(root, "empty")
 	if err := os.Mkdir(empty, 0o755); err != nil {
