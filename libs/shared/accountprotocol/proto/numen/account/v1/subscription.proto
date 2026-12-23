@@ -15,8 +15,8 @@ service SubscriptionService {
   rpc ListPlans(ListPlansRequest) returns (ListPlansResponse);
 
   // CreateCheckout returns the address of a payment page for the plan and the account of the session. It is
-  // ALREADY_EXISTS while the subscription is ACTIVE and INVALID_ARGUMENT for an empty or unknown plan. A repeat of its
-  // request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
+  // ALREADY_EXISTS in the same cases as PrepareStorePurchase and INVALID_ARGUMENT for an empty or unknown plan. A repeat
+  // of its request_id gets the address of the first call and creates no checkout (see CreateCheckoutRequest).
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
 
   // ChangePlan moves the ACTIVE subscription of the account to another plan and returns the subscription after the
@@ -54,15 +54,41 @@ service SubscriptionService {
   // It is UNAVAILABLE when the payment provider fails. A repeat of its request_id gets the subscription of the account
   // and resumes nothing (see CreateCheckoutRequest).
   rpc ResumeSubscription(ResumeSubscriptionRequest) returns (ResumeSubscriptionResponse);
+
+  // PrepareStorePurchase asks whether the account may buy the plan in an app store, and returns the id the app gives to
+  // the store with the purchase. The app calls it before every purchase and keeps no id itself. A call without a purchase
+  // has no effect. It is ALREADY_EXISTS while the account has a subscription, bought anywhere, that can still be charged
+  // or resumed: it runs, a payment of it failed, or it was canceled and the cancellation can be taken back. Two do not
+  // count: one the provider ended for good, and a canceled one linked by a license key. It is RESOURCE_EXHAUSTED with the
+  // detail RateLimited after too many calls, INVALID_ARGUMENT for an unknown plan, for a plan the store does not sell and
+  // for a store that is not an app store, and UNIMPLEMENTED on a server that sells nothing through the store.
+  rpc PrepareStorePurchase(PrepareStorePurchaseRequest) returns (PrepareStorePurchaseResponse);
+
+  // ReportStorePurchase gives the subscription of a paid purchase to the account whose purchaser_id it carries and
+  // returns the subscription of the account of the session. A purchase with no id, or with one the server does not know,
+  // goes to the account of the session. It never takes a purchase from another account. The same purchase reported again
+  // gets the subscription and nothing changes. The app reports a paid purchase until the store says it is acknowledged;
+  // the server acknowledges it, the app never does. It is NOT_FOUND for a purchase the store does not know or that is not
+  // paid, FAILED_PRECONDITION with the detail StorePurchaseFailed, UNAVAILABLE when the store does not answer and
+  // UNIMPLEMENTED on a server that sells nothing through the store.
+  rpc ReportStorePurchase(ReportStorePurchaseRequest) returns (ReportStorePurchaseResponse);
+
+  // RestoreStorePurchase moves the subscription of a purchase to the account of the session, also from another account,
+  // and returns the subscription of the account. Only the person asks for it. A purchase the account holds already gets
+  // the subscription and changes nothing. A purchase moves any number of times: the store account proves the right. Its
+  // errors are those of ReportStorePurchase without STORE_PURCHASE_ERROR_OTHER_ACCOUNT.
+  rpc RestoreStorePurchase(RestoreStorePurchaseRequest) returns (RestoreStorePurchaseResponse);
 }
 
 enum SubscriptionPhase {
   SUBSCRIPTION_PHASE_UNSPECIFIED = 0;
   // NONE: the account never had a subscription.
   SUBSCRIPTION_PHASE_NONE = 1;
-  // ACTIVE: the paid period runs and writes are allowed.
+  // ACTIVE: the paid period runs and writes are allowed. It also covers the time after the period in which an app store
+  // has not reported the renewal yet and has not said that a payment failed.
   SUBSCRIPTION_PHASE_ACTIVE = 2;
-  // GRACE: the period ended and writes are allowed until writes_end_at.
+  // GRACE: the period ended and writes are allowed until writes_end_at. It also covers a failed payment while the store
+  // still gives access.
   SUBSCRIPTION_PHASE_GRACE = 3;
   // READ_ONLY: writes are refused and reads are allowed until delete_at.
   SUBSCRIPTION_PHASE_READ_ONLY = 4;
@@ -83,6 +109,16 @@ enum SubscriptionAction {
   SUBSCRIPTION_ACTION_UNLINK = 3;
   // SUBSCRIPTION_ACTION_RESUME: ResumeSubscription takes back a cancellation scheduled for the end of the period.
   SUBSCRIPTION_ACTION_RESUME = 4;
+}
+
+// SubscriptionStore is where a subscription was bought and where the person manages it. An app that does not know the
+// value treats the subscription as managed elsewhere.
+enum SubscriptionStore {
+  SUBSCRIPTION_STORE_UNSPECIFIED = 0;
+  // WEBSITE: a payment page of the seller, or a license key bought there.
+  SUBSCRIPTION_STORE_WEBSITE = 1;
+  SUBSCRIPTION_STORE_GOOGLE_PLAY = 2;
+  SUBSCRIPTION_STORE_APP_STORE = 3;
 }
 
 message GetSubscriptionRequest {}
@@ -107,6 +143,12 @@ message GetSubscriptionResponse {
   // is_canceled is true while the subscription does not renew: it was canceled, at once or at the end of the period, and
   // keeps its phase until period_end_at. It is false again once the subscription is resumed.
   bool is_canceled = 12;
+  // store is where the subscription is managed, UNSPECIFIED while the phase is NONE.
+  SubscriptionStore store = 13;
+  // is_payment_failed is true while a renewal is not paid and the subscription is not over: the store still tries to
+  // charge, or holds the subscription until the person pays. The phase is GRACE while writes are allowed and READ_ONLY
+  // while they are not. No other subscription can be bought until it is false.
+  bool is_payment_failed = 14;
 }
 
 enum BillingPeriod {
@@ -135,6 +177,17 @@ message Plan {
   // usage_multiple is how much usage the plan includes, as a whole multiple of the smallest plan on sale, which is 1.
   // It is 0 when the server does not tell it.
   uint32 usage_multiple = 9;
+  // store_products are the products of the app stores that sell this plan, at most one of each store. A plan with no
+  // product of a store is not sold there.
+  repeated StoreProduct store_products = 10;
+}
+
+// StoreProduct names a plan in an app store. The store holds the price that is shown and charged.
+message StoreProduct {
+  SubscriptionStore store = 1;
+  string product_id = 2;
+  // base_plan_id is the base plan of the product in Google Play, empty for a store without base plans.
+  string base_plan_id = 3;
 }
 
 message ListPlansRequest {}
@@ -250,4 +303,54 @@ enum LinkRefusal {
 // LinkRefused is the detail of FAILED_PRECONDITION of LinkSubscription.
 message LinkRefused {
   LinkRefusal reason = 1;
+}
+
+message PrepareStorePurchaseRequest {
+  // plan is the id of the plan.
+  string plan = 1;
+  SubscriptionStore store = 2;
+}
+
+message PrepareStorePurchaseResponse {
+  // purchaser_id is a random UUID in lower case with dashes. It stands for the account at the app stores and is the same
+  // for every purchase of the account. It is neither the id of the account nor of a store account. The app passes it as
+  // obfuscatedAccountId to Google Play and as appAccountToken to the App Store.
+  string purchaser_id = 1;
+}
+
+message ReportStorePurchaseRequest {
+  SubscriptionStore store = 1;
+  // purchase_token is what the store gave the app for the purchase: the purchase token of Google Play, the signed
+  // transaction of the App Store.
+  string purchase_token = 2;
+}
+
+message ReportStorePurchaseResponse {
+  GetSubscriptionResponse subscription = 1;
+}
+
+message RestoreStorePurchaseRequest {
+  SubscriptionStore store = 1;
+  // purchase_token is as in ReportStorePurchaseRequest.
+  string purchase_token = 2;
+}
+
+message RestoreStorePurchaseResponse {
+  GetSubscriptionResponse subscription = 1;
+}
+
+enum StorePurchaseError {
+  STORE_PURCHASE_ERROR_UNSPECIFIED = 0;
+  // ALREADY_SUBSCRIBED: the account has another subscription that is not over. A purchase just paid
+  // is not confirmed; Google Play refunds it by itself after three days. The server refunds nothing.
+  STORE_PURCHASE_ERROR_ALREADY_SUBSCRIBED = 1;
+  // OTHER_ACCOUNT: the purchase belongs to another account; RestoreStorePurchase moves it.
+  STORE_PURCHASE_ERROR_OTHER_ACCOUNT = 2;
+  // ENDED: the subscription of the purchase is over, refunded or revoked.
+  STORE_PURCHASE_ERROR_ENDED = 3;
+}
+
+// StorePurchaseFailed is the detail of FAILED_PRECONDITION of ReportStorePurchase and RestoreStorePurchase.
+message StorePurchaseFailed {
+  StorePurchaseError error = 1;
 }

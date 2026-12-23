@@ -27,9 +27,11 @@ const (
 	SubscriptionPhase_SUBSCRIPTION_PHASE_UNSPECIFIED SubscriptionPhase = 0
 	// NONE: the account never had a subscription.
 	SubscriptionPhase_SUBSCRIPTION_PHASE_NONE SubscriptionPhase = 1
-	// ACTIVE: the paid period runs and writes are allowed.
+	// ACTIVE: the paid period runs and writes are allowed. It also covers the time after the period in which an app store
+	// has not reported the renewal yet and has not said that a payment failed.
 	SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE SubscriptionPhase = 2
-	// GRACE: the period ended and writes are allowed until writes_end_at.
+	// GRACE: the period ended and writes are allowed until writes_end_at. It also covers a failed payment while the store
+	// still gives access.
 	SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE SubscriptionPhase = 3
 	// READ_ONLY: writes are refused and reads are allowed until delete_at.
 	SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY SubscriptionPhase = 4
@@ -189,6 +191,61 @@ func (SubscriptionAction) EnumDescriptor() ([]byte, []int) {
 	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{2}
 }
 
+// SubscriptionStore is where a subscription was bought and where the person manages it. An app that does not know the
+// value treats the subscription as managed elsewhere.
+type SubscriptionStore int32
+
+const (
+	SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED SubscriptionStore = 0
+	// WEBSITE: a payment page of the seller, or a license key bought there.
+	SubscriptionStore_SUBSCRIPTION_STORE_WEBSITE     SubscriptionStore = 1
+	SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY SubscriptionStore = 2
+	SubscriptionStore_SUBSCRIPTION_STORE_APP_STORE   SubscriptionStore = 3
+)
+
+// Enum value maps for SubscriptionStore.
+var (
+	SubscriptionStore_name = map[int32]string{
+		0: "SUBSCRIPTION_STORE_UNSPECIFIED",
+		1: "SUBSCRIPTION_STORE_WEBSITE",
+		2: "SUBSCRIPTION_STORE_GOOGLE_PLAY",
+		3: "SUBSCRIPTION_STORE_APP_STORE",
+	}
+	SubscriptionStore_value = map[string]int32{
+		"SUBSCRIPTION_STORE_UNSPECIFIED": 0,
+		"SUBSCRIPTION_STORE_WEBSITE":     1,
+		"SUBSCRIPTION_STORE_GOOGLE_PLAY": 2,
+		"SUBSCRIPTION_STORE_APP_STORE":   3,
+	}
+)
+
+func (x SubscriptionStore) Enum() *SubscriptionStore {
+	p := new(SubscriptionStore)
+	*p = x
+	return p
+}
+
+func (x SubscriptionStore) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SubscriptionStore) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_account_v1_subscription_proto_enumTypes[3].Descriptor()
+}
+
+func (SubscriptionStore) Type() protoreflect.EnumType {
+	return &file_numen_account_v1_subscription_proto_enumTypes[3]
+}
+
+func (x SubscriptionStore) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SubscriptionStore.Descriptor instead.
+func (SubscriptionStore) EnumDescriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{3}
+}
+
 type BillingPeriod int32
 
 const (
@@ -222,11 +279,11 @@ func (x BillingPeriod) String() string {
 }
 
 func (BillingPeriod) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_account_v1_subscription_proto_enumTypes[3].Descriptor()
+	return file_numen_account_v1_subscription_proto_enumTypes[4].Descriptor()
 }
 
 func (BillingPeriod) Type() protoreflect.EnumType {
-	return &file_numen_account_v1_subscription_proto_enumTypes[3]
+	return &file_numen_account_v1_subscription_proto_enumTypes[4]
 }
 
 func (x BillingPeriod) Number() protoreflect.EnumNumber {
@@ -235,7 +292,7 @@ func (x BillingPeriod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BillingPeriod.Descriptor instead.
 func (BillingPeriod) EnumDescriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{3}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{4}
 }
 
 type LinkRefusal int32
@@ -273,11 +330,11 @@ func (x LinkRefusal) String() string {
 }
 
 func (LinkRefusal) Descriptor() protoreflect.EnumDescriptor {
-	return file_numen_account_v1_subscription_proto_enumTypes[4].Descriptor()
+	return file_numen_account_v1_subscription_proto_enumTypes[5].Descriptor()
 }
 
 func (LinkRefusal) Type() protoreflect.EnumType {
-	return &file_numen_account_v1_subscription_proto_enumTypes[4]
+	return &file_numen_account_v1_subscription_proto_enumTypes[5]
 }
 
 func (x LinkRefusal) Number() protoreflect.EnumNumber {
@@ -286,7 +343,63 @@ func (x LinkRefusal) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkRefusal.Descriptor instead.
 func (LinkRefusal) EnumDescriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{4}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{5}
+}
+
+type StorePurchaseError int32
+
+const (
+	StorePurchaseError_STORE_PURCHASE_ERROR_UNSPECIFIED StorePurchaseError = 0
+	// ALREADY_SUBSCRIBED: the account has another subscription that is not over. A purchase just paid
+	// is not confirmed; Google Play refunds it by itself after three days. The server refunds nothing.
+	StorePurchaseError_STORE_PURCHASE_ERROR_ALREADY_SUBSCRIBED StorePurchaseError = 1
+	// OTHER_ACCOUNT: the purchase belongs to another account; RestoreStorePurchase moves it.
+	StorePurchaseError_STORE_PURCHASE_ERROR_OTHER_ACCOUNT StorePurchaseError = 2
+	// ENDED: the subscription of the purchase is over, refunded or revoked.
+	StorePurchaseError_STORE_PURCHASE_ERROR_ENDED StorePurchaseError = 3
+)
+
+// Enum value maps for StorePurchaseError.
+var (
+	StorePurchaseError_name = map[int32]string{
+		0: "STORE_PURCHASE_ERROR_UNSPECIFIED",
+		1: "STORE_PURCHASE_ERROR_ALREADY_SUBSCRIBED",
+		2: "STORE_PURCHASE_ERROR_OTHER_ACCOUNT",
+		3: "STORE_PURCHASE_ERROR_ENDED",
+	}
+	StorePurchaseError_value = map[string]int32{
+		"STORE_PURCHASE_ERROR_UNSPECIFIED":        0,
+		"STORE_PURCHASE_ERROR_ALREADY_SUBSCRIBED": 1,
+		"STORE_PURCHASE_ERROR_OTHER_ACCOUNT":      2,
+		"STORE_PURCHASE_ERROR_ENDED":              3,
+	}
+)
+
+func (x StorePurchaseError) Enum() *StorePurchaseError {
+	p := new(StorePurchaseError)
+	*p = x
+	return p
+}
+
+func (x StorePurchaseError) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StorePurchaseError) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_account_v1_subscription_proto_enumTypes[6].Descriptor()
+}
+
+func (StorePurchaseError) Type() protoreflect.EnumType {
+	return &file_numen_account_v1_subscription_proto_enumTypes[6]
+}
+
+func (x StorePurchaseError) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StorePurchaseError.Descriptor instead.
+func (StorePurchaseError) EnumDescriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{6}
 }
 
 type GetSubscriptionRequest struct {
@@ -345,9 +458,15 @@ type GetSubscriptionResponse struct {
 	Actions []SubscriptionAction `protobuf:"varint,11,rep,packed,name=actions,proto3,enum=numen.account.v1.SubscriptionAction" json:"actions,omitempty"`
 	// is_canceled is true while the subscription does not renew: it was canceled, at once or at the end of the period, and
 	// keeps its phase until period_end_at. It is false again once the subscription is resumed.
-	IsCanceled    bool `protobuf:"varint,12,opt,name=is_canceled,json=isCanceled,proto3" json:"is_canceled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	IsCanceled bool `protobuf:"varint,12,opt,name=is_canceled,json=isCanceled,proto3" json:"is_canceled,omitempty"`
+	// store is where the subscription is managed, UNSPECIFIED while the phase is NONE.
+	Store SubscriptionStore `protobuf:"varint,13,opt,name=store,proto3,enum=numen.account.v1.SubscriptionStore" json:"store,omitempty"`
+	// is_payment_failed is true while a renewal is not paid and the subscription is not over: the store still tries to
+	// charge, or holds the subscription until the person pays. The phase is GRACE while writes are allowed and READ_ONLY
+	// while they are not. No other subscription can be bought until it is false.
+	IsPaymentFailed bool `protobuf:"varint,14,opt,name=is_payment_failed,json=isPaymentFailed,proto3" json:"is_payment_failed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetSubscriptionResponse) Reset() {
@@ -450,6 +569,20 @@ func (x *GetSubscriptionResponse) GetIsCanceled() bool {
 	return false
 }
 
+func (x *GetSubscriptionResponse) GetStore() SubscriptionStore {
+	if x != nil {
+		return x.Store
+	}
+	return SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED
+}
+
+func (x *GetSubscriptionResponse) GetIsPaymentFailed() bool {
+	if x != nil {
+		return x.IsPaymentFailed
+	}
+	return false
+}
+
 type Plan struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id is the external id or the slug of the product of the plan.
@@ -471,6 +604,9 @@ type Plan struct {
 	// usage_multiple is how much usage the plan includes, as a whole multiple of the smallest plan on sale, which is 1.
 	// It is 0 when the server does not tell it.
 	UsageMultiple uint32 `protobuf:"varint,9,opt,name=usage_multiple,json=usageMultiple,proto3" json:"usage_multiple,omitempty"`
+	// store_products are the products of the app stores that sell this plan, at most one of each store. A plan with no
+	// product of a store is not sold there.
+	StoreProducts []*StoreProduct `protobuf:"bytes,10,rep,name=store_products,json=storeProducts,proto3" json:"store_products,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -568,6 +704,75 @@ func (x *Plan) GetUsageMultiple() uint32 {
 	return 0
 }
 
+func (x *Plan) GetStoreProducts() []*StoreProduct {
+	if x != nil {
+		return x.StoreProducts
+	}
+	return nil
+}
+
+// StoreProduct names a plan in an app store. The store holds the price that is shown and charged.
+type StoreProduct struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Store     SubscriptionStore      `protobuf:"varint,1,opt,name=store,proto3,enum=numen.account.v1.SubscriptionStore" json:"store,omitempty"`
+	ProductId string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	// base_plan_id is the base plan of the product in Google Play, empty for a store without base plans.
+	BasePlanId    string `protobuf:"bytes,3,opt,name=base_plan_id,json=basePlanId,proto3" json:"base_plan_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StoreProduct) Reset() {
+	*x = StoreProduct{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StoreProduct) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StoreProduct) ProtoMessage() {}
+
+func (x *StoreProduct) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StoreProduct.ProtoReflect.Descriptor instead.
+func (*StoreProduct) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *StoreProduct) GetStore() SubscriptionStore {
+	if x != nil {
+		return x.Store
+	}
+	return SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED
+}
+
+func (x *StoreProduct) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *StoreProduct) GetBasePlanId() string {
+	if x != nil {
+		return x.BasePlanId
+	}
+	return ""
+}
+
 type ListPlansRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -576,7 +781,7 @@ type ListPlansRequest struct {
 
 func (x *ListPlansRequest) Reset() {
 	*x = ListPlansRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[3]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +793,7 @@ func (x *ListPlansRequest) String() string {
 func (*ListPlansRequest) ProtoMessage() {}
 
 func (x *ListPlansRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[3]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +806,7 @@ func (x *ListPlansRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlansRequest.ProtoReflect.Descriptor instead.
 func (*ListPlansRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{3}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{4}
 }
 
 type ListPlansResponse struct {
@@ -613,7 +818,7 @@ type ListPlansResponse struct {
 
 func (x *ListPlansResponse) Reset() {
 	*x = ListPlansResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[4]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -625,7 +830,7 @@ func (x *ListPlansResponse) String() string {
 func (*ListPlansResponse) ProtoMessage() {}
 
 func (x *ListPlansResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[4]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -638,7 +843,7 @@ func (x *ListPlansResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlansResponse.ProtoReflect.Descriptor instead.
 func (*ListPlansResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{4}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListPlansResponse) GetPlans() []*Plan {
@@ -664,7 +869,7 @@ type CreateCheckoutRequest struct {
 
 func (x *CreateCheckoutRequest) Reset() {
 	*x = CreateCheckoutRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[5]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +881,7 @@ func (x *CreateCheckoutRequest) String() string {
 func (*CreateCheckoutRequest) ProtoMessage() {}
 
 func (x *CreateCheckoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[5]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +894,7 @@ func (x *CreateCheckoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCheckoutRequest.ProtoReflect.Descriptor instead.
 func (*CreateCheckoutRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{5}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateCheckoutRequest) GetPlan() string {
@@ -716,7 +921,7 @@ type CreateCheckoutResponse struct {
 
 func (x *CreateCheckoutResponse) Reset() {
 	*x = CreateCheckoutResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[6]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -728,7 +933,7 @@ func (x *CreateCheckoutResponse) String() string {
 func (*CreateCheckoutResponse) ProtoMessage() {}
 
 func (x *CreateCheckoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[6]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -741,7 +946,7 @@ func (x *CreateCheckoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCheckoutResponse.ProtoReflect.Descriptor instead.
 func (*CreateCheckoutResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{6}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateCheckoutResponse) GetCheckoutUrl() string {
@@ -768,7 +973,7 @@ type Product struct {
 
 func (x *Product) Reset() {
 	*x = Product{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[7]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -780,7 +985,7 @@ func (x *Product) String() string {
 func (*Product) ProtoMessage() {}
 
 func (x *Product) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[7]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -793,7 +998,7 @@ func (x *Product) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Product.ProtoReflect.Descriptor instead.
 func (*Product) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{7}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Product) GetId() string {
@@ -846,7 +1051,7 @@ type ListProductsRequest struct {
 
 func (x *ListProductsRequest) Reset() {
 	*x = ListProductsRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[8]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +1063,7 @@ func (x *ListProductsRequest) String() string {
 func (*ListProductsRequest) ProtoMessage() {}
 
 func (x *ListProductsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[8]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +1076,7 @@ func (x *ListProductsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProductsRequest.ProtoReflect.Descriptor instead.
 func (*ListProductsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{8}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{9}
 }
 
 type ListProductsResponse struct {
@@ -883,7 +1088,7 @@ type ListProductsResponse struct {
 
 func (x *ListProductsResponse) Reset() {
 	*x = ListProductsResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[9]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -895,7 +1100,7 @@ func (x *ListProductsResponse) String() string {
 func (*ListProductsResponse) ProtoMessage() {}
 
 func (x *ListProductsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[9]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -908,7 +1113,7 @@ func (x *ListProductsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProductsResponse.ProtoReflect.Descriptor instead.
 func (*ListProductsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{9}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListProductsResponse) GetProducts() []*Product {
@@ -934,7 +1139,7 @@ type Entitlement struct {
 
 func (x *Entitlement) Reset() {
 	*x = Entitlement{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[10]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1151,7 @@ func (x *Entitlement) String() string {
 func (*Entitlement) ProtoMessage() {}
 
 func (x *Entitlement) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[10]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1164,7 @@ func (x *Entitlement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Entitlement.ProtoReflect.Descriptor instead.
 func (*Entitlement) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{10}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Entitlement) GetProduct() string {
@@ -998,7 +1203,7 @@ type GetEntitlementsRequest struct {
 
 func (x *GetEntitlementsRequest) Reset() {
 	*x = GetEntitlementsRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[11]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1010,7 +1215,7 @@ func (x *GetEntitlementsRequest) String() string {
 func (*GetEntitlementsRequest) ProtoMessage() {}
 
 func (x *GetEntitlementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[11]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1023,7 +1228,7 @@ func (x *GetEntitlementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEntitlementsRequest.ProtoReflect.Descriptor instead.
 func (*GetEntitlementsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{11}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{12}
 }
 
 type GetEntitlementsResponse struct {
@@ -1036,7 +1241,7 @@ type GetEntitlementsResponse struct {
 
 func (x *GetEntitlementsResponse) Reset() {
 	*x = GetEntitlementsResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[12]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1048,7 +1253,7 @@ func (x *GetEntitlementsResponse) String() string {
 func (*GetEntitlementsResponse) ProtoMessage() {}
 
 func (x *GetEntitlementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[12]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1061,7 +1266,7 @@ func (x *GetEntitlementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEntitlementsResponse.ProtoReflect.Descriptor instead.
 func (*GetEntitlementsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{12}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetEntitlementsResponse) GetEntitlements() []*Entitlement {
@@ -1079,7 +1284,7 @@ type CreatePortalSessionRequest struct {
 
 func (x *CreatePortalSessionRequest) Reset() {
 	*x = CreatePortalSessionRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[13]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +1296,7 @@ func (x *CreatePortalSessionRequest) String() string {
 func (*CreatePortalSessionRequest) ProtoMessage() {}
 
 func (x *CreatePortalSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[13]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +1309,7 @@ func (x *CreatePortalSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePortalSessionRequest.ProtoReflect.Descriptor instead.
 func (*CreatePortalSessionRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{13}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{14}
 }
 
 type CreatePortalSessionResponse struct {
@@ -1117,7 +1322,7 @@ type CreatePortalSessionResponse struct {
 
 func (x *CreatePortalSessionResponse) Reset() {
 	*x = CreatePortalSessionResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[14]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +1334,7 @@ func (x *CreatePortalSessionResponse) String() string {
 func (*CreatePortalSessionResponse) ProtoMessage() {}
 
 func (x *CreatePortalSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[14]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +1347,7 @@ func (x *CreatePortalSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePortalSessionResponse.ProtoReflect.Descriptor instead.
 func (*CreatePortalSessionResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{14}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreatePortalSessionResponse) GetPortalUrl() string {
@@ -1163,7 +1368,7 @@ type ChangePlanRequest struct {
 
 func (x *ChangePlanRequest) Reset() {
 	*x = ChangePlanRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[15]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +1380,7 @@ func (x *ChangePlanRequest) String() string {
 func (*ChangePlanRequest) ProtoMessage() {}
 
 func (x *ChangePlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[15]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +1393,7 @@ func (x *ChangePlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePlanRequest.ProtoReflect.Descriptor instead.
 func (*ChangePlanRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{15}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ChangePlanRequest) GetPlan() string {
@@ -1214,7 +1419,7 @@ type ChangePlanResponse struct {
 
 func (x *ChangePlanResponse) Reset() {
 	*x = ChangePlanResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[16]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +1431,7 @@ func (x *ChangePlanResponse) String() string {
 func (*ChangePlanResponse) ProtoMessage() {}
 
 func (x *ChangePlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[16]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +1444,7 @@ func (x *ChangePlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePlanResponse.ProtoReflect.Descriptor instead.
 func (*ChangePlanResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{16}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ChangePlanResponse) GetSubscription() *GetSubscriptionResponse {
@@ -1259,7 +1464,7 @@ type LinkSubscriptionRequest struct {
 
 func (x *LinkSubscriptionRequest) Reset() {
 	*x = LinkSubscriptionRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[17]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1271,7 +1476,7 @@ func (x *LinkSubscriptionRequest) String() string {
 func (*LinkSubscriptionRequest) ProtoMessage() {}
 
 func (x *LinkSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[17]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1284,7 +1489,7 @@ func (x *LinkSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*LinkSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{17}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LinkSubscriptionRequest) GetLicenseKey() string {
@@ -1303,7 +1508,7 @@ type LinkSubscriptionResponse struct {
 
 func (x *LinkSubscriptionResponse) Reset() {
 	*x = LinkSubscriptionResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[18]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1315,7 +1520,7 @@ func (x *LinkSubscriptionResponse) String() string {
 func (*LinkSubscriptionResponse) ProtoMessage() {}
 
 func (x *LinkSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[18]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1328,7 +1533,7 @@ func (x *LinkSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*LinkSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{18}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *LinkSubscriptionResponse) GetSubscription() *GetSubscriptionResponse {
@@ -1348,7 +1553,7 @@ type UnlinkSubscriptionRequest struct {
 
 func (x *UnlinkSubscriptionRequest) Reset() {
 	*x = UnlinkSubscriptionRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[19]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1565,7 @@ func (x *UnlinkSubscriptionRequest) String() string {
 func (*UnlinkSubscriptionRequest) ProtoMessage() {}
 
 func (x *UnlinkSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[19]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1578,7 @@ func (x *UnlinkSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlinkSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*UnlinkSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{19}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UnlinkSubscriptionRequest) GetRequestId() string {
@@ -1392,7 +1597,7 @@ type UnlinkSubscriptionResponse struct {
 
 func (x *UnlinkSubscriptionResponse) Reset() {
 	*x = UnlinkSubscriptionResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[20]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1609,7 @@ func (x *UnlinkSubscriptionResponse) String() string {
 func (*UnlinkSubscriptionResponse) ProtoMessage() {}
 
 func (x *UnlinkSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[20]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1622,7 @@ func (x *UnlinkSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlinkSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*UnlinkSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{20}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UnlinkSubscriptionResponse) GetSubscription() *GetSubscriptionResponse {
@@ -1437,7 +1642,7 @@ type ResumeSubscriptionRequest struct {
 
 func (x *ResumeSubscriptionRequest) Reset() {
 	*x = ResumeSubscriptionRequest{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[21]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1654,7 @@ func (x *ResumeSubscriptionRequest) String() string {
 func (*ResumeSubscriptionRequest) ProtoMessage() {}
 
 func (x *ResumeSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[21]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1667,7 @@ func (x *ResumeSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*ResumeSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{21}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ResumeSubscriptionRequest) GetRequestId() string {
@@ -1481,7 +1686,7 @@ type ResumeSubscriptionResponse struct {
 
 func (x *ResumeSubscriptionResponse) Reset() {
 	*x = ResumeSubscriptionResponse{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[22]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +1698,7 @@ func (x *ResumeSubscriptionResponse) String() string {
 func (*ResumeSubscriptionResponse) ProtoMessage() {}
 
 func (x *ResumeSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[22]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +1711,7 @@ func (x *ResumeSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*ResumeSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{22}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ResumeSubscriptionResponse) GetSubscription() *GetSubscriptionResponse {
@@ -1526,7 +1731,7 @@ type LinkRefused struct {
 
 func (x *LinkRefused) Reset() {
 	*x = LinkRefused{}
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[23]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1538,7 +1743,7 @@ func (x *LinkRefused) String() string {
 func (*LinkRefused) ProtoMessage() {}
 
 func (x *LinkRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_account_v1_subscription_proto_msgTypes[23]
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1551,7 +1756,7 @@ func (x *LinkRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkRefused.ProtoReflect.Descriptor instead.
 func (*LinkRefused) Descriptor() ([]byte, []int) {
-	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{23}
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LinkRefused) GetReason() LinkRefusal {
@@ -1561,12 +1766,352 @@ func (x *LinkRefused) GetReason() LinkRefusal {
 	return LinkRefusal_LINK_REFUSAL_UNSPECIFIED
 }
 
+type PrepareStorePurchaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// plan is the id of the plan.
+	Plan          string            `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	Store         SubscriptionStore `protobuf:"varint,2,opt,name=store,proto3,enum=numen.account.v1.SubscriptionStore" json:"store,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrepareStorePurchaseRequest) Reset() {
+	*x = PrepareStorePurchaseRequest{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrepareStorePurchaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrepareStorePurchaseRequest) ProtoMessage() {}
+
+func (x *PrepareStorePurchaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrepareStorePurchaseRequest.ProtoReflect.Descriptor instead.
+func (*PrepareStorePurchaseRequest) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *PrepareStorePurchaseRequest) GetPlan() string {
+	if x != nil {
+		return x.Plan
+	}
+	return ""
+}
+
+func (x *PrepareStorePurchaseRequest) GetStore() SubscriptionStore {
+	if x != nil {
+		return x.Store
+	}
+	return SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED
+}
+
+type PrepareStorePurchaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// purchaser_id is a random UUID in lower case with dashes. It stands for the account at the app stores and is the same
+	// for every purchase of the account. It is neither the id of the account nor of a store account. The app passes it as
+	// obfuscatedAccountId to Google Play and as appAccountToken to the App Store.
+	PurchaserId   string `protobuf:"bytes,1,opt,name=purchaser_id,json=purchaserId,proto3" json:"purchaser_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrepareStorePurchaseResponse) Reset() {
+	*x = PrepareStorePurchaseResponse{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrepareStorePurchaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrepareStorePurchaseResponse) ProtoMessage() {}
+
+func (x *PrepareStorePurchaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrepareStorePurchaseResponse.ProtoReflect.Descriptor instead.
+func (*PrepareStorePurchaseResponse) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *PrepareStorePurchaseResponse) GetPurchaserId() string {
+	if x != nil {
+		return x.PurchaserId
+	}
+	return ""
+}
+
+type ReportStorePurchaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Store SubscriptionStore      `protobuf:"varint,1,opt,name=store,proto3,enum=numen.account.v1.SubscriptionStore" json:"store,omitempty"`
+	// purchase_token is what the store gave the app for the purchase: the purchase token of Google Play, the signed
+	// transaction of the App Store.
+	PurchaseToken string `protobuf:"bytes,2,opt,name=purchase_token,json=purchaseToken,proto3" json:"purchase_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportStorePurchaseRequest) Reset() {
+	*x = ReportStorePurchaseRequest{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportStorePurchaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportStorePurchaseRequest) ProtoMessage() {}
+
+func (x *ReportStorePurchaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportStorePurchaseRequest.ProtoReflect.Descriptor instead.
+func (*ReportStorePurchaseRequest) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ReportStorePurchaseRequest) GetStore() SubscriptionStore {
+	if x != nil {
+		return x.Store
+	}
+	return SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED
+}
+
+func (x *ReportStorePurchaseRequest) GetPurchaseToken() string {
+	if x != nil {
+		return x.PurchaseToken
+	}
+	return ""
+}
+
+type ReportStorePurchaseResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Subscription  *GetSubscriptionResponse `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportStorePurchaseResponse) Reset() {
+	*x = ReportStorePurchaseResponse{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportStorePurchaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportStorePurchaseResponse) ProtoMessage() {}
+
+func (x *ReportStorePurchaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportStorePurchaseResponse.ProtoReflect.Descriptor instead.
+func (*ReportStorePurchaseResponse) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ReportStorePurchaseResponse) GetSubscription() *GetSubscriptionResponse {
+	if x != nil {
+		return x.Subscription
+	}
+	return nil
+}
+
+type RestoreStorePurchaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Store SubscriptionStore      `protobuf:"varint,1,opt,name=store,proto3,enum=numen.account.v1.SubscriptionStore" json:"store,omitempty"`
+	// purchase_token is as in ReportStorePurchaseRequest.
+	PurchaseToken string `protobuf:"bytes,2,opt,name=purchase_token,json=purchaseToken,proto3" json:"purchase_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreStorePurchaseRequest) Reset() {
+	*x = RestoreStorePurchaseRequest{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreStorePurchaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreStorePurchaseRequest) ProtoMessage() {}
+
+func (x *RestoreStorePurchaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreStorePurchaseRequest.ProtoReflect.Descriptor instead.
+func (*RestoreStorePurchaseRequest) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *RestoreStorePurchaseRequest) GetStore() SubscriptionStore {
+	if x != nil {
+		return x.Store
+	}
+	return SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED
+}
+
+func (x *RestoreStorePurchaseRequest) GetPurchaseToken() string {
+	if x != nil {
+		return x.PurchaseToken
+	}
+	return ""
+}
+
+type RestoreStorePurchaseResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Subscription  *GetSubscriptionResponse `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreStorePurchaseResponse) Reset() {
+	*x = RestoreStorePurchaseResponse{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreStorePurchaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreStorePurchaseResponse) ProtoMessage() {}
+
+func (x *RestoreStorePurchaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreStorePurchaseResponse.ProtoReflect.Descriptor instead.
+func (*RestoreStorePurchaseResponse) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *RestoreStorePurchaseResponse) GetSubscription() *GetSubscriptionResponse {
+	if x != nil {
+		return x.Subscription
+	}
+	return nil
+}
+
+// StorePurchaseFailed is the detail of FAILED_PRECONDITION of ReportStorePurchase and RestoreStorePurchase.
+type StorePurchaseFailed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Error         StorePurchaseError     `protobuf:"varint,1,opt,name=error,proto3,enum=numen.account.v1.StorePurchaseError" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StorePurchaseFailed) Reset() {
+	*x = StorePurchaseFailed{}
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StorePurchaseFailed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StorePurchaseFailed) ProtoMessage() {}
+
+func (x *StorePurchaseFailed) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_account_v1_subscription_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StorePurchaseFailed.ProtoReflect.Descriptor instead.
+func (*StorePurchaseFailed) Descriptor() ([]byte, []int) {
+	return file_numen_account_v1_subscription_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *StorePurchaseFailed) GetError() StorePurchaseError {
+	if x != nil {
+		return x.Error
+	}
+	return StorePurchaseError_STORE_PURCHASE_ERROR_UNSPECIFIED
+}
+
 var File_numen_account_v1_subscription_proto protoreflect.FileDescriptor
 
 const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\n" +
 	"#numen/account/v1/subscription.proto\x12\x10numen.account.v1\"\x18\n" +
-	"\x16GetSubscriptionRequest\"\xa6\x03\n" +
+	"\x16GetSubscriptionRequest\"\x8d\x04\n" +
 	"\x17GetSubscriptionResponse\x129\n" +
 	"\x05phase\x18\x01 \x01(\x0e2#.numen.account.v1.SubscriptionPhaseR\x05phase\x12\"\n" +
 	"\rperiod_end_at\x18\x02 \x01(\x03R\vperiodEndAt\x12\"\n" +
@@ -1581,7 +2126,9 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	" \x01(\x0e2\".numen.account.v1.SubscriptionRoleR\x04role\x12>\n" +
 	"\aactions\x18\v \x03(\x0e2$.numen.account.v1.SubscriptionActionR\aactions\x12\x1f\n" +
 	"\vis_canceled\x18\f \x01(\bR\n" +
-	"isCanceled\"\xcd\x02\n" +
+	"isCanceled\x129\n" +
+	"\x05store\x18\r \x01(\x0e2#.numen.account.v1.SubscriptionStoreR\x05store\x12*\n" +
+	"\x11is_payment_failed\x18\x0e \x01(\bR\x0fisPaymentFailed\"\x94\x03\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vquota_bytes\x18\x02 \x01(\x04R\n" +
@@ -1593,8 +2140,16 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\x06period\x18\x06 \x01(\x0e2\x1f.numen.account.v1.BillingPeriodR\x06period\x12)\n" +
 	"\x0eis_charged_now\x18\a \x01(\bH\x00R\fisChargedNow\x88\x01\x01\x12%\n" +
 	"\x0eis_recommended\x18\b \x01(\bR\risRecommended\x12%\n" +
-	"\x0eusage_multiple\x18\t \x01(\rR\rusageMultipleB\x11\n" +
-	"\x0f_is_charged_now\"\x12\n" +
+	"\x0eusage_multiple\x18\t \x01(\rR\rusageMultiple\x12E\n" +
+	"\x0estore_products\x18\n" +
+	" \x03(\v2\x1e.numen.account.v1.StoreProductR\rstoreProductsB\x11\n" +
+	"\x0f_is_charged_now\"\x8a\x01\n" +
+	"\fStoreProduct\x129\n" +
+	"\x05store\x18\x01 \x01(\x0e2#.numen.account.v1.SubscriptionStoreR\x05store\x12\x1d\n" +
+	"\n" +
+	"product_id\x18\x02 \x01(\tR\tproductId\x12 \n" +
+	"\fbase_plan_id\x18\x03 \x01(\tR\n" +
+	"basePlanId\"\x12\n" +
 	"\x10ListPlansRequest\"A\n" +
 	"\x11ListPlansResponse\x12,\n" +
 	"\x05plans\x18\x01 \x03(\v2\x16.numen.account.v1.PlanR\x05plans\"J\n" +
@@ -1651,7 +2206,24 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\x1aResumeSubscriptionResponse\x12M\n" +
 	"\fsubscription\x18\x01 \x01(\v2).numen.account.v1.GetSubscriptionResponseR\fsubscription\"D\n" +
 	"\vLinkRefused\x125\n" +
-	"\x06reason\x18\x01 \x01(\x0e2\x1d.numen.account.v1.LinkRefusalR\x06reason*\xd3\x01\n" +
+	"\x06reason\x18\x01 \x01(\x0e2\x1d.numen.account.v1.LinkRefusalR\x06reason\"l\n" +
+	"\x1bPrepareStorePurchaseRequest\x12\x12\n" +
+	"\x04plan\x18\x01 \x01(\tR\x04plan\x129\n" +
+	"\x05store\x18\x02 \x01(\x0e2#.numen.account.v1.SubscriptionStoreR\x05store\"A\n" +
+	"\x1cPrepareStorePurchaseResponse\x12!\n" +
+	"\fpurchaser_id\x18\x01 \x01(\tR\vpurchaserId\"~\n" +
+	"\x1aReportStorePurchaseRequest\x129\n" +
+	"\x05store\x18\x01 \x01(\x0e2#.numen.account.v1.SubscriptionStoreR\x05store\x12%\n" +
+	"\x0epurchase_token\x18\x02 \x01(\tR\rpurchaseToken\"l\n" +
+	"\x1bReportStorePurchaseResponse\x12M\n" +
+	"\fsubscription\x18\x01 \x01(\v2).numen.account.v1.GetSubscriptionResponseR\fsubscription\"\x7f\n" +
+	"\x1bRestoreStorePurchaseRequest\x129\n" +
+	"\x05store\x18\x01 \x01(\x0e2#.numen.account.v1.SubscriptionStoreR\x05store\x12%\n" +
+	"\x0epurchase_token\x18\x02 \x01(\tR\rpurchaseToken\"m\n" +
+	"\x1cRestoreStorePurchaseResponse\x12M\n" +
+	"\fsubscription\x18\x01 \x01(\v2).numen.account.v1.GetSubscriptionResponseR\fsubscription\"Q\n" +
+	"\x13StorePurchaseFailed\x12:\n" +
+	"\x05error\x18\x01 \x01(\x0e2$.numen.account.v1.StorePurchaseErrorR\x05error*\xd3\x01\n" +
 	"\x11SubscriptionPhase\x12\"\n" +
 	"\x1eSUBSCRIPTION_PHASE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SUBSCRIPTION_PHASE_NONE\x10\x01\x12\x1d\n" +
@@ -1668,7 +2240,12 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\x1fSUBSCRIPTION_ACTION_CHANGE_PLAN\x10\x01\x12+\n" +
 	"'SUBSCRIPTION_ACTION_OPEN_BILLING_PORTAL\x10\x02\x12\x1e\n" +
 	"\x1aSUBSCRIPTION_ACTION_UNLINK\x10\x03\x12\x1e\n" +
-	"\x1aSUBSCRIPTION_ACTION_RESUME\x10\x04*b\n" +
+	"\x1aSUBSCRIPTION_ACTION_RESUME\x10\x04*\x9d\x01\n" +
+	"\x11SubscriptionStore\x12\"\n" +
+	"\x1eSUBSCRIPTION_STORE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aSUBSCRIPTION_STORE_WEBSITE\x10\x01\x12\"\n" +
+	"\x1eSUBSCRIPTION_STORE_GOOGLE_PLAY\x10\x02\x12 \n" +
+	"\x1cSUBSCRIPTION_STORE_APP_STORE\x10\x03*b\n" +
 	"\rBillingPeriod\x12\x1e\n" +
 	"\x1aBILLING_PERIOD_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14BILLING_PERIOD_MONTH\x10\x01\x12\x17\n" +
@@ -1676,7 +2253,13 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\vLinkRefusal\x12\x1c\n" +
 	"\x18LINK_REFUSAL_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fLINK_REFUSAL_ALREADY_SUBSCRIBED\x10\x01\x12!\n" +
-	"\x1dLINK_REFUSAL_PAYMENT_REVERSED\x10\x022\x99\b\n" +
+	"\x1dLINK_REFUSAL_PAYMENT_REVERSED\x10\x02*\xaf\x01\n" +
+	"\x12StorePurchaseError\x12$\n" +
+	" STORE_PURCHASE_ERROR_UNSPECIFIED\x10\x00\x12+\n" +
+	"'STORE_PURCHASE_ERROR_ALREADY_SUBSCRIBED\x10\x01\x12&\n" +
+	"\"STORE_PURCHASE_ERROR_OTHER_ACCOUNT\x10\x02\x12\x1e\n" +
+	"\x1aSTORE_PURCHASE_ERROR_ENDED\x10\x032\xfb\n" +
+	"\n" +
 	"\x13SubscriptionService\x12f\n" +
 	"\x0fGetSubscription\x12(.numen.account.v1.GetSubscriptionRequest\x1a).numen.account.v1.GetSubscriptionResponse\x12T\n" +
 	"\tListPlans\x12\".numen.account.v1.ListPlansRequest\x1a#.numen.account.v1.ListPlansResponse\x12c\n" +
@@ -1688,7 +2271,10 @@ const file_numen_account_v1_subscription_proto_rawDesc = "" +
 	"\x13CreatePortalSession\x12,.numen.account.v1.CreatePortalSessionRequest\x1a-.numen.account.v1.CreatePortalSessionResponse\x12i\n" +
 	"\x10LinkSubscription\x12).numen.account.v1.LinkSubscriptionRequest\x1a*.numen.account.v1.LinkSubscriptionResponse\x12o\n" +
 	"\x12UnlinkSubscription\x12+.numen.account.v1.UnlinkSubscriptionRequest\x1a,.numen.account.v1.UnlinkSubscriptionResponse\x12o\n" +
-	"\x12ResumeSubscription\x12+.numen.account.v1.ResumeSubscriptionRequest\x1a,.numen.account.v1.ResumeSubscriptionResponseBYZWgithub.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1;accountv1b\x06proto3"
+	"\x12ResumeSubscription\x12+.numen.account.v1.ResumeSubscriptionRequest\x1a,.numen.account.v1.ResumeSubscriptionResponse\x12u\n" +
+	"\x14PrepareStorePurchase\x12-.numen.account.v1.PrepareStorePurchaseRequest\x1a..numen.account.v1.PrepareStorePurchaseResponse\x12r\n" +
+	"\x13ReportStorePurchase\x12,.numen.account.v1.ReportStorePurchaseRequest\x1a-.numen.account.v1.ReportStorePurchaseResponse\x12u\n" +
+	"\x14RestoreStorePurchase\x12-.numen.account.v1.RestoreStorePurchaseRequest\x1a..numen.account.v1.RestoreStorePurchaseResponseBYZWgithub.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1;accountv1b\x06proto3"
 
 var (
 	file_numen_account_v1_subscription_proto_rawDescOnce sync.Once
@@ -1702,78 +2288,103 @@ func file_numen_account_v1_subscription_proto_rawDescGZIP() []byte {
 	return file_numen_account_v1_subscription_proto_rawDescData
 }
 
-var file_numen_account_v1_subscription_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_numen_account_v1_subscription_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_numen_account_v1_subscription_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_numen_account_v1_subscription_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_numen_account_v1_subscription_proto_goTypes = []any{
-	(SubscriptionPhase)(0),              // 0: numen.account.v1.SubscriptionPhase
-	(SubscriptionRole)(0),               // 1: numen.account.v1.SubscriptionRole
-	(SubscriptionAction)(0),             // 2: numen.account.v1.SubscriptionAction
-	(BillingPeriod)(0),                  // 3: numen.account.v1.BillingPeriod
-	(LinkRefusal)(0),                    // 4: numen.account.v1.LinkRefusal
-	(*GetSubscriptionRequest)(nil),      // 5: numen.account.v1.GetSubscriptionRequest
-	(*GetSubscriptionResponse)(nil),     // 6: numen.account.v1.GetSubscriptionResponse
-	(*Plan)(nil),                        // 7: numen.account.v1.Plan
-	(*ListPlansRequest)(nil),            // 8: numen.account.v1.ListPlansRequest
-	(*ListPlansResponse)(nil),           // 9: numen.account.v1.ListPlansResponse
-	(*CreateCheckoutRequest)(nil),       // 10: numen.account.v1.CreateCheckoutRequest
-	(*CreateCheckoutResponse)(nil),      // 11: numen.account.v1.CreateCheckoutResponse
-	(*Product)(nil),                     // 12: numen.account.v1.Product
-	(*ListProductsRequest)(nil),         // 13: numen.account.v1.ListProductsRequest
-	(*ListProductsResponse)(nil),        // 14: numen.account.v1.ListProductsResponse
-	(*Entitlement)(nil),                 // 15: numen.account.v1.Entitlement
-	(*GetEntitlementsRequest)(nil),      // 16: numen.account.v1.GetEntitlementsRequest
-	(*GetEntitlementsResponse)(nil),     // 17: numen.account.v1.GetEntitlementsResponse
-	(*CreatePortalSessionRequest)(nil),  // 18: numen.account.v1.CreatePortalSessionRequest
-	(*CreatePortalSessionResponse)(nil), // 19: numen.account.v1.CreatePortalSessionResponse
-	(*ChangePlanRequest)(nil),           // 20: numen.account.v1.ChangePlanRequest
-	(*ChangePlanResponse)(nil),          // 21: numen.account.v1.ChangePlanResponse
-	(*LinkSubscriptionRequest)(nil),     // 22: numen.account.v1.LinkSubscriptionRequest
-	(*LinkSubscriptionResponse)(nil),    // 23: numen.account.v1.LinkSubscriptionResponse
-	(*UnlinkSubscriptionRequest)(nil),   // 24: numen.account.v1.UnlinkSubscriptionRequest
-	(*UnlinkSubscriptionResponse)(nil),  // 25: numen.account.v1.UnlinkSubscriptionResponse
-	(*ResumeSubscriptionRequest)(nil),   // 26: numen.account.v1.ResumeSubscriptionRequest
-	(*ResumeSubscriptionResponse)(nil),  // 27: numen.account.v1.ResumeSubscriptionResponse
-	(*LinkRefused)(nil),                 // 28: numen.account.v1.LinkRefused
+	(SubscriptionPhase)(0),               // 0: numen.account.v1.SubscriptionPhase
+	(SubscriptionRole)(0),                // 1: numen.account.v1.SubscriptionRole
+	(SubscriptionAction)(0),              // 2: numen.account.v1.SubscriptionAction
+	(SubscriptionStore)(0),               // 3: numen.account.v1.SubscriptionStore
+	(BillingPeriod)(0),                   // 4: numen.account.v1.BillingPeriod
+	(LinkRefusal)(0),                     // 5: numen.account.v1.LinkRefusal
+	(StorePurchaseError)(0),              // 6: numen.account.v1.StorePurchaseError
+	(*GetSubscriptionRequest)(nil),       // 7: numen.account.v1.GetSubscriptionRequest
+	(*GetSubscriptionResponse)(nil),      // 8: numen.account.v1.GetSubscriptionResponse
+	(*Plan)(nil),                         // 9: numen.account.v1.Plan
+	(*StoreProduct)(nil),                 // 10: numen.account.v1.StoreProduct
+	(*ListPlansRequest)(nil),             // 11: numen.account.v1.ListPlansRequest
+	(*ListPlansResponse)(nil),            // 12: numen.account.v1.ListPlansResponse
+	(*CreateCheckoutRequest)(nil),        // 13: numen.account.v1.CreateCheckoutRequest
+	(*CreateCheckoutResponse)(nil),       // 14: numen.account.v1.CreateCheckoutResponse
+	(*Product)(nil),                      // 15: numen.account.v1.Product
+	(*ListProductsRequest)(nil),          // 16: numen.account.v1.ListProductsRequest
+	(*ListProductsResponse)(nil),         // 17: numen.account.v1.ListProductsResponse
+	(*Entitlement)(nil),                  // 18: numen.account.v1.Entitlement
+	(*GetEntitlementsRequest)(nil),       // 19: numen.account.v1.GetEntitlementsRequest
+	(*GetEntitlementsResponse)(nil),      // 20: numen.account.v1.GetEntitlementsResponse
+	(*CreatePortalSessionRequest)(nil),   // 21: numen.account.v1.CreatePortalSessionRequest
+	(*CreatePortalSessionResponse)(nil),  // 22: numen.account.v1.CreatePortalSessionResponse
+	(*ChangePlanRequest)(nil),            // 23: numen.account.v1.ChangePlanRequest
+	(*ChangePlanResponse)(nil),           // 24: numen.account.v1.ChangePlanResponse
+	(*LinkSubscriptionRequest)(nil),      // 25: numen.account.v1.LinkSubscriptionRequest
+	(*LinkSubscriptionResponse)(nil),     // 26: numen.account.v1.LinkSubscriptionResponse
+	(*UnlinkSubscriptionRequest)(nil),    // 27: numen.account.v1.UnlinkSubscriptionRequest
+	(*UnlinkSubscriptionResponse)(nil),   // 28: numen.account.v1.UnlinkSubscriptionResponse
+	(*ResumeSubscriptionRequest)(nil),    // 29: numen.account.v1.ResumeSubscriptionRequest
+	(*ResumeSubscriptionResponse)(nil),   // 30: numen.account.v1.ResumeSubscriptionResponse
+	(*LinkRefused)(nil),                  // 31: numen.account.v1.LinkRefused
+	(*PrepareStorePurchaseRequest)(nil),  // 32: numen.account.v1.PrepareStorePurchaseRequest
+	(*PrepareStorePurchaseResponse)(nil), // 33: numen.account.v1.PrepareStorePurchaseResponse
+	(*ReportStorePurchaseRequest)(nil),   // 34: numen.account.v1.ReportStorePurchaseRequest
+	(*ReportStorePurchaseResponse)(nil),  // 35: numen.account.v1.ReportStorePurchaseResponse
+	(*RestoreStorePurchaseRequest)(nil),  // 36: numen.account.v1.RestoreStorePurchaseRequest
+	(*RestoreStorePurchaseResponse)(nil), // 37: numen.account.v1.RestoreStorePurchaseResponse
+	(*StorePurchaseFailed)(nil),          // 38: numen.account.v1.StorePurchaseFailed
 }
 var file_numen_account_v1_subscription_proto_depIdxs = []int32{
 	0,  // 0: numen.account.v1.GetSubscriptionResponse.phase:type_name -> numen.account.v1.SubscriptionPhase
 	1,  // 1: numen.account.v1.GetSubscriptionResponse.role:type_name -> numen.account.v1.SubscriptionRole
 	2,  // 2: numen.account.v1.GetSubscriptionResponse.actions:type_name -> numen.account.v1.SubscriptionAction
-	3,  // 3: numen.account.v1.Plan.period:type_name -> numen.account.v1.BillingPeriod
-	7,  // 4: numen.account.v1.ListPlansResponse.plans:type_name -> numen.account.v1.Plan
-	12, // 5: numen.account.v1.ListProductsResponse.products:type_name -> numen.account.v1.Product
-	0,  // 6: numen.account.v1.Entitlement.phase:type_name -> numen.account.v1.SubscriptionPhase
-	15, // 7: numen.account.v1.GetEntitlementsResponse.entitlements:type_name -> numen.account.v1.Entitlement
-	6,  // 8: numen.account.v1.ChangePlanResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
-	6,  // 9: numen.account.v1.LinkSubscriptionResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
-	6,  // 10: numen.account.v1.UnlinkSubscriptionResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
-	6,  // 11: numen.account.v1.ResumeSubscriptionResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
-	4,  // 12: numen.account.v1.LinkRefused.reason:type_name -> numen.account.v1.LinkRefusal
-	5,  // 13: numen.account.v1.SubscriptionService.GetSubscription:input_type -> numen.account.v1.GetSubscriptionRequest
-	8,  // 14: numen.account.v1.SubscriptionService.ListPlans:input_type -> numen.account.v1.ListPlansRequest
-	10, // 15: numen.account.v1.SubscriptionService.CreateCheckout:input_type -> numen.account.v1.CreateCheckoutRequest
-	20, // 16: numen.account.v1.SubscriptionService.ChangePlan:input_type -> numen.account.v1.ChangePlanRequest
-	13, // 17: numen.account.v1.SubscriptionService.ListProducts:input_type -> numen.account.v1.ListProductsRequest
-	16, // 18: numen.account.v1.SubscriptionService.GetEntitlements:input_type -> numen.account.v1.GetEntitlementsRequest
-	18, // 19: numen.account.v1.SubscriptionService.CreatePortalSession:input_type -> numen.account.v1.CreatePortalSessionRequest
-	22, // 20: numen.account.v1.SubscriptionService.LinkSubscription:input_type -> numen.account.v1.LinkSubscriptionRequest
-	24, // 21: numen.account.v1.SubscriptionService.UnlinkSubscription:input_type -> numen.account.v1.UnlinkSubscriptionRequest
-	26, // 22: numen.account.v1.SubscriptionService.ResumeSubscription:input_type -> numen.account.v1.ResumeSubscriptionRequest
-	6,  // 23: numen.account.v1.SubscriptionService.GetSubscription:output_type -> numen.account.v1.GetSubscriptionResponse
-	9,  // 24: numen.account.v1.SubscriptionService.ListPlans:output_type -> numen.account.v1.ListPlansResponse
-	11, // 25: numen.account.v1.SubscriptionService.CreateCheckout:output_type -> numen.account.v1.CreateCheckoutResponse
-	21, // 26: numen.account.v1.SubscriptionService.ChangePlan:output_type -> numen.account.v1.ChangePlanResponse
-	14, // 27: numen.account.v1.SubscriptionService.ListProducts:output_type -> numen.account.v1.ListProductsResponse
-	17, // 28: numen.account.v1.SubscriptionService.GetEntitlements:output_type -> numen.account.v1.GetEntitlementsResponse
-	19, // 29: numen.account.v1.SubscriptionService.CreatePortalSession:output_type -> numen.account.v1.CreatePortalSessionResponse
-	23, // 30: numen.account.v1.SubscriptionService.LinkSubscription:output_type -> numen.account.v1.LinkSubscriptionResponse
-	25, // 31: numen.account.v1.SubscriptionService.UnlinkSubscription:output_type -> numen.account.v1.UnlinkSubscriptionResponse
-	27, // 32: numen.account.v1.SubscriptionService.ResumeSubscription:output_type -> numen.account.v1.ResumeSubscriptionResponse
-	23, // [23:33] is the sub-list for method output_type
-	13, // [13:23] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	3,  // 3: numen.account.v1.GetSubscriptionResponse.store:type_name -> numen.account.v1.SubscriptionStore
+	4,  // 4: numen.account.v1.Plan.period:type_name -> numen.account.v1.BillingPeriod
+	10, // 5: numen.account.v1.Plan.store_products:type_name -> numen.account.v1.StoreProduct
+	3,  // 6: numen.account.v1.StoreProduct.store:type_name -> numen.account.v1.SubscriptionStore
+	9,  // 7: numen.account.v1.ListPlansResponse.plans:type_name -> numen.account.v1.Plan
+	15, // 8: numen.account.v1.ListProductsResponse.products:type_name -> numen.account.v1.Product
+	0,  // 9: numen.account.v1.Entitlement.phase:type_name -> numen.account.v1.SubscriptionPhase
+	18, // 10: numen.account.v1.GetEntitlementsResponse.entitlements:type_name -> numen.account.v1.Entitlement
+	8,  // 11: numen.account.v1.ChangePlanResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
+	8,  // 12: numen.account.v1.LinkSubscriptionResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
+	8,  // 13: numen.account.v1.UnlinkSubscriptionResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
+	8,  // 14: numen.account.v1.ResumeSubscriptionResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
+	5,  // 15: numen.account.v1.LinkRefused.reason:type_name -> numen.account.v1.LinkRefusal
+	3,  // 16: numen.account.v1.PrepareStorePurchaseRequest.store:type_name -> numen.account.v1.SubscriptionStore
+	3,  // 17: numen.account.v1.ReportStorePurchaseRequest.store:type_name -> numen.account.v1.SubscriptionStore
+	8,  // 18: numen.account.v1.ReportStorePurchaseResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
+	3,  // 19: numen.account.v1.RestoreStorePurchaseRequest.store:type_name -> numen.account.v1.SubscriptionStore
+	8,  // 20: numen.account.v1.RestoreStorePurchaseResponse.subscription:type_name -> numen.account.v1.GetSubscriptionResponse
+	6,  // 21: numen.account.v1.StorePurchaseFailed.error:type_name -> numen.account.v1.StorePurchaseError
+	7,  // 22: numen.account.v1.SubscriptionService.GetSubscription:input_type -> numen.account.v1.GetSubscriptionRequest
+	11, // 23: numen.account.v1.SubscriptionService.ListPlans:input_type -> numen.account.v1.ListPlansRequest
+	13, // 24: numen.account.v1.SubscriptionService.CreateCheckout:input_type -> numen.account.v1.CreateCheckoutRequest
+	23, // 25: numen.account.v1.SubscriptionService.ChangePlan:input_type -> numen.account.v1.ChangePlanRequest
+	16, // 26: numen.account.v1.SubscriptionService.ListProducts:input_type -> numen.account.v1.ListProductsRequest
+	19, // 27: numen.account.v1.SubscriptionService.GetEntitlements:input_type -> numen.account.v1.GetEntitlementsRequest
+	21, // 28: numen.account.v1.SubscriptionService.CreatePortalSession:input_type -> numen.account.v1.CreatePortalSessionRequest
+	25, // 29: numen.account.v1.SubscriptionService.LinkSubscription:input_type -> numen.account.v1.LinkSubscriptionRequest
+	27, // 30: numen.account.v1.SubscriptionService.UnlinkSubscription:input_type -> numen.account.v1.UnlinkSubscriptionRequest
+	29, // 31: numen.account.v1.SubscriptionService.ResumeSubscription:input_type -> numen.account.v1.ResumeSubscriptionRequest
+	32, // 32: numen.account.v1.SubscriptionService.PrepareStorePurchase:input_type -> numen.account.v1.PrepareStorePurchaseRequest
+	34, // 33: numen.account.v1.SubscriptionService.ReportStorePurchase:input_type -> numen.account.v1.ReportStorePurchaseRequest
+	36, // 34: numen.account.v1.SubscriptionService.RestoreStorePurchase:input_type -> numen.account.v1.RestoreStorePurchaseRequest
+	8,  // 35: numen.account.v1.SubscriptionService.GetSubscription:output_type -> numen.account.v1.GetSubscriptionResponse
+	12, // 36: numen.account.v1.SubscriptionService.ListPlans:output_type -> numen.account.v1.ListPlansResponse
+	14, // 37: numen.account.v1.SubscriptionService.CreateCheckout:output_type -> numen.account.v1.CreateCheckoutResponse
+	24, // 38: numen.account.v1.SubscriptionService.ChangePlan:output_type -> numen.account.v1.ChangePlanResponse
+	17, // 39: numen.account.v1.SubscriptionService.ListProducts:output_type -> numen.account.v1.ListProductsResponse
+	20, // 40: numen.account.v1.SubscriptionService.GetEntitlements:output_type -> numen.account.v1.GetEntitlementsResponse
+	22, // 41: numen.account.v1.SubscriptionService.CreatePortalSession:output_type -> numen.account.v1.CreatePortalSessionResponse
+	26, // 42: numen.account.v1.SubscriptionService.LinkSubscription:output_type -> numen.account.v1.LinkSubscriptionResponse
+	28, // 43: numen.account.v1.SubscriptionService.UnlinkSubscription:output_type -> numen.account.v1.UnlinkSubscriptionResponse
+	30, // 44: numen.account.v1.SubscriptionService.ResumeSubscription:output_type -> numen.account.v1.ResumeSubscriptionResponse
+	33, // 45: numen.account.v1.SubscriptionService.PrepareStorePurchase:output_type -> numen.account.v1.PrepareStorePurchaseResponse
+	35, // 46: numen.account.v1.SubscriptionService.ReportStorePurchase:output_type -> numen.account.v1.ReportStorePurchaseResponse
+	37, // 47: numen.account.v1.SubscriptionService.RestoreStorePurchase:output_type -> numen.account.v1.RestoreStorePurchaseResponse
+	35, // [35:48] is the sub-list for method output_type
+	22, // [22:35] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_numen_account_v1_subscription_proto_init() }
@@ -1787,8 +2398,8 @@ func file_numen_account_v1_subscription_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_account_v1_subscription_proto_rawDesc), len(file_numen_account_v1_subscription_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   24,
+			NumEnums:      7,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
