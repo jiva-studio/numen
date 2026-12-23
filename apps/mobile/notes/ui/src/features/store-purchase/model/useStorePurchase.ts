@@ -30,6 +30,13 @@ export interface StorePurchaseState {
   /** Buys the plan. An identity without a backup stops it at `backup.isAsked`. */
   start(plan: OfferedPlan): Promise<void>
   loadOffers(): Promise<void>
+  /**
+   * Moves a subscription the Google account pays for to the identity of the phone: the purchases are tried from the
+   * newest, past those that ended or that the store does not know. Does nothing while another restore runs.
+   */
+  restore(): Promise<void>
+  /** Why the last restore moved nothing, in the words the page shows; empty when it did or none ran. */
+  readonly restoreProblem: Readonly<Ref<string>>
   readonly backup: {
     readonly isAsked: Ref<boolean>
     /** Goes on with the purchase after the check passed; does nothing when none waits. */
@@ -174,6 +181,8 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
     isBusy,
     start: (plan) => run(() => startOrder({ plan, account: apis.getAccount() })),
     loadOffers,
+    restore: () => Promise.resolve(),
+    restoreProblem: ref(''),
     backup: {
       isAsked,
       resume: async () => {

@@ -14,6 +14,9 @@ type StorePurchaseError = 'alreadySubscribed' | 'otherIdentity' | 'ended' | 'unk
 
 type ReportResult = Result<StorePurchaseError | undefined, string>
 
+/** Why the server did not move the subscription of a purchase to the identity. */
+type StoreRestoreError = Exclude<StorePurchaseError, 'otherIdentity'>
+
 /** `isUnconfirmed` is true while a paid purchase has no answer of the account server, or the server does not know it yet. */
 export interface StorePurchases {
   readonly play: PlayBillingApi
@@ -30,6 +33,11 @@ export interface StorePurchases {
    * over. Asks the account server nothing when Google lists none.
    */
   reportUnfinished(): Promise<Result<readonly StorePurchase[], PlayBillingFailure>>
+  /**
+   * Moves the subscription of a purchase to the identity of the phone, also from another identity, and then reads the
+   * subscription and the usage again. Only the person asks for it.
+   */
+  restore(purchaseToken: string): Promise<Result<StoreRestoreError | undefined, string>>
 }
 
 export interface StorePurchaseDeps {
@@ -121,5 +129,6 @@ export function createStorePurchases({
       )
       return asValue(listed.value.filter((one) => !ended.has(one.purchaseToken)))
     },
+    restore: () => Promise.resolve(asValue(undefined)),
   }
 }

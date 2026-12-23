@@ -1,4 +1,7 @@
-/** Buying the subscription in Google Play over a phone kept in memory: the plans it sells and why it cannot sell one. */
+/**
+ * Buying the subscription in Google Play over a phone kept in memory: the plans it sells and why it cannot sell one, and
+ * restoring a purchase.
+ */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from './phone'
@@ -30,6 +33,16 @@ export const PurchaseUnavailable: Story = {
     const canvas = getCanvas(canvasElement)
     await expect(await canvas.findByText("Subscriptions can't be bought on this phone right now.")).toBeVisible()
     await expect(canvas.queryByTestId('plan')).toBeNull()
+  },
+}
+
+/** The Google account pays for nothing: the row that restores a purchase says so under it. */
+export const RestoreNotFound: Story = {
+  args: { setup: { subscription }, start: ['subscription'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /^Restore purchases/ }))
+    await expect(await canvas.findByText('No subscription found for this Google account.')).toBeVisible()
   },
 }
 
