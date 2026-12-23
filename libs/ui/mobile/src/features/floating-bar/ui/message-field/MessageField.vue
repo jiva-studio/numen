@@ -84,7 +84,7 @@ const isLong = useFieldScroll(field, {
   getRecognition: () => props.dictation?.recognition,
 })
 const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.value)
-const canClose = computed(() => !props.isPinned && !isFinishing.value)
+const canClose = computed(() => state.value.isOpen && !props.isPinned && !isFinishing.value)
 const hasMicrophone = computed(() => state.value.isOpen && state.value.hasText && !hasWaves.value)
 
 let swipeFrom: number | null = null
@@ -127,6 +127,7 @@ function hasLines(): boolean {
   <div
     class="numen message-field"
     :class="{ 'message-field--open': state.isOpen, 'message-field--pinned': isPinned }"
+    @keydown="onKeyDown"
   >
     <div
       class="message-field__box"
@@ -154,7 +155,6 @@ function hasLines(): boolean {
           :readonly="hasWaves"
           :aria-busy="isFinishing || undefined"
           :placeholder="hasWaves ? '' : words.placeholder"
-          @keydown="onKeyDown"
           @scroll="dictationPreview.onScroll"
         />
         <DictationPreview

@@ -81,6 +81,12 @@ describe('an open field', () => {
     expect(onRecord).not.toHaveBeenCalled()
   })
 
+  it('closes on Escape while the focus is on its button', async () => {
+    const { field, getButton } = createMessageField({ open: true })
+    await getButton('Start dictation').trigger('keydown', { key: 'Escape' })
+    expect(field.emitted('update:open')).toEqual([[false]])
+  })
+
   it('closes on a swipe down and keeps its words', async () => {
     const { field } = createMessageField({ open: true, modelValue: 'peas' })
     await swipeDown(field.get('textarea'))
@@ -93,6 +99,16 @@ describe('an open field', () => {
     const text = field.get('textarea')
     await text.trigger('pointerdown', { clientY: 100, pointerType: 'mouse' })
     await text.trigger('pointerup', { clientY: 140 })
+    expect(field.emitted('update:open')).toBeUndefined()
+  })
+})
+
+describe('a closed field', () => {
+  it('leaves Escape to the screen', async () => {
+    const { field, agent } = createMessageField()
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    agent().element.dispatchEvent(escape)
+    expect(escape.defaultPrevented).toBe(false)
     expect(field.emitted('update:open')).toBeUndefined()
   })
 })
@@ -226,6 +242,13 @@ describe('a field closed while a dictation runs', () => {
   it('closes and ends the dictation on Escape', async () => {
     const { field, onRecord } = createRecording()
     await field.get('textarea').trigger('keydown', { key: 'Escape' })
+    expect(field.emitted('update:open')).toEqual([[false]])
+    expect(onRecord.mock.calls).toEqual([['stop']])
+  })
+
+  it('closes and ends the dictation on Escape while the focus is on its button', async () => {
+    const { field, getButton, onRecord } = createRecording()
+    await getButton('Stop dictation').trigger('keydown', { key: 'Escape' })
     expect(field.emitted('update:open')).toEqual([[false]])
     expect(onRecord.mock.calls).toEqual([['stop']])
   })
