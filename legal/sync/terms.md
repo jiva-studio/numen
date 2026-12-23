@@ -92,9 +92,7 @@ updated: 23 December 2026
 - on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
 
-**5.1.1** Where a Subscription bought through Paddle ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
-
-**5.1.2** After a failed payment for a Subscription bought in Google Play, Google Play decides how long it tries to charge.
+**5.1.1** Where a Subscription ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
 
 **5.2** You are responsible for ensuring, before the Cloud Data is deleted, that you hold a complete copy of your data. Copies on your devices are not affected by the deletion.
 
@@ -102,7 +100,7 @@ updated: 23 December 2026
 
 ## 6. Deleting Cloud Data
 
-**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity, and the Subscription bought in Google Play that it holds. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
 
 **6.2** After a key is released with Unlink key or Delete cloud data, the Buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
 

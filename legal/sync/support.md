@@ -29,7 +29,7 @@ updated: 23 December 2026
 
 **3.3.1** Cancel a Subscription bought in Google Play in Google Play, under Payments and subscriptions. The row Manage in the store in Numen Notes opens it. Removing the application does not cancel the Subscription.
 
-**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment to Paddle there are 7 days of read and write access first; Google Play decides how long it tries to charge a Subscription bought there. After a refund, the release of a key or a move with Restore purchases the days count from that date, as clause 5.1 of the Terms states.
+**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first. After a refund, the release of a key or a move with Restore purchases the days count from that date, as clause 5.1 of the Terms states.
 
 ## 4. Lost Recovery Words
 
