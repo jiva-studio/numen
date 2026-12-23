@@ -127,10 +127,12 @@ describe('useNotePage', () => {
     await flushPromises()
 
     page.toggle()
+    page.editor.value?.setProse('pepper')
     page.toggle()
     await flushPromises()
 
     expect(page.isEditing.value).toBe(true)
+    expect(page.editor.value?.prose.value).toBe('pepper')
     expect(errors).toStrictEqual([formatErrorCodeMessage(NOTE_ERROR_CODE.CONFLICT)])
     expect(getClosed()).toBe(0)
     wrapper.unmount()
@@ -229,6 +231,7 @@ describe('useNotePage', () => {
     await flushPromises()
 
     page.toggle()
+    page.editor.value?.setProse('pepper')
     vault.isHeld.value = true
     page.toggle()
     await flushPromises()
