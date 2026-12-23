@@ -31,6 +31,11 @@ export interface StorePurchases {
    */
   report(purchaseToken: string): Promise<ReportResult>
   /**
+   * Returns the purchases Google lists. An acknowledged one whose report still runs is returned after the subscription
+   * was read again.
+   */
+  getPurchases(): Promise<Result<readonly StorePurchase[], PlayBillingFailure>>
+  /**
    * Reports each purchase Google lists as not acknowledged, and returns the listed ones but those the server says are
    * over. Asks the account server nothing when Google lists none.
    */
@@ -76,6 +81,17 @@ async function sendRestore(
     { store: STORE, purchaseToken },
   )
   return answer.ok ? asValue(answer.value.error) : asFailure(answer.error.message)
+}
+
+async function getSettledPurchases(
+  play: PlayBillingApi,
+  reports: ReadonlyMap<string, Promise<ReportResult>>,
+): Promise<Result<readonly StorePurchase[], PlayBillingFailure>> {
+  const listed = await play.getPurchases()
+  if (!listed.ok) return listed
+  const acknowledged = listed.value.filter((one) => one.isAcknowledged)
+  await Promise.all(acknowledged.flatMap((one) => reports.get(one.purchaseToken) ?? []))
+  return listed
 }
 
 export function createStorePurchases({
@@ -143,6 +159,7 @@ export function createStorePurchases({
     isUnconfirmed: computed(() => unconfirmed.value.size > 0),
     prepare: (planId) => sendPrepare(plugins, service, planId),
     report,
+    getPurchases: () => getSettledPurchases(play, running),
     async reportUnfinished() {
       const known = unconfirmed.value
       const listed = await play.getPurchases()

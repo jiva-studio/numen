@@ -5,7 +5,8 @@ import type { PurchaseNotice } from './purchaseNotice'
 
 /**
  * The move of a subscription the Google account pays for to the identity of the phone. It tries the purchases from the
- * newest and writes to `restoreNotice` why none moved. It ends without a notice once `isDropped` is true.
+ * newest and writes to `restoreNotice` why none moved. When the identity has a subscription already, it only reads that
+ * one again. It ends without a notice once `isDropped` is true.
  */
 export function createPurchaseRestore(
   purchases: StorePurchases,
@@ -30,8 +31,10 @@ export function createPurchaseRestore(
       }
       if (restored.value === undefined) return
       if (restored.value === 'alreadySubscribed') {
-        await subscription.read()
-        if (!isDropped()) restoreNotice.value = { reason: 'alreadySubscribed' }
+        const failure = await subscription.read()
+        if (failure !== '' && !isDropped()) {
+          restoreNotice.value = { reason: 'serverFailed', message: failure }
+        }
         return
       }
     }

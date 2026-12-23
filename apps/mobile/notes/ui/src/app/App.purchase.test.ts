@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
 import { openSettings, tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSubscription, PLANS } from '@/testing/settings/phone'
 import {
@@ -54,12 +54,55 @@ vi.mock('@capacitor/preferences', () => ({
   },
 }))
 
-const NOT_SOLD = "Subscriptions can't be bought on this phone right now."
-const NOT_CONFIRMED = 'Paid. The subscription is not confirmed yet; Numen tries again by itself.'
-const PAYS_FOR_OTHER =
-  'This Google account already pays for the subscription of another identity. "Restore purchases" moves it here.'
-const NOT_FOUND = 'No subscription found for this Google account.'
-const HAS_SUBSCRIPTION = 'This identity already has a subscription.'
+interface NoticeWords {
+  readonly title: string
+  readonly text: string
+}
+
+const NO_CONNECTION: NoticeWords = {
+  title: "Can't reach Google Play",
+  text: 'Check your internet connection and try again.',
+}
+const BILLING_UNAVAILABLE: NoticeWords = {
+  title: "Google Play doesn't allow purchases",
+  text: 'Check the Google account, the payment method and updates in the Play Store. Your country or this phone may not allow purchases.',
+}
+const NOT_OFFERED: NoticeWords = {
+  title: "No plans in Google Play",
+  text: 'Check the account and country in the Play Store; the subscription may not be sold there.',
+}
+const UNKNOWN_REASON: NoticeWords = {
+  title: "Purchases aren't available right now",
+  text: "The reason isn't known. Try again later.",
+}
+/** The text is that of Numen Account. */
+const SERVER_FAILED: NoticeWords = { title: "Numen couldn't complete the request", text: NO_NETWORK.message }
+const NOT_CONFIRMED: NoticeWords = {
+  title: 'Paid, waiting for confirmation',
+  text: "Numen tries again by itself. You don't need to pay again.",
+}
+const NOT_FOUND: NoticeWords = {
+  title: 'No subscription found',
+  text: 'If you paid with another Google account, switch to it in the Play Store and try again.',
+}
+const NOTICES = [
+  NO_CONNECTION,
+  BILLING_UNAVAILABLE,
+  NOT_OFFERED,
+  UNKNOWN_REASON,
+  SERVER_FAILED,
+  NOT_CONFIRMED,
+  NOT_FOUND,
+]
+/** Each failure of Google Play with its notice. */
+const PLAY_FAILURES = [
+  ['noConnection', NO_CONNECTION],
+  ['billingUnavailable', BILLING_UNAVAILABLE],
+  ['notOffered', NOT_OFFERED],
+  ['failed', UNKNOWN_REASON],
+] as const
+const RESTORE_DETAIL = 'A subscription bought with this store account'
+const MOVE_DETAIL = 'Move the subscription of this Google account to this identity'
 const BACKUP_FIRST = 'Back up your identity first'
 const BACKUP_FIRST_TEXT =
   'Numen Sync and subscriptions belong to your identity. Without a backup, losing this device loses them.'
@@ -143,11 +186,44 @@ const getRestoreRequests = (core: PhoneCore): readonly object[] => core.getReque
 
 const restorePurchases = (): Promise<void> => tap(/^Restore purchases/)
 
-function expectUnderRestore(app: VueWrapper, text: string): void {
-  const page = app.text()
-  expect(page).toContain(text)
-  expect(page.indexOf('A subscription bought with this store account')).toBeLessThan(page.indexOf(text))
-  expect(page.indexOf(text)).toBeLessThan(page.indexOf('Terms of Use'))
+const listNoticeTitles = (page: string): string[] =>
+  NOTICES.flatMap(({ title }) => page.split(title).slice(1).map(() => title))
+
+function expectOnlyNotice(app: VueWrapper, { title, text }: NoticeWords): void {
+  expect(listNoticeTitles(app.text())).toEqual([title])
+  expect(app.text()).toContain(text)
+}
+
+function expectInPlaceOfPlans(app: VueWrapper, notice: NoticeWords): void {
+  expectOnlyNotice(app, notice)
+  expect(findPlans(app)).toHaveLength(0)
+  expect(has(app, 'restore-purchases')).toBe(![NO_CONNECTION, BILLING_UNAVAILABLE, UNKNOWN_REASON].includes(notice))
+}
+
+const findSheet = (): Element | null => document.querySelector('[role="dialog"]')
+
+function expectRestoreSheet({ title, text }: NoticeWords): void {
+  expect(findSheet()?.textContent).toContain(title)
+  expect(findSheet()?.textContent).toContain(text)
+}
+
+function expectMoveOffered(app: VueWrapper): void {
+  expect(app.get('[data-testid="restore-purchases"]').text()).toBe(`Restore purchases${MOVE_DETAIL}`)
+  expect(findPlans(app)).toHaveLength(0)
+  expect(app.text()).not.toContain('Yearly')
+  expect(has(app, 'plans-placeholder')).toBe(false)
+  expectNoNotice()
+}
+
+function expectPlansOffered(app: VueWrapper): void {
+  expect(findPlans(app)).toHaveLength(4)
+  expect(app.get('[data-testid="restore-purchases"]').text()).toBe(`Restore purchases${RESTORE_DETAIL}`)
+  expectNoNotice()
+}
+
+function payForOtherIdentity(store: PlayStore): void {
+  store.pay('invented-paid')
+  store.acknowledge('invented-paid')
 }
 
 const findPlans = (app: VueWrapper) => app.findAll('[data-testid="plan"]')
@@ -195,8 +271,8 @@ async function checkThreeWords(app: VueWrapper): Promise<void> {
   await tap('Continue')
 }
 
-function expectNoText(): void {
-  for (const text of [NOT_SOLD, NOT_CONFIRMED, PAYS_FOR_OTHER, NOT_FOUND, HAS_SUBSCRIPTION]) expect(readPage()).not.toContain(text)
+function expectNoNotice(): void {
+  expect(listNoticeTitles(readPage())).toEqual([])
 }
 
 beforeEach(() => {
@@ -242,19 +318,25 @@ describe('the plans', () => {
     expect(listPlans(app)).toEqual([expect.stringMatching(/^Plus/), expect.stringMatching(/^Ultra/)])
   })
 
-  it('have a placeholder in their place while the offers load', async () => {
+  it.each([
+    ['offers', 'holdOffers'],
+    ['purchases of the Google account', 'holdPurchases'],
+  ] as const)('have a placeholder in their place while the %s load', async (_answer, holdAnswer) => {
     const { app, store } = await startPhone()
-    const answer = store.holdOffers()
+    const reads = store.countCalls('getPurchases')
+    const answer = store[holdAnswer]()
     await openSettings('subscription')
+    expect(store.countCalls('getOffers')).toBe(1)
+    expect(store.countCalls('getPurchases')).toBe(reads + 1)
     expect(has(app, 'plans-placeholder')).toBe(true)
     expect(findPlans(app)).toHaveLength(0)
-    expectNoText()
+    expectNoNotice()
 
     answer()
     await flushPromises()
 
     expect(has(app, 'plans-placeholder')).toBe(false)
-    expect(findPlans(app)).toHaveLength(4)
+    expectPlansOffered(app)
   })
 
   it('say the price of Google again before the purchase', async () => {
@@ -299,7 +381,7 @@ describe('a purchase', () => {
     expect(app.text()).toContain('Plus monthly')
     expect(findPlans(app)).toHaveLength(0)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
-    expectNoText()
+    expectNoNotice()
   })
 
   it('takes no tap on a plan while it runs', async () => {
@@ -336,7 +418,7 @@ describe('a purchase', () => {
     await subscribeToPlus()
     expect(store.requests).toHaveLength(1)
     expect(findPlans(app)).toHaveLength(4)
-    expectNoText()
+    expectNoNotice()
     expect(listReports(core)).toEqual([])
 
     store.state.dialogEnd = 'pays'
@@ -346,16 +428,16 @@ describe('a purchase', () => {
 
   it('is reported after a rejected purchase when Google sends a change', async () => {
     const { app, core, store } = await openSubscription()
-    store.state.dialogEnd = 'fails'
+    store.state.dialogEnd = 'failed'
     await subscribeToPlus()
-    expect(app.text()).toContain(NOT_SOLD)
+    expectInPlaceOfPlans(app, UNKNOWN_REASON)
 
     store.pay('invented-late')
     await tellOfChange(store)
 
     expect(listReports(core)).toEqual([createReport('invented-late')])
     expect(app.text()).toContain('Plus monthly')
-    expectNoText()
+    expectNoNotice()
   })
 
   it('is not made while a paid one was not reported: that one is reported in its place', async () => {
@@ -423,35 +505,64 @@ describe('a purchase for an identity without a backup', () => {
 })
 
 describe('a purchase that is not possible', () => {
-  it.each([
-    ['Google Play is missing', { isAway: true }],
-    ['no plan has an offer', { offers: [] }],
-  ])('is said in place of the plans when %s', async (_reason, play) => {
-    const { app } = await openSubscription({}, play)
+  it.each(PLAY_FAILURES)('has its reason in place of the plans when the offers fail with %s', async (failure, notice) => {
+    const { app } = await openSubscription({}, { failure })
 
-    expect(app.text()).toContain(NOT_SOLD)
-    expect(findPlans(app)).toHaveLength(0)
+    expectInPlaceOfPlans(app, notice)
   })
 
-  it.each([
-    ['the purchases of the Google account cannot be read', (_core: PhoneCore, store: PlayStore) => {
-      store.state.isAway = true
-    }],
-    ['the account server is away', (core: PhoneCore) => {
-      core.state.storePurchase = { ...core.state.storePurchase, prepare: () => NO_NETWORK }
-    }],
-    ['Google refuses the purchase', (_core: PhoneCore, store: PlayStore) => {
-      store.state.dialogEnd = 'fails'
-    }],
-  ])('is said in place of the plans when %s', async (_reason, breakStep) => {
+  it('says that Google does not offer the subscription when no plan has an offer', async () => {
+    const { app } = await openSubscription({}, { offers: [] })
+
+    expectInPlaceOfPlans(app, NOT_OFFERED)
+  })
+
+  it.each(PLAY_FAILURES)('has its reason in place of the plans when Google refuses it with %s', async (failure, notice) => {
     const { app, core, store } = await openSubscription()
-    breakStep(core, store)
+    store.state.dialogEnd = failure
 
     await subscribeToPlus()
 
-    expect(app.text()).toContain(NOT_SOLD)
-    expect(findPlans(app)).toHaveLength(0)
+    expectInPlaceOfPlans(app, notice)
     expect(listReports(core)).toEqual([])
+  })
+
+  it('has the reason of Google when the purchases of the Google account cannot be read', async () => {
+    const { app, core, store } = await openSubscription()
+    store.state.failure = 'noConnection'
+
+    await subscribeToPlus()
+
+    expectInPlaceOfPlans(app, NO_CONNECTION)
+    expect(core.countCalls('PrepareStorePurchase')).toBe(0)
+  })
+
+  it('has the reason of Google when the offers load and the purchases do not', async () => {
+    const { app, store } = await startPhone()
+    store.state.purchasesFailure = 'noConnection'
+
+    await openSettings('subscription')
+
+    expectInPlaceOfPlans(app, NO_CONNECTION)
+  })
+
+  it('has the text of Numen Account when its server does not prepare it, and Google does not open', async () => {
+    const { app, core, store } = await openSubscription()
+    core.state.storePurchase = { ...core.state.storePurchase, prepare: () => NO_NETWORK }
+
+    await subscribeToPlus()
+
+    expectInPlaceOfPlans(app, SERVER_FAILED)
+    expect(store.requests).toEqual([])
+  })
+
+  it('has the reason of the last try when the app is shown again', async () => {
+    const { app, store } = await openSubscription({}, { failure: 'noConnection' })
+    store.state.failure = 'billingUnavailable'
+
+    await returnToApp()
+
+    expectInPlaceOfPlans(app, BILLING_UNAVAILABLE)
   })
 
   it.each([
@@ -464,14 +575,14 @@ describe('a purchase that is not possible', () => {
       },
     ],
   ])('becomes possible %s, which loads the offers again', async (_when, comeBack) => {
-    const { app, store } = await openSubscription({}, { isAway: true })
-    expect(app.text()).toContain(NOT_SOLD)
-    store.state.isAway = false
+    const { app, store } = await openSubscription({}, { failure: 'noConnection' })
+    expectInPlaceOfPlans(app, NO_CONNECTION)
+    store.state.failure = undefined
 
     await comeBack()
 
     expect(findPlans(app)).toHaveLength(4)
-    expectNoText()
+    expectNoNotice()
   })
 })
 
@@ -481,18 +592,16 @@ describe('a paid purchase the server did not answer', () => {
     failReport(core)
 
     await subscribeToPlus()
-    expect(app.text()).toContain(NOT_CONFIRMED)
-    expect(findPlans(app)).toHaveLength(0)
+    expectInPlaceOfPlans(app, NOT_CONFIRMED)
     await returnToApp()
-    expect(app.text()).toContain(NOT_CONFIRMED)
-    expect(findPlans(app)).toHaveLength(0)
+    expectInPlaceOfPlans(app, NOT_CONFIRMED)
 
     core.state.storePurchase = createSaleAnswers(core, store)
     await returnToApp()
 
     expect(new Set(listReports(core).map((one) => JSON.stringify(one))).size).toBe(1)
     expect(app.text()).toContain('Plus monthly')
-    expectNoText()
+    expectNoNotice()
   })
 
   it('has its text and no plans also after a restart', async () => {
@@ -503,8 +612,7 @@ describe('a paid purchase the server did not answer', () => {
     const app = await startApp(core, store)
     await openSettings('subscription')
 
-    expect(app.text()).toContain(NOT_CONFIRMED)
-    expect(findPlans(app)).toHaveLength(0)
+    expectInPlaceOfPlans(app, NOT_CONFIRMED)
   })
 })
 
@@ -525,7 +633,7 @@ describe('an identity that has a subscription', () => {
     expect(store.requests).toEqual([])
     expect(app.text()).toContain('Max monthly')
     expect(findPlans(app)).toHaveLength(0)
-    expectNoText()
+    expectNoNotice()
   })
 
   it('bought by another payment at the same moment sees that one', async () => {
@@ -537,7 +645,7 @@ describe('an identity that has a subscription', () => {
     expect(listReports(core)).toHaveLength(1)
     expect(app.text()).toContain('Max monthly')
     expect(findPlans(app)).toHaveLength(0)
-    expectNoText()
+    expectNoNotice()
   })
 
   it.each([
@@ -550,44 +658,120 @@ describe('an identity that has a subscription', () => {
     expect(app.text()).toContain('Current plan')
     expect(findPlans(app)).toHaveLength(0)
     expect(app.text()).not.toMatch(/website|numen\.md/i)
-    expectNoText()
+    expectNoNotice()
   })
 })
 
 describe('a Google account that pays for another identity', () => {
-  it('buys nothing and shows the text between the plans and the rows under them', async () => {
-    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+  it('is offered the move when the page opens, without a call to the account server', async () => {
+    const { app, core } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+
+    expectMoveOffered(app)
+    for (const method of ['ReportStorePurchase', 'PrepareStorePurchase', 'RestoreStorePurchase']) {
+      expect(core.countCalls(method)).toBe(0)
+    }
+  })
+
+  it('is offered the move after a return to the app, until Google lists no purchase', async () => {
+    const { app, store } = await openSubscription()
+    expectPlansOffered(app)
+    payForOtherIdentity(store)
+    await returnToApp()
+    expectMoveOffered(app)
+
+    store.state.purchases = []
+    await returnToApp()
+
+    expectPlansOffered(app)
+  })
+
+  it('is offered the move when the subscription of the identity expired', async () => {
+    const subscription = createSubscription('readOnly')
+    const { app } = await openSubscription({ subscription }, { purchases: [PAID_BEFORE] })
+
+    expectMoveOffered(app)
+  })
+
+  it('is offered the move when Google offers no plan', async () => {
+    const { app } = await openSubscription({}, { purchases: [PAID_BEFORE], offers: [] })
+
+    expectMoveOffered(app)
+  })
+
+  it('sees the reason of Google when the offers fail', async () => {
+    const { app, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    store.state.failure = 'noConnection'
+
+    await returnToApp()
+
+    expectInPlaceOfPlans(app, NO_CONNECTION)
+  })
+
+  it('buys nothing when it paid after the plans were loaded', async () => {
+    const { app, core, store } = await openSubscription()
+    payForOtherIdentity(store)
 
     await subscribeToPlus()
 
-    expect(app.text()).toContain(PAYS_FOR_OTHER)
-    expect(findPlans(app)).toHaveLength(4)
-    const page = app.text()
-    expect(page.indexOf('Ultra')).toBeLessThan(page.indexOf(PAYS_FOR_OTHER))
-    expect(page.indexOf(PAYS_FOR_OTHER)).toBeLessThan(page.indexOf('Terms of Use'))
+    expectMoveOffered(app)
     expect(core.countCalls('PrepareStorePurchase')).toBe(0)
     expect(store.requests).toEqual([])
   })
 
-  it('shows nothing and moves nothing at the start and on a return, until the person buys', async () => {
-    const { app, core, store } = await startPhone({}, { purchases: [PAID] })
+  it('is offered the move while Google lists a purchase the server refused as not acknowledged', async () => {
+    const { app, core, store } = await openSubscription()
     refuseReport(core, 'otherIdentity')
-    await returnToApp()
-    expect(listReports(core).length).toBeGreaterThan(0)
-    core.state.subscription = NO_SUBSCRIPTION
-    const restarted = await startApp(core, store)
-    await openSettings('subscription')
-    await returnToApp()
-    expect(findPlans(restarted)).toHaveLength(4)
-    expectNoText()
-    expect(core.countCalls('RestoreStorePurchase')).toBe(0)
-
+    store.pay('invented-paid')
     await subscribeToPlus()
+    expectMoveOffered(app)
 
-    expect(restarted.text()).toContain(PAYS_FOR_OTHER)
+    await returnToApp()
+
+    expectMoveOffered(app)
     expect(core.countCalls('PrepareStorePurchase')).toBe(0)
-    expect(store.requests).toEqual([])
-    expect(app.exists()).toBe(false)
+  })
+
+  it('shows no plans of the identity before while the offers load for a new one', async () => {
+    const { app, core, store } = await openSubscription({ identity: NOT_BACKED_UP })
+    expectPlansOffered(app)
+    await tap('Back')
+    payForOtherIdentity(store)
+    const answer = store.holdOffers()
+
+    await tapTestId('settings-account')
+    await tap(/^Restore from words/)
+    await tap('Replace')
+    await app.get('textarea').setValue(COMPUTER_WORDS.join(' '))
+    await tap('Restore')
+    while (!has(app, 'settings-subscription')) await tap('Back')
+    await tapTestId('settings-subscription')
+    expect(core.state.identity).not.toEqual(NOT_BACKED_UP)
+    expect(has(app, 'plans-placeholder')).toBe(true)
+    expect(findPlans(app)).toHaveLength(0)
+
+    answer()
+    await flushPromises()
+
+    expectMoveOffered(app)
+  })
+})
+
+describe('an acknowledged purchase of this identity', () => {
+  it('leaves the plans in place until its subscription is read', async () => {
+    const { app, core, store } = await openSubscription()
+    store.pay('invented-paid')
+    const subscription = core.hold('GetSubscription')
+    await returnToApp()
+    expect(listReports(core)).toEqual([createReport('invented-paid')])
+    await returnToApp()
+    expect(store.state.purchases).toEqual([expect.objectContaining({ isAcknowledged: true })])
+    expectPlansOffered(app)
+
+    await subscription.answer()
+
+    expect(app.text()).toContain('Plus monthly')
+    expect(has(app, 'restore-purchases')).toBe(false)
+    expectNoNotice()
   })
 })
 
@@ -595,7 +779,7 @@ describe('a phone without an identity', () => {
   it('has no plans, and the row that creates one opens the Account page', async () => {
     const { app } = await openSubscription({ identity: undefined })
     expect(findPlans(app)).toHaveLength(0)
-    expectNoText()
+    expectNoNotice()
 
     await tap(/^Create identity/)
 
@@ -717,10 +901,49 @@ describe('the check of the purchases', () => {
 
 describe('the row that restores a purchase', () => {
   it.each([
-    ['with a subscription', MAX_ON_WEBSITE],
-    ['without one', NO_SUBSCRIPTION],
-  ])('is shown %s', async (_state, subscription) => {
-    const { app } = await openSubscription({ subscription })
+    ['without a subscription', { subscription: NO_SUBSCRIPTION }],
+    ['with an expired subscription', { subscription: createSubscription('readOnly') }],
+    ['without an identity', { identity: undefined }],
+  ])('is shown %s', async (_state, setup) => {
+    const { app } = await openSubscription(setup)
+
+    expect(has(app, 'restore-purchases')).toBe(true)
+  })
+
+  it.each([
+    ['active', MAX_ON_WEBSITE],
+    ['cancelled', createSubscription('active', true)],
+    ['in its grace period', createSubscription('grace')],
+    ['on hold', PLUS_ON_HOLD],
+  ])('is not shown with a subscription that is %s', async (_state, subscription) => {
+    const { app } = await openSubscription({ subscription }, { purchases: [PAID_BEFORE] })
+
+    expect(app.text()).toContain('Current plan')
+    expect(has(app, 'restore-purchases')).toBe(false)
+  })
+
+  it.each([
+    'noConnection',
+    'billingUnavailable',
+    'failed',
+  ] as const)('is not shown while Google Play fails with %s, and is back on the return to the app', async (failure) => {
+    const { app, store } = await openSubscription({}, { failure })
+    expect(has(app, 'restore-purchases')).toBe(false)
+    store.state.failure = undefined
+
+    await returnToApp()
+
+    expect(has(app, 'restore-purchases')).toBe(true)
+  })
+
+  it('is not shown before the subscription is known', async () => {
+    const { app, core } = await startPhone()
+    const subscription = core.hold('GetSubscription', 'ListPlans')
+    await openSettings('subscription')
+    expect(has(app, 'subscription-placeholder')).toBe(true)
+    expect(has(app, 'restore-purchases')).toBe(false)
+
+    await subscription.answer()
 
     expect(has(app, 'restore-purchases')).toBe(true)
   })
@@ -748,19 +971,20 @@ describe('a restore', () => {
     expect(findPlans(app)).toHaveLength(0)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
     expect(readPage()).not.toContain(BACKUP_FIRST)
-    expectNoText()
+    expectNoNotice()
   })
 
   it('moves the subscription that stopped a purchase', async () => {
-    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    const { app, core, store } = await openSubscription()
     answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
+    payForOtherIdentity(store)
     await subscribeToPlus()
-    expect(app.text()).toContain(PAYS_FOR_OTHER)
+    expectMoveOffered(app)
 
     await restorePurchases()
 
     expect(app.text()).toContain('Plus monthly')
-    expectNoText()
+    expectNoNotice()
   })
 
   it('moves a purchase that the server has not confirmed', async () => {
@@ -774,17 +998,6 @@ describe('a restore', () => {
 
     expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
     expect(app.text()).toContain('Plus monthly')
-  })
-
-  it('of the subscription this identity has already shows its plan and no text', async () => {
-    const { app, core, store } = await openSubscription({ subscription: PLUS_IN_PLAY }, { purchases: [PAID_BEFORE] })
-    answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
-
-    await restorePurchases()
-
-    expect(getRestoreRequests(core)).toHaveLength(1)
-    expect(app.text()).toContain('Plus monthly')
-    expectNoText()
   })
 
   it('of a subscription on hold shows the failed payment and the row that updates it', async () => {
@@ -817,7 +1030,7 @@ describe('a restore', () => {
 
     expect(getRestoreRequests(core)).toEqual(['invented-first', 'invented-second', 'invented-third'].map(createReport))
     expect(app.text()).toContain('Plus monthly')
-    expectNoText()
+    expectNoNotice()
   })
 
   it('runs once for two taps, and again for a tap after it ended', async () => {
@@ -831,22 +1044,23 @@ describe('a restore', () => {
 
     await restore.answer()
     expect(getRestoreRequests(core)).toHaveLength(1)
-    expectUnderRestore(app, NOT_FOUND)
+    expectRestoreSheet(NOT_FOUND)
 
     answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
     await restorePurchases()
     expect(getRestoreRequests(core)).toHaveLength(2)
     expect(app.text()).toContain('Plus monthly')
-    expectNoText()
+    expectNoNotice()
   })
 
   it('is never made by a start, a return, a change in Google Play or a purchase', async () => {
-    const { core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    const { core, store } = await openSubscription()
     answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
+    payForOtherIdentity(store)
 
+    await subscribeToPlus()
     await returnToApp()
     await tellOfChange(store)
-    await subscribeToPlus()
     await startApp(core, store)
 
     expect(getRestoreRequests(core)).toEqual([])
@@ -858,55 +1072,77 @@ describe('a restore that moves nothing', () => {
     ['Google lists no purchase', [], {}],
     ['every purchase ended', [PAID_BEFORE, { ...PAID_BEFORE, purchaseToken: 'invented-second' }], { 'invented-paid': 'ended', 'invented-second': 'ended' }],
     ['the store does not know the purchase', [PAID_BEFORE], { 'invented-paid': 'unknownPurchase' }],
-  ])('says under the row that there is no subscription when %s', async (_reason, purchases, answers) => {
-    const { app, core, store } = await openSubscription({}, { purchases })
+  ])('says in a sheet that there is no subscription when %s', async (_reason, purchases, answers) => {
+    const { core, store } = await openSubscription({}, { purchases })
     answerRestore(core, store, answers)
 
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toHaveLength(purchases.length)
-    expectUnderRestore(app, NOT_FOUND)
-  })
-
-  it('says that the identity has another subscription, and tries no other purchase', async () => {
-    const purchases = [{ ...PAID_BEFORE, purchasedAt: 2 }, { ...PAID_BEFORE, purchaseToken: 'invented-second', purchasedAt: 1 }]
-    const { app, core, store } = await openSubscription({ subscription: MAX_ON_WEBSITE }, { purchases })
-    answerRestore(core, store, { 'invented-paid': 'alreadySubscribed', 'invented-second': PLUS_IN_PLAY })
-
-    await restorePurchases()
-
-    expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
-    expectUnderRestore(app, HAS_SUBSCRIPTION)
-    expect(app.text()).toContain('Max monthly')
+    expectRestoreSheet(NOT_FOUND)
   })
 
   it('says the text of Numen Account when the server is away, and tries no other purchase', async () => {
     const purchases = [3, 2, 1].map((purchasedAt) => ({ ...PAID_BEFORE, purchaseToken: `invented-${String(purchasedAt)}`, purchasedAt }))
-    const { app, core, store } = await openSubscription({}, { purchases })
+    const { core, store } = await openSubscription({}, { purchases })
     answerRestore(core, store, { 'invented-3': 'ended', 'invented-2': NO_NETWORK, 'invented-1': PLUS_IN_PLAY })
 
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toEqual(['invented-3', 'invented-2'].map(createReport))
-    expectUnderRestore(app, NO_NETWORK.message)
-    expect(app.text()).not.toContain(NOT_FOUND)
+    expectRestoreSheet(SERVER_FAILED)
   })
 
-  it('says that Google Play is missing, and asks the account server nothing', async () => {
-    const { app, core, store } = await openSubscription({ subscription: MAX_ON_WEBSITE }, { purchases: [PAID_BEFORE] })
-    store.state.isAway = true
+  it.each(PLAY_FAILURES)('says why Google Play failed with %s, and asks the account server nothing', async (failure, notice) => {
+    const { core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    store.state.failure = failure
 
     await restorePurchases()
 
-    expectUnderRestore(app, NOT_SOLD)
+    expectRestoreSheet(notice)
     expect(getRestoreRequests(core)).toEqual([])
+  })
+
+  it('leaves the move offered when Numen Account did not answer', async () => {
+    const { app } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+
+    await restorePurchases()
+    expectRestoreSheet(SERVER_FAILED)
+    await tap('OK')
+
+    expectMoveOffered(app)
+  })
+
+  it('shows nothing about the restore after the sheet is closed', async () => {
+    const { app } = await openSubscription()
+    await restorePurchases()
+    expectRestoreSheet(NOT_FOUND)
+
+    await tap('OK')
+
+    expect(findSheet()).toBeNull()
+    expect(findPlans(app)).toHaveLength(4)
+    expectNoNotice()
+  })
+
+  it('replaces the notice of the purchase before it', async () => {
+    const { app, core } = await openSubscription()
+    core.state.storePurchase = { ...core.state.storePurchase, prepare: () => NO_NETWORK }
+    await subscribeToPlus()
+    expectInPlaceOfPlans(app, SERVER_FAILED)
+
+    await restorePurchases()
+    expectRestoreSheet(NOT_FOUND)
+    await tap('OK')
+
+    expectPlansOffered(app)
   })
 })
 
 describe('a restore and what the page shows already', () => {
-  it('of an identity that got a subscription elsewhere meanwhile shows that one and no plans', async () => {
-    const { app, core } = await openSubscription({}, { purchases: [PAID_BEFORE] })
-    expect(findPlans(app)).toHaveLength(4)
+  it('of an identity that got a subscription elsewhere meanwhile shows that one and no sheet', async () => {
+    const purchases = [{ ...PAID_BEFORE, purchasedAt: 2 }, { ...PAID_BEFORE, purchaseToken: 'invented-second', purchasedAt: 1 }]
+    const { app, core } = await openSubscription({}, { purchases })
     core.state.restorePurchase = () => {
       core.state.subscription = MAX_ON_WEBSITE
       return { subscription: { hasIdentity: false, phase: '' }, error: 'alreadySubscribed' }
@@ -914,30 +1150,30 @@ describe('a restore and what the page shows already', () => {
 
     await restorePurchases()
 
+    expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
     expect(app.text()).toContain('Max monthly')
-    expect(findPlans(app)).toHaveLength(0)
-    expectUnderRestore(app, HAS_SUBSCRIPTION)
+    expect(has(app, 'restore-purchases')).toBe(false)
+    expect(findSheet()).toBeNull()
+    expectNoNotice()
   })
 
-  it('removes the text of another identity', async () => {
-    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
-    answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
-    await subscribeToPlus()
-    expect(app.text()).toContain(PAYS_FOR_OTHER)
+  it('has the text of Numen Account when the subscription got elsewhere cannot be read', async () => {
+    const { core } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    core.state.restorePurchase = () => {
+      core.state.subscription = NO_NETWORK
+      return { subscription: { hasIdentity: false, phase: '' }, error: 'alreadySubscribed' }
+    }
 
     await restorePurchases()
-    core.state.subscription = NO_SUBSCRIPTION
-    await returnToApp()
 
-    expect(findPlans(app)).toHaveLength(4)
-    expectNoText()
+    expectRestoreSheet(SERVER_FAILED)
   })
 
   it('removes the text of a purchase that is not confirmed, also when the subscription cannot be read', async () => {
     const { app, core } = await openSubscription()
     failReport(core)
     await subscribeToPlus()
-    expect(app.text()).toContain(NOT_CONFIRMED)
+    expectInPlaceOfPlans(app, NOT_CONFIRMED)
     core.state.restorePurchase = () => {
       core.state.subscription = NO_NETWORK
       return { subscription: PLUS_IN_PLAY }
@@ -946,34 +1182,26 @@ describe('a restore and what the page shows already', () => {
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toEqual([createReport('invented-token-1')])
-    expectNoText()
-  })
-
-  it('removes its text when a purchase starts', async () => {
-    const { app } = await openSubscription()
-    await restorePurchases()
-    expectUnderRestore(app, NOT_FOUND)
-
-    await subscribeToPlus()
-
-    expect(app.text()).toContain('Plus monthly')
-    expectNoText()
+    expectNoNotice()
   })
 })
 
 describe('a restore and a purchase', () => {
   it('do not run together: no plan takes a tap during a restore', async () => {
-    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    const { app, core, store } = await openSubscription()
+    store.pay('invented-paid')
     answerRestore(core, store, { 'invented-paid': 'ended' })
     const restore = core.hold('RestoreStorePurchase')
     await restorePurchases()
 
+    expect(findPlans(app)).toHaveLength(4)
     for (const row of findPlans(app)) await row.trigger('click')
     expect(document.querySelector('[role="dialog"]')).toBeNull()
 
     await restore.answer()
+    await tap('OK')
     await tap(/^Plus/)
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(findSheet()?.textContent).toContain('renewed automatically')
   })
 
   it('do not run together: the row takes no tap during a purchase', async () => {
@@ -1021,6 +1249,6 @@ describe('a restore the person leaves', () => {
     await restore.answer()
 
     expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
-    expectNoText()
+    expectNoNotice()
   })
 })

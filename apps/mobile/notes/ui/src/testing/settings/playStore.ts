@@ -62,6 +62,8 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     offers: setup.offers ?? PLAY_OFFERS,
     purchases: [...(setup.purchases ?? [])],
     failure: setup.failure,
+    /** Rejects only the list of the purchases. */
+    purchasesFailure: undefined as PlayBillingFailure | undefined,
     dialogEnd: 'pays' as DialogEnd,
   }
   const calls: string[] = []
@@ -69,6 +71,7 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
   const listeners = new Set<() => void>()
   let openDialog: Promise<undefined> | undefined
   let heldOffers: Promise<undefined> | undefined
+  let heldPurchases: Promise<undefined> | undefined
 
   const reject = (failure: PlayBillingFailure): Promise<never> =>
     Promise.reject(Object.assign(new Error(failure), { code: failure }))
@@ -100,9 +103,11 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
       requests.push(request)
       return finishDialog(`invented-token-${String(requests.length)}`)
     },
-    getPurchases: () => {
+    getPurchases: async () => {
       calls.push('getPurchases')
-      return state.failure ? reject(state.failure) : Promise.resolve({ purchases: [...state.purchases] })
+      await heldPurchases
+      const failure = state.failure ?? state.purchasesFailure
+      return failure ? reject(failure) : { purchases: [...state.purchases] }
     },
     addListener: (event, listener) => {
       calls.push(`addListener ${event}`)
@@ -145,6 +150,12 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     holdOffers: (): (() => void) => {
       const gate = createGate()
       heldOffers = gate.promise
+      return gate.release
+    },
+    /** Holds back the list of the purchases until the returned call gives it. */
+    holdPurchases: (): (() => void) => {
+      const gate = createGate()
+      heldPurchases = gate.promise
       return gate.release
     },
   }

@@ -11,12 +11,15 @@
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
  * opens, and shown with and without a subscription; until it is known its card has skeletons, except on a phone without
  * an identity, which has no allowance.
- * Changing the plan is not wired, so its row stays hidden; the page of plans is kept for it. The row that restores a
- * purchase stays hidden until it has an action (#4780).
+ * Changing the plan is not wired, so its row stays hidden; the page of plans is kept for it. Without a subscription, or
+ * after it expired, a row restores a purchase, and a sheet gives the reason when nothing was restored; on a phone
+ * without an identity the row opens the page to create one. The row is hidden while Google Play cannot be reached.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { useUsage, type UsageApi } from '@/entities/usage'
+import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
 import { getManageAddress } from '../../lib/googlePlay'
 import type { SubscriptionState } from '../../model/useSubscription'
 import { WORDS } from '../../words'
@@ -48,14 +51,24 @@ const isManagedInGooglePlay = computed(
 const isPaymentFailed = computed(() => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold')
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
-const isRestoreShown = false
 const planName = computed(() => {
   const plan = props.sub.plan.value
   return plan ? WORDS.planName(plan.name, plan.isYearly) : ''
 })
+const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
+const { notice: restoreNotice } = restore
+const isRestoreShown = computed(() => isBuying.value && !(notice.value && isStoreUnavailable(notice.value)))
+const restoreDetail = computed(() =>
+  isPaidForOtherIdentity.value ? WORDS.moveSubscriptionDetail : WORDS.restorePurchasesDetail,
+)
 const cancelText = computed(() => WORDS.cancelText(current.value?.state === 'onHold' ? '' : (current.value?.date ?? '')))
 
 /* -------------------------------- Handlers -------------------------------- */
+function onRestore(): void {
+  if (props.sub.hasNoIdentity.value) emit('open', 'account')
+  else runInBackground(restore.start(), reportFailure)
+}
+
 function onManage(): void {
   emit('open-link', getManageAddress(props.subscriptionsUrl, props.sub.plan.value?.googlePlay?.productId ?? ''))
 }
@@ -106,9 +119,17 @@ function onManage(): void {
 
   <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
 
-  <SettingsGroup v-if="isRestoreShown">
-    <ValueRow :title="WORDS.restorePurchases" :detail="WORDS.restorePurchasesDetail" data-testid="restore-purchases" />
+  <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
+    <ValueRow
+      :title="WORDS.restorePurchases"
+      :detail="restoreDetail"
+      is-detail-wrapped
+      :aria-disabled="isBusy || undefined"
+      data-testid="restore-purchases"
+      @open="onRestore"
+    />
   </SettingsGroup>
+  <RestoreNoticeSheet v-if="restoreNotice" :notice="restoreNotice" @close="restore.closeNotice()" />
   <SettingsGroup>
     <ValueRow :title="WORDS.termsOfUse" @open="emit('open-link', legal.terms)" />
     <ValueRow :title="WORDS.privacyPolicy" @open="emit('open-link', legal.privacy)" />
