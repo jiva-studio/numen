@@ -1,5 +1,8 @@
 package md.numen.notes;
 
+import com.android.billingclient.api.BillingClient.BillingResponseCode;
+import com.android.billingclient.api.Purchase.PurchaseState;
+import java.util.ArrayList;
 import java.util.List;
 
 /** PlayBillingMapping turns what Google Play reports, given as plain values, into the answers of the PlayBilling plugin. */
@@ -34,17 +37,42 @@ final class PlayBillingMapping {
 
     /** Returns one entry for each base plan, in the order of Google, at the price of its last pricing phase. */
     static List<PlanOffer> getPlanOffers(List<StoreOffer> offers) {
-        throw new UnsupportedOperationException("getPlanOffers");
+        List<PlanOffer> plans = new ArrayList<>();
+        for (StoreOffer offer : offers) {
+            if (offer.offerId() == null) {
+                StorePrice price = offer.pricingPhases().get(offer.pricingPhases().size() - 1);
+                plans.add(new PlanOffer(
+                        offer.productId(),
+                        offer.basePlanId(),
+                        price.formattedPrice(),
+                        price.priceMicros(),
+                        price.currency()));
+            }
+        }
+        return plans;
     }
 
     /** Returns the token that buys the base plan itself, or null when Google returned no such base plan. */
     static String getOfferToken(List<StoreOffer> offers, String productId, String basePlanId) {
-        throw new UnsupportedOperationException("getOfferToken");
+        for (StoreOffer offer : offers) {
+            if (offer.offerId() == null
+                    && offer.productId().equals(productId)
+                    && offer.basePlanId().equals(basePlanId)) {
+                return offer.offerToken();
+            }
+        }
+        return null;
     }
 
     /** Returns the purchases in the state PURCHASED, suspended ones too. */
     static List<StorePurchase> getPaidPurchases(List<StorePurchase> purchases) {
-        throw new UnsupportedOperationException("getPaidPurchases");
+        List<StorePurchase> paid = new ArrayList<>();
+        for (StorePurchase purchase : purchases) {
+            if (purchase.purchaseState() == PurchaseState.PURCHASED) {
+                paid.add(purchase);
+            }
+        }
+        return paid;
     }
 
     /**
@@ -52,6 +80,25 @@ final class PlayBillingMapping {
      * is the product the running purchase call waits for, null when none runs. purchases is null when Google gives none.
      */
     static PurchaseUpdate readUpdate(String waitingProductId, int responseCode, List<StorePurchase> purchases) {
-        throw new UnsupportedOperationException("readUpdate");
+        boolean isWaiting = waitingProductId != null;
+        if (responseCode == BillingResponseCode.USER_CANCELED) {
+            return new PurchaseUpdate(isWaiting ? Answer.CANCELLED : Answer.NONE, null, false);
+        }
+        List<StorePurchase> paid = responseCode == BillingResponseCode.OK && purchases != null
+                ? getPaidPurchases(purchases)
+                : List.of();
+        if (paid.isEmpty()) {
+            return new PurchaseUpdate(isWaiting ? Answer.FAILED : Answer.NONE, null, false);
+        }
+        String purchaseToken = null;
+        boolean isChanged = false;
+        for (StorePurchase purchase : paid) {
+            if (purchaseToken == null && isWaiting && purchase.productIds().contains(waitingProductId)) {
+                purchaseToken = purchase.purchaseToken();
+            } else {
+                isChanged = true;
+            }
+        }
+        return new PurchaseUpdate(purchaseToken == null ? Answer.NONE : Answer.PURCHASED, purchaseToken, isChanged);
     }
 }
