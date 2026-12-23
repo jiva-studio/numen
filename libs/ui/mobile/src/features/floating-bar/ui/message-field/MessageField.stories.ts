@@ -357,3 +357,30 @@ export const KeepsItsScrollWhileTypingInTheMiddle: Story = {
     await expect(field.value.endsWith('peas')).toBe(false)
   },
 }
+
+/** An edit taken back, which leaves the text as it was dictated, does not move the scroll. */
+export const KeepsItsScrollWhenAnEditIsTakenBack: Story = {
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: keyboard } = await import('vitest/browser')
+    const { release } = await startDictation(canvasElement)
+    const field = getField(canvasElement)
+    await hearFrame(LONG_TEXT)
+    await release()
+    manualDictation.end()
+    await waitForLayout()
+
+    const middle = Math.round(getScrollEnd(field) / 2)
+    await expect(middle).toBeGreaterThan(1)
+    field.scrollTop = middle
+    await keyboard.click(field)
+    await keyboard.keyboard('x')
+    await waitForLayout()
+    await expect(field.value).toHaveLength(LONG_TEXT.length + 1)
+    await keyboard.keyboard('{Backspace}')
+    await waitForLayout()
+    await expect(field).toHaveValue(LONG_TEXT)
+    await expect(Math.abs(field.scrollTop - middle)).toBeLessThanOrEqual(1)
+  },
+}

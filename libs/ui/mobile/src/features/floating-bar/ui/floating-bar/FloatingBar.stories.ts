@@ -7,6 +7,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ChevronLeft, Pencil } from '@lucide/vue'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
@@ -20,6 +21,7 @@ interface Knobs {
   isComposing: boolean
   hasPage: boolean
   isPinned: boolean
+  message?: string
   onOpenAvatar?: () => void
   onSend?: (text: string) => void
 }
@@ -35,8 +37,9 @@ const meta: Meta<Knobs> = {
       const view = ref(args.view)
       const query = ref('')
       const isSearching = ref(args.isSearching)
-      const message = ref('')
+      const message = ref(args.message ?? '')
       const isComposing = ref(args.isComposing)
+      const isPinned = ref(args.isPinned)
       const listen = useListeningStandIn(message)
       return {
         args,
@@ -45,6 +48,7 @@ const meta: Meta<Knobs> = {
         isSearching,
         message,
         isComposing,
+        isPinned,
         listen,
         views: VIEWS,
         avatar: AVATAR,
@@ -53,13 +57,14 @@ const meta: Meta<Knobs> = {
     },
     template: `
       <div style="display: flex; flex-direction: column; justify-content: flex-end; block-size: 100vh; background: linear-gradient(var(--numen-surface) 40%, var(--numen-edge))">
+        <button v-if="args.message" type="button" @click="isPinned = true">Open chat</button>
         <FloatingBar v-model:view="view" v-model:query="query" v-model:searching="isSearching"
           v-model:message="message" v-model:composing="isComposing"
-          :views="views" :avatar="avatar" :words="words" :has-page="args.hasPage" :is-pinned="args.isPinned"
+          :views="views" :avatar="avatar" :words="words" :has-page="args.hasPage" :is-pinned="isPinned"
           @open-avatar="args.onOpenAvatar?.()" @send="args.onSend?.($event)" @record="listen">
           <template #page>
             <FloatingButton label="Back"><ChevronLeft :size="22" aria-hidden="true" /></FloatingButton>
-            <FloatingButton v-if="!args.isPinned" label="Edit" text="Edit"><Pencil :size="20" aria-hidden="true" /></FloatingButton>
+            <FloatingButton v-if="!isPinned" label="Edit" text="Edit"><Pencil :size="20" aria-hidden="true" /></FloatingButton>
           </template>
         </FloatingBar>
       </div>
@@ -142,5 +147,27 @@ export const SwitchesOpensAndSends: Story = {
     await userEvent.type(field, 'Group my notes')
     await userEvent.click(canvas.getByRole('button', { name: 'Send; hold to talk' }))
     await expect(args.onSend).toHaveBeenCalledWith('Group my notes')
+  },
+}
+
+/** A chat opened over a long draft that was left scrolled to its start shows the end of the draft. */
+export const AChatOpensAtTheEndOfADraft: Story = {
+  args: { isComposing: true, message: [LONG, LONG, LONG].join(' ') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const field = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' })
+    await waitFor(() => expect(field.scrollHeight).toBeGreaterThan(field.clientHeight + 1))
+    field.focus()
+    field.scrollTop = 0
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(field.closest('[inert]')).not.toBeNull())
+    await userEvent.click(canvas.getByRole('button', { name: 'Open chat' }))
+    await waitFor(() => expect(field.closest('[inert]')).toBeNull())
+    await waitFor(() =>
+      expect(
+        field.scrollHeight - field.clientHeight - field.scrollTop,
+        'pixels below the visible part',
+      ).toBeLessThanOrEqual(1),
+    )
   },
 }
