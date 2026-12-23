@@ -108,14 +108,15 @@ Seven plugins register the tools an agent can call, each for its own subject. Th
 | Tool       | What it does                                                                                                                                                                                         | Effect |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | `tag_list` | list the tags of the frontmatter key `tags` as a tree read depth first, each with its depth and the number of notes that have it or a tag nested under it; `under` lists one tag and its nested tags | reads  |
-| `tag_add`  | add tags to the frontmatter key `tags` of up to 50 notes, each named by its path and read by the tool itself; a tag the note has, compared without case, is not added again; one result per note with its tags and fingerprint, a note changed during the call or failing not stopping the others | writes |
+| `tag_add`  | add tags to the frontmatter key `tags` of up to 50 notes, each named by its path and read by the tool itself; a note that has every tag in the same spelling is not written; a tag the note has in another case is an error for that note, which is unchanged; one result per note with its tags and fingerprint, a note changed during the call or failing not stopping the others | writes |
 | `tag_remove` | remove tags from the frontmatter key `tags` of one note, named by its path and read by the tool itself, and the key with its last tag; a tag nested under a removed tag stays; a tag the note does not have and a note changed during the call are rejected | writes |
+| `tag_rename` | rename a tag in every note of the vault that has it, found without regard to case, with the tags nested under it; the new name is written as given and may differ only in case; returns the number of notes changed, whether the new name was another tag of the vault, so the two are now one, and the notes that could not be written with the reason, a failed note not stopping the others; a tag no note has is rejected | writes |
 
 The plugin also adds the query functions `hasTag("Projects")`, the notes with the tag or a tag nested under it, `hasTagExactly("Projects")`, the notes with exactly that tag, and `hasAnyTag()`, the notes with any tag, to the language of `library_query`; the description of `library_query` names them while the plugin is enabled.
 
 A card is named by its card id and never by the place it is in, so the cards stay addressable when a deck is reordered during a run. Every write to a deck takes the fingerprint `card_read` returned, and is applied only to the deck that fingerprint identifies.
 
-The frontmatter of a note changes only through the tools: `note_read` returns the prose only, `note_create`, `note_write` and `note_edit` write the prose and reject a frontmatter block in it, the link tools change its `links:`, and `tag_add` and `tag_remove` its `tags` through the host's frontmatter write.
+The frontmatter of a note changes only through the tools: `note_read` returns the prose only, `note_create`, `note_write` and `note_edit` write the prose and reject a frontmatter block in it, the link tools change its `links:`, and `tag_add`, `tag_remove` and `tag_rename` its `tags` through the host's frontmatter write.
 
 ### How a tool is named
 

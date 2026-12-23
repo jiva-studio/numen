@@ -1,12 +1,14 @@
-// Package edittags adds tags to and removes tags from the frontmatter key tags of notes. Each note is read, and
-// written through the host against the state that read returned.
+// Package edittags adds, removes and renames tags in the frontmatter key tags of notes. Each note is read, and written
+// through the host against the state that read returned.
 package edittags
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -18,6 +20,14 @@ import (
 
 // MaxNotes is the most notes one Add changes.
 const MaxNotes = 50
+
+// writeLimit is the most notes one call to the host writes.
+const writeLimit = 1000
+
+// Reader returns the tags of every note of a vault that has tags, by path.
+type Reader interface {
+	GetMap(ctx context.Context, id domain.VaultID) (map[string][]string, error)
+}
 
 // FileReader reads the content of a file of a vault and its state.
 type FileReader interface {
@@ -50,19 +60,29 @@ type Result struct {
 	Err         error
 }
 
-// UseCase adds and removes the tags of the notes of the vaults open returns.
-type UseCase struct {
-	open func(id domain.VaultID) Vault
+// RenameResult is the outcome of a rename in a vault: the number of notes changed, whether to was another tag of the
+// vault before it, and one Result with an error for each note that could not be written, in path order.
+type RenameResult struct {
+	ChangedCount int
+	IsMerged     bool
+	Failures     []Result
 }
 
-// New returns the use case over the vaults open returns.
-func New(open func(id domain.VaultID) Vault) *UseCase {
-	return &UseCase{open: open}
+// UseCase adds, removes and renames the tags of the notes of the vaults open returns.
+type UseCase struct {
+	reader Reader
+	open   func(id domain.VaultID) Vault
+}
+
+// New returns the use case over the tags reader gives and the vaults open returns.
+func New(reader Reader, open func(id domain.VaultID) Vault) *UseCase {
+	return &UseCase{reader: reader, open: open}
 }
 
 // Add appends the tags of each change that its note does not have, in the order given, and returns one Result for
 // each change, in order. A change that is invalid, names no note or whose note changes between its read and its
-// write gets an error in its Result and does not stop the others. It accepts at most MaxNotes changes.
+// write gets an error in its Result and does not stop the others; so does a change with a tag its note has in another
+// spelling. A note that has every tag of its change is not written. It accepts at most MaxNotes changes.
 func (u *UseCase) Add(ctx context.Context, id domain.VaultID, changes []Change) ([]Result, error) {
 	if len(changes) == 0 {
 		return nil, errors.New("notes is required")
@@ -71,7 +91,11 @@ func (u *UseCase) Add(ctx context.Context, id domain.VaultID, changes []Change) 
 		return nil, fmt.Errorf("%d notes is more than %d", len(changes), MaxNotes)
 	}
 	return u.apply(ctx, id, changes, func(current, given []string) ([]string, error) {
-		return tags.Add(current, given), nil
+		next, conflicting := tags.Add(current, given)
+		if len(conflicting) > 0 {
+			return nil, fmt.Errorf("the note has %s in another spelling; tag_rename changes the spelling of a tag", strings.Join(conflicting, ", "))
+		}
+		return next, nil
 	})
 }
 
@@ -91,6 +115,81 @@ func (u *UseCase) Remove(ctx context.Context, id domain.VaultID, change Change) 
 	return results[0], results[0].Err
 }
 
+// Rename renames the tag from to to, with the tags nested under it, in every note of the vault that has any of them.
+// An empty name and a tag no note has are errors. A note that cannot be written does not stop the others, and a note
+// that has the new name already is not written.
+func (u *UseCase) Rename(ctx context.Context, id domain.VaultID, from, to string) (RenameResult, error) {
+	from, to = tags.Clean(from), tags.Clean(to)
+	if from == "" {
+		return RenameResult{}, errors.New("from is required")
+	}
+	if to == "" {
+		return RenameResult{}, errors.New("to is required")
+	}
+	notes, err := u.reader.GetMap(ctx, id)
+	if err != nil {
+		return RenameResult{}, fmt.Errorf("read the tags of the notes: %w", err)
+	}
+	paths := listTaggedPaths(notes, from)
+	if len(paths) == 0 {
+		return RenameResult{}, fmt.Errorf("no note has the tag %s", from)
+	}
+	vault := u.open(id)
+	result := RenameResult{ChangedCount: 0, IsMerged: hasOtherTag(notes, from, to), Failures: nil}
+	for batch := range slices.Chunk(paths, writeLimit) {
+		changedCount, failures := renameNotes(ctx, vault, batch, from, to)
+		result.ChangedCount += changedCount
+		result.Failures = append(result.Failures, failures...)
+	}
+	return result, nil
+}
+
+func listTaggedPaths(notes map[string][]string, parent string) []string {
+	var paths []string
+	for _, notePath := range slices.Sorted(maps.Keys(notes)) {
+		if slices.ContainsFunc(notes[notePath], func(tag string) bool { return tags.IsUnder(tag, parent) }) {
+			paths = append(paths, notePath)
+		}
+	}
+	return paths
+}
+
+func hasOtherTag(notes map[string][]string, from, to string) bool {
+	for _, list := range notes {
+		if slices.ContainsFunc(list, func(tag string) bool { return tags.IsUnder(tag, to) && !tags.IsUnder(tag, from) }) {
+			return true
+		}
+	}
+	return false
+}
+
+func renameNotes(ctx context.Context, vault Vault, paths []string, from, to string) (changedCount int, failures []Result) {
+	results := make([]Result, len(paths))
+	var writes []pending
+	for i, notePath := range paths {
+		results[i] = Result{Path: notePath, Tags: nil, Fingerprint: "", Err: nil}
+		current, baseline, err := readTags(ctx, vault.Files, notePath)
+		if err != nil {
+			results[i].Err = err
+			continue
+		}
+		if next := tags.Rename(current, from, to); !slices.Equal(next, current) {
+			writes = append(writes, pending{index: i, write: createWrite(notePath, next, baseline)})
+		}
+	}
+	if err := writeTags(ctx, vault.Properties, writes, results); err != nil {
+		for _, one := range writes {
+			results[one.index].Err = err
+		}
+	}
+	for _, one := range writes {
+		if results[one.index].Err == nil {
+			changedCount++
+		}
+	}
+	return changedCount, slices.DeleteFunc(results, func(one Result) bool { return one.Err == nil })
+}
+
 // pending is a change that passed its checks and the write that makes it.
 type pending struct {
 	index int
@@ -105,16 +204,24 @@ func (u *UseCase) apply(
 	var writes []pending
 	for i, change := range changes {
 		results[i] = Result{Path: change.Path, Tags: nil, Fingerprint: "", Err: nil}
-		write, next, err := createWrite(ctx, vault.Files, change, edit)
+		if err := checkChange(change); err != nil {
+			results[i].Err = err
+			continue
+		}
+		current, baseline, err := readTags(ctx, vault.Files, change.Path)
 		if err != nil {
 			results[i].Err = err
 			continue
 		}
-		results[i].Tags = next
-		writes = append(writes, pending{index: i, write: write})
-	}
-	if len(writes) == 0 {
-		return results, nil
+		next, err := edit(current, change.Tags)
+		if err != nil {
+			results[i].Err = err
+			continue
+		}
+		results[i].Tags, results[i].Fingerprint = next, baseline.Hash
+		if !slices.Equal(next, current) {
+			writes = append(writes, pending{index: i, write: createWrite(change.Path, next, baseline)})
+		}
 	}
 	if err := writeTags(ctx, vault.Properties, writes, results); err != nil {
 		return nil, err
@@ -122,26 +229,12 @@ func (u *UseCase) apply(
 	return results, nil
 }
 
-func createWrite(
-	ctx context.Context, files FileReader, change Change, edit func(current, given []string) ([]string, error),
-) (host.FrontmatterWrite, []string, error) {
-	if err := checkChange(change); err != nil {
-		return host.FrontmatterWrite{}, nil, err
-	}
-	have, baseline, err := readTags(ctx, files, change.Path)
-	if err != nil {
-		return host.FrontmatterWrite{}, nil, err
-	}
-	next, err := edit(have, change.Tags)
-	if err != nil {
-		return host.FrontmatterWrite{}, nil, err
-	}
+func createWrite(notePath string, list []string, baseline domain.FileStat) host.FrontmatterWrite {
 	var value any
-	if len(next) > 0 {
-		value = next
+	if len(list) > 0 {
+		value = list
 	}
-	write := host.FrontmatterWrite{Path: change.Path, Values: map[string]any{tags.FrontmatterKey: value}, Baseline: baseline}
-	return write, next, nil
+	return host.FrontmatterWrite{Path: notePath, Values: map[string]any{tags.FrontmatterKey: value}, Baseline: baseline}
 }
 
 func checkChange(change Change) error {
@@ -182,6 +275,9 @@ func readTags(ctx context.Context, files FileReader, notePath string) ([]string,
 }
 
 func writeTags(ctx context.Context, writer PropertyWriter, writes []pending, results []Result) error {
+	if len(writes) == 0 {
+		return nil
+	}
 	batch := make([]host.FrontmatterWrite, len(writes))
 	for i, one := range writes {
 		batch[i] = one.write
@@ -196,7 +292,7 @@ func writeTags(ctx context.Context, writer PropertyWriter, writes []pending, res
 	for n, outcome := range outcomes {
 		result := &results[writes[n].index]
 		if outcome.Err != nil {
-			result.Tags, result.Err = nil, describeWriteError(result.Path, outcome.Err)
+			result.Tags, result.Fingerprint, result.Err = nil, "", describeWriteError(result.Path, outcome.Err)
 			continue
 		}
 		result.Fingerprint = outcome.Stat.Hash

@@ -100,7 +100,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### tag
 
 - Is: A name in the frontmatter key `tags` of a note, a list or a single text. A slash nests a tag under another (`Projects/Web` is under `Projects`). Two spellings that differ only in case, in Unicode composition or by a leading `#` are one tag. Plugin "Tags".
-- Actions: agent tools `tag_list` "List tags", `tag_add` "Add tags" and `tag_remove` "Remove tags".
+- Actions: agent tools `tag_list` "List tags", `tag_add` "Add tags", `tag_remove` "Remove tags" and `tag_rename` "Rename tag". A rename covers every note of the vault and the tags nested under the tag, and is the one way to change the case of a tag.
 - Not: a `#word` in the body of a note is not a tag. Not a note type.
 
 ### note tab

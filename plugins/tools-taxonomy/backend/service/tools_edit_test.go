@@ -100,7 +100,7 @@ func TestTagAddAppendsTheTagsToEachNoteAndListsThem(t *testing.T) {
 
 	var out service.TagAddOutput
 	failure := p.callTool(t, "tag_add", `{"notes":[`+
-		`{"path":"Quay.md","tags":["harbor","Projects/Web"]},`+
+		`{"path":"Quay.md","tags":["Harbor","Projects/Web"]},`+
 		`{"path":"Dock.md","tags":["#Ships"]}]}`, &out)
 	if failure != "" {
 		t.Fatal(failure)
@@ -153,6 +153,57 @@ func TestTagAddRejectsANoteChangedDuringTheCallAndWritesTheOthers(t *testing.T) 
 	p.requireContent(t, "Quay.md", edited)
 	p.requireContent(t, "Map.png", "png")
 	p.requireContent(t, "Dock.md", "---\ntags:\n  - Ships\n---\n# Dock\n")
+}
+
+func TestTagAddRejectsATagTheNoteHasInAnotherCaseAndWritesTheOthers(t *testing.T) {
+	quay := "---\ntags: [river]\n---\nThe quay.\n"
+	p := newWritingPlugin(t, map[string]string{"Quay.md": quay, "Dock.md": "# Dock\n"})
+
+	var out service.TagAddOutput
+	if failure := p.callTool(t, "tag_add", `{"notes":[`+
+		`{"path":"Quay.md","tags":["River"]},`+
+		`{"path":"Dock.md","tags":["River"]}]}`, &out); failure != "" {
+		t.Fatal(failure)
+	}
+
+	if len(out.Results) != 2 || !strings.Contains(out.Results[0].Error, "river") ||
+		!strings.Contains(out.Results[0].Error, "tag_rename") || out.Results[0].Tags != nil ||
+		out.Results[1].Error != "" || !slices.Equal(out.Results[1].Tags, []string{"River"}) {
+		t.Errorf("tag_add answered %+v, want an error for Quay.md that names river and tag_rename, and Dock.md written", out.Results)
+	}
+	p.requireContent(t, "Quay.md", quay)
+	p.requireContent(t, "Dock.md", "---\ntags:\n  - River\n---\n# Dock\n")
+}
+
+func TestTagAddWritesNoTagOfANoteThatHasOneInAnotherCase(t *testing.T) {
+	quay := "---\ntags: [river]\n---\n"
+	p := newWritingPlugin(t, map[string]string{"Quay.md": quay})
+
+	var out service.TagAddOutput
+	if failure := p.callTool(t, "tag_add", `{"notes":[{"path":"Quay.md","tags":["Harbor","River"]}]}`, &out); failure != "" {
+		t.Fatal(failure)
+	}
+
+	if len(out.Results) != 1 || !strings.Contains(out.Results[0].Error, "river") {
+		t.Errorf("tag_add answered %+v, want an error that names river", out.Results)
+	}
+	p.requireContent(t, "Quay.md", quay)
+}
+
+func TestTagAddOfATagTheNoteHasSucceedsWithoutAWrite(t *testing.T) {
+	quay := "---\ntags: [Harbor, Ships]\n---\nThe quay.\n"
+	p := newWritingPlugin(t, map[string]string{"Quay.md": quay})
+
+	var out service.TagAddOutput
+	if failure := p.callTool(t, "tag_add", `{"notes":[{"path":"Quay.md","tags":["#Ships","Harbor"]}]}`, &out); failure != "" {
+		t.Fatal(failure)
+	}
+
+	p.requireContent(t, "Quay.md", quay)
+	if len(out.Results) != 1 || out.Results[0].Error != "" || !slices.Equal(out.Results[0].Tags, []string{"Harbor", "Ships"}) ||
+		out.Results[0].Fingerprint != p.getFingerprint(t, "Quay.md") {
+		t.Errorf("tag_add answered %+v, want the tags and the fingerprint the note has", out.Results)
+	}
 }
 
 func TestTagAddRejectsMoreThanFiftyNotes(t *testing.T) {

@@ -508,3 +508,70 @@ func TestExecuteDeduplicatesAndCapsRecent(t *testing.T) {
 func newUseCase(reader settags.Reader, open func(domain.VaultID) settags.Vault) *settags.UseCase {
 	return settags.New(reader, open, storefile.Recent{})
 }
+
+// limitedWriter writes frontmatter as the host does: a call with more than 1000 notes is an error. With laterErr set, every
+// call after the first is that error.
+type limitedWriter struct {
+	stubWriter
+	laterErr error
+}
+
+func (w *limitedWriter) WriteFrontmatter(ctx context.Context, writes []host.FrontmatterWrite) ([]host.FrontmatterResult, error) {
+	if len(writes) > 1000 {
+		return nil, fmt.Errorf("too many notes: %d", len(writes))
+	}
+	if w.calls > 0 {
+		w.err = w.laterErr
+	}
+	return w.stubWriter.WriteFrontmatter(ctx, writes)
+}
+
+func createTaggedNotes(count int) (paths []string, current map[string][]string) {
+	current = map[string][]string{}
+	for i := range count {
+		path := fmt.Sprintf("Note %04d.md", i)
+		paths = append(paths, path)
+		current[path] = []string{"Port"}
+	}
+	return paths, current
+}
+
+func TestExecuteWritesMoreNotesThanTheLimitOfOneHostCall(t *testing.T) {
+	paths, current := createTaggedNotes(1001)
+	writer := &limitedWriter{}
+	uc := newUseCase(stubReader{tags: current}, func(domain.VaultID) settags.Vault {
+		return settags.Vault{Properties: writer, Store: &stubStore{}}
+	})
+
+	results, err := uc.Execute(t.Context(), vaultID, paths, []string{"Port"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(writer.writes) != 1001 || writer.writes[1000].Path != "Note 1000.md" {
+		t.Errorf("the host got %d writes, want one for each of the 1001 notes", len(writer.writes))
+	}
+	if last := results[1000]; last.Err != nil || len(last.Tags) != 0 {
+		t.Errorf("the result of the last note is %+v, want no tag and no error", last)
+	}
+}
+
+func TestExecuteReportsTheNotesOfALaterHostCallThatFails(t *testing.T) {
+	paths, current := createTaggedNotes(1001)
+	errStopped := errors.New("the host stopped")
+	uc := newUseCase(stubReader{tags: current}, func(domain.VaultID) settags.Vault {
+		return settags.Vault{Properties: &limitedWriter{laterErr: errStopped}, Store: &stubStore{}}
+	})
+
+	results, err := uc.Execute(t.Context(), vaultID, paths, []string{"Port"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first := results[0]; first.Err != nil || len(first.Tags) != 0 {
+		t.Errorf("the result of the first note is %+v, want no tag and no error", first)
+	}
+	if last := results[1000]; !errors.Is(last.Err, errStopped) || !slices.Equal(last.Tags, []string{"Port"}) {
+		t.Errorf("the result of the last note is %+v, want the tag Port and the error of the host", last)
+	}
+}

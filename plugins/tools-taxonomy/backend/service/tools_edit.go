@@ -23,9 +23,9 @@ type TagAddInput struct {
 // it unchanged.
 type TagNoteResult struct {
 	Path        string   `json:"path" jsonschema:"path of the note"`
-	Tags        []string `json:"tags,omitempty" jsonschema:"the tags of the note after the call; absent when the note was not written"`
-	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"fingerprint of the note after the write, which note_write and note_edit take; absent when the note was not written"`
-	Error       string   `json:"error,omitempty" jsonschema:"why the note was not written"`
+	Tags        []string `json:"tags,omitempty" jsonschema:"the tags of the note after the call; absent with an error"`
+	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"fingerprint of the note after the call, which note_write and note_edit take; absent with an error"`
+	Error       string   `json:"error,omitempty" jsonschema:"why the tags were not added; the note is unchanged"`
 }
 
 type TagAddOutput struct {
@@ -48,8 +48,10 @@ func registerTagAdd(registry *tools.Registry, editor *edittags.UseCase) error {
 		Name:  "tag_add",
 		Title: "Add tags",
 		Description: "Add tags to up to 50 notes, in the frontmatter key tags of each note. A tag nests under another with " +
-			"a slash, as Projects/Web under Projects; a tag the note has, compared without case, is not added again. " +
-			"The notes need not be read first. A note that changes while its tags are written is left unchanged and gets " +
+			"a slash, as Projects/Web under Projects. A tag is the same tag in any case: a tag the note has in the same " +
+			"spelling is not added again, and a tag it has in another case, as river for River, is an error for that note, " +
+			"which gets none of its tags; tag_rename changes the case of a tag. A note that has every tag given is not " +
+			"written. The notes need not be read first. A note that changes while its tags are written is left unchanged and gets " +
 			"an error; call again for it. Each note gets its own result, and a note that fails does not stop the others.",
 		Effect:       tools.ReadWrite,
 		Instructions: nil,

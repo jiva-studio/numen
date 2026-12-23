@@ -59,6 +59,9 @@ func newTools(cache *tagcache.Caches, editor *edittags.UseCase) (*tools.Registry
 	if err := registerTagRemove(registry, editor); err != nil {
 		return nil, err
 	}
+	if err := registerTagRename(registry, editor); err != nil {
+		return nil, err
+	}
 	return registry, nil
 }
 
