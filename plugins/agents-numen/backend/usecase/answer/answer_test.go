@@ -417,7 +417,7 @@ func readChunks(frames []*acp.TaskFrame) (text string, messageIDs []string) {
 	return text, messageIDs
 }
 
-func TestAnAnswerCutOffAtTheLengthLimitIsContinuedInTheSameMessage(t *testing.T) {
+func TestACutAnswerContinuesInTheSameMessage(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("The ferry le"), cutReply("aves at "), textReply("nine.")}}
 	answerer, _ := newAnswerer(t, chat, &fakeTools{})
 
@@ -440,7 +440,7 @@ func TestAnAnswerCutOffAtTheLengthLimitIsContinuedInTheSameMessage(t *testing.T)
 	}
 }
 
-func TestAToolCallCutOffAtTheLengthLimitDoesNotRunAndIsAskedForAgain(t *testing.T) {
+func TestACutToolCallIsAskedForAgain(t *testing.T) {
 	partial := conversation.ToolCall{ID: "1", Name: "note_read", Arguments: `{"path":"Tri`}
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("", partial), noteCallReply("2", "note_read", "Trips/Ferry.md"), textReply("done")}}
 	tools := &fakeTools{}
@@ -459,7 +459,7 @@ func TestAToolCallCutOffAtTheLengthLimitDoesNotRunAndIsAskedForAgain(t *testing.
 	}
 }
 
-func TestAContinuationThatAddsNoTextStopsAtMaxTokens(t *testing.T) {
+func TestAnEmptyContinuationStopsAtMaxTokens(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("long"), cutReply("")}}
 	answerer, _ := newAnswerer(t, chat, &fakeTools{})
 
@@ -470,7 +470,7 @@ func TestAContinuationThatAddsNoTextStopsAtMaxTokens(t *testing.T) {
 	}
 }
 
-func TestAnAnswerContinuedToTheLimitOfStepsKeepsItsText(t *testing.T) {
+func TestTheStepLimitKeepsTheTextOfACutAnswer(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("la ")}}
 	answerer := newAnswererOf(t, chat, &fakeTools{}, staticSettings{value: settings.Settings{MaxSteps: 3}}, clock.System{})
 
