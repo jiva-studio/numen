@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,6 +35,11 @@ func New(getDir func() (string, error)) Folder {
 	return Folder{getDir: getDir}
 }
 
+// LogError logs a failure of the folder: the conversation continues from memory until the plugin stops.
+func LogError(err error) {
+	slog.Warn("the folder of the conversations failed", "error", err)
+}
+
 // Read returns the transcript kept for the conversation and when it was last used, and no messages where none is kept.
 func (f Folder) Read(id string) ([]conversation.Message, time.Time, error) {
 	folder, isGranted := f.getPath()
@@ -56,7 +62,7 @@ func (f Folder) Read(id string) ([]conversation.Message, time.Time, error) {
 	if err := json.Unmarshal(data, &stored); err != nil {
 		return nil, time.Time{}, fmt.Errorf("read a transcript: %w", err)
 	}
-	return readStored(stored), info.ModTime(), nil
+	return readDocument(stored), info.ModTime(), nil
 }
 
 // Write keeps the transcript of the conversation, whole, as last used at usedAt.
@@ -65,7 +71,7 @@ func (f Folder) Write(id string, messages []conversation.Message, usedAt time.Ti
 	if !isGranted {
 		return nil
 	}
-	data, err := json.Marshal(createStored(messages))
+	data, err := json.Marshal(createDocument(messages))
 	if err != nil {
 		return fmt.Errorf("write a transcript: %w", err)
 	}

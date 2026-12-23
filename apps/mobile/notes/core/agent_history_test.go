@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
-// sendAgentMessage sends a message of the conversation about the vault to the one agent of the phone.
 func sendAgentMessage(ctx context.Context, t *testing.T, p *phone, vaultID, conversation, prompt string) {
 	t.Helper()
 	client := numenv1connect.NewConnectionCallServiceClient(

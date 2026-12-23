@@ -153,8 +153,6 @@ func TestEveryDeviceDetectsTheOneConnectionOfTheAgent(t *testing.T) {
 	}
 }
 
-// startAgentProcess starts the plugin as the host does, over the data directory it was granted, and returns its
-// address and the shutdown the host asks a process it stops for.
 func startAgentProcess(t *testing.T, model *fakeModel, dataDir string) (string, func()) {
 	t.Helper()
 	hostURL := (&fakeHost{}).serve(t)

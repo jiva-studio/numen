@@ -36,7 +36,7 @@ func isKept(t *testing.T, folder transcriptfile.Folder, id string) bool {
 	return len(messages) > 0
 }
 
-func TestATranscriptIsReadAsItWasWritten(t *testing.T) {
+func TestReadAfterWriteReturnsTheTranscript(t *testing.T) {
 	folder, path := newFolder(t)
 	want := []conversation.Message{
 		{Role: "user", Text: "When does the ferry leave?"},
@@ -58,7 +58,7 @@ func TestATranscriptIsReadAsItWasWritten(t *testing.T) {
 	}
 }
 
-func TestAConversationThatWasNotKeptReadsAsNone(t *testing.T) {
+func TestReadOfAnUnknownConversationReturnsNoMessages(t *testing.T) {
 	folder, _ := newFolder(t)
 
 	if isKept(t, folder, "ferry") {
@@ -117,7 +117,7 @@ func TestAFolderThatCannotBeUsedIsAnError(t *testing.T) {
 	}
 }
 
-func TestWithoutADataFolderNothingIsKept(t *testing.T) {
+func TestAMissingDataFolderStoresNothing(t *testing.T) {
 	folder := transcriptfile.New(func() (string, error) { return "", errors.New("no folder granted") })
 
 	write(t, folder, "ferry", getMorning())

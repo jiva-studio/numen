@@ -98,7 +98,7 @@ func TestAPluginStopsAfterTheIdleLimitOfItsManifest(t *testing.T) {
 
 // A plugin asks for its release from inside a listing, when no other call has reached it yet, while the host
 // already holds it for a task on its way.
-func TestAReleaseAskedFromAListingKeepsThePluginATaskHolds(t *testing.T) {
+func TestAReleaseDuringATaskIsDropped(t *testing.T) {
 	host := newAtlasHost(t, testsupport.NewClock(), 0)
 	listing, err := host.Management.Activation.EnsureActiveForQuestion(t.Context(), atlasPlugin, getTestHolder())
 	if err != nil {
@@ -118,7 +118,7 @@ func TestAReleaseAskedFromAListingKeepsThePluginATaskHolds(t *testing.T) {
 	}
 }
 
-func TestWorkOfThePluginItselfDoesNotCancelTheReleaseAskedFromACall(t *testing.T) {
+func TestAnOwnLeaseDoesNotCancelTheRelease(t *testing.T) {
 	host := newAtlasHost(t, testsupport.NewClock(), 0)
 	startAtlas(t, host.Management)
 	token := endpointOf(host.Management, atlasPlugin).Token

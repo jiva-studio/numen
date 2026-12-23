@@ -62,7 +62,7 @@ type agent struct {
 func newAgent(reach host, transcripts ports.Transcripts) (*agent, error) {
 	store := new(hostsettings.Store)
 	answerer, err := answer.New(answer.Parts{
-		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Transcripts: transcripts, Clock: clock.System{},
+		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Transcripts: transcripts, ReportError: transcriptfile.LogError, Clock: clock.System{},
 		ReadScreenContext: screencontext.ReadScreenContext,
 	})
 	if err != nil {

@@ -1,7 +1,6 @@
 package answer
 
 import (
-	"log/slog"
 	"sync"
 	"time"
 
@@ -27,16 +26,17 @@ type keptTranscript struct {
 }
 
 // history keeps the transcript of each conversation in memory and in the store, where a plugin that was started again
-// finds it. A store that fails is logged, and the conversation continues from memory.
+// finds it. A failure of the store is reported, and the conversation continues from memory.
 type history struct {
 	mu            sync.Mutex
 	store         ports.Transcripts
+	reportError   func(error)
 	clock         ports.Clock
 	conversations map[string]*keptTranscript
 }
 
-func newHistory(store ports.Transcripts, clock ports.Clock) *history {
-	h := &history{mu: sync.Mutex{}, store: store, clock: clock, conversations: map[string]*keptTranscript{}}
+func newHistory(store ports.Transcripts, reportError func(error), clock ports.Clock) *history {
+	h := &history{mu: sync.Mutex{}, store: store, reportError: reportError, clock: clock, conversations: map[string]*keptTranscript{}}
 	h.pruneStore(clock.Now())
 	return h
 }
@@ -68,7 +68,7 @@ func (h *history) append(id string, transcript []conversation.Message) {
 	one.messages = trimHistory(append(one.messages, transcript...), historyBudget)
 	one.usedAt = now
 	if err := h.store.Write(id, one.messages, now); err != nil {
-		slog.Warn("keep the conversation for the next start", "error", err)
+		h.reportError(err)
 	}
 	h.pruneStore(now)
 }
@@ -80,7 +80,7 @@ func (h *history) find(id string, now time.Time) *keptTranscript {
 	}
 	messages, usedAt, err := h.store.Read(id)
 	if err != nil {
-		slog.Warn("read the conversation of an earlier start", "error", err)
+		h.reportError(err)
 		return nil
 	}
 	if len(messages) == 0 || now.Sub(usedAt) >= idleLimit {
@@ -100,7 +100,7 @@ func (h *history) keep(id string, messages []conversation.Message, usedAt time.T
 
 func (h *history) pruneStore(now time.Time) {
 	if err := h.store.Prune(now.Add(-idleLimit), maxConversations); err != nil {
-		slog.Warn("delete the conversations that ended", "error", err)
+		h.reportError(err)
 	}
 }
 

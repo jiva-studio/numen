@@ -95,13 +95,13 @@ func (a *adapter) Call(
 	return stream.Send(&v1.ProviderServiceCallResponse{Frame: &v1.ProviderServiceCallResponse_Failure{Failure: writeFailure(err)}})
 }
 
-// The process is released before the answer is sent: the host still holds the lease of the lookup then, and tells
-// by it a release from a call on its way to the plugin.
 func (a *adapter) runOperation(
 	ctx context.Context, operation Operation, request *v1.ProviderServiceCallRequest, send func(data []byte) error,
 ) ([]byte, error) {
 	ctx, answered := withLookup(ctx)
 	a.calls.begin()
+	// The release goes out before the answer: until then the host holds the lease of this call, and by it tells the call
+	// that asked for the release from another one on its way to the plugin.
 	defer a.calls.end(ctx, answered)
 	return operation(ctx, readCall(request.GetCall()), request.GetPayload(), send)
 }
