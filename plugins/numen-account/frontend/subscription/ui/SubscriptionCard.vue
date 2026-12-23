@@ -41,8 +41,8 @@ const { change, manage, unlink, openPage } = session.actions
 const { status, billing, phase } = session.account
 const { isChanging } = session
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
-const { canManage, canUnlink, canChange } = offers.actions
+const { buyOffers, canBuy, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
+const { canManage, canUpdatePayment, canUnlink, canChange } = offers.actions
 const { offer: renewOffer, canRenew, subscribeAgain } = renewal
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
@@ -73,7 +73,7 @@ const canChangeAccount = computed(
 
 /**
  * The dialog of the plans stays open when the server turns out to be away while it loads, so it says why it has no plans.
- * A subscription that starts closes it.
+ * A subscription that starts closes it, and so does one with a failed payment, because no plan can be bought then.
  */
 const isChoosingPlan = ref(false)
 
@@ -85,7 +85,7 @@ const isChoosingPlan = ref(false)
 const isStart = computed(
   () =>
     status.value === 'ready' &&
-    ((isChoosingPlan.value && session.account.phase.value !== 'active') ||
+    ((isChoosingPlan.value && canBuy.value) ||
       ((session.account.phase.value === 'none' || !isChosen.value) &&
         (canChoosePlan.value || canLinkKey.value))),
 )
@@ -231,9 +231,9 @@ function onOpenPage(url: string): void {
         :is-full="isFull"
       />
       <SubscriptionActions
-        :can-update-payment="status === 'ready' && phase === 'grace' && canManage"
+        :can-update-payment="canUpdatePayment"
         :can-renew="canRenew"
-        :is-ended="status === 'ready' && isEnded && !isStart"
+        :is-ended="canBuy && isEnded && !isStart"
         :renew-offer="renewOffer"
         :has-buy-offers="buyOffers.length > 0"
         :can-link-key="canLinkKey"

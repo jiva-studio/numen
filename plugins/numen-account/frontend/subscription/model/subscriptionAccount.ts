@@ -20,7 +20,10 @@ const NO_IDENTITY: SubscriptionResponse = {
   usedBytes: 0,
 }
 
-type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isCanceled'> & {
+type Billing = Pick<
+  SubscriptionResponse,
+  'role' | 'actions' | 'isCanceled' | 'store' | 'isPaymentFailed'
+> & {
   readonly isChosen?: boolean
 }
 
@@ -58,6 +61,17 @@ export function isChosen(account: SubscriptionAccount): boolean {
   return account.billing.value.isChosen === true
 }
 
+/** Whether the subscription was bought in an app store, where alone the person can renew or cancel it while it runs. */
+export function isInAppStore(account: SubscriptionAccount): boolean {
+  const { store } = account.billing.value
+  return store !== undefined && store !== 'website'
+}
+
+/** Whether a payment failed that the store may still charge, so the server refuses a new purchase. */
+export function isPaymentFailed(account: SubscriptionAccount): boolean {
+  return account.billing.value.isPaymentFailed === true
+}
+
 /** Takes the answer of the server: an account without an identity has no phase, plan or space. */
 export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionResponse): void {
   account.billing.value = answer.hasIdentity
@@ -65,6 +79,8 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
         role: answer.role,
         actions: answer.actions,
         isCanceled: answer.isCanceled,
+        store: answer.store,
+        isPaymentFailed: answer.isPaymentFailed,
         isChosen: answer.isChosen,
       }
     : {}

@@ -1073,7 +1073,6 @@ const PAYMENT_FAILED_IN_GRACE = {
 const getBadges = (wrapper: VueWrapper): string[] =>
   wrapper.findAll('.subscription__badge').map((one) => one.text())
 
-/** Every button of the card but the "..." menu, by the name it is announced with. */
 const getOfferedButtons = (wrapper: VueWrapper): string[] =>
   wrapper
     .findAll('button')
@@ -1134,6 +1133,29 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
       'I have a key',
     ])
   })
+})
+
+describe('SubscriptionCard of a device that chooses the account server', () => {
+  it.each([
+    ['in grace', { ...GOOGLE_PLAY_ON_LIGHT, ...PAYMENT_FAILED_IN_GRACE }, 'Payment failed'],
+    [
+      'read only',
+      { ...READ_ONLY_ON_LIGHT, store: 'website' as const, isPaymentFailed: true },
+      'Read only',
+    ],
+  ])(
+    'closes the plans when the subscription turns out to be %s after a failed payment',
+    async (_, response, badge) => {
+      const { wrapper, client } = await render(createResponse({ isChosen: false, phase: '' }))
+      client.getSubscription.mockResolvedValue(response)
+
+      await openBuyDialog(wrapper)
+
+      expect(findDialog('Choose a plan')).toBeUndefined()
+      expect(getBadges(wrapper)).toStrictEqual([badge])
+      expect(getRow(wrapper, 'Plan')).toContain('Light')
+    },
+  )
 })
 
 describe.each(['appStore', 'other'] as const)(
