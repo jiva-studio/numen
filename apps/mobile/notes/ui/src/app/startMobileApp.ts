@@ -1,7 +1,7 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
 import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { getNow, reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import { createIdentityApi, type IdentityApi } from '@/entities/identity'
 import {
@@ -141,6 +141,18 @@ function createLimitLineReader(health: PluginHealthApi): () => Promise<string | 
   }
 }
 
+async function readThemes(
+  transport: Parameters<typeof createThemeClients>[0],
+): Promise<ThemeSource | undefined> {
+  try {
+    return await createThemeSource(createThemeClients(transport))
+  } catch (error) {
+    // A phone whose themes cannot be read draws in the theme of Numen.
+    reportFailure(error)
+    return undefined
+  }
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, wire, syncService, accountService, computeService, dir, legal } =
@@ -150,13 +162,11 @@ export async function startMobileApp(): Promise<MobileServices> {
   const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
-  // A phone whose themes cannot be read draws in the theme of Numen.
-  const themes = await createThemeSource(createThemeClients(transport)).catch((error: unknown) => {
-    reportFailure(error)
-    return undefined
-  })
+  const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
   const identity = createIdentityApi(clients.identity)
+  const storage = createDevicePreferences()
+  const usage = createUsageApi(plugins, computeService, { storage, identity, getNow })
   const focus = createFocus()
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
@@ -205,7 +215,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     agent: createAgentApi(createAgentClients(transport), readLimitLine),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, syncService, () => openVault.value.id),
-    menu: { vaults, health, usage: createUsageApi(plugins, computeService) },
+    menu: { vaults, health, usage },
     openVault,
     themes,
     words: createRecoveryWordsApi(),
@@ -221,6 +231,6 @@ export async function startMobileApp(): Promise<MobileServices> {
       cloudData: createCloudDataApi(plugins, accountService),
       legal,
     },
-    device: { timer: browserTimer, keyboard: browserKeyboard, storage: createDevicePreferences() },
+    device: { timer: browserTimer, keyboard: browserKeyboard, storage },
   }
 }

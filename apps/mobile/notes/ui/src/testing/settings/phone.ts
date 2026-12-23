@@ -31,7 +31,7 @@ import {
 import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
 import StoryPlexPreview from './StoryPlexPreview.vue'
-import { NO_IDENTITY } from '../usage'
+import { getStoryNow, NO_IDENTITY } from '../usage'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
@@ -204,7 +204,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings: createPluginSettings(),
     subscription: createSubscriptionApi(plugins, 'test.account.service'),
-    usage: createUsageApi(plugins, 'test.compute.service'),
+    usage: createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow }),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search: createSearchSettingsApi(
       createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
