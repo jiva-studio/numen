@@ -139,6 +139,14 @@
   --numen-title-bar-gap: 0.25rem;
 }
 
+/* The room at the foot of a view that controls floating over it take, 0 where nothing floats. It is
+   registered as a length, so a script that places something in the view reads it in pixels. */
+@property --numen-float-above {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 :where(:root) {
   --numen-font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
