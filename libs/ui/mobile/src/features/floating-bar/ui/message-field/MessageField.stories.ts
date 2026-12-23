@@ -14,7 +14,7 @@ import { LONG } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { createManualTimer } from '@/shared/fixtures/timer'
 import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
-import { useListeningStandIn } from '../../fixtures/listening'
+import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
 import MessageField from './MessageField.vue'
 
@@ -42,21 +42,19 @@ const meta: Meta<Knobs> = {
     setup: () => {
       const text = ref(args.text)
       const isOpen = ref(args.isOpen)
-      const recognition = ref<{ draft: string; start: number }>()
-      const isFinishing = ref(false)
-      const listen = args.dictation
-        ? args.dictation.connect({ text, recognition, isFinishing })
-        : useListeningStandIn(text, recognition)
+      const { status, record } = args.dictation
+        ? args.dictation.connect(text)
+        : useSimulatedVoice(text, { stage: 'idle', text: '', error: null })
       const onRecord = (step: 'start' | 'stop' | 'cancel') => {
-        listen(step)
+        record(step)
         args.onRecord?.(step)
       }
-      return { args, text, isOpen, recognition, isFinishing, onRecord, words: BAR_WORDS.message }
+      return { args, text, isOpen, status, onRecord, words: BAR_WORDS.message }
     },
     template: `
       <div style="display: flex; flex-direction: column; justify-content: flex-end; block-size: 100vh; box-sizing: border-box; padding: 0 1rem var(--numen-float-bottom); background: linear-gradient(var(--numen-surface), var(--numen-edge))">
         <MessageField v-model="text" v-model:open="isOpen" :is-pinned="args.isPinned" :words="words" :timer="args.timer"
-          :dictation="{ error: null, recognition, isFinishing }"
+          :dictation="status"
           :start-inset="args.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem'"
           @send="args.onSend?.($event)" @record="onRecord" />
       </div>

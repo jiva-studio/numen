@@ -1,5 +1,5 @@
-/** The icon the agent button shows: the chat mark at rest, a microphone, or an arrow to send. */
-export type AgentIcon = 'chat' | 'microphone' | 'send'
+/** The icon the agent button shows: the chat mark at rest, a microphone, a stop mark, or an arrow to send. */
+export type AgentIcon = 'chat' | 'microphone' | 'stop' | 'send'
 
 /** What the agent button is filled with: glass at rest, the accent in a message field, the alarm while recording. */
 export type AgentTone = 'glass' | 'accent' | 'alarm'
@@ -11,12 +11,12 @@ export interface AgentState {
   readonly hasText: boolean
 }
 
-/** What a tap on the agent button does: open the message field, send its text, or nothing. */
-export type AgentTap = 'open' | 'send' | 'none'
+/** What a tap on the agent button does: open the message field, start or stop a dictation, or send the text. */
+export type AgentTap = 'open' | 'start' | 'stop' | 'send'
 
 /** The icon of the agent button in a state. */
 export function getAgentIcon(state: AgentState): AgentIcon {
-  if (state.isRecording) return 'microphone'
+  if (state.isRecording) return 'stop'
   if (!state.isOpen) return 'chat'
   return state.hasText ? 'send' : 'microphone'
 }
@@ -29,8 +29,21 @@ export function getAgentTone(state: AgentState): AgentTone {
 
 /** What a tap does in a state. */
 export function getAgentTap(state: AgentState): AgentTap {
+  if (state.isRecording) return 'stop'
   if (!state.isOpen) return 'open'
-  return state.hasText ? 'send' : 'none'
+  return state.hasText ? 'send' : 'start'
+}
+
+const AGENT_LABELS = {
+  open: 'openLabel',
+  start: 'talkLabel',
+  stop: 'stopLabel',
+  send: 'sendLabel',
+} as const
+
+/** Which of the words of a message field names the agent button in a state. */
+export function getAgentLabel(state: AgentState): (typeof AGENT_LABELS)[AgentTap] {
+  return AGENT_LABELS[getAgentTap(state)]
 }
 
 /** Whether a text has anything in it but blanks. */

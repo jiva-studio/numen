@@ -1,24 +1,29 @@
 <script setup lang="ts">
 /**
  * The agent button of a floating bar and the message field that grows out of
- * it. A tap opens the field and moves focus into it; with words in the field
- * a tap sends them. A finger held on the button records while it is down
- * (`record` start and stop). The field grows with its text up
+ * it. A tap opens the field and leaves the focus out of it, so no keyboard
+ * comes up; the next tap starts a dictation and one more stops it (`record`
+ * start and stop); with words in the field a tap sends them. While a dictation
+ * runs, waves take the row beside the button and the words appear above them.
+ * The field grows with its text up
  * to six lines and scrolls after that; a text of more than one line takes the
  * whole width, over a row with the buttons. A swipe down
  * or Escape closes the field and keeps its text as a draft. Clear, under a
  * long text, empties it. A pinned field stays open.
  */
-import { ArrowUp, MessageCircle, Mic } from '@lucide/vue'
-import { computed, useTemplateRef, watch } from 'vue'
+import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
+import { computed, useTemplateRef } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
 import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
+import { getAgentLabel } from '../../lib/agent'
 import { useDictationPreview } from '../../model/useDictationPreview'
 import { useFieldScroll } from '../../model/useFieldScroll'
 import { useMessageField } from '../../model/useMessageField'
 import { useWideField } from '../../model/useWideField'
+import DictateMoreButton from './DictateMoreButton.vue'
 import DictationPreview from './DictationPreview.vue'
+import DictationWaves from './DictationWaves.vue'
 import {
   MESSAGE_FIELD_WORDS,
   type DictationStatus,
@@ -33,9 +38,11 @@ const props = withDefaults(
     words?: MessageFieldWords
     timer?: Timer
     dictation?: DictationStatus | undefined
+    canDictateMore?: boolean
   }>(),
   {
     isPinned: false,
+    canDictateMore: false,
     startInset: '0rem',
     words: () => MESSAGE_FIELD_WORDS,
     timer: () => browserTimer,
@@ -58,52 +65,37 @@ const message = useMessageField({
   text,
   isOpen,
   isPinned: () => props.isPinned,
-  hasDictationStatus: () => props.dictation !== undefined,
-  timer: props.timer,
+  isRecording: () => props.dictation?.isRecording === true,
   send: (words) => emit('send', words),
   record: (step) => emit('record', step),
 })
 
-const { press, state, icon, tone } = message
+const { state, icon, tone } = message
 
-const agentLabel = computed(() => {
-  if (!state.value.isOpen) return props.words.openLabel
-  return state.value.hasText ? props.words.sendLabel : props.words.talkLabel
-})
+const agentLabel = computed(() => props.words[getAgentLabel(state.value)])
 
 const isFinishing = computed(() => props.dictation?.isFinishing === true)
+const hasWaves = computed(() => state.value.isRecording || isFinishing.value)
 const dictationPreview = useDictationPreview(text, () => props.dictation?.recognition, field)
 const { preview, scrollTop } = dictationPreview
 
-const isWide = useWideField(text, isOpen, () => {
-  const { clientHeight = 0 } = grow.value ?? {}
-  const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
-  return line > 0 && clientHeight > line * 1.5
-})
+const isWide = useWideField(text, isOpen, hasLines, () => hasWaves.value)
 const isLong = useFieldScroll(field, {
   text,
   isWide,
   isOpen: () => state.value.isOpen,
   getRecognition: () => props.dictation?.recognition,
 })
-const canClear = computed(
-  () => state.value.isOpen && isWide.value && !state.value.isRecording && !isFinishing.value,
+const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.value)
+const hasMicrophone = computed(
+  () => props.canDictateMore && state.value.isOpen && state.value.hasText && !hasWaves.value,
 )
 
 let swipeFrom: number | null = null
 
-/* --------------------------------- Hooks ---------------------------------- */
-watch(
-  isOpen,
-  (open) => {
-    if (open && !press.isHeld.value) field.value?.focus()
-  },
-  { flush: 'post' },
-)
-
 /* -------------------------------- Handlers -------------------------------- */
 function onClose(): void {
-  if (!props.isPinned && !isFinishing.value && !state.value.isRecording) message.close()
+  if (!props.isPinned && !hasWaves.value) message.close()
 }
 
 function onSwipeStart(event: PointerEvent): void {
@@ -118,16 +110,24 @@ function onSwipeEnd(event: PointerEvent): void {
   if (from !== null && isDismissSwipe(event.clientY - from)) onClose()
 }
 
-function onClear(): void {
+function onClear(event: MouseEvent): void {
   message.clear()
-  field.value?.focus()
+  // A click made by a key leaves the focus on Clear, which goes away.
+  if (event.detail === 0) agent.value?.focus()
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || props.isPinned || isFinishing.value) return
+  if (event.key !== 'Escape' || props.isPinned || hasWaves.value) return
   event.preventDefault()
   message.close()
   agent.value?.focus()
+}
+
+/* -------------------------------- Helpers --------------------------------- */
+function hasLines(): boolean {
+  const { clientHeight = 0 } = grow.value ?? {}
+  const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
+  return line > 0 && clientHeight > line * 1.5
 }
 </script>
 
@@ -138,7 +138,10 @@ function onKeyDown(event: KeyboardEvent): void {
   >
     <div
       class="message-field__box"
-      :class="{ 'message-field__box--wide': isWide }"
+      :class="{
+        'message-field__box--wide': isWide,
+        'message-field__box--two-buttons': hasMicrophone,
+      }"
       :style="{ marginInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
       @pointerdown="onSwipeStart"
@@ -156,9 +159,9 @@ function onKeyDown(event: KeyboardEvent): void {
             'message-field__input--long': isLong,
           }"
           rows="1"
-          :readonly="state.isRecording || isFinishing"
+          :readonly="hasWaves"
           :aria-busy="isFinishing || undefined"
-          :placeholder="state.isRecording ? words.listening : words.placeholder"
+          :placeholder="hasWaves ? '' : words.placeholder"
           @keydown="onKeyDown"
           @scroll="dictationPreview.onScroll"
         />
@@ -176,25 +179,43 @@ function onKeyDown(event: KeyboardEvent): void {
       <p v-if="dictation?.error" class="message-field__feedback" role="alert">
         {{ dictation.error }}
       </p>
-      <button v-if="canClear" type="button" class="message-field__clear" @click="onClear">
-        {{ words.clearLabel }}
-      </button>
+      <Transition name="message-field-waves">
+        <DictationWaves v-if="hasWaves" :level="state.isRecording ? (dictation?.level ?? 0) : 0" />
+      </Transition>
+      <Transition name="message-field-action">
+        <button
+          v-if="canClear"
+          type="button"
+          class="message-field__clear"
+          @pointerdown.prevent
+          @click="onClear"
+        >
+          {{ words.clearLabel }}
+        </button>
+      </Transition>
     </div>
+    <span class="message-field__label" role="status">
+      {{ state.isRecording ? words.listening : '' }}
+    </span>
+    <Transition name="message-field-action">
+      <DictateMoreButton
+        v-if="hasMicrophone"
+        :label="words.talkLabel"
+        @click="emit('record', 'start')"
+      />
+    </Transition>
     <FloatingButton
       ref="agent"
       class="message-field__agent"
       :tone="tone"
       :label="agentLabel"
       :disabled="isFinishing"
-      @pointerdown="press.onPointerDown"
-      @pointerup="press.onPointerUp"
-      @pointercancel="press.onPointerCancel"
-      @keydown="press.onKeyDown"
-      @click="press.onClick"
+      @click="message.onTap"
       @contextmenu.prevent
     >
       <MessageCircle v-if="icon === 'chat'" :size="24" fill="currentColor" aria-hidden="true" />
       <Mic v-else-if="icon === 'microphone'" :size="24" aria-hidden="true" />
+      <Square v-else-if="icon === 'stop'" :size="20" fill="currentColor" aria-hidden="true" />
       <ArrowUp v-else :size="24" aria-hidden="true" />
     </FloatingButton>
   </div>
@@ -265,6 +286,20 @@ function onKeyDown(event: KeyboardEvent): void {
   block-size: 0.25rem;
   border-radius: var(--numen-radius-pill);
   background: color-mix(in srgb, var(--numen-hushed) 45%, transparent);
+}
+
+.message-field-waves-leave-active {
+  transition: opacity 400ms ease;
+}
+
+/* Clear and the microphone stand where the waves were, so they come in after them. */
+.message-field-action-enter-active {
+  transition: opacity var(--numen-motion) ease 300ms;
+}
+
+.message-field-waves-leave-to,
+.message-field-action-enter-from {
+  opacity: 0;
 }
 
 .message-field__clear {
@@ -371,6 +406,10 @@ function onKeyDown(event: KeyboardEvent): void {
 
 .message-field--open .message-field__agent {
   transform: scale(0.714);
+}
+
+.message-field .message-field__box--two-buttons:not(.message-field__box--wide) {
+  padding-inline-end: 6.375rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

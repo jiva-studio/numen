@@ -21,6 +21,7 @@ import type { FloatingBarProps } from './FloatingBar.types'
 const props = withDefaults(defineProps<FloatingBarProps>(), {
   hasPage: false,
   isPinned: false,
+  canDictateMore: false,
 })
 
 const view = defineModel<string>('view', { default: '' })
@@ -105,6 +106,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :words="words.message"
       :timer="device?.timer ?? browserTimer"
       :dictation="device?.dictation"
+      :can-dictate-more="canDictateMore"
       @send="onSend"
       @record="onRecord"
     />

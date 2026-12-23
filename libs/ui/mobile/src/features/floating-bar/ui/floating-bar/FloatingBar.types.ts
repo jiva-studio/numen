@@ -19,6 +19,7 @@ export interface FloatingBarProps {
   readonly words: FloatingBarWords
   readonly hasPage?: boolean
   readonly isPinned?: boolean
+  readonly canDictateMore?: boolean
   readonly device?: {
     readonly timer?: Timer
     readonly keyboard?: Keyboard
