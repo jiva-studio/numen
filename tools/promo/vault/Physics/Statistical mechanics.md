@@ -1,7 +1,4 @@
 ---
-links:
-  - to: "[[Thermodynamics]]"
-    role: parent
 tags:
   - Framework
 ---

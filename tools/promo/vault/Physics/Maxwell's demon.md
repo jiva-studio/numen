@@ -1,13 +1,11 @@
 ---
 links:
-  - to: "[[Thermodynamics]]"
-    role: parent
-  - to: "[[The second law]]"
+  - to: "[[Szilard's engine]]"
+    role: child
+  - to: "[[Landauer 1961]]"
+    role: child
+  - to: "[[Information theory]]"
     role: jump
-    label: "challenges"
-  - to: "[[Shannon entropy]]"
-    role: jump
-    label: "requires"
 tags:
   - Paradox
 ---

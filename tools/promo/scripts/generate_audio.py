@@ -10,8 +10,7 @@ import subprocess
 import time
 import urllib.request
 
-PROJ_DIR = pathlib.Path(__file__).resolve().parent.parent / "project"
-ASSETS_DIR = PROJ_DIR / "assets"
+PROJ_DIR = pathlib.Path("/tmp/numen-promo")
 VOICE_ID = os.environ.get("ELEVENLABS_VOICE_ID", "SkTrsOLN0P3ZmVSoI2k7")  # Halit - Warm, Natural tone
 BGM_URL = os.environ.get("PROMO_BGM_URL", "https://assets.mixkit.co/music/1167/1167.mp3")
 KEY = os.environ.get("ELEVENLABS_API_KEY")
@@ -92,7 +91,7 @@ def main() -> None:
         prev_end = start_sec + dur
         print(f"OK {name} @ {start_sec:.2f}s (len={dur:.2f}s)")
 
-    vo_master = ASSETS_DIR / f"numen_vo_v4_{stamp}.mp3"
+    vo_master = PROJ_DIR / f"numen_vo_v4_{stamp}.mp3"
     inputs = ["-f", "lavfi", "-t", f"{total_dur:.3f}", "-i", "anullsrc=r=44100:cl=stereo"]
     filters = []
     mix_labels = ["[0:a]"]
@@ -109,7 +108,7 @@ def main() -> None:
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     bgm_raw = tmp_dir / f"bgm_raw_{stamp}.mp3"
-    bgm_final = ASSETS_DIR / f"numen_bgm_{stamp}.mp3"
+    bgm_final = PROJ_DIR / f"numen_bgm_{stamp}.mp3"
     req_dl = urllib.request.Request(BGM_URL, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req_dl, timeout=30) as r:
         bgm_raw.write_bytes(r.read())

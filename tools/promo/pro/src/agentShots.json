@@ -1,0 +1,22 @@
+{
+  "window": {
+    "part": {
+      "x": 762,
+      "y": 56,
+      "width": 418,
+      "height": 684
+    },
+    "typed": 35,
+    "answer": 91
+  },
+  "phone": {
+    "part": {
+      "x": 0,
+      "y": 560,
+      "width": 390,
+      "height": 284
+    },
+    "spoken": 8,
+    "added": 60
+  }
+}

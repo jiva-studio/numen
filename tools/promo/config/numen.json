@@ -43,9 +43,6 @@
   "md.numen.tools.taxonomy": {
     "enabled": true
   },
-  "md.numen.sync": {
-    "enabled": false
-  },
   "md.numen.tools.index.stats": {
     "enabled": false
   },
@@ -53,6 +50,10 @@
     "enabled": false
   },
   "md.numen.views.plex.graph": {
-    "focusSize": 1.48
+    "focusSize": 1.48,
+    "references": "off"
+  },
+  "md.numen.tools.sync": {
+    "enabled": false
   }
 }

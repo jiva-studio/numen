@@ -4,20 +4,21 @@ exec > /tmp/numen-promo/retake_s5.out 2>&1
 D=/tmp/numen-demo/demo_driver
 BASE=/tmp/numen-promo
 STAMP=$(date +%H%M%S)
-CARDS_TS=151610
-VAULT_ID="01JPHYSICS0000000000000001"
-NUMEN="/Users/akdasa/Projects/jiva-studio/numen/worktrees/promo-build/Numen.app/Contents/MacOS/numen"
+VAULT_ID="01JPHYS1CS0000000000000001"
+NUMEN="${NUMEN_BIN:-/Applications/Numen.app/Contents/MacOS/numen}"
 
 now_ms() { python3 -c "import time; print(int(time.time()*1000))"; }
 
 nohup caffeinate -u -t 180 >/dev/null 2>&1 </dev/null &
 osascript -e "tell application \"System Events\" to set visible of process \"Terminal\" to false"
 pkill -f "Openscreen" 2>/dev/null || true
-pkill -f "$NUMEN" 2>/dev/null || true
+pkill -f "numen -index $BASE/index.db" 2>/dev/null || true
 sleep 0.8
 
 rm -rf "$BASE/vault"
 cp -R "$BASE/template/Physics" "$BASE/vault"
+mkdir -p "$BASE/vault/.numen"
+echo "{\"v\": 1, \"id\": \"$VAULT_ID\"}" > "$BASE/vault/.numen/config.json"
 
 VAULT_ID="$VAULT_ID" DB="$BASE/index.db" python3 - << "PY"
 import json, os, sqlite3
@@ -108,19 +109,5 @@ T_FRAME0=$((T_KILL - RAW_DUR_MS))
 python3 "$BASE/build_promo.py" ramp "$S5_RAW" "$S5_OUT" "$S5_TSV" "$T_KILL" "$((T_CLICK - T_FRAME0 + 350))" "$((RAW_DUR_MS - 2200))" 12.0
 ffmpeg -y -sseof -0.5 -i "$S5_OUT" -frames:v 1 "$BASE/verify_s5_rich.png" >/dev/null 2>&1
 
-python3 "$BASE/build_promo.py" assemble "Numen Promo" "/Users/akdasa/Desktop/numen_promo_full.openscreen" \
-  "Title 1 - Write your notes" "$BASE/cards/card1_${CARDS_TS}.mp4" \
-  "Scene 1 - Write your notes" "$BASE/m_s1_154044.mp4" \
-  "Title 2 - Navigate by meaning" "$BASE/cards/card2_${CARDS_TS}.mp4" \
-  "Scene 2 - Navigate by meaning" "$BASE/m_s2_154044.mp4" \
-  "Title 3 - Ask your vault" "$BASE/cards/card3_${CARDS_TS}.mp4" \
-  "Scene 3 - Ask your vault" "$BASE/m_s3_154044.mp4" \
-  "Title 4 - Control your vault" "$BASE/cards/card_control_${CARDS_TS}.mp4" \
-  "Scene 4 - Control your vault" "$BASE/m_s4_154044.mp4" \
-  "Title 5 - Listen & transcribe" "$BASE/cards/card_transcribe_${CARDS_TS}.mp4" \
-  "Scene 5 - Listen & transcribe" "$S5_OUT" \
-  "Title 6 - Make it yours" "$BASE/cards/card_yours_${CARDS_TS}.mp4" \
-  "Scene 6 - Make it yours" "$BASE/m_s6_160303.mp4" \
-  "Outro - Numen" "$BASE/cards/card4_${CARDS_TS}.mp4"
-
+echo "S5_PATH=$S5_OUT"
 echo "RETAKE_S5_DONE"

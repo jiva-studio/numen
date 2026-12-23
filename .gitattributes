@@ -22,6 +22,10 @@ package-lock.json  linguist-generated=true -diff
 *.wav binary
 *.gz  binary
 
+# The voice, the music and the paper texture of the promo videos live in Git LFS.
+tools/promo/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+tools/promo/**/*.png filter=lfs diff=lfs merge=lfs -text
+
 # fixture vault bytes are the test: never normalised
 tests/** -text
 plugins/**/testdata/** -text
