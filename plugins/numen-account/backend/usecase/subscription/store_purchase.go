@@ -21,8 +21,11 @@ func NewPrepareStorePurchase(purchases ports.StorePurchases, choose Chooser) *Pr
 
 // Execute returns the id the app gives to the store with a purchase of the plan. An account whose subscription is not over
 // gets domain.ErrAlreadySubscribed.
-func (u *PrepareStorePurchase) Execute(_ context.Context, _ string, _ domain.Store) (string, error) {
-	return "", nil
+func (u *PrepareStorePurchase) Execute(ctx context.Context, plan string, store domain.Store) (string, error) {
+	if err := choose(ctx, u.choose); err != nil {
+		return "", err
+	}
+	return u.purchases.PrepareStorePurchase(ctx, plan, store)
 }
 
 // ReportStorePurchase reports a paid purchase to the server. It records no choice: the app reports by itself, and only
@@ -36,6 +39,6 @@ func NewReportStorePurchase(purchases ports.StorePurchases) *ReportStorePurchase
 
 // Execute returns the subscription of the account after the report. The refusals of the server are returned as it sent
 // them: domain.ErrAlreadySubscribed, ErrPurchaseOfOtherAccount, ErrPurchaseEnded and ErrUnknownPurchase.
-func (u *ReportStorePurchase) Execute(_ context.Context, _ domain.Store, _ string) (domain.State, error) {
-	return domain.State{}, nil
+func (u *ReportStorePurchase) Execute(ctx context.Context, store domain.Store, purchaseToken string) (domain.State, error) {
+	return u.purchases.ReportStorePurchase(ctx, store, purchaseToken)
 }

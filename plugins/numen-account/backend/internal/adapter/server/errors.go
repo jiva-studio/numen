@@ -50,6 +50,9 @@ func readError(err error) error {
 		{accountprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},
 		{accountprotocol.ErrKeyUsed, subscription.ErrKeyUsed},
 		{accountprotocol.ErrPaymentReversed, subscription.ErrPaymentReversed},
+		{accountprotocol.ErrPurchaseOfOtherAccount, subscription.ErrPurchaseOfOtherAccount},
+		{accountprotocol.ErrPurchaseEnded, subscription.ErrPurchaseEnded},
+		{accountprotocol.ErrUnknownPurchase, subscription.ErrUnknownPurchase},
 	} {
 		if errors.Is(err, item.wire) {
 			return refusal{error: err, kind: item.domain}

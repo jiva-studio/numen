@@ -271,7 +271,7 @@ type StorePurchaseError string
 const (
 	// StorePurchaseErrorAlreadySubscribed is an account with another subscription that is not over.
 	StorePurchaseErrorAlreadySubscribed StorePurchaseError = "alreadySubscribed"
-	// StorePurchaseErrorOtherIdentity is a purchase of another identity.
+	// StorePurchaseErrorOtherIdentity is a purchase whose subscription the server gave to another account before.
 	StorePurchaseErrorOtherIdentity StorePurchaseError = "otherIdentity"
 	// StorePurchaseErrorEnded is a purchase whose subscription is over, refunded or revoked.
 	StorePurchaseErrorEnded StorePurchaseError = "ended"

@@ -196,7 +196,7 @@ func TestPrepareStorePurchase_ChoosesTheServerAndReturnsThePurchaserID(t *testin
 	}
 }
 
-func TestPrepareStorePurchase_FailsTheCallForEveryRefusalOfTheServer(t *testing.T) {
+func TestPrepareStorePurchase_ReturnsEachServerError(t *testing.T) {
 	for name, one := range map[string]struct {
 		refuse refusal
 		want   sdkserver.ErrorCode

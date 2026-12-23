@@ -133,7 +133,7 @@ func TestStorePurchaseCalls_MapServerFailuresToTheErrorsOfThePackage(t *testing.
 	}
 }
 
-func TestReportStorePurchase_LeavesAReasonOfANewerServerUnnamed(t *testing.T) {
+func TestReportStorePurchase_KeepsAnUnknownReason(t *testing.T) {
 	t.Parallel()
 	for name, reason := range map[string]accountv1.StorePurchaseError{"unspecified": 0, "unknown": 99} {
 		client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: newPurchaseRefusal(t, reason)}, accountprotocol.Version))
