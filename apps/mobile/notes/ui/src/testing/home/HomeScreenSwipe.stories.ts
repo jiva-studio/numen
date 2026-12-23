@@ -51,7 +51,6 @@ const getView = (canvasElement: HTMLElement, name: ViewName) =>
 
 const getCenter = (element: Element) => getPointerPosition(element).clientX
 
-/** Waits until the view has slid in and fills the screen. */
 const waitForView = async (canvasElement: HTMLElement, name: ViewName) => {
   const phone = within(canvasElement).getByTestId('phone')
   const view = getView(canvasElement, name)
@@ -64,13 +63,11 @@ const getBrowserPosition = (canvasElement: HTMLElement, { across, down }: Place)
   return getBrowserPointerPosition({ x: clientX, y: clientY })
 }
 
-/** The browser that can be sent touches: Chromium under vitest. The other engines and Storybook have no touch input. */
 const findTouchBrowser = async () => {
   const browser = await import('vitest/browser').catch(() => null)
   return browser?.server.browser === 'chromium' ? browser : null
 }
 
-/** Opens the view, drags a finger over it, and returns whether the browser could be sent the touches. */
 const dragOnView = async (canvasElement: HTMLElement, name: ViewName, from: Place, to: Place) => {
   const browser = await findTouchBrowser()
   if (!browser) return false

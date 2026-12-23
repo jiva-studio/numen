@@ -36,15 +36,12 @@ const sendPointer: BrowserCommand<[step: PointerStep, at?: Position]> = async (
 
 const DRAG_STEPS = 10
 
-/**
- * Drags a finger as touch input of the browser, which decides by itself whether the drag scrolls the page.
- * Chromium only: the touches go through its DevTools protocol.
- */
 const dragFinger: BrowserCommand<[from: Position, to: Position]> = async (
   { page, context },
   from,
   to,
 ) => {
+  // The DevTools protocol of Chromium sends real touches: the browser decides whether the drag scrolls the page.
   const devtools = await context.newCDPSession(page)
   await devtools.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
