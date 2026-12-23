@@ -66,7 +66,7 @@ type contextAnswer struct {
 // SearchWeb sends the search to /v1/search of the server at address with the session of token and returns the results
 // in the order of the server. Its errors are those of EmbedTexts.
 func (s *Server) SearchWeb(ctx context.Context, address, token string, search web.Search) ([]web.Result, error) {
-	data, err := s.postJSON(ctx, address, searchPath, token, searchBody{
+	data, err := s.sendJSON(ctx, address, searchPath, token, searchBody{
 		Query: search.Queries, MaxResults: search.MaxResults, SearchType: search.Mode, MaxTokensPerPage: search.MaxTokensPerPage,
 	})
 	if err != nil {
@@ -88,7 +88,7 @@ func (s *Server) SearchWeb(ctx context.Context, address, token string, search we
 // FetchPage asks /v1/context of the server at address with the session of token for the page at pageURL as markdown.
 // A page the server could not read is web.PageUnreadError; the other errors are those of EmbedTexts.
 func (s *Server) FetchPage(ctx context.Context, address, token, pageURL string) (web.Page, error) {
-	data, err := s.postJSON(ctx, address, contextPath, token, contextBody{URLs: []string{pageURL}})
+	data, err := s.sendJSON(ctx, address, contextPath, token, contextBody{URLs: []string{pageURL}})
 	if err != nil {
 		return web.Page{}, err
 	}
@@ -111,7 +111,7 @@ func (s *Server) FetchPage(ctx context.Context, address, token, pageURL string) 
 	return web.Page{URL: source, Title: read.Metadata.Title, Text: read.Markdown}, nil
 }
 
-func (s *Server) postJSON(ctx context.Context, address, path, token string, body any) ([]byte, error) {
+func (s *Server) sendJSON(ctx context.Context, address, path, token string, body any) ([]byte, error) {
 	destination, err := getEndpointAt(address, path)
 	if err != nil {
 		return nil, err

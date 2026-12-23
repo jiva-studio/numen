@@ -1,4 +1,5 @@
-package service
+// Package webwire binds the agent tools web_search and web_fetch to the search of the web of the Compute server.
+package webwire
 
 import (
 	"context"
@@ -8,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/web"
-	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/agentoffer"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/websearch"
 )
 
@@ -20,8 +20,8 @@ const (
 	webSourcesSentence   = "A note written from the web ends with a section Sources that lists the URL of each page used."
 )
 
-func addWebTools(registry *tools.Registry, searcher *websearch.Web, offer *agentoffer.Offer) error {
-	isOffered := func(ctx context.Context) bool { return isComputeOffered(ctx, offer) }
+// Add adds web_search and web_fetch over searcher to registry, offered while isOffered reports true.
+func Add(registry *tools.Registry, searcher *websearch.Web, isOffered func(ctx context.Context) bool) error {
 	batchSentence := fmt.Sprintf(
 		"Put up to %d queries in one web_search call and never call web_search in parallel: each call is billed.", web.MaxQueries,
 	)

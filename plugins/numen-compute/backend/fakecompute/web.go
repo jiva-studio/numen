@@ -16,7 +16,7 @@ const (
 	PageCost = 0.001
 )
 
-// SearchResult is a result the fake answers a search with.
+// SearchResult is one item of the results of /v1/search, under the JSON keys of Perplexity.
 type SearchResult struct {
 	Title       string `json:"title"`
 	URL         string `json:"url"`
@@ -35,11 +35,18 @@ type Page struct {
 // SearchRequest is a request of the search endpoint: its fields, with a query of one string as a list of one, and, in
 // Body, the bytes it came as.
 type SearchRequest struct {
-	Query            []string `json:"-"`
-	MaxResults       int      `json:"max_results"`
-	SearchType       string   `json:"search_type"`
-	MaxTokensPerPage int      `json:"max_tokens_per_page"`
-	Body             []byte   `json:"-"`
+	Query            []string
+	MaxResults       int
+	SearchType       string
+	MaxTokensPerPage int
+	Body             []byte
+}
+
+type searchBody struct {
+	Query            json.RawMessage `json:"query"`
+	MaxResults       int             `json:"max_results"`
+	SearchType       string          `json:"search_type"`
+	MaxTokensPerPage int             `json:"max_tokens_per_page"`
 }
 
 // ContextRequest is a request of the page reading endpoint: the addresses it names and, in Body, the bytes it came as.
@@ -94,15 +101,13 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 	if !isTaken {
 		return
 	}
-	var request SearchRequest
-	query, err := readQuery(body, &request)
-	if err != nil || len(query) == 0 || len(query) > 5 {
+	request, err := readSearch(body)
+	if err != nil || len(request.Query) == 0 || len(request.Query) > 5 {
 		writeError(w, http.StatusBadRequest, "the query must be a string or 1 to 5 strings")
 		return
 	}
-	request.Query, request.Body = query, body
 	s.searches = append(s.searches, request)
-	if !s.spendWebRequest(w) {
+	if !s.countWebRequest(w) {
 		return
 	}
 	results := slices.Clone(s.searchResults)
@@ -115,23 +120,19 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"id": "search-1", "results": results})
 }
 
-func readQuery(body []byte, request *SearchRequest) ([]string, error) {
-	var raw struct {
-		Query json.RawMessage `json:"query"`
+func readSearch(body []byte) (SearchRequest, error) {
+	var sent searchBody
+	if err := json.Unmarshal(body, &sent); err != nil {
+		return SearchRequest{}, err
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(body, request); err != nil {
-		return nil, err
-	}
+	request := SearchRequest{Query: nil, MaxResults: sent.MaxResults, SearchType: sent.SearchType, MaxTokensPerPage: sent.MaxTokensPerPage, Body: body}
 	var one string
-	if json.Unmarshal(raw.Query, &one) == nil {
-		return []string{one}, nil
+	if json.Unmarshal(sent.Query, &one) == nil {
+		request.Query = []string{one}
+		return request, nil
 	}
-	var many []string
-	err := json.Unmarshal(raw.Query, &many)
-	return many, err
+	err := json.Unmarshal(sent.Query, &request.Query)
+	return request, err
 }
 
 func (s *Server) serveContext(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +149,7 @@ func (s *Server) serveContext(w http.ResponseWriter, r *http.Request) {
 	}
 	request.Body = body
 	s.contexts = append(s.contexts, request)
-	if !s.spendWebRequest(w) {
+	if !s.countWebRequest(w) {
 		return
 	}
 	results := make([]map[string]any, 0, len(request.URLs))
@@ -184,7 +185,7 @@ func (s *Server) takeWebRequest(w http.ResponseWriter, r *http.Request) ([]byte,
 	return body, true
 }
 
-func (s *Server) spendWebRequest(w http.ResponseWriter) bool {
+func (s *Server) countWebRequest(w http.ResponseWriter) bool {
 	if s.webFailure != 0 {
 		writeJSON(w, s.webFailure, map[string]any{errorField: map[string]any{"message": http.StatusText(s.webFailure)}})
 		return false

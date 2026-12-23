@@ -30,8 +30,8 @@ func TestASearchOfOneQueryIsRecordedAsAListOfOne(t *testing.T) {
 
 	status, answer := postWeb(t, server, fakecompute.SearchPath, `{"query":"green tea","max_results":5,"search_type":"fast"}`)
 
-	results, _ := answer["results"].([]any)
-	if status != http.StatusOK || len(results) != 1 {
+	results, isList := answer["results"].([]any)
+	if status != http.StatusOK || !isList || len(results) != 1 {
 		t.Fatalf("status %d, answer %v, want the one result set", status, answer)
 	}
 	sent := server.ListSearchRequests()
@@ -56,7 +56,10 @@ func TestAReadingAnswersTheKnownPageAndNamesTheCostOfIt(t *testing.T) {
 
 	status, answer := postWeb(t, server, fakecompute.ContextPath, `{"urls":["https://example.org/tea","https://example.org/missing"]}`)
 
-	encoded, _ := json.Marshal(answer)
+	encoded, err := json.Marshal(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, want := range []string{`"markdown":"# Green tea"`, `"type":"ok"`, `"type":"crawl_failed"`, `"fetched_urls":1`, `"total_cost":0.001`} {
 		if status != http.StatusOK || !strings.Contains(string(encoded), want) {
 			t.Errorf("status %d, answer %s, want %s", status, encoded, want)
@@ -70,8 +73,8 @@ func TestASearchOverTheLimitIsRefusedWithItsEnd(t *testing.T) {
 
 	status, answer := postWeb(t, server, fakecompute.SearchPath, `{"query":["green tea"]}`)
 
-	refusal, _ := answer["error"].(map[string]any)
-	if status != http.StatusTooManyRequests || refusal["code"] != fakecompute.LimitReached || answer["reset_at"] == nil {
+	refusal, isObject := answer["error"].(map[string]any)
+	if status != http.StatusTooManyRequests || !isObject || refusal["code"] != fakecompute.LimitReached || answer["reset_at"] == nil {
 		t.Errorf("status %d, answer %v, want 429 LIMIT_REACHED with reset_at", status, answer)
 	}
 }
@@ -82,8 +85,8 @@ func TestAWebFailureHasNoCode(t *testing.T) {
 
 	status, answer := postWeb(t, server, fakecompute.ContextPath, `{"urls":["https://example.org/tea"]}`)
 
-	refusal, _ := answer["error"].(map[string]any)
-	if _, hasCode := refusal["code"]; status != http.StatusBadGateway || hasCode {
+	refusal, isObject := answer["error"].(map[string]any)
+	if _, hasCode := refusal["code"]; status != http.StatusBadGateway || !isObject || hasCode {
 		t.Errorf("status %d, answer %v, want 502 without a code", status, answer)
 	}
 }

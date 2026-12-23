@@ -30,7 +30,7 @@ func New(deps Deps) *Web {
 // Search runs one fast search of the queries and returns its results. Queries that are empty are dropped; none, or more
 // than web.MaxQueries, is an error and asks no server.
 func (w *Web) Search(ctx context.Context, queries []string) ([]web.Result, error) {
-	search, err := web.NewSearch(queries)
+	search, err := web.ParseSearch(queries)
 	if err != nil {
 		return nil, err
 	}

@@ -101,7 +101,7 @@ func TestTheWebToolsTellTheAgentToBatchTheQueriesAndListTheSources(t *testing.T)
 		t.Errorf("web_search instructs %q, want %q", instructions["web_search"], batch)
 	}
 	for _, name := range []string{"web_search", "web_fetch"} {
-		if !slices.Contains(instructions[name], webSourcesSentence) {
+		if !slices.ContainsFunc(instructions[name], func(one string) bool { return strings.Contains(one, "section Sources") }) {
 			t.Errorf("%s instructs %q, want the sentence about Sources", name, instructions[name])
 		}
 	}
@@ -136,7 +136,11 @@ func TestASearchSendsTheQueriesAsOneFastSearchAndNumbersTheResults(t *testing.T)
 		t.Fatal(err)
 	}
 	wantBody := `{"max_results":5,"max_tokens_per_page":256,"query":["green tea","coffee beans"],"search_type":"fast"}`
-	if got, _ := json.Marshal(body); string(got) != wantBody {
+	got, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != wantBody {
 		t.Errorf("the search body is %s, want %s", got, wantBody)
 	}
 }
@@ -155,7 +159,7 @@ func TestASearchOfMoreThanFiveQueriesAsksNoServer(t *testing.T) {
 	}
 }
 
-func TestAFetchReturnsThePageWithItsTextCut(t *testing.T) {
+func TestAFetchReturnsThePageWithItsTextShortened(t *testing.T) {
 	w := newWebTools(t, "session-1")
 	w.stand.SetPages(fakecompute.Page{URL: "https://example.org/tea", Title: "Green tea", Markdown: strings.Repeat("ä", 14001)})
 	w.useCompute(t)
@@ -212,7 +216,7 @@ func TestASearchAtTheLimitTellsTheAgentWhenItEndsAndReportsTheLimit(t *testing.T
 	}
 }
 
-func TestARefusalOfTheProviderIsAnErrorWithoutTheLimit(t *testing.T) {
+func TestAFailureOfTheProviderIsAnErrorWithoutTheLimit(t *testing.T) {
 	w := newWebTools(t, "session-1")
 	w.stand.SetWebFailure(http.StatusTooManyRequests)
 	w.useCompute(t)

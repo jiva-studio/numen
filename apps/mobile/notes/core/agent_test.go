@@ -580,7 +580,15 @@ func TestThePhoneUndoesTheChangeTheAgentMadeToANote(t *testing.T) {
 	}
 }
 
-func startWebAgent(ctx context.Context, t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient, *v1.CallRow, string, string) {
+type webAgent struct {
+	phone   *phone
+	client  numenv1connect.ConnectionCallServiceClient
+	row     *v1.CallRow
+	model   string
+	vaultID string
+}
+
+func startWebAgent(t *testing.T, stand computeStandIn) webAgent {
 	t.Helper()
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
 	stand.compute.SetSearchResults(
@@ -589,6 +597,8 @@ func startWebAgent(ctx context.Context, t *testing.T, stand computeStandIn) (*ph
 	)
 	stand.compute.SetPages(fakecompute.Page{URL: "https://example.org/tea", Title: "Green tea", Markdown: "# Green tea\n\nSteep the leaves for two minutes.\n"})
 	p, client := startPhoneOnComputeWith(t, stand, `,"offerTranscriptionToAgent":false`)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
 	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
 	if err != nil || len(rows.Msg.GetRows()) != 1 {
 		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
@@ -597,16 +607,17 @@ func startWebAgent(ctx context.Context, t *testing.T, stand computeStandIn) (*ph
 	model := listAgentModels(ctx, t, client, row)[0].GetValue()
 	vaultID := getOpenVaultID(t, p)
 	runTasksUntilToolIsOffered(ctx, t, stand, client, row, model, vaultID, "web_search")
-	return p, client, row, model, vaultID
+	return webAgent{phone: p, client: client, row: row, model: model, vaultID: vaultID}
 }
 
 // With Transcribe with Numen Compute off, the agent of the phone is offered the search of the web: it searches once
 // for two topics, reads a page, and writes a note that lists the page under Sources. Each result reaches the model.
 func TestThePhoneAgentWritesANoteFromTheWebWithItsSource(t *testing.T) {
 	stand := startComputeStandIn(t)
+	agent := startWebAgent(t, stand)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	p, client, row, model, vaultID := startWebAgent(ctx, t, stand)
+	p, client, row, model, vaultID := agent.phone, agent.client, agent.row, agent.model, agent.vaultID
 	if isToolOffered(stand, "transcript_create") {
 		t.Fatal("the agent is offered transcript_create with Transcribe with Numen Compute off")
 	}
@@ -614,7 +625,9 @@ func TestThePhoneAgentWritesANoteFromTheWebWithItsSource(t *testing.T) {
 	stand.compute.SetReplies(
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_search", Arguments: `{"queries":["green tea","coffee beans"]}`}}},
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_fetch", Arguments: `{"url":"https://example.org/tea"}`}}},
-		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "note_create", Arguments: `{"title":"Green tea","text":"# Green tea\n\nSteep the leaves for two minutes.\n\n## Sources\n\n- https://example.org/tea\n"}`}}},
+		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{
+			Name: "note_create", Arguments: `{"title":"Green tea","text":"# Green tea\n\nSteep the leaves for two minutes.\n\n## Sources\n\n- https://example.org/tea\n"}`,
+		}}},
 		fakecompute.Reply{Text: "I wrote the note on green tea."},
 	)
 
@@ -641,9 +654,10 @@ func TestThePhoneAgentWritesANoteFromTheWebWithItsSource(t *testing.T) {
 // rate limited without a note, and the phone shows the limit.
 func TestThePhoneAgentWritesNoNoteWhenTheSearchIsOverTheLimit(t *testing.T) {
 	stand := startComputeStandIn(t)
+	agent := startWebAgent(t, stand)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	p, client, row, model, vaultID := startWebAgent(ctx, t, stand)
+	p, client, row, model, vaultID := agent.phone, agent.client, agent.row, agent.model, agent.vaultID
 	stand.compute.SetTokenLimit(len(stand.compute.ListChatRequests()) + 1)
 	stand.compute.SetReplies(
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_search", Arguments: `{"queries":["green tea"]}`}}},

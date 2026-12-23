@@ -10,16 +10,16 @@ import (
 )
 
 func TestASearchKeepsTheQueriesThatHoldText(t *testing.T) {
-	search, err := web.NewSearch([]string{" green tea ", "", "  ", "coffee"})
+	search, err := web.ParseSearch([]string{" green tea ", "", "  ", "coffee"})
 
 	want := web.Search{Queries: []string{"green tea", "coffee"}, MaxResults: 5, Mode: "fast", MaxTokensPerPage: 256}
 	if err != nil || !slices.Equal(search.Queries, want.Queries) || search.MaxResults != want.MaxResults ||
 		search.Mode != want.Mode || search.MaxTokensPerPage != want.MaxTokensPerPage {
-		t.Errorf("NewSearch = %+v, %v, want %+v", search, err, want)
+		t.Errorf("ParseSearch = %+v, %v, want %+v", search, err, want)
 	}
 }
 
-func TestASearchTakesOneToFiveQueries(t *testing.T) {
+func TestASearchAcceptsOneToFiveQueries(t *testing.T) {
 	for name, test := range map[string]struct {
 		queries []string
 		want    error
@@ -30,14 +30,14 @@ func TestASearchTakesOneToFiveQueries(t *testing.T) {
 		"empty": {queries: nil, want: web.ErrNoQuery},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := web.NewSearch(test.queries); !errors.Is(err, test.want) {
-				t.Errorf("NewSearch(%q) = %v, want %v", test.queries, err, test.want)
+			if _, err := web.ParseSearch(test.queries); !errors.Is(err, test.want) {
+				t.Errorf("ParseSearch(%q) = %v, want %v", test.queries, err, test.want)
 			}
 		})
 	}
 }
 
-func TestATextIsCutAtARuneWithAMark(t *testing.T) {
+func TestALongTextEndsAtARuneWithAMark(t *testing.T) {
 	for name, test := range map[string]struct {
 		text, want string
 	}{
@@ -54,13 +54,17 @@ func TestATextIsCutAtARuneWithAMark(t *testing.T) {
 }
 
 func TestAPageAddressMustBeHTTP(t *testing.T) {
-	for address, isValid := range map[string]bool{
-		" https://example.org/tea ": true,
-		"http://example.org":        true,
-		"file:///etc/passwd":        false,
-		"example.org/tea":           false,
-		"https://":                  false,
+	for _, test := range []struct {
+		address string
+		isValid bool
+	}{
+		{address: "\thttps://example.org/tea\n", isValid: true},
+		{address: "http://example.org", isValid: true},
+		{address: "file:///etc/passwd", isValid: false},
+		{address: "example.org/tea", isValid: false},
+		{address: "https://", isValid: false},
 	} {
+		address, isValid := test.address, test.isValid
 		got, err := web.CheckPageAddress(address)
 		if (err == nil) != isValid || (isValid && got != strings.TrimSpace(address)) {
 			t.Errorf("CheckPageAddress(%q) = %q, %v, want valid %v and trimmed", address, got, err, isValid)

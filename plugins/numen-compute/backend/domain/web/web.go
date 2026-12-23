@@ -43,9 +43,9 @@ type Search struct {
 	MaxTokensPerPage int
 }
 
-// NewSearch returns the fast search of the queries, trimmed, without the empty ones. It fails with ErrNoQuery or
+// ParseSearch returns the fast search of the queries, trimmed, without the empty ones. It fails with ErrNoQuery or
 // ErrTooManyQueries.
-func NewSearch(queries []string) (Search, error) {
+func ParseSearch(queries []string) (Search, error) {
 	kept := make([]string, 0, len(queries))
 	for _, query := range queries {
 		if query = strings.TrimSpace(query); query != "" {

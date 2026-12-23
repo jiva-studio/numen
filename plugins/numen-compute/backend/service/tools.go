@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/websearch"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/wire/webwire"
 )
 
 // The instruction sentences of transcript_create: when to call it and what it returns.
@@ -52,7 +53,7 @@ func newTools(
 	if err != nil {
 		return nil, err
 	}
-	return registry, addWebTools(registry, searcher, offer)
+	return registry, webwire.Add(registry, searcher, func(ctx context.Context) bool { return isComputeOffered(ctx, offer) })
 }
 
 func isComputeOffered(ctx context.Context, offer *agentoffer.Offer) bool {
