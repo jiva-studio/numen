@@ -10,11 +10,12 @@
  * long text, empties it. A pinned field stays open.
  */
 import { ArrowUp, MessageCircle, Mic } from '@lucide/vue'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
 import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { useDictationPreview } from '../../model/useDictationPreview'
+import { useFieldScroll } from '../../model/useFieldScroll'
 import { useMessageField } from '../../model/useMessageField'
 import { useWideField } from '../../model/useWideField'
 import DictationPreview from './DictationPreview.vue'
@@ -79,7 +80,12 @@ const isWide = useWideField(text, isOpen, () => {
   const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
   return line > 0 && clientHeight > line * 1.5
 })
-const isLong = ref(false)
+const isLong = useFieldScroll(field, {
+  text,
+  isWide,
+  isOpen: () => state.value.isOpen,
+  getRecognition: () => props.dictation?.recognition,
+})
 const canClear = computed(
   () => state.value.isOpen && isWide.value && !state.value.isRecording && !isFinishing.value,
 )
@@ -91,15 +97,6 @@ watch(
   isOpen,
   (open) => {
     if (open && !press.isHeld.value) field.value?.focus()
-  },
-  { flush: 'post' },
-)
-
-watch(
-  text,
-  () => {
-    const { scrollHeight = 0, clientHeight = 0 } = field.value ?? {}
-    isLong.value = scrollHeight > clientHeight + 1
   },
   { flush: 'post' },
 )
