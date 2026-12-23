@@ -17,8 +17,8 @@ export interface UsageDevice {
   readonly getNow: () => number
 }
 
+/** The usage to show, undefined while none is known for the identity of the phone, and the ways it changes. */
 interface UsageStore {
-  /** The usage to show; undefined while none is known for the identity of the phone. */
   readonly usage: Readonly<Ref<Usage | undefined>>
   /** Hides the usage, then shows the stored one if it belongs to the identity of the phone and has not reset. */
   load(): Promise<void>

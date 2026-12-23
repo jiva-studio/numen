@@ -158,15 +158,16 @@ export async function startMobileApp(): Promise<MobileServices> {
   const { transport, plugins, wire, syncService, accountService, computeService, dir, legal } =
     await startCore()
   const clients = createMobileClients(transport)
+  // The stored usage loads while the reads below run, so the first opening of the list of vaults finds it.
+  const identity = createIdentityApi(clients.identity, () => usage.reloadForIdentity())
+  const storage = createDevicePreferences()
+  const usage = createUsageApi(plugins, computeService, { storage, identity, getNow })
   const health = createPluginHealthApi(transport)
   const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
-  const identity = createIdentityApi(clients.identity, () => usage.reloadForIdentity())
-  const storage = createDevicePreferences()
-  const usage = createUsageApi(plugins, computeService, { storage, identity, getNow })
   const focus = createFocus()
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
