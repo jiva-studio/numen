@@ -24,7 +24,6 @@ const CAPTION_LEFT = 205
 interface Caption {
   readonly from: number
   readonly lines: readonly string[]
-  /** The word in terracotta. */
   readonly stress: string
 }
 
