@@ -73,6 +73,38 @@ describe('a row of screens', () => {
     expect(switcher.emitted('update:modelValue')).toBeUndefined()
   })
 
+  describe('when a pointer is captured during a swipe', () => {
+    const swipeWithCapture = (capturedBy: 'start' | 'parent') => {
+      const switcher = mount(ScreenSwitch, {
+        props: { screens: SCREENS, modelValue: 'list' },
+        slots: { list: '<div class="host"></div>' },
+        attachTo: document.body,
+      })
+      const root = switcher.get('.host').element.attachShadow({ mode: 'open' })
+      const parent = root.appendChild(document.createElement('div'))
+      const child = parent.appendChild(document.createElement('button'))
+      const send = (target: Element, type: string, clientX: number) =>
+        target.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, composed: true, clientX, clientY: 300 }),
+        )
+      send(child, 'pointerdown', 200)
+      const target = capturedBy === 'start' ? child : parent
+      send(target, 'gotpointercapture', 200)
+      send(target, 'pointerup', 100)
+      const emitted = switcher.emitted('update:modelValue')
+      switcher.unmount()
+      return emitted
+    }
+
+    it('goes nowhere when another element captures it', () => {
+      expect(swipeWithCapture('parent')).toBeUndefined()
+    })
+
+    it('goes to the next screen when the element it starts on captures it', () => {
+      expect(swipeWithCapture('start')).toEqual([['chats']])
+    })
+  })
+
   it('goes nowhere past an end, on a short swipe, on a swipe down, or when swiping is off', async () => {
     const atEnd = mountSwitch('chats')
     await swipe(atEnd, -100)
