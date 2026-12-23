@@ -1,0 +1,22 @@
+---
+/**
+ * One column with the text of a legal page: its title, the date of the last change when it has one,
+ * and the document.
+ */
+interface Props {
+  title: string
+  updated?: string | undefined
+}
+
+const { title, updated } = Astro.props
+---
+
+<main class="legal">
+  <div class="container">
+    <article class="legal__text">
+      <h1>{title}</h1>
+      {updated && <p class="legal__updated">Last updated {updated}</p>}
+      <slot />
+    </article>
+  </div>
+</main>

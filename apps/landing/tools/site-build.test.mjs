@@ -10,7 +10,16 @@ import sharp from 'sharp'
 
 const SITE = 'https://numen.md'
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
-const UNLISTED = ['/pro/checkout/', '/pro/key/']
+const IN_APP_ROOT = '/in-app/'
+const IN_APP = [
+  '/in-app/compute/privacy/',
+  '/in-app/compute/terms/',
+  '/in-app/privacy/',
+  '/in-app/sync/privacy/',
+  '/in-app/sync/refunds/',
+  '/in-app/sync/terms/',
+]
+const UNLISTED = ['/pro/checkout/', '/pro/key/', ...IN_APP]
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -48,6 +57,12 @@ function getSitemapUrls() {
   return sitemaps.flatMap((path) => [...readText(path).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]))
 }
 
+function getArticle(html) {
+  const article = html.match(/<article[^>]*>([\s\S]*?)<\/article>/)?.[1]
+  assert.ok(article, 'the page has an article')
+  return article.replace(/\s+/g, ' ').trim()
+}
+
 const pages = listFiles(DIST)
   .filter((file) => file.endsWith(`${sep}index.html`))
   .map((file) => {
@@ -61,7 +76,7 @@ function getPage(path) {
   return page
 }
 
-test('the sitemap lists every built page but the checkout and the lost key page', () => {
+test('the sitemap lists every built page but the checkout, the lost key page and the pages the phone opens', () => {
   const listed = getSitemapUrls()
   const expected = pages
     .map((page) => page.path)
@@ -75,7 +90,7 @@ test('the sitemap lists every built page but the checkout and the lost key page'
   assert.ok(listed.some((url) => /\/plugins\/[^/]+\/$/.test(url)), 'a plugin page is in the sitemap')
 })
 
-test('the checkout and the lost key page are not indexed, and every other page is', () => {
+test('the checkout, the lost key page and the pages the phone opens are not indexed, and every other page is', () => {
   for (const page of pages) {
     assert.equal(getMeta(page.html, 'robots'), UNLISTED.includes(page.path) ? 'noindex' : undefined, page.path)
   }
@@ -105,6 +120,28 @@ test('every link to a page of the site is the address of a built page, ending in
         continue
       }
       assert.ok(built.has(path), `${page.path} links to ${match[1]}, which is not the address of a built page`)
+    }
+  }
+})
+
+test('the site builds the legal documents the phone opens without the header and the footer', () => {
+  assert.deepEqual(pages.map((page) => page.path).filter((path) => path.startsWith(IN_APP_ROOT)).sort(), IN_APP)
+  for (const path of IN_APP) {
+    const { html } = getPage(path)
+    assert.doesNotMatch(html, /<(?:header|footer|nav)[\s>]/, path)
+    const original = getPage(path.replace(IN_APP_ROOT, '/')).html
+    assert.equal(getArticle(html).replaceAll('href="/in-app/', 'href="/'), getArticle(original), path)
+  }
+})
+
+test('the legal pages the phone opens link to no page of the site but each other', () => {
+  for (const path of IN_APP) {
+    const { html } = getPage(path)
+    assert.doesNotMatch(html, /\/pro\//, path)
+    for (const match of html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)) {
+      const url = new URL(match[1], `${SITE}${path}`)
+      if (!/(^|\.)numen\.md$/.test(url.hostname)) continue
+      assert.ok(url.origin === SITE && IN_APP.includes(url.pathname), `${path} links to ${match[1]}`)
     }
   }
 })

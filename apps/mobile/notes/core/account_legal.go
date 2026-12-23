@@ -2,12 +2,17 @@ package core
 
 import (
 	"encoding/json"
+	"net/url"
 
 	account "github.com/jiva-studio/numen/plugins/numen-account"
 )
 
-// GetLegalURL returns the address of the legal page of Numen Account with the id, "terms" or "privacy", as its manifest
-// lists it, so the frontend names no host. An unknown id gives "".
+// inAppRoot is the folder of the site with the legal pages that have no header and no footer. A store lets the app link
+// only to pages that do not lead to another way to pay.
+const inAppRoot = "/in-app"
+
+// GetLegalURL returns the address of the legal page of Numen Account with the id, "terms" or "privacy", under inAppRoot
+// on the host its manifest lists, so the frontend names no host. An unknown id gives "".
 func (c *Core) GetLegalURL(id string) string {
 	var fields struct {
 		Legal []struct {
@@ -20,7 +25,12 @@ func (c *Core) GetLegalURL(id string) string {
 	}
 	for _, one := range fields.Legal {
 		if one.ID == id {
-			return one.URL
+			page, err := url.Parse(one.URL)
+			if err != nil {
+				return ""
+			}
+			page.Path = inAppRoot + page.Path + "/"
+			return page.String()
 		}
 	}
 	return ""
