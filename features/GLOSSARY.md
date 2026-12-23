@@ -423,7 +423,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 ### agent provider
 
 - Is: A plugin that connects one kind of AI program as an agent (capability `ai.agent.provider`): "Numen Agent", "Claude Code Agent", "OpenAI Codex Agent", "Antigravity Agent", "ACP Agents".
-- Texts: settings "Connection", "Model", "Temperature", "Max Tokens", "Max Steps", "Executable Path", "Hooks & skills" (plugins/agents-*/manifest.json).
+- Texts: settings "Connection", "Model", "Temperature", "Max Steps", "Executable Path", "Hooks & skills" (plugins/agents-*/manifest.json).
 - Not: a plugin that supplies an agent is not a connection. The agent reaches its model through a connection.
 
 ### agent tab

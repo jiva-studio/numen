@@ -55,7 +55,6 @@ type Turn struct {
 	Messages    []Message
 	Tools       []Tool
 	Temperature *float64
-	MaxTokens   int
 	Model       Model
 	SessionID   string
 }

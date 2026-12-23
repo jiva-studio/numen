@@ -19,6 +19,7 @@ export const WORDS = {
   modelNotInPlan: 'This model needs a subscription',
   notStarted: 'The chat did not start',
   notAnswered: 'The model did not answer. Try again.',
+  lengthLimit: 'The answer reached the length limit of the model.',
   stepLimit: 'The agent stopped after reaching its step limit.',
   undo: 'Undo',
   ok: 'OK',

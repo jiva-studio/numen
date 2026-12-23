@@ -520,6 +520,29 @@ describe('the agent of the core', () => {
     })
   })
 
+  it('says that the answer reached the length limit after what it answered so far', async () => {
+    const reply = await createAgentCore([
+      toFrame({ case: 'agentMessageChunk', value: { text: 'Sow the peas in' } }),
+      {
+        frame: {
+          case: 'done',
+          value: toBinary(
+            acp.TaskDoneSchema,
+            create(acp.TaskDoneSchema, { stopReason: acp.StopReason.MAX_TOKENS }),
+          ),
+        },
+      },
+    ]).agent.ask(
+      { text: 'When do I sow?', chatId: 'march', vaultId: 'garden', model: HERON },
+      () => undefined,
+    )
+
+    expect(reply).toStrictEqual({
+      ok: true,
+      value: { text: 'Sow the peas in\n\nThe answer reached the length limit of the model.' },
+    })
+  })
+
   it('says that the model needs a subscription when Numen Compute refuses it without one', async () => {
     const core = createAgentCore([
       {

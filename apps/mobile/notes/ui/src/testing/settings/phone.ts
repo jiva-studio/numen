@@ -75,7 +75,6 @@ const DECLARING = [
     name: 'Numen Agent',
     settings: [
       { key: 'temperature', type: 'range', title: 'Temperature', description: 'Lower is steadier, higher is more varied', value: 0.7 },
-      { key: 'maxTokens', type: 'number', title: 'Max Tokens', description: 'Most tokens one answer may have', value: 4096 },
       { key: 'maxSteps', type: 'number', title: 'Max Steps', description: 'Most model requests one task may make', value: 25 },
     ],
   },

@@ -118,7 +118,7 @@ func trimHistory(kept []conversation.Message, budget int) []conversation.Message
 	start := 0
 	for start < len(kept) && size > budget {
 		end := start + 1
-		for end < len(kept) && kept[end].Role != "user" {
+		for end < len(kept) && kept[end].Role != userRole {
 			end++
 		}
 		size -= measureMessages(kept[start:end])

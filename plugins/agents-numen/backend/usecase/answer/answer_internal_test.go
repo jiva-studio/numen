@@ -193,7 +193,7 @@ func TestRunPreservesMessagesOnErrors(t *testing.T) {
 			turns: 1,
 			send:  func(*acp.TaskFrame) error { return nil },
 		}
-		msgsTurn, err := r.runTurn(ctx, initial, "message-1")
+		msgsTurn, err := r.runTurn(ctx, initial, cutAnswer{messageID: "message-1"})
 		msgs, reason, isDone := msgsTurn.messages, msgsTurn.reason, msgsTurn.isDone
 		if !errors.Is(err, context.Canceled) || len(msgs) != 1 || reason != acp.StopReason_STOP_REASON_UNSPECIFIED || isDone {
 			t.Errorf("got (%v, %v, %v, %v)", msgs, reason, isDone, err)
@@ -209,7 +209,7 @@ func TestRunPreservesMessagesOnErrors(t *testing.T) {
 			turns: 1,
 			send:  func(*acp.TaskFrame) error { return emitErr },
 		}
-		msgsTurn, err := r.runTurn(t.Context(), initial, "message-1")
+		msgsTurn, err := r.runTurn(t.Context(), initial, cutAnswer{messageID: "message-1"})
 		msgs, reason, isDone := msgsTurn.messages, msgsTurn.reason, msgsTurn.isDone
 		if !errors.Is(err, emitErr) || len(msgs) != 1 || reason != acp.StopReason_STOP_REASON_UNSPECIFIED || isDone {
 			t.Errorf("got (%v, %v, %v, %v)", msgs, reason, isDone, err)
@@ -229,7 +229,7 @@ func TestRunPreservesMessagesOnErrors(t *testing.T) {
 			turns: 1,
 			send:  func(*acp.TaskFrame) error { return nil },
 		}
-		msgsTurn, err := r.runTurn(t.Context(), initial, "message-1")
+		msgsTurn, err := r.runTurn(t.Context(), initial, cutAnswer{messageID: "message-1"})
 		msgs, reason, isDone := msgsTurn.messages, msgsTurn.reason, msgsTurn.isDone
 		if !errors.Is(err, errChat) || !errors.Is(err, chatErr) || len(msgs) != 1 || reason != acp.StopReason_STOP_REASON_UNSPECIFIED || isDone {
 			t.Errorf("got (%v, %v, %v, %v)", msgs, reason, isDone, err)

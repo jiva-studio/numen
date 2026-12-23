@@ -27,7 +27,7 @@ type settingKeys map[string][]string
 func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 	return settingKeys{
 		ids.sync:  {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
-		ids.agent: {"temperature", "maxTokens", "maxSteps"},
+		ids.agent: {"temperature", "maxSteps"},
 		ids.plex: {
 			"references", "activateCreated", "activateLinked", "showPills", "alignToGrid", "lineThickness", "animationLength",
 		},

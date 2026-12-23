@@ -132,11 +132,6 @@
           "settings": [
             { "setting": "md.numen.agents.numen/temperature", "options": [0.2, 0.5, 0.7, 1] },
             {
-              "setting": "md.numen.agents.numen/maxTokens",
-              "editor": "options",
-              "options": [1024, 4096, 16384, 65536]
-            },
-            {
               "setting": "md.numen.agents.numen/maxSteps",
               "editor": "options",
               "options": [10, 25, 50, 100]
