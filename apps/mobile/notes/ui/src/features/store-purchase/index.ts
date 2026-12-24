@@ -7,4 +7,3 @@ export { useStorePurchase, type StorePurchaseState } from './model/useStorePurch
 export { useUnfinishedPurchases } from './model/useUnfinishedPurchases'
 export { default as PurchaseNoticeCard } from './ui/PurchaseNoticeCard.vue'
 export { default as RestoreNoticeSheet } from './ui/RestoreNoticeSheet.vue'
-export { WORDS as STORE_PURCHASE_WORDS } from './words'

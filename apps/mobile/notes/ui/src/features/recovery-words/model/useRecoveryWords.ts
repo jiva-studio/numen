@@ -55,12 +55,16 @@ export function useRecoveryWords(
     notice.value = { text, isProblem: true }
   }
 
-  /** Shows the kept words once the screen lock passed, unless they were hidden meanwhile; `next` says what follows them. */
+  /**
+   * Shows the kept words once the screen lock passed, unless they were hidden meanwhile; a canceled screen lock changes
+   * nothing. `next` says what follows the words.
+   */
   async function open(next: WordsPurpose): Promise<void> {
     notice.value = NO_NOTICE
     const started = hides
     const unlocked = await apis.words.checkScreenLock()
     if (!unlocked.ok) return report(WORDS.notShown(unlocked.error))
+    if (!unlocked.value) return
     const kept = await apis.identity.backup.getWords()
     if (started !== hides) return
     if (!kept.ok) return report(WORDS.notShown(kept.error))

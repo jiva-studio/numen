@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Capacitor from '@capacitor/core'
 import { createIdentityApi } from '@/entities/identity'
+import { SCREEN_LOCK_CANCELED } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { useRecoveryWords } from './useRecoveryWords'
@@ -56,8 +57,22 @@ describe('useRecoveryWords showing the kept words', () => {
     expect(words.shown.value).toStrictEqual(RECOVERY_WORDS)
   })
 
+  it('asks the core for no word and leaves no notice when the person canceled the screen lock', async () => {
+    numenCore.checkScreenLock.mockRejectedValue(
+      Object.assign(new Error('Authentication canceled'), { code: SCREEN_LOCK_CANCELED }),
+    )
+    const { core, words } = await createWords()
+
+    await words.actions.open('show')
+
+    expect(core.calls.getRecoveryWords).toBe(0)
+    expect(words.step.value).toBe('hidden')
+    expect(words.shown.value).toStrictEqual([])
+    expect(words.notice.value).toStrictEqual({ text: '', isProblem: false })
+  })
+
   it('asks the core for no word when the screen lock did not pass, and says why', async () => {
-    numenCore.checkScreenLock.mockRejectedValue(new Error('the screen lock was cancelled'))
+    numenCore.checkScreenLock.mockRejectedValue(new Error('Too many attempts'))
     const { core, words } = await createWords()
 
     await words.actions.open('show')
@@ -66,7 +81,7 @@ describe('useRecoveryWords showing the kept words', () => {
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual({
-      text: 'The recovery words could not be shown: the screen lock was cancelled',
+      text: 'The recovery words could not be shown: Too many attempts',
       isProblem: true,
     })
   })
