@@ -67,7 +67,7 @@ func TestImplicitSearchKeepsFileAndNoteResults(t *testing.T) {
 	uc := New(nil, &stubNoteLookupWithFn{}, nil, nil, search)
 	for _, kinds := range [][]string{nil, {}} {
 		got, err := uc.Search(t.Context(), Query{Query: "wolves", Kinds: kinds})
-		if err != nil || len(got) != 2 || got[0].Path != "note.md" || got[1].Path != "book.epub" {
+		if err != nil || len(got) != 2 || got[0].File.Path != "note.md" || got[1].File.Path != "book.epub" {
 			t.Fatalf("implicit scope: %+v, %v", got, err)
 		}
 	}
@@ -105,7 +105,8 @@ func TestSearchKeepsRankedFileAndChatAddresses(t *testing.T) {
 	}
 	matches, err := getMatches(results, map[string]string{"atlas.pdf": "atlas"})
 	if err != nil || len(matches) != 3 || matches[0].URI != "numen://chat/"+chatID+"/"+messageID ||
-		matches[0].Collection != &target || matches[1].Place.Page != 4 ||
+		matches[0].Collection != &target || matches[0].File != nil || matches[2].File != nil ||
+		matches[1].Collection != nil || matches[1].File == nil || matches[1].File.Place.Page != 4 ||
 		matches[1].URI != "numen:atlas.pdf?start=2&length=3" || matches[2].URI != "numen://chat/"+chatID {
 		t.Fatalf("matches: %+v, %v", matches, err)
 	}
@@ -243,18 +244,18 @@ func TestSearch(t *testing.T) {
 		if len(matches) != 4 {
 			t.Fatalf("len(matches) = %d, want 4", len(matches))
 		}
-		if matches[0].Title != "Custom Title" || matches[0].Place != nil || matches[0].Line != 3 {
+		if matches[0].Title != "Custom Title" || matches[0].File.Place != nil || matches[0].File.Line != 3 {
 			t.Fatalf("matches[0] = %+v", matches[0])
 		}
-		if matches[1].Title != "book" || matches[1].Place == nil || matches[1].Place.CFI != "/6/4" || matches[1].Place.Chapter != "Chapter 2" {
+		if matches[1].Title != "book" || matches[1].File.Place == nil || matches[1].File.Place.CFI != "/6/4" || matches[1].File.Place.Chapter != "Chapter 2" {
 			t.Fatalf("matches[1] = %+v", matches[1])
 		}
-		if matches[2].Place == nil || matches[2].Place.PositionSeconds == nil || *matches[2].Place.PositionSeconds != 12.5 ||
-			matches[2].Place.EndSeconds == nil || *matches[2].Place.EndSeconds != 25.0 {
-			t.Fatalf("matches[2].Place = %+v", matches[2].Place)
+		if matches[2].File.Place == nil || matches[2].File.Place.PositionSeconds == nil || *matches[2].File.Place.PositionSeconds != 12.5 ||
+			matches[2].File.Place.EndSeconds == nil || *matches[2].File.Place.EndSeconds != 25.0 {
+			t.Fatalf("matches[2].File.Place = %+v", matches[2].File.Place)
 		}
-		if matches[3].Title != "fallback" || matches[3].Place == nil || matches[3].Place.PositionSeconds == nil ||
-			*matches[3].Place.PositionSeconds != 3.5 || matches[3].Place.EndSeconds != nil {
+		if matches[3].Title != "fallback" || matches[3].File.Place == nil || matches[3].File.Place.PositionSeconds == nil ||
+			*matches[3].File.Place.PositionSeconds != 3.5 || matches[3].File.Place.EndSeconds != nil {
 			t.Fatalf("matches[3] = %+v", matches[3])
 		}
 	})

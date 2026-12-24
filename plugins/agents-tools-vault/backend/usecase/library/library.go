@@ -37,26 +37,21 @@ type Query struct {
 	Folder             string
 }
 
-// Place is a place in a source: a page of a PDF, a position or range in a recording, or a position in
-// an EPUB.
-type Place struct {
-	Page            int
-	PositionSeconds *float64
-	EndSeconds      *float64
-	CFI             string
-	Chapter         string
+// FileMatch locates the matching bytes in a vault file.
+type FileMatch struct {
+	Path   string
+	Place  *textplace.Place
+	Start  int
+	Length int
+	Line   int
 }
 
 // Match is a passage that matches a library search.
 type Match struct {
 	Collection *host.CollectionTarget
-	Path       string
+	File       *FileMatch
 	Title      string
-	Place      *Place
 	Text       string
-	Start      int
-	Length     int
-	Line       int
 	URI        string
 }
 
@@ -159,8 +154,7 @@ func getChatMatch(result host.SearchResult) (Match, error) {
 	if err != nil {
 		return Match{}, errInvalidChat
 	}
-	return Match{Collection: target, Title: result.Title, Text: result.Text, URI: uri,
-		Path: "", Place: nil, Start: 0, Length: 0, Line: 0}, nil
+	return Match{Collection: target, File: nil, Title: result.Title, Text: result.Text, URI: uri}, nil
 }
 
 func getFileMatch(result host.SearchResult, title string) Match {
@@ -168,10 +162,9 @@ func getFileMatch(result host.SearchResult, title string) Match {
 	if place != nil && place.CFI != "" {
 		place.Chapter = result.PlaceLabel
 	}
-	return Match{Path: result.Path, Title: title, Place: place, Text: result.Text,
-		Start: result.Start, Length: result.Length, Line: result.MatchLine + 1,
-		URI:        textplace.FormatAddress(result.Path, result.Start, result.Length),
-		Collection: nil}
+	file := &FileMatch{Path: result.Path, Place: place, Start: result.Start, Length: result.Length, Line: result.MatchLine + 1}
+	return Match{Collection: nil, File: file, Title: title, Text: result.Text,
+		URI: textplace.FormatAddress(result.Path, result.Start, result.Length)}
 }
 
 func (u *UseCase) getTitles(ctx context.Context, found []host.SearchResult) (map[string]string, error) {
@@ -202,11 +195,11 @@ func (u *UseCase) getTitles(ctx context.Context, found []host.SearchResult) (map
 	return titles, nil
 }
 
-func newPlace(s textplace.Selector) *Place {
+func newPlace(s textplace.Selector) *textplace.Place {
 	if s.IsEmpty() {
 		return nil
 	}
-	place := &Place{Page: s.Page, PositionSeconds: nil, EndSeconds: nil, CFI: s.CFI, Chapter: ""}
+	place := &textplace.Place{Page: s.Page, PositionSeconds: nil, EndSeconds: nil, CFI: s.CFI, Chapter: ""}
 	if len(s.T) > 0 {
 		place.PositionSeconds = &s.T[0]
 	}
