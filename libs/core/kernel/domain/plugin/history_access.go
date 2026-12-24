@@ -24,6 +24,7 @@ const (
 	HistoryIndexText
 	HistorySendText
 	HistorySendQuery
+	HistoryFind
 )
 
 // HistoryScope is resolved by the host from the active vault, authenticated caller and selected connection.
@@ -79,7 +80,7 @@ func (p HistoryPolicy) CanReturn(ticket HistoryTicket, recipient HistoryScope) b
 func (p HistoryPolicy) canUse(scope HistoryScope, use HistoryUse) bool {
 	switch scope.Channel {
 	case HistoryWindow:
-		return scope.isHost() && p.canReadWindow(use)
+		return scope.isHost() && (use == HistoryList || use == HistoryOpen || use == HistoryFind)
 	case HistoryIndex:
 		return scope.isHost() && p.IsSearchEnabled && use == HistoryIndexText
 	case HistoryAgent:
@@ -91,10 +92,6 @@ func (p HistoryPolicy) canUse(scope HistoryScope, use HistoryUse) bool {
 	default:
 		return false
 	}
-}
-
-func (p HistoryPolicy) canReadWindow(use HistoryUse) bool {
-	return use == HistoryList || use == HistoryOpen || use == HistorySearch && p.IsSearchEnabled
 }
 
 func (p HistoryPolicy) canReadMCP(scope HistoryScope, use HistoryUse) bool {
