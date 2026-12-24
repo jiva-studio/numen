@@ -3,6 +3,8 @@ package plugin
 import (
 	"errors"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 var ErrCollectionChanged = errors.New("collection generation or source revision changed")
@@ -25,4 +27,53 @@ type CollectionPassage struct {
 	Author   string
 	At       time.Time
 	Text     string
+}
+
+// CollectionScope is one collection authorized by the host for the current call.
+type CollectionScope struct {
+	VaultID    domain.VaultID
+	PluginID   string
+	Collection string
+	Generation int64
+}
+
+func (s CollectionScope) IsValid() bool {
+	return s.VaultID != "" && s.PluginID != "" && s.Collection != "" && s.Generation > 0
+}
+
+type CollectionQuery struct {
+	Scope       CollectionScope
+	Kind        string
+	ExcludeID   string
+	OnlyID      string
+	BeforeRunID string
+	Text        string
+	Each        int
+	Limit       int
+}
+
+type CollectionHit struct {
+	Row      int64     `json:"row"`
+	SourceID string    `json:"sourceId"`
+	Revision int64     `json:"revision"`
+	Selector string    `json:"selector"`
+	Start    int64     `json:"start"`
+	Length   int64     `json:"length"`
+	Hash     string    `json:"hash"`
+	Author   string    `json:"author"`
+	At       time.Time `json:"at"`
+	Score    float64   `json:"score"`
+}
+
+type CollectionVectorQuery struct {
+	Scope       CollectionScope
+	Kind        string
+	ExcludeID   string
+	OnlyID      string
+	BeforeRunID string
+	Recipe      string
+	Vector      []float32
+	Floor       float64
+	Each        int
+	Limit       int
 }

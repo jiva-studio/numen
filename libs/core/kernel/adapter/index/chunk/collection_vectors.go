@@ -9,21 +9,11 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 )
 
-type CollectionVectorQuery struct {
-	Scope       CollectionScope
-	Kind        string
-	ExcludeID   string
-	OnlyID      string
-	BeforeRunID string
-	Recipe      string
-	Vector      []float32
-	Floor       float64
-	Each        int
-	Limit       int
-}
+type CollectionVectorQuery = plugin.CollectionVectorQuery
 
 func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVectorQuery) ([]CollectionHit, error) {
 	if !isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeRunID) {
@@ -32,7 +22,7 @@ func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVect
 	if query.Recipe == "" || len(query.Vector) == 0 {
 		return nil, nil
 	}
-	if !query.Scope.isValid() || query.Kind == "" || query.Each <= 0 || query.Limit <= 0 || math.IsNaN(query.Floor) {
+	if !query.Scope.IsValid() || query.Kind == "" || query.Each <= 0 || query.Limit <= 0 || math.IsNaN(query.Floor) {
 		return nil, ErrInvalidCollection
 	}
 	vault, err := getVaultRow(ctx, q.db, query.Scope.VaultID)

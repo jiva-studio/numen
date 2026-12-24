@@ -3,34 +3,13 @@ package chunk
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-type CollectionQuery struct {
-	Scope       CollectionScope
-	Kind        string
-	ExcludeID   string
-	OnlyID      string
-	BeforeRunID string
-	Text        string
-	Each        int
-	Limit       int
-}
-
-type CollectionHit struct {
-	Row      int64     `json:"row"`
-	SourceID string    `json:"sourceId"`
-	Revision int64     `json:"revision"`
-	Selector string    `json:"selector"`
-	Start    int64     `json:"start"`
-	Length   int64     `json:"length"`
-	Hash     string    `json:"hash"`
-	Author   string    `json:"author"`
-	At       time.Time `json:"at"`
-	Score    float64   `json:"score"`
-}
+type CollectionQuery = plugin.CollectionQuery
+type CollectionHit = plugin.CollectionHit
 
 func isValidCollectionCutoff(excludeID, onlyID, beforeRunID string) bool {
 	if onlyID == "" {
@@ -41,7 +20,7 @@ func isValidCollectionCutoff(excludeID, onlyID, beforeRunID string) bool {
 
 func (q *Search) findCollectionPassages(ctx context.Context, query CollectionQuery) (_ []CollectionHit, err error) {
 	scope := query.Scope
-	if !scope.isValid() || query.Kind == "" || query.Each <= 0 || query.Limit <= 0 ||
+	if !scope.IsValid() || query.Kind == "" || query.Each <= 0 || query.Limit <= 0 ||
 		!isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeRunID) {
 		return nil, ErrInvalidCollection
 	}

@@ -10,25 +10,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
 var (
 	ErrInvalidCollection = errors.New("invalid collection passage")
-	ErrCollectionChanged = errors.New("collection generation or source revision changed")
+	ErrCollectionChanged = plugin.ErrCollectionChanged
 )
 
-// CollectionScope is one collection authorized by the host for the current call.
-type CollectionScope struct {
-	VaultID    domain.VaultID
-	PluginID   string
-	Collection string
-	Generation int64
-}
-
-func (s CollectionScope) isValid() bool {
-	return s.VaultID != "" && s.PluginID != "" && s.Collection != "" && s.Generation > 0
-}
+type CollectionScope = plugin.CollectionScope
 
 // CollectionPassage locates a byte range within a selector. Chat messages use
 // the zero-based turn of their run. A title has no run and uses turn -1.
@@ -90,7 +80,7 @@ func (p CollectionPassage) hasChatTurn() bool {
 }
 
 func replaceCollectionSource(ctx context.Context, db *sql.DB, scope CollectionScope, source CollectionSource) error {
-	if !scope.isValid() {
+	if !scope.IsValid() {
 		return ErrInvalidCollection
 	}
 	digest, err := source.getDigest()
@@ -173,7 +163,7 @@ func writeCollectionPassages(ctx context.Context, tx *sqlwrite.Transaction, sour
 
 // Clearing a collection invalidates every outstanding write before removing its rows.
 func (c *Collections) Clear(ctx context.Context, scope CollectionScope) error {
-	if !scope.isValid() || scope.Generation == math.MaxInt64 {
+	if !scope.IsValid() || scope.Generation == math.MaxInt64 {
 		return ErrInvalidCollection
 	}
 	return sqlwrite.RunInTransaction(ctx, c.write, func(tx *sqlwrite.Transaction) error {

@@ -23,7 +23,7 @@ func NewCollections(read, write *sql.DB) *Collections {
 // SetEnabled changes the collection policy and returns its current generation.
 func (c *Collections) SetEnabled(ctx context.Context, vaultID domain.VaultID, pluginID, collection string, enabled bool) (CollectionScope, error) {
 	scope := CollectionScope{VaultID: vaultID, PluginID: pluginID, Collection: collection, Generation: 1}
-	if !scope.isValid() {
+	if !scope.IsValid() {
 		return CollectionScope{}, ErrInvalidCollection
 	}
 	err := sqlwrite.RunInTransaction(ctx, c.write, func(tx *sqlwrite.Transaction) error {
@@ -59,7 +59,7 @@ func setCollectionEnabled(ctx context.Context, tx *sqlwrite.Transaction, scope *
 // GetScope reads the active generation without changing the collection policy.
 func (c *Collections) GetScope(ctx context.Context, vaultID domain.VaultID, pluginID, collection string) (CollectionScope, error) {
 	scope := CollectionScope{VaultID: vaultID, PluginID: pluginID, Collection: collection, Generation: 1}
-	if !scope.isValid() {
+	if !scope.IsValid() {
 		return CollectionScope{}, ErrInvalidCollection
 	}
 	err := c.read.db.QueryRowContext(ctx, getStatement("active_collection"), string(vaultID), pluginID, collection).Scan(&scope.Generation)
@@ -96,7 +96,7 @@ func (c *Collections) SaveEmbedding(ctx context.Context, job CollectionVectorJob
 
 // Verify checks the whole batch against the current index after the owner reads it.
 func (c *Collections) Verify(ctx context.Context, scope CollectionScope, hits []CollectionHit) error {
-	if !scope.isValid() {
+	if !scope.IsValid() {
 		return ErrInvalidCollection
 	}
 	payload, err := json.Marshal(hits)

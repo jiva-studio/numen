@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	filewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/file"
 	mediawindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/media"
@@ -80,10 +81,13 @@ func mountVaults(w *Routes, ports registry.Ports, readers vaultport.VaultReaders
 	}
 }
 
-func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns) {
+func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns, collections hostsearch.CollectionReader) {
 	status := editor.SearchTasks{Tasks: w.Page.Window}
-	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
 	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
+	if collections != nil {
+		searchDeps.Collections = searchwiring.NewCollectionRanker(collections, session.Index, session.Source, status, stats)
+	}
+	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
 	handler := windowsearch.NewHandler(
 		&w.Session.Runtime,
 		search.NewFindNames(session.Index.Notes().Queries(), session.Kinds),

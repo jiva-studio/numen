@@ -14,6 +14,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -235,6 +236,11 @@ func (e *searchTextEndpoint) SearchText(
 	if err != nil {
 		return nil, err
 	}
+	if slices.Contains(query.Kinds, domain.KindChat) {
+		if err := e.endpoint.callers.Activation.CheckPluginPermission(call.pluginID, manifest.PermissionChatRead); err != nil {
+			return nil, connect.NewError(connect.CodePermissionDenied, plugin.ErrPermissionDenied)
+		}
+	}
 	found, err := call.search.SearchText(ctx, call.vault, query)
 	code, err := answerSearch(ctx, err)
 	if err != nil || code != 0 {
@@ -243,6 +249,11 @@ func (e *searchTextEndpoint) SearchText(
 	results, err := writeSearchResults(found)
 	if err != nil {
 		return nil, err
+	}
+	if slices.Contains(query.Kinds, domain.KindChat) {
+		if err := e.endpoint.callers.Activation.CheckPluginPermission(call.pluginID, manifest.PermissionChatRead); err != nil {
+			return nil, connect.NewError(connect.CodePermissionDenied, plugin.ErrPermissionDenied)
+		}
 	}
 	return connect.NewResponse(&v1.SearchTextResponse{Results: results}), nil
 }

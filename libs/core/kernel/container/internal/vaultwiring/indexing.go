@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -43,6 +44,7 @@ type IndexPlan struct {
 }
 
 type TextSearch struct {
+	Collections  search.CollectionRanker
 	VaultReaders vaultport.VaultReaders
 	TextReaders  textport.Readers
 	Workers      int

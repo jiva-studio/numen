@@ -30,7 +30,7 @@ type CollectionLocator struct {
 }
 
 func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) (_ []CollectionVectorJob, err error) {
-	if !scope.isValid() || recipe == "" || limit <= 0 {
+	if !scope.IsValid() || recipe == "" || limit <= 0 {
 		return nil, ErrInvalidCollection
 	}
 	vault, err := getVaultRow(ctx, q.db, scope.VaultID)
@@ -64,7 +64,7 @@ func (job CollectionVectorJob) save(ctx context.Context, db *sql.DB, values []fl
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !job.Scope.isValid() || job.Recipe == "" || len(values) == 0 {
+	if !job.Scope.IsValid() || job.Recipe == "" || len(values) == 0 {
 		return ErrInvalidCollection
 	}
 	for _, value := range values {
