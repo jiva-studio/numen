@@ -36,8 +36,6 @@ func (places passagePlaces) getPlace(hit domain.SearchResult) resultPlace {
 	}
 }
 
-// selectPassages fuses the participants, limits the passages per source and
-// combines the scores of all hits at each retained place.
 func (places passagePlaces) selectPassages(rankings []ParticipantResults, each, limit int) []domain.SearchResult {
 	fused := merge(rankings...)
 	kept := places.collapse(fused, rankings, each, limit)
