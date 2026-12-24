@@ -34,9 +34,12 @@ function readError(error: unknown) {
 
 /** The search index a plugin reads, over the client of the window. */
 export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
-  searchNames: async ({ query, kinds, limit }) => {
+  searchNames: async ({ query, kinds, limit, collectionFilter }) => {
     try {
-      const answer = await client.searchNames({ query, kinds: [...kinds], limit })
+      const answer = await client.searchNames({
+        query, kinds: [...kinds], limit,
+        ...(collectionFilter ? { collectionFilter } : {}),
+      })
       return asValue(
         answer.matches.flatMap(({ target, title, ranges }) =>
           target ? [readHit({ target, title, text: title, matchRanges: ranges })] : [],
@@ -46,7 +49,7 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
       return readError(error)
     }
   },
-  searchText: async ({ query, kinds, limit, mode, groupId }) => {
+  searchText: async ({ query, kinds, limit, mode, groupId, collectionFilter }) => {
     try {
       const answer = await client.searchText({
         query,
@@ -54,6 +57,7 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
         limit,
         mode: modes[mode],
         groupId: groupId ?? '',
+        ...(collectionFilter ? { collectionFilter } : {}),
       })
       return asValue(
         answer.results.flatMap(({ target, title, text, matchRanges }) =>

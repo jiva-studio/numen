@@ -15,32 +15,7 @@ export function useHistoryActions(history: History | undefined) {
   const isSaving = ref(false)
   const catalogue = history?.catalogue
   const actions = history?.actions
-  const items = computed<readonly MenuItem[]>(() => [
-    { id: 'new', text: WORDS.newChat },
-    ...(selected.value
-      ? [
-          { id: 'rename', text: WORDS.rename },
-          { id: 'delete', text: WORDS.deleteChat, isDanger: true },
-        ]
-      : []),
-    {
-      id: 'sort',
-      text: WORDS.sortChats,
-      group: 'sort',
-      children: [
-        {
-          id: 'lastMessageAt',
-          text: WORDS.lastMessage,
-          isDisabled: catalogue?.order.value.sort === 'lastMessageAt',
-        },
-        {
-          id: 'lastModifiedAt',
-          text: WORDS.lastChange,
-          isDisabled: catalogue?.order.value.sort === 'lastModifiedAt',
-        },
-      ],
-    },
-  ])
+  const items = computed(() => getMenuItems(catalogue?.order.value.sort, selected.value !== undefined))
 
   function onMenu(event: MouseEvent, chat?: Selection) {
     if (!history) return
@@ -101,4 +76,33 @@ export function useHistoryActions(history: History | undefined) {
     onChoose,
     editor: { dialog, title, error, isSaving, onCancel, onConfirm },
   }
+}
+
+function getMenuItems(sort: string | undefined, hasSelection: boolean): readonly MenuItem[] {
+  return [
+    { id: 'new', text: WORDS.newChat },
+    ...(hasSelection
+      ? [
+          { id: 'rename', text: WORDS.rename },
+          { id: 'delete', text: WORDS.deleteChat, isDanger: true },
+        ]
+      : []),
+    {
+      id: 'sort',
+      text: WORDS.sortChats,
+      group: 'sort',
+      children: [
+        {
+          id: 'lastMessageAt',
+          text: WORDS.lastMessage,
+          isDisabled: sort === 'lastMessageAt',
+        },
+        {
+          id: 'lastModifiedAt',
+          text: WORDS.lastChange,
+          isDisabled: sort === 'lastModifiedAt',
+        },
+      ],
+    },
+  ]
 }
