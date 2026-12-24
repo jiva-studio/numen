@@ -1,0 +1,128 @@
+package archive
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
+)
+
+type testIndex struct {
+	generation uint64
+	opens      int
+	clears     int
+	clearErr   error
+	publish    func(context.Context, ports.Publication) error
+}
+
+func (i *testIndex) Open(context.Context, string) (uint64, error) {
+	i.opens++
+	return i.generation, nil
+}
+
+func (i *testIndex) Clear(context.Context, string) error {
+	i.clears++
+	if i.clearErr != nil {
+		return i.clearErr
+	}
+	i.generation++
+	return nil
+}
+
+func (i *testIndex) Publish(ctx context.Context, update ports.Publication) error {
+	return i.publish(ctx, update)
+}
+
+func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
+	t.Helper()
+	q := createPublicationQueue(t)
+	v := NewVaults(func(string) ports.Records { return q.archive.records }, q.archive.clock)
+	v.ctx, v.cancel = context.WithCancel(t.Context())
+	t.Cleanup(func() { _ = v.Close() })
+	v.queues[q.archive.vaultID] = q
+	q.preference = v.search
+	index := &testIndex{generation: 1}
+	q.index = index
+	return v, publicationWorker{queue: q}, index
+}
+
+func reconcileOnce(t *testing.T, worker publicationWorker) {
+	t.Helper()
+	if worked, err := worker.reconcile(t.Context()); !worked || err != nil {
+		t.Fatalf("reconcile: worked=%v err=%v", worked, err)
+	}
+}
+
+func TestPublicationClearPrecedesRebuildEvenAfterRapidReenable(t *testing.T) {
+	v, worker, index := createPolicyWorker(t)
+	var updates []ports.Publication
+	index.publish = func(_ context.Context, update ports.Publication) error {
+		updates = append(updates, update)
+		return nil
+	}
+	reconcileOnce(t, worker)
+	v.Configure(map[string]string{"searchEnabled": "false"})
+	a := worker.queue.archive
+	if err := a.Rename(t.Context(), publicationChat, "Atlas"); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := SearchChats(t.Context(), a, Search{Query: "wolves"})
+	if err != nil || len(hits) != 1 || hits[0].MessageID != publicationQuestion {
+		t.Fatalf("local hits: %+v, %v", hits, err)
+	}
+	v.Configure(map[string]string{"searchEnabled": "true"})
+	index.clearErr = errors.New("index unavailable")
+	if _, err := worker.reconcile(t.Context()); !errors.Is(err, index.clearErr) || index.opens != 1 {
+		t.Fatalf("publish before clear: %v", err)
+	}
+	index.clearErr = nil
+	reconcileOnce(t, worker)
+	reconcileOnce(t, worker)
+	if len(updates) != 2 || updates[1].Generation != 2 || updates[1].BaseRevision != 0 ||
+		len(updates[1].Fragments) != 2 || updates[1].Fragments[0].Text != "Atlas" {
+		t.Fatalf("rebuild: %+v", updates)
+	}
+}
+
+func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T) {
+	v, worker, index := createPolicyWorker(t)
+	var locator ports.Locator
+	index.publish = func(ctx context.Context, update ports.Publication) error {
+		part := update.Fragments[0]
+		locator = ports.Locator{ChatID: update.ChatID, Generation: update.Generation, Revision: update.Revision,
+			Selector: part.Selector, Start: part.Start, Length: len(part.Text), Hash: part.Hash}
+		if got, err := v.ReadFragment(ctx, update.VaultID, locator); err != nil || got != part.Text {
+			t.Fatalf("active locator: %q, %v", got, err)
+		}
+		v.Configure(map[string]string{"searchEnabled": "false"})
+		return nil
+	}
+	if _, err := worker.reconcile(t.Context()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("delayed acknowledgment: %v", err)
+	}
+	if _, err := v.ReadFragment(t.Context(), "writing", locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("disabled read: %v", err)
+	}
+	reconcileOnce(t, worker)
+	if worked, err := worker.reconcile(t.Context()); worked || err != nil || index.opens != 1 || index.clears != 1 {
+		t.Fatalf("disabled worker: %v, %v", worked, err)
+	}
+}
+
+func TestPublicationRebuildsWhenIndexGenerationChanges(t *testing.T) {
+	_, worker, index := createPolicyWorker(t)
+	var updates []ports.Publication
+	index.publish = func(_ context.Context, update ports.Publication) error {
+		updates = append(updates, update)
+		return nil
+	}
+	reconcileOnce(t, worker)
+	index.generation++
+	reconcileOnce(t, worker)
+	if len(updates) != 2 || updates[1].Generation != 2 || updates[1].BaseRevision != 0 ||
+		len(updates[1].Fragments) != 2 {
+		t.Fatalf("generation change: %+v", updates)
+	}
+}

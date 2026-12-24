@@ -4,8 +4,10 @@ package service
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -33,6 +35,7 @@ func Mount(s *server.Server) error {
 	s.AddCloser(vaults.Close)
 	s.SetUpdateConfig(vaults.Configure)
 	history := &histories{vaults: vaults}
+	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
 	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
