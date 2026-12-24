@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -54,7 +55,7 @@ func (e *collectionEndpoint) SetCollectionEnabled(ctx context.Context, req *conn
 	if err != nil {
 		return nil, getCollectionError(err)
 	}
-	return connect.NewResponse(&v1.SetCollectionEnabledResponse{Generation: uint64(generation)}), nil
+	return connect.NewResponse(&v1.SetCollectionEnabledResponse{Generation: checkedint.ClampInt64ToUint64(generation)}), nil
 }
 
 func (e *collectionEndpoint) PublishCollectionSource(ctx context.Context, req *connect.Request[v1.PublishCollectionSourceRequest]) (*connect.Response[v1.PublishCollectionSourceResponse], error) {
@@ -87,8 +88,8 @@ func readCollectionSource(msg *v1.PublishCollectionSourceRequest) (plugin.Collec
 		}
 	}
 	return plugin.CollectionSource{
-		Collection: msg.GetCollection(), Generation: int64(msg.GetGeneration()), ID: msg.GetSourceId(),
-		Revision: int64(msg.GetRevision()), BaseRevision: int64(msg.GetBaseRevision()), Passages: passages,
+		Collection: msg.GetCollection(), Generation: checkedint.ClampUint64ToInt64(msg.GetGeneration()), ID: msg.GetSourceId(),
+		Revision: checkedint.ClampUint64ToInt64(msg.GetRevision()), BaseRevision: checkedint.ClampUint64ToInt64(msg.GetBaseRevision()), Passages: passages,
 	}, nil
 }
 
