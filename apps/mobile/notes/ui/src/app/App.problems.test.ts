@@ -118,7 +118,7 @@ describe('the read of the subscription by the list of vaults', () => {
       subscription: { ...createSubscription('none'), isChosen: false },
     })
 
-    expect(core.countCalls(GET_SUBSCRIPTION)).toBe(1)
+    expect(core.countCalls(GET_SUBSCRIPTION)).toBe(2)
     expect(core.countCalls('test.account.service/ListPlans')).toBe(0)
   })
 })

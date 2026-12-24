@@ -30,7 +30,8 @@ func read(context.Context, Request) (Response, error) { return Response{}, nil }
 func Mount(s *server.Server) {
 	api := s.NewAPI("example.attic")
 	server.Handle(api, "Read", read)
-	server.Handle(s.NewAPI("example.other"), "Other", read)
+	api = s.NewAPI("example.other")
+	server.Handle(api, "Other", read)
 }
 `)
 	files["libs/plugin/sdk-ts/package.json"] = `{"name":"@numen/plugin-sdk"}`

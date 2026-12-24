@@ -34,10 +34,8 @@ func Mount(s *server.Server) error {
 	history := &histories{vaults: vaults}
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
-	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
 	server.Handle(methods, api.MethodFinishTurn, history.finishTurn)
 	server.Handle(methods, api.MethodListChats, history.listChats)
-	server.Handle(methods, api.MethodSearchChats, history.searchChats)
 	server.Handle(methods, api.MethodGetMessages, history.getMessages)
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
