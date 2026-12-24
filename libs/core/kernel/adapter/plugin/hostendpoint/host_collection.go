@@ -32,7 +32,8 @@ func (e *collectionEndpoint) authorize(header http.Header, collection string) (s
 	if err != nil {
 		return searchCall{}, err
 	}
-	if call.pluginID != "md.numen.agents.chat.history" || collection != "chats" {
+	manifests := e.endpoint.callers.Manifests
+	if manifests == nil || !manifests.HasCapability(call.pluginID, "search.collection") || collection != "chats" {
 		return searchCall{}, connect.NewError(connect.CodePermissionDenied, errors.New("collection is not owned by this plugin"))
 	}
 	if call.getRefusal() != 0 || call.search.Collections == nil {

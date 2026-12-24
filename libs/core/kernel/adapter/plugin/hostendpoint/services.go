@@ -184,6 +184,7 @@ type LogWriter interface {
 // Manifests tells what the manifest of a plugin declares: the files it takes, by their types, and whether it is a
 // vault provider.
 type Manifests interface {
+	HasCapability(pluginID, capability string) bool
 	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
 	IsVaultProvider(pluginID string) bool
 }

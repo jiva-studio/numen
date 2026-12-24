@@ -18,6 +18,15 @@ type recordedCollection struct {
 	source plugin.CollectionSource
 }
 
+type collectionManifests struct {
+	Manifests
+	owner string
+}
+
+func (c collectionManifests) HasCapability(id, capability string) bool {
+	return id == c.owner && capability == "search.collection"
+}
+
 func (r *recordedCollection) SetCollectionEnabled(context.Context, domain.VaultID, string, string, bool) (int64, error) {
 	return 7, nil
 }
@@ -28,12 +37,13 @@ func (r *recordedCollection) PublishCollectionSource(_ context.Context, id domai
 }
 
 func TestCollectionPublicationRequiresTheOwnerAndAnExplicitVault(t *testing.T) {
-	const owner = "md.numen.agents.chat.history"
+	const owner = "org.example.history"
 	callers := newSearchCallers(&recordingSearch{})
 	callers.plugins["history"] = owner
 	recorded := &recordedCollection{}
 	callers.search.Collections = recorded
 	endpoint := &collectionEndpoint{searchEndpoint{endpoint: &Endpoint{callers: callers.asCallers()}}}
+	endpoint.endpoint.callers.Manifests = collectionManifests{owner: owner}
 	req := connect.NewRequest(&v1.PublishCollectionSourceRequest{
 		Collection: "chats", Generation: 7, Revision: 9, SourceId: "chat",
 		Passages: []*v1.PublishedPassage{{Selector: "message", RunId: "run", Turn: 2, Text: "Wolves"}},
