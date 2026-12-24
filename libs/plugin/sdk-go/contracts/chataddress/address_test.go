@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chataddress"
 )
 
-func TestFormatNamesTheChatOrTheMessage(t *testing.T) {
+func TestSharedChatAddresses(t *testing.T) {
 	data, err := os.ReadFile("testdata/addresses.json")
 	if err != nil {
 		t.Fatal(err)
@@ -24,12 +24,16 @@ func TestFormatNamesTheChatOrTheMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, one := range cases {
-		if one.Kind != "chat" {
-			continue
-		}
 		t.Run(one.Href, func(t *testing.T) {
+			want := chataddress.Address{Kind: chataddress.Kind(one.Kind), ChatID: one.ChatID, MessageID: one.MessageID}
+			if got := chataddress.Parse(one.Href); got != want {
+				t.Fatalf("got %+v, want %+v", got, want)
+			}
+			if want.Kind != chataddress.Chat {
+				return
+			}
 			got, err := chataddress.Format(strings.ToUpper(one.ChatID), strings.ToUpper(one.MessageID))
-			if err != nil || got != strings.ToLower(one.Href) {
+			if err != nil || got != strings.ToLower(strings.TrimSpace(one.Href)) {
 				t.Errorf("got %q, %v, want %q", got, err, strings.ToLower(one.Href))
 			}
 		})
