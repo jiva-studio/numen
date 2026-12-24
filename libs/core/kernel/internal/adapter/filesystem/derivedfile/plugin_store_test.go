@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -61,6 +62,32 @@ func TestPluginStoreWritesToFolderNamedByPluginID(t *testing.T) {
 	}
 	if _, err := store.Read(ctx, "none"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a file that is not there was read with %v", err)
+	}
+}
+
+func TestPrivateStoreRestrictsNewFilesToTheOwner(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX file modes")
+	}
+	store, folder := openPluginStore(t)
+	ctx := t.Context()
+	if err := store.Write(ctx, "numen.private", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "chat.json", []byte("first")); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Append(ctx, "log.jsonl", []byte("second")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"numen.private", "chat.json", "log.jsonl"} {
+		info, err := os.Stat(filepath.Join(folder, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != 0o600 {
+			t.Errorf("%s has mode %o, want 0600", name, got)
+		}
 	}
 }
 

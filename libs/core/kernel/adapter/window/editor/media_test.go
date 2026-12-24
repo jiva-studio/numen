@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -100,6 +101,11 @@ const (
 func newStoreClient(t *testing.T, files storedFiles) numenv1connect.MediaServiceClient {
 	t.Helper()
 	vault := vaulttest.NewVault(t, map[string]string{talk: sound})
+	return newVaultMediaClient(t, vault, files)
+}
+
+func newVaultMediaClient(t *testing.T, vault domain.Vault, files pluginport.PluginStores) numenv1connect.MediaServiceClient {
+	t.Helper()
 	api := newBareServices()
 	readers := vaultreader.Readers{}
 	api.readFiles(readers, file.NewOpenPluginFile(files), file.NewGetMediaType(contenttype.Open()))
@@ -114,6 +120,45 @@ func newStoreClient(t *testing.T, files storedFiles) numenv1connect.MediaService
 	server := httptest.NewServer(api.NewHandler(http.NotFoundHandler()))
 	t.Cleanup(server.Close)
 	return numenv1connect.NewMediaServiceClient(server.Client(), server.URL)
+}
+
+func TestPrivateStoreRejectsAnEarlierMediaAddress(t *testing.T) {
+	vault := vaulttest.NewVault(t, nil)
+	stores := derivedfile.PluginStores{}
+	folder, err := stores.OpenWriter(vault, importer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := folder.Write(ctx, clipName, []byte("public")); err != nil {
+		t.Fatal(err)
+	}
+	client := newVaultMediaClient(t, vault, stores)
+	address := &v1.ResolveAddressRequest{Address: "plugin://" + importer + "/" + clipName}
+	before, err := client.ResolveAddress(ctx, connect.NewRequest(address))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stores.DeleteFolder(ctx, vault, importer); err != nil {
+		t.Fatal(err)
+	}
+	if err := folder.Write(ctx, "numen.private", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := folder.Write(ctx, clipName, []byte("secret")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.ResolveAddress(ctx, connect.NewRequest(address)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("resolving a private file returned %v, want not found", err)
+	}
+	played := fetch(t, http.DefaultClient, before.Msg.GetSrc())
+	if played.StatusCode != http.StatusNotFound {
+		t.Errorf("the earlier address returned HTTP %d, want 404", played.StatusCode)
+	}
+	raw, err := folder.Read(ctx, clipName)
+	if err != nil || string(raw) != "secret" {
+		t.Errorf("the plugin read %q, %v", raw, err)
+	}
 }
 
 func TestResolveAddress_ServesAFileOfAPluginStoreInPieces(t *testing.T) {

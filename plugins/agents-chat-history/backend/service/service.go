@@ -1,0 +1,73 @@
+// Package service mounts the chat archive on the plugin server.
+package service
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
+)
+
+type histories struct {
+	vaults *archive.Vaults
+}
+
+// Mount exposes the archive to windows over the service declared in the manifest.
+func Mount(s *server.Server) error {
+	endpoint, err := s.GetHostEndpoint()
+	if err != nil {
+		return err
+	}
+	client := host.NewStoreClient(endpoint)
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(client.With(domain.VaultID(id)))
+	}, clock.System{})
+	s.AddCloser(vaults.Close)
+	s.SetUpdateConfig(vaults.Configure)
+	history := &histories{vaults: vaults}
+	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
+	methods := s.NewAPI(api.Service)
+	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
+	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
+	server.Handle(methods, api.MethodFinishTurn, history.finishTurn)
+	server.Handle(methods, api.MethodListChats, history.listChats)
+	server.Handle(methods, api.MethodSearchChats, history.searchChats)
+	server.Handle(methods, api.MethodGetMessages, history.getMessages)
+	server.Handle(methods, api.MethodRenameChat, history.renameChat)
+	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
+	server.Stream(methods, api.MethodWatchChanges, history.watchChanges)
+	return methods.Err()
+}
+
+func (h *histories) getArchive(ctx context.Context, requested string) (*archive.Archive, error) {
+	id := host.GetRequestVault(server.GetHeader(ctx))
+	if id == "" || id != domain.VaultID(requested) {
+		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
+	}
+	return h.vaults.GetArchive(requested), nil
+}
+
+func getError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, conversation.ErrInvalid):
+		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
+	case errors.Is(err, conversation.ErrMissing), errors.Is(err, host.ErrUnknownVault):
+		return server.NewAPIError(server.CodeNotFound, err.Error())
+	case errors.Is(err, conversation.ErrConflict):
+		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
+	default:
+		return server.NewAPIError(server.CodeUnavailable, "the chat archive could not be read or saved")
+	}
+}
