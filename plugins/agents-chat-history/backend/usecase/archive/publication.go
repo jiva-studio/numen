@@ -12,17 +12,24 @@ import (
 )
 
 // The catalog and deletion markers are the durable queue. A generation starts
-// with no acknowledgements, including after a restart or an index rebuild.
+// with no acknowledgments, including after a restart or an index rebuild.
 type publicationQueue struct {
-	archive    *Archive
+	source     publicationSource
 	index      ports.Index
-	preference SearchPreference
+	isEnabled  bool
 	needsClear bool
 	mu         sync.Mutex
 	generation uint64
 	changed    chan struct{}
 	cancel     context.CancelFunc
 	accepted   map[string]publicationState
+}
+
+type publicationSource struct {
+	vaultID string
+	records ports.Records
+	mu      *sync.Mutex
+	done    <-chan struct{}
 }
 
 type publicationState struct {
@@ -37,11 +44,11 @@ type publicationState struct {
 type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
-	return &publicationQueue{archive: a, index: nil, preference: SearchPreference{}, needsClear: false, mu: sync.Mutex{}, generation: 0,
+	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
+	return &publicationQueue{source: source, index: nil, isEnabled: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }
 
-// A zero generation disables publication and cancels an outstanding call.
 func (q *publicationQueue) setGeneration(generation uint64) {
 	if q.cancel != nil {
 		q.cancel()
@@ -93,6 +100,11 @@ func (q *publicationQueue) start(ctx context.Context) (context.Context, context.
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	ctx, q.cancel = context.WithCancel(ctx)
+	select {
+	case <-q.source.done:
+		q.cancel()
+	default:
+	}
 	return ctx, q.cancel
 }
 
@@ -103,7 +115,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 	if generation == 0 {
 		return publication{}, publicationState{}, nil
 	}
-	a := q.archive
+	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	catalog, err := getCatalog(ctx, a)
@@ -116,7 +128,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 func (q *publicationQueue) getNextDeletion(ctx context.Context, catalog conversation.Catalog, generation uint64, accepted map[string]publicationState) (publication, publicationState, error) {
 	for _, id := range slices.Sorted(maps.Keys(catalog.Deleted)) {
 		if catalog.Deleted[id] && !accepted[id].isDeleted {
-			job := publication{VaultID: q.archive.vaultID, ChatID: id, Generation: generation,
+			job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
 				BaseRevision: accepted[id].revision, Revision: catalog.Revision, IsDeleted: true, Fragments: nil}
 			return job, publicationState{seenRevision: catalog.Revision, revision: catalog.Revision,
 				title: "", nextTurn: 0, hasQuestion: false, isDeleted: true}, nil
@@ -135,9 +147,9 @@ func (q *publicationQueue) getNextChat(ctx context.Context, catalog conversation
 		if state.isDeleted || state.seenRevision > chat.Summary.Revision || state.nextTurn > len(chat.Turns) {
 			return publication{}, publicationState{}, conversation.ErrConflict
 		}
-		job := publication{VaultID: q.archive.vaultID, ChatID: id, Generation: generation,
+		job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
 			BaseRevision: state.revision, Revision: chat.Summary.Revision, IsDeleted: false, Fragments: nil}
-		if err := readChanges(ctx, q.archive.records, chat, &job, &state); err != nil {
+		if err := readChanges(ctx, q.source.records, chat, &job, &state); err != nil {
 			return publication{}, publicationState{}, err
 		}
 		return job, state, nil
@@ -154,18 +166,14 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 	if job.Generation != q.generation {
 		return conversation.ErrConflict
 	}
-	return q.confirm(ctx, job, state)
-}
-
-func (q *publicationQueue) confirm(ctx context.Context, job publication, state publicationState) error {
-	a := q.archive
+	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return err
 	}
-	if !job.isCurrent(catalog) {
+	if !isCurrentPublication(job, catalog) {
 		delete(q.accepted, job.ChatID)
 		return conversation.ErrConflict
 	}
@@ -173,7 +181,7 @@ func (q *publicationQueue) confirm(ctx context.Context, job publication, state p
 	return nil
 }
 
-func (job publication) isCurrent(catalog conversation.Catalog) bool {
+func isCurrentPublication(job publication, catalog conversation.Catalog) bool {
 	if job.IsDeleted {
 		return catalog.Deleted[job.ChatID]
 	}

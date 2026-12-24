@@ -27,7 +27,7 @@ func (v *Vaults) Configure(values map[string]string) {
 func (q *publicationQueue) configure(preference SearchPreference) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.preference = preference
+	q.isEnabled = preference.IsEnabled
 	q.needsClear = q.needsClear || !preference.IsEnabled
 	q.setGeneration(0)
 }

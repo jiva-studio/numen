@@ -49,7 +49,7 @@ describe('chat history', () => {
     })
     const { hits } = readFixture('SearchChats') as { hits: readonly ChatHit[] }
     for (const bad of [
-      { ...hits[0], excerpt: 'text without a message' },
+      { ...hits[0], excerpt: '🐾'.repeat(257) },
       { ...hits[1], messageId: 'other' },
       { ...hits[1], excerpt: '🐾'.repeat(257) },
     ]) {
@@ -97,8 +97,8 @@ describe('chat history', () => {
   it('requires the receipt to identify the intended run before dispatch', async () => {
     const client = createClient(() => 'writing', createTransport())
     const start = readFixture('BeginTurn', 'request') as TurnStart
-    expect(await client.beginTurn(start)).toEqual(asValue(readFixture('BeginTurn')))
-    expect(await client.beginTurn({ ...start, runId: 'other' })).toMatchObject({
+    expect(await client.turns.beginTurn(start)).toEqual(asValue(readFixture('BeginTurn')))
+    expect(await client.turns.beginTurn({ ...start, runId: 'other' })).toMatchObject({
       ok: false,
       error: { code: 'invalid_response' },
     })

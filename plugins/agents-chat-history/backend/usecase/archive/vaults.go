@@ -36,6 +36,11 @@ func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 }
 
 func (v *Vaults) Close() error {
+	v.stopPublications()
+	return nil
+}
+
+func (v *Vaults) stopPublications() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	select {
@@ -45,17 +50,21 @@ func (v *Vaults) Close() error {
 			v.cancel()
 		}
 		close(v.done)
+		for _, queue := range v.queues {
+			queue.mu.Lock()
+			queue.setGeneration(0)
+			queue.mu.Unlock()
+		}
 	}
-	return nil
 }
 
-func (v *Vaults) GetArchive(id string) *Archive {
+func (v *Vaults) GetArchive(ctx context.Context, id string) *Archive {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
-	return getArchive(v, id, true)
+	return getArchive(ctx, v, id, true)
 }
 
-func getArchive(v *Vaults, id string, activate bool) *Archive {
+func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archive {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.stores[id] == nil {
@@ -65,7 +74,7 @@ func getArchive(v *Vaults, id string, activate bool) *Archive {
 	a := v.stores[id]
 	if activate && !a.isOpen {
 		a.isOpen = true
-		startPublication(v, a)
+		startPublication(ctx, v, a)
 		if v.ctx != nil {
 			go runExpiry(v.ctx, a)
 		}
@@ -77,13 +86,8 @@ func getArchive(v *Vaults, id string, activate bool) *Archive {
 func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if index == nil || v.index != nil {
+	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
 		return
-	}
-	select {
-	case <-v.done:
-		return
-	default:
 	}
 	if v.ctx == nil {
 		v.ctx, v.cancel = context.WithCancel(ctx)
@@ -91,20 +95,29 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	v.index = index
 	for _, a := range v.stores {
 		if a.isOpen {
-			startPublication(v, a)
+			startPublication(ctx, v, a)
 		}
 	}
 }
 
-func startPublication(v *Vaults, a *Archive) {
-	if v.index == nil || v.ctx.Err() != nil {
+func startPublication(ctx context.Context, v *Vaults, a *Archive) {
+	if v.index == nil || v.isClosed() {
 		return
 	}
 	q := newPublicationQueue(a)
 	q.index = v.index
-	q.preference = v.search
+	q.isEnabled = v.search.IsEnabled
 	q.needsClear = !v.search.IsEnabled
 	v.queues[a.vaultID] = q
 	worker := publicationWorker{queue: q}
-	go worker.run(v.ctx)
+	go worker.run(context.WithoutCancel(ctx), a)
+}
+
+func (v *Vaults) isClosed() bool {
+	select {
+	case <-v.done:
+		return true
+	default:
+		return false
+	}
 }

@@ -23,7 +23,7 @@ func TestDevicePreviewIncludesClosedVaultsAndRejectsAnOvertakenConfirmation(t *t
 		return records.New(opened.Store().With(domain.VaultID(id)))
 	}, clock)
 	for _, id := range []string{"writing", "notes"} {
-		a := vaults.GetArchive(id)
+		a := vaults.GetArchive(t.Context(), id)
 		begin(t, a, createQuestion())
 		finishQuestion(t, a, chatID)
 	}
@@ -35,14 +35,14 @@ func TestDevicePreviewIncludesClosedVaultsAndRejectsAnOvertakenConfirmation(t *t
 	if err := vaults.CheckDevicePreview(t.Context(), opened, preview); err != nil {
 		t.Fatal(err)
 	}
-	if err := vaults.GetArchive("notes").Rename(t.Context(), chatID, "New title"); err != nil {
+	if err := vaults.GetArchive(t.Context(), "notes").Rename(t.Context(), chatID, "New title"); err != nil {
 		t.Fatal(err)
 	}
 	if err := vaults.CheckDevicePreview(t.Context(), opened, preview); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("changed revision: %v", err)
 	}
 	for _, id := range []string{"writing", "notes"} {
-		if page := getPage(t, vaults.GetArchive(id), archive.Selection{ChatID: chatID}); len(page.Messages) != 2 {
+		if page := getPage(t, vaults.GetArchive(t.Context(), id), archive.Selection{ChatID: chatID}); len(page.Messages) != 2 {
 			t.Fatalf("preview deleted %s: %+v", id, page)
 		}
 	}
@@ -60,7 +60,7 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"writing", "notes"} {
-		a := vaults.GetArchive(id)
+		a := vaults.GetArchive(t.Context(), id)
 		begin(t, a, createQuestion())
 		finishQuestion(t, a, chatID)
 	}
@@ -88,7 +88,7 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"writing", "notes"} {
-		list, err := vaults.GetArchive(id).ListChats(t.Context(), archive.Query{})
+		list, err := vaults.GetArchive(t.Context(), id).ListChats(t.Context(), archive.Query{})
 		if err != nil || len(list.Chats) != 0 {
 			t.Fatalf("remaining chats in %s: %+v, %v", id, list, err)
 		}
@@ -99,7 +99,7 @@ func TestDeviceConfirmationRejectsStalePreviewBeforePersisting(t *testing.T) {
 	_, store, clock := createArchive()
 	opened := hosttest.New("writing")
 	vaults := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
-	a := vaults.GetArchive("writing")
+	a := vaults.GetArchive(t.Context(), "writing")
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
@@ -141,13 +141,13 @@ func TestStartupAndForegroundRespectTheConfirmedDevicePolicy(t *testing.T) {
 	}
 	next := createQuestion()
 	next.ChatID = otherID
-	begin(t, vaults.GetArchive("writing"), next)
-	finishQuestion(t, vaults.GetArchive("writing"), otherID)
+	begin(t, vaults.GetArchive(t.Context(), "writing"), next)
+	finishQuestion(t, vaults.GetArchive(t.Context(), "writing"), otherID)
 	clock.Advance(24 * time.Hour)
 	if err := vaults.RefreshRetention(t.Context(), registry); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := vaults.GetArchive("writing").GetMessages(t.Context(), archive.Selection{ChatID: otherID}); !errors.Is(err, conversation.ErrMissing) {
+	if _, err := vaults.GetArchive(t.Context(), "writing").GetMessages(t.Context(), archive.Selection{ChatID: otherID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("foreground cleanup: %v", err)
 	}
 }

@@ -43,7 +43,7 @@ func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 		return err
 	}
 	for _, id := range ids {
-		if err := CheckExpiry(ctx, getArchive(v, id, true)); err != nil {
+		if err := CheckExpiry(ctx, getArchive(ctx, v, id, true)); err != nil {
 			return err
 		}
 	}

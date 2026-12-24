@@ -33,7 +33,7 @@ func (v *Vaults) PreviewDevice(ctx context.Context, registry ports.VaultList, po
 	}
 	preview := DevicePreview{policy: policy, plans: make([]RetentionPlan, 0, len(ids))}
 	for _, id := range ids {
-		plan, err := PreviewRetention(ctx, getArchive(v, id, false), policy)
+		plan, err := PreviewRetention(ctx, getArchive(ctx, v, id, false), policy)
 		if err != nil {
 			return DevicePreview{}, err
 		}
@@ -102,7 +102,7 @@ func (v *Vaults) ApplyDevice(ctx context.Context, registry ports.VaultList, conf
 	committed, err := confirmDevice(ctx, v, registry, ids, confirmed, persist)
 	if committed {
 		for _, id := range ids {
-			getArchive(v, id, true)
+			getArchive(ctx, v, id, true)
 		}
 	}
 	return err

@@ -25,10 +25,10 @@ func NewMatcher(query string) (Matcher, error) {
 	if length > maxQueryLength || !utf8.ValidString(query) {
 		return Matcher{}, ErrInvalid
 	}
-	return Matcher{query: strings.Map(foldRune, query), length: length, tail: ""}, nil
+	return Matcher{query: strings.Map(getFoldedRune, query), length: length, tail: ""}, nil
 }
 
-func foldRune(value rune) rune {
+func getFoldedRune(value rune) rune {
 	lowest := value
 	for next := unicode.SimpleFold(value); next != value; next = unicode.SimpleFold(next) {
 		lowest = min(lowest, next)
@@ -36,18 +36,18 @@ func foldRune(value rune) rune {
 	return lowest
 }
 
-func (m Matcher) IsEmpty() bool {
+func (m *Matcher) IsEmpty() bool {
 	return m.length == 0
 }
 
-func (m Matcher) Matches(text string) bool {
-	return strings.Contains(strings.Map(foldRune, text), m.query)
+func (m *Matcher) HasMatch(text string) bool {
+	return strings.Contains(strings.Map(getFoldedRune, text), m.query)
 }
 
 // ReadPart returns the first match once the right context is available.
 func (m *Matcher) ReadPart(part string, isLast bool) string {
 	text := m.tail + part
-	folded := strings.Map(foldRune, text)
+	folded := strings.Map(getFoldedRune, text)
 	index := strings.Index(folded, m.query)
 	if index >= 0 {
 		start := utf8.RuneCountInString(folded[:index])
@@ -85,4 +85,13 @@ func getExcerpt(text []rune, start, end int) string {
 		excerpt += "…"
 	}
 	return excerpt
+}
+
+// GetQuestionExcerpt gives a title match the context of the latest question.
+func GetQuestionExcerpt(question string) string {
+	text := []rune(strings.TrimSpace(question))
+	if len(text) > maxExcerptLength {
+		return string(text[:maxExcerptLength-1]) + "…"
+	}
+	return string(text)
 }
