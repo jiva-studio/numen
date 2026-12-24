@@ -172,6 +172,38 @@ describe('the saved chats', () => {
     expect(talk.card.value?.actions).toEqual(['undo'])
   })
 
+  it('preserves the space between two streamed messages in the saved reply', async () => {
+    const first = 'Checking notes... '
+    const whole = first + '\n\nFound the draft.'
+    const { plugin, talk } = createTalk((_question, show) => {
+      show({ step: '', text: first, isRunning: true })
+      show({ step: '', text: whole, isRunning: true })
+      return Promise.resolve(asValue({ text: whole }))
+    })
+    talk.send('Find the draft', null)
+    await flushPromises()
+    expect(plugin.getRequests('AppendOutput').map((request) => request.body)).toMatchObject([
+      { sequence: 1, text: first },
+      { sequence: 2, text: '\n\nFound the draft.' },
+    ])
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      sequence: 3, text: '', status: 'completed',
+    })
+  })
+
+  it('marks an answer that rewrites saved text as failed', async () => {
+    const { plugin, talk } = createTalk((_question, show) => {
+      show({ step: '', text: 'First part ', isRunning: true })
+      return Promise.resolve(asValue({ text: 'First part\n\nSecond part' }))
+    })
+    talk.send('Write a draft', null)
+    await flushPromises()
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      sequence: 2, text: '', status: 'failed',
+    })
+    expect(talk.chats.value[0]?.turns.at(-1)?.text).toContain('Second part')
+  })
+
   it('never dispatches a question when the retry reports an existing reservation', async () => {
     let attempts = 0
     let calls = 0

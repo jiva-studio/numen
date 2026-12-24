@@ -256,21 +256,30 @@ describe('the agent of the core', () => {
       toFrame({ case: 'agentMessageChunk', value: { messageId, text } })
     const core = createAgentCore([
       say('message-1', 'I will read '),
-      say('message-1', 'the list.'),
+      say('message-1', 'the list. '),
       toFrame({ case: 'toolCall', value: READ }),
       say('message-2', '### Seeds'),
       say('message-2', ' to buy'),
       DONE,
     ])
 
+    const shown: string[] = []
     const reply = await core.agent.ask(
       { text: 'What to buy?', chatId: 'march', vaultId: 'garden', model: HERON },
-      () => undefined,
+      (live) => shown.push(live.text),
     )
 
+    expect(shown).toStrictEqual([
+      'I will read ',
+      'I will read the list. ',
+      'I will read the list. ',
+      'I will read the list. \n\n### Seeds',
+      'I will read the list. \n\n### Seeds to buy',
+      'I will read the list. \n\n### Seeds to buy',
+    ])
     expect(reply).toStrictEqual({
       ok: true,
-      value: { text: 'I will read the list.\n\n### Seeds to buy' },
+      value: { text: 'I will read the list. \n\n### Seeds to buy' },
     })
   })
 

@@ -62,7 +62,7 @@ const readStep = (call: acp.ToolCall): string =>
 
 function addText(state: TaskState, { messageId, text }: acp.MessageChunk): void {
   const isNextMessage = messageId !== state.messageId && state.text.trim() !== ''
-  state.text = isNextMessage ? addLine(state.text.trimEnd(), text) : state.text + text
+  state.text = isNextMessage ? addLine(state.text, text) : state.text + text
   state.messageId = messageId
 }
 

@@ -24,6 +24,7 @@ export const WORDS = {
   chatAlreadyStarted: 'This question is already saved. Reopen the chat to check its reply.',
   chatInterrupted: 'The reply was interrupted.',
   chatSaveFailed: 'Could not save the chat.',
+  chatTextChanged: 'The reply changed after part of it was saved.',
   chatSelectionChanged: 'Another chat was selected.',
   now: 'Now',
   deleted: 'Deleted',

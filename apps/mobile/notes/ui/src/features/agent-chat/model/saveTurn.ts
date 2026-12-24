@@ -42,6 +42,14 @@ export async function reserveTurn(history: History, question: Question, previous
   return asValue(createTurnWriter(history, start))
 }
 
+function readFinalOutput(answer: Result<Reply, string>, text: string) {
+  if (!answer.ok)
+    return { text: '', status: 'failed', error: answer.error || WORDS.notAnswered } as const
+  if (!answer.value.text.startsWith(text))
+    return { text: '', status: 'failed', error: WORDS.chatTextChanged } as const
+  return { text: answer.value.text.slice(text.length), status: 'completed', error: '' } as const
+}
+
 function createTurnWriter(history: History, start: chathistory.TurnStart) {
   const { chatId, runId, questionId, answerId } = start
   let sequence = 0
@@ -61,16 +69,12 @@ function createTurnWriter(history: History, start: chathistory.TurnStart) {
   async function finish(answer: Result<Reply, string>): Promise<Saved> {
     const saved = await pending
     if (!saved.ok) return saved
-    const final = answer.ok ? answer.value.text : ''
-    const output = {
-      chatId,
-      runId,
-      sequence: sequence + 1,
-      text: final.startsWith(text) ? final.slice(text.length) : '',
-      status: answer.ok ? 'completed' : 'failed',
-      error: answer.ok ? '' : answer.error || WORDS.notAnswered,
-    } as const
-    return write(() => history.turns.finishTurn(output))
+    const final = readFinalOutput(answer, text)
+    const output = { chatId, runId, sequence: sequence + 1, ...final }
+    const result = await write(() => history.turns.finishTurn(output))
+    if (result.ok && answer.ok && final.status === 'failed')
+      return asFailure({ code: 'chat_text_changed', message: final.error })
+    return result
   }
 
   return { runId, questionId, answerId, append, finish }
