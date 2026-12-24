@@ -111,12 +111,14 @@ const mostPerNote = 2
 // Titles are ranked apart and come first, so the limit cuts a heading of a note
 // already named or a weaker name match. What one note may contribute is
 // settled before the limit applies.
-// note may contribute is settled before the limit is applied.
 func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int) ([]domain.NameMatch, error) {
-	return q.GetScopedNameMatches(ctx, vaultID, query, limit, nil, "", "")
+	return q.GetScopedNameMatches(ctx, vaultID, source.LexicalQuery{Text: query, Limit: limit})
 }
 
-func (q *Queries) GetScopedNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int, kinds []domain.SourceKind, prefix, exclude string) (_ []domain.NameMatch, err error) {
+// GetScopedNameMatches selects names within the requested sources.
+func (q *Queries) GetScopedNameMatches(ctx context.Context, vaultID domain.VaultID, query source.LexicalQuery) (_ []domain.NameMatch, err error) {
+	kinds, limit := query.Kinds, query.Limit
+	prefix, exclude := query.PluginPrefix, query.ExcludePrefix
 	includeNotes := len(kinds) == 0 || slices.Contains(kinds, domain.KindNote)
 	includePlugins := slices.Contains(kinds, domain.KindPlugin)
 	if limit <= 0 {
@@ -125,7 +127,7 @@ func (q *Queries) GetScopedNameMatches(ctx context.Context, vaultID domain.Vault
 		return nil, fmt.Errorf("titles limit must be positive, got %d", limit)
 	}
 
-	words := chunk.BuildExpression(query, true)
+	words := chunk.BuildExpression(query.Text, true)
 	if words == "" {
 		return nil, nil
 	}

@@ -29,13 +29,7 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 		return nil, err
 	}
 	of := sourceTexts{files: reader}
-	if u.pluginReader != nil {
-		if plugins := u.pluginReader(); plugins != nil {
-			of.readPlugin = func(ctx context.Context, path, hash string) (source.PluginText, error) {
-				return plugins.ReadPluginSource(ctx, v, path, hash)
-			}
-		}
-	}
+	of.readPlugin = u.getPluginReader(v)
 	if of.texts, err = u.texts.Open(v); err != nil {
 		return nil, err
 	}
@@ -73,6 +67,19 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 	return out, nil
 }
 
+func (u Search) getPluginReader(v domain.Vault) func(context.Context, string, string) (source.PluginText, error) {
+	if u.pluginReader == nil {
+		return nil
+	}
+	plugins := u.pluginReader()
+	if plugins == nil {
+		return nil
+	}
+	return func(ctx context.Context, path, hash string) (source.PluginText, error) {
+		return plugins.ReadPluginSource(ctx, v, path, hash)
+	}
+}
+
 func (u Search) getExtractorLimit() int {
 	if u.Extractors > 0 {
 		return u.Extractors
@@ -103,7 +110,7 @@ func fillSource(
 	if err != nil {
 		return fmt.Errorf("read %s: %w", source, err)
 	}
-	prose, version, metadata := content.text, content.version, content.metadata
+	prose, metadata := content.text, content.metadata
 	opens := countProseOpens(prose)
 	for _, i := range indices {
 		if err := ctx.Err(); err != nil {
@@ -120,17 +127,20 @@ func fillSource(
 			p.WrittenAt = metadata.WrittenAt
 		}
 		p.MatchLine = findLine(prose, opens, p.Start+p.MatchOffset)
-		if version != nil {
-			matchOffset := p.MatchOffset
-			if matchOffset == 0 {
-				matchOffset = findMatchOffset(p.Text, query)
-			}
-			p.Selector = version.GetSelector(p.Start + matchOffset)
+		if content.version != nil {
+			p.Selector = content.version.GetSelector(p.Start + getMatchOffset(p, query))
 		}
 		filled[i] = p
 		keep[i] = true
 	}
 	return nil
+}
+
+func getMatchOffset(p domain.SearchResult, query string) int {
+	if p.MatchOffset != 0 {
+		return p.MatchOffset
+	}
+	return findMatchOffset(p.Text, query)
 }
 
 func findMatchOffset(text, query string) int {

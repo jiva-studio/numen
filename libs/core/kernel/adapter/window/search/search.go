@@ -143,7 +143,7 @@ func (h *Handler) SearchText(
 	parameters := search.GetTypingParameters(mode, int(r.Msg.GetLimit()))
 	parameters.Kinds = scope.Kinds
 	if slices.Contains(scope.Kinds, domain.KindPlugin) {
-		parameters.Each = search.DefaultSearchedResultsPerSource
+		parameters.Each = search.GetResultsPerSource(int(r.Msg.GetResultsPerSource()), parameters.Limit)
 	}
 	parameters.PluginPrefix = scope.Prefix
 	parameters.ExcludePrefix = scope.ExcludePrefix
