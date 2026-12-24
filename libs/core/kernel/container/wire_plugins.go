@@ -18,7 +18,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	audiousecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/audio"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/historyaccess"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
@@ -227,9 +226,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 
 func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) {
 	services := hostendpoint.NewServices(lender.Get)
-	source := historyaccess.Source{GetCurrentVaultID: services.GetCurrentVaultID, GetActiveCall: services.GetActiveCall}
-	access := historyaccess.NewAccess(management.Registry, source, management.Settings)
-	toolHost := plugin.NewToolHost(management.Activation, management.Registry).WithHistoryAccess(access)
+	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
 	manifests := pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
 	listings := toolbridge.Listings{Configs: management.Config, Files: processes.Storage, Revision: revision}

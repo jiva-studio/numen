@@ -171,7 +171,6 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 		return rowOutcome{failure: skip}, false
 	}
 	ctx = plugin.WithPurpose(ctx, c.describeOperation(ask.operation)+" with "+resolved.Name)
-	do = c.active.track(ask, resolved, do)
 	call := &rowCall{calls: c.services, resolved: resolved, row: row, do: do, priority: ask.priority, audioSourceID: ask.audioSourceID}
 	for tries := 1; ; tries++ {
 		value, err := call.callOnce(ctx)

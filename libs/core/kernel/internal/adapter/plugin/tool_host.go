@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -29,31 +28,11 @@ type pluginInfoLister interface {
 type ToolHost struct {
 	activation toolActivator
 	registry   pluginInfoLister
-	history    HistoryAccess
-}
-
-// HistoryAccess resolves the caller of a history tool against current permissions.
-type HistoryAccess interface {
-	GetHistoryAccess(ctx context.Context, callerID, selector string) (plugindomain.HistoryScope, plugindomain.HistoryPolicy, error)
 }
 
 // NewToolHost returns the host the catalog of tools works over.
 func NewToolHost(activation toolActivator, registry pluginInfoLister) ToolHost {
 	return ToolHost{activation: activation, registry: registry}
-}
-
-// WithHistoryAccess supplies the live host state used for history tools.
-func (h ToolHost) WithHistoryAccess(access HistoryAccess) ToolHost {
-	h.history = access
-	return h
-}
-
-// GetHistoryAccess checks the live route for the caller's history tool.
-func (h ToolHost) GetHistoryAccess(ctx context.Context, callerID, selector string) (plugindomain.HistoryScope, plugindomain.HistoryPolicy, error) {
-	if h.history == nil {
-		return plugindomain.HistoryScope{}, plugindomain.HistoryPolicy{}, errors.New("history is unavailable")
-	}
-	return h.history.GetHistoryAccess(ctx, callerID, selector)
 }
 
 // EnsureActive starts the plugin if it is not running and holds it.
