@@ -71,7 +71,7 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	return found, nil
 }
 
-// GetResultsPerSource clamps the per-source limit to the query limit.
+// GetResultsPerSource applies the default for zero or negative counts.
 func GetResultsPerSource(perSource, limit int) int {
 	if perSource <= 0 {
 		perSource = DefaultSearchedResultsPerSource
