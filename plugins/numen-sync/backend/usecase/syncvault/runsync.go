@@ -9,15 +9,20 @@ import (
 )
 
 // Round lists the vaults, runs one pass over a vault at a time and reads the subscription once per round over every
-// vault, reporting health warnings and rate-limit waits. A round without that read rechecks a raised warning of the
-// subscription.
+// vault, reporting health warnings and rate-limit waits.
 type Round interface {
+	SubscriptionReads
 	ListVaults(ctx context.Context) ([]domain.Vault, bool, error)
 	PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error)
-	ReadSubscription(ctx context.Context) (ports.PassOutcome, error)
-	RecheckSubscription(ctx context.Context) (time.Duration, error)
 	RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error
 	ClearRefused(ctx context.Context) error
+}
+
+// SubscriptionReads reads the subscription after a round, and again after a round without that read while its warning is
+// raised.
+type SubscriptionReads interface {
+	ReadSubscription(ctx context.Context) (ports.PassOutcome, error)
+	RecheckSubscription(ctx context.Context) (time.Duration, error)
 }
 
 // Wakes is what the loop is asked to pass over between its rounds.
