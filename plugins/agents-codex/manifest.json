@@ -53,7 +53,6 @@
     "vault:write",
     "vault:manage",
     "window:focus",
-    "chat:read",
     "index:read"
   ],
   "backend": { "entrypoint": "bin/agents-codex" },

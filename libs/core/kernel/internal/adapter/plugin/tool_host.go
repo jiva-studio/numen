@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/historyaccess"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -29,18 +28,11 @@ type pluginInfoLister interface {
 type ToolHost struct {
 	activation toolActivator
 	registry   pluginInfoLister
-	historyaccess.Access
 }
 
 // NewToolHost returns the host the catalog of tools works over.
 func NewToolHost(activation toolActivator, registry pluginInfoLister) ToolHost {
 	return ToolHost{activation: activation, registry: registry}
-}
-
-// WithHistoryAccess supplies the live host state used for history tools.
-func (h ToolHost) WithHistoryAccess(source historyaccess.Source, settings historyaccess.Settings) ToolHost {
-	h.Access = historyaccess.NewAccess(h.registry, source, settings)
-	return h
 }
 
 // EnsureActive starts the plugin if it is not running and holds it.

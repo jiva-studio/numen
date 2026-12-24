@@ -1,8 +1,6 @@
 package modelcalls
 
 import (
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
@@ -24,7 +22,6 @@ type Calls struct {
 	notices      ReportSetAside
 	cooldown     cooldownBook
 	handleAnswer func(connectionID string)
-	active       *activeCalls
 }
 
 // Connections is where the calls find a connection, its secrets and the rows of the plugins that name it.
@@ -38,7 +35,6 @@ type Connections struct {
 	Titles       OperationTitles
 	HandleAnswer func(connectionID string)
 	Audio        AudioRoutes
-	CurrentVault func() domain.VaultID
 }
 
 // NewCalls returns the calls over the connections and the providers the source
@@ -47,7 +43,6 @@ func NewCalls(
 	connections Connections, source connectionport.ProviderSource, clock machineport.Clock, wait Wait, notices ReportSetAside,
 ) *Calls {
 	calls := &Calls{
-		active:  newActiveCalls(connections.CurrentVault),
 		resolve: connections.Resolve, rows: connections.Rows, titles: connections.Titles, handleAnswer: connections.HandleAnswer,
 		services: &rowServices{
 			queues: newQueues(wait), source: source, readSecrets: connections.ReadSecrets, audio: connections.Audio,
