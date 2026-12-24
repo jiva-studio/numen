@@ -23,6 +23,10 @@ func chunksIn(results []domain.SearchResult) []domain.ChunkID {
 	return out
 }
 
+func collapse(fused []domain.SearchResult, rankings []ParticipantResults, each, limit int) []domain.SearchResult {
+	return passagePlaces(nil).collapse(fused, rankings, each, limit)
+}
+
 func TestTheFusedOrderIsTheSumOfReciprocalRanks(t *testing.T) {
 	// The formula is pinned here, because everything above it is unchanged by a
 	// merge that ranks differently and nothing else notices.
