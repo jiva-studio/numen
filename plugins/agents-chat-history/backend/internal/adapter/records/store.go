@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	privateFile = "numen.private"
 	catalogFile = "catalog.json"
 	pendingFile = "pending"
 )
@@ -93,9 +92,6 @@ func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
 }
 
 func (s Store) beginWrite(ctx context.Context) error {
-	if err := s.folder.Write(ctx, privateFile, []byte("1")); err != nil {
-		return err
-	}
 	return s.folder.Write(ctx, pendingFile, []byte("1"))
 }
 

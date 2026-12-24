@@ -123,19 +123,6 @@ func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 	}
 }
 
-func TestPrivateMarkerFailurePreventsAnyHistoryWrite(t *testing.T) {
-	a, store, _ := createArchive()
-	failure := errors.New("private marker unavailable")
-	store.Refuse("numen.private", failure)
-	if _, err := a.BeginTurn(t.Context(), createQuestion()); !errors.Is(err, failure) {
-		t.Fatal(err)
-	}
-	files, err := store.List(t.Context())
-	if err != nil || len(files) != 0 {
-		t.Fatalf("files: %+v, %v", files, err)
-	}
-}
-
 func TestOutputRejectsChangedReplayAndMissingSequence(t *testing.T) {
 	a, _, _ := createArchive()
 	begin(t, a, createQuestion())

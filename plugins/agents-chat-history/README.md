@@ -2,7 +2,7 @@
 
 Chat History keeps a conversation in the plugin store of the vault where the question was asked. The history service saves the question before dispatch, checkpoints visible output and records the outcome of the run. A repeated request for the same run reports its state. Only the first successful start grants permission to send the question.
 
-The store holds one record per turn. Long answers have separate text segments. The catalogue holds titles, dates and message identities for paged reads. After an interrupted write the service rebuilds the catalogue from the committed records. The store is marked private before the first record is written.
+The store holds one record per turn. Long answers have separate text segments. The catalogue holds titles, dates and message identities for paged reads. After an interrupted write the service rebuilds the catalogue from the committed records.
 
 The service serializes changes for each vault within the plugin process. Multiple independent writers to one vault require host-level exclusion.
 
