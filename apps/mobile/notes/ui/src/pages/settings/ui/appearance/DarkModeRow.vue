@@ -12,7 +12,7 @@ const emit = defineEmits<{ choose: [mode: ThemeMode] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const isOpen = ref(false)
-const labels = { system: WORDS.automatic, light: WORDS.light, dark: WORDS.dark }
+const labels = { system: WORDS.automatic, dark: WORDS.on, light: WORDS.off }
 const items = Object.entries(labels).map(([id, text]) => ({ id, text }))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -23,15 +23,15 @@ function onChoose(id: string): void {
 
 <template>
   <ValueRow
-    :title="WORDS.colorMode"
+    :title="WORDS.darkMode"
     :value="labels[mode]"
     :is-static="isDisabled"
-    data-testid="color-mode"
+    data-testid="dark-mode"
     @open="isOpen = true"
   />
   <ActionSheet
     v-model:open="isOpen"
-    :title="WORDS.colorMode"
+    :title="WORDS.darkMode"
     :items="items"
     :current="mode"
     :cancel-label="WORDS.cancel"

@@ -22,7 +22,7 @@ import type { SettingsScreenState } from '../../model/useSettingsScreen'
 import type { Section } from '../../lib/settings'
 import { WORDS } from '../../words'
 import AccountPage from '../account/AccountPage.vue'
-import ColorModeRow from '../appearance/ColorModeRow.vue'
+import DarkModeRow from '../appearance/DarkModeRow.vue'
 import SubscriptionPage from '../subscription/SubscriptionPage.vue'
 import SettingGroups from './SettingGroups.vue'
 import SyncBlock from './SyncBlock.vue'
@@ -129,7 +129,7 @@ function onWrite(name: string, value: SettingValue): void {
         data-testid="theme"
         @open="emit('open', 'theme')"
       />
-      <ColorModeRow
+      <DarkModeRow
         :mode="apis.themes?.mode.value ?? 'system'"
         :is-disabled="!apis.themes"
         @choose="apis.themes?.chooseMode"

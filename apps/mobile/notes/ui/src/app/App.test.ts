@@ -646,18 +646,19 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
-  it('keeps the color mode when the theme changes and the theme when the mode changes', async () => {
+  it('keeps the dark mode setting when the theme changes and the theme when the mode changes', async () => {
     const core = answerWith(THEMES_CORE)
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     await openSettings(app)
     await tap(app, '[data-testid="settings-appearance"]')
-    const mode = '[data-testid="color-mode"]'
+    const mode = '[data-testid="dark-mode"]'
+    expect(app.get(mode).text()).toContain('Dark mode')
     expect(app.get(mode).text()).toContain('Automatic')
     await tap(app, mode)
-    getSheetButton('Dark').click()
+    getSheetButton('On').click()
     await flushPromises()
-    expect(app.get(mode).text()).toContain('Dark')
+    expect(app.get(mode).text()).toContain('On')
     expect(document.getElementById('numen-theme-mode')?.textContent).toContain('color-scheme: dark')
 
     await tap(app, '[data-testid="theme"]')
@@ -666,7 +667,7 @@ describe('App and Numen Sync', () => {
     await getButton(app, 'Back').trigger('click')
     await flushPromises()
     await tap(app, mode)
-    getSheetButton('Light').click()
+    getSheetButton('Off').click()
     await flushPromises()
     expect(document.getElementById('numen-theme-mode')?.textContent).toContain(
       'color-scheme: light',
@@ -686,7 +687,7 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
-  it('keeps the last color mode when an earlier write of the same mode fails', async () => {
+  it('keeps the last dark mode choice when an earlier write of the same mode fails', async () => {
     let releaseFirst = (): void => undefined
     const firstWrite = new Promise<void>((resolve) => {
       releaseFirst = resolve
@@ -705,15 +706,15 @@ describe('App and Numen Sync', () => {
     await flushPromises()
     await openSettings(app)
     await tap(app, '[data-testid="settings-appearance"]')
-    for (const choice of ['Dark', 'Light', 'Dark']) {
-      await tap(app, '[data-testid="color-mode"]')
+    for (const choice of ['On', 'Off', 'On']) {
+      await tap(app, '[data-testid="dark-mode"]')
       getSheetButton(choice).click()
       await flushPromises()
     }
     releaseFirst()
     await flushPromises()
     expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
-    expect(app.get('[data-testid="color-mode"]').text()).toContain('Dark')
+    expect(app.get('[data-testid="dark-mode"]').text()).toContain('On')
     expect(core.getBodies('WriteAppearance').map((body) => body.mode)).toEqual([
       'MODE_DARK',
       'MODE_DARK',
@@ -721,7 +722,7 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
-  it('restores the saved color mode on startup and after a failed change', async () => {
+  it('restores the saved dark mode setting on startup and after a failed change', async () => {
     answerWith({
       ...THEMES_CORE,
       ListThemes: { ...(THEMES_CORE.ListThemes as object), mode: 'MODE_DARK' },
@@ -736,12 +737,12 @@ describe('App and Numen Sync', () => {
     expect(style?.textContent).toContain('color-scheme: dark')
     await openSettings(app)
     await tap(app, '[data-testid="settings-appearance"]')
-    await tap(app, '[data-testid="color-mode"]')
-    getSheetButton('Light').click()
+    await tap(app, '[data-testid="dark-mode"]')
+    getSheetButton('Off').click()
     await flushPromises()
     expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
     expect(style?.textContent).toContain('color-scheme: dark')
-    expect(app.get('[data-testid="color-mode"]').text()).toContain('Dark')
+    expect(app.get('[data-testid="dark-mode"]').text()).toContain('On')
     app.unmount()
   })
 
