@@ -14,7 +14,7 @@ func (s Store) readEmptyCatalog(ctx context.Context) (conversation.Catalog, erro
 		return conversation.Catalog{}, err
 	}
 	for _, file := range files {
-		if _, _, ok := parseTurnName(file.Name); ok {
+		if _, ok := parseTurnName(file.Name); ok {
 			return conversation.Catalog{}, conversation.ErrCorrupt
 		}
 	}

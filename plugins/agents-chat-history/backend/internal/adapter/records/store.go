@@ -127,7 +127,6 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, posit
 	return s.writeCatalog(ctx, pending.applyTurn(turn))
 }
 
-// A commit requires the same catalog intent that preceded the turn write.
 func (s Store) checkIntent(ctx context.Context, pending storedCatalog) error {
 	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
 	if err != nil {
@@ -172,7 +171,7 @@ func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error 
 		return err
 	}
 	for _, file := range files {
-		id, _, ok := parseTurnName(file.Name)
+		id, ok := parseTurnName(file.Name)
 		if ok && id == pending.Operation.ChatID {
 			if err := s.folder.Delete(ctx, file.Name); err != nil && !errors.Is(err, host.ErrNotExist) {
 				return err
@@ -183,15 +182,15 @@ func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error 
 	return s.writeCatalog(ctx, pending)
 }
 
-func parseTurnName(name string) (string, int, bool) {
+func parseTurnName(name string) (string, bool) {
 	value, ok := strings.CutPrefix(name, "turn-")
 	if !ok || len(value) != 36+1+16+5 {
-		return "", 0, false
+		return "", false
 	}
 	id := value[:36]
 	position, err := strconv.Atoi(value[37:53])
 	if err != nil || position < 0 || !conversation.IsID(id) || name != getTurnName(id, position) {
-		return "", 0, false
+		return "", false
 	}
-	return id, position, true
+	return id, true
 }
