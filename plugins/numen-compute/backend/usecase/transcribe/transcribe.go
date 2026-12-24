@@ -109,8 +109,7 @@ type Deps struct {
 	Report   func(what string, err error)
 }
 
-// Transcriber transcribes recordings in the background, one run for a recording at a time, and reports each as a
-// task of the host.
+// Transcriber transcribes one recording at a time and reports each request as a task of the host.
 type Transcriber struct {
 	deps Deps
 	runs *runs
@@ -224,19 +223,27 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	defer cancelReport()
 	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
 		t.runs.release(taskID)
-		t.runs.wg.Done()
 		// gomutants:disable-next-line RETURN_TRUE reason="every caller returns the error before it reads whether the run was started"
 		return false, err
 	}
-	go func() {
-		defer t.runs.wg.Done()
-		runCtx, cancel := t.runs.cancelOnClose(context.WithoutCancel(ctx))
-		defer cancel()
-		err := t.run(runCtx, vault, path)
-		t.endTask(runCtx, task, err)
-		t.runs.release(taskID)
-	}()
+	turn := t.runs.enqueue(taskID, isUserStarted)
+	go t.runTask(context.WithoutCancel(ctx), task, vault, turn)
 	return true, nil
+}
+
+func (t *Transcriber) runTask(ctx context.Context, task host.Task, vault domain.VaultID, turn <-chan struct{}) {
+	defer t.runs.release(task.ID)
+	select {
+	case <-turn:
+	case <-t.runs.closing:
+	}
+	if t.runs.isClosed() {
+		t.endTask(ctx, task, context.Canceled)
+		return
+	}
+	runCtx, cancel := t.runs.cancelOnClose(ctx)
+	defer cancel()
+	t.endTask(runCtx, task, t.run(runCtx, vault, task.Detail))
 }
 
 func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
@@ -266,16 +273,6 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 	}
 	isKept, err := j.putKeptVersion(ctx)
 	if err != nil || isKept {
-		return err
-	}
-	// a run of another recording with the same bytes may be sending them; its transcript is kept once it ends
-	release, err := t.runs.claimContent(ctx, "compute-content:"+string(vault)+":"+j.key)
-	if err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the only error is the cancel of the run by Close, and a canceled run ends its task as one without error does"
-		return err
-	}
-	defer release()
-	if isKept, err = j.putKeptVersion(ctx); err != nil || isKept {
 		return err
 	}
 	contentType, isListed := recording.GetContentType(path)

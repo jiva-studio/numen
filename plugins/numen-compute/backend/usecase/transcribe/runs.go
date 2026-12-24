@@ -5,18 +5,23 @@ import (
 	"sync"
 )
 
-// runs are the claims of the transcriptions under way: of a run by its task id, and of the bytes a run sends by
-// their vault and hash. The channel of a claim is closed at its release. A claimed run is counted in wg until it
-// ends; after close no run is claimed and the contexts of cancelOnClose end.
+// runs tracks each task from its claim through its final report. Only the active task can read a recording.
+// Closing a task's channel grants its turn. Each queue serves tasks in arrival order.
 type runs struct {
-	closing chan struct{}
-	mu      sync.Mutex
-	claims  map[string]chan struct{}
-	wg      sync.WaitGroup
+	closing   chan struct{}
+	mu        sync.Mutex
+	claims    map[string]chan struct{}
+	active    string
+	requested []string
+	automatic []string
+	wg        sync.WaitGroup
 }
 
 func newRuns() *runs {
-	return &runs{closing: make(chan struct{}), mu: sync.Mutex{}, claims: map[string]chan struct{}{}, wg: sync.WaitGroup{}}
+	return &runs{
+		closing: make(chan struct{}), mu: sync.Mutex{}, claims: map[string]chan struct{}{},
+		active: "", requested: nil, automatic: nil, wg: sync.WaitGroup{},
+	}
 }
 
 func (r *runs) claim(taskID string) (bool, error) {
@@ -34,30 +39,45 @@ func (r *runs) claim(taskID string) (bool, error) {
 	return true, nil
 }
 
-func (r *runs) claimContent(ctx context.Context, key string) (func(), error) {
-	for {
-		r.mu.Lock()
-		held, isHeld := r.claims[key]
-		if !isHeld {
-			r.claims[key] = make(chan struct{})
-			r.mu.Unlock()
-			return func() { r.release(key) }, nil
-		}
-		r.mu.Unlock()
-		select {
-		case <-held:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-}
-
-func (r *runs) release(key string) {
+func (r *runs) enqueue(taskID string, isUserStarted bool) <-chan struct{} {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if held, isHeld := r.claims[key]; isHeld {
-		close(held)
-		delete(r.claims, key)
+	turn := r.claims[taskID]
+	if r.isClosed() {
+		return turn
+	}
+	switch {
+	case r.active == "":
+		r.active = taskID
+		close(turn)
+	case isUserStarted:
+		r.requested = append(r.requested, taskID)
+	default:
+		r.automatic = append(r.automatic, taskID)
+	}
+	return turn
+}
+
+func (r *runs) release(taskID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.claims, taskID)
+	if r.active == taskID {
+		r.startNext()
+	}
+	r.wg.Done()
+}
+
+func (r *runs) startNext() {
+	r.active = ""
+	for _, queue := range []*[]string{&r.requested, &r.automatic} {
+		if len(*queue) == 0 {
+			continue
+		}
+		r.active = (*queue)[0]
+		*queue = (*queue)[1:]
+		close(r.claims[r.active])
+		return
 	}
 }
 
@@ -84,6 +104,7 @@ func (r *runs) close() {
 	r.mu.Lock()
 	if !r.isClosed() {
 		close(r.closing)
+		r.requested, r.automatic = nil, nil
 	}
 	r.mu.Unlock()
 	r.wg.Wait()

@@ -366,36 +366,31 @@ func TestCloseEndsARunningTranscriptionWithoutAFailure(t *testing.T) {
 	}
 }
 
-// refusedLookup is the plugin's folder whose lookup of a transcript fails the nth time.
+// refusedLookup is the plugin's folder whose lookup of a transcript fails.
 type refusedLookup struct {
 	transcribe.Folder
-	nth   int
-	count *atomic.Int32
 }
 
 func (r refusedLookup) Read(ctx context.Context, name string) ([]byte, error) {
-	if strings.HasSuffix(name, ".jsonl") && int(r.count.Add(1)) == r.nth {
+	if strings.HasSuffix(name, ".jsonl") {
 		return nil, errors.New("the store is unreadable")
 	}
 	return r.Folder.Read(ctx, name)
 }
 
 func TestATranscriptLookupTheStoreRefusesFailsTheTask(t *testing.T) {
-	for _, nth := range []int{1, 2} {
-		count := &atomic.Int32{}
-		w := newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder {
-			return refusedLookup{Folder: folder, nth: nth, count: count}
-		}, "session-1")
+	w := newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder {
+		return refusedLookup{Folder: folder}
+	}, "session-1")
 
-		w.transcribe(t, lecture)
-		w.waitUntilNoRun(t, lecture)
+	w.transcribe(t, lecture)
+	w.waitUntilNoRun(t, lecture)
 
-		if failures := listFailures(w); len(failures) != 1 || !strings.Contains(failures[0], "the store is unreadable") {
-			t.Errorf("lookup %d: the failures are %q, want the refused lookup", nth, failures)
-		}
-		if sent := w.stand.ListListenRequests(); len(sent) != 0 {
-			t.Errorf("lookup %d: the server got %d recordings, want none", nth, len(sent))
-		}
+	if failures := listFailures(w); len(failures) != 1 || !strings.Contains(failures[0], "the store is unreadable") {
+		t.Errorf("the failures are %q, want the refused lookup", failures)
+	}
+	if sent := w.stand.ListListenRequests(); len(sent) != 0 {
+		t.Errorf("the server got %d recordings, want none", len(sent))
 	}
 }
 
@@ -510,19 +505,25 @@ func (s stuckTranscriptWrite) Write(ctx context.Context, name string, content []
 	return s.Folder.Write(ctx, name, content)
 }
 
-func TestCloseEndsARunWaitingForAnotherRunOfTheSameBytes(t *testing.T) {
-	const lectureCopy = "Lectures/spring-tide (copy).mp3"
+func newTranscriptionWithBlockedWrite(t *testing.T) (*transcription, func()) {
+	t.Helper()
 	entered, release := make(chan struct{}), make(chan struct{})
-	looked := newLookups(3)
 	w := newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder {
-		return stuckTranscriptWrite{Folder: looked.wrap(folder), entered: entered, release: release}
+		return stuckTranscriptWrite{Folder: folder, entered: entered, release: release}
 	}, "session-1")
-	w.vault.WriteFile(lectureCopy, lectureSound)
-	w.texts.WriteFile(lectureCopy, []byte(lectureSound))
+	unblock := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(unblock)
 	w.transcribe(t, lecture)
 	<-entered
+	return w, unblock
+}
+
+func TestCloseEndsARunWaitingForAnotherRunOfTheSameBytes(t *testing.T) {
+	const lectureCopy = "Lectures/spring-tide (copy).mp3"
+	w, release := newTranscriptionWithBlockedWrite(t)
+	w.vault.WriteFile(lectureCopy, lectureSound)
+	w.texts.WriteFile(lectureCopy, []byte(lectureSound))
 	w.transcribe(t, lectureCopy)
-	<-looked.released
 
 	closed := make(chan struct{})
 	go func() {
@@ -530,7 +531,7 @@ func TestCloseEndsARunWaitingForAnotherRunOfTheSameBytes(t *testing.T) {
 		close(closed)
 	}()
 	w.waitUntilNoRun(t, lectureCopy)
-	close(release)
+	release()
 	<-closed
 
 	if failures := listFailures(w); len(failures) != 0 {
