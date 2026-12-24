@@ -58,7 +58,7 @@ func getPassagePlaces(vault domain.VaultID, rankings []ParticipantResults) passa
 			}
 			places[hit.ChunkID] = resultPlace{
 				source:   passageSource{vault: vault, owner: key.Owner, collection: key.Collection, id: key.GroupID},
-				revision: hit.FileHash, selector: domain.Selector(key.SourceID), start: hit.Start, length: hit.Length,
+				revision: hit.FileHash, selector: domain.Selector(key.SourceID),
 			}
 		}
 	}

@@ -20,14 +20,14 @@ type NameResults struct {
 
 // FindNames finds the names in a vault that match the words typed, with the kind of tab each note opens in.
 type FindNames struct {
-	PluginReader func() sourceport.PluginReader
+	pluginReader func() sourceport.PluginReader
 	matches      *GetNameMatches
 	tabKinds     windowport.TabKinds
 }
 
 // NewFindNames creates the search over the names of the index.
-func NewFindNames(matches NameMatches, tabKinds windowport.TabKinds) *FindNames {
-	return &FindNames{matches: NewGetNameMatches(matches), tabKinds: tabKinds}
+func NewFindNames(matches NameMatches, tabKinds windowport.TabKinds, plugins func() sourceport.PluginReader) *FindNames {
+	return &FindNames{pluginReader: plugins, matches: NewGetNameMatches(matches), tabKinds: tabKinds}
 }
 
 // The default number of results when a client specifies none, and the maximum
@@ -68,10 +68,10 @@ func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query str
 	matches := found[:0]
 	for _, m := range found {
 		if _, ok := source.ParsePluginPath(m.Path); ok {
-			if u.PluginReader == nil {
+			if u.pluginReader == nil {
 				continue
 			}
-			reader := u.PluginReader()
+			reader := u.pluginReader()
 			if reader == nil {
 				continue
 			}

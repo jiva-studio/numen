@@ -61,3 +61,19 @@ func TestScoresFollowOnlyTheSamePassage(t *testing.T) {
 		t.Errorf("scores from another passage changed the second hit: %+v", got[1])
 	}
 }
+
+func TestPluginGroupLimitKeepsDifferentSourcesAndCollapsesChunks(t *testing.T) {
+	const group = "/plugin/example/history/one/"
+	ranking := []ParticipantResults{{Results: []domain.SearchResult{
+		{Path: group + "a", Kind: domain.KindPlugin, ChunkID: "1", Start: 0, Length: 10},
+		{Path: group + "a", Kind: domain.KindPlugin, ChunkID: "2", Start: 10, Length: 10},
+		{Path: group + "b", Kind: domain.KindPlugin, ChunkID: "3", Start: 0, Length: 10},
+		{Path: group + "c", Kind: domain.KindPlugin, ChunkID: "4", Start: 0, Length: 10},
+		{Path: "/plugin/example/history/two/d", Kind: domain.KindPlugin, ChunkID: "5", Start: 0, Length: 10},
+	}}}
+	places := getPassagePlaces("vault", ranking)
+	hits := places.selectPassages(ranking, 2, 3)
+	if len(hits) != 3 || hits[0].ChunkID != "1" || hits[1].ChunkID != "3" || hits[2].ChunkID != "5" {
+		t.Fatalf("group limit: %v", hits)
+	}
+}

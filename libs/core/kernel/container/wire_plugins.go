@@ -152,12 +152,11 @@ type PluginEndpoints struct {
 
 // CreatePluginHost connects the process and management roles to their consumers.
 func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
-	lender := hostendpoint.NewLender()
 	audio := audiosession.New()
 	reader := collectionbridge.NewReader(management.Activation, management.Registry)
-	lender.Update(func(l *hostendpoint.Lent) {
-		l.Audio = audiousecase.NewReadAudio(audio)
-		l.ReadCollectionSource = reader.Read
+	lender := hostendpoint.NewLenderWith(hostendpoint.Lent{
+		Audio:            audiousecase.NewReadAudio(audio),
+		CollectionReader: reader.Read,
 	})
 	lendHostEndpoint(management, roles, lender)
 	types := providerbridge.NewConnectionTypes(management.Registry, management.Config)

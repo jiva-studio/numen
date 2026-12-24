@@ -154,10 +154,6 @@ type extractor struct {
 	isIndexed    bool
 }
 
-func (e *extractor) readText(ctx context.Context, path, from string) (string, bool, error) {
-	return e.readChunkSource(ctx, domain.SearchResult{Path: path, VersionID: from})
-}
-
 func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResult) (string, bool, error) {
 	path, from := chunk.Path, chunk.VersionID
 	if e.path == path && e.from == from && e.hash == chunk.FileHash {

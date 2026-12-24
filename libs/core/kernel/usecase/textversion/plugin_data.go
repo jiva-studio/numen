@@ -13,9 +13,14 @@ import (
 // PluginData is the folders plugins keep in a vault's store, `.numen/<plugin id>/`,
 // and the records of the text versions whose files they hold.
 type PluginData struct {
-	versions      versionDeleter
-	stores        pluginport.PluginStores
-	removeSources func(context.Context, domain.Vault, string) error
+	versions   versionDeleter
+	stores     pluginport.PluginStores
+	getSources func() SourceRemoval
+}
+
+// SourceRemoval removes one plugin's indexed sources from a vault.
+type SourceRemoval interface {
+	RemoveOwner(ctx context.Context, v domain.Vault, owner string) error
 }
 
 // versionDeleter deletes the records of the versions a plugin made.
@@ -30,8 +35,8 @@ func NewPluginData(versions *Versions, stores pluginport.PluginStores) *PluginDa
 }
 
 // WithSourceRemoval includes the plugin's indexed sources in Delete data.
-func (u *PluginData) WithSourceRemoval(remove func(context.Context, domain.Vault, string) error) *PluginData {
-	return &PluginData{versions: u.versions, stores: u.stores, removeSources: remove}
+func (u *PluginData) WithSourceRemoval(get func() SourceRemoval) *PluginData {
+	return &PluginData{versions: u.versions, stores: u.stores, getSources: get}
 }
 
 // GetPluginData is the size of the plugin's folder in the vault.
@@ -58,10 +63,19 @@ func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, plugi
 	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
 		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
 	}
-	if u.removeSources != nil {
-		if err := u.removeSources(ctx, v, pluginID); err != nil {
-			return fmt.Errorf("delete sources of %s: %w", pluginID, err)
-		}
+	if err := u.removeSources(ctx, v, pluginID); err != nil {
+		return fmt.Errorf("delete sources of %s: %w", pluginID, err)
 	}
 	return u.versions.DeletePluginVersions(ctx, v, pluginID)
+}
+
+func (u *PluginData) removeSources(ctx context.Context, v domain.Vault, pluginID string) error {
+	if u.getSources == nil {
+		return nil
+	}
+	sources := u.getSources()
+	if sources == nil {
+		return nil
+	}
+	return sources.RemoveOwner(ctx, v, pluginID)
 }

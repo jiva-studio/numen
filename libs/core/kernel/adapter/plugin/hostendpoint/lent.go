@@ -11,18 +11,18 @@ import (
 // texts, the window, the list of vaults, the search, the queue of work, the log writer and the reads of the audio
 // sessions. What is not lent is nil, and a call that needs it is refused.
 type Lent struct {
-	ModelCalls           ModelCalls
-	RowLists             RowLists
-	Vault                *vault.Access
-	Texts                TextVersions
-	Window               WindowControl
-	VaultList            vault.List
-	Search               *SearchAccess
-	Collections          *pluginindex.PluginSources
-	ReadCollectionSource pluginindex.ReadSource
-	Work                 WorkQueue
-	Logs                 LogWriter
-	Audio                AudioReads
+	ModelCalls       ModelCalls
+	RowLists         RowLists
+	Vault            *vault.Access
+	Texts            TextVersions
+	Window           WindowControl
+	VaultList        vault.List
+	Search           *SearchAccess
+	Collections      *pluginindex.PluginSources
+	CollectionReader pluginindex.ReadSource
+	Work             WorkQueue
+	Logs             LogWriter
+	Audio            AudioReads
 }
 
 // Lender keeps the Lent the services read. It is replaced whole at each change, so a call reads one
@@ -32,6 +32,13 @@ type Lender struct {
 }
 
 func NewLender() *Lender { return &Lender{} }
+
+// NewLenderWith makes the initial host services available before a vault opens.
+func NewLenderWith(initial Lent) *Lender {
+	lender := NewLender()
+	lender.current.Store(&initial)
+	return lender
+}
 
 // Get returns the set lent now.
 func (l *Lender) Get() Lent {
