@@ -107,6 +107,14 @@ describe('stand recovery', () => {
     expect(stand.calls).toEqual([{ method: 'POST', path: '/accounts/00001111222233334444555566667777/subscription/end', body: { days_ago: 3 } }])
   })
 
+  it('ends the entitlements of every account the given days ago', async () => {
+    const stack = new OwnStack('test', vi.fn())
+
+    await stack.endEntitlements(2)
+
+    expect(stand.calls).toEqual([{ method: 'POST', path: '/entitlements/end', body: { ago_seconds: 172_800 } }])
+  })
+
   it('fails with the answer of the stand when it ends no subscription', async () => {
     stand.answer = () => ({ status: 500, text: 'ended 0 subscriptions of the account, want 1' })
     const stack = new OwnStack('test', vi.fn())
