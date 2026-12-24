@@ -78,6 +78,14 @@ function createContractApi(transport: Transport, isCurrent: () => boolean): Cont
   }
 }
 
+export interface TurnWriter {
+  beginTurn(
+    start: chathistory.TurnStart,
+  ): Promise<Result<chathistory.TurnReceipt, chathistory.HistoryError>>
+  appendOutput(output: chathistory.TurnOutput): Promise<Result<undefined, chathistory.HistoryError>>
+  finishTurn(output: chathistory.TurnEnd): Promise<Result<undefined, chathistory.HistoryError>>
+}
+
 export interface ChatHistoryApi {
   listChats(
     query: chathistory.ChatQuery,
@@ -86,11 +94,7 @@ export interface ChatHistoryApi {
   getMessages(
     query: chathistory.MessageQuery,
   ): Promise<Result<chathistory.MessagePage, chathistory.HistoryError>>
-  beginTurn(
-    start: chathistory.TurnStart,
-  ): Promise<Result<chathistory.TurnReceipt, chathistory.HistoryError>>
-  appendOutput(output: chathistory.TurnOutput): Promise<Result<undefined, chathistory.HistoryError>>
-  finishTurn(output: chathistory.TurnEnd): Promise<Result<undefined, chathistory.HistoryError>>
+  readonly turns: TurnWriter
   renameChat(chatId: string, title: string): Promise<Result<undefined, chathistory.HistoryError>>
   deleteChat(chatId: string): Promise<Result<undefined, chathistory.HistoryError>>
   watchChanges(
@@ -105,11 +109,6 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
   const isCurrent = (): boolean => vaultId !== '' && vaultId === getVaultId()
 
   const api = createContractApi(transport, isCurrent)
-
-  async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefined>> {
-    const result = await answer
-    return result.ok ? asValue(undefined) : result
-  }
 
   return {
     listChats: (query) =>
@@ -132,24 +131,7 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         { limit: PAGE_SIZE, ...query, vaultId },
         (value) => readMessagePage(value, query.chatId),
       ),
-    beginTurn: (start) =>
-      api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
-        'BeginTurn',
-        { ...start, vaultId },
-        (value) => readReceipt(value, start),
-      ),
-    appendOutput: (output) =>
-      acknowledge(
-        api.call<OutputRequest, Empty>(
-          'AppendOutput',
-          { ...output, vaultId, status: 'pending', error: '' },
-          readAcknowledgement,
-        ),
-      ),
-    finishTurn: (output) =>
-      acknowledge(
-        api.call<OutputRequest, Empty>('FinishTurn', { error: '', ...output, vaultId }, readAcknowledgement),
-      ),
+    turns: createTurnWriter(api, vaultId),
     renameChat: (chatId, title) =>
       acknowledge(
         api.call<ChatRequest & { title: string }, Empty>(
@@ -177,5 +159,36 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         await stream.return(null)
       }
     },
+  }
+}
+
+async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefined>> {
+  const result = await answer
+  return result.ok ? asValue(undefined) : result
+}
+
+function createTurnWriter(
+  api: ContractApi,
+  vaultId: string,
+): TurnWriter {
+  return {
+    beginTurn: (start) =>
+      api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
+        'BeginTurn',
+        { ...start, vaultId },
+        (value) => readReceipt(value, start),
+      ),
+    appendOutput: (output) =>
+      acknowledge(
+        api.call<OutputRequest, Empty>(
+          'AppendOutput',
+          { ...output, vaultId, status: 'pending', error: '' },
+          readAcknowledgement,
+        ),
+      ),
+    finishTurn: (output) =>
+      acknowledge(
+        api.call<OutputRequest, Empty>('FinishTurn', { error: '', ...output, vaultId }, readAcknowledgement),
+      ),
   }
 }

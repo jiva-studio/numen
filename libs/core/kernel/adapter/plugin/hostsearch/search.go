@@ -17,7 +17,8 @@ import (
 // capabilities of hostendpoint.SearchAccess.
 type Search struct {
 	search.PluginSearch
-	TextSearch *search.SearchText
+	TextSearch  *search.SearchText
+	Collections hostendpoint.CollectionWriter
 }
 
 // SearchText returns search results matching the query, by keywords and, when a search source exists, by
@@ -31,5 +32,5 @@ func (s Search) SearchText(ctx context.Context, v domain.Vault, q plugin.SearchR
 // CreateAccess returns the capabilities of the search the way hostendpoint serves them, with the searches of the
 // query language.
 func (s Search) CreateAccess(runs *searchqueryusecase.SearchRuns) *hostendpoint.SearchAccess {
-	return &hostendpoint.SearchAccess{SearchIndex: s, TextSearch: s, SearchFloors: s, Runs: runs}
+	return &hostendpoint.SearchAccess{SearchIndex: s, TextSearch: s, SearchFloors: s, Runs: runs, Collections: s.Collections}
 }

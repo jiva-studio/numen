@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/index"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
@@ -34,6 +35,7 @@ func Mount(s *server.Server) error {
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
 	s.SetUpdateConfig(vaults.Configure)
+	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
 	history := &histories{vaults: vaults}
 	host.MountStoreOwner(s, api.Service, vaults.PrepareClear, vaults.FinishClear)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
@@ -55,7 +57,7 @@ func (h *histories) getArchive(ctx context.Context, requested string) (*archive.
 	if id == "" || id != domain.VaultID(requested) {
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
 	}
-	return h.vaults.GetArchive(requested), nil
+	return h.vaults.GetArchive(ctx, requested), nil
 }
 
 func getError(err error) error {
