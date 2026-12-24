@@ -14,6 +14,8 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import numenTokens from '@numen/ui/tokens.css?raw'
 import type { ThemeClients } from '@/shared/api/clients'
 
+export type { ThemeMode }
+
 /** The theme of Numen, applied while none other is chosen. */
 const NUMEN_THEME = 'preset:numen'
 
@@ -54,7 +56,6 @@ function getShownId(name: string): string {
   return name === NUMEN_THEME ? '' : name
 }
 
-/** A theme with a single palette sets its own scheme after the mode. */
 function drawMode(mode: ThemeMode): void {
   const scheme = mode === 'system' ? 'light dark' : mode
   writeStyle(MODE_STYLE, `:root { color-scheme: ${scheme}; }`)
@@ -83,6 +84,7 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
   const appearance = await client.getAppearance()
   const mode = ref(appearance.mode)
   let savedMode = appearance.mode
+  // The theme's stylesheet follows the mode and can pin a single palette.
   drawMode(mode.value)
   let applied = appearance.applied
   let appliedCss = ''
