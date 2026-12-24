@@ -1,0 +1,68 @@
+package source
+
+import (
+	"slices"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
+
+// Candidates keeps a bounded prefix of an ordered ranking. A new group can
+// take the last repeated slot. Candidates retain their original order.
+type Candidates[T any] struct {
+	limit    int
+	groups   map[PluginKey]struct{}
+	repeated []int
+	items    []T
+}
+
+func NewCandidates[T any](limit int, kinds []domain.SourceKind) *Candidates[T] {
+	out := &Candidates[T]{limit: limit}
+	if limit > 1 && slices.Contains(kinds, domain.KindPlugin) {
+		out.groups = make(map[PluginKey]struct{})
+	}
+	return out
+}
+
+// GetRowLimit leaves the ordered stream open while a new group can enter it.
+func (c *Candidates[T]) GetRowLimit() int {
+	if c.groups != nil {
+		return -1
+	}
+	return c.limit
+}
+
+// Add reports whether a later result can still enter the candidate set.
+func (c *Candidates[T]) Add(path string, item T) bool {
+	if c.groups == nil {
+		if len(c.items) == c.limit {
+			return false
+		}
+		c.items = append(c.items, item)
+		return len(c.items) != c.limit
+	}
+	key, grouped := ParsePluginPath(path)
+	key.SourceID = ""
+	_, repeated := c.groups[key]
+	if grouped && !repeated {
+		c.groups[key] = struct{}{}
+	}
+	if len(c.items) == c.limit {
+		if repeated {
+			return true
+		}
+		if len(c.repeated) == 0 {
+			return false
+		}
+		last := len(c.repeated) - 1
+		at := c.repeated[last]
+		c.repeated = c.repeated[:last]
+		c.items = slices.Delete(c.items, at, at+1)
+	}
+	if repeated {
+		c.repeated = append(c.repeated, len(c.items))
+	}
+	c.items = append(c.items, item)
+	return len(c.items) < c.limit || len(c.repeated) > 0
+}
+
+func (c *Candidates[T]) GetItems() []T { return c.items }

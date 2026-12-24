@@ -40,6 +40,7 @@ type StoredVectorQuery struct {
 
 // StoredVector is the full-precision vector kept for one chunk, one signed byte per dimension.
 type StoredVector struct {
+	Path   string
 	Chunk  domain.ChunkID
 	Vector []byte
 }
