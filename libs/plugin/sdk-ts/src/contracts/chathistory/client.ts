@@ -106,11 +106,6 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
 
   const api = createContractApi(transport, isCurrent)
 
-  async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefined>> {
-    const result = await answer
-    return result.ok ? asValue(undefined) : result
-  }
-
   return {
     listChats: (query) =>
       api.call<ListRequest, chathistory.ChatPage>(
@@ -132,24 +127,7 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         { limit: PAGE_SIZE, ...query, vaultId },
         (value) => readMessagePage(value, query.chatId),
       ),
-    beginTurn: (start) =>
-      api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
-        'BeginTurn',
-        { ...start, vaultId },
-        (value) => readReceipt(value, start),
-      ),
-    appendOutput: (output) =>
-      acknowledge(
-        api.call<OutputRequest, Empty>(
-          'AppendOutput',
-          { ...output, vaultId, status: 'pending', error: '' },
-          readAcknowledgement,
-        ),
-      ),
-    finishTurn: (output) =>
-      acknowledge(
-        api.call<OutputRequest, Empty>('FinishTurn', { error: '', ...output, vaultId }, readAcknowledgement),
-      ),
+    ...createTurnWriter(api, vaultId),
     renameChat: (chatId, title) =>
       acknowledge(
         api.call<ChatRequest & { title: string }, Empty>(
@@ -177,5 +155,36 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         await stream.return(null)
       }
     },
+  }
+}
+
+async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefined>> {
+  const result = await answer
+  return result.ok ? asValue(undefined) : result
+}
+
+function createTurnWriter(
+  api: ContractApi,
+  vaultId: string,
+): Pick<ChatHistoryApi, 'beginTurn' | 'appendOutput' | 'finishTurn'> {
+  return {
+    beginTurn: (start) =>
+      api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
+        'BeginTurn',
+        { ...start, vaultId },
+        (value) => readReceipt(value, start),
+      ),
+    appendOutput: (output) =>
+      acknowledge(
+        api.call<OutputRequest, Empty>(
+          'AppendOutput',
+          { ...output, vaultId, status: 'pending', error: '' },
+          readAcknowledgement,
+        ),
+      ),
+    finishTurn: (output) =>
+      acknowledge(
+        api.call<OutputRequest, Empty>('FinishTurn', { error: '', ...output, vaultId }, readAcknowledgement),
+      ),
   }
 }
