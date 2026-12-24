@@ -50,11 +50,22 @@ function readSelectedPage(
 function getAdjacentQuery(page: OpenPage, side: 'earlier' | 'later') {
   const { chatId } = page.chat
   if (side === 'earlier') {
-    const first = page.messages[0]
+    const first = page.messages.at(0)
     return first && page.hasEarlier ? { chatId, beforeId: first.messageId } : undefined
   }
   const last = page.messages.at(-1)
   return last && page.hasLater ? { chatId, afterId: last.messageId } : undefined
+}
+
+function joinPages(current: OpenPage, adjacent: OpenPage, before: boolean): OpenPage {
+  return {
+    ...current,
+    hasEarlier: before ? adjacent.hasEarlier : current.hasEarlier,
+    hasLater: before ? current.hasLater : adjacent.hasLater,
+    messages: before
+      ? [...adjacent.messages, ...current.messages]
+      : [...current.messages, ...adjacent.messages],
+  }
 }
 
 /** A list request reads only summaries. A transcript is fetched for the selected chat. */
@@ -113,17 +124,11 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>) {
     }
     const adjacent = result.value
     const before = side === 'earlier'
-    const join = <T>(one: readonly T[], other: readonly T[]) =>
-      before ? [...other, ...one] : [...one, ...other]
-    opened.value = {
-      ...current,
-      hasEarlier: before ? adjacent.hasEarlier : current.hasEarlier,
-      hasLater: before ? current.hasLater : adjacent.hasLater,
-      messages: join(current.messages, adjacent.messages),
-    }
+    opened.value = joinPages(current, adjacent, before)
     const added = readChat(adjacent, chats.value)
+    const turns = before ? [...added.turns, ...chat.turns] : [...chat.turns, ...added.turns]
     chats.value = chats.value.map((one) =>
-      one.id === chatId ? { ...one, turns: join(one.turns, added.turns) } : one,
+      one.id === chatId ? { ...one, turns } : one,
     )
   }
 
