@@ -29,12 +29,13 @@ const (
 type Folder struct {
 	getDir      func() (string, error)
 	reportError func(error)
+	memory      *memoryMarkers
 }
 
 // New opens nothing: getDir returns the data folder of the plugin and is called at each use. Where it returns none,
 // nothing is kept. reportError receives every failure of the folder.
 func New(getDir func() (string, error), reportError func(error)) Folder {
-	return Folder{getDir: getDir, reportError: reportError}
+	return Folder{getDir: getDir, reportError: reportError, memory: newMemoryMarkers()}
 }
 
 // LogError logs a failure of the folder: the conversation continues from memory until the plugin stops.
@@ -87,6 +88,18 @@ func (f Folder) Write(id conversation.TranscriptKey, messages []conversation.Mes
 }
 
 func (f Folder) write(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) error {
+	if id.VaultID != "" {
+		return f.withVaultLock(id.VaultID, func(markers string) error {
+			if markers == "" {
+				return f.checkGeneration(id)
+			}
+			return f.writeTranscript(id, messages, usedAt)
+		})
+	}
+	return f.writeTranscript(id, messages, usedAt)
+}
+
+func (f Folder) writeTranscript(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) error {
 	if err := f.checkGeneration(id); err != nil {
 		return err
 	}

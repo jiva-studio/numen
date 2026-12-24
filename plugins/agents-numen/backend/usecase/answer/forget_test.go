@@ -7,8 +7,35 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 )
+
+func TestVaultConversationWithoutDataFolderKeepsContextUntilDeletion(t *testing.T) {
+	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
+	_, now := newAnswerer(t, chat, &fakeTools{})
+	store := transcriptfile.New(func() (string, error) { return "", errors.New("no folder granted") }, func(err error) { t.Error(err) })
+	a := newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, store, now)
+	task := &acp.TaskRequest{VaultId: "v1", Conversation: "thread", Prompt: "question"}
+	runTaskToEnd(t, a, task)
+	runTaskToEnd(t, a, task)
+	if turn := chat.turns[1]; len(turn.Messages) != 4 || turn.SessionID != chat.turns[0].SessionID {
+		t.Fatalf("missing context: %+v", turn)
+	}
+	if err := a.Forget("v1", ""); err != nil {
+		t.Fatal(err)
+	}
+	runTaskToEnd(t, a, task)
+	if turn := chat.turns[2]; len(turn.Messages) != 2 || turn.SessionID == chat.turns[0].SessionID {
+		t.Fatalf("reused deleted context: %+v", turn)
+	}
+	if err := a.Forget("v1", "thread"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := run(t, a, task); !errors.Is(err, conversation.ErrForgotten) {
+		t.Fatalf("deleted conversation: %v", err)
+	}
+}
 
 func TestDeletingOneConversationKeepsTheOthersAcrossRestarts(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}

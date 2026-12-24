@@ -20,15 +20,12 @@ func getPrefix(key conversation.TranscriptKey) string {
 	return prefix
 }
 
-func (f Folder) getMarkers() (string, error) {
+func (f Folder) getMarkers() string {
 	dir, err := f.getDir()
-	if err != nil {
-		return "", err
+	if err != nil || dir == "" {
+		return ""
 	}
-	if dir == "" {
-		return "", errors.New("no data folder for transcript invalidation")
-	}
-	return filepath.Join(dir, "forgotten"), nil
+	return filepath.Join(dir, "forgotten")
 }
 
 // GetGeneration checks the deletion marker before returning the current vault generation.
@@ -36,9 +33,9 @@ func (f Folder) GetGeneration(key conversation.TranscriptKey) (uint64, error) {
 	if key.VaultID == "" {
 		return 0, nil
 	}
-	markers, err := f.getMarkers()
-	if err != nil {
-		return 0, err
+	markers := f.getMarkers()
+	if markers == "" {
+		return f.memory.getGeneration(key)
 	}
 	if key.ChatID != "" {
 		_, err := os.Stat(filepath.Join(markers, getPrefix(key)+"deleted"))
@@ -79,17 +76,32 @@ func (f Folder) Forget(key conversation.TranscriptKey) error {
 	if key.VaultID == "" {
 		return errors.New("a vault is required to forget transcripts")
 	}
-	markers, err := f.getMarkers()
-	if err != nil {
-		return err
+	return f.withVaultLock(key.VaultID, func(markers string) error {
+		if markers == "" {
+			return f.memory.forget(key)
+		}
+		if err := writeMarker(markers, key); err != nil {
+			return err
+		}
+		return f.removeTranscripts(getPrefix(key))
+	})
+}
+
+func (f Folder) withVaultLock(vaultID string, run func(string) error) (err error) {
+	markers := f.getMarkers()
+	if markers == "" {
+		return run(markers)
 	}
 	if err := os.MkdirAll(markers, dirMode); err != nil {
 		return err
 	}
-	if err := writeMarker(markers, key); err != nil {
+	// The lock survives transcript pruning and covers generation changes and cleanup.
+	release, err := lockVault(filepath.Join(markers, getDigest(vaultID)+".lock"))
+	if err != nil {
 		return err
 	}
-	return f.removeTranscripts(getPrefix(key))
+	defer func() { err = errors.Join(err, release()) }()
+	return run(markers)
 }
 
 func writeMarker(markers string, key conversation.TranscriptKey) error {
@@ -101,15 +113,15 @@ func writeMarker(markers string, key conversation.TranscriptKey) error {
 	if err != nil {
 		return err
 	}
-	if generation == ^uint64(0) {
-		return errors.New("the transcript generation is exhausted")
+	next, err := incrementGeneration(generation)
+	if err != nil {
+		return err
 	}
-	next := strconv.FormatUint(generation+1, 10)
 	tmp, err := os.CreateTemp(markers, "generation-")
 	if err != nil {
 		return err
 	}
-	_, err = tmp.WriteString(next)
+	_, err = tmp.WriteString(strconv.FormatUint(next, 10))
 	if err := errors.Join(err, tmp.Close()); err != nil {
 		return errors.Join(err, removeFile(tmp.Name()))
 	}
@@ -117,6 +129,13 @@ func writeMarker(markers string, key conversation.TranscriptKey) error {
 		return errors.Join(err, removeFile(tmp.Name()))
 	}
 	return nil
+}
+
+func incrementGeneration(generation uint64) (uint64, error) {
+	if generation == ^uint64(0) {
+		return 0, errors.New("the transcript generation is exhausted")
+	}
+	return generation + 1, nil
 }
 
 func (f Folder) removeTranscripts(prefix string) error {

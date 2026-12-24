@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -137,6 +138,31 @@ func TestAMissingDataFolderStoresNothing(t *testing.T) {
 		t.Error("a transcript was kept without a folder")
 	}
 	folder.expectFailures(t, 0)
+}
+
+func TestConcurrentVaultDeletionAdvancesEveryGeneration(t *testing.T) {
+	const count = 32
+	dir := t.TempDir()
+	key := conversation.TranscriptKey{VaultID: "v1"}
+	report := func(err error) { t.Error(err) }
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	for range count {
+		folder := transcriptfile.New(func() (string, error) { return dir, nil }, report)
+		group.Go(func() {
+			<-start
+			if err := folder.Forget(key); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	close(start)
+	group.Wait()
+	reader := transcriptfile.New(func() (string, error) { return dir, nil }, report)
+	generation, err := reader.GetGeneration(key)
+	if err != nil || generation != count {
+		t.Fatalf("generation = %d, %v, want %d", generation, err, count)
+	}
 }
 
 func TestVaultDeletionRejectsAnOldWriterAndKeepsOtherVaults(t *testing.T) {
