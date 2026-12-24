@@ -30,12 +30,12 @@ func (s CollectionScope) isValid() bool {
 	return s.VaultID != "" && s.PluginID != "" && s.Collection != "" && s.Generation > 0
 }
 
-// CollectionPassage locates a byte range within a selector. Chat messages use
-// the zero-based turn of their run. A title has no run and uses turn -1.
+// CollectionPassage locates a byte range within a selector. A group has a
+// nonnegative ordinal within its source. An empty group is unordered.
 type CollectionPassage struct {
 	Selector string    `json:"selector"`
-	RunID    string    `json:"runId"`
-	Turn     int       `json:"turn"`
+	GroupID  string    `json:"groupId"`
+	Ordinal  int       `json:"ordinal"`
 	Start    int64     `json:"start"`
 	Author   string    `json:"author"`
 	At       time.Time `json:"at"`
@@ -45,7 +45,7 @@ type CollectionPassage struct {
 func (p CollectionPassage) isValid() bool {
 	length := int64(len(p.Text))
 	return length > 0 && utf8.ValidString(p.Text) && utf8.ValidString(p.Selector) &&
-		p.Start >= 0 && p.Start <= math.MaxInt64-length && utf8.ValidString(p.Author)
+		p.Start >= 0 && p.Start <= math.MaxInt64-length && utf8.ValidString(p.Author) && p.hasValidGroup()
 }
 
 // An empty set of passages leaves a revision watermark for a removed source.
@@ -71,7 +71,7 @@ func (s CollectionSource) getDigest() (string, error) {
 		s.BaseRevision = 0
 	}
 	for _, p := range s.Passages {
-		if !p.isValid() || s.Kind == "chat" && !p.hasChatTurn() {
+		if !p.isValid() {
 			return "", ErrInvalidCollection
 		}
 	}
@@ -82,11 +82,11 @@ func (s CollectionSource) getDigest() (string, error) {
 	return computeHash(string(data)), nil
 }
 
-func (p CollectionPassage) hasChatTurn() bool {
-	if p.Selector == "" {
-		return p.RunID == "" && p.Turn == -1
+func (p CollectionPassage) hasValidGroup() bool {
+	if p.GroupID == "" {
+		return p.Ordinal == 0 || p.Ordinal == -1
 	}
-	return p.RunID != "" && utf8.ValidString(p.RunID) && p.Turn >= 0
+	return utf8.ValidString(p.GroupID) && p.Ordinal >= 0
 }
 
 func replaceCollectionSource(ctx context.Context, db *sql.DB, scope CollectionScope, source CollectionSource) error {
@@ -159,7 +159,7 @@ func writeCollectionPassages(ctx context.Context, tx *sqlwrite.Transaction, sour
 		var row int64
 		err := tx.QueryRowContext(ctx, getStatement("insert_collection_passage"),
 			source, p.Selector, p.Start, len(p.Text), computeHash(p.Text), p.Author, ConvertTimeToNanos(p.At),
-			p.RunID, p.Turn,
+			p.GroupID, p.Ordinal,
 		).Scan(&row)
 		if err != nil {
 			return err

@@ -51,8 +51,8 @@ func getCollectionScope() CollectionScope {
 
 func publishPassage(t *testing.T, db *sql.DB, scope CollectionScope, id, text string) {
 	t.Helper()
-	source := CollectionSource{ID: id, Kind: "chat", Revision: 1, Passages: []CollectionPassage{
-		{Selector: "reply", RunID: "run", Text: text},
+	source := CollectionSource{ID: id, Kind: "article", Revision: 1, Passages: []CollectionPassage{
+		{Selector: "reply", GroupID: "group", Text: text},
 	}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestCollectionScopePrecedesTheCandidateLimit(t *testing.T) {
 	} {
 		publishPassage(t, db, other, "hidden", "wolves wolves wolves wolves")
 	}
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 1 || hits[0].SourceID != "active" {
 		t.Fatalf("unfiltered: %+v", hits)
 	}
@@ -93,14 +93,14 @@ func TestCollectionScopePrecedesTheCandidateLimit(t *testing.T) {
 func TestCollectionLimitsBySourceAndKeepsSelectors(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
-	source := CollectionSource{ID: "old", Revision: 1, Kind: "chat", Passages: []CollectionPassage{
-		{Selector: "a", RunID: "run", Text: "wolves"},
-		{Selector: "b", RunID: "run", Text: "wolves"},
+	source := CollectionSource{ID: "old", Revision: 1, Kind: "article", Passages: []CollectionPassage{
+		{Selector: "a", GroupID: "group", Text: "wolves"},
+		{Selector: "b", GroupID: "group", Text: "wolves"},
 	}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 2}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 2}
 	if hits := findPassages(t, db, query); len(hits) != 1 {
 		t.Fatalf("one per source: %+v", hits)
 	}
@@ -118,11 +118,11 @@ func TestCollectionRejectsAnExpiredGrant(t *testing.T) {
 	if _, err := db.ExecContext(t.Context(), "UPDATE plugin_collections SET generation = 2, enabled = 0"); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 0 {
 		t.Fatalf("expired grant: %+v", hits)
 	}
-	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Kind: "chat", Revision: 2}); !errors.Is(err, ErrCollectionChanged) {
+	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Kind: "article", Revision: 2}); !errors.Is(err, ErrCollectionChanged) {
 		t.Fatalf("expired write: %v", err)
 	}
 	if _, err := db.ExecContext(t.Context(), "UPDATE plugin_collections SET enabled = 1"); err != nil {
@@ -139,12 +139,12 @@ func TestCollectionReplacementRollsBackAndRemovalKeepsRevision(t *testing.T) {
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
 	publishPassage(t, db, scope, "old", "wolves")
-	passage := CollectionPassage{Selector: "reply", RunID: "run", Text: "bears"}
-	source := CollectionSource{ID: "old", Revision: 2, Kind: "chat", Passages: []CollectionPassage{passage, passage}}
+	passage := CollectionPassage{Selector: "reply", GroupID: "group", Text: "bears"}
+	source := CollectionSource{ID: "old", Revision: 2, Kind: "article", Passages: []CollectionPassage{passage, passage}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err == nil {
 		t.Fatal("duplicate passage accepted")
 	}
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 1 || hits[0].Revision != 1 {
 		t.Fatalf("rollback: %+v", hits)
 	}
@@ -165,13 +165,13 @@ func TestCollectionReplacementDeletesOldTerms(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
-	source := CollectionSource{ID: "old", Revision: 2, Kind: "chat", Passages: []CollectionPassage{
-		{Selector: "reply", RunID: "run", Text: "bears"},
+	source := CollectionSource{ID: "old", Revision: 2, Kind: "article", Passages: []CollectionPassage{
+		{Selector: "reply", GroupID: "group", Text: "bears"},
 	}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 0 {
 		t.Fatalf("old words: %+v", hits)
 	}
@@ -193,7 +193,7 @@ func TestCollectionExposesOnlyAHashAndLocator(t *testing.T) {
 	if err := db.QueryRowContext(t.Context(), "SELECT text FROM plugin_passages_fts").Scan(&text); err != nil || text.Valid {
 		t.Fatalf("stored Text: %v, %v", text, err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "волки", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "волки", Each: 1, Limit: 1}
 	hits := findPassages(t, db, query)
 	if len(hits) != 1 || hits[0].Hash != computeHash("волки 🐺") || hits[0].Length != int64(len("волки 🐺")) {
 		t.Fatalf("locator: %+v", hits)
@@ -217,9 +217,9 @@ func TestCollectionDeltaPreservesOtherSelectorsAndReplaysAsSnapshot(t *testing.T
 	c := NewCollections(db, db)
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
-	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	before := findPassages(t, db, query)
-	delta := CollectionSource{ID: "old", Kind: "chat", Revision: 2, BaseRevision: 1, Passages: []CollectionPassage{{Turn: -1, Text: "Atlas"}}}
+	delta := CollectionSource{ID: "old", Kind: "article", Revision: 2, BaseRevision: 1, Passages: []CollectionPassage{{Ordinal: -1, Text: "Atlas"}}}
 	if err := c.Publish(t.Context(), scope, delta); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestCollectionDeltaPreservesOtherSelectorsAndReplaysAsSnapshot(t *testing.T
 		t.Fatalf("unchanged reply: %+v", after)
 	}
 	delta.BaseRevision = 0
-	delta.Passages = append(delta.Passages, CollectionPassage{Selector: "reply", RunID: "run", Text: "wolves"})
+	delta.Passages = append(delta.Passages, CollectionPassage{Selector: "reply", GroupID: "group", Text: "wolves"})
 	if err := c.Publish(t.Context(), scope, delta); err != nil {
 		t.Fatalf("replayed snapshot: %v", err)
 	}
@@ -255,7 +255,7 @@ func TestCollectionPolicyInvalidatesTheOldScope(t *testing.T) {
 	if err != nil || active.Generation <= scope.Generation {
 		t.Fatalf("renewed scope: %+v, %v", active, err)
 	}
-	if err := c.Publish(t.Context(), scope, CollectionSource{ID: "old", Kind: "chat", Revision: 2}); !errors.Is(err, ErrCollectionChanged) {
+	if err := c.Publish(t.Context(), scope, CollectionSource{ID: "old", Kind: "article", Revision: 2}); !errors.Is(err, ErrCollectionChanged) {
 		t.Fatalf("stale write: %v", err)
 	}
 }
@@ -270,14 +270,14 @@ func TestClearCollectionInvalidatesWritesAndKeepsOtherVaults(t *testing.T) {
 	if err := NewCollections(db, db).Clear(t.Context(), scope); err != nil {
 		t.Fatal(err)
 	}
-	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Revision: 2, Kind: "chat"}); !errors.Is(err, ErrCollectionChanged) {
+	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Revision: 2, Kind: "article"}); !errors.Is(err, ErrCollectionChanged) {
 		t.Fatalf("late write: %v", err)
 	}
 	var count int
 	if err := db.QueryRowContext(t.Context(), "SELECT count(*) FROM plugin_passages_fts").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("FTS rows: %d, %v", count, err)
 	}
-	query := CollectionQuery{Scope: other, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	query := CollectionQuery{Scope: other, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 1 {
 		t.Fatalf("other vault: %+v", hits)
 	}

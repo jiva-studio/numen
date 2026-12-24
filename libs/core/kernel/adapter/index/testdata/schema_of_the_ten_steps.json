@@ -81,13 +81,13 @@
   },
   {
     "kind": "index",
-    "name": "plugin_passages_by_hash",
-    "body": "CREATE INDEX plugin_passages_by_hash ON plugin_passages(hash)"
+    "name": "plugin_passages_by_group",
+    "body": "CREATE INDEX plugin_passages_by_group ON plugin_passages(source_row, group_id, ordinal)"
   },
   {
     "kind": "index",
-    "name": "plugin_passages_by_run",
-    "body": "CREATE INDEX plugin_passages_by_run ON plugin_passages(source_row, run_id, turn_no)"
+    "name": "plugin_passages_by_hash",
+    "body": "CREATE INDEX plugin_passages_by_hash ON plugin_passages(hash)"
   },
   {
     "kind": "index",
@@ -277,7 +277,7 @@
   {
     "kind": "table",
     "name": "plugin_passages",
-    "body": "CREATE TABLE plugin_passages (\n    id INTEGER PRIMARY KEY,\n    source_row INTEGER NOT NULL REFERENCES plugin_sources(id) ON DELETE CASCADE,\n    selector TEXT NOT NULL,\n    start INTEGER NOT NULL CHECK (start >= 0),\n    length INTEGER NOT NULL CHECK (length > 0),\n    hash TEXT NOT NULL,\n    author TEXT NOT NULL,\n    written_at INTEGER NOT NULL,\n    run_id TEXT NOT NULL,\n    turn_no INTEGER NOT NULL CHECK (turn_no >= -1),\n    UNIQUE (source_row, selector, start, length)\n)"
+    "body": "CREATE TABLE plugin_passages (\n    id INTEGER PRIMARY KEY,\n    source_row INTEGER NOT NULL REFERENCES plugin_sources(id) ON DELETE CASCADE,\n    selector TEXT NOT NULL,\n    start INTEGER NOT NULL CHECK (start >= 0),\n    length INTEGER NOT NULL CHECK (length > 0),\n    hash TEXT NOT NULL,\n    author TEXT NOT NULL,\n    written_at INTEGER NOT NULL,\n    group_id TEXT NOT NULL,\n    ordinal INTEGER NOT NULL CHECK (ordinal >= -1),\n    UNIQUE (source_row, selector, start, length)\n)"
   },
   {
     "kind": "table",

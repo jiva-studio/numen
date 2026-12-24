@@ -34,7 +34,7 @@ func findVectorHits(t *testing.T, db *sql.DB, q CollectionVectorQuery) []Collect
 }
 
 func getCollectionVectorQuery() CollectionVectorQuery {
-	return CollectionVectorQuery{Scope: getCollectionScope(), Kind: "chat", Recipe: "first",
+	return CollectionVectorQuery{Scope: getCollectionScope(), Kind: "article", Recipe: "first",
 		Vector: []float32{1, 0}, Floor: 0.5, Each: 1, Limit: 1}
 }
 
@@ -102,7 +102,7 @@ func TestCollectionVectorsShareStorageAndKeepBothAddresses(t *testing.T) {
 
 func removeCollectionSource(t *testing.T, db *sql.DB, id string) {
 	t.Helper()
-	if err := replaceCollectionSource(t.Context(), db, getCollectionScope(), CollectionSource{ID: id, Kind: "chat", Revision: 2}); err != nil {
+	if err := replaceCollectionSource(t.Context(), db, getCollectionScope(), CollectionSource{ID: id, Kind: "article", Revision: 2}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -156,8 +156,8 @@ func changeCollection(t *testing.T, db *sql.DB, change string) {
 	var err error
 	switch change {
 	case "revision":
-		source := CollectionSource{ID: "old", Kind: "chat", Revision: 2, Passages: []CollectionPassage{
-			{Selector: "reply", RunID: "run", Text: "wolves"},
+		source := CollectionSource{ID: "old", Kind: "article", Revision: 2, Passages: []CollectionPassage{
+			{Selector: "reply", GroupID: "group", Text: "wolves"},
 		}}
 		err = replaceCollectionSource(t.Context(), db, getCollectionScope(), source)
 	case "delete":
@@ -230,7 +230,7 @@ func TestCollectionWithoutAModelKeepsWordSearch(t *testing.T) {
 	if hits := findVectorHits(t, db, q); len(hits) != 0 {
 		t.Fatalf("without a model: %+v", hits)
 	}
-	words := CollectionQuery{Scope: q.Scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
+	words := CollectionQuery{Scope: q.Scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, words); len(hits) != 1 || hits[0].SourceID != "old" {
 		t.Fatalf("word search: %+v", hits)
 	}
