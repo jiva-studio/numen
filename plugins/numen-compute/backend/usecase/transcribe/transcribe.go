@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/recording"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/recordingqueue"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
@@ -35,8 +36,6 @@ const (
 var (
 	// ErrAlreadyTranscribing is returned for a recording another run is transcribing.
 	ErrAlreadyTranscribing = errors.New("the recording is already being transcribed")
-	// errClosed is returned for a transcription requested after Close.
-	errClosed = errors.New("the transcriptions are closed")
 	// errNoVault is returned for a request that names no vault.
 	errNoVault = errors.New("no vault")
 	// errNoRecording is returned for a file whose format the Compute server does not transcribe.
@@ -111,18 +110,18 @@ type Deps struct {
 
 // Transcriber transcribes one recording at a time and reports each request as a task of the host.
 type Transcriber struct {
-	deps Deps
-	runs *runs
+	deps  Deps
+	queue *recordingqueue.Queue
 }
 
 // New returns the transcriptions over the dependencies.
 func New(deps Deps) *Transcriber {
-	return &Transcriber{deps: deps, runs: newRuns()}
+	return &Transcriber{deps: deps, queue: recordingqueue.New()}
 }
 
 // Close cancels every transcription and waits for them. A transcription requested after Close is not started.
 func (t *Transcriber) Close() {
-	t.runs.close()
+	t.queue.Close()
 }
 
 // GetShownVaultID returns the vault the window of the host shows.
@@ -202,7 +201,7 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 
 // IsRunning reports whether a run transcribes the recording of the vault.
 func (t *Transcriber) IsRunning(vault domain.VaultID, path string) bool {
-	return t.runs.isRunning(getTaskID(vault, path))
+	return t.queue.IsRunning(getTaskID(vault, path))
 }
 
 func getTaskID(vault domain.VaultID, path string) string {
@@ -211,7 +210,7 @@ func getTaskID(vault domain.VaultID, path string) string {
 
 func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (bool, error) {
 	taskID := getTaskID(vault, path)
-	isClaimed, err := t.runs.claim(taskID)
+	isClaimed, err := t.queue.Claim(taskID)
 	if err != nil || !isClaimed {
 		return false, err
 	}
@@ -222,28 +221,14 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	reportCtx, cancelReport := context.WithTimeout(ctx, taskReportTimeout)
 	defer cancelReport()
 	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
-		t.runs.release(taskID)
+		t.queue.Release(taskID)
 		// gomutants:disable-next-line RETURN_TRUE reason="every caller returns the error before it reads whether the run was started"
 		return false, err
 	}
-	turn := t.runs.enqueue(taskID, isUserStarted)
-	go t.runTask(context.WithoutCancel(ctx), task, vault, turn)
+	t.queue.Start(context.WithoutCancel(ctx), taskID, isUserStarted, func(runCtx context.Context) {
+		t.endTask(runCtx, task, t.run(runCtx, vault, path))
+	})
 	return true, nil
-}
-
-func (t *Transcriber) runTask(ctx context.Context, task host.Task, vault domain.VaultID, turn <-chan struct{}) {
-	defer t.runs.release(task.ID)
-	select {
-	case <-turn:
-	case <-t.runs.closing:
-	}
-	if t.runs.isClosed() {
-		t.endTask(ctx, task, context.Canceled)
-		return
-	}
-	runCtx, cancel := t.runs.cancelOnClose(ctx)
-	defer cancel()
-	t.endTask(runCtx, task, t.run(runCtx, vault, task.Detail))
 }
 
 func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
@@ -263,6 +248,9 @@ func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
 }
 
 func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	raw, err := t.deps.Host.Files.ReadFile(ctx, vault, path)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
