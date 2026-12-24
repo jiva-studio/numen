@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/digest"
@@ -385,7 +386,7 @@ func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string
 // RoundDeps returns what a round of the sync loop of the computer passes with.
 func (c *Computer) RoundDeps() round.Deps {
 	return round.Deps{
-		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: c.NewHealth(),
+		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: besthealth.New(c.NewHealth(), func(string, error) {}),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
 		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: nil,
 	}

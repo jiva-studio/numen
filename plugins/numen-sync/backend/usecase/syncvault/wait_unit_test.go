@@ -256,7 +256,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheRead(t *testing.T) {
 	passes := newActivePasses()
 	passes.isReadFailed = true
 
-	if _, isFailed, err := readSubscription(ctx, f.uc, schedule{}, passes); isFailed || !errors.Is(err, context.Canceled) {
+	if _, isFailed, err := readSubscription(ctx, f.uc, schedule{}, passes, true); isFailed || !errors.Is(err, context.Canceled) {
 		t.Errorf("readSubscription() = (%v, %v), want context.Canceled", isFailed, err)
 	}
 	if !passes.isReadFailed {
@@ -268,7 +268,7 @@ func TestReadSubscription_WarnsOfAServerThatLimitsTheRead(t *testing.T) {
 	f := newRunFixture()
 	f.warn.Err = sessiondomain.RateLimitedError{RetryAfter: 3 * time.Minute, Cause: errors.New("too many calls")}
 
-	plan, isFailed, err := readSubscription(t.Context(), f.uc, schedule{}, newActivePasses())
+	plan, isFailed, err := readSubscription(t.Context(), f.uc, schedule{}, newActivePasses(), true)
 	if !isFailed || err != nil || plan.failures != 1 {
 		t.Fatalf("readSubscription() = (%+v, %v, %v), want a failed read", plan, isFailed, err)
 	}
@@ -283,7 +283,7 @@ func TestReadSubscription_ReturnsTheErrorOfTheWarningOfALimitedRead(t *testing.T
 	refused := errors.New("the host refuses the warning")
 	f.health.ReportErr = refused
 
-	if _, isFailed, err := readSubscription(t.Context(), f.uc, schedule{}, newActivePasses()); !isFailed || !errors.Is(err, refused) {
+	if _, isFailed, err := readSubscription(t.Context(), f.uc, schedule{}, newActivePasses(), true); !isFailed || !errors.Is(err, refused) {
 		t.Errorf("readSubscription() = (%v, %v), want failed with %v", isFailed, err, refused)
 	}
 }

@@ -115,24 +115,34 @@ type LoopHealth struct {
 	Cleared   []string
 	ReportErr error
 	ClearErrs map[string]error
+	raised    map[string]bool
 }
 
 // NewLoopHealth returns a LoopHealth whose clears succeed.
 func NewLoopHealth() *LoopHealth {
-	return &LoopHealth{mu: sync.Mutex{}, Reported: nil, Cleared: nil, ReportErr: nil, ClearErrs: map[string]error{}}
+	return &LoopHealth{mu: sync.Mutex{}, Reported: nil, Cleared: nil, ReportErr: nil, ClearErrs: map[string]error{}, raised: map[string]bool{}}
 }
 
 func (f *LoopHealth) Report(_ context.Context, item health.Item) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Reported = append(f.Reported, item)
+	f.raised[item.Key] = true
 	return f.ReportErr
+}
+
+// IsRaised reports whether the last call about the key raised it.
+func (f *LoopHealth) IsRaised(key string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.raised[key]
 }
 
 func (f *LoopHealth) Clear(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Cleared = append(f.Cleared, key)
+	f.raised[key] = false
 	return f.ClearErrs[key]
 }
 

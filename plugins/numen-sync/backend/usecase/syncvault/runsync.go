@@ -13,7 +13,7 @@ import (
 type Round interface {
 	ListVaults(ctx context.Context) ([]domain.Vault, bool, error)
 	PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error)
-	ReadSubscription(ctx context.Context) (ports.PassOutcome, error)
+	ReadSubscription(ctx context.Context, isDue bool) (ports.PassOutcome, error)
 	RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error
 	ClearRefused(ctx context.Context) error
 }
@@ -293,6 +293,9 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	passes.knownVaults = len(vaults)
 	plan = markAllStarted(u, plan)
 	if len(vaults) == 0 {
+		if plan, _, err = readSubscription(ctx, u, plan, passes, false); err != nil {
+			return plan, err
+		}
 		return finishAllSuccess(ctx, u, plan, passes, false)
 	}
 	round := &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false, isConnected: false}
@@ -447,15 +450,12 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 	completed.isFailed = completed.isFailed || d.outcome.IsFailed
 	completed.isRefused = completed.isRefused || d.outcome.IsRefused
 	completed.isConnected = completed.isConnected || d.outcome.IsConnected
-	if len(completed.remaining) > 0 || completed.isFailed {
+	if len(completed.remaining) > 0 {
 		return plan, nil
 	}
-	if completed.isConnected {
-		read, isFailed, err := readSubscription(ctx, u, plan, passes)
-		if err != nil || isFailed {
-			return read, err
-		}
-		plan = read
+	plan, isReadFailed, err := readSubscription(ctx, u, plan, passes, completed.isConnected && !completed.isFailed)
+	if err != nil || isReadFailed || completed.isFailed {
+		return plan, err
 	}
 	return finishAllSuccess(ctx, u, plan, passes, completed.isRefused)
 }

@@ -154,7 +154,7 @@ func TestExecute_ReturnsTheErrorOfAFailedPassAndStopsThePassesStillRunning(t *te
 
 // cancelingHealth cancels the loop when it is asked to raise a warning, and refuses it.
 type cancelingHealth struct {
-	ports.Health
+	round.Health
 	cancel context.CancelFunc
 	err    error
 }
@@ -666,7 +666,7 @@ func TestStartRequeuedVault_SendsWhenForcedOrAllowed(t *testing.T) {
 	}
 }
 
-func newRoundOver(f *runFixture, h ports.Health) *round.Round {
+func newRoundOver(f *runFixture, h round.Health) *round.Round {
 	return round.NewRound(round.Deps{
 		Pass: f.pass, Host: f.host, Links: f.links, Health: h, Warn: f.warn,
 		Describe: func(err error) string { return "desc:" + err.Error() },
