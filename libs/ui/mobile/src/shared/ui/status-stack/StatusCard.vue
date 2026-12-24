@@ -57,6 +57,11 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
 }
 
 /* The whole card is the button, so a press lights all of it. */
+.status-card[inert] .status-card__open,
+.status-card[inert] .status-card__close {
+  visibility: hidden;
+}
+
 .status-card__open {
   display: flex;
   flex-direction: column;

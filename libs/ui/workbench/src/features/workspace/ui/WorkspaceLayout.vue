@@ -193,6 +193,6 @@ function onResizeBranch(branch: NodeId, sizes: readonly number[]): void {
 }
 
 .workspace__dragged {
-  z-index: var(--numen-lift-tooltip);
+  z-index: var(--workspace-drag-layer, var(--numen-lift-tooltip));
 }
 </style>

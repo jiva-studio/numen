@@ -157,14 +157,6 @@ watch(hasMore, (more) => {
     opacity var(--numen-motion-page) var(--numen-easing-screen);
 }
 
-/* Behind the first card only an edge shows; its words would show through the edge, so they are hidden. Which card is
-   under is told by its place in the list, not in the page: a dismissed card stays in the page, words and all, while it
-   slides away, and the card that takes its place shows its words at once. */
-.status-stack:not(.status-stack--spread) .status-stack__card--under :deep(.status-card__open),
-.status-stack:not(.status-stack--spread) .status-stack__card--under :deep(.status-card__close) {
-  visibility: hidden;
-}
-
 .status-stack__card--deep {
   opacity: 0;
 }

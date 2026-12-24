@@ -120,7 +120,8 @@ function onContextMenu(event: MouseEvent): void {
 .tab__icon {
   --icon: 0.875rem;
 
-  inline-size: var(--icon);
+  inline-size: var(--workspace-icon-width, var(--icon));
+  min-inline-size: var(--workspace-icon-min-width, 0);
   block-size: var(--icon);
 }
 

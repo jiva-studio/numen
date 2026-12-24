@@ -223,98 +223,59 @@ function getMiddle(): Position | null {
   cursor: pointer;
 }
 
-/* Hover mixes a fraction of the node's text color into its fill, which darkens
-   a light node and lightens a dark one. The outline keeps the relation's hue,
-   and the focused node is painted from the pair it uses. */
-.plex__node:hover :deep(.plex__box),
-.plex__lifted:hover :deep(.plex__box),
-.plex__node--pointer :deep(.plex__box) {
-  fill: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 8%);
+.plex__node--focus {
+  --node-radius: var(--radius-focus);
+  --node-fill: var(--numen-accent);
+  --node-stroke: var(--numen-accent);
+  --node-title-color: var(--numen-accent-ink);
+  --node-bare-color: var(--numen-ink);
+  --node-icon-color: currentColor;
+  cursor: default;
 }
 
-.plex__node--focus:hover :deep(.plex__box),
-.plex__node--focus.plex__node--pointer :deep(.plex__box) {
-  fill: color-mix(in oklab, var(--numen-accent), var(--numen-accent-ink) 8%);
+.plex__node--reference {
+  --node-fill: color-mix(in oklab, var(--numen-raised), var(--relation-hue) 12%);
 }
 
-/* A reference is a link in a text, not a place in the hierarchy: its pill is tinted with its hue. */
-.plex__node--reference :deep(.plex__box) {
-  fill: color-mix(in oklab, var(--numen-raised), var(--relation-hue) 12%);
+.plex__node:hover,
+.plex__lifted:hover,
+.plex__node--pointer {
+  --node-fill: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 8%);
 }
 
-.plex__node--reference:hover :deep(.plex__box),
-.plex__node--reference.plex__node--pointer :deep(.plex__box) {
-  fill: color-mix(
+.plex__node--reference:hover,
+.plex__node--reference.plex__node--pointer {
+  --node-fill: color-mix(
     in oklab,
     color-mix(in oklab, var(--numen-raised), var(--relation-hue) 12%),
     var(--numen-ink) 8%
   );
 }
 
-.plex__node--focus {
-  cursor: default;
+.plex__node--focus:hover,
+.plex__node--focus.plex__node--pointer {
+  --node-fill: color-mix(in oklab, var(--numen-accent), var(--numen-accent-ink) 8%);
 }
 
-[data-moving] .plex__node :deep(.plex__box),
-[data-moving] .plex__lifted :deep(.plex__box) {
-  transition:
-    fill var(--plex-move) var(--numen-easing),
-    stroke var(--plex-move) var(--numen-easing);
+.plex__node--target {
+  --node-stroke: var(--numen-ring);
+  --node-outline: var(--numen-ring-width);
 }
 
-/* The node a link would be made to, while the pointer is still on it. */
-.plex__node--target :deep(.plex__box) {
-  stroke: var(--numen-ring);
-  stroke-width: var(--numen-ring-width);
-}
-
-/* Not there yet: an outline where a node would appear, and out of the way of
-   everything under it — including the gesture still looking for somewhere to
-   land. What it says is the relation, not a name, because it has none. */
 .plex__node--ghost {
+  --node-fill: none;
+  --node-stroke: var(--relation-hue);
+  --node-outline: var(--numen-stroke);
+  --node-dash: var(--ghost-dash);
+  --node-transition: none;
+  --node-title-padding: 0.625rem;
+  --node-title-color: var(--numen-edge-label);
+  --node-title-size: var(--numen-edge-label-size);
   cursor: default;
   pointer-events: none;
 }
 
-.plex__node--ghost :deep(.plex__box) {
-  fill: none;
-  stroke: var(--relation-hue);
-  stroke-width: var(--numen-stroke);
-  stroke-dasharray: var(--ghost-dash);
-  transition: none;
-}
-
-/* A ghost is a field: its text keeps the side padding of one, whatever the look of the pills. */
-.plex__node--ghost :deep(.plex__title) {
-  padding-inline: 0.625rem;
-  color: var(--numen-edge-label);
-  font-size: var(--numen-edge-label-size);
-}
-
 .plex__node:focus-visible {
   outline: none;
-}
-
-.plex__node:focus-visible :deep(.plex__box) {
-  outline: none;
-}
-
-.plex__node--focus :deep(.plex__box) {
-  rx: var(--radius-focus);
-  fill: var(--numen-accent);
-  stroke: var(--numen-accent);
-}
-
-.plex__node--focus :deep(.plex__title) {
-  color: var(--numen-accent-ink);
-}
-
-.plex__node--focus :deep(.plex__icon) {
-  color: inherit;
-}
-
-/* Without its pill the focus is set on the surface, in the ink every other title is in. */
-.plex__node--focus :deep(.plex__title--bare) {
-  color: var(--numen-ink);
 }
 </style>

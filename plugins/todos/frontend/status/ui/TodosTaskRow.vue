@@ -62,3 +62,57 @@ function onTipClose() {
     <span class="todos-status__note">{{ getNoteTitle(task.path) }}</span>
   </li>
 </template>
+
+<style scoped>
+.todos-status__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--numen-text-2);
+  border-radius: var(--numen-radius);
+}
+
+.todos-status__row:hover {
+  background: var(--numen-selection-away);
+}
+
+.todos-status__tick {
+  display: inline-flex;
+  flex: none;
+}
+
+.todos-status__row input[type='checkbox'][aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.todos-status__row input[type='checkbox'] {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin: 0;
+  accent-color: var(--numen-accent);
+}
+
+.todos-status__text {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.todos-status__due,
+.todos-status__note {
+  flex: none;
+  color: var(--numen-hushed);
+}
+</style>

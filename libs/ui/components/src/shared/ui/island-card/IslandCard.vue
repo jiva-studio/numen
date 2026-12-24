@@ -72,7 +72,10 @@ function focusPrimary(): void {
 
 .island-card__body {
   box-sizing: border-box;
-  padding: var(--numen-card-inset) var(--numen-card-pad);
+  padding: var(--island-body-padding, var(--numen-card-inset) var(--numen-card-pad));
+  display: var(--island-body-display, block);
+  flex-direction: column;
+  gap: var(--island-body-gap, 0);
 }
 </style>
 

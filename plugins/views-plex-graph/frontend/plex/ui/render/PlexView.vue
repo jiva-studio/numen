@@ -232,6 +232,10 @@ const getRole = (node: PlacedNode): GestureRole => {
   pointer-events: stroke;
 }
 
+[data-moving] {
+  --node-fill-motion: var(--plex-move);
+}
+
 [data-moving] .plex__edge-hit {
   pointer-events: none;
 }

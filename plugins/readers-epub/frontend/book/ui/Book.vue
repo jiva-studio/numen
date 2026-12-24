@@ -167,3 +167,4 @@ const onKey = (event: KeyboardEvent): boolean => {
 </template>
 
 <style scoped src="./Book.css"></style>
+<style src="./BookContent.css"></style>

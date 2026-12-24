@@ -185,7 +185,7 @@ function scrollIntoView(): void {
 
 .settings__name {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: var(--settings-name-wrap, anywhere);
   color: var(--numen-ink);
   font-weight: var(--numen-weight-medium);
 }
@@ -216,7 +216,7 @@ function scrollIntoView(): void {
   display: contents;
 }
 
-.settings__value--fill > :deep(*) {
+.settings__value--fill > :slotted(*) {
   inline-size: 100%;
 }
 
@@ -229,7 +229,7 @@ function scrollIntoView(): void {
     justify-content: flex-start;
   }
 
-  .settings__value > :deep(*) {
+  .settings__value > :slotted(*) {
     max-inline-size: 100%;
   }
 }

@@ -1,0 +1,42 @@
+.book__paper img,
+.book__paper svg,
+.book__paper figure {
+  box-sizing: border-box;
+  display: block;
+  max-inline-size: var(--book-column);
+  max-block-size: var(--book-paper);
+  object-fit: contain;
+}
+
+/* A table is set to the column and carries its own scrollbars where it will not
+   break. */
+.book__paper table {
+  display: block;
+  box-sizing: border-box;
+  max-inline-size: var(--book-column);
+  max-block-size: var(--book-paper);
+  overflow: auto;
+}
+
+/* Verse, a title page and whatever else a book sets in a pre element keep the
+   lines they were written on and are read across the columns as the rest of the
+   text is. A line too long for the column is wrapped. */
+.book__paper pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-inline-size: var(--book-column);
+  /* A box that clips its own overflow cannot be cut between two columns, and
+     the typography this paper carries gives one to every pre. */
+  overflow: visible;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+
+.book__paper h1,
+.book__paper h2,
+.book__paper h3,
+.book__paper h4 {
+  break-after: avoid;
+}

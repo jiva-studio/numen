@@ -222,10 +222,8 @@ function onRunAction(key: string): void {
 </template>
 
 <style scoped>
-/* No text of the page is selectable, the README included, which sets its own selection; a field
-   and an editable region keep theirs. */
-.plugin-detail,
-.plugin-detail :deep(:not(input, textarea, [contenteditable], [contenteditable] *)) {
+/* Inputs and editable regions keep their selection behavior. */
+.plugin-detail {
   user-select: none;
   -webkit-user-select: none;
 }
@@ -256,57 +254,59 @@ function onRunAction(key: string): void {
 .plugin-detail__readme {
   padding: var(--settings-card-pad);
 }
+</style>
 
+<style>
 /* The README is set in the type of the settings page around it; a heading is the heading of a group
    of settings and code keeps only its face. */
-.plugin-detail__readme :deep(.prose),
-.plugin-detail__readme :deep(.prose *) {
+.plugin-detail__readme .prose,
+.plugin-detail__readme .prose * {
   color: inherit;
   font: inherit;
 }
 
-.plugin-detail__readme :deep(.prose :where(h1, h2, h3, h4, h5, h6)) {
+.plugin-detail__readme .prose :where(h1, h2, h3, h4, h5, h6) {
   margin-block: 1rem var(--settings-near);
   font-weight: 600;
 }
 
-.plugin-detail__readme :deep(.prose :where(p, ul, ol, pre, blockquote, table)) {
+.plugin-detail__readme .prose :where(p, ul, ol, pre, blockquote, table) {
   margin-block: var(--settings-near);
 }
 
-.plugin-detail__readme :deep(.prose :where(ul, ol)) {
+.plugin-detail__readme .prose :where(ul, ol) {
   padding-inline-start: 1.25rem;
 }
 
-.plugin-detail__readme :deep(.prose :where(li)) {
+.plugin-detail__readme .prose :where(li) {
   margin-block: 0.125em;
   padding-inline-start: 0;
 }
 
-.plugin-detail__readme :deep(.prose :where(blockquote)) {
+.plugin-detail__readme .prose :where(blockquote) {
   quotes: none;
 }
 
-.plugin-detail__readme :deep(.prose :where(mark)) {
+.plugin-detail__readme .prose :where(mark) {
   background: none;
 }
 
-.plugin-detail__readme :deep(.prose :where(code, kbd, samp, pre)) {
+.plugin-detail__readme .prose :where(code, kbd, samp, pre) {
   font-family: var(--numen-font-mono);
 }
 
-.plugin-detail__readme :deep(.prose :where(:not(pre) > code, kbd)) {
+.plugin-detail__readme .prose :where(:not(pre) > code, kbd) {
   padding: 0;
   border: none;
   background: none;
   box-shadow: none;
 }
 
-.plugin-detail__readme :deep(.prose > :first-child) {
+.plugin-detail__readme .prose > :first-child {
   margin-block-start: 0;
 }
 
-.plugin-detail__readme :deep(.prose > :last-child) {
+.plugin-detail__readme .prose > :last-child {
   margin-block-end: 0;
 }
 </style>
