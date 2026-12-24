@@ -28,6 +28,8 @@ const SETTLE_MS = 6_000
 const DEVICE_LIST_TIMEOUT_MS = 15_000
 /** A pass commits a settled change after the sync server returns. */
 const COMMIT_LIMIT_MS = 30_000
+/** Longer ago than the retention of a plan (60 days) and of an operator grant (53 days). */
+const ENDED_RETENTION_DAYS = 70
 
 /** The plugins a scenario names, by the name a person reads: the id of the manifest and the file of the backend. */
 const PLUGINS: Readonly<Partial<Record<string, { readonly id: string; readonly backend: string }>>> = {
@@ -328,6 +330,8 @@ export class SyncDriver {
     expect(await stand.readRetentionState(account)).toEqual({ hasErasure: false, vaultCount: 1 })
     await sendSubscriptionStatus(this.requireStack(), subscription, 'expired')
     await expect.poll(() => stand.readExpiredPaidSubscription(account), { timeout: DEVICE_LIST_TIMEOUT_MS }).toBe(subscription)
+    // The server keeps the data as long as the longest entitlement promises, so the temporary grant has to end too.
+    await stand.endEntitlements(ENDED_RETENTION_DAYS)
 
     const since = new Date()
     await stand.restartAccountServer()

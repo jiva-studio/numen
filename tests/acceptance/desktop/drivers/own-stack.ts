@@ -14,6 +14,7 @@ export const ENV_OWN_STACK = 'NUMEN_SYNC_OWN_STACK'
 export const ENV_STAND_URL = 'NUMEN_SYNC_TEST_STAND_URL'
 const COMPOSE_FILE = fileURLToPath(new URL('../../../server/compose.yaml', import.meta.url))
 const GIB = 1024 ** 3
+const SECONDS_PER_DAY = 24 * 60 * 60
 const START_LIMIT_MS = 90_000
 const STAND_CALL_LIMIT_MS = 180_000
 /** The line the account server logs when a retention sweep ends. */
@@ -195,6 +196,11 @@ export class OwnStack {
     const account = getAccount(fingerprint)
     if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the subscription period must end a whole number of days ago')
     await this.callStand('POST', '/accounts/' + account + '/subscription/end', { days_ago: daysAgo })
+  }
+
+  /** Ends the entitlements of every account of the stack, purchases and operator grants, the given days ago. */
+  async endEntitlements(daysAgo: number): Promise<void> {
+    await this.callStand('POST', '/entitlements/end', { ago_seconds: daysAgo * SECONDS_PER_DAY })
   }
 
   async grantTemporaryWrites(fingerprint: string): Promise<void> {
