@@ -105,6 +105,8 @@ message SearchSourceServiceSearchChunksRequest {
 
   // The floor the query names, zero where the floor of the vault applies.
   double floor = 6;
+  string plugin_prefix = 7;
+  string exclude_prefix = 8;
 }
 
 // ChunkMatch is a chunk the core handed the source with its text, and how well it answers.

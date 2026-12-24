@@ -54,6 +54,7 @@ message SearchNamesRequest {
 
   // Empty selects the ordinary vault names.
   repeated string kinds = 4;
+  CollectionFilter collection_filter = 5;
 }
 
 message SearchNamesResponse {
@@ -150,6 +151,7 @@ message CollectionFilter {
   string exclude_source_id = 2;
   string only_source_id = 3;
   string before_group_id = 4;
+  string plugin_id = 5;
 }
 
 message CancelSearchRequest {
