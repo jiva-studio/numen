@@ -34,7 +34,7 @@ func (e *collectionEndpoint) authorize(header http.Header, collection string) (s
 		return searchCall{}, err
 	}
 	manifests := e.endpoint.callers.Manifests
-	if manifests == nil || !manifests.HasCapability(call.pluginID, "search.collection") || collection != "chats" {
+	if manifests == nil || !manifests.HasCapability(call.pluginID, "search.collection") || collection == "" {
 		return searchCall{}, connect.NewError(connect.CodePermissionDenied, errors.New("collection is not owned by this plugin"))
 	}
 	if call.getRefusal() != 0 || call.search.Collections == nil {
@@ -79,16 +79,16 @@ func readCollectionSource(msg *v1.PublishCollectionSourceRequest) (plugin.Collec
 	}
 	passages := make([]plugin.CollectionPassage, len(msg.GetPassages()))
 	for i, p := range msg.GetPassages() {
-		if p.GetTurn() < -1 || p.GetTurn() > math.MaxInt32 {
+		if p.GetOrdinal() < -1 || p.GetOrdinal() > math.MaxInt32 {
 			return plugin.CollectionSource{}, connect.NewError(connect.CodeInvalidArgument, plugin.ErrInvalidQuery)
 		}
 		passages[i] = plugin.CollectionPassage{
 			Selector: p.GetSelector(), Start: p.GetStart(), Author: p.GetAuthor(),
-			At: time.Unix(0, p.GetWrittenAt()).UTC(), Text: p.GetText(), RunID: p.GetRunId(), Turn: int(p.GetTurn()),
+			At: time.Unix(0, p.GetWrittenAt()).UTC(), Text: p.GetText(), GroupID: p.GetGroupId(), Ordinal: int(p.GetOrdinal()),
 		}
 	}
 	return plugin.CollectionSource{
-		Collection: msg.GetCollection(), Generation: checkedint.ClampUint64ToInt64(msg.GetGeneration()), ID: msg.GetSourceId(),
+		Collection: msg.GetCollection(), Generation: checkedint.ClampUint64ToInt64(msg.GetGeneration()), ID: msg.GetSourceId(), Kind: msg.GetKind(),
 		Revision: checkedint.ClampUint64ToInt64(msg.GetRevision()), BaseRevision: checkedint.ClampUint64ToInt64(msg.GetBaseRevision()), Passages: passages,
 	}, nil
 }

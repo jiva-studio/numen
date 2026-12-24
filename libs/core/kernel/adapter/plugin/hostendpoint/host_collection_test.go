@@ -45,8 +45,8 @@ func TestCollectionPublicationRequiresTheOwnerAndAnExplicitVault(t *testing.T) {
 	endpoint := &collectionEndpoint{searchEndpoint{endpoint: &Endpoint{callers: callers.asCallers()}}}
 	endpoint.endpoint.callers.Manifests = collectionManifests{owner: owner}
 	req := connect.NewRequest(&v1.PublishCollectionSourceRequest{
-		Collection: "chats", Generation: 7, Revision: 9, SourceId: "chat",
-		Passages: []*v1.PublishedPassage{{Selector: "message", RunId: "run", Turn: 2, Text: "Wolves"}},
+		Collection: "chats", Generation: 7, Revision: 9, SourceId: "chat", Kind: "chat",
+		Passages: []*v1.PublishedPassage{{Selector: "message", GroupId: "run", Ordinal: 2, Text: "Wolves"}},
 	})
 	req.Header().Set("Authorization", "Bearer history")
 	if _, err := endpoint.PublishCollectionSource(t.Context(), req); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -65,7 +65,8 @@ func TestCollectionPublicationRequiresTheOwnerAndAnExplicitVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	if recorded.owner != owner || recorded.vault != "v1" || recorded.source.Generation != 7 ||
-		len(recorded.source.Passages) != 1 || recorded.source.Passages[0].RunID != "run" {
+		len(recorded.source.Passages) != 1 || recorded.source.Passages[0].GroupID != "run" ||
+		recorded.source.Passages[0].Ordinal != 2 || recorded.source.Kind != "chat" {
 		t.Fatalf("published: %+v", recorded)
 	}
 }

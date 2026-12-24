@@ -12,6 +12,7 @@ type CollectionSource struct {
 	Collection   string
 	Generation   int64
 	ID           string
+	Kind         string
 	Revision     int64
 	BaseRevision int64
 	Passages     []CollectionPassage
@@ -19,8 +20,8 @@ type CollectionSource struct {
 
 type CollectionPassage struct {
 	Selector string
-	RunID    string
-	Turn     int
+	GroupID  string
+	Ordinal  int
 	Start    int64
 	Author   string
 	At       time.Time
