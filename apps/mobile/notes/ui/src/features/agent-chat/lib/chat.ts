@@ -19,6 +19,8 @@ interface TurnGroup {
  */
 export interface Reply {
   readonly text: string
+  readonly isStopped?: true
+  readonly failure?: string
   readonly changes?: readonly TurnChange[]
   readonly groups?: readonly TurnGroup[]
   readonly run?: string
@@ -59,7 +61,7 @@ interface ReplyUndo {
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
   readonly messageId?: string
-  readonly interruption?: { readonly runId: string; readonly sequence: number }
+  readonly interruption?: { readonly runId: string }
   readonly undo?: ReplyUndo
 }
 

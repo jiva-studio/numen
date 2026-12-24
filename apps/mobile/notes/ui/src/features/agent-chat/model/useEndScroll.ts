@@ -8,7 +8,7 @@ const TOLERANCE = 2
 interface MessageFocus {
   readonly getTarget: () => ChatTarget | undefined
   readonly getRow: (messageId: string) => HTMLElement | undefined
-  readonly getTurns: () => readonly unknown[]
+  readonly getTurns: () => readonly { readonly messageId?: string }[]
   readonly getHeaderHeight: () => number
 }
 
@@ -46,6 +46,27 @@ function useMessageFocus(
   )
 }
 
+function preservePosition(scroller: Readonly<Ref<HTMLElement | null>>, focus: MessageFocus) {
+  watch(focus.getTurns, async (next, before) => {
+    const element = scroller.value
+    if (!element || next[0]?.messageId === before[0]?.messageId) return
+    const ids = new Set(next.map((turn) => turn.messageId))
+    if (ids.has(focus.getTarget()?.messageId)) return
+    const top = measureRect(element).top + focus.getHeaderHeight()
+    const anchor = before.find((turn) => {
+      if (!turn.messageId || !ids.has(turn.messageId)) return false
+      const row = focus.getRow(turn.messageId)
+      return row && measureRect(row).bottom > top
+    })
+    const row = anchor?.messageId && focus.getRow(anchor.messageId)
+    if (!row) return
+    const offset = measureRect(row).top
+    await nextTick()
+    if (scroller.value === element && row.isConnected)
+      element.scrollTop += measureRect(row).top - offset
+  })
+}
+
 /**
  * Keeps a scroller that is at its end there when the space under its content changes, and when the scroller gets lower,
  * as it does over the keyboard of a phone that makes the page smaller.
@@ -56,7 +77,10 @@ export function useEndScroll(
   focus?: MessageFocus,
 ): void {
   const { viewport } = useWholeViewport(scroller)
-  if (focus) useMessageFocus(scroller, getSpace, () => viewport.value.height, focus)
+  if (focus) {
+    useMessageFocus(scroller, getSpace, () => viewport.value.height, focus)
+    preservePosition(scroller, focus)
+  }
 
   watch([getSpace, () => viewport.value.height], async ([, height], [, previousHeight]) => {
     if (focus?.getTarget()?.messageId) return

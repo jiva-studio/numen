@@ -90,7 +90,7 @@ describe('a chat opened at a message', () => {
         const scroller = shallowRef<HTMLElement | null>(null)
         useEndScroll(scroller, () => foot.value, {
           getTarget: () => target.value,
-          getTurns: () => turns.value,
+          getTurns: () => turns.value.map((messageId) => ({ messageId })),
           getHeaderHeight: () => 60,
           getRow: (id) => scroller.value?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? undefined,
         })

@@ -48,7 +48,7 @@ async function readPrevious(
   chatId: string,
 ) {
   const page = archive?.opened.value
-  if (archive && page?.chat.chatId === chatId && page.hasLater) {
+  if (archive && page?.chatId === chatId && page.hasLater) {
     const latest = await archive.open({ chatId })
     if (!latest.ok) return asFailure(latest.error)
   }
@@ -111,7 +111,13 @@ export function createTurnSender(
   let runs = 0
 
   const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
-    chats.value = appendTurns(chats.value, now, { chatId, text, turns })
+    const updated = appendTurns(chats.value, now, { chatId, text, turns })
+    if (!archive) {
+      chats.value = updated
+      return
+    }
+    const chat = updated.find((entry) => entry.id === chatId)
+    if (chat) archive.append(chat)
   }
 
   async function finish({ chatId, text, run, answered, saved, answerId }: {
@@ -124,9 +130,11 @@ export function createTurnSender(
   }) {
     const reply = answered.ok ? answered.value : { text: answered.error }
     const result = withSaveError(reply, saved)
-    addTurns(chatId, text, [
-      { ...result, isMine: false, ...(answerId ? { messageId: answerId } : {}) },
-    ])
+    if (!archive || archive.opened.value?.chatId === chatId) {
+      addTurns(chatId, text, [
+        { ...result, isMine: false, ...(answerId ? { messageId: answerId } : {}) },
+      ])
+    }
     answer.settle(chatId, run, result)
     if (archive && saved?.ok) await archive.catalogue.load()
   }
@@ -163,11 +171,15 @@ export function createTurnSender(
     const answered = await ask(question, (turn) => {
       measureFirstText(turn)
       answer.showTurn(chatId, run, turn)
-      if (turn.isRunning) writer?.append(turn.text)
+      if (turn.isRunning) writer?.remember(turn.text)
     })
     const saved = await writer?.finish(answered)
     recordTiming('total', startedAt, clock.now())
-    await finish({ chatId, text, run, answered, saved, answerId: writer?.answerId })
+    const partial = writer?.getText()
+    const displayed = !answered.ok && partial
+      ? asValue({ text: [partial, answered.error].filter(Boolean).join('\n') })
+      : answered
+    await finish({ chatId, text, run, answered: displayed, saved, answerId: writer?.answerId })
   }
 
   return {

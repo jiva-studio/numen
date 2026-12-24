@@ -9,7 +9,7 @@ export function useChatPage(talk: ReturnType<typeof useChats>, shown: Readonly<R
     const chat = findPageChat(talk.chats.value, page)
     if (!chat) return undefined
     const opened = talk.archive?.opened.value
-    const messages = opened?.chat.chatId === chat.id ? opened : undefined
+    const messages = opened?.chatId === chat.id ? opened : undefined
     return {
       chat,
       target: page.target,

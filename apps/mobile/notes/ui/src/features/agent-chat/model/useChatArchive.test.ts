@@ -24,8 +24,8 @@ const messages = {
       messageId: answerId,
       role: 'assistant',
       runId,
-      sequence: 2,
-      text: 'First part',
+      sequence: 0,
+      text: '',
       status: 'pending',
       isInterrupted: true,
       parentId: '',
@@ -42,7 +42,6 @@ function createTalk(ask: Ask, answers: Readonly<Record<string, unknown>> = {}) {
     ListChats: list,
     GetMessages: messages,
     BeginTurn: (request: object) => ({ ...request, isStarted: true, revision: 5 }),
-    AppendOutput: {},
     FinishTurn: {},
     ...answers,
   })
@@ -103,10 +102,10 @@ describe('the saved chats', () => {
     expect(archive.opened.value?.hasEarlier).toBe(false)
   })
 
-  it('settles a restored partial answer before continuing from its message', async () => {
+  it('settles an interrupted turn before continuing from its message', async () => {
     const { plugin, talk, archive } = createTalk(ask)
     await archive.open({ chatId })
-    expect(talk.chats.value[0]?.turns[0]?.text).toBe('First part')
+    expect(talk.chats.value[0]?.turns[0]?.text).toBe('The reply was interrupted.')
     talk.send('Continue', chatId)
     await flushPromises()
     expect(plugin.requests.map((request) => request.method)).toEqual([
@@ -117,7 +116,7 @@ describe('the saved chats', () => {
       'ListChats',
     ])
     expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
-      runId, sequence: 3, status: 'interrupted', text: '',
+      runId, sequence: 1, status: 'interrupted', text: '',
     })
     expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ chatId, parentId: answerId })
   })
@@ -139,6 +138,67 @@ describe('the saved chats', () => {
     expect(archive.catalogue.page.value?.chats.map((chat) => chat.title)).toEqual(['Renamed'])
   })
 
+  it('keeps three pages, restores the latest parent, and discards a replaced chat', async () => {
+    const ids = Array.from({ length: 80 }, () => crypto.randomUUID())
+    const getPage = (start: number) => ({
+      ...messages,
+      messages: ids.slice(start, start + 20).map((messageId) => ({
+        ...messages.messages[0], messageId, status: 'completed', isInterrupted: false,
+      })),
+      hasEarlier: start > 0,
+      hasLater: start < 60,
+    })
+    const { archive, talk, plugin } = createTalk(ask, {
+      GetMessages: (query: { beforeId?: string; chatId: string }) => {
+        if (query.chatId !== chatId) return { ...messages, chat: { ...summary, chatId: query.chatId } }
+        return getPage(query.beforeId ? ids.indexOf(query.beforeId) - 20 : 60)
+      },
+    })
+    await archive.open({ chatId })
+    for (let i = 0; i < 3; i++) await archive.loadEarlier()
+    expect(talk.chats.value[0]?.turns.map((turn) => turn.messageId)).toEqual(ids.slice(0, 60))
+    expect(archive.opened.value?.hasLater).toBe(true)
+    talk.send('Continue', chatId)
+    await flushPromises()
+    expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ parentId: ids[79] })
+    await archive.open({ chatId: runId })
+    expect(talk.chats.value.map((chat) => chat.id)).toEqual([runId])
+  })
+
+  it('finishes a stopped reply once with its visible text', async () => {
+    const { talk, plugin } = createTalk(() => Promise.resolve(asValue({ text: 'Partial', isStopped: true })))
+    talk.send('Write', null)
+    await flushPromises()
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      sequence: 1, text: 'Partial', status: 'stopped',
+    })
+  })
+
+  it('checks the saved answer after two lost acknowledgements', async () => {
+    let savedRun = ''
+    const { talk, plugin } = createTalk(ask, {
+      BeginTurn: (request: { runId: string }) => {
+        savedRun = request.runId
+        return { ...request, isStarted: true, revision: 5 }
+      },
+      FinishTurn: new PluginRefusal('unavailable', 'lost acknowledgement', 503),
+      GetMessages: (request: { chatId: string; messageId: string }) => ({
+        ...messages,
+        chat: { ...summary, chatId: request.chatId },
+        messages: [{
+          ...messages.messages[0], messageId: request.messageId,
+          runId: savedRun,
+          status: 'completed', isInterrupted: false, text: 'Answer',
+        }],
+      }),
+    })
+    talk.send('Write', null)
+    await flushPromises()
+    expect(plugin.getRequests('FinishTurn')).toHaveLength(2)
+    expect(plugin.getRequests('GetMessages')).toHaveLength(1)
+    expect(talk.chats.value[0]?.turns.at(-1)?.text).toBe('Answer')
+  })
+
   it('reports a failed save and does not ask the agent', async () => {
     const { talk, archive, plugin } = createTalk(ask, {
       BeginTurn: new PluginRefusal('failed_precondition', 'chat changed', 412),
@@ -150,7 +210,7 @@ describe('the saved chats', () => {
     expect(plugin.getRequests('FinishTurn')).toHaveLength(0)
   })
 
-  it('saves deltas in order and uses the original run for undo', async () => {
+  it('saves the entire answer once and uses the original run for undo', async () => {
     const { plugin, talk } = createTalk((question, show) => {
       show({ step: '', text: 'First', isRunning: true })
       show({ step: 'Reading', text: 'First', isRunning: true })
@@ -162,12 +222,9 @@ describe('the saved chats', () => {
     const run = talk.chats.value[0]?.turns.at(-1)?.run
     expect(run).toBeTruthy()
     expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ runId: run })
-    expect(plugin.getRequests('AppendOutput').map((request) => request.body)).toMatchObject([
-      { runId: run, sequence: 1, text: 'First' },
-      { runId: run, sequence: 2, text: ' part' },
-    ])
+    expect(plugin.getRequests('FinishTurn')).toHaveLength(1)
     expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
-      runId: run, sequence: 3, text: '.', status: 'completed',
+      runId: run, sequence: 1, text: 'First part.', status: 'completed',
     })
     expect(talk.card.value?.actions).toEqual(['undo'])
   })
@@ -182,16 +239,13 @@ describe('the saved chats', () => {
     })
     talk.send('Find the draft', null)
     await flushPromises()
-    expect(plugin.getRequests('AppendOutput').map((request) => request.body)).toMatchObject([
-      { sequence: 1, text: first },
-      { sequence: 2, text: '\n\nFound the draft.' },
-    ])
+    expect(plugin.getRequests('FinishTurn')).toHaveLength(1)
     expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
-      sequence: 3, text: '', status: 'completed',
+      sequence: 1, text: whole, status: 'completed',
     })
   })
 
-  it('marks an answer that rewrites saved text as failed', async () => {
+  it('accepts a corrected final answer after an in-memory preview', async () => {
     const { plugin, talk } = createTalk((_question, show) => {
       show({ step: '', text: 'First part ', isRunning: true })
       return Promise.resolve(asValue({ text: 'First part\n\nSecond part' }))
@@ -199,7 +253,7 @@ describe('the saved chats', () => {
     talk.send('Write a draft', null)
     await flushPromises()
     expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
-      sequence: 2, text: '', status: 'failed',
+      sequence: 1, text: 'First part\n\nSecond part', status: 'completed',
     })
     expect(talk.chats.value[0]?.turns.at(-1)?.text).toContain('Second part')
   })
@@ -207,16 +261,26 @@ describe('the saved chats', () => {
   it('never dispatches a question when the retry reports an existing reservation', async () => {
     let attempts = 0
     let calls = 0
+    let reserved: { answerId: string; runId: string; chatId: string } | undefined
     const { talk, plugin } = createTalk(
       () => {
         calls++
         return Promise.resolve(asFailure('Unexpected dispatch'))
       },
       {
-        BeginTurn: (request: object) =>
-          ++attempts === 1
+        BeginTurn: (request: { answerId: string; runId: string; chatId: string }) => {
+          reserved = request
+          return ++attempts === 1
             ? new PluginRefusal('unavailable', 'lost acknowledgement', 503)
-            : { ...request, isStarted: false, revision: 5 },
+            : { ...request, isStarted: false, revision: 5 }
+        },
+        GetMessages: () => ({
+          ...messages,
+          chat: { ...summary, chatId: reserved!.chatId },
+          messages: [{
+            ...messages.messages[0], messageId: reserved!.answerId, runId: reserved!.runId,
+          }],
+        }),
       },
     )
     talk.send('Start', null)
@@ -224,6 +288,9 @@ describe('the saved chats', () => {
     const requests = plugin.getRequests('BeginTurn')
     expect(requests).toHaveLength(2)
     expect(requests[1]?.body).toStrictEqual(requests[0]?.body)
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      runId: reserved!.runId, sequence: 1, text: '', status: 'interrupted',
+    })
     expect(calls).toBe(0)
     expect(talk.card.value?.isRunning).toBe(false)
   })
@@ -236,7 +303,7 @@ describe('the saved chats', () => {
     talk.send('Start', null)
     await flushPromises()
     expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
-      sequence: 2, text: '', status: 'failed', error: 'Connection lost',
+      sequence: 1, text: 'A draft', status: 'failed', error: 'Connection lost',
     })
   })
 })

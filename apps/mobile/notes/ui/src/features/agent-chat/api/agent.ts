@@ -48,6 +48,7 @@ const LIMIT_WORDS: ReadonlyMap<acp.StopReason, string> = new Map([
  */
 interface TaskState {
   text: string
+  isStopped: boolean
   messageId: string
   step: string
   hasChanged: boolean
@@ -149,8 +150,12 @@ async function runTask(
       }
       const { text } = state
       show({ step: '', text, isRunning: false })
-      if (!next.value.ok) return next.value
+      if (!next.value.ok) {
+        state.isStopped = next.value.error.error === 'stopped'
+        return next.value
+      }
       const { stopReason } = fromBinary(acp.TaskDoneSchema, next.value.value)
+      state.isStopped = stopReason === acp.StopReason.CANCELED
       const limit = LIMIT_WORDS.get(stopReason)
       return asValue(limit ? addLine(text, limit) : text)
     }
@@ -161,6 +166,7 @@ async function runTask(
 
 const createTaskState = (): TaskState => ({
   text: '',
+  isStopped: false,
   messageId: '',
   step: '',
   hasChanged: false,
@@ -217,8 +223,11 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         state.changeCalls.size > 0
           ? await readRunReply(clients.history, run, state.hasChanged)
           : undefined
+      if (state.isStopped) return asValue({ text: state.text, isStopped: true, ...change })
       if (answered.ok) return asValue({ text: answered.value, ...change })
-      return change ? asValue({ text: answered.error, ...change }) : answered
+      if (!change) return answered
+      if (!question.runId) return asValue({ text: answered.error, ...change })
+      return asValue({ text: [state.text, answered.error].filter(Boolean).join('\n'), failure: answered.error, ...change })
     },
     listModels: async () => {
       try {

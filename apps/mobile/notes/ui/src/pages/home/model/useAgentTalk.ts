@@ -94,6 +94,17 @@ export function useAgentTalk(options: AgentTalkOptions) {
     },
   )
 
+  watch(stack.top, (page) => {
+    if (!archive || page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
+    const target = page.target ?? { chatId: page.id }
+    runInBackground(
+      archive.readTarget(target, () => stack.top.value === page).then((result) => {
+        if (!result.ok && stack.top.value === page) options.onError(result.error)
+      }),
+      reportFailure,
+    )
+  })
+
   async function sendTo(text: string): Promise<void> {
     const startedAt = browserClock.now()
     const inChat = getPageChatId(stack.top.value)
