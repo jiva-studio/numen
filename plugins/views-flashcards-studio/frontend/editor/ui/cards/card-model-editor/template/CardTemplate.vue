@@ -38,6 +38,7 @@ const { aim, divided, setBox, putField, isFocused } = useCardTemplate({
 <template>
   <article class="template rounded-node bg-raised flex flex-col" :data-template="template.id">
     <CardHeader
+      class="template__header"
       :drag="`${words.drag}: ${template.name}`"
       @dragstart="emit('drag-start', $event)"
       @dragend="emit('release')"
@@ -98,7 +99,7 @@ const { aim, divided, setBox, putField, isFocused } = useCardTemplate({
   }
 }
 
-.template :deep(.card-header) {
+.template .template__header {
   position: static;
 }
 </style>

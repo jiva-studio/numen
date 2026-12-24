@@ -209,6 +209,7 @@ const getRole = (node: PlacedNode): GestureRole => {
 
 <style scoped>
 .plex {
+  --node-fill-motion: var(--numen-motion-hover);
   display: block;
   inline-size: 100%;
   block-size: 100%;
@@ -230,6 +231,10 @@ const getRole = (node: PlacedNode): GestureRole => {
   stroke: transparent;
   stroke-width: var(--edge-hit-stroke-width);
   pointer-events: stroke;
+}
+
+[data-moving] .plex {
+  --node-fill-motion: var(--plex-move);
 }
 
 [data-moving] .plex__edge-hit {
