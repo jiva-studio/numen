@@ -86,12 +86,15 @@ func readBatch(ctx context.Context, client *http.Client, endpoint transport.Endp
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&response); err != nil {
 		return nil, err
 	}
-	if len(response.Texts) != len(request.Locators) || len(response.Titles) != len(request.Locators) {
+	if len(response.Passages) != len(request.Locators) {
 		return nil, errors.New("incomplete collection batch")
 	}
 	result := make([]plugin.CollectionText, len(request.Locators))
-	for i := range result {
-		result[i] = plugin.CollectionText{Title: response.Titles[i], Text: response.Texts[i]}
+	for i, fragment := range response.Passages {
+		if fragment.Revision == 0 || fragment.Offset < 0 || int64(len(fragment.Text)) != request.Locators[i].Length {
+			return nil, plugin.ErrCollectionChanged
+		}
+		result[i] = plugin.CollectionText(fragment)
 	}
 	return result, nil
 }

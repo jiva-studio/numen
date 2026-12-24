@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
@@ -230,6 +231,9 @@ func TestPublicationReadsLongRepliesByStableSelector(t *testing.T) {
 		got, err := q.readFragment(t.Context(), locator)
 		if err != nil || !utf8.ValidString(got.Text) || part.Selector != publicationAnswer || part.Start != read.Len() {
 			t.Fatalf("fragment %d: %v", part.Start, err)
+		}
+		if got.Offset != len(utf16.Encode([]rune(read.String()))) || got.Revision != job.Revision {
+			t.Fatalf("incorrect source coordinates at byte %d", part.Start)
 		}
 		read.WriteString(got.Text)
 	}

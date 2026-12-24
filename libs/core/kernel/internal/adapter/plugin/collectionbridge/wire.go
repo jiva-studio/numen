@@ -18,8 +18,14 @@ type readRequest struct {
 }
 
 type readResponse struct {
-	Texts  []string `json:"texts"`
-	Titles []string `json:"titles"`
+	Passages []passage `json:"passages"`
+}
+
+type passage struct {
+	Text     string `json:"text"`
+	Title    string `json:"title"`
+	Revision uint64 `json:"revision"`
+	Offset   int    `json:"offset"`
 }
 
 func newRequest(scope plugin.CollectionScope, hits []plugin.CollectionHit) readRequest {

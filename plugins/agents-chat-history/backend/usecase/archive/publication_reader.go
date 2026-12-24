@@ -3,6 +3,7 @@ package archive
 import (
 	"context"
 	"crypto/sha256"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -12,8 +13,10 @@ import (
 type publicationLocator ports.Locator
 
 type FragmentRead struct {
-	Text  string
-	Title string
+	Text     string
+	Title    string
+	Revision uint64
+	Offset   int
 }
 
 // ReadFragment validates a locator against an open vault and its current generation.
@@ -58,11 +61,13 @@ func readCurrentFragment(ctx context.Context, a publicationSource, locator publi
 	if !ok || !locator.isCurrent(chat, state) {
 		return FragmentRead{}, conversation.ErrConflict
 	}
-	text, err := readVisibleText(ctx, a.records, chat, locator)
+	fragment, err := readVisibleText(ctx, a.records, chat, locator)
 	if err != nil {
 		return FragmentRead{}, err
 	}
-	return FragmentRead{Text: text, Title: chat.Summary.Title}, nil
+	fragment.Title = chat.Summary.Title
+	fragment.Revision = chat.Summary.Revision
+	return fragment, nil
 }
 
 func (l publicationLocator) isCurrent(chat conversation.Chat, state publicationState) bool {
@@ -70,38 +75,42 @@ func (l publicationLocator) isCurrent(chat conversation.Chat, state publicationS
 		(l.Revision == state.revision && state.seenRevision == chat.Summary.Revision))
 }
 
-func readVisibleText(ctx context.Context, records ports.Records, chat conversation.Chat, locator publicationLocator) (string, error) {
+func readVisibleText(ctx context.Context, records ports.Records, chat conversation.Chat, locator publicationLocator) (FragmentRead, error) {
 	if locator.Selector == "" {
 		return locator.readRange(chat.Summary.Title)
 	}
 	pos, err := getPosition(chat.Turns, locator.Selector)
 	if err != nil {
-		return "", err
+		return FragmentRead{}, err
 	}
 	isAnswer := pos%2 == 1
 	turn, err := records.ReadTurn(ctx, locator.ChatID, pos/2, isAnswer)
 	if err != nil {
-		return "", err
+		return FragmentRead{}, err
 	}
 	if turn.Reference != chat.Turns[pos/2] {
-		return "", conversation.ErrCorrupt
+		return FragmentRead{}, conversation.ErrCorrupt
 	}
 	if !isAnswer {
 		return locator.readRange(turn.Question)
 	}
 	if !isVisibleAnswer(turn.Status) {
-		return "", conversation.ErrConflict
+		return FragmentRead{}, conversation.ErrConflict
 	}
 	return locator.readRange(turn.Answer)
 }
 
-func (l publicationLocator) readRange(text string) (string, error) {
+func (l publicationLocator) readRange(text string) (FragmentRead, error) {
 	if l.Start < 0 || l.Length <= 0 || l.Length > publicationBytes || l.Start > len(text)-l.Length {
-		return "", conversation.ErrInvalid
+		return FragmentRead{}, conversation.ErrInvalid
 	}
 	part := text[l.Start : l.Start+l.Length]
 	if !utf8.ValidString(part) || sha256.Sum256([]byte(part)) != l.Hash {
-		return "", conversation.ErrConflict
+		return FragmentRead{}, conversation.ErrConflict
 	}
-	return part, nil
+	offset := 0
+	for _, r := range text[:l.Start] {
+		offset += utf16.RuneLen(r)
+	}
+	return FragmentRead{Text: part, Offset: offset}, nil
 }

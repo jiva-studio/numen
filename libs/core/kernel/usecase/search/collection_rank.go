@@ -2,6 +2,8 @@ package search
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -9,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 )
 
 type CollectionReader interface {
@@ -134,12 +137,21 @@ func (r CollectionSearch) readHits(ctx context.Context, scope plugin.CollectionS
 		if hit.Start > math.MaxInt || hit.Length > math.MaxInt {
 			return nil, plugin.ErrInvalidQuery
 		}
+		fragment := response[i]
+		sum := sha256.Sum256([]byte(fragment.Text))
+		if hex.EncodeToString(sum[:]) != hit.Hash || int64(len(fragment.Text)) != hit.Length {
+			return nil, plugin.ErrCollectionChanged
+		}
 		results[i] = domain.SearchResult{
 			ChunkID: domain.ChunkID(fmt.Sprintf("collection:%d", hit.Row)), Kind: domain.KindChat,
-			Start: int(hit.Start), Length: int(hit.Length), Text: response[i].Text,
+			Start: int(hit.Start), Length: int(hit.Length), Text: fragment.Text,
 			Collection: &domain.CollectionTarget{PluginID: scope.PluginID, Collection: scope.Collection,
-				SourceID: hit.SourceID, Selector: hit.Selector, Title: response[i].Title, Author: hit.Author,
-				Revision: uint64(hit.Revision), At: hit.At},
+				SourceID: hit.SourceID, Selector: hit.Selector, Title: fragment.Title, Author: hit.Author,
+				Revision: fragment.Revision, At: hit.At},
+		}
+		if hit.Selector != "" {
+			end := fragment.Offset + markdown.CountUTF16(fragment.Text, len(fragment.Text))
+			results[i].Collection.Span = domain.UnitRange{Start: fragment.Offset, End: end}
 		}
 	}
 	return results, nil

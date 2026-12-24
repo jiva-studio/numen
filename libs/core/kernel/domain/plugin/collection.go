@@ -68,8 +68,10 @@ type CollectionHit struct {
 
 // CollectionText is an authorized passage read at the indexed revision.
 type CollectionText struct {
-	Title string
-	Text  string
+	Title    string
+	Text     string
+	Revision uint64
+	Offset   int
 }
 
 // CollectionVectorJob binds one passage to the scope and recipe under which it was selected.

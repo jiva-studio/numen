@@ -21,8 +21,15 @@ type ReadRequest struct {
 	Locators []Locator `json:"locators"`
 }
 
-// ReadResponse contains one text per locator, in request order.
+// ReadResponse contains one passage per locator, in request order.
 type ReadResponse struct {
-	Texts  []string `json:"texts"`
-	Titles []string `json:"titles"`
+	Passages []Passage `json:"passages"`
+}
+
+// Passage carries the current source revision and the starting UTF-16 offset in its selector.
+type Passage struct {
+	Text     string `json:"text"`
+	Title    string `json:"title"`
+	Revision uint64 `json:"revision"`
+	Offset   int    `json:"offset"`
 }
