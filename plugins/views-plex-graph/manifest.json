@@ -345,5 +345,6 @@
       "details": "Choose which entries of each slot are shown, and in what order."
     }
   ],
+  "settingsViews": [{ "id": "sample", "title": "Sample plex" }],
   "frontend": {}
 }

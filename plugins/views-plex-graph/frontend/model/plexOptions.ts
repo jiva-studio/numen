@@ -1,5 +1,5 @@
 /**
- * The options a plex tab hands its plex: the look settings, set in the window's type.
+ * The options and the look a plex tab hands its plex: the look settings, the options set in the window's type.
  */
 import { resolveOptions, type PlexOptionsInput } from '../lib/layout/arrange'
 import { optionsForType } from '../plex'
@@ -16,3 +16,12 @@ export function getPlexOptions(look: PlexLook, type: number): PlexOptionsInput {
   })
   return optionsForType(type, designed)
 }
+
+/** What the look sets of the drawing itself: the pills, the lines and the length of a move. */
+export const getDrawnLook = (look: PlexLook) => ({
+  showPills: look.showPills.value,
+  highlightLinks: look.highlightLinks.value,
+  duration: look.animationLength.value,
+  lineWidth: look.lineThickness.value,
+  outlineWidth: look.outlineThickness.value,
+})

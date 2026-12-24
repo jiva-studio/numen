@@ -16,7 +16,7 @@ import type { PlexRelation, PlexDestination } from '../lib/plexGraph'
 import type { PlexTabState } from '../model/plexTabState'
 import { WORDS as words } from '../words'
 import { usePlexCanvas } from '../model/usePlexCanvas'
-import { getPlexOptions } from '../model/plexOptions'
+import { getDrawnLook, getPlexOptions } from '../model/plexOptions'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 defineOptions({ name: 'PlexTab' })
@@ -53,13 +53,7 @@ const pending = computed(() =>
   quickLink.value ? { from: quickLink.value.from, at: quickLink.value.at } : null,
 )
 
-const plexLook = computed(() => ({
-  showPills: look.showPills.value,
-  highlightLinks: look.highlightLinks.value,
-  duration: look.animationLength.value,
-  lineWidth: look.lineThickness.value,
-  outlineWidth: look.outlineThickness.value,
-}))
+const plexLook = computed(() => getDrawnLook(look))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onActivateNode(node: string) {
