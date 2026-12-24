@@ -96,8 +96,6 @@ export type {
   IndexStatsErrorCode,
   SearchHit,
   SearchHost,
-  SearchQuery,
-  TextSearchQuery,
 } from './search'
 export type {
   HistoryChange,
