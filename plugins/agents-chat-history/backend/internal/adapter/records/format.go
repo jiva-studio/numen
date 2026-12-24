@@ -114,7 +114,7 @@ func encodeCatalog(catalog conversation.Catalog) storedCatalog {
 		}
 		chats[id] = storedChat{Summary: storedSummary(chat.Summary), Turns: refs}
 	}
-	return storedCatalog{Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
+	return storedCatalog{Operation: nil, Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
 }
 
 func (catalog storedCatalog) decode() conversation.Catalog {
