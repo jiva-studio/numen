@@ -62,11 +62,13 @@ type Text struct {
 //
 //numen:api
 type Query struct {
-	Text       string
-	Limit      int
-	Kinds      []string
-	PathPrefix string
-	Floor      float64
+	Text          string
+	Limit         int
+	Kinds         []string
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Floor         float64
 }
 
 // Match is a chunk the core handed the source, and how well it answers a query.
@@ -142,7 +144,8 @@ func (a *adapter) SearchChunks(
 ) (*connect.Response[v1.SearchSourceServiceSearchChunksResponse], error) {
 	msg := req.Msg
 	matches, err := a.h.SearchChunks(ctx, readPlace(msg.GetPlace()), Query{
-		Text: msg.GetQuery(), Limit: int(msg.GetLimit()), Kinds: msg.GetKinds(), PathPrefix: msg.GetPathPrefix(), Floor: msg.GetFloor(),
+		Text: msg.GetQuery(), Limit: int(msg.GetLimit()), Kinds: msg.GetKinds(), PathPrefix: msg.GetPathPrefix(),
+		PluginPrefix: msg.GetPluginPrefix(), ExcludePrefix: msg.GetExcludePrefix(), Floor: msg.GetFloor(),
 	})
 	if err != nil {
 		return nil, err

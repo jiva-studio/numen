@@ -29,6 +29,8 @@ type SearchResultQuery struct {
 	ResultsPerSource int
 	Kinds            []domain.SourceKind
 	PathPrefix       string
+	PluginPrefix     string
+	ExcludePrefix    string
 }
 
 // SearchText finds the search results of a vault matching a query, by keywords and by embedding, with
@@ -54,9 +56,11 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	}
 	parameters := GetTypingParameters(Hybrid, min(max(q.Limit, 0), MaxSearchedResults))
 	parameters.IsGrowing = false
-	parameters.Each = getResultsPerSource(q.ResultsPerSource, parameters.Limit)
+	parameters.Each = GetResultsPerSource(q.ResultsPerSource, parameters.Limit)
 	parameters.Kinds = q.Kinds
 	parameters.PathPrefix = q.PathPrefix
+	parameters.PluginPrefix = q.PluginPrefix
+	parameters.ExcludePrefix = q.ExcludePrefix
 	found, err := u.finder.Execute(ctx, v, query, parameters)
 	if err != nil {
 		return nil, err
@@ -67,7 +71,8 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	return found, nil
 }
 
-func getResultsPerSource(perSource, limit int) int {
+// GetResultsPerSource applies the default for zero or negative counts.
+func GetResultsPerSource(perSource, limit int) int {
 	if perSource <= 0 {
 		perSource = DefaultSearchedResultsPerSource
 	}

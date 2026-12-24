@@ -4,8 +4,9 @@ package domain
 // matching heading inside it, or none when the note's own title matched.
 // It is a read model for the query issued while the user is typing, not a SearchResult.
 type NameMatch struct {
-	Path  string
-	Title string
+	FileHash string
+	Path     string
+	Title    string
 
 	Type NoteType
 

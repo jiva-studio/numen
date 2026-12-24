@@ -5,8 +5,9 @@
   "protocol": 1,
   "description": "Keeps conversations with agents in the current vault",
   "targets": ["desktop.notes", "mobile.notes"],
+  "capabilities": ["search.collection", "tools"],
+  "activationEvents": [{ "event": "onIndexChanged" }],
   "contributes": { "category": "agents" },
-  "capabilities": ["tools"],
   "permissions": ["vault:read"],
   "services": ["md.numen.agents.chat.history"],
   "settings": [

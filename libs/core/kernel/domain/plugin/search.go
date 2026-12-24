@@ -73,6 +73,8 @@ type SearchResultQuery struct {
 	ResultsPerSource int
 	Kinds            []domain.SourceKind
 	PathPrefix       string
+	PluginPrefix     string
+	ExcludePrefix    string
 }
 
 // ExtensionStats is the sources of one file extension and the chunks they hold.

@@ -1,10 +1,11 @@
 package api
 
 type LibrarySearchInput struct {
-	Query  string   `json:"query" jsonschema:"words to search for, as they appear in the text"`
-	Limit  int      `json:"limit,omitempty" jsonschema:"how many passages to return (default: 20, max: 100)"`
-	Kinds  []string `json:"kinds,omitempty" jsonschema:"the kinds of file to search: note for markdown notes, file for every other file (books, PDFs, recordings, scans); all kinds when left out"`
-	Folder string   `json:"folder,omitempty" jsonschema:"limit the result to this folder and its subfolders, relative to the vault folder; the whole vault when left out"`
+	Query              string   `json:"query" jsonschema:"words to search for, as they appear in the text"`
+	Limit              int      `json:"limit,omitempty" jsonschema:"how many passages to return (default: 20, max: 100)"`
+	Kinds              []string `json:"kinds,omitempty" jsonschema:"note for markdown notes, file for books and other files, chat for conversations; omitted or empty searches all permitted sources"`
+	IncludeCurrentChat bool     `json:"includeCurrentChat,omitempty" jsonschema:"search only earlier settled messages in this chat; use with kinds [chat]"`
+	Folder             string   `json:"folder,omitempty" jsonschema:"limit the result to this folder and its subfolders, relative to the vault folder; the whole vault when left out"`
 }
 
 // Place is a place in a source: a page of a PDF, a position or range in a recording, or a position in
@@ -20,14 +21,19 @@ type Place struct {
 
 // LibraryMatch is a passage that matches a library search.
 type LibraryMatch struct {
-	Path   string `json:"path" jsonschema:"the path of the source file, relative to the vault folder"`
-	Title  string `json:"title" jsonschema:"the title of the note, else the name of the file"`
-	Place  *Place `json:"place,omitempty" jsonschema:"the place of the passage in the source; absent for a source with no pages, times or EPUB positions, such as a note"`
-	Text   string `json:"text" jsonschema:"the text around the hit, truncated to a fixed size, often mid-sentence"`
-	Start  int    `json:"start" jsonschema:"the byte offset of the passage in the text of the file"`
-	Length int    `json:"length" jsonschema:"the length of the passage in bytes"`
-	Line   int    `json:"line" jsonschema:"the line of the hit, counted from 1 at the first line of the text; for a note, the first line of its body"`
-	URI    string `json:"uri" jsonschema:"the address of this passage; use it as the target of a markdown link to the passage"`
+	Kind      string `json:"kind,omitempty" jsonschema:"chat for a saved conversation"`
+	ChatID    string `json:"chatId,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
+	Author    string `json:"author,omitempty"`
+	Date      string `json:"date,omitempty" jsonschema:"the date of the chat passage in UTC"`
+	Path      string `json:"path,omitempty" jsonschema:"the path of the source file, relative to the vault folder"`
+	Title     string `json:"title" jsonschema:"the title of the note or conversation, or the name of the file"`
+	Place     *Place `json:"place,omitempty" jsonschema:"the place of the passage in the source; absent for a source with no pages, times or EPUB positions, such as a note"`
+	Text      string `json:"text" jsonschema:"the text around the hit, truncated to a fixed size, often mid-sentence"`
+	Start     *int   `json:"start,omitempty" jsonschema:"the byte offset of the passage in the text of the file"`
+	Length    *int   `json:"length,omitempty" jsonschema:"the length of the passage in bytes"`
+	Line      *int   `json:"line,omitempty" jsonschema:"the line of the hit, counted from 1 at the first line of the text; for a note, the first line of its body"`
+	URI       string `json:"uri" jsonschema:"the address of this passage; use it as the target of a markdown link to the passage"`
 }
 
 type LibrarySearchOutput struct {

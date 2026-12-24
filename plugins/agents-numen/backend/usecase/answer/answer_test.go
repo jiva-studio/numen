@@ -690,7 +690,7 @@ func TestAStartDeletesTheConversationsPastTheTimeLimit(t *testing.T) {
 	now.Advance(30 * time.Minute)
 	newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now)
 
-	if kept, _ := transcripts.Read("thread"); len(kept) != 0 {
+	if kept, _ := transcripts.Read(conversation.TranscriptKey{ChatID: "thread"}); len(kept) != 0 {
 		t.Errorf("the start kept %v, want the conversation deleted", kept)
 	}
 }

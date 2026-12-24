@@ -92,10 +92,10 @@ func getExpectedPlans(t *testing.T) []struct {
 		// A search by words reads the full-text index and then the row each hit
 		// names. A virtual table reports itself as a scan and has no named index.
 		{chunks, "lexical", []any{`"entropy"`, 1, 20, "notes/", "notes/"}, []string{"chunks_fts", "INTEGER PRIMARY KEY"}},
-		{chunks, "lexical_kinds", []any{`"entropy"`, 1, `["note"]`, 20, "notes/", "notes/"}, []string{"chunks_fts", "INTEGER PRIMARY KEY"}},
+		{chunks, "lexical_kinds", []any{`"entropy"`, 1, `["note"]`, 20, "notes/", "notes/", "", ""}, []string{"chunks_fts", "INTEGER PRIMARY KEY"}},
 		// A search by name reads its own full-text index the same way.
 		{chunks, "sections", []any{`"entropy"`, 1, 20, "notes/", "notes/"}, []string{"sections_fts", "INTEGER PRIMARY KEY"}},
-		{chunks, "sections_kinds", []any{`"entropy"`, 1, `["note"]`, 20, "notes/", "notes/"}, []string{"sections_fts", "INTEGER PRIMARY KEY"}},
+		{chunks, "sections_kinds", []any{`"entropy"`, 1, `["note"]`, 20, "notes/", "notes/", "", ""}, []string{"sections_fts", "INTEGER PRIMARY KEY"}},
 		{chunks, "clear_sections", []any{1}, []string{"chunks_by_source"}},
 		{chunks, "clear_fts", []any{1}, []string{"chunks_by_source"}},
 		// Cutting a source again reads its current contents now, and then moves, writes or
@@ -112,7 +112,7 @@ func getExpectedPlans(t *testing.T) []struct {
 		{
 			chunks,
 			"coarse_prefix",
-			[]any{getCoarseBytes(), 1, "notes/", 10, "notes0", "notes/", "notes0"},
+			[]any{getCoarseBytes(), 1, "notes/", 10, "notes0", "notes/", "notes0", `["note"]`, "", ""},
 			[]string{"(vault_id=? AND path>? AND path<?)", "chunks_by_source", "SCAN v VIRTUAL TABLE INDEX 5:2!"},
 		},
 		{chunks, "coarse", []any{getCoarseBytes(), 1, 10}, []string{"chunks_vec"}},

@@ -44,7 +44,7 @@ func createChatTools(t *testing.T) *chatTools {
 			t.Error(err)
 		}
 	})
-	fixture.history = &histories{vaults: vaults}
+	fixture.history = &histories{vaults: vaults, retention: deviceRetention{}}
 	if err := fixture.history.registerTools(fixture.registry, server.New().Lifecycle()); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func createChatTools(t *testing.T) *chatTools {
 
 func createChat(t *testing.T, h *histories, vaultID domain.VaultID, id string) {
 	t.Helper()
-	chat := h.vaults.GetArchive(string(vaultID))
+	chat := h.vaults.GetArchive(t.Context(), string(vaultID))
 	ref := conversation.Reference{
 		QuestionID: "00000000-0000-4000-8000-000000000003",
 		AnswerID:   "00000000-0000-4000-8000-000000000004",
@@ -153,7 +153,7 @@ func TestChatListKeepsLinksAfterRename(t *testing.T) {
 	if len(page.Chats) != 1 || page.Chats[0].Title != "Wolves" || page.Chats[0].Link != "numen://chat/"+firstChatID {
 		t.Fatalf("first page: %+v", page)
 	}
-	if err := h.vaults.GetArchive("writing").Rename(t.Context(), firstChatID, "Atlas"); err != nil {
+	if err := h.vaults.GetArchive(t.Context(), "writing").Rename(t.Context(), firstChatID, "Atlas"); err != nil {
 		t.Fatal(err)
 	}
 	renamed := readChatList(t, registry, "writing", "{}")
@@ -194,7 +194,7 @@ func TestChatListSortsByMessageOrModification(t *testing.T) {
 	clock.Advance(time.Hour)
 	createChat(t, h, "writing", secondChatID)
 	clock.Advance(time.Hour)
-	if err := h.vaults.GetArchive("writing").Rename(t.Context(), firstChatID, "Updated"); err != nil {
+	if err := h.vaults.GetArchive(t.Context(), "writing").Rename(t.Context(), firstChatID, "Updated"); err != nil {
 		t.Fatal(err)
 	}
 	byMessage := readChatList(t, registry, "writing", "{}")

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
@@ -28,12 +29,13 @@ const (
 type Folder struct {
 	getDir      func() (string, error)
 	reportError func(error)
+	memory      *memoryMarkers
 }
 
 // New opens nothing: getDir returns the data folder of the plugin and is called at each use. Where it returns none,
 // nothing is kept. reportError receives every failure of the folder.
 func New(getDir func() (string, error), reportError func(error)) Folder {
-	return Folder{getDir: getDir, reportError: reportError}
+	return Folder{getDir: getDir, reportError: reportError, memory: newMemoryMarkers()}
 }
 
 // LogError logs a failure of the folder: the conversation continues from memory until the plugin stops.
@@ -42,7 +44,7 @@ func LogError(err error) {
 }
 
 // Read returns the transcript kept for the conversation and when it was last used, and no messages where none is kept.
-func (f Folder) Read(id string) ([]conversation.Message, time.Time) {
+func (f Folder) Read(id conversation.TranscriptKey) ([]conversation.Message, time.Time) {
 	messages, usedAt, err := f.read(id)
 	if err != nil {
 		f.reportError(err)
@@ -51,7 +53,10 @@ func (f Folder) Read(id string) ([]conversation.Message, time.Time) {
 	return messages, usedAt
 }
 
-func (f Folder) read(id string) ([]conversation.Message, time.Time, error) {
+func (f Folder) read(id conversation.TranscriptKey) ([]conversation.Message, time.Time, error) {
+	if err := f.checkGeneration(id); err != nil {
+		return nil, time.Time{}, err
+	}
 	folder, isGranted := f.getPath()
 	if !isGranted {
 		return nil, time.Time{}, nil
@@ -76,13 +81,28 @@ func (f Folder) read(id string) ([]conversation.Message, time.Time, error) {
 }
 
 // Write keeps the transcript of the conversation, whole, as last used at usedAt.
-func (f Folder) Write(id string, messages []conversation.Message, usedAt time.Time) {
+func (f Folder) Write(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) {
 	if err := f.write(id, messages, usedAt); err != nil {
 		f.reportError(err)
 	}
 }
 
-func (f Folder) write(id string, messages []conversation.Message, usedAt time.Time) error {
+func (f Folder) write(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) error {
+	if id.VaultID != "" {
+		return f.withVaultLock(id.VaultID, func(markers string) error {
+			if markers == "" {
+				return f.checkGeneration(id)
+			}
+			return f.writeTranscript(id, messages, usedAt)
+		})
+	}
+	return f.writeTranscript(id, messages, usedAt)
+}
+
+func (f Folder) writeTranscript(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) error {
+	if err := f.checkGeneration(id); err != nil {
+		return err
+	}
 	folder, isGranted := f.getPath()
 	if !isGranted {
 		return nil
@@ -98,6 +118,9 @@ func (f Folder) write(id string, messages []conversation.Message, usedAt time.Ti
 	temporary := path + ".tmp"
 	if err := replaceFile(temporary, path, data, usedAt); err != nil {
 		return errors.Join(fmt.Errorf("write a transcript: %w", err), removeFile(temporary))
+	}
+	if err := f.checkGeneration(id); err != nil {
+		return errors.Join(err, removeFile(path))
 	}
 	return nil
 }
@@ -170,7 +193,14 @@ func (f Folder) getPath() (string, bool) {
 	return filepath.Join(dir, folderName), true
 }
 
-func getFileName(id string) string {
+func getFileName(id conversation.TranscriptKey) string {
+	if id.VaultID == "" {
+		return getDigest(id.ChatID) + ".json"
+	}
+	return getPrefix(id) + strconv.FormatUint(id.Generation, 10) + ".json"
+}
+
+func getDigest(id string) string {
 	digest := sha256.Sum256([]byte(id))
-	return hex.EncodeToString(digest[:]) + ".json"
+	return hex.EncodeToString(digest[:])
 }

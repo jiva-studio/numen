@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package numen.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// The host resolves the vault and owner from the authenticated request.
+service HostCollectionService {
+  rpc SetCollectionEnabled(SetCollectionEnabledRequest) returns (SetCollectionEnabledResponse);
+  rpc PublishCollectionSource(PublishCollectionSourceRequest) returns (PublishCollectionSourceResponse);
+}
+
+message SetCollectionEnabledRequest {
+  string collection = 1;
+  bool enabled = 2;
+}
+
+message SetCollectionEnabledResponse {
+  uint64 generation = 1;
+}
+
+message PublishCollectionSourceRequest {
+  string collection = 1;
+  uint64 generation = 2;
+  string source_id = 3;
+  uint64 revision = 4;
+  string group_id = 5;
+  string text_hash = 6;
+  string kind = 7;
+  string name = 8;
+  bool delete_group = 9;
+  int64 ordinal = 10;
+  string run_id = 11;
+}
+
+message PublishCollectionSourceResponse {}

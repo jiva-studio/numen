@@ -2,9 +2,12 @@ package search
 
 import (
 	"context"
+	"errors"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -17,13 +20,14 @@ type NameResults struct {
 
 // FindNames finds the names in a vault that match the words typed, with the kind of tab each note opens in.
 type FindNames struct {
-	matches  *GetNameMatches
-	tabKinds windowport.TabKinds
+	pluginReader func() sourceport.PluginReader
+	matches      *GetNameMatches
+	tabKinds     windowport.TabKinds
 }
 
 // NewFindNames creates the search over the names of the index.
-func NewFindNames(matches NameMatches, tabKinds windowport.TabKinds) *FindNames {
-	return &FindNames{matches: NewGetNameMatches(matches), tabKinds: tabKinds}
+func NewFindNames(matches NameMatches, tabKinds windowport.TabKinds, plugins func() sourceport.PluginReader) *FindNames {
+	return &FindNames{pluginReader: plugins, matches: NewGetNameMatches(matches), tabKinds: tabKinds}
 }
 
 // The default number of results when a client specifies none, and the maximum
@@ -42,19 +46,59 @@ func clampWindowLimit(limit int) int {
 }
 
 func (u *FindNames) Execute(ctx context.Context, v domain.Vault, query string, limit int) (NameResults, error) {
-	found, err := u.matches.Execute(ctx, v, query, clampWindowLimit(limit))
+	return u.ExecuteScoped(ctx, v, query, limit, Parameters{})
+}
+
+type scopedNameMatches interface {
+	GetScopedNameMatches(ctx context.Context, id domain.VaultID, query source.LexicalQuery) ([]domain.NameMatch, error)
+}
+
+func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query string, limit int, scope Parameters) (NameResults, error) {
+	var found []domain.NameMatch
+	var err error
+	if index, ok := u.matches.queries.(scopedNameMatches); ok && len(scope.Kinds) > 0 {
+		found, err = index.GetScopedNameMatches(ctx, v.ID, source.LexicalQuery{
+			Text: query, Limit: clampWindowLimit(limit), Kinds: scope.Kinds,
+			PluginPrefix: scope.PluginPrefix, ExcludePrefix: scope.ExcludePrefix,
+		})
+	} else {
+		found, err = u.matches.Execute(ctx, v, query, clampWindowLimit(limit))
+	}
 	if err != nil {
 		return NameResults{}, err
 	}
 	paths := make([]string, 0, len(found))
+	matches := found[:0]
 	for _, m := range found {
-		paths = append(paths, m.Path)
+		if _, ok := source.ParsePluginPath(m.Path); !ok {
+			paths = append(paths, m.Path)
+		} else if visible, err := u.isPluginNameVisible(ctx, v, m); err != nil {
+			return NameResults{}, err
+		} else if !visible {
+			continue
+		}
+		matches = append(matches, m)
 	}
 	kinds, err := u.tabKinds.ListTabKinds(ctx, v, paths)
 	if err != nil {
 		return NameResults{}, err
 	}
-	return NameResults{Matches: found, TabKinds: kinds}, nil
+	return NameResults{Matches: matches, TabKinds: kinds}, nil
+}
+
+func (u *FindNames) isPluginNameVisible(ctx context.Context, v domain.Vault, match domain.NameMatch) (bool, error) {
+	if u.pluginReader == nil {
+		return false, nil
+	}
+	reader := u.pluginReader()
+	if reader == nil {
+		return false, nil
+	}
+	_, err := reader.ReadPluginSource(ctx, v, match.Path, match.FileHash)
+	if errors.Is(err, source.ErrPluginSourceUnavailable) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // FindTextOutput are the search results found and, for the notes they were read from, what each note is
@@ -83,10 +127,15 @@ func NewFindText(finds Search, notes noteport.NoteRefs, types noteport.NoteTypes
 // Execute searches the way `mode` names while the query is being typed, and returns at most `limit` search results.
 // A blank query returns nothing.
 func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mode Mode, limit int) (FindTextOutput, error) {
+	return u.ExecuteScoped(ctx, v, query, GetTypingParameters(mode, limit))
+}
+
+func (u *FindText) ExecuteScoped(ctx context.Context, v domain.Vault, query string, parameters Parameters) (FindTextOutput, error) {
+	parameters.Limit = clampWindowLimit(parameters.Limit)
 	if strings.TrimSpace(query) == "" {
 		return FindTextOutput{}, nil
 	}
-	found, err := u.finds.Execute(ctx, v, query, GetTypingParameters(mode, clampWindowLimit(limit)))
+	found, err := u.finds.Execute(ctx, v, query, parameters)
 	if err != nil {
 		return FindTextOutput{}, err
 	}
@@ -110,7 +159,7 @@ func getResultPaths(found []domain.SearchResult) []string {
 	observed := make(map[string]bool, len(found))
 	out := make([]string, 0, len(found))
 	for _, p := range found {
-		if observed[p.Path] {
+		if p.Kind == domain.KindPlugin || observed[p.Path] {
 			continue
 		}
 		observed[p.Path] = true

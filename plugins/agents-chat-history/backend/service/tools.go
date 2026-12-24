@@ -58,7 +58,7 @@ func (h *histories) listChatTool(ctx context.Context, input chatListInput) (chat
 		}
 		query.Limit = *input.Limit
 	}
-	page, err := h.vaults.GetArchive(string(vaultID)).ListChats(ctx, query)
+	page, err := h.vaults.GetArchive(ctx, string(vaultID)).ListChats(ctx, query)
 	if err != nil {
 		return chatListOutput{}, getError(err)
 	}

@@ -75,7 +75,7 @@ func (k tabKinds) ListTabKinds(_ context.Context, _ domain.Vault, paths []string
 func newHandler(vault domain.Vault, found names, kinds tabKinds) *Handler {
 	return NewHandler(
 		shownVault{v: vault},
-		search.NewFindNames(found, kinds),
+		search.NewFindNames(found, kinds, nil),
 		search.NewFindText(search.Search{}, titles{}, types{}, kinds),
 		searchcancel.NewSearches(testsupport.NewClock()),
 		IndexStats{Stats: nil, Source: nil},
