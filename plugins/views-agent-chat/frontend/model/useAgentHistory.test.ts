@@ -252,7 +252,9 @@ describe('archived agent tabs', () => {
     )
     finish.mockClear()
     expect((await importSavedChat(api, chatId, saved)).ok).toBe(true)
-    expect(finish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ runId: second!.runId }))
+    expect(finish).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ runId: second!.runId }),
+    )
     stop()
   })
 
