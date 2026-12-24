@@ -69,7 +69,7 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	db := openIndex(t)
 	index := db.Chunks().Sources()
 	reader := &pluginSourceReader{text: source.PluginText{Text: "Wolves follow the trail", Title: "Field notes"}}
-	sources := pluginindex.NewPluginSources(index, reader, testsupport.GetMachine(), func() chunking.CutNotes {
+	sources := pluginindex.NewPluginSources(index, reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "message"}
@@ -146,7 +146,7 @@ func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &pluginSourceReader{text: source.PluginText{Title: "Field notes", Text: "Wolves follow the trail"}}
-	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader, testsupport.GetMachine(), func() chunking.CutNotes {
+	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "one"}

@@ -22,10 +22,8 @@ type pluginSourceIndex interface {
 	GetSourceText(ctx context.Context, vaultID domain.VaultID, path string) (source.Text, bool, error)
 }
 
-// Reader obtains the current source from its owner.
-type Reader interface {
-	Read(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (source.PluginText, error)
-}
+// ReadSource obtains the current source from its owner.
+type ReadSource func(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (source.PluginText, error)
 
 // PluginPublication describes one changed source or a removed group.
 type PluginPublication struct {
@@ -57,7 +55,7 @@ type groupState struct {
 // PluginSources coordinates publications and reads against the shared source index.
 type PluginSources struct {
 	index  pluginSourceIndex
-	reader Reader
+	reader ReadSource
 	clock  machineport.Clock
 	cut    func() chunking.CutNotes
 	wake   func(domain.VaultID)
@@ -67,7 +65,7 @@ type PluginSources struct {
 }
 
 // NewPluginSources connects plugin publications to the installation's index.
-func NewPluginSources(index pluginSourceIndex, reader Reader, clock machineport.Clock,
+func NewPluginSources(index pluginSourceIndex, reader ReadSource, clock machineport.Clock,
 	cut func() chunking.CutNotes, wake func(domain.VaultID),
 ) *PluginSources {
 	return &PluginSources{index: index, reader: reader, clock: clock, cut: cut, wake: wake,
