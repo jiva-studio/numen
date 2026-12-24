@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -188,7 +189,11 @@ func (d *DerivedStore) WriteStream(ctx context.Context, name string, from io.Rea
 	return content.Size, atomicfile.SyncDirectory(root, filepath.Dir(pos))
 }
 
-func (d *DerivedStore) Write(ctx context.Context, name string, content []byte) (err error) {
+func (d *DerivedStore) Write(ctx context.Context, name string, content []byte) error {
+	return d.write(ctx, name, content, 0o644)
+}
+
+func (d *DerivedStore) write(ctx context.Context, name string, content []byte, mode fs.FileMode) (err error) {
 	target, err := d.getPath(name)
 	if err != nil {
 		return err
@@ -201,7 +206,7 @@ func (d *DerivedStore) Write(ctx context.Context, name string, content []byte) (
 	if err := root.MkdirAll(filepath.Dir(pos), 0o755); err != nil {
 		return err
 	}
-	if _, err := atomicfile.Replace(ctx, root, pos, bytes.NewReader(content), 0o644); err != nil {
+	if _, err := atomicfile.Replace(ctx, root, pos, bytes.NewReader(content), mode); err != nil {
 		return err
 	}
 	return atomicfile.SyncDirectory(root, filepath.Dir(pos))
@@ -212,7 +217,11 @@ func (d *DerivedStore) Write(ctx context.Context, name string, content []byte) (
 // A name that several callers append to is guarded by a claim, because the
 // truncation removes everything written after this append's own bytes.
 // A crash can still leave a torn tail; readers keep the complete pages.
-func (d *DerivedStore) Append(_ context.Context, name string, content []byte) (err error) {
+func (d *DerivedStore) Append(ctx context.Context, name string, content []byte) error {
+	return d.appendFile(ctx, name, content, 0o644)
+}
+
+func (d *DerivedStore) appendFile(_ context.Context, name string, content []byte, mode fs.FileMode) (err error) {
 	target, err := d.getPath(name)
 	if err != nil {
 		return err
@@ -225,7 +234,7 @@ func (d *DerivedStore) Append(_ context.Context, name string, content []byte) (e
 	if err := root.MkdirAll(filepath.Dir(pos), 0o755); err != nil {
 		return err
 	}
-	file, err := root.OpenFile(pos, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	file, err := root.OpenFile(pos, os.O_CREATE|os.O_WRONLY|os.O_APPEND, mode)
 	if err != nil {
 		return err
 	}
