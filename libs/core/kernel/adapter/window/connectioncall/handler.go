@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	shared "github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/connectioncall"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
@@ -27,5 +28,5 @@ func identify(ctx context.Context, header http.Header, requested string) (contex
 	if header.Get("Authorization") != "" {
 		return ctx, "", connect.NewError(connect.CodePermissionDenied, errPluginToken)
 	}
-	return plugin.WithAskingPlugin(ctx, requested), requested, nil
+	return modelcall.WithWindowCall(plugin.WithAskingPlugin(ctx, requested)), requested, nil
 }

@@ -36,6 +36,7 @@ type toolPlugin struct {
 	mu     sync.Mutex
 	tools  []*v1.PluginTool
 	onList func()
+	onCall func(*v1.CallToolRequest)
 }
 
 func (p *toolPlugin) ListTools(
@@ -65,6 +66,12 @@ func (p *toolPlugin) setOnList(onList func()) {
 func (p *toolPlugin) CallTool(
 	_ context.Context, req *connect.Request[v1.CallToolRequest],
 ) (*connect.Response[v1.CallToolResponse], error) {
+	p.mu.Lock()
+	onCall := p.onCall
+	p.mu.Unlock()
+	if onCall != nil {
+		onCall(req.Msg)
+	}
 	return connect.NewResponse(&v1.CallToolResponse{Result: &v1.ToolResult{Text: req.Msg.GetName()}}), nil
 }
 

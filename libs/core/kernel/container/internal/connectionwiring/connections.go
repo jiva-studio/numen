@@ -104,7 +104,8 @@ func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 		return
 	}
 	connections := modelcalls.Connections{
-		Resolve: GetResolve(deps), ReadSecrets: getReadSecrets(deps),
+		CurrentVault: hostendpoint.NewServices(plugins.Lender.Get).GetCurrentVaultID,
+		Resolve:      GetResolve(deps), ReadSecrets: getReadSecrets(deps),
 		Rows:         GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)),
 		Titles:       plugins.OperationTitles,
 		HandleAnswer: openRowOptions(plugins, deps).RefreshRunning,
@@ -116,6 +117,7 @@ func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 	lists := OpenRowLists(plugins, settingsDeps, vaultDeps)
 	plugins.Lender.Update(func(l *hostendpoint.Lent) {
 		l.ModelCalls = calls
+		l.GetActiveCall = calls.GetActiveCall
 		if lists != nil {
 			l.RowLists = lists
 		}
