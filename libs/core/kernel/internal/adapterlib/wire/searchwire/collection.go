@@ -25,17 +25,22 @@ func ReadScope(names []string, filter *v1.CollectionFilter, group string) (Scope
 		return Scope{}, err
 	}
 	scope := Scope{Kinds: kinds}
-	if !slices.Contains(scope.Kinds, domain.KindPlugin) {
-		if filter != nil || group != "" {
-			return Scope{}, getInvalidScopeError()
-		}
-		return scope, nil
-	}
 	if filter == nil && group == "" {
 		return scope, nil
 	}
+	if !slices.Contains(scope.Kinds, domain.KindPlugin) {
+		return Scope{}, getInvalidScopeError()
+	}
+	return readPluginScope(scope, filter, group)
+}
+
+func readPluginScope(scope Scope, filter *v1.CollectionFilter, group string) (Scope, error) {
+	only := filter.GetOnlySourceId()
+	if group != "" && only != "" && group != only {
+		return Scope{}, getInvalidScopeError()
+	}
 	if group == "" {
-		group = filter.GetOnlySourceId()
+		group = only
 	}
 	if filter.GetExcludeSourceId() != "" && group != "" {
 		return Scope{}, getInvalidScopeError()
