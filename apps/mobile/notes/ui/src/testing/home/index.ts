@@ -59,18 +59,13 @@ const LINK_CODE: PhoneLink = {
   reason: undefined,
 }
 
-/**
- * The phone already has its identity with its backup, as the vault in Numen Sync implies; making, restoring or backing
- * up one, listing or revoking devices, or deleting the identity, is refused. Linking a new device shows the QR code of
- * the phone and waits for the other device.
- */
-const IDENTITY: IdentityApi = {
+const createIdentity = (isBackedUp: boolean): IdentityApi => ({
   getIdentity: () =>
     Promise.resolve(
       asValue({
         accountFingerprint: '8E41 C07A 5D92 3B16 F0A4 27CE 61D8 9B03',
         deviceFingerprint: '2B7F 90D3 A16E 4C58 D02A 7E91 35BC 0F64',
-        isBackedUp: true,
+        isBackedUp,
       }),
     ),
   generateWords: () => Promise.resolve(asFailure('not in the story')),
@@ -93,7 +88,7 @@ const IDENTITY: IdentityApi = {
     list: () => Promise.resolve(asFailure('not in the story')),
     revoke: () => Promise.resolve(asFailure('not in the story')),
   },
-}
+})
 
 /**
  * The calls the home screen makes, answered by a core in memory that opens with the first vault on the phone, the
@@ -115,7 +110,7 @@ export function createStoryPhone(
       text: createFileTextApi(createFileTextClients(core.transport)),
     },
     vaults: createVaultApi(core.clients, '/phone'),
-    identity: IDENTITY,
+    identity: createIdentity(!trouble.hasNoBackup),
     health: createPluginHealthApi(core.transport),
     usage: createStoryUsage().api,
     watch: watchCore(core.listen),

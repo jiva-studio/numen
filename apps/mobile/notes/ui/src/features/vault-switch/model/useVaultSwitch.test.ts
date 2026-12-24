@@ -84,7 +84,7 @@ describe('useVaultSwitch', () => {
     expect(vaults.listing.vaults.value).toStrictEqual([])
     expect(vaults.listing.synced.value.away).toStrictEqual([])
     expect(vaults.problem.value).toBe('')
-    expect(vaults.listing.isLinked.value).toBeNull()
+    expect(vaults.listing.phoneIdentity.value).toBeNull()
     expect(vaults.isBusy.value).toBe(false)
   })
 
@@ -138,8 +138,10 @@ describe('useVaultSwitch', () => {
     const without = await loadVaults(createVaultsCore([FIRST]))
     const linked = await loadVaults(createVaultsCore([FIRST]), { isLinked: true })
 
-    expect(without.vaults.listing.isLinked.value).toBe(false)
-    expect(linked.vaults.listing.isLinked.value).toBe(true)
+    expect(without.vaults.listing.phoneIdentity.value).toBeUndefined()
+    expect(linked.vaults.listing.phoneIdentity.value).toMatchObject({
+      accountFingerprint: IDENTITY.accountFingerprint,
+    })
   })
 
   it('does not know of Numen Sync while the identity is not read', async () => {
@@ -147,7 +149,7 @@ describe('useVaultSwitch', () => {
 
     await vaults.listing.load()
 
-    expect(vaults.listing.isLinked.value).toBeNull()
+    expect(vaults.listing.phoneIdentity.value).toBeNull()
   })
 
   it('lists no vault and shows why when the vaults are not listed, then forgets it on the next load', async () => {
