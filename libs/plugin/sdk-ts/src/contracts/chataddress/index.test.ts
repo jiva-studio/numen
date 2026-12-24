@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { chataddress } from '../src/contracts'
+import { parse } from './index'
 
 const fixtures = new URL(
-  '../../sdk-go/contracts/chataddress/testdata/addresses.json',
+  '../../../../sdk-go/contracts/chataddress/testdata/addresses.json',
   import.meta.url,
 )
 const cases: readonly { href: string; kind: string; chatId?: string; messageId?: string }[] =
@@ -11,6 +11,6 @@ const cases: readonly { href: string; kind: string; chatId?: string; messageId?:
 
 describe('chat addresses', () => {
   it.each(cases)('classifies $href as $kind', ({ href, ...target }) => {
-    expect(chataddress.parse(href)).toStrictEqual(target)
+    expect(parse(href)).toStrictEqual(target)
   })
 })
