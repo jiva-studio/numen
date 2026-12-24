@@ -144,10 +144,9 @@ type pluginProviders struct {
 
 // PluginEndpoints connects the host RPC services and the providers served by plugins.
 type PluginEndpoints struct {
-	workLock    run.Lock
-	lender      *hostendpoint.Lender
-	audio       *audiosession.Sessions
-	collections *collectionbridge.Reader
+	workLock run.Lock
+	lender   *hostendpoint.Lender
+	audio    *audiosession.Sessions
 	pluginProviders
 }
 
@@ -155,7 +154,11 @@ type PluginEndpoints struct {
 func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
 	lender := hostendpoint.NewLender()
 	audio := audiosession.New()
-	lender.Update(func(l *hostendpoint.Lent) { l.Audio = audiousecase.NewReadAudio(audio) })
+	reader := collectionbridge.NewReader(management.Activation, management.Registry)
+	lender.Update(func(l *hostendpoint.Lent) {
+		l.Audio = audiousecase.NewReadAudio(audio)
+		l.ReadCollectionSource = reader.Read
+	})
 	lendHostEndpoint(management, roles, lender)
 	types := providerbridge.NewConnectionTypes(management.Registry, management.Config)
 	background := providerbridge.NewBackground()
@@ -223,8 +226,6 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			sourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),
 		},
 	}
-	reader := collectionbridge.NewReader(management.Activation, management.Registry)
-	endpoints.collections = &reader
 	return exec, prefs, endpoints
 }
 

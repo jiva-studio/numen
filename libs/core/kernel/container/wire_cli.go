@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
@@ -60,7 +59,7 @@ func OpenCLI(
 			if err != nil {
 				return cli.IndexRun{}, err
 			}
-			plan.PluginReader = func() sourceport.PluginReader { return GetPluginSources(install.Endpoints) }
+			plan.PluginReader = getPluginReader(install.Endpoints)
 			plan, vaultDeps = recordHistory(plan, vaultDeps, db, settingswiring.NewHistoryLimits(settingsDeps, config.HistorySize))
 			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers

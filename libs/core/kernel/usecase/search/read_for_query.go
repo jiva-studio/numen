@@ -116,6 +116,7 @@ func fillSource(
 			}
 			p.Title = metadata.Title
 			p.Author = metadata.Author
+			p.WrittenAt = metadata.WrittenAt
 		}
 		p.MatchLine = findLine(prose, opens, p.Start+p.MatchOffset)
 		if version != nil {

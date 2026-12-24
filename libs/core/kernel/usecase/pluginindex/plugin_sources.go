@@ -1,4 +1,5 @@
-package indexing
+// Package pluginindex publishes and reads plugin-owned texts in the shared index.
+package pluginindex
 
 import (
 	"context"
@@ -21,9 +22,8 @@ type pluginSourceIndex interface {
 	GetSourceText(ctx context.Context, vaultID domain.VaultID, path string) (source.Text, bool, error)
 }
 
-type pluginSourceReader interface {
-	Read(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (source.PluginText, error)
-}
+// ReadSource obtains the current source from its owner.
+type ReadSource func(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (source.PluginText, error)
 
 // PluginPublication describes one changed source or a removed group.
 type PluginPublication struct {
@@ -55,18 +55,18 @@ type groupState struct {
 // PluginSources coordinates publications and reads against the shared source index.
 type PluginSources struct {
 	index  pluginSourceIndex
-	reader pluginSourceReader
+	reader ReadSource
 	clock  machineport.Clock
 	cut    func() chunking.CutNotes
-	wake   WriteWake
+	wake   func(domain.VaultID)
 	mu     sync.Mutex
 	next   uint64
 	active map[collectionScope]collectionState
 }
 
 // NewPluginSources connects plugin publications to the installation's index.
-func NewPluginSources(index pluginSourceIndex, reader pluginSourceReader, clock machineport.Clock,
-	cut func() chunking.CutNotes, wake WriteWake,
+func NewPluginSources(index pluginSourceIndex, reader ReadSource, clock machineport.Clock,
+	cut func() chunking.CutNotes, wake func(domain.VaultID),
 ) *PluginSources {
 	return &PluginSources{index: index, reader: reader, clock: clock, cut: cut, wake: wake,
 		active: make(map[collectionScope]collectionState)}
@@ -155,38 +155,55 @@ func (u *PluginSources) Publish(ctx context.Context, v domain.Vault, update Plug
 		return source.ErrPluginSourceUnavailable
 	}
 	if update.IsDeleted {
-		if key.SourceID != "" || update.Name != "" || update.Hash != "" {
-			return source.ErrPluginSourceUnavailable
-		}
-		prefix, err := source.BuildPluginPrefix(key.Owner, key.Collection, key.GroupID)
-		if err != nil {
-			return err
-		}
-		return u.commit(ctx, v.ID, update, func() error {
-			return u.removeUnder(ctx, v.ID, prefix)
-		})
+		return removeGroup(ctx, u, v.ID, update)
 	}
 	path, err := source.BuildPluginPath(key)
 	if err != nil {
 		return err
 	}
 	if update.Name != "" {
-		if key.SourceID != key.GroupID || !hasHash(update.Name, update.Hash) {
-			return source.ErrPluginSourceUnavailable
-		}
-		return u.commit(ctx, v.ID, update, func() error {
-			if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash); unchanged || err != nil {
-				return err
-			}
-			return u.index.SaveName(ctx, v.ID, u.getSource(path, update.Hash, update.Name), update.Name)
-		})
+		return publishName(ctx, u, v.ID, update, path)
 	}
+	return publishText(ctx, u, v, update, path)
+}
+
+func removeGroup(ctx context.Context, u *PluginSources, id domain.VaultID, update PluginPublication) error {
+	key := update.Key
+	if key.SourceID != "" || update.Name != "" || update.Hash != "" {
+		return source.ErrPluginSourceUnavailable
+	}
+	prefix, err := source.BuildPluginPrefix(key.Owner, key.Collection, key.GroupID)
+	if err != nil {
+		return err
+	}
+	return u.commit(ctx, id, update, func() error {
+		return u.removeUnder(ctx, id, prefix)
+	})
+}
+
+func publishName(ctx context.Context, u *PluginSources, id domain.VaultID, update PluginPublication, path string) error {
+	if update.Key.SourceID != update.Key.GroupID || !hasHash(update.Name, update.Hash) {
+		return source.ErrPluginSourceUnavailable
+	}
+	return u.commit(ctx, id, update, func() error {
+		if unchanged, err := u.isUnchanged(ctx, id, path, update.Hash); unchanged || err != nil {
+			return err
+		}
+		return u.index.SaveName(ctx, id, getSource(u.clock, path, update.Hash, update.Name), update.Name)
+	})
+}
+
+func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update PluginPublication, path string) error {
+	key := update.Key
 	if key.SourceID == key.GroupID {
 		return source.ErrPluginSourceUnavailable
 	}
 	if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash); err != nil {
 		return err
 	} else if unchanged {
+		if _, err := u.ReadPluginSource(ctx, v, path, update.Hash); err != nil {
+			return err
+		}
 		return u.commit(ctx, v.ID, update, func() error { return u.verifySource(ctx, v.ID, path, update.Hash) })
 	}
 	text, err := u.read(ctx, v, key, update.Generation, update.Hash)
@@ -195,14 +212,14 @@ func (u *PluginSources) Publish(ctx context.Context, v domain.Vault, update Plug
 	}
 	cut := u.cut()
 	doc := domain.NewVersionText(domain.TextVersion{}, []domain.TextSegment{{Text: text.Text}})
-	src := u.getSource(path, update.Hash, text.Text)
+	src := getSource(u.clock, path, update.Hash, text.Text)
 	src.Recipe = chunking.GetTextVersionRecipe(cut.Sizes)
 	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility)}
 	err = u.commit(ctx, v.ID, update, func() error {
 		return u.index.SaveExtraction(ctx, v.ID, extraction)
 	})
-	if err == nil {
-		u.wake.ReportWrites(v.ID, nil)
+	if err == nil && u.wake != nil {
+		u.wake(v.ID)
 	}
 	return err
 }
@@ -212,9 +229,9 @@ func (u *PluginSources) isUnchanged(ctx context.Context, id domain.VaultID, path
 	return exists && record.ContentHash == hash, err
 }
 
-func (u *PluginSources) getSource(path, hash, text string) domain.Source {
+func getSource(clock machineport.Clock, path, hash, text string) domain.Source {
 	return domain.Source{FileStat: domain.FileStat{Path: path, Kind: domain.KindPlugin,
-		Size: int64(len(text)), ModTime: u.clock.Now()}, ContentHash: hash}
+		Size: int64(len(text)), ModTime: clock.Now()}, ContentHash: hash}
 }
 
 func (u *PluginSources) isCurrent(id domain.VaultID, update PluginPublication) bool {

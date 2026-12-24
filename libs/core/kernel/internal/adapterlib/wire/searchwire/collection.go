@@ -3,6 +3,7 @@ package searchwire
 import (
 	"errors"
 	"slices"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -25,12 +26,12 @@ func ReadScope(names []string, filter *v1.CollectionFilter, group string) (Scope
 		case domain.KindNote, domain.KindFile, domain.KindPlugin:
 			scope.Kinds = append(scope.Kinds, kind)
 		default:
-			return Scope{}, invalidScope()
+			return Scope{}, getInvalidScopeError()
 		}
 	}
 	if !slices.Contains(scope.Kinds, domain.KindPlugin) {
 		if filter != nil || group != "" {
-			return Scope{}, invalidScope()
+			return Scope{}, getInvalidScopeError()
 		}
 		return scope, nil
 	}
@@ -41,31 +42,35 @@ func ReadScope(names []string, filter *v1.CollectionFilter, group string) (Scope
 		group = filter.GetOnlySourceId()
 	}
 	if filter.GetExcludeSourceId() != "" && group != "" {
-		return Scope{}, invalidScope()
+		return Scope{}, getInvalidScopeError()
 	}
 	prefix, err := source.BuildPluginPrefix(filter.GetPluginId(), filter.GetCollection(), group)
 	if err != nil {
-		return Scope{}, invalidScope()
+		return Scope{}, getInvalidScopeError()
 	}
 	scope.Prefix = prefix + "/"
 	if excluded := filter.GetExcludeSourceId(); excluded != "" {
 		prefix, err = source.BuildPluginPrefix(filter.GetPluginId(), filter.GetCollection(), excluded)
 		if err != nil {
-			return Scope{}, invalidScope()
+			return Scope{}, getInvalidScopeError()
 		}
 		scope.ExcludePrefix = prefix + "/"
 	}
 	return scope, nil
 }
 
-func invalidScope() error {
+func getInvalidScopeError() error {
 	return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid source scope"))
 }
 
-func WriteTarget(path, author string) *v1.PluginSearchTarget {
+func WriteTarget(path, author string, at time.Time) *v1.PluginSearchTarget {
 	key, ok := source.ParsePluginPath(path)
 	if !ok {
 		return nil
 	}
-	return &v1.PluginSearchTarget{PluginId: key.Owner, Collection: key.Collection, GroupId: key.GroupID, SourceId: key.SourceID, Author: author}
+	target := &v1.PluginSearchTarget{PluginId: key.Owner, Collection: key.Collection, GroupId: key.GroupID, SourceId: key.SourceID, Author: author}
+	if !at.IsZero() {
+		target.At = at.Format(time.RFC3339Nano)
+	}
+	return target
 }

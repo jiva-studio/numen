@@ -29,13 +29,13 @@ export interface IndexStats {
 // vault, or the plugin lacks the permission index:read.
 export type IndexStatsErrorCode = 'noModel' | 'noVault' | 'permissionDenied'
 
-export interface SearchQuery {
+interface SearchQuery {
   readonly query: string
   readonly kinds: readonly string[]
   readonly limit: number
 }
 
-export interface TextSearchQuery extends SearchQuery {
+interface TextSearchQuery extends SearchQuery {
   readonly mode: 'words' | 'meaning' | 'hybrid'
   readonly groupId?: string
 }

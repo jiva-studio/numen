@@ -297,7 +297,7 @@ func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error)
 			return nil, connect.NewError(connect.CodeOutOfRange, fmt.Errorf("the passage of %s at %d+%d, line %d, exceeds the 32-bit range", one.Path, one.Start, one.Length, one.MatchLine))
 		}
 		results[i] = &v1.SearchResult{
-			Target: searchwire.WriteTarget(one.Path, one.Author), Title: one.Title,
+			Target: searchwire.WriteTarget(one.Path, one.Author, one.WrittenAt), Title: one.Title,
 			Path: one.Path, Text: one.Text, PlaceLabel: one.PlaceLabel,
 			ByteRange: &v1.Range{Start: checkedint.ClampInt32(one.Start), End: checkedint.ClampInt32(end)},
 			MatchLine: int32(one.MatchLine),

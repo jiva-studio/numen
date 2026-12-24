@@ -4,6 +4,7 @@ package search
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -93,7 +94,7 @@ func (h *Handler) SearchNames(
 			Type:    convertNoteTypeToWire(m.Type),
 			TabKind: tabKinds[m.Path],
 		}
-		if target := searchwire.WriteTarget(m.Path, ""); target != nil {
+		if target := searchwire.WriteTarget(m.Path, "", time.Time{}); target != nil {
 			titled.Note = nil
 			titled.Target = target
 			titled.Title = m.Title
@@ -157,7 +158,7 @@ func (h *Handler) SearchText(
 			Selector:    string(p.Selector),
 		}
 		// A source that is not a note is absent, and a window offering to open notes offers none for it.
-		if target := searchwire.WriteTarget(p.Path, p.Author); target != nil {
+		if target := searchwire.WriteTarget(p.Path, p.Author, p.WrittenAt); target != nil {
 			result.Path = ""
 			result.Target = target
 			result.Title = p.Title

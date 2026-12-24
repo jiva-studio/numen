@@ -23,7 +23,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
@@ -54,7 +53,7 @@ func (c Config) openWindow(
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
-	searchDeps.PluginReader = func() sourceport.PluginReader { return GetPluginSources(install.Endpoints) }
+	searchDeps.PluginReader = getPluginReader(install.Endpoints)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
@@ -143,11 +142,13 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 }
 
 func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {
-	var removeSources func(context.Context, domain.Vault, string) error
-	if sources := install.Endpoints.lender.Get().Collections; sources != nil {
-		removeSources = sources.RemoveOwner
-	}
-	windowwiring.MountPluginData(w, vaultDeps, removeSources)
+	windowwiring.MountPluginData(w, vaultDeps, func(ctx context.Context, v domain.Vault, owner string) error {
+		sources := GetPluginSources(install.Endpoints)
+		if sources == nil {
+			return nil
+		}
+		return sources.RemoveOwner(ctx, v, owner)
+	})
 	windowwiring.MountSettings(w, settingsDeps, dialog)
 	windowwiring.MountMedia(w, vaultDeps)
 	mountCommand(w, install, exec, settingsDeps, vaultDeps)

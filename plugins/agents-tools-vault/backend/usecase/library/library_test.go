@@ -115,9 +115,9 @@ func TestSearchDoesNotRetryAnExplicitOrDeniedScope(t *testing.T) {
 func TestSearchPassesTheCurrentChatBeforeSelectingCandidates(t *testing.T) {
 	for _, earlier := range []bool{false, true} {
 		search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
-			want := host.CollectionFilter{Collection: "chats", ExcludeSourceID: "active"}
+			want := host.CollectionFilter{PluginID: "md.numen.agents.chat.history", Collection: "chats", ExcludeSourceID: "active"}
 			if earlier {
-				want = host.CollectionFilter{Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"}
+				want = host.CollectionFilter{PluginID: "md.numen.agents.chat.history", Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"}
 			}
 			if query.CollectionFilter == nil || *query.CollectionFilter != want ||
 				query.Limit != 1 || !slices.Equal(query.Kinds, []domain.SourceKind{"collection"}) {
