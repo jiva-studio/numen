@@ -79,6 +79,16 @@ func (f Folder) Forget(key conversation.TranscriptKey) error {
 	if key.VaultID == "" {
 		return errors.New("a vault is required to forget transcripts")
 	}
+	return f.withVaultLock(key.VaultID, func(markers string) error {
+		if err := writeMarker(markers, key); err != nil {
+			return err
+		}
+		return f.removeTranscripts(getPrefix(key))
+	})
+}
+
+// The lock survives transcript pruning and covers the generation read, replacement and cleanup.
+func (f Folder) withVaultLock(vaultID string, run func(string) error) (err error) {
 	markers, err := f.getMarkers()
 	if err != nil {
 		return err
@@ -86,10 +96,12 @@ func (f Folder) Forget(key conversation.TranscriptKey) error {
 	if err := os.MkdirAll(markers, dirMode); err != nil {
 		return err
 	}
-	if err := writeMarker(markers, key); err != nil {
+	release, err := lockVault(filepath.Join(markers, getDigest(vaultID)+".lock"))
+	if err != nil {
 		return err
 	}
-	return f.removeTranscripts(getPrefix(key))
+	defer func() { err = errors.Join(err, release()) }()
+	return run(markers)
 }
 
 func writeMarker(markers string, key conversation.TranscriptKey) error {

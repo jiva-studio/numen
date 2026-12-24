@@ -87,6 +87,15 @@ func (f Folder) Write(id conversation.TranscriptKey, messages []conversation.Mes
 }
 
 func (f Folder) write(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) error {
+	if id.VaultID != "" {
+		return f.withVaultLock(id.VaultID, func(string) error {
+			return f.writeTranscript(id, messages, usedAt)
+		})
+	}
+	return f.writeTranscript(id, messages, usedAt)
+}
+
+func (f Folder) writeTranscript(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) error {
 	if err := f.checkGeneration(id); err != nil {
 		return err
 	}
