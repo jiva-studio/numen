@@ -43,7 +43,7 @@ const current = computed(() => props.sub.state.subscription.value)
 const { usage: used } = useUsage(props.usage, ref(true))
 const isKnown = computed(() => current.value !== undefined)
 const isAwaited = !isKnown.value
-const isBuying = computed(() => current.value === null || current.value?.state === 'expired')
+const isBuying = computed(() => props.sub.isBuying.value)
 const isManagedInGooglePlay = computed(
   () => current.value?.store === 'googlePlay' && props.sub.state.choice.value?.role !== 'member',
 )
