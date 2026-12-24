@@ -47,7 +47,7 @@ describe('readSubscription', () => {
   it('reads an active subscription with the date it renews and the space used', () => {
     expect(readSubscription(served({}))).toEqual({
       planId: 'plus-year',
-      date: '12 March 2027',
+      date: '12/03/2027',
       storage: '12.4 GB of 100 GB',
       state: 'active',
       store: '',
@@ -57,16 +57,16 @@ describe('readSubscription', () => {
   it('reads a cancelled, an unpaid and an expired subscription with the date that matters to each', () => {
     expect(readSubscription(served({ isCanceled: true }))).toMatchObject({
       state: 'cancelled',
-      date: '12 March 2027',
+      date: '12/03/2027',
     })
-    expect(readSubscription(served({ phase: 'grace' }))).toMatchObject({ state: 'paymentFailed', date: '4 January 2027' })
-    expect(readSubscription(served({ phase: 'readOnly' }))).toMatchObject({ state: 'expired', date: '12 April 2027' })
+    expect(readSubscription(served({ phase: 'grace' }))).toMatchObject({ state: 'paymentFailed', date: '04/01/2027' })
+    expect(readSubscription(served({ phase: 'readOnly' }))).toMatchObject({ state: 'expired', date: '12/04/2027' })
   })
 
   it('reads a failed payment after the grace as on hold, with the date the vaults are deleted', () => {
     expect(readSubscription(served({ phase: 'readOnly', isPaymentFailed: true }))).toMatchObject({
       state: 'onHold',
-      date: '12 April 2027',
+      date: '12/04/2027',
     })
     expect(readSubscription(served({ phase: 'readOnly', isPaymentFailed: false }))).toMatchObject({ state: 'expired' })
     expect(readSubscription(served({ phase: 'grace', isPaymentFailed: true }))).toMatchObject({ state: 'paymentFailed' })

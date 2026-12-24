@@ -63,7 +63,7 @@ function onDeleteCloudData(): void {
 
 <template>
   <template v-if="hasNoIdentity">
-    <PageNote>{{ WORDS.noIdentity }}</PageNote>
+    <PageNote is-intro>{{ WORDS.noIdentity }}</PageNote>
     <SettingsGroup>
       <ValueRow
         :title="WORDS.createIdentity"

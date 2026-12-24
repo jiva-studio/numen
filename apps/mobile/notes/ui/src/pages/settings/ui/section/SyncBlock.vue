@@ -53,7 +53,7 @@ function onCreate(): void {
 </script>
 
 <template>
-  <PageNote v-if="hasNoIdentity && sync.stage.value === 'noIdentity'">{{ WORDS.noIdentity }}</PageNote>
+  <PageNote v-if="hasNoIdentity && sync.stage.value === 'noIdentity'" is-intro>{{ WORDS.noIdentity }}</PageNote>
   <template v-else-if="sync.stage.value === 'identity'">
     <SettingsGroup :title="WORDS.onThisPhone">
       <ValueRow

@@ -32,14 +32,14 @@ function onType(typed: string): void {
 
 <template>
   <template v-if="isWordsPage">
-    <PageNote>{{ WORDS.wordsHint }}</PageNote>
+    <PageNote is-intro>{{ WORDS.wordsHint }}</PageNote>
     <RecoveryWordList class="account-subpage__words" :words="words" data-testid="recovery-words" />
-    <PageNote>{{ WORDS.nobodyRecovers }}</PageNote>
+    <PageNote align="title">{{ WORDS.nobodyRecovers }}</PageNote>
     <PageNote v-if="page === 'create' && createProblem" tone="alarm" role="alert">{{ createProblem }}</PageNote>
   </template>
 
   <template v-else-if="page === 'check'">
-    <PageNote>{{ WORDS.checkHint(check.positions.value) }}</PageNote>
+    <PageNote is-intro>{{ WORDS.checkHint(check.positions.value) }}</PageNote>
     <div class="account-subpage__fields">
       <TextField
         v-for="position in check.positions.value"
@@ -54,7 +54,7 @@ function onType(typed: string): void {
   </template>
 
   <template v-else-if="page === 'restore'">
-    <PageNote>{{ WORDS.restoreHint }}</PageNote>
+    <PageNote is-intro>{{ WORDS.restoreHint }}</PageNote>
     <TextArea
       :model-value="text"
       :label="WORDS.recoveryWords"

@@ -37,7 +37,7 @@ export function getRootDetails(state: RootState): Readonly<Record<string, string
     account: getLine(state.identity, WORDS.createIdentity, (one) =>
       WORDS.identityShort(shortenFingerprint(one.accountFingerprint)),
     ),
-    subscription: getLine(state.plan, WORDS.choosePlan, (one) => WORDS.planName(one.name, one.isYearly)),
+    subscription: getLine(state.plan, WORDS.choosePlan, (one) => one.name),
     appearance: WORDS.themeDetail(state.themeName),
     dictation: state.languageName,
   }

@@ -1,7 +1,7 @@
 /**
  * The subscription of Numen Account as the settings show it, read from the answers of the plugin: the plans with
  * their sizes, and the state of the subscription with its date. A size is in GB, where 1 GB is 2^30 bytes, and in MB
- * below 0.05 GB; a date is "12 March 2027", empty for a time not read.
+ * below 0.05 GB; a date is "12/03/2027", empty for a time not read.
  */
 
 /**
@@ -88,7 +88,7 @@ export interface ServedSubscription {
 const BYTES_IN_GB = 2 ** 30
 const BYTES_IN_MB = 2 ** 20
 const SELLER_PREFIX = /^Numen /
-const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+const NUMERIC_DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 function formatSize(bytes: number): string {
   if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) return `${Number((bytes / BYTES_IN_MB).toFixed(1))} MB`
@@ -97,7 +97,7 @@ function formatSize(bytes: number): string {
 
 function formatDate(time: string): string {
   const at = Date.parse(time)
-  return Number.isNaN(at) ? '' : LONG_DATE.format(at)
+  return Number.isNaN(at) ? '' : NUMERIC_DATE.format(at)
 }
 
 function readGooglePlay(plan: ServedPlan): SubscriptionPlan['googlePlay'] {

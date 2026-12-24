@@ -1,5 +1,6 @@
 /** The settings in the whole application, opened and read as a person does on the phone. */
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { ValueRow } from '@numen/mobile-ui'
 
 function getButton(name: string | RegExp): HTMLButtonElement {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('button')]
@@ -67,3 +68,7 @@ export const listRowElements = (app: VueWrapper): Element[] => findRows(app).map
 /** The line under the name of a section; empty when its row stands without one. */
 export const readLine = (app: VueWrapper, id: SectionId): string =>
   app.get(`[data-testid="settings-${id}"]`).text().replace(TITLES[id], '').trim()
+
+/** The plan the subscription page names as the current one; empty while it names none. */
+export const readPlan = (app: VueWrapper): string =>
+  app.findAllComponents(ValueRow).find((row) => row.props('title') === 'Plan')?.props('value') ?? ''

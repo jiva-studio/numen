@@ -11,6 +11,7 @@ import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
 import { PluginRefusal } from '@/shared/testing/pluginFetch'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
+import { readPlan } from '@/testing/settings/appScreen'
 import SettingsScreen from './SettingsScreen.vue'
 
 const numenCore = vi.hoisted(() => ({
@@ -89,7 +90,7 @@ describe('SettingsScreen', () => {
     const { screen } = await openSettings()
 
     expect(screen.get('[data-testid="settings-account"]').text()).toContain('Identity 3F2A … 84D1')
-    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('Plus yearly')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('Plus')
   })
 
   it('lists the sections of the plugins on its first page once their settings are read', async () => {
@@ -292,7 +293,7 @@ describe('SettingsScreen with the devices of the identity', () => {
     })
     await tap('Back')
     await flushPromises()
-    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('Plus yearly')
+    expect(screen.get('[data-testid="settings-subscription"]').text()).not.toContain('Plus')
   })
 })
 
@@ -613,8 +614,8 @@ describe('SettingsScreen with the subscription', () => {
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
     const { screen } = await openSettings({}, ['subscription'])
 
-    expect(screen.text()).toContain('Plus yearly')
-    expect(screen.text()).toContain('12 March 2027')
+    expect(readPlan(screen)).toBe('Plus')
+    expect(screen.text()).toContain('12/03/2027')
     expect(screen.text()).toContain('12.4 GB of 20 GB')
   })
 
