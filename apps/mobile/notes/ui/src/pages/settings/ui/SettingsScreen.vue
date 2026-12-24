@@ -50,7 +50,7 @@ const details = computed(() => {
   const identity = props.apis.state.identity.current.value
   return getRootDetails({
     identity,
-    plan: subscription.state.subscription.value === null ? null : (subscription.plan.value ?? undefined),
+    plan: subscription.isBuying.value ? null : (subscription.plan.value ?? undefined),
     themeName: getThemeName(themes),
     syncLabel: getSyncState(identity, sync.connection.status.value !== undefined, sync.connection.label.value),
     isSearchOn: search.isOn.value,

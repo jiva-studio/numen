@@ -96,6 +96,14 @@ describe('SettingsScreen', () => {
     expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('Plus')
   })
 
+  it('offers a plan in place of an expired one on its first page', async () => {
+    const { screen } = await openSettings({ subscription: createSubscription('readOnly') })
+
+    const row = screen.get('[data-testid="settings-subscription"]').text()
+    expect(row).toContain('Choose a plan')
+    expect(row).not.toContain('Plus')
+  })
+
   it('lists the sections of the plugins on its first page once their settings are read', async () => {
     const { screen } = await openSettings()
 

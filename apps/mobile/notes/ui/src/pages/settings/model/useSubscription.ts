@@ -11,6 +11,8 @@ export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseSta
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
   const plans = computed(() => api.known.value?.plans ?? [])
+  /** Whether the identity has no plan in force: it never had one, or the subscription expired. */
+  const isBuying = computed(() => subscription.value === null || subscription.value?.state === 'expired')
   const isYearly = ref(false)
   const problem = ref('')
 
@@ -32,6 +34,7 @@ export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseSta
     state: { subscription, choice, plans, isYearly, problem },
     hasNoIdentity: api.hasNoIdentity,
     plan,
+    isBuying,
     purchase,
     load,
   }
