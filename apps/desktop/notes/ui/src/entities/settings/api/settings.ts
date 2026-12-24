@@ -151,7 +151,7 @@ export interface SettingsWritten {
   readonly version: bigint
 }
 
-/** The settings of the vault over `settingsService`. */
+/** Plugin data deletion uses the vault that was open when the window started. */
 export const createSettingsApi = (
   settingsService: WindowClients['settingsService'],
   pluginProcessService: WindowClients['pluginProcessService'],
