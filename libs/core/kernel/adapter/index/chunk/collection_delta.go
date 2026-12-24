@@ -3,7 +3,6 @@ package chunk
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 )
