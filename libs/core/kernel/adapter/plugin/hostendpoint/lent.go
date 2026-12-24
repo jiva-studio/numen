@@ -3,7 +3,10 @@ package hostendpoint
 import (
 	"sync/atomic"
 
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 )
 
 // Lent is what the host lends to the plugins that call it: the calls on models, the rows, the vault, the
@@ -63,6 +66,30 @@ func NewServices(getLent func() Lent) *Services { return &Services{getLent: getL
 
 // GetModelCalls returns what carries out the calls on models plugins ask for, or nil.
 func (s *Services) GetModelCalls() ModelCalls { return s.getLent().ModelCalls }
+
+// GetActiveCall reads a callback's live connection from the model calls in force.
+func (s *Services) GetActiveCall(providerID, selector string) (modelcall.ActiveCall, bool) {
+	calls, ok := s.GetModelCalls().(interface {
+		GetActiveCall(providerID, selector string) (modelcall.ActiveCall, bool)
+	})
+	if !ok {
+		return modelcall.ActiveCall{}, false
+	}
+	return calls.GetActiveCall(providerID, selector)
+}
+
+// GetCurrentVaultID returns the vault shown by the host, empty when none is open.
+func (s *Services) GetCurrentVaultID() domain.VaultID {
+	access := s.GetPluginVault()
+	if access == nil || access.Switch == nil {
+		return ""
+	}
+	current, ok := access.Switch.GetVault()
+	if !ok {
+		return ""
+	}
+	return current.ID
+}
 
 // GetRowLists returns what lists the rows of the plugins and the values of their row fields, or nil.
 func (s *Services) GetRowLists() RowLists { return s.getLent().RowLists }

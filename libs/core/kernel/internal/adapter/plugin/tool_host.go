@@ -28,6 +28,8 @@ type pluginInfoLister interface {
 type ToolHost struct {
 	activation toolActivator
 	registry   pluginInfoLister
+	history    historySource
+	settings   historySettings
 }
 
 // NewToolHost returns the host the catalog of tools works over.

@@ -67,7 +67,7 @@ func (c *Catalog) listAllowedTools(ctx context.Context, callerID string) []tool 
 	all := c.plugins.listTools(ctx, callerID)
 	allowed := make([]tool, 0, len(all))
 	for _, one := range all {
-		if hasPermission(permissions, one.spec.GetEffect()) && hasAll(permissions, one.spec.GetRequires()) {
+		if hasPermission(permissions, one.spec.GetEffect()) && c.hasRequiredPermissions(ctx, callerID, permissions, one) {
 			allowed = append(allowed, one)
 		}
 	}

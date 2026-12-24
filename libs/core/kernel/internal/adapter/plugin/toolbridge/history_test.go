@@ -41,6 +41,8 @@ func newHistoryCatalog(t *testing.T, channel plugin.HistoryChannel) (*toolbridge
 	if channel == plugin.HistoryAgent {
 		access.scope.ConnectionID = "connection"
 		access.scope.ConnectionRevision = 1
+	} else {
+		host.setPermissions(callerPlugin, "vault:read", "index:read")
 	}
 	listings := toolbridge.Listings{Configs: host, Files: filesIn(t, ""), Revision: func() string { return "r1" }}
 	return toolbridge.NewCatalog(host, access, listings, testsupport.NewClock(), io.Discard), access, tools
@@ -48,7 +50,12 @@ func newHistoryCatalog(t *testing.T, channel plugin.HistoryChannel) (*toolbridge
 
 func invokeHistoryTool(t *testing.T, catalog *toolbridge.Catalog, name, arguments string) *v1.CallToolResponse {
 	t.Helper()
-	res, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: name, VaultId: "v1", Arguments: []byte(arguments)})
+	return invokeHistoryCall(t, catalog, &v1.CallToolRequest{Name: name, VaultId: "v1", Arguments: []byte(arguments)})
+}
+
+func invokeHistoryCall(t *testing.T, catalog *toolbridge.Catalog, call *v1.CallToolRequest) *v1.CallToolResponse {
+	t.Helper()
+	res, err := catalog.CallTool(t.Context(), callerPlugin, call)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +111,8 @@ func TestHistoryAccessIsRecheckedBeforeReturningToolOutput(t *testing.T) {
 					host.policy.Grants = nil
 				}
 			}
-			if got := invokeHistoryTool(t, catalog, "library_search", `{"query":"wolves","kinds":["chat"]}`); got.GetResult() != nil || got.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+			call := &v1.CallToolRequest{Name: "library_search", VaultId: "v1", ConnectionId: host.scope.ConnectionID, Arguments: []byte(`{"query":"wolves","kinds":["chat"]}`)}
+			if got := invokeHistoryCall(t, catalog, call); got.GetResult() != nil || got.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 				t.Fatalf("history returned after %s: %v", change, got)
 			}
 			if got := invokeHistoryTool(t, catalog, "note_search", `{"query":"wolves"}`); got.GetResult().GetText() != "note_search" {
@@ -147,6 +155,7 @@ func TestHistoryRejectsAClaimedConnectionOrVault(t *testing.T) {
 	catalog.ListTools(t.Context(), callerPlugin)
 	host.takeStarts()
 	for _, call := range []*v1.CallToolRequest{
+		{Name: "chat_list", VaultId: "v1"},
 		{Name: "chat_list", VaultId: "v2", ConnectionId: "connection"},
 		{Name: "chat_list", VaultId: "v1", ConnectionId: "other"},
 		{Name: "chat_list", VaultId: "v1", ConnectionId: "connection", Context: map[string]string{"Numen-Caller": "plugin:other"}},

@@ -38,7 +38,7 @@
     "keybindings": [{ "key": "mod+shift+a", "command": "chat.open" }],
     "viewCapabilities": ["md.numen.views.agent.chat.conversation"]
   },
-  "permissions": ["vault:read", "vault:write"],
+  "permissions": ["vault:read", "vault:write", "chat:read"],
   "settings": [
     {
       "key": "connections",
