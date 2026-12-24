@@ -4,29 +4,36 @@ package librarywire
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/library"
 )
 
 func SearchLibrary(ctx context.Context, u *library.UseCase, in api.LibrarySearchInput) (api.LibrarySearchOutput, error) {
-	matches, err := u.Search(ctx, library.Query{Query: in.Query, Limit: in.Limit, Kinds: in.Kinds, Folder: in.Folder})
+	call := tools.GetCallContext(ctx)
+	matches, err := u.Search(ctx, library.Query{
+		Query: in.Query, Limit: in.Limit, Kinds: in.Kinds, Folder: in.Folder,
+		CurrentChatID: call["app/chatId"], RunID: call["app/run"], IncludeCurrentChat: in.IncludeCurrentChat,
+	})
 	if err != nil {
 		return api.LibrarySearchOutput{}, err
 	}
 	out := api.LibrarySearchOutput{Query: in.Query, Matches: make([]api.LibraryMatch, 0, len(matches))}
 	for _, match := range matches {
-		out.Matches = append(out.Matches, api.LibraryMatch{
-			Path:   match.Path,
-			Title:  match.Title,
-			Place:  newPlace(match.Place),
-			Text:   match.Text,
-			Start:  match.Start,
-			Length: match.Length,
-			Line:   match.Line,
-			URI:    match.URI,
-		})
+		out.Matches = append(out.Matches, writeMatch(match))
 	}
 	return out, nil
+}
+
+func writeMatch(match library.Match) api.LibraryMatch {
+	if target := match.Collection; target != nil {
+		return api.LibraryMatch{Kind: "chat", ChatID: target.SourceID, MessageID: target.Selector,
+			Author: target.Author, Date: target.At, Title: match.Title, Text: match.Text, URI: match.URI,
+			Path: "", Place: nil, Start: nil, Length: nil, Line: nil}
+	}
+	return api.LibraryMatch{Path: match.Path, Title: match.Title, Place: newPlace(match.Place), Text: match.Text,
+		Start: &match.Start, Length: &match.Length, Line: &match.Line, URI: match.URI,
+		Kind: "", ChatID: "", MessageID: "", Author: "", Date: ""}
 }
 
 func ReadLibrary(ctx context.Context, u *library.UseCase, in api.LibraryReadInput) (api.LibraryReadOutput, error) {

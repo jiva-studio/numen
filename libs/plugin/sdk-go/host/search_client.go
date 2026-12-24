@@ -199,6 +199,7 @@ func (c *SearchClient) SearchText(ctx context.Context, query SearchResultQuery) 
 	res, err := c.textSearch.SearchText(ctx, newSearchRequest(c, &v1.SearchTextRequest{
 		Query: query.Query, Limit: clampInt32(query.Limit), ResultsPerSource: clampInt32(query.ResultsPerSource),
 		Kinds: kinds, PathPrefix: query.PathPrefix,
+		CurrentChatId: query.CurrentChatID, IncludeCurrentChat: query.IncludeCurrentChat, RunId: query.RunID,
 	}))
 	if err != nil {
 		return nil, readSearchCallError(err)
@@ -214,12 +215,23 @@ func readSearchResults(results []*v1.SearchResult) []SearchResult {
 	for i, one := range results {
 		start, end := int(one.GetByteRange().GetStart()), int(one.GetByteRange().GetEnd())
 		found[i] = SearchResult{
-			Path: one.GetPath(), Text: one.GetText(), PlaceLabel: one.GetPlaceLabel(),
+			Collection: readCollectionTarget(one.GetCollectionTarget()),
+			Path:       one.GetPath(), Text: one.GetText(), PlaceLabel: one.GetPlaceLabel(),
 			Start: start, Length: end - start, MatchLine: int(one.GetMatchLine()), Selector: one.GetSelector(),
 			Kind: one.GetKind(), Title: one.GetTitle(), Score: one.Score, IsWholeFile: one.GetIsWholeFile(),
 		}
 	}
 	return found
+}
+
+func readCollectionTarget(target *v1.CollectionTarget) *CollectionTarget {
+	if target == nil {
+		return nil
+	}
+	return &CollectionTarget{
+		PluginID: target.GetPluginId(), Collection: target.GetCollection(), SourceID: target.GetSourceId(),
+		Selector: target.GetSelector(), Revision: target.GetRevision(), At: target.GetAt(), Author: target.GetAuthor(),
+	}
 }
 
 func clampInt32(value int) int32 {

@@ -4,6 +4,7 @@
  */
 export * as acp from './acp'
 export * as chathistory from './chathistory'
+export * as chataddress from './chataddress'
 export * as llm from './llm'
 export * as readerplace from './readerplace'
 export * as speech from './speech'

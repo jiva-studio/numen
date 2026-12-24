@@ -1,3 +1,4 @@
+import { chataddress } from '@numen/plugin-sdk/contracts'
 import type { VaultFile } from '@/entities/file'
 
 const VAULT_SCHEME = 'numen:'
@@ -7,6 +8,7 @@ export function isExternalReplyLink(href: string): boolean {
 }
 
 export function readReplyLinkPath(href: string, files: readonly VaultFile[]): string | undefined {
+  if (chataddress.parse(href).kind !== 'other') return undefined
   const isVaultLink = href.startsWith(VAULT_SCHEME)
   const address = isVaultLink ? href.slice(VAULT_SCHEME.length) : href
   const [encoded = ''] = address.split(/[?#]/u, 1)
