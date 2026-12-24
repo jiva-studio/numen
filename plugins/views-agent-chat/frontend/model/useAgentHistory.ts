@@ -14,7 +14,7 @@ type History = NonNullable<AgentTabDeps['history']>
 type Page = ReturnType<typeof useHistoryPage>
 type State = Page['state']
 
-function getUnavailable() {
+function getHistoryError() {
   return { code: 'unavailable', message: WORDS.chatUnavailable }
 }
 
@@ -25,7 +25,7 @@ async function restoreLegacy(api: History['api'], page: Page, saved: SavedConver
   } catch {
     return asFailure(getUnavailable())
   }
-  return asFailure(getUnavailable())
+  return asFailure(getHistoryError())
 }
 
 function canResume(page: Page) {
@@ -65,7 +65,7 @@ async function reserveTurn(api: History['api'], page: Page, agents: AgentChoice 
   if (!canResume(page)) {
     await page.refresh(true)
     if (state.error.value || page.pagination.canLoadLater.value || page.isClosed()) {
-      return asFailure(state.error.value ?? getUnavailable())
+      return asFailure(state.error.value ?? getHistoryError())
     }
   }
   const interrupted = await finishInterrupted(api, state)
@@ -95,7 +95,7 @@ function createHistorySession(
 
   async function restore(saved: SavedConversation, tabId: string, opening?: ChatOpening) {
     catalogue.open().catch(() => {
-      catalogue.error.value = getUnavailable()
+      catalogue.error.value = getHistoryError()
     })
     if (opening) return page.show(opening)
     if (saved.turns.length && !saved.isArchived) {
@@ -116,7 +116,7 @@ function createHistorySession(
 
   async function reserve(text: string) {
     if (state.isLoading.value || legacy || page.isClosed()) {
-      return asFailure(state.error.value ?? getUnavailable())
+      return asFailure(state.error.value ?? getHistoryError())
     }
     if (state.isArchived.value && !state.page.value && state.error.value) {
       return asFailure(state.error.value)

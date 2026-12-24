@@ -125,6 +125,10 @@ export function useHistoryPage(
     const next = await read(query)
     if (!next) return
     if (next.chat.sourceRevision !== previous.chat.sourceRevision) return refresh()
+    join(previous, next, earlier)
+  }
+
+  function join(previous: Page, next: Page, earlier: boolean) {
     const existing = new Set(previous.messages.map((message) => message.messageId))
     if (next.messages.some((message) => existing.has(message.messageId))) return
     const expanded = earlier ? [next, ...pages] : [...pages, next]

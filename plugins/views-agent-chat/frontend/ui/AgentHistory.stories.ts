@@ -228,7 +228,7 @@ export const TitleSearch: Story = {
     const canvas = await openHistory(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: 'Search chats' }))
     await userEvent.type(await canvas.findByPlaceholderText('Search chats'), 'литературы')
-    await expect(await canvas.findByText('Какие издания добавить в список?')).toBeVisible()
+    await expect(await canvas.findByText('литературы')).toBeVisible()
     await expect(canvas.getByRole('button', { name: /Список литературы/ })).toBeVisible()
   },
 }

@@ -29,20 +29,21 @@ export async function reserveChatRun(
   if (!receipt.ok) return receipt
   if (!receipt.value.isStarted) {
     if (retry) {
-      const { chatId, runId, answerId } = start
-      const page = await history.getMessages({ chatId, messageId: answerId })
-      if (!page.ok) return page
-      const answer = page.value.messages.find((message) => message.messageId === answerId)
-      if (answer?.runId === runId && answer.status === 'pending') {
-        const result = await write(() => history.turns.finishTurn({
-          chatId, runId, sequence: 1, status: 'interrupted', text: '',
-        }))
-        if (!result.ok) return result
-      }
+      const closed = await closeUnacknowledgedTurn(history, start)
+      if (!closed.ok) return closed
     }
     return asFailure({ code: 'already_started', message: 'This question is already saved.' })
   }
   return asValue(createChatRun(history, start))
+}
+
+async function closeUnacknowledgedTurn(history: History, start: chathistory.TurnStart) {
+  const { chatId, runId, answerId } = start
+  const page = await history.getMessages({ chatId, messageId: answerId })
+  if (!page.ok) return page
+  const answer = page.value.messages.find((message) => message.messageId === answerId)
+  if (answer?.runId !== runId || answer.status !== 'pending') return asValue(undefined)
+  return write(() => history.turns.finishTurn({ chatId, runId, sequence: 1, status: 'interrupted', text: '' }))
 }
 
 function createChatRun(history: History, start: chathistory.TurnStart): ChatRun {

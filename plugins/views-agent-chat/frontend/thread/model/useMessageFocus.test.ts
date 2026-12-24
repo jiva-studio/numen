@@ -65,6 +65,16 @@ describe('a message opened from a link', () => {
       await flushPromises()
       expect(area.scrollTop).toBe(750)
       expect(document.activeElement).toBe(second)
+
+      focus.value = undefined
+      await flushPromises()
+      const getTop = () => Array.from(area.children).indexOf(first) * 100 - area.scrollTop
+      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, getTop(), 300, 100))
+      area.scrollTop = 125
+      const offset = getTop()
+      turns.value = [createTurn('oldest'), ...turns.value.slice(0, -1)]
+      await flushPromises()
+      expect(getTop()).toBe(offset)
     } finally {
       thread.unmount()
       vi.unstubAllGlobals()
