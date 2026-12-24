@@ -34,8 +34,10 @@ useVideoSurface(
   justify-content: center;
   flex: none;
 }
+</style>
 
-.recording__video :deep(video) {
+<style>
+.recording__video video {
   --video-max-block-size: 24rem;
   inline-size: 100%;
   max-block-size: var(--video-max-block-size);
