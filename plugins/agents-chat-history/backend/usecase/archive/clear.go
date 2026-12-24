@@ -1,6 +1,11 @@
 package archive
 
-import "context"
+import (
+	"context"
+
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
+)
 
 // PrepareClear invalidates live turns and stops publication before the host clears the index.
 func (v *Vaults) PrepareClear(ctx context.Context, id string) error {
@@ -15,7 +20,11 @@ func (v *Vaults) PrepareClear(ctx context.Context, id string) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if err := a.records.PrepareClear(ctx); err != nil {
+	store, ok := a.records.(ports.StoreCleanup)
+	if !ok {
+		return conversation.ErrConflict
+	}
+	if err := store.PrepareClear(ctx); err != nil {
 		return err
 	}
 	clear(a.active)
@@ -27,7 +36,11 @@ func (v *Vaults) FinishClear(ctx context.Context, id string) error {
 	a := v.GetArchive(ctx, id)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if err := a.records.FinishClear(ctx); err != nil {
+	store, ok := a.records.(ports.StoreCleanup)
+	if !ok {
+		return conversation.ErrConflict
+	}
+	if err := store.FinishClear(ctx); err != nil {
 		return err
 	}
 	a.notify()
