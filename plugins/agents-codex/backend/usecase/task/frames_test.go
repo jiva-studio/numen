@@ -35,6 +35,45 @@ func TestConstantsAndFailureMessages(t *testing.T) {
 	}
 }
 
+func TestThreadScope(t *testing.T) {
+	var store sessions
+	key := getSessionKey("vault", "chat", "agent", "model")
+	store.set(key, "thread")
+	for _, other := range []string{
+		getSessionKey("other", "chat", "agent", "model"),
+		getSessionKey("vault", "other", "agent", "model"),
+		getSessionKey("vault", "chat", "other", "model"),
+		getSessionKey("vault", "chat", "agent", "other"),
+		getSessionKey("vault", "", "agent", "model"),
+	} {
+		if got := store.get(other); got != "" {
+			t.Fatalf("another scope retrieved %q", got)
+		}
+	}
+	if got := store.get(getSessionKey("vault", "chat", "agent", "model")); got != "thread" {
+		t.Fatalf("thread = %q, want thread", got)
+	}
+	store.forget(key)
+	if got := store.get(key); got != "" || len(store.order) != 0 {
+		t.Fatalf("forgotten thread = %q, order = %v", got, store.order)
+	}
+}
+
+func TestResumeRequiresMissingThreadBeforeWork(t *testing.T) {
+	const missing = "thread/resume: no rollout found"
+	frames := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
+	if !isThreadGone(t.Context(), frames, missing, nil) {
+		t.Fatal("missing thread before work must allow a fresh turn")
+	}
+	if isThreadGone(t.Context(), frames, "connection closed", nil) {
+		t.Fatal("uncertain failure must stop the turn")
+	}
+	frames.hasInvokedTool.Store(true)
+	if isThreadGone(t.Context(), frames, missing, nil) {
+		t.Fatal("tool invocation must stop the retry even before the first frame")
+	}
+}
+
 func TestSessionsKeepMostRecentThreadsUpToLimit(t *testing.T) {
 	var store sessions
 	store.set("", "t-empty")

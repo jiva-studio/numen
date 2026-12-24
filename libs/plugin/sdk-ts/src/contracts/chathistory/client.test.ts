@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { asValue } from '@numen/result'
+import { asFailure, asValue } from '@numen/result'
 import { createClient, type Transport, type TurnStart } from './index'
 import { readChatPage, readMessagePage } from './read'
 import { createRetentionClient } from './retention'
@@ -120,7 +120,38 @@ describe('chat history', () => {
   it('reads the catalogue revision from a change event', async () => {
     const client = createClient(() => 'writing', createTransport())
     const changes = client.watchChanges(0, new AbortController().signal)
-    expect(await changes.next()).toEqual({ value: 2, done: false })
-    await changes.return(null)
+    expect(await changes.next()).toEqual({ value: asValue(2), done: false })
+    expect(await changes.next()).toEqual({ value: undefined, done: true })
+  })
+
+  it('delivers a stream failure to a for-await consumer after the last revision', async () => {
+    const error = { code: 'unavailable', message: 'Connection lost' }
+    const client = createClient(() => 'writing', {
+      ...createTransport(),
+      async *stream() {
+        yield { revision: 2 }
+        return error
+      },
+    })
+    const events = []
+    for await (const event of client.watchChanges(0, new AbortController().signal)) {
+      events.push(event)
+    }
+    expect(events).toEqual([asValue(2), asFailure(error)])
+  })
+
+  it('ends an aborted subscription without a failure event', async () => {
+    const controller = new AbortController()
+    const client = createClient(() => 'writing', {
+      ...createTransport(),
+      async *stream() {
+        yield { revision: 2 }
+        controller.abort()
+        return { code: 'unavailable', message: 'Connection closed' }
+      },
+    })
+    const changes = client.watchChanges(0, controller.signal)
+    expect(await changes.next()).toEqual({ value: asValue(2), done: false })
+    expect(await changes.next()).toEqual({ value: undefined, done: true })
   })
 })
