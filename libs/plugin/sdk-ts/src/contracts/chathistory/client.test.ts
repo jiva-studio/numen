@@ -5,7 +5,7 @@ import { createClient, type Transport, type TurnStart } from './index'
 
 function readFixture(method: string, kind = 'response'): unknown {
   const file = new URL(
-    `../../../../../plugins/agents-chat-history/testdata/api/${method}.${kind}.json`,
+    `../../../../../../plugins/agents-chat-history/testdata/api/${method}.${kind}.json`,
     import.meta.url,
   )
   return JSON.parse(readFileSync(file, 'utf8'))
