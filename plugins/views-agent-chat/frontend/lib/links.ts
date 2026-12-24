@@ -40,6 +40,10 @@ export function parseLinkTarget(href: string): LinkTarget | null {
   // Stryker disable next-line ConditionalExpression,EqualityOperator: Non-empty written cannot decode to empty path.
   if (path === '') return null
 
+  return parseSpan(path, queryString)
+}
+
+function parseSpan(path: string, queryString: string): LinkTarget | null {
   const searchParams = new URLSearchParams(queryString)
   const start = Number(searchParams.get('start'))
   const length = Number(searchParams.get('length'))
