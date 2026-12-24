@@ -86,19 +86,19 @@ func (q *Search) findResults(ctx context.Context, vaultID domain.VaultID, query 
 
 func (q *Search) readResults(ctx context.Context, vault int64, expression string, query source.LexicalQuery, search resultStatements) (_ []domain.SearchResult, err error) {
 	var rows *sql.Rows
+	out := source.NewCandidates[domain.SearchResult](query.Limit, query.Kinds)
 	composed, decomposed := norm.NFC.String(query.PathPrefix), norm.NFD.String(query.PathPrefix)
 	if len(query.Kinds) == 0 {
 		rows, err = q.db.QueryContext(ctx, search.all, expression, vault, query.Limit, composed, decomposed)
 	} else {
 		kindFilter := formatKinds(query.Kinds)
-		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, query.Limit, composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
+		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, out.GetRowLimit(), composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
 	}
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
-	var out []domain.SearchResult
 	for rows.Next() {
 		var p domain.SearchResult
 		var row int64
@@ -110,9 +110,11 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 		if search.hasWordScore {
 			p.WordScore = &score
 		}
-		out = append(out, p)
+		if !out.Add(p.Path, p) {
+			break
+		}
 	}
-	return out, rows.Err()
+	return out.GetItems(), rows.Err()
 }
 
 func isQueryError(err error) bool {
@@ -165,22 +167,25 @@ func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, scope s
 		return nil, err
 	}
 	composed, decomposed := norm.NFC.String(pathPrefix), norm.NFD.String(pathPrefix)
-	rows, err := q.db.QueryContext(ctx, coarsePrefixSQL, vector.QuantizeBits(query), vault, composed, k, getUpperBound(composed),
+	kept := source.NewCandidates[int64](k, scope.Kinds)
+	rows, err := q.db.QueryContext(ctx, coarsePrefixSQL, vector.QuantizeBits(query), vault, composed, kept.GetRowLimit(), getUpperBound(composed),
 		decomposed, getUpperBound(decomposed), formatKinds(scope.Kinds), scope.PluginPrefix, scope.ExcludePrefix)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
-	var kept []int64
 	for rows.Next() {
 		var chunk int64
-		if err := rows.Scan(&chunk); err != nil {
+		var path string
+		if err := rows.Scan(&chunk, &path); err != nil {
 			return nil, err
 		}
-		kept = append(kept, chunk)
+		if !kept.Add(path, chunk) {
+			break
+		}
 	}
-	return kept, rows.Err()
+	return kept.GetItems(), rows.Err()
 }
 
 func getUpperBound(prefix string) any {
