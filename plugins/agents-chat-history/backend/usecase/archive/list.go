@@ -12,6 +12,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
+const descending = "desc"
+
 // Query orders a page of chat summaries.
 type Query struct {
 	Sort   string
@@ -42,9 +44,9 @@ func (q Query) normalize() (Query, error) {
 		q.Sort = "lastMessageAt"
 	}
 	if q.Order == "" {
-		q.Order = "desc"
+		q.Order = descending
 	}
-	if q.Sort != "lastMessageAt" && q.Sort != "lastModifiedAt" || q.Order != "asc" && q.Order != "desc" {
+	if q.Sort != "lastMessageAt" && q.Sort != "lastModifiedAt" || q.Order != "asc" && q.Order != descending {
 		return Query{}, conversation.ErrInvalid
 	}
 	limit, err := getLimit(q.Limit)
@@ -61,7 +63,7 @@ func (q Query) getDate(s conversation.Summary) time.Time {
 
 func (q Query) compare(left, right conversation.Summary) int {
 	order := q.getDate(left).Compare(q.getDate(right))
-	if q.Order == "desc" {
+	if q.Order == descending {
 		order = -order
 	}
 	if order == 0 {
