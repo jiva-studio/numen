@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
@@ -36,6 +37,28 @@ func createPublicationQueue(t *testing.T) (*publicationQueue, *Archive) {
 	q := newPublicationQueue(a)
 	q.setGeneration(1)
 	return q, a
+}
+
+func TestExpiredSourceIsWithdrawnBeforeReading(t *testing.T) {
+	q, a := createPublicationQueue(t)
+	if err := a.FinishTurn(t.Context(), Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 1, Status: conversation.Completed, Text: "answer"}); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := retention.ReadPolicy("days", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.policy = policy
+	clock := &clocktest.Fake{}
+	clock.Set(a.clock.Now().Add(24 * time.Hour))
+	a.clock = clock
+	locator := ports.Locator{ChatID: publicationChat, SourceID: publicationAnswer, Generation: 1, Hash: sha256.Sum256([]byte("answer"))}
+	if _, err := q.readSource(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("expired source: %v", err)
+	}
+	if job := sendPublication(t, q); !job.IsDeleted || job.ChatID != publicationChat {
+		t.Fatalf("missing deletion: %+v", job)
+	}
 }
 
 func sendPublication(t *testing.T, q *publicationQueue) publication {
