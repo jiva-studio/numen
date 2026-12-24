@@ -127,7 +127,7 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, posit
 	return s.writeCatalog(ctx, pending.applyTurn(turn))
 }
 
-// checkIntent rejects a commit after the owner removed or replaced the catalog.
+// A commit requires the same catalog intent that preceded the turn write.
 func (s Store) checkIntent(ctx context.Context, pending storedCatalog) error {
 	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
 	if err != nil {
@@ -143,17 +143,17 @@ func (s Store) checkIntent(ctx context.Context, pending storedCatalog) error {
 	return nil
 }
 
-func (pending storedCatalog) applyTurn(turn conversation.Turn) storedCatalog {
-	op := pending.Operation
-	chat := pending.Chats[op.ChatID]
+func (catalog storedCatalog) applyTurn(turn conversation.Turn) storedCatalog {
+	op := catalog.Operation
+	chat := catalog.Chats[op.ChatID]
 	if op.Position == len(chat.Turns) {
 		chat.Turns = append(chat.Turns, *op.Reference)
 	}
 	chat.Summary = storedSummary(turn.Summary)
-	pending.Chats[op.ChatID] = chat
-	pending.Revision = turn.Summary.Revision
-	pending.Operation = nil
-	return pending
+	catalog.Chats[op.ChatID] = chat
+	catalog.Revision = turn.Summary.Revision
+	catalog.Operation = nil
+	return catalog
 }
 
 // DeleteChat hides the chat before removing its files.
