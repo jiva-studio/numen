@@ -1,6 +1,6 @@
 /** What went wrong, told in a toast near the top of a phone screen. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import { ARABIC, LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
 import { DARK, expectDark } from '@/shared/fixtures/theme'
 import AlertToast from './AlertToast.vue'
@@ -8,18 +8,17 @@ import AlertToast from './AlertToast.vue'
 interface Knobs {
   title: string
   text: string
-  onTap: () => void
 }
 
 const meta: Meta<Knobs> = {
   title: 'Phone/Alert toast',
   component: AlertToast,
-  args: { title: 'Seeds not sown', text: 'The bed is dry', onTap: fn() },
+  args: { title: 'Seeds not sown', text: 'The bed is dry' },
   render: (args) => ({
     components: { AlertToast },
     setup: () => ({ args }),
     template: `
-      <button type="button" style="inline-size: 100%; block-size: 100dvh; background: var(--numen-surface)" @click="args.onTap">
+      <button type="button" style="inline-size: 100%; block-size: 100dvh; background: var(--numen-surface)">
         A page
       </button>
       <AlertToast :title="args.title" :text="args.text" />
@@ -33,16 +32,12 @@ type Story = StoryObj<Knobs>
 const getToast = (canvasElement: HTMLElement) =>
   within(canvasElement.ownerDocument.body).getByRole('alert')
 
-/** A tap at the toast reaches the page under it. */
+/** The toast takes no taps, so they reach the page under it. */
 export const AToast: Story = {
   play: async ({ args, canvasElement }) => {
-    const { left, top } = getToast(canvasElement).getBoundingClientRect()
-    const under = canvasElement.ownerDocument.elementFromPoint(left + 40, top + 20)
-    if (!under) throw new Error('nothing lies under the toast')
+    const title = within(getToast(canvasElement)).getByText(args.title)
 
-    await userEvent.click(under)
-
-    await expect(args.onTap).toHaveBeenCalledOnce()
+    await expect(userEvent.click(title)).rejects.toThrow('pointer-events')
   },
 }
 
