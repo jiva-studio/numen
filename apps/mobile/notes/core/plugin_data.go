@@ -5,10 +5,9 @@ import (
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"google.golang.org/protobuf/proto"
 )
-
-const historyPluginID = "md.numen.agents.chat.history"
 
 type pluginDataRequest interface {
 	proto.Message
@@ -34,7 +33,7 @@ func limitPluginDataCalls(token string, next http.Handler) http.Handler {
 		if !readSmallRequest(w, r, request) {
 			return
 		}
-		if request.GetPluginId() != historyPluginID {
+		if request.GetPluginId() != chatapi.Service {
 			http.NotFound(w, r)
 			return
 		}

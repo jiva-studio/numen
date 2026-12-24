@@ -108,7 +108,7 @@ func (r *Runner) runTask(ctx, runCtx context.Context, program string, call conne
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	defer r.releaseTools(ctx, served)
+	defer releaseTools(ctx, r.deps.Runs, served)
 	key := getSessionKey(request.GetVaultId(), request.GetConversation(), call.ConnectionID, call.Options[llm.OptionModel])
 	spec := Spec{
 		Program: program, Prompt: writePrompt(writeInstructions(listed), request),
@@ -146,11 +146,11 @@ func runTurn(ctx context.Context, r *Runner, spec Spec, served ServedTools, fram
 	return r.runProgram(ctx, cmd, frames)
 }
 
-func (r *Runner) releaseTools(ctx context.Context, served ServedTools) {
+func releaseTools(ctx context.Context, runs Runs, served ServedTools) {
 	if served == nil {
 		return
 	}
-	r.deps.Runs.KeepError(served.Close(context.WithoutCancel(ctx)))
+	runs.KeepError(served.Close(context.WithoutCancel(ctx)))
 }
 
 func endTask(ctx, runCtx context.Context, frames *turn, reason string, err error) (*contract.TaskDone, error) {

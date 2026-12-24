@@ -38,7 +38,7 @@ func NewStoreCleanup(starter bridge.Activator, plugins storePlugins, collections
 func (s *StoreCleanup) IsOwner(pluginID string) bool {
 	for _, info := range s.plugins.GetPluginInfos() {
 		if info.ID == pluginID {
-			return slices.Contains(info.Capabilities, "store.owner")
+			return slices.Contains(info.Capabilities, bridge.CapabilityStoreOwner)
 		}
 	}
 	return false
@@ -64,7 +64,7 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 
 func (s *StoreCleanup) invalidate(ctx context.Context, vaultID domain.VaultID, owner string) error {
 	for _, info := range s.plugins.GetPluginInfos() {
-		if !slices.Contains(info.Capabilities, "store.cleanup") {
+		if !slices.Contains(info.Capabilities, bridge.CapabilityStoreCleanup) {
 			continue
 		}
 		if err := s.call(ctx, vaultID, owner, info.ID, protocol.InvalidateStore); err != nil {

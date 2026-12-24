@@ -36,7 +36,7 @@ func (h *cleanupHost) getCalls() []string {
 	return slices.Clone(h.calls)
 }
 
-func TestStoreCleanupRequiresEveryAcknowledgementBeforeFinishing(t *testing.T) {
+func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 	h := &cleanupHost{servingHost: &servingHost{
 		infos: []plugin.Info{
 			{ID: "owner", Capabilities: []string{"store.owner"}},
