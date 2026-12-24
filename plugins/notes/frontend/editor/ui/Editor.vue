@@ -85,10 +85,11 @@ const editor = useEditor({
   user-select: text;
   -webkit-user-select: text;
 }
+</style>
 
-/* A splitter above is being dragged, and the text under the pointer is left
-   alone for as long as it is. */
-[data-resizing] .editor :deep(.cm-content) {
+<style>
+/* Text selection is suspended while a splitter is being dragged. */
+[data-resizing] .editor .cm-content {
   user-select: none;
   -webkit-user-select: none;
 }

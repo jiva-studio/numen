@@ -117,10 +117,16 @@ function onContextMenu(event: MouseEvent): void {
   color: var(--numen-ink);
 }
 
+:where(.tab__icon) {
+  --workspace-icon-width: var(--icon);
+  --workspace-icon-min-width: 0;
+}
+
 .tab__icon {
   --icon: 0.875rem;
 
-  inline-size: var(--icon);
+  inline-size: var(--workspace-icon-width);
+  min-inline-size: var(--workspace-icon-min-width);
   block-size: var(--icon);
 }
 

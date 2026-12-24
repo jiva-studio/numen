@@ -53,6 +53,9 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
 
 <style scoped>
 .demo-window {
+  --workspace-icon-width: auto;
+  --workspace-icon-min-width: 0.9rem;
+  --workspace-drag-layer: 60;
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -74,14 +77,5 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
   flex-shrink: 0;
   stroke-width: 1.75;
   opacity: 0.75;
-}
-
-.demo-window :deep(.tab__icon) {
-  inline-size: auto;
-  min-inline-size: 0.9rem;
-}
-
-.demo-window :deep(.workspace__dragged) {
-  z-index: 60;
 }
 </style>

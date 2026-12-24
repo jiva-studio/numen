@@ -97,7 +97,8 @@ type SearchNamesRequest struct {
 	// among its calls. Empty when the call cannot be cancelled.
 	SearchId string `protobuf:"bytes,3,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
 	// Empty selects the ordinary vault names.
-	Kinds            []string          `protobuf:"bytes,4,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	Kinds []string `protobuf:"bytes,4,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	// Restrict plugin names to one collection.
 	CollectionFilter *CollectionFilter `protobuf:"bytes,5,opt,name=collection_filter,json=collectionFilter,proto3" json:"collection_filter,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -231,8 +232,9 @@ type NameMatch struct {
 	// where none holds.
 	TabKind string `protobuf:"bytes,5,opt,name=tab_kind,json=tabKind,proto3" json:"tab_kind,omitempty"`
 	// A plugin name identifies its source without a note.
-	Target        *PluginSearchTarget `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
-	Title         string              `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	Target *PluginSearchTarget `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
+	// The displayed name of the plugin source.
+	Title         string `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -316,14 +318,21 @@ func (x *NameMatch) GetTitle() string {
 	return ""
 }
 
+// PluginSearchTarget identifies an indexed passage through its owning plugin.
 type PluginSearchTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	Collection    string                 `protobuf:"bytes,2,opt,name=collection,proto3" json:"collection,omitempty"`
-	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	SourceId      string                 `protobuf:"bytes,4,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
-	At            string                 `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
-	Author        string                 `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The plugin that published the source.
+	PluginId string `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
+	// The collection within the plugin.
+	Collection string `protobuf:"bytes,2,opt,name=collection,proto3" json:"collection,omitempty"`
+	// The group containing the source.
+	GroupId string `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// The source within the group.
+	SourceId string `protobuf:"bytes,4,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	// The source timestamp in RFC 3339 format, when available.
+	At string `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	// The author reported by the owner.
+	Author        string `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -419,7 +428,8 @@ type SearchTextRequest struct {
 	// above the limit means the limit.
 	ResultsPerSource int32 `protobuf:"varint,7,opt,name=results_per_source,json=resultsPerSource,proto3" json:"results_per_source,omitempty"`
 	// Restrict plugin results to one group.
-	GroupId          string            `protobuf:"bytes,8,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	GroupId string `protobuf:"bytes,8,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Restricts the plugin sources considered by this query.
 	CollectionFilter *CollectionFilter `protobuf:"bytes,9,opt,name=collection_filter,json=collectionFilter,proto3" json:"collection_filter,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -518,15 +528,21 @@ func (x *SearchTextRequest) GetCollectionFilter() *CollectionFilter {
 	return nil
 }
 
+// CollectionFilter selects a plugin collection and an optional group scope.
 type CollectionFilter struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Collection      string                 `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
-	ExcludeSourceId string                 `protobuf:"bytes,2,opt,name=exclude_source_id,json=excludeSourceId,proto3" json:"exclude_source_id,omitempty"`
-	OnlySourceId    string                 `protobuf:"bytes,3,opt,name=only_source_id,json=onlySourceId,proto3" json:"only_source_id,omitempty"`
-	BeforeGroupId   string                 `protobuf:"bytes,4,opt,name=before_group_id,json=beforeGroupId,proto3" json:"before_group_id,omitempty"`
-	PluginId        string                 `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The collection within the publishing plugin.
+	Collection string `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	// The group omitted from the query.
+	ExcludeSourceId string `protobuf:"bytes,2,opt,name=exclude_source_id,json=excludeSourceId,proto3" json:"exclude_source_id,omitempty"`
+	// The sole group to search.
+	OnlySourceId string `protobuf:"bytes,3,opt,name=only_source_id,json=onlySourceId,proto3" json:"only_source_id,omitempty"`
+	// The run before which sources in the selected group must occur.
+	BeforeGroupId string `protobuf:"bytes,4,opt,name=before_group_id,json=beforeGroupId,proto3" json:"before_group_id,omitempty"`
+	// The plugin that owns the collection.
+	PluginId      string `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CollectionFilter) Reset() {
@@ -769,7 +785,8 @@ type SearchResult struct {
 	Score *float64 `protobuf:"fixed64,18,opt,name=score,proto3,oneof" json:"score,omitempty"`
 	// The result is a whole file: byte_range is absent and text is the start of the file. Set by
 	// HostSearchRunService.GetSearch.
-	IsWholeFile   bool                `protobuf:"varint,19,opt,name=is_whole_file,json=isWholeFile,proto3" json:"is_whole_file,omitempty"`
+	IsWholeFile bool `protobuf:"varint,19,opt,name=is_whole_file,json=isWholeFile,proto3" json:"is_whole_file,omitempty"`
+	// The destination for a plugin result, whose file path is empty.
 	Target        *PluginSearchTarget `protobuf:"bytes,20,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
