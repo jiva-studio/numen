@@ -11,21 +11,19 @@ export interface StorePurchaseApis {
   readonly purchases: StorePurchases
   readonly subscription: SubscriptionApi
   readonly getAccount: () => string | undefined
-  readonly hasBackup: () => boolean
 }
 
 /**
- * `offers` are the plans Google sells, undefined until they were read once; `backup.isAsked` is true while a purchase
- * waits for the check of the recovery words. `notice` is why no plan can be bought now, `isPaidForOtherIdentity` is true
- * while the Google account pays for a subscription this identity does not have, and `restore.notice` is why the last
- * restore moved nothing.
+ * `offers` are the plans Google sells, undefined until they were read once. `notice` is why no plan can be bought now,
+ * `isPaidForOtherIdentity` is true while the Google account pays for a subscription this identity does not have, and
+ * `restore.notice` is why the last restore moved nothing.
  */
 export interface StorePurchaseState {
   readonly offers: Readonly<Ref<readonly OfferedPlan[] | undefined>>
   readonly notice: Readonly<Ref<PurchaseNotice | undefined>>
   readonly isPaidForOtherIdentity: Readonly<Ref<boolean>>
   readonly isBusy: Readonly<Ref<boolean>>
-  /** Buys the plan. An identity without a backup stops it at `backup.isAsked`. */
+  /** Buys the plan. */
   start(plan: OfferedPlan): Promise<void>
   /** Reads the offers and the purchases of the Google account, and asks the account server only about an unconfirmed one. */
   loadOffers(): Promise<void>
@@ -38,13 +36,6 @@ export interface StorePurchaseState {
      */
     start(): Promise<void>
     closeNotice(): void
-  }
-  readonly backup: {
-    readonly isAsked: Ref<boolean>
-    /** Goes on with the purchase after the check passed; does nothing when none waits. */
-    resume(): Promise<void>
-    /** Drops the purchase that waits. */
-    drop(): void
   }
 }
 
@@ -107,17 +98,15 @@ function createPurchaseSteps(
 }
 
 /**
- * A purchase in the store, kept with the settings screen: the pages of the recovery words take the place of the plans.
- * It is dropped before the dialog of Google opens when the scope that called this ends or the phone has another identity.
+ * A purchase in the store, kept with the settings screen. It is dropped before the dialog of Google opens when the scope
+ * that called this ends or the phone has another identity.
  */
 export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
   const isBusy = ref(false)
-  const isAsked = ref(false)
   const planOffers = usePlanOffers(apis, isBusy)
   const { offers, notice, isPaidForOtherIdentity, problem, loadOffers } = planOffers
   const restoreNotice = ref<PurchaseNotice>()
   const restorePurchases = createPurchaseRestore(apis.purchases, apis.subscription, restoreNotice)
-  let waiting: PlanOrder | undefined
   let isClosed = false
 
   const isDropped = (order: Pick<PlanOrder, 'account'>): boolean =>
@@ -139,10 +128,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
 
   async function startOrder(order: PlanOrder): Promise<void> {
     clearNotices()
-    if (!(await purchaseSteps.checkAccount())) return
-    if (apis.hasBackup()) return purchaseSteps.purchasePlan(order)
-    waiting = order
-    isAsked.value = true
+    if (await purchaseSteps.checkAccount()) await purchaseSteps.purchasePlan(order)
   }
 
   async function restore(): Promise<void> {
@@ -151,15 +137,9 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
     await restorePurchases(() => isDropped({ account }))
   }
 
-  function drop(): void {
-    waiting = undefined
-    isAsked.value = false
-  }
-
   watch(apis.getAccount, (_account, previous) => {
     clearNotices()
     if (previous !== undefined) planOffers.clearOffers()
-    drop()
   })
   onScopeDispose(() => {
     isClosed = true
@@ -178,15 +158,6 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
       closeNotice: () => {
         restoreNotice.value = undefined
       },
-    },
-    backup: {
-      isAsked,
-      resume: async () => {
-        const order = waiting
-        drop()
-        if (order) await run(() => purchaseSteps.purchasePlan(order))
-      },
-      drop,
     },
   }
 }

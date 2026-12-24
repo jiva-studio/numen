@@ -31,7 +31,6 @@ export function useSettingsScreen(apis: SettingsApis, stack: NavigationStack<str
       purchases: apis.purchases,
       subscription: apis.subscription,
       getAccount: () => sync.phoneIdentity.value?.accountFingerprint,
-      hasBackup: () => sync.phoneIdentity.value?.isBackedUp === true,
     }),
   )
   const account = useAccountPage(apis, sync, nav, subscription.state.choice)

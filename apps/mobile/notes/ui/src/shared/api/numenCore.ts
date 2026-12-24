@@ -9,6 +9,9 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 /** The code the native plugin rejects `openFile` with when no app of the phone shows the file. */
 export const NO_APP = 'no-app'
 
+/** The code the native plugin rejects `checkScreenLock` with when the person canceled it. */
+export const SCREEN_LOCK_CANCELED = 'screen-lock-canceled'
+
 export interface NumenCorePlugin {
   start(): Promise<{
     port: number
@@ -21,7 +24,10 @@ export interface NumenCorePlugin {
     privacyUrl: string
     subscriptionsUrl: string
   }>
-  /** Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass. */
+  /**
+   * Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass, with
+   * `SCREEN_LOCK_CANCELED` when the person canceled it.
+   */
   checkScreenLock(): Promise<void>
   shareText(request: { text: string }): Promise<void>
   copySensitiveText(request: { text: string }): Promise<void>

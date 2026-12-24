@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { COMPUTER_WORDS } from '@/shared/testing/identityCore'
 import { openSettings, tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSubscription, PLANS } from '@/testing/settings/phone'
 import {
@@ -30,7 +30,6 @@ const phone = vi.hoisted(() => ({
   preferences: new Map<string, string>(),
   native: {
     addListener: async () => ({ remove: async () => undefined }),
-    checkScreenLock: async () => undefined,
     start: async () => ({}),
   },
   play: {},
@@ -103,9 +102,6 @@ const PLAY_FAILURES = [
 ] as const
 const RESTORE_DETAIL = 'A subscription bought with this store account'
 const MOVE_DETAIL = 'Move the subscription of this Google account to this identity'
-const BACKUP_FIRST = 'Back up your identity first'
-const BACKUP_FIRST_TEXT =
-  'Numen Sync and subscriptions belong to your identity. Without a backup, losing this device loses them.'
 
 const PURCHASER = 'invented-purchaser'
 const NO_SUBSCRIPTION = createSubscription('none')
@@ -257,18 +253,6 @@ async function returnToApp(): Promise<void> {
 async function tellOfChange(store: PlayStore): Promise<void> {
   store.tellOfChange()
   await flushPromises()
-}
-
-async function checkThreeWords(app: VueWrapper): Promise<void> {
-  await tap('Written down')
-  const fields = app.findAll('[data-testid^="check-word-"]')
-  expect(fields).toHaveLength(3)
-  for (const field of fields) {
-    const position = Number(field.attributes('data-testid')?.replace('check-word-', ''))
-    const input = field.element instanceof HTMLInputElement ? field : field.get('input')
-    await input.setValue(RECOVERY_WORDS[position - 1])
-  }
-  await tap('Continue')
 }
 
 function expectNoNotice(): void {
@@ -454,53 +438,14 @@ describe('a purchase', () => {
 })
 
 describe('a purchase for an identity without a backup', () => {
-  it('asks for the recovery words first and goes on by itself after them', async () => {
-    const { app, core, store } = await openSubscription({ identity: NOT_BACKED_UP })
+  it('opens Google Play from the tap and shows the bought plan', async () => {
+    const { app, store } = await openSubscription({ identity: NOT_BACKED_UP })
 
     await subscribeToPlus()
-    expect(readPage()).toContain(BACKUP_FIRST)
-    expect(readPage()).toContain(BACKUP_FIRST_TEXT)
-    expect(core.countCalls('PrepareStorePurchase')).toBe(0)
-
-    await tap('Check the words')
-    expect(app.get('[data-testid="recovery-words"]').text()).toContain(RECOVERY_WORDS[0])
-    await checkThreeWords(app)
 
     expect(store.requests).toEqual([{ productId: 'plus', basePlanId: 'monthly', purchaserId: PURCHASER }])
+    expect(findSheet()).toBeNull()
     expect(app.text()).toContain('Plus monthly')
-  })
-
-  it.each([
-    ['Cancel in the question', async () => tap('Cancel')],
-    [
-      'Back from the words',
-      async () => {
-        await tap('Check the words')
-        await tap('Back')
-      },
-    ],
-    [
-      'Back from the check',
-      async () => {
-        await tap('Check the words')
-        await tap('Written down')
-        await tap('Back')
-      },
-    ],
-  ])('is dropped by %s, also when the words are checked later', async (_way, leave) => {
-    const { app, core, store } = await openSubscription({ identity: NOT_BACKED_UP })
-    await subscribeToPlus()
-    expect(readPage()).toContain(BACKUP_FIRST)
-
-    await leave()
-    expect(findPlans(app)).toHaveLength(4)
-    await tap('Back')
-    await tap(/^Back up your identity/)
-    await checkThreeWords(app)
-
-    expect(core.state.identity?.isBackedUp).toBe(true)
-    expect(core.countCalls('PrepareStorePurchase')).toBe(0)
-    expect(store.requests).toEqual([])
   })
 })
 
@@ -970,7 +915,7 @@ describe('a restore', () => {
     expect(app.text()).toContain('Plus monthly')
     expect(findPlans(app)).toHaveLength(0)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
-    expect(readPage()).not.toContain(BACKUP_FIRST)
+    expect(findSheet()).toBeNull()
     expectNoNotice()
   })
 

@@ -35,7 +35,7 @@ const screen = useSettingsScreen(props.apis, props.stack)
 const themes = useThemeChoice(props.apis.themes)
 const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
 const { link } = screen.account
-const account = useAccountSteps(sync, nav, subscription.purchase.backup)
+const account = useAccountSteps(sync, nav)
 nav.onBack(endStep)
 const sections = computed(() =>
   (SECTIONS as { sections: readonly Section[] }).sections.filter((one) => hasContent(one)),
@@ -140,7 +140,7 @@ function getLanguageName(code: string): string {
         :words="account.words.value"
         :sync="sync"
       />
-      <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" @open-words="account.showWords" />
+      <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
       <ThemePage v-else-if="page === 'theme'" :themes="themes" />
       <SectionPage
         v-else-if="section"
@@ -156,7 +156,6 @@ function getLanguageName(code: string): string {
         @keep="onKeepIdentity"
         @scan="onScan"
         @link="onLink"
-        @open-words="account.showWords"
         @open-problem="onOpenProblem"
       />
     </SettingsPage>

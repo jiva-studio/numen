@@ -214,7 +214,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     sync: createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID),
     vaults: vaults.api,
     words: setup.words ?? {
-      checkScreenLock: () => Promise.resolve({ ok: true, value: undefined }),
+      checkScreenLock: () => Promise.resolve({ ok: true, value: true }),
       share: () => Promise.resolve({ ok: true, value: undefined }),
       copy: () => Promise.resolve({ ok: true, value: undefined }),
     },
