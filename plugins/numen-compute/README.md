@@ -33,6 +33,8 @@ Chat, search by meaning, dictation, transcription and the search of the web shar
 
 The handler of the shared command `app:file.createText` is titled **Transcribe with Numen Compute** and covers every `audio/*` file. It sends the file as it is, in any format, as the body of `/v1/listen` of the server with the session as the bearer: the server passes it to Deepgram's pre-recorded API unchanged, with Nova-3 in its many-language mode, punctuation and the speech cut into utterances. Nothing is decoded, cut or converted on the device. Each utterance becomes a segment of a text version of kind `transcript`, kept in the plugin's folder of the vault's store as `<hash of the recording>.jsonl`; a recording whose bytes were transcribed before is not sent again. A call over the limit fails the task with the date the limit ends and shows the limit item.
 
+Numen Compute reads and transcribes one recording at a time across all vaults on the device. Each waiting recording appears in the task list. When the current transcription ends, a recording you requested goes before any waiting automatic transcription.
+
 With **Transcribe automatically** on, the plugin declares `onFilesChanged:audio/*` and transcribes, in the background, every recording the file change feed names as added or changed that has no transcript of this plugin. On its first run, and when the feed resets, it reads every recording of the vault. Audio Transcription is another plugin and keeps its own transcripts: with both set to transcribe automatically, each recording is transcribed twice, and with both on, the menu of a recording shows both handlers.
 
 ## Settings

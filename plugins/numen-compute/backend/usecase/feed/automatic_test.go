@@ -180,7 +180,7 @@ type erringRuns struct {
 	isRunningErr error
 }
 
-func (r erringRuns) Start(_ context.Context, _ domain.VaultID, _ string) (feed.State, error) {
+func (r erringRuns) Start(_ context.Context, _ domain.VaultID, _ string, _ func()) (feed.State, error) {
 	return feed.StateStarted, nil
 }
 
