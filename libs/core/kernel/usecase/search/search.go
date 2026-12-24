@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 
 	"golang.org/x/sync/errgroup"
 
@@ -93,15 +94,16 @@ type VaultPreparer = func(ctx context.Context, v domain.Vault) (Search, error)
 // Search answers a query within one vault. Without a search source only the participants of the core run.
 // Extractors is how many sources are extracted at once; the default holds where it is not positive.
 type Search struct {
-	lookup     vaultport.VaultLookup
-	prepare    VaultPreparer
-	words      Participant
-	names      Participant
-	sources    []externalSource
-	readers    vaultport.VaultReaders
-	texts      textport.Readers
-	status     SourceStatus
-	Extractors int
+	pluginReader func() sourceport.PluginReader
+	lookup       vaultport.VaultLookup
+	prepare      VaultPreparer
+	words        Participant
+	names        Participant
+	sources      []externalSource
+	readers      vaultport.VaultReaders
+	texts        textport.Readers
+	status       SourceStatus
+	Extractors   int
 }
 
 // SourceStatus is where a search reports the error a search source answered with, and each answer of a source.
@@ -161,6 +163,12 @@ func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.
 		status:     status,
 		Extractors: defaultExtractors,
 	}
+}
+
+// WithPluginReader supplies the owners of plugin sources.
+func (u Search) WithPluginReader(reader func() sourceport.PluginReader) Search {
+	u.pluginReader = reader
+	return u
 }
 
 // Execute asks the participants the parameters name, merges their rankings by rank,
