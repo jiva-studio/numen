@@ -79,7 +79,7 @@ func (f FindNearest) Execute(ctx context.Context, vaultID domain.VaultID, q sour
 		return nil, nil
 	}
 	candidates, err := f.queries.FindCoarseCandidates(ctx, vaultID, source.CoarseQuery{
-		Recipe: q.Recipe, Vector: q.Vector, PathPrefix: q.PathPrefix, Limit: q.Limit * coarseCandidates,
+		Recipe: q.Recipe, Vector: q.Vector, Kinds: q.Kinds, PathPrefix: q.PathPrefix, PluginPrefix: q.PluginPrefix, ExcludePrefix: q.ExcludePrefix, Limit: q.Limit * coarseCandidates,
 	})
 	if errors.Is(err, source.ErrOtherRecipe) {
 		return nil, nil

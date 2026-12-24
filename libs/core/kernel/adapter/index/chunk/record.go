@@ -13,6 +13,7 @@ import (
 type Record struct {
 	Chunk       int64
 	Path        string
+	Kind        domain.SourceKind
 	Start       int
 	Length      int
 	Location    string

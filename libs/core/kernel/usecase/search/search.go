@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 
 	"golang.org/x/sync/errgroup"
 
@@ -37,15 +38,17 @@ const DefaultFloor = 0.30
 // configured, all of them run. Lexical is the words of the index, Named the names of its sections,
 // and Sources every search source a plugin provides.
 type Parameters struct {
-	Limit      int
-	Each       int
-	Lexical    int
-	Sources    int
-	Named      int
-	Floor      float64
-	IsGrowing  bool
-	Kinds      []domain.SourceKind
-	PathPrefix string
+	Limit         int
+	Each          int
+	Lexical       int
+	Sources       int
+	Named         int
+	Floor         float64
+	IsGrowing     bool
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
 }
 
 func (p Parameters) fill() Parameters {
@@ -66,12 +69,14 @@ func (p Parameters) fill() Parameters {
 // Query is what a search asks one participant: the text, the filters, how many search results to rank and
 // the floor the query names, zero where the participant applies its own.
 type Query struct {
-	Text       string
-	Kinds      []domain.SourceKind
-	PathPrefix string
-	Limit      int
-	IsGrowing  bool
-	Floor      float64
+	Text          string
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
+	IsGrowing     bool
+	Floor         float64
 }
 
 // ParticipantResults is the answer of one participant: search results best first. In a leading ranking the first
@@ -93,15 +98,16 @@ type VaultPreparer = func(ctx context.Context, v domain.Vault) (Search, error)
 // Search answers a query within one vault. Without a search source only the participants of the core run.
 // Extractors is how many sources are extracted at once; the default holds where it is not positive.
 type Search struct {
-	lookup     vaultport.VaultLookup
-	prepare    VaultPreparer
-	words      Participant
-	names      Participant
-	sources    []externalSource
-	readers    vaultport.VaultReaders
-	texts      textport.Readers
-	status     SourceStatus
-	Extractors int
+	pluginReader func() sourceport.PluginReader
+	lookup       vaultport.VaultLookup
+	prepare      VaultPreparer
+	words        Participant
+	names        Participant
+	sources      []externalSource
+	readers      vaultport.VaultReaders
+	texts        textport.Readers
+	status       SourceStatus
+	Extractors   int
 }
 
 // SourceStatus is where a search reports the error a search source answered with, and each answer of a source.
@@ -163,6 +169,12 @@ func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.
 	}
 }
 
+// WithPluginReader supplies the owners of plugin sources.
+func (u Search) WithPluginReader(reader func() sourceport.PluginReader) Search {
+	u.pluginReader = reader
+	return u
+}
+
 // Execute asks the participants the parameters name, merges their rankings by rank,
 // and returns one search result per document.
 // A chunk that two of them place well outranks one that any of them placed first alone. The rankings are
@@ -179,7 +191,7 @@ func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Par
 	if err != nil {
 		return nil, err
 	}
-	places := passagePlaces(nil)
+	places := getPassagePlaces(v.ID, rankings)
 	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p.Each, p.Limit))
 }
 
@@ -214,7 +226,7 @@ func (u Search) rankAll(ctx context.Context, v domain.Vault, query string, p Par
 	for i, one := range asks {
 		g.Go(func() error {
 			ranking, err := u.rank(gctx, v, one, Query{
-				Text: query, Kinds: p.Kinds, PathPrefix: p.PathPrefix, Limit: one.limit, IsGrowing: p.IsGrowing,
+				Text: query, Kinds: p.Kinds, PathPrefix: p.PathPrefix, PluginPrefix: p.PluginPrefix, ExcludePrefix: p.ExcludePrefix, Limit: one.limit, IsGrowing: p.IsGrowing,
 				Floor: p.Floor,
 			})
 			answers[i] = ranking

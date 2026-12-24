@@ -19,6 +19,15 @@ type Selector struct {
 	T    []float64 `json:"t"`
 }
 
+// Place locates a passage on a page, in a book or in a recording.
+type Place struct {
+	Page            int
+	PositionSeconds *float64
+	EndSeconds      *float64
+	CFI             string
+	Chapter         string
+}
+
 // IsEmpty reports whether the selector names no page, position or time.
 func (s Selector) IsEmpty() bool {
 	return s.Page == 0 && s.CFI == "" && len(s.T) == 0

@@ -91,7 +91,7 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 		rows, err = q.db.QueryContext(ctx, search.all, expression, vault, query.Limit, composed, decomposed)
 	} else {
 		kindFilter := formatKinds(query.Kinds)
-		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, query.Limit, composed, decomposed)
+		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, query.Limit, composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
 	}
 	if err != nil {
 		return nil, err
@@ -135,7 +135,7 @@ func (q *Search) FindCoarseCandidates(ctx context.Context, vaultID domain.VaultI
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.findNearestWithPrefix(ctx, vault, query.Vector, query.Limit, query.PathPrefix)
+	rows, err := q.findNearestWithPrefix(ctx, vault, query)
 	if err != nil {
 		if q.hasOtherCoarseRecipe(ctx, query.Recipe) {
 			return nil, fmt.Errorf("%w: %w", source.ErrOtherRecipe, err)
@@ -155,8 +155,9 @@ func (q *Search) hasOtherCoarseRecipe(ctx context.Context, recipe string) bool {
 	return err == nil && currentRecipe != "" && currentRecipe != recipe
 }
 
-func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, query []float32, k int, pathPrefix string) (_ []int64, err error) {
-	if pathPrefix == "" {
+func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, scope source.CoarseQuery) (_ []int64, err error) {
+	query, k, pathPrefix := scope.Vector, scope.Limit, scope.PathPrefix
+	if pathPrefix == "" && scope.PluginPrefix == "" && len(scope.Kinds) == 0 {
 		return q.findNearestByBits(ctx, vault, query, k)
 	}
 	ctx, err = sqlwrite.DetachCancel(ctx)
@@ -165,7 +166,7 @@ func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, query [
 	}
 	composed, decomposed := norm.NFC.String(pathPrefix), norm.NFD.String(pathPrefix)
 	rows, err := q.db.QueryContext(ctx, coarsePrefixSQL, vector.QuantizeBits(query), vault, composed, k, getUpperBound(composed),
-		decomposed, getUpperBound(decomposed))
+		decomposed, getUpperBound(decomposed), formatKinds(scope.Kinds), scope.PluginPrefix, scope.ExcludePrefix)
 	if err != nil {
 		return nil, err
 	}

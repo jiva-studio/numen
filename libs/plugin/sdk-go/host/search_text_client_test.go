@@ -21,16 +21,22 @@ import (
 // textSearchHost returns SearchText with fixed search results and records the requests.
 type textSearchHost struct {
 	numenv1connect.UnimplementedSearchServiceHandler
-	code    v1.ErrorCode
-	status  *connect.Error
-	vault   string
-	request *v1.SearchTextRequest
+	code       v1.ErrorCode
+	status     *connect.Error
+	vault      string
+	request    *v1.SearchTextRequest
+	collection *v1.PluginSearchTarget
 }
 
 func (h *textSearchHost) SearchText(_ context.Context, req *connect.Request[v1.SearchTextRequest]) (*connect.Response[v1.SearchTextResponse], error) {
 	h.vault, h.request = req.Header().Get("Numen-Vault"), req.Msg
 	if h.status != nil {
 		return nil, h.status
+	}
+	if h.collection != nil {
+		return connect.NewResponse(&v1.SearchTextResponse{
+			Results: []*v1.SearchResult{{Target: h.collection, Text: "a pack", Title: "Wolves"}},
+		}), nil
 	}
 	return connect.NewResponse(&v1.SearchTextResponse{
 		Error: h.code,
@@ -75,6 +81,23 @@ func TestASearchClientReadsTheResultsTheHostFinds(t *testing.T) {
 	}
 }
 
+func TestSearchClientPreservesCollectionScopeAndPassageIdentity(t *testing.T) {
+	h := &textSearchHost{collection: &v1.PluginSearchTarget{PluginId: "owner", Collection: "chats",
+		GroupId: "active", SourceId: "reply", At: "2026-12-24T09:00:00Z", Author: "agent"}}
+	got, err := dialTextSearch(t, h).SearchText(t.Context(), host.SearchResultQuery{
+		Query: "wolves", Kinds: []domain.SourceKind{"collection"},
+		CollectionFilter: &host.CollectionFilter{Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"},
+	})
+	if err != nil || len(got) != 1 || got[0].Collection == nil || got[0].Collection.SourceID != "reply" ||
+		got[0].Collection.Author != "agent" || got[0].Path != "" || got[0].Title != "Wolves" {
+		t.Fatalf("collection: %+v, %v", got, err)
+	}
+	filter := h.request.GetCollectionFilter()
+	if filter.GetCollection() != "chats" || filter.GetOnlySourceId() != "active" || filter.GetBeforeGroupId() != "run" {
+		t.Fatalf("request: %+v", h.request)
+	}
+}
+
 func TestSearchClientReturnsErrorsOfTextSearch(t *testing.T) {
 	for name, tc := range map[string]struct {
 		h    *textSearchHost
@@ -83,6 +106,7 @@ func TestSearchClientReturnsErrorsOfTextSearch(t *testing.T) {
 		"no vault":          {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_VAULT}, host.ErrNoVault},
 		"no search index":   {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}, host.ErrNoSearchSource},
 		"permission denied": {&textSearchHost{status: connect.NewError(connect.CodePermissionDenied, errors.New("no"))}, host.ErrPermissionDenied},
+		"invalid scope":     {&textSearchHost{status: connect.NewError(connect.CodeInvalidArgument, errors.New("unknown kind"))}, host.ErrInvalidQuery},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := dialTextSearch(t, tc.h).SearchText(t.Context(), host.SearchResultQuery{Query: "heron"}); !errors.Is(err, tc.want) {

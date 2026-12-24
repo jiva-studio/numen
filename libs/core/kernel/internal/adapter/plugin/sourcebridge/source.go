@@ -249,7 +249,8 @@ func (b *Source) SearchChunks(ctx context.Context, place searchsource.Place, q s
 	defer func() { err = errors.Join(err, call.Close()) }()
 
 	resp, err := client.SearchChunks(ctx, connect.NewRequest(&v1.SearchSourceServiceSearchChunksRequest{
-		Place: writePlace(place), Query: q.Text, Limit: int32(min(max(q.Limit, 0), 1<<20)), Kinds: kinds, PathPrefix: q.PathPrefix, Floor: q.Floor,
+		Place: writePlace(place), Query: q.Text, Limit: int32(min(max(q.Limit, 0), 1<<20)), Kinds: kinds, PathPrefix: q.PathPrefix,
+		PluginPrefix: q.PluginPrefix, ExcludePrefix: q.ExcludePrefix, Floor: q.Floor,
 	}))
 	if err != nil {
 		return nil, transport.ReadRPCError("search passages rpc", err)

@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -28,6 +29,7 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 		return nil, err
 	}
 	of := sourceTexts{files: reader}
+	of.readPlugin = u.getPluginReader(v)
 	if of.texts, err = u.texts.Open(v); err != nil {
 		return nil, err
 	}
@@ -65,6 +67,19 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 	return out, nil
 }
 
+func (u Search) getPluginReader(v domain.Vault) func(context.Context, string, string) (source.PluginText, error) {
+	if u.pluginReader == nil {
+		return nil
+	}
+	plugins := u.pluginReader()
+	if plugins == nil {
+		return nil
+	}
+	return func(ctx context.Context, path, hash string) (source.PluginText, error) {
+		return plugins.ReadPluginSource(ctx, v, path, hash)
+	}
+}
+
 func (u Search) getExtractorLimit() int {
 	if u.Extractors > 0 {
 		return u.Extractors
@@ -88,13 +103,14 @@ func fillSource(
 		return err
 	}
 	first := found[indices[0]]
-	prose, version, err := of.getText(ctx, source, first.VersionID)
+	content, err := of.getSourceText(ctx, first)
 	if edit.IsNoNote(err) || errors.Is(err, errUnreadable) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("read %s: %w", source, err)
 	}
+	prose, metadata := content.text, content.metadata
 	opens := countProseOpens(prose)
 	for _, i := range indices {
 		if err := ctx.Err(); err != nil {
@@ -102,18 +118,29 @@ func fillSource(
 		}
 		p := found[i]
 		p.Text = cutSpan(prose, p.Start, p.Length)
-		p.MatchLine = findLine(prose, opens, p.Start+p.MatchOffset)
-		if version != nil {
-			matchOffset := p.MatchOffset
-			if matchOffset == 0 {
-				matchOffset = findMatchOffset(p.Text, query)
+		if p.Kind == domain.KindPlugin {
+			if p.FileHash != first.FileHash || p.Text == "" {
+				continue
 			}
-			p.Selector = version.GetSelector(p.Start + matchOffset)
+			p.Title = metadata.Title
+			p.Author = metadata.Author
+			p.WrittenAt = metadata.WrittenAt
+		}
+		p.MatchLine = findLine(prose, opens, p.Start+p.MatchOffset)
+		if content.version != nil {
+			p.Selector = content.version.GetSelector(p.Start + getMatchOffset(p, query))
 		}
 		filled[i] = p
 		keep[i] = true
 	}
 	return nil
+}
+
+func getMatchOffset(p domain.SearchResult, query string) int {
+	if p.MatchOffset != 0 {
+		return p.MatchOffset
+	}
+	return findMatchOffset(p.Text, query)
 }
 
 func findMatchOffset(text, query string) int {
@@ -145,8 +172,30 @@ func groupByPath(found []domain.SearchResult) (map[string][]int, []string) {
 // sourceTexts is where a search result's text is read from: a note's own file, and
 // the text version every other source was cut from.
 type sourceTexts struct {
-	files vaultport.VaultReader
-	texts textport.Texts
+	readPlugin func(context.Context, string, string) (source.PluginText, error)
+	files      vaultport.VaultReader
+	texts      textport.Texts
+}
+
+type sourceContent struct {
+	text     string
+	version  *domain.VersionText
+	metadata source.PluginText
+}
+
+func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult) (sourceContent, error) {
+	if hit.Kind != domain.KindPlugin {
+		text, version, err := s.getText(ctx, hit.Path, hit.VersionID)
+		return sourceContent{text: text, version: version}, err
+	}
+	if s.readPlugin == nil {
+		return sourceContent{}, errUnreadable
+	}
+	text, err := s.readPlugin(ctx, hit.Path, hit.FileHash)
+	if errors.Is(err, source.ErrPluginSourceUnavailable) {
+		return sourceContent{}, errUnreadable
+	}
+	return sourceContent{text: text.Text, metadata: text}, err
 }
 
 func (s sourceTexts) getText(ctx context.Context, path, version string) (string, *domain.VersionText, error) {
