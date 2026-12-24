@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
@@ -68,6 +69,16 @@ func createPluginSources(endpoints *PluginEndpoints, db *vaultwiring.Index, deps
 // GetPluginSources is nil until the installation lends a vault to its plugins.
 func GetPluginSources(endpoints *PluginEndpoints) *pluginindex.PluginSources {
 	return endpoints.lender.Get().Collections
+}
+
+func getPluginReader(endpoints *PluginEndpoints) func() sourceport.PluginReader {
+	return func() sourceport.PluginReader {
+		sources := GetPluginSources(endpoints)
+		if sources == nil {
+			return nil
+		}
+		return sources
+	}
 }
 
 func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,

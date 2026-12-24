@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
@@ -68,7 +69,7 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	ctx := t.Context()
 	db := openIndex(t)
 	index := db.Chunks().Sources()
-	reader := &pluginSourceReader{text: source.PluginText{Text: "Wolves follow the trail", Title: "Field notes"}}
+	reader := &pluginSourceReader{text: source.PluginText{Text: strings.Repeat("Wolves follow the trail. ", 10), Title: "Field notes"}}
 	sources := pluginindex.NewPluginSources(index, reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
 		return chunking.NewCutNotes(0)
 	}, nil)
@@ -86,6 +87,7 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	}
 	first := publishPluginExample(t, sources, vault, key, reader.text)
 	publishPluginExample(t, sources, other, key, reader.text)
+	checkPluginChunks(t, db, vault, path, first.Hash)
 	if reopened, err := sources.SetEnabled(ctx, vault, key.Owner, key.Collection, true); err != nil || reopened != first.Generation {
 		t.Fatalf("reopened generation %d, error %v", reopened, err)
 	}
@@ -118,6 +120,19 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	}
 	if found, err := index.GetFileStats(ctx, other.ID, domain.KindPlugin); err != nil || len(found) != 0 {
 		t.Fatalf("owner cleanup: %+v, %v", found, err)
+	}
+}
+
+func checkPluginChunks(t *testing.T, db *index.DB, v domain.Vault, path, hash string) {
+	t.Helper()
+	chunks, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), v.ID, "model", "", 10)
+	if err != nil || len(chunks) == 0 {
+		t.Fatalf("pending chunks: %v, %v", chunks, err)
+	}
+	for _, chunk := range chunks {
+		if chunk.Kind != domain.KindPlugin || chunk.Path != path || chunk.FileHash != hash {
+			t.Fatalf("unexpected source for embedding: %+v", chunk)
+		}
 	}
 }
 
