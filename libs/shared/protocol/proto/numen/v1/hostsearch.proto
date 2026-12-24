@@ -166,7 +166,9 @@ message FindNearestChunksRequest {
 
   // The floor in cosine similarity, zero where the effective floor of the vault applies.
   double floor = 6;
+  // The common prefix of the plugin sources selected for this query.
   string plugin_prefix = 7;
+  // Sources under this prefix are excluded before limiting candidates.
   string exclude_prefix = 8;
 }
 
