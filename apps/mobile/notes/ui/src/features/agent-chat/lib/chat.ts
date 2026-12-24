@@ -1,4 +1,4 @@
-import type { Result } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import { WORDS } from '../words'
 import type { ChatSearch } from './chatList'
 
@@ -25,6 +25,20 @@ export interface Reply {
   readonly changes?: readonly TurnChange[]
   readonly groups?: readonly TurnGroup[]
   readonly run?: string
+}
+
+export function getTaskReply(
+  answered: Result<string, string>,
+  state: { readonly isStopped: boolean; readonly text: string },
+  change: Pick<Reply, 'changes' | 'run'> | undefined,
+  runId: string | undefined,
+): Result<Reply, string> {
+  if (state.isStopped) return asValue({ text: state.text, isStopped: true, ...change })
+  if (answered.ok) return asValue({ text: answered.value, ...change })
+  if (!change) return answered
+  if (!runId) return asValue({ text: answered.error, ...change })
+  const text = [state.text, answered.error].filter(Boolean).join('\n')
+  return asValue({ text, failure: answered.error, ...change })
 }
 
 /** What an undo of a run did: the notes given back their state before it, and those kept because they changed since. */

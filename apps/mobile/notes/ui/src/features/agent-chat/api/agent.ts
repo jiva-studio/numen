@@ -14,7 +14,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { getNow } from '@numen/ui'
 import { formatError, formatErrorCode } from '@/shared/api/errors'
 import type { AgentClients } from '@/shared/api/clients'
-import type { Agent, AgentModel, LiveTurn } from '../lib/chat'
+import { getTaskReply, type Agent, type AgentModel, type LiveTurn } from '../lib/chat'
 import { WORDS } from '../words'
 import { readRunReply } from './runChanges'
 import { createTaskMeasurements } from './taskMeasurements'
@@ -223,11 +223,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         state.changeCalls.size > 0
           ? await readRunReply(clients.history, run, state.hasChanged)
           : undefined
-      if (state.isStopped) return asValue({ text: state.text, isStopped: true, ...change })
-      if (answered.ok) return asValue({ text: answered.value, ...change })
-      if (!change) return answered
-      if (!question.runId) return asValue({ text: answered.error, ...change })
-      return asValue({ text: [state.text, answered.error].filter(Boolean).join('\n'), failure: answered.error, ...change })
+      return getTaskReply(answered, state, change, question.runId)
     },
     listModels: async () => {
       try {

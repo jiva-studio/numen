@@ -28,7 +28,7 @@ export function useChatSubscription(
       }
       if (next.value !== archive.catalogue.page.value?.revision) await archive.catalogue.load()
     }
-    if (!isStopped()) retry = timer.start(start, 1000)
+    retry = timer.start(start, 1000)
   }
 
   function start(): void {

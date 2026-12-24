@@ -54,8 +54,9 @@ async function readPrevious(
   if (archive && page?.chatId === chatId && (page.hasLater || previous?.hasSaveError)) {
     const latest = await archive.open({ chatId })
     if (!latest.ok) return asFailure(latest.error)
+    return asValue(latest.value.turns.at(-1))
   }
-  return asValue(chats.value.find((chat) => chat.id === chatId)?.turns.at(-1))
+  return asValue(previous)
 }
 
 async function prepareTurn(
@@ -134,14 +135,7 @@ export function createTurnSender(
     const reply = answered.ok ? answered.value : { text: answered.error }
     const result = withSaveError(reply, saved)
     if (!archive || archive.opened.value?.chatId === chatId) {
-      addTurns(chatId, text, [
-        {
-          ...result,
-          isMine: false,
-          ...(answerId ? { messageId: answerId } : {}),
-          ...(saved && !saved.ok ? { hasSaveError: true } : {}),
-        },
-      ])
+      addTurns(chatId, text, [getReplyTurn(result, answerId, saved)])
     }
     answer.settle(chatId, run, result)
     if (archive && saved?.ok) await archive.catalogue.load()
@@ -191,6 +185,19 @@ export function createTurnSender(
     remember: (chatId: string): void => {
       current = chatId
     },
+  }
+}
+
+function getReplyTurn(
+  result: Reply,
+  answerId: string | undefined,
+  saved: Result<undefined, chathistory.HistoryError> | undefined,
+): ChatTurn {
+  return {
+    ...result,
+    isMine: false,
+    ...(answerId ? { messageId: answerId } : {}),
+    ...(saved && !saved.ok ? { hasSaveError: true } : {}),
   }
 }
 

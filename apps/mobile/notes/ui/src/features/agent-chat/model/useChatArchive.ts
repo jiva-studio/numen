@@ -80,19 +80,6 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
     show({ ...chat, turns: chat.turns.slice(-MAX_MESSAGES) }, hasEarlier || chat.turns.length > MAX_MESSAGES, false)
   }
 
-  function join(chat: Chat, current: MessageWindow, adjacent: OpenPage, before: boolean) {
-    const existing = new Set(chat.turns.map((turn) => turn.messageId))
-    if (adjacent.messages.some((message) => existing.has(message.messageId))) return
-    const added = readChat(adjacent, chats.value)
-    const turns = before ? [...added.turns, ...chat.turns] : [...chat.turns, ...added.turns]
-    const dropped = turns.length > MAX_MESSAGES
-    show(
-      { ...added, turns: before ? turns.slice(0, MAX_MESSAGES) : turns.slice(-MAX_MESSAGES) },
-      before ? adjacent.hasEarlier : current.hasEarlier || dropped,
-      before ? current.hasLater || dropped : adjacent.hasLater,
-    )
-  }
-
   async function open(
     selection: chathistory.MessageQuery,
     isCurrent: () => boolean = () => true,
@@ -108,17 +95,6 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
     const chat = readChat(page.value, chats.value)
     show(chat, page.value.hasEarlier, page.value.hasLater)
     return asValue(chat)
-  }
-
-  async function readTarget(
-    target: { readonly chatId: string; readonly messageId?: string },
-    isCurrent: () => boolean,
-  ): Promise<Result<undefined, string>> {
-    const selection = target.messageId
-      ? { chatId: target.chatId, messageId: target.messageId }
-      : { chatId: target.chatId }
-    const result = await open(selection, isCurrent)
-    return result.ok ? asValue(undefined) : result
   }
 
   async function loadAdjacent(side: 'earlier' | 'later'): Promise<void> {
@@ -137,7 +113,8 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
       catalogue.error.value = result.error
       return
     }
-    join(chat, current, result.value, side === 'earlier')
+    const joined = join(chat, current, result.value, side === 'earlier')
+    if (joined) show(joined.chat, joined.hasEarlier, joined.hasLater)
   }
 
   return {
@@ -149,8 +126,34 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
         ? search(query, groupId)
         : Promise.resolve(asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })),
     open,
-    readTarget,
+    readTarget: (target: { readonly chatId: string; readonly messageId?: string }, isCurrent: () => boolean) =>
+      readTarget(open, target, isCurrent),
     loadEarlier: () => loadAdjacent('earlier'),
     loadLater: () => loadAdjacent('later'),
+  }
+}
+
+async function readTarget(
+  open: ReturnType<typeof useChatArchive>['open'],
+  target: { readonly chatId: string; readonly messageId?: string },
+  isCurrent: () => boolean,
+): Promise<Result<undefined, string>> {
+  const selection = target.messageId
+    ? { chatId: target.chatId, messageId: target.messageId }
+    : { chatId: target.chatId }
+  const result = await open(selection, isCurrent)
+  return result.ok ? asValue(undefined) : result
+}
+
+function join(chat: Chat, current: MessageWindow, adjacent: OpenPage, before: boolean) {
+  const existing = new Set(chat.turns.map((turn) => turn.messageId))
+  if (adjacent.messages.some((message) => existing.has(message.messageId))) return
+  const added = readChat(adjacent, [chat])
+  const turns = before ? [...added.turns, ...chat.turns] : [...chat.turns, ...added.turns]
+  const dropped = turns.length > MAX_MESSAGES
+  return {
+    chat: { ...added, turns: before ? turns.slice(0, MAX_MESSAGES) : turns.slice(-MAX_MESSAGES) },
+    hasEarlier: before ? adjacent.hasEarlier : current.hasEarlier || dropped,
+    hasLater: before ? current.hasLater || dropped : adjacent.hasLater,
   }
 }

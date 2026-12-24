@@ -65,12 +65,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
     clock: browserClock,
   })
   const { archive } = talk
-  if (archive && history) useChatSubscription(history, archive, options.timer)
-  if (archive) {
-    watch(archive.catalogue.error, (failure) => {
-      if (failure && stack.top.value?.kind === 'chat') options.onError(failure.message)
-    })
-  }
+  if (archive && history) useChatUpdates(options, archive, history)
   const navigation = createChatNavigation(options, talk)
   const list = computed(() => ({
     rows: archive
@@ -88,23 +83,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
   watch(
     () => stack.top.value?.kind,
     (kind, previous) => {
-      if (previous === 'chat' && kind !== 'chat' && archive)
-        runInBackground(archive.catalogue.load(), reportFailure)
       if (previous === 'sync' && kind !== 'sync')
         runInBackground(loadModelWhenSignedIn(), reportFailure)
     },
   )
-
-  watch(stack.top, (page) => {
-    if (!archive || page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
-    const target = page.target ?? { chatId: page.id }
-    runInBackground(
-      archive.readTarget(target, () => stack.top.value === page).then((result) => {
-        if (!result.ok && stack.top.value === page) options.onError(result.error)
-      }),
-      reportFailure,
-    )
-  })
 
   async function sendTo(text: string): Promise<void> {
     const startedAt = browserClock.now()
@@ -123,14 +105,6 @@ export function useAgentTalk(options: AgentTalkOptions) {
     talk.send(text, inChat, { startedAt, screen })
   }
 
-  function newChat(): void {
-    const id = crypto.randomUUID()
-    const chat = { id, title: CHAT_WORDS.newChat, turns: [], when: '' }
-    if (archive) archive.append(chat)
-    else talk.chats.value = [chat, ...talk.chats.value]
-    navigation.openTarget({ kind: 'chat', chatId: id })
-  }
-
   return {
     talk,
     /** The reply the agent is giving now in the chat, if it is giving one there. */
@@ -146,9 +120,26 @@ export function useAgentTalk(options: AgentTalkOptions) {
     list,
     openChat: navigation.openChat,
     openTarget: navigation.openTarget,
-    newChat,
+    newChat: navigation.newChat,
     follow: navigation.follow,
   }
+}
+
+function useChatUpdates(
+  options: AgentTalkOptions,
+  archive: NonNullable<ReturnType<typeof useChats>['archive']>,
+  history: ChatHistoryApi,
+) {
+  useChatSubscription(history, archive, options.timer)
+  watch(archive.catalogue.error, (failure) => {
+    if (failure && options.stack.top.value?.kind === 'chat') options.onError(failure.message)
+  })
+  watch(
+    () => options.stack.top.value?.kind,
+    (kind, previous) => {
+      if (previous === 'chat' && kind !== 'chat') runInBackground(archive.catalogue.load(), reportFailure)
+    },
+  )
 }
 
 function createChatNavigation(
@@ -156,6 +147,18 @@ function createChatNavigation(
   talk: ReturnType<typeof useChats>,
 ) {
   const { archive } = talk
+  if (archive) {
+    watch(options.stack.top, (page) => {
+      if (page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
+      const target = page.target ?? { chatId: page.id }
+      runInBackground(
+        archive.readTarget(target, () => options.stack.top.value === page).then((result) => {
+          if (!result.ok && options.stack.top.value === page) options.onError(result.error)
+        }),
+        reportFailure,
+      )
+    })
+  }
   const opener = createChatLinkOpener({
     stack: options.stack,
     getScreen: options.getScreen,
@@ -178,8 +181,17 @@ function createChatNavigation(
   })
 
   const openTarget = (target: ChatTarget) => runInBackground(opener.open(target), reportFailure)
+  function newChat(): void {
+    const id = crypto.randomUUID()
+    const chat = { id, title: CHAT_WORDS.newChat, turns: [], when: '' }
+    if (archive) archive.append(chat)
+    else talk.chats.value = [chat, ...talk.chats.value]
+    openTarget({ kind: 'chat', chatId: id })
+  }
+
   return {
     openTarget,
+    newChat,
     openChat: (chatId: string): void => openTarget({ kind: 'chat', chatId }),
     follow: (href: string, files: readonly VaultFile[]) =>
       runInBackground(opener.follow(href, files), reportFailure),

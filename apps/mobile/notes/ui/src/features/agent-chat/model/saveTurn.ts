@@ -18,26 +18,22 @@ async function closeUnacknowledgedTurn(history: History, start: chathistory.Turn
   if (!page.ok) return asFailure(page.error.message)
   const answer = page.value.messages.find((message) => message.messageId === answerId)
   if (answer?.runId === runId && answer.status === 'pending') {
-    const result = await write(() => history.turns.finishTurn({
-      chatId, runId, sequence: 1, status: 'interrupted', text: '',
-    }))
+    const result = await finishInterrupted(history, chatId, runId)
     if (!result.ok) return asFailure(result.error.message)
   }
   return asFailure(WORDS.chatAlreadyStarted)
 }
 
+async function finishInterrupted(history: History, chatId: string, runId: string) {
+  return write(() => history.turns.finishTurn({
+    chatId, runId, sequence: 1, text: '', status: 'interrupted',
+  }))
+}
+
 export async function reserveTurn(history: History, question: Question, previous?: ChatTurn) {
   const interruption = previous?.interruption
   if (interruption) {
-    const ended = await write(() =>
-      history.turns.finishTurn({
-        chatId: question.chatId,
-        runId: interruption.runId,
-        sequence: 1,
-        text: '',
-        status: 'interrupted',
-      }),
-    )
+    const ended = await finishInterrupted(history, question.chatId, interruption.runId)
     if (!ended.ok) return asFailure(ended.error.message)
   }
   const start = {
@@ -50,6 +46,10 @@ export async function reserveTurn(history: History, question: Question, previous
     agent: question.model.connectionId,
     model: question.model.value,
   }
+  return beginTurn(history, start)
+}
+
+async function beginTurn(history: History, start: chathistory.TurnStart) {
   const first = await history.turns.beginTurn(start)
   const retry = !first.ok && first.error.code === 'unavailable'
   const receipt = retry ? await history.turns.beginTurn(start) : first

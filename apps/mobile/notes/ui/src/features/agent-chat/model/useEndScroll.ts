@@ -46,19 +46,23 @@ function useMessageFocus(
   )
 }
 
+function getVisibleRow(element: HTMLElement, focus: MessageFocus, ids: ReadonlySet<string | undefined>) {
+  const top = measureRect(element).top + focus.getHeaderHeight()
+  for (const turn of focus.getTurns()) {
+    if (!turn.messageId || !ids.has(turn.messageId)) continue
+    const row = focus.getRow(turn.messageId)
+    if (row && measureRect(row).bottom > top) return row
+  }
+  return undefined
+}
+
 function preservePosition(scroller: Readonly<Ref<HTMLElement | null>>, focus: MessageFocus) {
   watch(focus.getTurns, async (next, before) => {
     const element = scroller.value
     if (!element || next[0]?.messageId === before[0]?.messageId) return
     const ids = new Set(next.map((turn) => turn.messageId))
     if (ids.has(focus.getTarget()?.messageId)) return
-    const top = measureRect(element).top + focus.getHeaderHeight()
-    const anchor = before.find((turn) => {
-      if (!turn.messageId || !ids.has(turn.messageId)) return false
-      const row = focus.getRow(turn.messageId)
-      return row && measureRect(row).bottom > top
-    })
-    const row = anchor?.messageId && focus.getRow(anchor.messageId)
+    const row = getVisibleRow(element, focus, ids)
     if (!row) return
     const offset = measureRect(row).top
     await nextTick()
