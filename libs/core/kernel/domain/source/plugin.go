@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // ErrPluginSourceUnavailable is a missing, changed or inaccessible plugin source.
@@ -88,7 +90,7 @@ func (key PluginKey) isValid() bool {
 }
 
 func isValidComponent(value string) bool {
-	if value == "" || value == "." || value == ".." {
+	if value == "" || pathscope.IsDotElement(value) {
 		return false
 	}
 	for _, c := range value {

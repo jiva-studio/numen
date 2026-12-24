@@ -142,7 +142,7 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 
 func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {
 	windowwiring.MountPluginData(w, vaultDeps, func(ctx context.Context, v domain.Vault, owner string) error {
-		sources := install.Endpoints.lender.Get().Collections
+		sources := GetPluginSources(install.Endpoints)
 		if sources == nil {
 			return nil
 		}
