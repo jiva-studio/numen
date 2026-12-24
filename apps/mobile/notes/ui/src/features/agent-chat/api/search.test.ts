@@ -30,10 +30,10 @@ describe('chat list search', () => {
     const search = createChatSearch(createMobileClients(transport).search, collectionFilter.pluginId)
     const result = await search('wolves')
 
-    expect(asked).toEqual(expect.arrayContaining([
-      expect.objectContaining(request),
-      expect.objectContaining({ ...request, mode: SEARCH_MODE.HYBRID, groupId: '' }),
-    ]))
+    expect(asked).toMatchObject([
+      request,
+      { ...request, mode: SEARCH_MODE.HYBRID, groupId: '' },
+    ])
     expect(result).toStrictEqual({
       ok: true,
       value: [
