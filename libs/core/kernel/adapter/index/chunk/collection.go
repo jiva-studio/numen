@@ -33,13 +33,13 @@ func (s CollectionScope) isValid() bool {
 // CollectionPassage locates a byte range within a selector. Chat messages use
 // the zero-based turn of their run. A title has no run and uses turn -1.
 type CollectionPassage struct {
-	Selector string
-	RunID    string
-	Turn     int
-	Start    int64
-	Author   string
-	At       time.Time
-	Text     string
+	Selector string    `json:"Selector"`
+	RunID    string    `json:"RunID"`
+	Turn     int       `json:"Turn"`
+	Start    int64     `json:"Start"`
+	Author   string    `json:"Author"`
+	At       time.Time `json:"At"`
+	Text     string    `json:"Text"`
 }
 
 func (p CollectionPassage) isValid() bool {
@@ -50,11 +50,11 @@ func (p CollectionPassage) isValid() bool {
 
 // An empty set of passages leaves a revision watermark for a removed source.
 type CollectionSource struct {
-	ID           string
-	Kind         string
-	Revision     int64
-	BaseRevision int64
-	Passages     []CollectionPassage
+	ID           string              `json:"ID"`
+	Kind         string              `json:"Kind"`
+	Revision     int64               `json:"Revision"`
+	BaseRevision int64               `json:"BaseRevision"`
+	Passages     []CollectionPassage `json:"Passages"`
 }
 
 func (s CollectionSource) getDigest() (string, error) {

@@ -172,6 +172,19 @@ func changeCollection(t *testing.T, db *sql.DB, change string) {
 	}
 }
 
+func TestCollectionEmbedding_RejectsWrongWidthAtCommit(t *testing.T) {
+	db := openCollectionIndex(t)
+	scope := getCollectionScope()
+	publishPassage(t, db, scope, "old", "wolves")
+	job := getPendingJobs(t, db, scope, "first")[0]
+	if err := job.save(t.Context(), db, []float32{1}); !errors.Is(err, ErrInvalidCollection) {
+		t.Fatalf("wrong width: %v", err)
+	}
+	if count := countCollectionVectors(t, db); count != 0 {
+		t.Fatalf("vector count: %d", count)
+	}
+}
+
 func TestCollectionEmbeddingStopsOnCancellation(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
@@ -180,7 +193,7 @@ func TestCollectionEmbeddingStopsOnCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := job.save(ctx, db, []float32{1, 0}); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelled job: %v", err)
+		t.Fatalf("canceled job: %v", err)
 	}
 	expired, stop := context.WithDeadline(t.Context(), time.Unix(0, 0))
 	defer stop()
@@ -188,7 +201,7 @@ func TestCollectionEmbeddingStopsOnCancellation(t *testing.T) {
 		t.Fatalf("expired job: %v", err)
 	}
 	if count := countCollectionVectors(t, db); count != 0 {
-		t.Fatalf("cancelled vector count: %d", count)
+		t.Fatalf("canceled vector count: %d", count)
 	}
 }
 

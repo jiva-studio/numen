@@ -21,7 +21,7 @@ func publishCutoffChat(t *testing.T, db *sql.DB, scope CollectionScope, id strin
 	}
 }
 
-func TestCollectionCutoffPrecedesLexicalAndVectorRanking(t *testing.T) {
+func TestCollectionBeforeRun_PrecedesLexicalAndVectorRanking(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	publishCutoffChat(t, db, scope, "chat")
@@ -43,7 +43,7 @@ func TestCollectionCutoffPrecedesLexicalAndVectorRanking(t *testing.T) {
 	}
 }
 
-func TestCollectionCutoffKeepsBothRangesOfOneMessage(t *testing.T) {
+func TestCollectionBeforeRun_KeepsBothRangesOfOneMessage(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	publishCutoffChat(t, db, scope, "chat")
@@ -54,7 +54,7 @@ func TestCollectionCutoffKeepsBothRangesOfOneMessage(t *testing.T) {
 	}
 }
 
-func TestCollectionCutoffCannotBorrowAnAnchorFromAnotherVault(t *testing.T) {
+func TestCollectionBeforeRun_RejectsAnAnchorFromAnotherVault(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "chat", "wolves")
@@ -67,7 +67,7 @@ func TestCollectionCutoffCannotBorrowAnAnchorFromAnotherVault(t *testing.T) {
 	}
 }
 
-func TestCollectionCutoffFailsClosedWithoutAnAnchor(t *testing.T) {
+func TestCollectionBeforeRun_RejectsMissingAnchor(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	publishCutoffChat(t, db, scope, "chat")
@@ -85,7 +85,7 @@ func TestCollectionCutoffFailsClosedWithoutAnAnchor(t *testing.T) {
 	}
 }
 
-func TestCollectionRejectsIncompleteCutoffs(t *testing.T) {
+func TestCollectionBeforeRun_RejectsIncompleteScope(t *testing.T) {
 	db := openCollectionIndex(t)
 	index := NewCollections(db, db)
 	for _, filter := range []CollectionQuery{
