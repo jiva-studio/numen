@@ -52,6 +52,6 @@ export function usePaymentRefresh(
         timer.stop(handle)
       })
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   )
 }
