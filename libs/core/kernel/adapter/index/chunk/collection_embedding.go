@@ -12,14 +12,14 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 )
 
-type CollectionEmbedding struct {
+type CollectionVectorJob struct {
 	Scope  CollectionScope
 	Hit    CollectionHit
 	Recipe string
 	Width  int
 }
 
-func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) (_ []CollectionEmbedding, err error) {
+func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) (_ []CollectionVectorJob, err error) {
 	if !scope.isValid() || recipe == "" || limit <= 0 {
 		return nil, ErrInvalidCollection
 	}
@@ -36,10 +36,10 @@ func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope Colle
 	return readCollectionEmbeddings(rows, scope, recipe)
 }
 
-func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe string) ([]CollectionEmbedding, error) {
-	var pending []CollectionEmbedding
+func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe string) ([]CollectionVectorJob, error) {
+	var pending []CollectionVectorJob
 	for rows.Next() {
-		job := CollectionEmbedding{Scope: scope, Recipe: recipe}
+		job := CollectionVectorJob{Scope: scope, Recipe: recipe}
 		h := &job.Hit
 		var writtenAt int64
 		if err := rows.Scan(&h.Row, &h.SourceID, &h.Revision, &h.Selector, &h.Start, &h.Length,
@@ -52,7 +52,7 @@ func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe stri
 	return pending, rows.Err()
 }
 
-func (job CollectionEmbedding) save(ctx context.Context, db *sql.DB, values []float32) error {
+func (job CollectionVectorJob) save(ctx context.Context, db *sql.DB, values []float32) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (job CollectionEmbedding) save(ctx context.Context, db *sql.DB, values []fl
 	})
 }
 
-func (job CollectionEmbedding) write(ctx context.Context, tx *sqlwrite.Transaction, encoded []byte) error {
+func (job CollectionVectorJob) write(ctx context.Context, tx *sqlwrite.Transaction, encoded []byte) error {
 	vault, err := getVaultRow(ctx, tx, job.Scope.VaultID)
 	if err != nil {
 		return err

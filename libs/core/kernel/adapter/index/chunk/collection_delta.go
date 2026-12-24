@@ -25,7 +25,6 @@ func replaceCollectionSelectors(ctx context.Context, tx *sqlwrite.Transaction, r
 	return writeCollectionPassages(ctx, tx, row, passages)
 }
 
-// A reconnect can replay a complete snapshot after the same revision was published as a delta.
 func checkCollectionSnapshot(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope CollectionScope, source CollectionSource) error {
 	if source.BaseRevision != 0 || len(source.Passages) == 0 {
 		return ErrCollectionChanged

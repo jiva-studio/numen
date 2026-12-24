@@ -84,13 +84,13 @@ func (c *Collections) FindVectors(ctx context.Context, query CollectionVectorQue
 	return c.read.findCollectionVectors(ctx, query)
 }
 
-// PendingEmbeddings selects passages lacking a vector under the current recipe.
-func (c *Collections) PendingEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) ([]CollectionEmbedding, error) {
+// GetPendingEmbeddings selects passages lacking a vector under the current recipe.
+func (c *Collections) GetPendingEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) ([]CollectionVectorJob, error) {
 	return c.read.getPendingCollectionEmbeddings(ctx, scope, recipe, limit)
 }
 
 // SaveEmbedding rechecks the source and active recipe in the write transaction.
-func (c *Collections) SaveEmbedding(ctx context.Context, job CollectionEmbedding, values []float32) error {
+func (c *Collections) SaveEmbedding(ctx context.Context, job CollectionVectorJob, values []float32) error {
 	return job.save(ctx, c.write, values)
 }
 

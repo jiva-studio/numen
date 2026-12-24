@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func getPendingJobs(t *testing.T, db *sql.DB, scope CollectionScope, recipe string) []CollectionEmbedding {
+func getPendingJobs(t *testing.T, db *sql.DB, scope CollectionScope, recipe string) []CollectionVectorJob {
 	t.Helper()
 	jobs, err := NewSearch(db).getPendingCollectionEmbeddings(t.Context(), scope, recipe, 20)
 	if err != nil {
@@ -17,7 +17,7 @@ func getPendingJobs(t *testing.T, db *sql.DB, scope CollectionScope, recipe stri
 	return jobs
 }
 
-func saveCollectionVector(t *testing.T, db *sql.DB, job CollectionEmbedding, values ...float32) {
+func saveCollectionVector(t *testing.T, db *sql.DB, job CollectionVectorJob, values ...float32) {
 	t.Helper()
 	if err := job.save(t.Context(), db, values); err != nil {
 		t.Fatal(err)
