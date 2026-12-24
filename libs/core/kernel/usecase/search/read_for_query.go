@@ -29,8 +29,8 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 		return nil, err
 	}
 	of := sourceTexts{files: reader}
-	if u.PluginReader != nil {
-		if plugins := u.PluginReader(); plugins != nil {
+	if u.pluginReader != nil {
+		if plugins := u.pluginReader(); plugins != nil {
 			of.readPlugin = func(ctx context.Context, path, hash string) (source.PluginText, error) {
 				return plugins.ReadPluginSource(ctx, v, path, hash)
 			}

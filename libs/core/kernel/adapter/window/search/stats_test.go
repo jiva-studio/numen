@@ -40,7 +40,7 @@ func (s describedSource) Describe() searchsource.Description { return searchsour
 func newStatsHandler(vault domain.Vault, rows *indexRows, source Source) *Handler {
 	return NewHandler(
 		shownVault{v: vault},
-		search.NewFindNames(names{}, tabKinds{}),
+		search.NewFindNames(names{}, tabKinds{}, nil),
 		search.NewFindText(search.Search{}, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
 		IndexStats{Stats: search.NewStats(rows, testsupport.NewClock()), Source: source},

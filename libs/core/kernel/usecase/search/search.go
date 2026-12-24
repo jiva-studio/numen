@@ -98,7 +98,7 @@ type VaultPreparer = func(ctx context.Context, v domain.Vault) (Search, error)
 // Search answers a query within one vault. Without a search source only the participants of the core run.
 // Extractors is how many sources are extracted at once; the default holds where it is not positive.
 type Search struct {
-	PluginReader func() sourceport.PluginReader
+	pluginReader func() sourceport.PluginReader
 	lookup       vaultport.VaultLookup
 	prepare      VaultPreparer
 	words        Participant
@@ -149,6 +149,10 @@ func (u Search) ExecuteByName(ctx context.Context, nameOrPath, query string, p P
 // A nil `texts` means only notes return their text.
 // `status` receives whether the search sources answer.
 func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.Readers, sources []Participant, status SourceStatus) Search {
+	return NewWithPlugins(queries, readers, texts, sources, status, nil)
+}
+
+func NewWithPlugins(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.Readers, sources []Participant, status SourceStatus, plugins func() sourceport.PluginReader) Search {
 	if status.ReportFailure == nil {
 		status.ReportFailure = func(error) {}
 	}
@@ -159,13 +163,14 @@ func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.
 		texts = noTextReaders{}
 	}
 	return Search{
-		words:      NewWords(queries),
-		names:      NewNames(queries),
-		sources:    newExternalSources(sources),
-		readers:    readers,
-		texts:      texts,
-		status:     status,
-		Extractors: defaultExtractors,
+		pluginReader: plugins,
+		words:        NewWords(queries),
+		names:        NewNames(queries),
+		sources:      newExternalSources(sources),
+		readers:      readers,
+		texts:        texts,
+		status:       status,
+		Extractors:   defaultExtractors,
 	}
 }
 

@@ -27,7 +27,7 @@ const chunksPerQuery = 200
 // no vector for the current model, so an interrupted run continues by starting
 // another, and a chunk that has a vector is never selected again.
 type Embed struct {
-	PluginReader func() sourceport.PluginReader
+	pluginReader func() sourceport.PluginReader
 	readers      vaultport.VaultReaders
 	chunks       VectorQueries
 	vectors      VectorRepository
@@ -59,10 +59,17 @@ func NewEmbed(
 	readers vaultport.VaultReaders, chunks VectorQueries, vectors VectorRepository,
 	claim IndexClaim, texts textport.Readers, source searchsourceport.Source,
 ) Embed {
+	return NewEmbedWithPlugins(readers, chunks, vectors, claim, texts, source, nil)
+}
+
+func NewEmbedWithPlugins(
+	readers vaultport.VaultReaders, chunks VectorQueries, vectors VectorRepository,
+	claim IndexClaim, texts textport.Readers, source searchsourceport.Source, plugins func() sourceport.PluginReader,
+) Embed {
 	if texts == nil {
 		texts = noVaultTexts{}
 	}
-	return Embed{readers: readers, chunks: chunks, vectors: vectors, claim: claim, texts: texts, source: source}
+	return Embed{pluginReader: plugins, readers: readers, chunks: chunks, vectors: vectors, claim: claim, texts: texts, source: source}
 }
 
 // EmbedWithProgress embeds the chunks of a vault that lack vectors, in batches, until none
@@ -100,7 +107,7 @@ func (u Embed) run(
 	if err != nil {
 		return res, err
 	}
-	source := extractor{files: reader, vault: v, pluginReader: u.PluginReader}
+	source := extractor{files: reader, vault: v, pluginReader: u.pluginReader}
 	if source.texts, err = u.texts.Open(v); err != nil {
 		return res, err
 	}

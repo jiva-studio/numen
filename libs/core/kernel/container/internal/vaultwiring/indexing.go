@@ -109,9 +109,8 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 		return embedchunks.Embed{}, err
 	}
 	sources := db.Chunks().Sources()
-	embed := embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}))
-	embed.PluginReader = c.PluginReader
-	return embed, nil
+	return embedchunks.NewEmbedWithPlugins(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"),
+		c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}), c.PluginReader), nil
 }
 
 func IndexTexts(
