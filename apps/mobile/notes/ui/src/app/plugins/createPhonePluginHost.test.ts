@@ -198,6 +198,47 @@ describe('a plugin frontend on the phone', () => {
     expect(phone.kinds.value.map((kind) => kind.kind)).not.toContain('plex')
   })
 
+  it('is loading until its loading ended, and while a plugin starts again', async () => {
+    const { phone } = await startPlex()
+    expect(phone.loading.isLoading.value).toBe(true)
+
+    phone.loading.end()
+    expect(phone.loading.isLoading.value).toBe(false)
+
+    phone.loading.status.state.starting.value = new Set([PLEX_PLUGIN])
+    expect(phone.loading.isLoading.value).toBe(true)
+  })
+
+  it('takes the plex away when its plugin is switched off, and is then not loading', async () => {
+    const { phone, settings } = await startPlex()
+    phone.loading.end()
+
+    await settings.api.write(`${PLEX_PLUGIN}/enabled`, false)
+    await flushPromises()
+
+    expect(phone.kinds.value).toStrictEqual([])
+    expect(phone.loading.isLoading.value).toBe(false)
+    expect(phone.loading.tabFailure.value).toBe('')
+  })
+
+  it('says why the plugin of the plex did not start', async () => {
+    const { phone } = await startPlex(() => ({
+      activate: () => Promise.reject(new Error('the graph is broken')),
+    }))
+
+    expect(phone.kinds.value).toStrictEqual([])
+    expect(phone.loading.tabFailure.value).toBe('the graph is broken')
+  })
+
+  it('does not give the failure of a plugin without a tab as the reason', async () => {
+    const { phone } = await startPlex(
+      () => ({ activate: () => Promise.reject(new Error('the tags are broken')) }),
+      { ...MANIFEST, contributes: {} },
+    )
+
+    expect(phone.loading.tabFailure.value).toBe('')
+  })
+
   it('drops only the kind the plugin takes back', async () => {
     const pane = defineComponent({ setup: () => () => h('div') })
     const placement = { pane: 'main', order: 0 } as const

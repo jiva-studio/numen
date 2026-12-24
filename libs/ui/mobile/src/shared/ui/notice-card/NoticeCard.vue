@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * What a settings page says in place of rows, or about the group above it: a title and a text on a card like that of a
- * group, announced by a screen reader when it comes. It tells of a state and not of an alarm.
+ * What a settings page says in place of rows, or about the group above it: a title, and a text where there is more to say, on
+ * a card like that of a group, announced by a screen reader when it comes. It tells of a state and not of an alarm.
  */
 import { Info } from '@lucide/vue'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ title: string; text: string }>()
+withDefaults(defineProps<{ title: string; text?: string }>(), { text: '' })
 </script>
 
 <template>
@@ -14,7 +14,7 @@ defineProps<{ title: string; text: string }>()
     <Info class="notice-card__icon" :size="20" aria-hidden="true" />
     <div class="notice-card__body">
       <p class="notice-card__title">{{ title }}</p>
-      <p class="notice-card__text">{{ text }}</p>
+      <p v-if="text" class="notice-card__text">{{ text }}</p>
     </div>
   </div>
 </template>

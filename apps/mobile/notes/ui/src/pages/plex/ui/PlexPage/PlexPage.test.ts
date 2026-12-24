@@ -27,10 +27,32 @@ describe('PlexPage', () => {
     expect(page.find('[data-testid="plex-empty"]').exists()).toBe(false)
   })
 
-  it('says so while no plugin draws a plex', () => {
-    const page = mount(PlexPage, { props: { kind: null, path: 'Cooking.md' } })
+  it('shows only a spinner while the plugins are loading', () => {
+    const page = mount(PlexPage, { props: { kind: null, path: 'Cooking.md', isLoading: true } })
 
-    expect(page.find('[data-focus]').exists()).toBe(false)
-    expect(page.get('[data-testid="plex-empty"]').text()).not.toBe('')
+    expect(page.find('[data-testid="plex-loading"]').exists()).toBe(true)
+    expect(page.find('[data-testid="plex-empty"]').exists()).toBe(false)
+    expect(page.text()).toBe('')
+  })
+
+  it('says that there is no plex, and why, once the loading ended without one', () => {
+    const page = mount(PlexPage, {
+      props: { kind: null, path: 'Cooking.md', failure: 'the plugin did not start within 30 s' },
+    })
+
+    expect(page.find('[data-testid="plex-loading"]').exists()).toBe(false)
+    expect(page.get('[data-testid="plex-empty"]').text()).toContain('The plex is not loaded')
+    expect(page.get('[data-testid="plex-empty"]').text()).toContain(
+      'The plugin did not start within 30 s',
+    )
+  })
+
+  it('draws the plex once it is there, though other plugins are still loading', () => {
+    const page = mount(PlexPage, {
+      props: { kind: PLEX_KIND, path: 'Cooking.md', isLoading: true },
+    })
+
+    expect(page.find('[data-focus]').exists()).toBe(true)
+    expect(page.find('[data-testid="plex-loading"]').exists()).toBe(false)
   })
 })

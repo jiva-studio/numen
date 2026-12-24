@@ -15,6 +15,7 @@ export async function startPhonePlugins(
 ): Promise<PhonePluginLoader> {
   const loader = createPluginLoader({
     host: phone.host,
+    status: phone.loading.status,
     styles: phone.styles,
     onError: phone.onError,
     ...files,

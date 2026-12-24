@@ -6,11 +6,15 @@ function getShippedPlugins(): readonly string[] {
   return JSON.parse(String(import.meta.env.VITE_NUMEN_PLUGINS ?? '[]')) as readonly string[]
 }
 
-/** Starts the plugins the page package ships, once the settings they read are known. */
+/** Starts the plugins the page package ships, once the settings they read are known, and then ends their loading. */
 export async function startShippedPlugins(
   phone: PhonePluginHost,
   settings: PluginSettingsApi,
 ): Promise<PhonePluginLoader> {
-  await settings.read()
-  return startPhonePlugins(phone, getShippedPlugins())
+  try {
+    await settings.read()
+    return await startPhonePlugins(phone, getShippedPlugins())
+  } finally {
+    phone.loading.end()
+  }
 }

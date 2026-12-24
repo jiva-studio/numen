@@ -46,6 +46,8 @@ const plexPreview = markRaw(
       kinds: started.phone.kinds.value,
       styles: started.phone.styles,
       path: started.focus.lastPath.value,
+      isLoading: started.phone.loading.isLoading.value,
+      failure: started.phone.loading.tabFailure.value,
     })
   }),
 )
@@ -128,6 +130,8 @@ function getLevel(): number {
           :styles="services.phone.styles"
           :path="services.focus.lastPath.value"
           :shown-path="services.focus.plexPath.value"
+          :is-loading="services.phone.loading.isLoading.value"
+          :failure="services.phone.loading.tabFailure.value"
           :watch="services.watchVault"
           :error-message="services.focus.errorMessage.value"
           @change="services.reportVaultChange"
