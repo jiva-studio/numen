@@ -11,12 +11,7 @@ const modes = {
   hybrid: SEARCH_MODE.HYBRID,
 }
 
-function readHit(
-  target: SearchHit['target'],
-  title: string,
-  text: string,
-  ranges: SearchHit['matchRanges'],
-): SearchHit {
+function readHit({ target, title, text, matchRanges }: SearchHit): SearchHit {
   return {
     target: {
       pluginId: target.pluginId,
@@ -26,7 +21,7 @@ function readHit(
     },
     title,
     text,
-    matchRanges: ranges.map(({ start, end }) => ({ start, end })),
+    matchRanges: matchRanges.map(({ start, end }) => ({ start, end })),
   }
 }
 
@@ -44,7 +39,7 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
       const answer = await client.searchNames({ query, kinds: [...kinds], limit })
       return asValue(
         answer.matches.flatMap(({ target, title, ranges }) =>
-          target ? [readHit(target, title, title, ranges)] : [],
+          target ? [readHit({ target, title, text: title, matchRanges: ranges })] : [],
         ),
       )
     } catch (error) {
@@ -62,7 +57,7 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
       })
       return asValue(
         answer.results.flatMap(({ target, title, text, matchRanges }) =>
-          target ? [readHit(target, title, text, matchRanges)] : [],
+          target ? [readHit({ target, title, text, matchRanges })] : [],
         ),
       )
     } catch (error) {
