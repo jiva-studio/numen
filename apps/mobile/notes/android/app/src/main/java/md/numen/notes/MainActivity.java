@@ -13,7 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NumenCorePlugin.class);
         registerPlugin(PlayBillingPlugin.class);
         super.onCreate(state);
-        hideOnBack();
+        followBack();
     }
 
     @Override
@@ -31,23 +31,31 @@ public class MainActivity extends BridgeActivity {
         super.onStop();
     }
 
-    private void hideOnBack() {
-        // The page saves the edits of a note once it is hidden, and a finished activity stops the page during the write.
+    private void followBack() {
+        // The page decides what back leads to. With no page to ask, the task is hidden and not finished: a finished
+        // activity stops the page during a write.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                moveTaskToBack(true);
+                NumenCorePlugin plugin = getCorePlugin();
+                if (plugin == null || !plugin.sendBack()) {
+                    moveTaskToBack(true);
+                }
             }
         });
     }
 
     private void followScreen(boolean isOnScreen) {
-        if (getBridge() == null) {
-            return;
+        NumenCorePlugin plugin = getCorePlugin();
+        if (plugin != null) {
+            plugin.follow(isOnScreen);
         }
-        PluginHandle handle = getBridge().getPlugin("NumenCore");
-        if (handle != null && handle.getInstance() instanceof NumenCorePlugin) {
-            ((NumenCorePlugin) handle.getInstance()).follow(isOnScreen);
-        }
+    }
+
+    private NumenCorePlugin getCorePlugin() {
+        PluginHandle handle = getBridge() == null ? null : getBridge().getPlugin("NumenCore");
+        return handle != null && handle.getInstance() instanceof NumenCorePlugin
+                ? (NumenCorePlugin) handle.getInstance()
+                : null;
     }
 }

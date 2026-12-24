@@ -3,7 +3,7 @@ import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { AgentScreenContext, Chat } from '@/features/agent-chat'
 
 /**
- * What is open over the views: a note, a recording, a chat, or settings. `origin` is what was on the screen when the
+ * What is open over the views: a note, a recording, a chat, or a page of the settings. `origin` is what was on the screen when the
  * chat was opened from an answer.
  */
 export type HomePage =
@@ -14,7 +14,15 @@ export type HomePage =
       readonly id: string
       readonly origin?: AgentScreenContext | undefined
     }
-  | { readonly kind: 'sync'; readonly start?: readonly string[] }
+  | { readonly kind: 'sync'; readonly page: string }
+
+function getPageId(page: HomePage): string {
+  if (page.kind === 'chat') return page.id
+  return page.kind === 'sync' ? page.page : page.path
+}
+
+export const isSamePage = (one: HomePage, other: HomePage): boolean =>
+  one.kind === other.kind && getPageId(one) === getPageId(other)
 
 /** What a message tells the agent of the screen: the page open over the views, else the note in the center of Plex. */
 export function getAgentScreen(

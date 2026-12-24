@@ -8,7 +8,7 @@ interface OpenItemDeps {
   readonly download: (path: string) => Promise<boolean>
   readonly markDownloaded: (path: string) => void
   readonly leavePage: () => Promise<boolean>
-  readonly openNote: (path: string) => void
+  readonly onOpenNote: (path: string) => void
   readonly openPage: (page: HomePage) => void
   readonly openInPhoneApp: (file: VaultFile) => Promise<void>
   readonly onFocus: (path: string) => void
@@ -18,7 +18,7 @@ interface OpenItemDeps {
  * Opens the file at `path`: a file that is not on the phone is downloaded first, and nothing opens when the
  * download fails. A file that is neither a note nor a recording opens in the app of the phone for its kind, since Plex
  * shows notes only. A note or a recording becomes the focus of the plex and opens over the views; with `isFocusOnly`
- * (a choice made on the plex itself) it only becomes the focus. Nothing opens in place of a page that `leavePage`
+ * (a choice made on the plex itself) it only becomes the focus. Nothing opens over a page that `leavePage`
  * does not leave.
  */
 export function createItemOpener(deps: OpenItemDeps) {
@@ -44,7 +44,7 @@ export function createItemOpener(deps: OpenItemDeps) {
       deps.openPage({ kind: 'recording', path, title: file.title })
       return
     }
-    deps.openNote(path)
+    deps.onOpenNote(path)
     deps.openPage({ kind: 'note', path })
   }
 }

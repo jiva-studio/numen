@@ -9,6 +9,7 @@ import type * as Capacitor from '@capacitor/core'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
 import { PluginRefusal } from '@/shared/testing/pluginFetch'
+import { createSettingsPages } from '@/testing/settings/pages'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -27,13 +28,14 @@ const mounted: VueWrapper[] = []
 
 async function openSettings(setup: PhoneSetup = {}, start: readonly string[] = []) {
   const phone = await createSettingsPhone({ words: createRecoveryWordsApi(), ...setup })
+  const stack = createSettingsPages(start)
   const screen = mount(SettingsScreen, {
-    props: { apis: phone.apis, start },
+    props: { apis: phone.apis, stack },
     attachTo: document.body,
   })
   mounted.push(screen)
   await flushPromises()
-  return { ...phone, screen }
+  return { ...phone, screen, stack }
 }
 
 const getButton = (name: string | RegExp): HTMLButtonElement => {
@@ -73,15 +75,15 @@ afterEach(() => {
 })
 
 describe('SettingsScreen', () => {
-  it('closes on Back on its first page and goes back one page elsewhere', async () => {
-    const { screen } = await openSettings({}, ['sync'])
+  it('goes back through the pages the person opened', async () => {
+    const { screen, stack } = await openSettings({}, ['root', 'sync'])
     expect(getTitle(screen)).toBe('Sync')
 
     await tap('Back')
     expect(getTitle(screen)).toBe('Settings')
-    expect(screen.emitted('close')).toBeUndefined()
+    expect(stack.depth.value).toBe(1)
     await tap('Back')
-    expect(screen.emitted('close')).toHaveLength(1)
+    expect(stack.depth.value).toBe(0)
   })
 
   it('names the identity and the plan of the subscription on its first page', async () => {

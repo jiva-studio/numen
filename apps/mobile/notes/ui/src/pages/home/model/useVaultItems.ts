@@ -1,14 +1,13 @@
-import { onMounted, ref } from 'vue'
-import type { VaultChangeEvent } from '@numen/plugin-host'
+import { onMounted, ref, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
 import { followRenames, type WatchVaultChanges } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
-import type { HomePage } from '../lib/home'
 import { getNoAppWords } from '../words'
 import { createItemOpener } from './createItemOpener'
 import { useDownload } from './useDownload'
+import type { useNavigationStack } from './useNavigationStack'
 import { useNotePage } from './useNotePage'
 import { useVaultFiles } from './useVaultFiles'
 
@@ -17,11 +16,7 @@ interface VaultItemsDeps {
   readonly files: FileApi
   readonly notes: NoteApi
   readonly watch: WatchVaultChanges
-  readonly pages: {
-    readonly open: (page: HomePage) => void
-    readonly back: () => void
-    readonly followRenames: (event: VaultChangeEvent) => void
-  }
+  readonly pages: Pick<ReturnType<typeof useNavigationStack>, 'stack' | 'followRenames'>
   readonly onOpenNote: (path: string) => void
   readonly onFocus: (path: string) => void
   readonly onError: (text: string) => void
@@ -34,7 +29,7 @@ interface VaultItemsDeps {
  * focus, so Plex can say the vault is empty. `isListing` holds until the files are first listed.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
-  const note = useNotePage(deps.notes, deps.onError, deps.pages.back)
+  const note = useNotePage(deps.notes, deps.onError, deps.pages.stack.back)
   const openingPath = ref('')
   const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) => {
     note.applyChange(event.paths ?? [], event.renamed)
@@ -54,13 +49,15 @@ export function useVaultItems(deps: VaultItemsDeps) {
     download: downloads.download,
     markDownloaded: (path) => listing.setAbsent(path, false),
     leavePage: note.leaving.save,
-    openNote: (path) => {
-      note.open(path)
-      deps.onOpenNote(path)
-    },
-    openPage: deps.pages.open,
+    onOpenNote: deps.onOpenNote,
+    openPage: deps.pages.stack.push,
     openInPhoneApp,
     onFocus: deps.onFocus,
+  })
+
+  watch(deps.pages.stack.top, (page) => {
+    if (page?.kind === 'note') note.open(page.path)
+    else note.stop()
   })
 
   async function focusOpeningNote(): Promise<void> {

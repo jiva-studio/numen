@@ -16,9 +16,13 @@ import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
+import {
+  createSettingsStack,
+  useAndroidBack,
+  useNavigationStack,
+} from '../../model/useNavigationStack'
 import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
-import { usePage } from '../../model/usePage'
 import { useRecordingPage } from '../../model/useRecordingPage'
 import { useVaultItems } from '../../model/useVaultItems'
 import { useSearch } from '../../model/useSearch'
@@ -47,7 +51,7 @@ const health = usePluginHealth(props.menu.health, isVaultsOpen)
 const isSwitching = ref(false)
 const footHeight = ref(0)
 const notice = useNotice(props.device.timer)
-const pages = usePage()
+const pages = useNavigationStack()
 const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
@@ -74,19 +78,23 @@ const { talk, ...agentTalk } = useAgentTalk({
   vaultId: props.vault.id,
   chats: props.chats,
   identity: props.identity,
-  pages,
+  stack: pages.stack,
   message,
   getScreen: () =>
-    getAgentScreen(view.value, pages.page.value, props.plexPath || items.openingPath.value),
+    getAgentScreen(view.value, pages.stack.top.value, props.plexPath || items.openingPath.value),
   saveNote: items.note.saveEdits,
   leaveNote: items.note.leaving.save,
 })
 
+const { goBack } = items.note.leaving
+const settingsStack = createSettingsStack(pages.stack, goBack)
+
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
-const footPage = computed(() => getFootPage(pages.page.value, items.note.isEditing.value))
+const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
+useAndroidBack(pages.stack, goBack)
 watch(
   () => props.requested,
   (asked) => asked && ('path' in asked ? onOpenItem(asked.path) : newNote.ask()),
@@ -164,17 +172,13 @@ function onFindItem(path: string): void {
         @open="onOpenItem"
         @undo="talk.undo"
       />
-      <div v-else-if="pages.page.value?.kind === 'sync'" class="home-screen__panel">
-        <slot
-          name="sync"
-          :start="pages.page.value.start ?? []"
-          :close="items.note.leaving.goBack"
-        />
+      <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
+        <slot name="sync" :stack="settingsStack" />
       </div>
     </template>
   </ScreenSwitch>
   <HomeFoot
-    v-if="pages.page.value?.kind !== 'sync'"
+    v-if="pages.stack.top.value?.kind !== 'sync'"
     v-model:view="view"
     v-model:query="search.query.value"
     v-model:searching="search.isSearching.value"
@@ -198,7 +202,7 @@ function onFindItem(path: string): void {
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
     @record="emit('record', $event)"
-    @back="items.note.leaving.goBack"
+    @back="goBack"
     @edit="items.note.toggle"
     @resize="footHeight = $event"
   />
@@ -211,7 +215,7 @@ function onFindItem(path: string): void {
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
-    @open-settings="pages.open({ kind: 'sync', start: $event ? [$event] : [] })"
+    @open-settings="pages.stack.push({ kind: 'sync', page: $event ?? 'root' })"
   >
     <template v-if="health.lines.value.length > 0" #health>
       <PluginHealthStatus :lines="health.lines.value" />
@@ -221,9 +225,9 @@ function onFindItem(path: string): void {
   <BackupReminder
     :identity="identity"
     :storage="device.storage"
-    :is-allowed="!pages.page.value && !notice.text.value && !device.dictation?.isFinishing"
+    :is-allowed="!pages.stack.top.value && !notice.text.value && !device.dictation?.isFinishing"
     :dictation-error="device.dictation?.error"
-    @back-up="pages.open({ kind: 'sync', start: ['account'] })"
+    @back-up="pages.stack.push({ kind: 'sync', page: 'account' })"
   />
 </template>
 

@@ -22,7 +22,9 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
   let activePath = ref('')
   const isCurrent = (one: NoteEditor): boolean => active === one
 
+  /** Opens the note unless it is the one open, also under the new path a rename gave it. */
   function open(opened: string): void {
+    if (active !== null && activePath.value === opened) return
     isEditing.value = false
     const path = ref(opened)
     const next: NoteEditor = createNoteEditor({

@@ -15,15 +15,6 @@ type Story = StoryObj<SettingsKnobs>
 /** The first page: the identity and the subscription, then the other sections, each with its current value. */
 export const Root: Story = {}
 
-/** Back on the first page closes the settings. */
-export const ClosesWithBack: Story = {
-  tags: ['!dev'],
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(await getCanvas(canvasElement).findByRole('button', { name: 'Back' }))
-    await expect(args.onClose).toHaveBeenCalledOnce()
-  },
-}
-
 /** What does not work, stacked above the sections: the backup of the identity and a failed payment. */
 export const RootWithProblems: Story = {
   args: { setup: { isBackedUp: false, subscription: createSubscription('grace') } },

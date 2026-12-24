@@ -3,12 +3,13 @@
  * The settings of the phone. The first page stacks what does not work, then one row for each section of
  * `sections.json` that has something to show on this phone, and every row until the settings of the plugins are read. A section page draws its own blocks, then the settings
  * the file lists, each drawn from the declaration in its plugin's manifest; a setting the file does not list is not
- * shown. The pages of the identity float their actions beside Back; Back on the first page closes the settings.
+ * shown. The pages of the identity float their actions beside Back; Back leads to the screen the person came from.
  */
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
+import type { NavigationStack } from '@/shared/model/navigationStack'
 import SECTIONS from '../sections.json'
 import { getRootDetails, getSyncState } from '../lib/rootDetails'
 import { getSettingRows } from '../lib/settingRows'
@@ -27,16 +28,10 @@ import ThemePage from './appearance/ThemePage.vue'
 import { getThemeName, useThemeChoice } from '../model/themeChoice'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(
-  defineProps<{ apis: SettingsApis; start?: readonly string[] }>(),
-  { start: () => [] },
-)
-
-/* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ apis: SettingsApis; stack: NavigationStack<string> }>()
 
 /* --------------------------------- State ---------------------------------- */
-const screen = useSettingsScreen(props.apis, props.start)
+const screen = useSettingsScreen(props.apis, props.stack)
 const themes = useThemeChoice(props.apis.themes)
 const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
 const { link } = screen.account
@@ -70,23 +65,14 @@ watch(
   },
   { immediate: true },
 )
+onBeforeUnmount(props.stack.onBack(endStep))
 
 /* -------------------------------- Handlers -------------------------------- */
-function onBack(): void {
-  if (nav.depth.value === 0) {
-    emit('close')
-    return
-  }
-  account.leave()
-  if (page.value === 'link' || page.value === 'scan') link.leave()
-  nav.back()
-}
-
 function onOpenProblem(id: string): void {
   const problem = problems.find(id)
   if (!problem) return
-  if (page.value !== problem.section) nav.open(problem.section)
   if (problem.page === 'words') account.showWords()
+  else nav.open(problem.section)
 }
 
 function onFootAct(id: string): void {
@@ -110,6 +96,12 @@ function onLink(): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
+/** Ends the step of the page in front as Back leaves it. */
+function endStep(): void {
+  account.leave()
+  if (page.value === 'link' || page.value === 'scan') link.leave()
+}
+
 function getFootActions(shown: string) {
   if (shown === 'sync' && sync.stage.value !== 'identity') return []
   return FOOT_ACTIONS[shown] ?? []
@@ -174,7 +166,7 @@ function getLanguageName(code: string): string {
       <PageFoot
         :back-label="WORDS.back"
         :actions="footActions"
-        @back="onBack"
+        @back="stack.back"
         @act="onFootAct"
       />
     </template>

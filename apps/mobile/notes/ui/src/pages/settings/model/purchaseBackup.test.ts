@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createPurchaseBackup } from './purchaseBackup'
+import { createSettingsPages } from '@/testing/settings/pages'
 import { useSettingsNav } from './useSettingsNav'
 
 function openPhone(isLocked: boolean) {
-  const nav = useSettingsNav(['subscription'])
+  const nav = useSettingsNav(createSettingsPages(['subscription']))
   const calls: string[] = []
   const steps = createPurchaseBackup(
     {

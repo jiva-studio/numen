@@ -35,8 +35,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 /**
  * NumenCorePlugin starts the Go core and says where the page may reach it. It asks for the screen lock before the page
- * shows the recovery words the core keeps, hands text to the share sheet and the clipboard, and opens a file of a vault
- * in another app.
+ * shows the recovery words the core keeps, hands text to the share sheet and the clipboard, opens a file of a vault in
+ * another app, and passes the back of Android to the page.
  */
 @CapacitorPlugin(name = "NumenCore", permissions = {
         @Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})
@@ -47,6 +47,7 @@ public class NumenCorePlugin extends Plugin {
     private static final String MICROPHONE = "microphone";
     private static final String MICROPHONE_DENIED = "microphone-denied";
     private static final String NO_APP = "no-app";
+    private static final String BACK = "back";
     private static final String SUSPEND_WORK = "md.numen.notes.suspend";
 
     private static final CoreHolder<core.Core_> CORE_HOLDER = new CoreHolder<>(core.Core::newCore);
@@ -262,6 +263,24 @@ public class NumenCorePlugin extends Plugin {
         } catch (RuntimeException why) {
             Log.w(TAG, "The microphone did not stop.", why);
         }
+    }
+
+    /** Sends the back of Android to the page, and returns false when no page listens to it. */
+    boolean sendBack() {
+        if (!hasListeners(BACK)) {
+            return false;
+        }
+        notifyListeners(BACK, new JSObject());
+        return true;
+    }
+
+    /** Puts the app behind the one the person used before. The activity stays, so the page can finish its writes. */
+    @PluginMethod
+    public void moveToBackground(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            getActivity().moveTaskToBack(true);
+            call.resolve();
+        });
     }
 
     /** Resolves once the screen lock passed, at once on a phone with no screen lock, and rejects when it did not pass. */

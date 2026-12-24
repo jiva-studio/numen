@@ -1,10 +1,11 @@
 import { computed, type Ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { useFileText, type FileTextApi } from '@/features/file-text'
+import type { NavigationStack } from '@/shared/model/navigationStack'
 import type { HomePage } from '../lib/home'
 
 interface RecordingPages {
-  readonly page: Readonly<Ref<HomePage | null>>
+  readonly stack: Pick<NavigationStack<HomePage>, 'top'>
   readonly shown: Readonly<Ref<HomePage | null>>
 }
 
@@ -13,7 +14,8 @@ export function useRecordingPage(api: FileTextApi, timer: Timer, pages: Recordin
   const recording = computed(() =>
     pages.shown.value?.kind === 'recording' ? pages.shown.value : null,
   )
-  const path = computed(() => (pages.page.value?.kind === 'recording' ? pages.page.value.path : ''))
+  const { top } = pages.stack
+  const path = computed(() => (top.value?.kind === 'recording' ? top.value.path : ''))
   const fileText = useFileText(api, timer, path)
   return { recording, fileText }
 }
