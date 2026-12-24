@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { asFailure, asValue } from '@numen/result'
+import { describe, expect, it, vi } from 'vitest'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { PluginSettingsApi } from '../api/pluginSettings'
 import type { SettingValue } from '../lib/declaredSetting'
 import { usePluginSettings } from './usePluginSettings'
@@ -12,6 +12,19 @@ function createSettingsCore(failing: SettingValue): PluginSettingsApi {
     write: (_name, value) =>
       Promise.resolve(value === failing ? asFailure('the core failed the value') : asValue(undefined)),
   }
+}
+
+function createWaitingCore() {
+  const waiting: ((answer: Result<undefined, string>) => void)[] = []
+  const api: PluginSettingsApi = {
+    read: () => Promise.resolve(asValue([])),
+    write: () => new Promise((resolve) => waiting.push(resolve)),
+  }
+  const answerNext = async (answer: Result<undefined, string>): Promise<void> => {
+    await vi.waitFor(() => expect(waiting).not.toHaveLength(0))
+    waiting.shift()?.(answer)
+  }
+  return { api, answerNext }
 }
 
 describe('usePluginSettings', () => {
@@ -31,5 +44,33 @@ describe('usePluginSettings', () => {
     await settings.write(INTERVAL, 900)
 
     expect(INTERVAL in settings.changed).toBe(false)
+  })
+
+  it('keeps the newer value when an earlier write fails', async () => {
+    const { api, answerNext } = createWaitingCore()
+    const settings = usePluginSettings(api)
+
+    const writes = [settings.write(INTERVAL, 300), settings.write(INTERVAL, 900)]
+    await answerNext(asFailure('the core failed the value'))
+    await writes[0]
+    expect(settings.changed[INTERVAL]).toBe(900)
+    await answerNext(asValue(undefined))
+    await writes[1]
+
+    expect(settings.changed[INTERVAL]).toBe(900)
+    expect(settings.problem.value).toBe('')
+  })
+
+  it('puts back the earlier value when the newer of two overlapping writes fails', async () => {
+    const { api, answerNext } = createWaitingCore()
+    const settings = usePluginSettings(api)
+
+    const writes = [settings.write(INTERVAL, 300), settings.write(INTERVAL, 900)]
+    await answerNext(asValue(undefined))
+    await answerNext(asFailure('the core failed the value'))
+    await Promise.all(writes)
+
+    expect(settings.changed[INTERVAL]).toBe(300)
+    expect(settings.problem.value).toBe('the core failed the value')
   })
 })
