@@ -21,7 +21,7 @@ export interface ChatPage {
   readonly nextCursor: string
 }
 
-/** A title match has no message ID and an empty excerpt. */
+/** Request the latest messages or one page around a known message. */
 export type MessageQuery = {
   readonly chatId: string
   readonly limit?: number
