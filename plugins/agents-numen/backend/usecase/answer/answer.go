@@ -131,7 +131,7 @@ func (a *Answerer) runTask(
 	}
 	messages := getMessages(kept, prompt, screen, offered)
 	taskRun := a.prepareRun(call, task, id, model, offered, send)
-	return a.finishTask(taskCtx, taskRun, messages, id, prompt)
+	return finishTask(taskCtx, a, taskRun, messages, id, prompt)
 }
 
 func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, id conversation.TranscriptKey, model conversation.Model, offered []conversation.Tool, send func(*acp.TaskFrame) error) *run {
@@ -154,7 +154,7 @@ func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, id co
 	}
 }
 
-func (a *Answerer) finishTask(taskCtx context.Context, taskRun *run, messages []conversation.Message, id conversation.TranscriptKey, prompt string) (*acp.TaskDone, error) {
+func finishTask(taskCtx context.Context, a *Answerer, taskRun *run, messages []conversation.Message, id conversation.TranscriptKey, prompt string) (*acp.TaskDone, error) {
 	transcript, reason, err := taskRun.answer(taskCtx, messages)
 	if ctxErr := taskCtx.Err(); ctxErr != nil {
 		return nil, ctxErr
