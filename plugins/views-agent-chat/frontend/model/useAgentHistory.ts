@@ -23,7 +23,7 @@ async function restoreLegacy(api: History['api'], page: Page, saved: SavedConver
     if (!saved.chatId) page.state.chatId.value = await getLegacyId(tabId, 'chat')
     if (!page.isClosed()) return await importSavedChat(api, page.state.chatId.value, saved)
   } catch {
-    return asFailure(getUnavailable())
+    return asFailure(getHistoryError())
   }
   return asFailure(getHistoryError())
 }
