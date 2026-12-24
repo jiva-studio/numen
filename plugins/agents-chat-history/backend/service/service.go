@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
@@ -32,6 +33,11 @@ func Mount(s *server.Server) error {
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
 	history := &histories{vaults: vaults}
+	registry := tools.New()
+	if err := history.registerTools(registry, s.Lifecycle()); err != nil {
+		return err
+	}
+	registry.Mount(s)
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
 	server.Handle(methods, api.MethodFinishTurn, history.finishTurn)
