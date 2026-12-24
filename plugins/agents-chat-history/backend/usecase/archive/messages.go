@@ -80,11 +80,11 @@ func (a *Archive) GetMessages(ctx context.Context, selection Selection) (Page, e
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return Page{}, err
 	}
-	chat, ok := catalogue.Chats[selection.ChatID]
+	chat, ok := catalog.Chats[selection.ChatID]
 	if !ok {
 		return Page{}, conversation.ErrMissing
 	}
@@ -92,7 +92,7 @@ func (a *Archive) GetMessages(ctx context.Context, selection Selection) (Page, e
 	if err != nil {
 		return Page{}, err
 	}
-	page := Page{Summary: chat.Summary, Revision: catalogue.Revision, HasEarlier: start > 0, HasLater: end < len(chat.Turns)*2,
+	page := Page{Summary: chat.Summary, Revision: catalog.Revision, HasEarlier: start > 0, HasLater: end < len(chat.Turns)*2,
 		Messages: make([]conversation.Message, 0, end-start)}
 	for pos := start / 2; pos*2 < end && start < end; pos++ {
 		turn, err := a.records.ReadTurn(ctx, selection.ChatID, pos, pos*2+1 < end)

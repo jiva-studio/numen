@@ -16,19 +16,19 @@ var (
 
 // Summary is the metadata a list reads without loading the transcript.
 type Summary struct {
-	Revision       uint64    `json:"revision"`
-	ChatID         string    `json:"chatId"`
-	Title          string    `json:"title"`
-	CreatedAt      time.Time `json:"createdAt"`
-	LastMessageAt  time.Time `json:"lastMessageAt"`
-	LastModifiedAt time.Time `json:"lastModifiedAt"`
+	Revision       uint64
+	ChatID         string
+	Title          string
+	CreatedAt      time.Time
+	LastMessageAt  time.Time
+	LastModifiedAt time.Time
 }
 
 // Reference identifies the two messages of a run, in their order in the chat.
 type Reference struct {
-	RunID      string `json:"runId"`
-	QuestionID string `json:"questionId"`
-	AnswerID   string `json:"answerId"`
+	RunID      string
+	QuestionID string
+	AnswerID   string
 }
 
 // HasMessage reports whether the run reserved this message identity.
@@ -38,33 +38,33 @@ func (r Reference) HasMessage(id string) bool {
 
 // Chat holds the metadata and the positions of the turns.
 type Chat struct {
-	Summary Summary     `json:"summary"`
-	Turns   []Reference `json:"turns"`
+	Summary Summary
+	Turns   []Reference
 }
 
-// Catalogue is the current revision of one vault.
-type Catalogue struct {
-	Revision uint64          `json:"revision"`
-	Chats    map[string]Chat `json:"chats"`
-	Deleted  map[string]bool `json:"deleted"`
+// Catalog is the current revision of one vault.
+type Catalog struct {
+	Revision uint64
+	Chats    map[string]Chat
+	Deleted  map[string]bool
 }
 
 // Turn is the durable record of a question and the answer reserved for it.
 type Turn struct {
-	Summary    Summary   `json:"summary"`
-	Reference  Reference `json:"reference"`
-	ParentID   string    `json:"parentId"`
-	Question   string    `json:"question"`
-	WrittenAt  time.Time `json:"writtenAt"`
-	Answer     string    `json:"answer"`
-	AnsweredAt time.Time `json:"answeredAt"`
-	Agent      string    `json:"agent"`
-	Model      string    `json:"model"`
-	Status     string    `json:"status"`
-	Failure    string    `json:"failure"`
-	Sequence   uint64    `json:"sequence"`
-	LastChunk  string    `json:"lastChunk"`
-	Parts      int       `json:"parts"`
+	Summary    Summary
+	Reference  Reference
+	ParentID   string
+	Question   string
+	WrittenAt  time.Time
+	Answer     string
+	AnsweredAt time.Time
+	Agent      string
+	Model      string
+	Status     string
+	Failure    string
+	Sequence   uint64
+	LastChunk  string
+	Parts      int
 }
 
 const (

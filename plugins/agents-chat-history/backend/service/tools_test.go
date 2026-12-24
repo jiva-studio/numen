@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
@@ -25,10 +26,15 @@ func createChatTools(t *testing.T) (*tools.Registry, *histories, *clocktest.Fake
 	t.Helper()
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC))
-	h := &histories{
-		stores: map[domain.VaultID]*archive.Archive{}, clock: clock,
-		open: func(id domain.VaultID) records.Folder { return hosttest.New(string(id)).Store() },
-	}
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(hosttest.New(id).Store())
+	}, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	h := &histories{vaults: vaults}
 	registry := tools.New()
 	if err := h.registerTools(registry); err != nil {
 		t.Fatal(err)
@@ -38,7 +44,7 @@ func createChatTools(t *testing.T) (*tools.Registry, *histories, *clocktest.Fake
 
 func createChat(t *testing.T, h *histories, vaultID domain.VaultID, id string) {
 	t.Helper()
-	chat := h.getVaultArchive(vaultID)
+	chat := h.vaults.GetArchive(string(vaultID))
 	ref := conversation.Reference{
 		QuestionID: "00000000-0000-4000-8000-000000000003",
 		AnswerID:   "00000000-0000-4000-8000-000000000004",

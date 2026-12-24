@@ -4,7 +4,6 @@ package service
 import (
 	"context"
 	"errors"
-	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -19,11 +18,7 @@ import (
 )
 
 type histories struct {
-	mu       sync.Mutex
-	stores   map[domain.VaultID]*archive.Archive
-	open     func(domain.VaultID) records.Folder
-	clock    ports.Clock
-	lifetime context.Context
+	vaults *archive.Vaults
 }
 
 // Mount exposes the archive to windows over the service declared in the manifest.
@@ -33,15 +28,11 @@ func Mount(s *server.Server) error {
 		return err
 	}
 	client := host.NewStoreClient(endpoint)
-	lifetime, stop := context.WithCancel(context.Background())
-	s.AddCloser(func() error { stop(); return nil })
-	history := &histories{
-		mu:       sync.Mutex{},
-		stores:   map[domain.VaultID]*archive.Archive{},
-		open:     func(id domain.VaultID) records.Folder { return client.With(id) },
-		clock:    clock.System{},
-		lifetime: lifetime,
-	}
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(client.With(domain.VaultID(id)))
+	}, clock.System{})
+	s.AddCloser(vaults.Close)
+	history := &histories{vaults: vaults}
 	registry := tools.New()
 	if err := history.registerTools(registry); err != nil {
 		return err
@@ -52,6 +43,7 @@ func Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
 	server.Handle(methods, api.MethodFinishTurn, history.finishTurn)
 	server.Handle(methods, api.MethodListChats, history.listChats)
+	server.Handle(methods, api.MethodSearchChats, history.searchChats)
 	server.Handle(methods, api.MethodGetMessages, history.getMessages)
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
@@ -64,16 +56,7 @@ func (h *histories) getArchive(ctx context.Context, requested string) (*archive.
 	if id == "" || id != domain.VaultID(requested) {
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
 	}
-	return h.getVaultArchive(id), nil
-}
-
-func (h *histories) getVaultArchive(id domain.VaultID) *archive.Archive {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.stores[id] == nil {
-		h.stores[id] = archive.New(string(id), records.New(h.open(id)), h.clock)
-	}
-	return h.stores[id]
+	return h.vaults.GetArchive(requested), nil
 }
 
 func getError(err error) error {

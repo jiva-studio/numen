@@ -14,6 +14,7 @@ func TestHistoryContracts(t *testing.T) {
 		api.MethodAppendOutput: {CreateRequest: func() any { return &api.OutputRequest{} }, CreateResponse: func() any { return &struct{}{} }},
 		api.MethodFinishTurn:   {CreateRequest: func() any { return &api.OutputRequest{} }, CreateResponse: func() any { return &struct{}{} }},
 		api.MethodListChats:    {CreateRequest: func() any { return &api.ListChatsRequest{} }, CreateResponse: func() any { return &api.ListChatsResponse{} }},
+		api.MethodSearchChats:  {CreateRequest: func() any { return &api.SearchChatsRequest{} }, CreateResponse: func() any { return &api.SearchChatsResponse{} }},
 		api.MethodGetMessages:  {CreateRequest: func() any { return &api.GetMessagesRequest{} }, CreateResponse: func() any { return &api.GetMessagesResponse{} }},
 		api.MethodRenameChat:   {CreateRequest: func() any { return &api.RenameChatRequest{} }, CreateResponse: func() any { return &struct{}{} }},
 		api.MethodDeleteChat:   {CreateRequest: func() any { return &api.DeleteChatRequest{} }, CreateResponse: func() any { return &struct{}{} }},

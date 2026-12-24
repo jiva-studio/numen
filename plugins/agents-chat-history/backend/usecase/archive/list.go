@@ -12,6 +12,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
+const (
+	descending  = "desc"
+	messageDate = "lastMessageAt"
+)
+
 // Query orders a page of chat summaries.
 type Query struct {
 	Sort   string
@@ -20,7 +25,7 @@ type Query struct {
 	Cursor string
 }
 
-// List is a view of one catalogue revision.
+// List is a view of one catalog revision.
 type List struct {
 	Chats      []conversation.Summary
 	Revision   uint64
@@ -39,12 +44,12 @@ func getLimit(limit int) (int, error) {
 
 func (q Query) normalize() (Query, error) {
 	if q.Sort == "" {
-		q.Sort = "lastMessageAt"
+		q.Sort = messageDate
 	}
 	if q.Order == "" {
-		q.Order = "desc"
+		q.Order = descending
 	}
-	if q.Sort != "lastMessageAt" && q.Sort != "lastModifiedAt" || q.Order != "asc" && q.Order != "desc" {
+	if q.Sort != messageDate && q.Sort != "lastModifiedAt" || q.Order != "asc" && q.Order != descending {
 		return Query{}, conversation.ErrInvalid
 	}
 	limit, err := getLimit(q.Limit)
@@ -61,7 +66,7 @@ func (q Query) getDate(s conversation.Summary) time.Time {
 
 func (q Query) compare(left, right conversation.Summary) int {
 	order := q.getDate(left).Compare(q.getDate(right))
-	if q.Order == "desc" {
+	if q.Order == descending {
 		order = -order
 	}
 	if order == 0 {
@@ -70,16 +75,16 @@ func (q Query) compare(left, right conversation.Summary) int {
 	return order
 }
 
-func (a *Archive) getCursor(query Query, revision uint64, id string) string {
-	raw := fmt.Sprintf("%s\x00%s\x00%s\x00%d\x00%s", a.vaultID, query.Sort, query.Order, revision, id)
+func (q Query) getCursor(vaultID string, revision uint64, id string) string {
+	raw := fmt.Sprintf("%s\x00%s\x00%s\x00%d\x00%s", vaultID, q.Sort, q.Order, revision, id)
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
-func (a *Archive) getStart(query Query, revision uint64, rows []conversation.Summary) (int, error) {
-	if query.Cursor == "" {
+func (q Query) getStart(vaultID string, revision uint64, rows []conversation.Summary) (int, error) {
+	if q.Cursor == "" {
 		return 0, nil
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(query.Cursor)
+	raw, err := base64.RawURLEncoding.DecodeString(q.Cursor)
 	if err != nil {
 		return 0, conversation.ErrInvalid
 	}
@@ -87,7 +92,7 @@ func (a *Archive) getStart(query Query, revision uint64, rows []conversation.Sum
 	if !conversation.IsID(id) {
 		return 0, conversation.ErrInvalid
 	}
-	if query.Cursor != a.getCursor(query, revision, id) {
+	if q.Cursor != q.getCursor(vaultID, revision, id) {
 		return 0, conversation.ErrConflict
 	}
 	for i, row := range rows {
@@ -98,7 +103,7 @@ func (a *Archive) getStart(query Query, revision uint64, rows []conversation.Sum
 	return 0, conversation.ErrConflict
 }
 
-// ListChats reads metadata only. A changed catalogue requires a new first page.
+// ListChats reads metadata only. A changed catalog requires a new first page.
 func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	query, err := query.normalize()
 	if err != nil {
@@ -106,23 +111,28 @@ func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return List{}, err
 	}
-	rows := make([]conversation.Summary, 0, len(catalogue.Chats))
-	for _, chat := range catalogue.Chats {
-		rows = append(rows, chat.Summary)
-	}
-	slices.SortFunc(rows, query.compare)
-	start, err := a.getStart(query, catalogue.Revision, rows)
+	rows := query.getSummaries(catalog)
+	start, err := query.getStart(a.vaultID, catalog.Revision, rows)
 	if err != nil {
 		return List{}, err
 	}
 	end := min(len(rows), start+query.Limit)
-	page := List{Chats: rows[start:end], Revision: catalogue.Revision, NextCursor: ""}
+	page := List{Chats: rows[start:end], Revision: catalog.Revision, NextCursor: ""}
 	if end < len(rows) {
-		page.NextCursor = a.getCursor(query, catalogue.Revision, rows[end-1].ChatID)
+		page.NextCursor = query.getCursor(a.vaultID, catalog.Revision, rows[end-1].ChatID)
 	}
 	return page, nil
+}
+
+func (q Query) getSummaries(catalog conversation.Catalog) []conversation.Summary {
+	rows := make([]conversation.Summary, 0, len(catalog.Chats))
+	for _, chat := range catalog.Chats {
+		rows = append(rows, chat.Summary)
+	}
+	slices.SortFunc(rows, q.compare)
+	return rows
 }

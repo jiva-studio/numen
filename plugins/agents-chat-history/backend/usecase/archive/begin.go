@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // Start identifies the intended question and the answer to reserve.
@@ -41,15 +42,15 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	if !start.isValid() {
 		return Receipt{}, conversation.ErrInvalid
 	}
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return Receipt{}, err
 	}
-	if catalogue.Deleted[start.ChatID] {
+	if catalog.Deleted[start.ChatID] {
 		return Receipt{}, conversation.ErrMissing
 	}
-	chat := catalogue.Chats[start.ChatID]
-	receipt := Receipt{IsStarted: false, ChatID: start.ChatID, RunID: start.Reference.RunID, AnswerID: start.Reference.AnswerID, Revision: catalogue.Revision}
+	chat := catalog.Chats[start.ChatID]
+	receipt := Receipt{IsStarted: false, ChatID: start.ChatID, RunID: start.Reference.RunID, AnswerID: start.Reference.AnswerID, Revision: catalog.Revision}
 	if isRetry, err := a.checkStart(ctx, start, chat); err != nil || isRetry {
 		return receipt, err
 	}
@@ -64,7 +65,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	turn := conversation.Turn{Summary: summary, Reference: start.Reference, ParentID: start.ParentID, Question: start.Text,
 		WrittenAt: now, Agent: start.Agent, Model: start.Model, Status: conversation.Pending,
 		Answer: "", AnsweredAt: time.Time{}, Sequence: 0, LastChunk: "", Failure: "", Parts: 0}
-	if err := a.save(ctx, catalogue, len(chat.Turns), turn); err != nil {
+	if err := a.save(ctx, catalog, len(chat.Turns), turn); err != nil {
 		return Receipt{}, err
 	}
 	receipt.IsStarted = true
@@ -76,7 +77,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation.Chat) (bool, error) {
 	for pos, ref := range chat.Turns {
 		if ref.RunID == start.Reference.RunID {
-			return true, a.checkRetry(ctx, start, pos)
+			return true, start.checkRetry(ctx, a.records, pos)
 		}
 		if ref.HasMessage(start.Reference.QuestionID) || ref.HasMessage(start.Reference.AnswerID) {
 			return false, conversation.ErrConflict
@@ -98,12 +99,12 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 	return false, nil
 }
 
-func (a *Archive) checkRetry(ctx context.Context, start Start, pos int) error {
-	saved, err := a.records.ReadTurn(ctx, start.ChatID, pos, false)
+func (s Start) checkRetry(ctx context.Context, records ports.Records, pos int) error {
+	saved, err := records.ReadTurn(ctx, s.ChatID, pos, false)
 	if err != nil {
 		return err
 	}
-	if saved.Reference != start.Reference || saved.Question != start.Text || saved.ParentID != start.ParentID {
+	if saved.Reference != s.Reference || saved.Question != s.Text || saved.ParentID != s.ParentID {
 		return conversation.ErrConflict
 	}
 	return nil

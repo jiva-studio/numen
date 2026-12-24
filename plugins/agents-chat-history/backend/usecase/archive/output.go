@@ -64,11 +64,11 @@ func (a *Archive) saveOutput(ctx context.Context, output Output) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return err
 	}
-	chat, ok := catalogue.Chats[output.ChatID]
+	chat, ok := catalog.Chats[output.ChatID]
 	if !ok {
 		return conversation.ErrMissing
 	}
@@ -86,7 +86,7 @@ func (a *Archive) saveOutput(ctx context.Context, output Output) error {
 			return conversation.ErrConflict
 		}
 		turn = output.apply(turn, digest, a.clock.Now().UTC())
-		if err := a.save(ctx, catalogue, pos, turn); err != nil {
+		if err := a.save(ctx, catalog, pos, turn); err != nil {
 			return err
 		}
 	}
@@ -96,22 +96,22 @@ func (a *Archive) saveOutput(ctx context.Context, output Output) error {
 	return nil
 }
 
-func (output Output) apply(turn conversation.Turn, digest string, now time.Time) conversation.Turn {
-	if turn.AnsweredAt.IsZero() && output.Text != "" {
+func (o Output) apply(turn conversation.Turn, digest string, now time.Time) conversation.Turn {
+	if turn.AnsweredAt.IsZero() && o.Text != "" {
 		turn.AnsweredAt = now
 		turn.Summary.LastMessageAt = now
 	}
 	turn.Summary.LastModifiedAt = now
-	turn.Answer += output.Text
-	turn.Status = output.Status
-	turn.Failure = output.Failure
-	turn.Sequence = output.Sequence
+	turn.Answer += o.Text
+	turn.Status = o.Status
+	turn.Failure = o.Failure
+	turn.Sequence = o.Sequence
 	turn.LastChunk = digest
-	if output.Agent != "" {
-		turn.Agent = output.Agent
+	if o.Agent != "" {
+		turn.Agent = o.Agent
 	}
-	if output.Model != "" {
-		turn.Model = output.Model
+	if o.Model != "" {
+		turn.Model = o.Model
 	}
 	return turn
 }
