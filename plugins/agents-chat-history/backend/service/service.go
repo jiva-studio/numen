@@ -56,7 +56,7 @@ func (h *histories) getArchive(ctx context.Context, requested string) (*archive.
 	if id == "" || id != domain.VaultID(requested) {
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
 	}
-	return h.vaults.GetArchive(requested), nil
+	return h.vaults.GetArchive(ctx, requested), nil
 }
 
 func getError(err error) error {

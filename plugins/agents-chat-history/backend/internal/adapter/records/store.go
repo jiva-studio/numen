@@ -118,11 +118,11 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, posit
 	if err := s.writeParts(ctx, position, &turn); err != nil {
 		return err
 	}
-	encoded, err := encodeTurn(turn)
+	stored, err := encodeTurn(turn)
 	if err != nil {
 		return err
 	}
-	if err := writeValue(ctx, s.folder, getTurnName(turn.Summary.ChatID, position), encoded); err != nil {
+	if err := writeValue(ctx, s.folder, getTurnName(turn.Summary.ChatID, position), stored); err != nil {
 		return err
 	}
 	return s.finishWrite(ctx, catalog)

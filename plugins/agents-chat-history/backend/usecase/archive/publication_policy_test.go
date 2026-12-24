@@ -68,7 +68,7 @@ func TestPublicationClearPrecedesRebuildEvenAfterRapidReenable(t *testing.T) {
 	}
 	reconcileOnce(t, worker)
 	v.Configure(map[string]string{"searchEnabled": "false"})
-	a := v.GetArchive("writing")
+	a := v.GetArchive(t.Context(), "writing")
 	if err := a.Rename(t.Context(), publicationChat, "Atlas"); err != nil {
 		t.Fatal(err)
 	}
