@@ -1,36 +1,24 @@
 package core_test
 
 import (
-	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 )
 
-func deleteChatData(t *testing.T, phone *phone, vaultID string) int {
+func deleteChatData(t *testing.T, phone *phone, vaultID string) error {
 	t.Helper()
-	path := numenv1connect.PluginDataServiceDeletePluginDataProcedure
-	url := fmt.Sprintf("http://127.0.0.1:%d%s", phone.port, path)
-	body := strings.NewReader(fmt.Sprintf(`{"pluginId":%q}`, chatapi.Service))
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer "+phone.core.Token())
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Connect-Protocol-Version", "1")
-	req.Header.Set("Numen-Vault", vaultID)
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := res.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return res.StatusCode
+	client, address := newPhoneClient(phone)
+	data := numenv1connect.NewPluginDataServiceClient(client, address, connect.WithProtoJSON())
+	req := connect.NewRequest(&v1.DeletePluginDataRequest{PluginId: chatapi.Service})
+	req.Header().Set("Numen-Vault", vaultID)
+	_, err := data.DeletePluginData(t.Context(), req)
+	return err
 }
 
 func TestDeleteChatDataChecksTheVaultAndFencesLateReplies(t *testing.T) {
@@ -43,15 +31,15 @@ func TestDeleteChatDataChecksTheVaultAndFencesLateReplies(t *testing.T) {
 		ParentID: "", Text: "Article draft", Agent: "numen", Model: "local",
 	}
 	p.ask(t, service+chatapi.MethodBeginTurn, start)
-	if got := deleteChatData(t, p, "another"); got != http.StatusPreconditionFailed {
-		t.Fatalf("another vault: %d", got)
+	if err := deleteChatData(t, p, "another"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("another vault: %v", err)
 	}
 	query := map[string]any{"vaultId": vaultID}
 	if list := p.ask(t, service+chatapi.MethodListChats, query); len(asList(t, list["chats"])) != 1 {
 		t.Fatalf("history after rejected delete: %v", list)
 	}
-	if got := deleteChatData(t, p, vaultID); got != http.StatusOK {
-		t.Fatalf("delete: %d", got)
+	if err := deleteChatData(t, p, vaultID); err != nil {
+		t.Fatalf("delete: %v", err)
 	}
 	if list := p.ask(t, service+chatapi.MethodListChats, query); len(asList(t, list["chats"])) != 0 {
 		t.Fatalf("history after delete: %v", list)

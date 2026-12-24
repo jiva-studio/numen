@@ -45,13 +45,14 @@ type IndexPlan struct {
 }
 
 type TextSearch struct {
+	PluginReader func() sourceport.PluginReader
 	VaultReaders vaultport.VaultReaders
 	TextReaders  textport.Readers
 	Workers      int
 }
 
 func NewTextSearch(plan IndexPlan, workers int) TextSearch {
-	return TextSearch{VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
+	return TextSearch{PluginReader: plan.PluginReader, VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
 }
 
 func CutNotes(c ChunkPolicy) chunking.CutNotes {
