@@ -263,7 +263,7 @@ func TestAUserRequestGoesBeforeWaitingRecordingsAfterTheFirstRequestFails(t *tes
 			s.vault.WriteFile(path, path)
 		}
 		for _, path := range []string{first, automatic} {
-			if state, err := s.transcriber.StartInBackground(t.Context(), vault, path); err != nil || state != transcribe.StateStarted {
+			if state, err := s.transcriber.StartInBackground(t.Context(), vault, path, nil); err != nil || state != transcribe.StateStarted {
 				t.Fatalf("start %s: state %v, error %v", path, state, err)
 			}
 			synctest.Wait()
@@ -308,7 +308,7 @@ func TestCloseEndsWaitingTasksBeforeTheyReadTheirRecordings(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if state, err := s.transcriber.StartInBackground(t.Context(), vault, "automatic.mp3"); err != nil || state != transcribe.StateStarted {
+		if state, err := s.transcriber.StartInBackground(t.Context(), vault, "automatic.mp3", nil); err != nil || state != transcribe.StateStarted {
 			t.Fatalf("automatic start: state %v, error %v", state, err)
 		}
 		if err := s.transcriber.Start(t.Context(), vault, "manual.mp3"); err != nil {

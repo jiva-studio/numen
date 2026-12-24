@@ -139,7 +139,7 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 		}
 		vault = shown
 	}
-	isStarted, err := t.start(ctx, vault, path, true, false)
+	isStarted, err := t.start(ctx, vault, path, true, nil)
 	if err != nil {
 		return err
 	}
@@ -150,9 +150,9 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 }
 
 // StartInBackground transcribes the recording as work the plugin started on its own, unless a run has it or its
-// transcript is done.
-func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string) (State, error) {
-	out, err := t.startWithVersionCheck(ctx, vault, path, false)
+// transcript is done. A failed version check after queuing calls retry before the run ends.
+func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string, retry func()) (State, error) {
+	out, err := t.startWithVersionCheck(ctx, vault, path, false, retry)
 	return out.State, err
 }
 
@@ -166,17 +166,19 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 		// gomutants:disable-next-line ERRORF_WRAP reason="errNoRecording is unexported and no code unwraps it, so the error reads the same either way"
 		return Outcome{}, fmt.Errorf("%s: %w", path, errNoRecording)
 	}
-	return t.startWithVersionCheck(ctx, vault, path, true)
+	return t.startWithVersionCheck(ctx, vault, path, true, nil)
 }
 
-func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (Outcome, error) {
+type versionCheck func(context.Context) (bool, error)
+
+func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, retry func()) (Outcome, error) {
 	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
 	if t.IsRunning(vault, path) {
 		return out, nil
 	}
 	// Listing versions can read the entire recording on a cache miss.
-	hasTurn := t.runs.reserveCheck()
-	if hasTurn {
+	var check versionCheck
+	if t.runs.reserveCheck() {
 		defer t.runs.releaseCheck()
 		checkCtx, cancel := t.runs.cancelOnClose(ctx)
 		defer cancel()
@@ -188,8 +190,16 @@ func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.Va
 			out.State, out.Version = StateDone, version
 			return out, nil
 		}
+	} else {
+		check = func(ctx context.Context) (bool, error) {
+			_, isDone, err := t.findDoneVersion(ctx, vault, path)
+			if err != nil && retry != nil {
+				retry()
+			}
+			return isDone, err
+		}
 	}
-	isStarted, err := t.start(ctx, vault, path, isUserStarted, !hasTurn)
+	isStarted, err := t.start(ctx, vault, path, isUserStarted, check)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -208,7 +218,7 @@ func getTaskID(vault domain.VaultID, path string) string {
 	return "compute-transcription:" + string(vault) + ":" + path
 }
 
-func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted, needsCheck bool) (bool, error) {
+func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, check versionCheck) (bool, error) {
 	taskID := getTaskID(vault, path)
 	isClaimed, err := t.runs.claim(taskID)
 	if err != nil || !isClaimed {
@@ -226,7 +236,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, err
 	}
 	t.runs.start(context.WithoutCancel(ctx), taskID, isUserStarted, func(runCtx context.Context) {
-		t.endTask(runCtx, task, t.run(runCtx, vault, path, needsCheck))
+		t.endTask(runCtx, task, t.run(runCtx, vault, path, check))
 	})
 	return true, nil
 }
@@ -247,12 +257,12 @@ func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
 	t.deps.Report("transcribe "+task.Detail, err)
 }
 
-func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string, needsCheck bool) error {
+func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string, check versionCheck) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if needsCheck {
-		_, isDone, err := t.findDoneVersion(ctx, vault, path)
+	if check != nil {
+		isDone, err := check(ctx)
 		if err != nil || isDone {
 			return err
 		}
