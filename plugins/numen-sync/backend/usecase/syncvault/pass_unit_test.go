@@ -1,17 +1,24 @@
 package syncvault
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/subscription"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/syncvaulttest"
 )
 
 // The keys of the warnings of a vault the steps of a pass raise.
@@ -189,6 +196,77 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 			t.Fatalf("run() err = %v, want %v", err, wantErr)
 		}
 	})
+}
+
+// fixturePass runs the pass of the fixture.
+type fixturePass struct{ f *passFixture }
+
+func (p fixturePass) Execute(ctx context.Context, _ domain.VaultID) error {
+	return p.f.use.run(ctx, p.f.p)
+}
+
+func (p fixturePass) Pull(ctx context.Context, _ domain.VaultID) error {
+	return p.f.use.pullOnly(ctx, p.f.p)
+}
+
+// subscriptionAnswer is what the server answers to a read of the subscription.
+type subscriptionAnswer struct {
+	phase subscriptiondomain.Phase
+	err   error
+}
+
+func (a subscriptionAnswer) GetSubscription(context.Context) (subscriptiondomain.State, error) {
+	return subscriptiondomain.State{Phase: a.phase}, a.err
+}
+
+func TestPassVault_ClearsTheSubscriptionWarningOnlyWhenTheReadFindsTheSubscriptionActive(t *testing.T) {
+	for _, one := range []struct {
+		name       string
+		answer     subscriptionAnswer
+		wantRaised bool
+	}{
+		{name: "ended", answer: subscriptionAnswer{phase: subscriptiondomain.PhaseReadOnly}, wantRaised: true},
+		{name: "a failed read", answer: subscriptionAnswer{err: errors.New("the server failed")}, wantRaised: true},
+		{name: "active", answer: subscriptionAnswer{phase: subscriptiondomain.PhaseActive}},
+	} {
+		f := newPassFixture(t)
+		reports := besthealth.New(f.health, func(string, error) {})
+		if err := reports.Report(t.Context(), health.Item{Key: subscriptiondomain.WarningKey, Severity: health.Error, Text: "Subscription ended"}); err != nil {
+			t.Fatal(err)
+		}
+		passes := round.NewRound(round.Deps{
+			Pass: fixturePass{f: f}, Host: &syncvaulttest.LoopHost{}, Links: f.state, Health: reports,
+			Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: one.answer, Health: reports}),
+			Describe: func(err error) string { return err.Error() }, Report: func(context.Context, domain.VaultID, error) {},
+		})
+
+		outcome, err := passes.PassVault(t.Context(), domain.Vault{ID: "vault-1", Name: "Notes"}, true, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(f.progress.Statuses) != 1 {
+			t.Fatalf("%s: outcome %+v with %d status writes, want a pass that ended well", one.name, outcome, len(f.progress.Statuses))
+		}
+		if _, isRaised := f.health.Reported[subscriptiondomain.WarningKey]; isRaised != one.wantRaised {
+			t.Errorf("%s: subscription warning raised %v, want %v", one.name, isRaised, one.wantRaised)
+		}
+		if isCleared := slices.Contains(f.health.Cleared, subscriptiondomain.WarningKey); isCleared == one.wantRaised {
+			t.Errorf("%s: subscription warning cleared %v, want %v", one.name, isCleared, !one.wantRaised)
+		}
+	}
+}
+
+func TestPassRun_KeepsTheSubscriptionWarningWhenThePassEndsWell(t *testing.T) {
+	f := newPassFixture(t)
+
+	if err := f.use.run(t.Context(), f.p); err != nil {
+		t.Fatal(err)
+	}
+
+	if slices.Contains(f.health.Cleared, subscriptiondomain.WarningKey) {
+		t.Errorf("cleared = %v, want the subscription warning left to the read of the subscription", f.health.Cleared)
+	}
 }
 
 func TestPassRunSecondPullAndFinish(t *testing.T) {

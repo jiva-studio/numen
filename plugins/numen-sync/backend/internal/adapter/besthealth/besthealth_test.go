@@ -86,3 +86,24 @@ func TestClearVaultClearsOnlyTheErrorsOfThatVault(t *testing.T) {
 		t.Fatalf("GetError after the errors of recipes were cleared = %q, want the error of journal", text)
 	}
 }
+
+func TestIsRaisedReportsAnItemOfAnySeverityUntilItIsCleared(t *testing.T) {
+	for _, severity := range []health.Severity{health.Warning, health.Error} {
+		reports := besthealth.New(accepting{}, func(string, error) {})
+		if reports.IsRaised("subscription-needed") {
+			t.Fatal("IsRaised before any report = true")
+		}
+		if err := reports.Report(t.Context(), health.Item{Key: "subscription-needed", Severity: severity, Text: "x"}); err != nil {
+			t.Fatal(err)
+		}
+		if !reports.IsRaised("subscription-needed") {
+			t.Errorf("IsRaised after a report at severity %v = false", severity)
+		}
+		if err := reports.Clear(t.Context(), "subscription-needed"); err != nil {
+			t.Fatal(err)
+		}
+		if reports.IsRaised("subscription-needed") {
+			t.Errorf("IsRaised after the clear at severity %v = true", severity)
+		}
+	}
+}

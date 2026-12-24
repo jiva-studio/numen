@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
@@ -1277,5 +1278,82 @@ func TestRunSync_BacksOffFurtherWhileTheSubscriptionReadKeepsFailing(t *testing.
 	}
 	if f.warn.Calls != 2 {
 		t.Errorf("subscription reads = %d, want 2", f.warn.Calls)
+	}
+}
+
+func raiseSubscriptionWarning(t *testing.T, f *runFixture) {
+	t.Helper()
+	if err := f.health.Report(t.Context(), health.Item{Key: subscriptiondomain.WarningKey, Severity: health.Error, Text: "Subscription ended"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunSync_ReadsTheSubscriptionAgainWhileItsWarningIsRaisedInARoundThatReadNone(t *testing.T) {
+	for _, one := range []struct {
+		name    string
+		prepare func(f *runFixture)
+	}{
+		{name: "no vault", prepare: func(*runFixture) {}},
+		{name: "no connected vault", prepare: func(f *runFixture) { f.host.Vaults = []domain.Vault{{ID: "Notes", Name: "Notes"}} }},
+		{name: "a failed vault", prepare: func(f *runFixture) {
+			f.addVault("Notes", 0)
+			f.pass.Run = func(context.Context, domain.VaultID) error { return errors.New("disk full") }
+		}},
+	} {
+		f := newRunFixture()
+		one.prepare(f)
+
+		if _, err := f.runRound(t.Context(), schedule{}, newTimerWake()); err != nil {
+			t.Fatal(err)
+		}
+		if f.warn.Calls != 0 {
+			t.Errorf("%s: %d subscription reads without the warning, want none", one.name, f.warn.Calls)
+		}
+		raiseSubscriptionWarning(t, f)
+		if _, err := f.runRound(t.Context(), schedule{}, newTimerWake()); err != nil {
+			t.Fatal(err)
+		}
+		if f.warn.Calls != 1 {
+			t.Errorf("%s: %d subscription reads with the warning raised, want 1", one.name, f.warn.Calls)
+		}
+	}
+}
+
+func TestRunSync_KeepsTheScheduleWhenTheSubscriptionReadOfARoundWithoutAConnectedVaultFails(t *testing.T) {
+	f := newRunFixture()
+	raiseSubscriptionWarning(t, f)
+	f.warn.Err = errors.New("the server failed")
+
+	plan, err := f.runRound(t.Context(), schedule{}, newTimerWake())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if plan.failures != 0 {
+		t.Errorf("failures = %d, want none", plan.failures)
+	}
+	if len(f.health.Reported) != 1 {
+		t.Errorf("reported = %+v, want only the subscription warning", f.health.Reported)
+	}
+}
+
+func TestRunSync_WaitsTheRetryAfterOfTheServerBeforeItReadsTheSubscriptionAgain(t *testing.T) {
+	f := newRunFixture()
+	raiseSubscriptionWarning(t, f)
+	f.warn.Err = sessiondomain.RateLimitedError{RetryAfter: 2 * time.Minute, Cause: nil}
+
+	plan, err := f.runRound(t.Context(), schedule{}, newTimerWake())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := f.clock.Now().Add(2 * time.Minute); !plan.retryAt.Equal(want) {
+		t.Fatalf("retryAt = %v, want %v", plan.retryAt, want)
+	}
+	if _, err := f.runRound(t.Context(), plan, newTimerWake()); err != nil {
+		t.Fatal(err)
+	}
+
+	if f.warn.Calls != 1 {
+		t.Errorf("subscription reads = %d, want none before the wait of the server ends", f.warn.Calls)
 	}
 }

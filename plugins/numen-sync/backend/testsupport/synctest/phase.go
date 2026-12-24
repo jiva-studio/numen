@@ -59,3 +59,6 @@ func (c *Computer) ShowPhase(t *testing.T, phase string) {
 	}
 	c.subscriptions = phaseSource{Subscriptions: cloud.NewSubscriptionAccess(c.Cloud), subscription: subscription}
 }
+
+// ShowSubscription makes the plugin of this computer read the subscription from the source.
+func (c *Computer) ShowSubscription(source ports.Subscriptions) { c.subscriptions = source }

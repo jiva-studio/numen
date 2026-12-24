@@ -42,6 +42,12 @@ type Warner interface {
 	Execute(ctx context.Context) error
 }
 
+// Health keeps the health items of the plugin and reports whether one is raised.
+type Health interface {
+	ports.Health
+	IsRaised(key string) bool
+}
+
 // Contact keeps how the last call to the sync server ended: nil when the server answered.
 type Contact interface {
 	Record(err error)
@@ -53,7 +59,7 @@ type Deps struct {
 	Pass     Pass
 	Host     ports.Host
 	Links    ports.Links
-	Health   ports.Health
+	Health   Health
 	Warn     Warner
 	Describe func(err error) string
 	Report   func(ctx context.Context, vault domain.VaultID, err error)
@@ -134,6 +140,19 @@ func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending, is
 // reached a connected vault, and returns how the read ended as the outcome of a pass over no vault.
 func (r *Round) ReadSubscription(ctx context.Context) (ports.PassOutcome, error) {
 	return finishVault(ctx, r, "", readSubscription(ctx, r), true, false)
+}
+
+// RecheckSubscription reads the subscription again while its warning is raised, for a round in which a vault failed or no
+// vault is connected. A read that fails is logged and keeps the warning; the wait its server named is returned.
+func (r *Round) RecheckSubscription(ctx context.Context) (time.Duration, error) {
+	if !r.warnings.health.IsRaised(subscriptiondomain.WarningKey) {
+		return 0, ctx.Err()
+	}
+	failed := readSubscription(ctx, r)
+	if err := ctx.Err(); err != nil || failed == nil {
+		return 0, err
+	}
+	return getRetryAfter(failed.err), nil
 }
 
 func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, bool, error) {
@@ -283,7 +302,7 @@ func (w warnings) record(err error) {
 
 // warnings raises and clears the warnings of a failed round, and records whether the round reached the server.
 type warnings struct {
-	health   ports.Health
+	health   Health
 	describe func(err error) string
 	contact  Contact
 }

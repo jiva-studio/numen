@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -185,14 +186,20 @@ func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
 	}
 }
 
-type recordingHealth struct{ items []health.Item }
+type recordingHealth struct {
+	items   []health.Item
+	cleared []string
+}
 
 func (h *recordingHealth) Report(_ context.Context, item health.Item) error {
 	h.items = append(h.items, item)
 	return nil
 }
 
-func (*recordingHealth) Clear(context.Context, string) error { return nil }
+func (h *recordingHealth) Clear(_ context.Context, key string) error {
+	h.cleared = append(h.cleared, key)
+	return nil
+}
 
 func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
 	for _, phase := range []accountv1.SubscriptionPhase{
@@ -211,6 +218,35 @@ func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
 		action := reports.items[0].Action
 		if action == nil || action.Command != "app:plugin.enable" || action.Values["plugin"] != "md.numen.account" || action.Title != "Enable Numen Account" {
 			t.Errorf("%v: action = %+v, want the one that enables Numen Account", phase, action)
+		}
+	}
+}
+
+func TestWarn_ClearsTheWarningOnlyForAnActiveSubscriptionOrADeviceWithoutAnAccount(t *testing.T) {
+	phase := func(phase accountv1.SubscriptionPhase) server {
+		return server{state: accountprotocol.Subscription{Phase: phase}}
+	}
+	for name, one := range map[string]struct {
+		server    server
+		wantClear bool
+	}{
+		"active":         {server: phase(accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE), wantClear: true},
+		"grace":          {server: phase(accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE)},
+		"read only":      {server: phase(accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY)},
+		"a failed read":  {server: server{err: accountprotocol.ErrUnreachable}},
+		"no identity":    {server: server{err: session.ErrNoIdentity}, wantClear: true},
+		"no Numen Sync":  {server: server{err: session.ErrSyncNotChosen}, wantClear: true},
+		"a refused call": {server: server{err: accountprotocol.ErrUnauthenticated}},
+	} {
+		reports := &recordingHealth{}
+
+		err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(one.server), Health: reports}).Execute(t.Context())
+
+		if !errors.Is(err, one.server.err) {
+			t.Errorf("%s: error = %v, want %v", name, err, one.server.err)
+		}
+		if isCleared := slices.Equal(reports.cleared, []string{domain.WarningKey}); isCleared != one.wantClear {
+			t.Errorf("%s: cleared = %v, want the warning cleared %v", name, reports.cleared, one.wantClear)
 		}
 	}
 }

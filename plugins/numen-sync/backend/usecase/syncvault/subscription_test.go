@@ -1,10 +1,13 @@
 package syncvault_test
 
 import (
+	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
+	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -84,4 +87,57 @@ func newGracePair(t *testing.T) *pair {
 	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	return &pair{server: server, a: a, b: b}
+}
+
+// changingSubscription is the subscription of the account, which a test ends and renews.
+type changingSubscription struct{ phase atomic.Int32 }
+
+func (s *changingSubscription) GetSubscription(context.Context) (subscriptiondomain.State, error) {
+	return subscriptiondomain.State{Phase: subscriptiondomain.Phase(s.phase.Load())}, nil
+}
+
+func startEndedRun(t *testing.T, p *pair) *changingSubscription {
+	t.Helper()
+	ended := &changingSubscription{}
+	ended.phase.Store(int32(subscriptiondomain.PhaseReadOnly))
+	p.a.ShowSubscription(ended)
+	startRun(t, p.a, p.a.NewWakes())
+	p.a.Clock.AwaitWait(t)
+	if !p.a.HasItemKey(keyNeeded) {
+		t.Fatalf("health items = %+v, want %s once the subscription ended", p.a.Health.List(), keyNeeded)
+	}
+	return ended
+}
+
+func TestRunSync_ClearsTheWarningOnceTheSubscriptionIsRenewed(t *testing.T) {
+	for _, one := range []struct {
+		name        string
+		isConnected bool
+	}{
+		{name: "with a connected vault", isConnected: true},
+		{name: "after the last vault was disconnected"},
+	} {
+		t.Run(one.name, func(t *testing.T) {
+			p := newPair(t)
+			subscription := startEndedRun(t, p)
+			if !one.isConnected {
+				if err := p.a.State.ForgetVault(t.Context(), source); err != nil {
+					t.Fatal(err)
+				}
+				p.a.Clock.Advance(interval)
+				p.a.Clock.AwaitWait(t)
+				if !p.a.HasItemKey(keyNeeded) {
+					t.Fatalf("health items = %+v, want %s until the renewal", p.a.Health.List(), keyNeeded)
+				}
+			}
+
+			subscription.phase.Store(int32(subscriptiondomain.PhaseActive))
+			p.a.Clock.Advance(interval)
+			p.a.Clock.AwaitWait(t)
+
+			if p.a.HasItemKey(keyNeeded) {
+				t.Errorf("health items = %+v, want no %s after the renewal", p.a.Health.List(), keyNeeded)
+			}
+		})
+	}
 }

@@ -9,11 +9,13 @@ import (
 )
 
 // Round lists the vaults, runs one pass over a vault at a time and reads the subscription once per round over every
-// vault, reporting health warnings and rate-limit waits.
+// vault, reporting health warnings and rate-limit waits. A round without that read rechecks a raised warning of the
+// subscription.
 type Round interface {
 	ListVaults(ctx context.Context) ([]domain.Vault, bool, error)
 	PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error)
 	ReadSubscription(ctx context.Context) (ports.PassOutcome, error)
+	RecheckSubscription(ctx context.Context) (time.Duration, error)
 	RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error
 	ClearRefused(ctx context.Context) error
 }
@@ -293,6 +295,9 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	passes.knownVaults = len(vaults)
 	plan = markAllStarted(u, plan)
 	if len(vaults) == 0 {
+		if plan, err = recheckSubscription(ctx, u, plan); err != nil {
+			return plan, err
+		}
 		return finishAllSuccess(ctx, u, plan, passes, false)
 	}
 	round := &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false, isConnected: false}
@@ -447,8 +452,14 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 	completed.isFailed = completed.isFailed || d.outcome.IsFailed
 	completed.isRefused = completed.isRefused || d.outcome.IsRefused
 	completed.isConnected = completed.isConnected || d.outcome.IsConnected
-	if len(completed.remaining) > 0 || completed.isFailed {
+	if len(completed.remaining) > 0 {
 		return plan, nil
+	}
+	if completed.isFailed || !completed.isConnected {
+		var err error
+		if plan, err = recheckSubscription(ctx, u, plan); err != nil || completed.isFailed {
+			return plan, err
+		}
 	}
 	if completed.isConnected {
 		read, isFailed, err := readSubscription(ctx, u, plan, passes)

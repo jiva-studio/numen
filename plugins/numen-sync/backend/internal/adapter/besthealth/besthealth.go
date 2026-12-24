@@ -13,18 +13,19 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
-// Health keeps the contract of ports.Health: Report and Clear return no error. It keeps the items at error severity
-// it raised and did not clear, in the order they were raised. It is safe for concurrent use.
+// Health keeps the contract of ports.Health: Report and Clear return no error. It keeps the keys of the items it
+// raised and did not clear, and those at error severity in the order they were raised. It is safe for concurrent use.
 type Health struct {
 	inner  ports.Health
 	warn   func(message string, err error)
 	mu     sync.Mutex
 	errors []health.Item
+	raised map[string]struct{}
 }
 
 // New returns a Health that hands items to inner and passes its errors to warn.
 func New(inner ports.Health, warn func(message string, err error)) *Health {
-	return &Health{inner: inner, warn: warn, mu: sync.Mutex{}, errors: nil}
+	return &Health{inner: inner, warn: warn, mu: sync.Mutex{}, errors: nil, raised: map[string]struct{}{}}
 }
 
 // Report raises the item and logs the error of the host.
@@ -38,7 +39,7 @@ func (h *Health) Report(ctx context.Context, item health.Item) error {
 
 // Clear removes the item and logs the error of the host.
 func (h *Health) Clear(ctx context.Context, key string) error {
-	h.keep(health.Item{Key: key, Severity: health.Warning, Text: "", Detail: "", Action: nil})
+	h.drop(key)
 	if err := h.inner.Clear(ctx, key); err != nil {
 		h.warn("clearing the health item "+key+" failed", err)
 	}
@@ -73,9 +74,25 @@ func (h *Health) GetError() string {
 	return h.errors[0].Text
 }
 
+// IsRaised reports whether an item is raised under the key.
+func (h *Health) IsRaised(key string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, isRaised := h.raised[key]
+	return isRaised
+}
+
+func (h *Health) drop(key string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.raised, key)
+	h.errors = slices.DeleteFunc(h.errors, func(one health.Item) bool { return one.Key == key })
+}
+
 func (h *Health) keep(item health.Item) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.raised[item.Key] = struct{}{}
 	at := slices.IndexFunc(h.errors, func(one health.Item) bool { return one.Key == item.Key })
 	switch {
 	case item.Severity != health.Error && at >= 0:

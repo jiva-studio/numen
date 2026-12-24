@@ -100,11 +100,9 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 	return err
 }
 
-// Report raises the warnings of what a pass over the vault found and clears those of what it did not.
+// Report raises the warnings of what a pass over the vault found and clears those of what it did not. The warning of the
+// subscription stays: a pass ends well without a subscription too.
 func (r *Reporter) Report(ctx context.Context, id hostdomain.VaultID, found ports.PassFindings) error {
-	if err := r.health.Clear(ctx, domain.WarningKey); err != nil {
-		return err
-	}
 	for _, key := range []string{keyUploadReservationsFull, keyStorageFull, keyOtherIdentity} {
 		if err := r.health.Clear(ctx, getKey(key, id)); err != nil {
 			return err

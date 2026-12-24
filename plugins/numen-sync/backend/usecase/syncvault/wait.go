@@ -267,3 +267,11 @@ func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *ac
 	}
 	return plan, true, nil
 }
+
+func recheckSubscription(ctx context.Context, u *RunSync, plan schedule) (schedule, error) {
+	if u.deps.Clock.Now().Before(plan.retryAt) {
+		return plan, nil
+	}
+	retryAfter, err := u.deps.Round.RecheckSubscription(ctx)
+	return extendRetryAfter(u.deps.Clock.Now(), plan, retryAfter), err
+}
