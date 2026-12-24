@@ -166,6 +166,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const clients = createMobileClients(transport)
   // The stored usage and subscription load while the reads below run, so the first opening finds them.
   const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
+  runInBackground(subscription.refresh(), reportFailure)
   const health = createPluginHealthApi(transport)
   const readLimitLine = createLimitLineReader(health)
   const vaults = createVaultApi(clients, dir)
