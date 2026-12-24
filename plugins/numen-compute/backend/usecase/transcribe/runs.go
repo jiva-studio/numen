@@ -2,21 +2,32 @@ package transcribe
 
 import (
 	"context"
+	"errors"
 	"sync"
+
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/recordingqueue"
 )
 
-// runs are the claims of the transcriptions under way: of a run by its task id, and of the bytes a run sends by
-// their vault and hash. The channel of a claim is closed at its release. A claimed run is counted in wg until it
-// ends; after close no run is claimed and the contexts of cancelOnClose end.
+var errClosed = errors.New("the transcriptions are closed")
+
+// runs serializes version checks and transcriptions. Close waits for every claim and preliminary check.
 type runs struct {
 	closing chan struct{}
 	mu      sync.Mutex
-	claims  map[string]chan struct{}
+	queue   *recordingqueue.Queue[chan struct{}]
 	wg      sync.WaitGroup
 }
 
 func newRuns() *runs {
-	return &runs{closing: make(chan struct{}), mu: sync.Mutex{}, claims: map[string]chan struct{}{}, wg: sync.WaitGroup{}}
+	return &runs{
+		closing: make(chan struct{}), mu: sync.Mutex{}, queue: recordingqueue.New[chan struct{}](), wg: sync.WaitGroup{},
+	}
+}
+
+func (r *runs) isRunning(taskID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.queue.IsRunning(taskID)
 }
 
 func (r *runs) claim(taskID string) (bool, error) {
@@ -26,50 +37,72 @@ func (r *runs) claim(taskID string) (bool, error) {
 		// gomutants:disable-next-line RETURN_TRUE reason="the one caller returns the error before it reads whether the run was claimed"
 		return false, errClosed
 	}
-	if _, isHeld := r.claims[taskID]; isHeld {
+	if !r.queue.Claim(taskID) {
 		return false, nil
 	}
-	r.claims[taskID] = make(chan struct{})
 	r.wg.Add(1)
 	return true, nil
 }
 
-func (r *runs) claimContent(ctx context.Context, key string) (func(), error) {
-	for {
-		r.mu.Lock()
-		held, isHeld := r.claims[key]
-		if !isHeld {
-			r.claims[key] = make(chan struct{})
-			r.mu.Unlock()
-			return func() { r.release(key) }, nil
-		}
-		r.mu.Unlock()
+func (r *runs) reserveCheck() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.isClosed() || !r.queue.Reserve() {
+		return false
+	}
+	r.wg.Add(1)
+	return true
+}
+
+func (r *runs) releaseCheck() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.startNext()
+	r.wg.Done()
+}
+
+func (r *runs) start(ctx context.Context, taskID string, isUserStarted bool, run func(context.Context)) {
+	turn := make(chan struct{})
+	r.mu.Lock()
+	if !r.isClosed() && r.queue.Enqueue(turn, isUserStarted) {
+		close(turn)
+	}
+	r.mu.Unlock()
+	go func() {
 		select {
-		case <-held:
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		case <-turn:
+			defer r.release(taskID, true)
+		case <-r.closing:
+			defer r.release(taskID, false)
 		}
-	}
+		runCtx, cancel := r.cancelOnClose(ctx)
+		defer cancel()
+		run(runCtx)
+	}()
 }
 
-func (r *runs) release(key string) {
+func (r *runs) release(taskID string, hasTurn bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if held, isHeld := r.claims[key]; isHeld {
-		close(held)
-		delete(r.claims, key)
+	r.queue.Release(taskID)
+	if hasTurn {
+		r.startNext()
 	}
+	r.wg.Done()
 }
 
-func (r *runs) isRunning(taskID string) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	_, isHeld := r.claims[taskID]
-	return isHeld
+func (r *runs) startNext() {
+	if next, ok := r.queue.Next(); ok {
+		close(next)
+	}
 }
 
 func (r *runs) cancelOnClose(ctx context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(ctx)
+	if r.isClosed() {
+		cancel()
+		return ctx, cancel
+	}
 	go func() {
 		select {
 		case <-r.closing:
@@ -84,6 +117,7 @@ func (r *runs) close() {
 	r.mu.Lock()
 	if !r.isClosed() {
 		close(r.closing)
+		r.queue.ClearWaiting()
 	}
 	r.mu.Unlock()
 	r.wg.Wait()

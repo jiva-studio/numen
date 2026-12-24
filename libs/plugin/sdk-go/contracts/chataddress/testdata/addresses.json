@@ -1,0 +1,95 @@
+[
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801",
+    "kind": "chat",
+    "chatId": "a0bc98ef-5049-4a38-8ce4-67c774afa801"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/ad202bda-c58c-4fbb-b70f-0612fdcfeb93",
+    "kind": "chat",
+    "chatId": "a0bc98ef-5049-4a38-8ce4-67c774afa801",
+    "messageId": "ad202bda-c58c-4fbb-b70f-0612fdcfeb93"
+  },
+  {
+    "href": "numen://chat/A0BC98EF-5049-4A38-8CE4-67C774AFA801/AD202BDA-C58C-4FBB-B70F-0612FDCFEB93",
+    "kind": "chat",
+    "chatId": "a0bc98ef-5049-4a38-8ce4-67c774afa801",
+    "messageId": "ad202bda-c58c-4fbb-b70f-0612fdcfeb93"
+  },
+  {
+    "href": "numen://chat",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/bad",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/ad202bda-c58c-4fbb-b70f-0612fdcfeb93/more",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801?start=1&length=2",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/ad202bda-c58c-4fbb-b70f-0612fdcfeb93#line",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/../ad202bda-c58c-4fbb-b70f-0612fdcfeb93",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/%2fa0bc98ef-5049-4a38-8ce4-67c774afa801",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef50494a388ce467c774afa801",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa80g",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/../ad202bda-c58c-4fbb-b70f-0612fdcfeb93",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat%2Fa0bc98ef-5049-4a38-8ce4-67c774afa801",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen://chat?start=1&length=4",
+    "kind": "invalid"
+  },
+  {
+    "href": "numen:library%2FA%20Book.pdf?start=62690&length=1246",
+    "kind": "other"
+  },
+  {
+    "href": "numen:chat/Essay.md",
+    "kind": "other"
+  },
+  {
+    "href": "numen://chatty/file.md",
+    "kind": "other"
+  },
+  {
+    "href": "https://example.org/chat",
+    "kind": "other"
+  },
+  {
+    "href": "note://hello",
+    "kind": "other"
+  }
+]

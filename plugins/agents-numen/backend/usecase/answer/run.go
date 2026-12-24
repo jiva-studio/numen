@@ -94,6 +94,9 @@ func (r *run) runTurn(ctx context.Context, messages []conversation.Message, cut 
 	stopped := turnResult{messages: messages, cut: cut, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}
 	var unsent error
 	emit := func(text string) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if text == "" {
 			return nil
 		}

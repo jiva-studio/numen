@@ -79,6 +79,17 @@ func (s *stubTextSearch) SearchText(_ context.Context, _ host.SearchResultQuery)
 	return nil, nil
 }
 
+func TestLibraryReadRejectsChatAddressesBeforeFileLookup(t *testing.T) {
+	uc := New(nil, nil, nil, nil, nil)
+	const uri = "numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/ad202bda-c58c-4fbb-b70f-0612fdcfeb93"
+	if _, err := uc.Read(t.Context(), ReadRequest{Path: uri}); err == nil || !strings.Contains(err.Error(), uri) {
+		t.Fatalf("chat address: %v", err)
+	}
+	if _, err := uc.Read(t.Context(), ReadRequest{Path: uri + "/extra"}); err == nil || err.Error() != "invalid chat address" {
+		t.Fatalf("invalid address: %v", err)
+	}
+}
+
 func TestReadPlainTextAndLengthBounds(t *testing.T) {
 	errList := errors.New("list error")
 	errRead := errors.New("read error")

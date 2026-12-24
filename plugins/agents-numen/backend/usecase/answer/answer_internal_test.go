@@ -20,15 +20,34 @@ type staticSettings struct{ value settings.Settings }
 
 func (s staticSettings) Get() settings.Settings { return s.value }
 
+func TestRestoreCompleteTurnsWithinBudget(t *testing.T) {
+	history := []conversation.Message{
+		{Role: "user", Text: "first"},
+		{Role: "assistant", Text: "old reply"},
+		{Role: "user", Text: "second"},
+		{Role: "assistant", Text: "recent reply"},
+	}
+	question := conversation.Message{Role: "user", Text: "continue"}
+	budget := historyBudget - measureMessages(history[2:]) - measureMessages([]conversation.Message{question})
+	instructions := string(make([]byte, budget-len("system")))
+	messages := getMessages(history, question.Text, "", []conversation.Tool{{Instructions: []string{instructions}}})
+	if len(messages) != 4 || messages[0].Role != "system" ||
+		messages[1].Role != "user" || messages[1].Text != "second" ||
+		messages[2].Role != "assistant" || messages[2].Text != "recent reply" ||
+		messages[3].Role != "user" || messages[3].Text != question.Text {
+		t.Fatalf("unexpected restored messages, count = %d", len(messages))
+	}
+}
+
 func TestRunningCancelsRemainingTasksOnClose(t *testing.T) {
-	r := &runningTasks{cancels: map[*context.CancelFunc]bool{}}
+	r := &runningTasks{cancels: map[*context.CancelFunc]conversation.TranscriptKey{}}
 
 	var firstCanceled, secondCanceled, thirdCanceled bool
 	var first context.CancelFunc = func() { firstCanceled = true }
 	var second context.CancelFunc = func() { secondCanceled = true }
 	var third context.CancelFunc = func() { thirdCanceled = true }
 
-	if !r.add(&first) || !r.add(&second) || !r.add(&third) {
+	if !r.add(&first, conversation.TranscriptKey{}) || !r.add(&second, conversation.TranscriptKey{}) || !r.add(&third, conversation.TranscriptKey{}) {
 		t.Fatal("add rejected a task before close")
 	}
 	r.remove(&second)
@@ -51,22 +70,31 @@ func TestHistoryIgnoresEmptyIDAndExpiresIdleOnAppend(t *testing.T) {
 	fakeClock.Set(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
 	h := newHistory(transcriptfile.New(noFolder, func(error) {}), fakeClock)
 
-	h.append("", []conversation.Message{{Role: "user", Text: "ephemeral"}})
+	if err := h.append(conversation.TranscriptKey{}, []conversation.Message{{Role: "user", Text: "ephemeral"}}); err != nil {
+		t.Fatal(err)
+	}
 	if len(h.conversations) != 0 {
 		t.Fatalf("len(conversations) = %d, want 0", len(h.conversations))
 	}
 
-	h.append("c1", []conversation.Message{{Role: "user", Text: "first"}})
+	first := conversation.TranscriptKey{ChatID: "c1"}
+	if err := h.append(first, []conversation.Message{{Role: "user", Text: "first"}}); err != nil {
+		t.Fatal(err)
+	}
 	fakeClock.Advance(20 * time.Minute)
-	h.append("c1", []conversation.Message{{Role: "assistant", Text: "second"}})
+	if err := h.append(first, []conversation.Message{{Role: "assistant", Text: "second"}}); err != nil {
+		t.Fatal(err)
+	}
 	fakeClock.Advance(20 * time.Minute)
-	if got := h.get("c1"); len(got) != 2 {
+	if got, err := h.get(first); err != nil || len(got) != 2 {
 		t.Fatalf("len(get(c1)) = %d, want 2", len(got))
 	}
 
 	fakeClock.Advance(10 * time.Minute)
-	h.append("c2", []conversation.Message{{Role: "user", Text: "fresh"}})
-	if _, isKept := h.conversations["c1"]; isKept {
+	if err := h.append(conversation.TranscriptKey{ChatID: "c2"}, []conversation.Message{{Role: "user", Text: "fresh"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, isKept := h.conversations[first]; isKept {
 		t.Error("expected idle c1 to be forgotten during append of c2")
 	}
 }

@@ -3,10 +3,12 @@ package transcribe_test
 import (
 	"context"
 	"errors"
-	"strconv"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -43,21 +45,29 @@ func (s *scriptedSessions) GetAccess(context.Context) (session.Access, error) {
 
 func (s *scriptedSessions) Refresh(context.Context, string) error { return nil }
 
-// recordingServer is the transcription service of the Compute server, answering each recording with the next
-// answer and counting the recordings it got.
+// recordingServer records each request and waits for firstResponse before answering the first one if set.
 type recordingServer struct {
-	mu      sync.Mutex
-	answers []error
-	count   int
+	mu            sync.Mutex
+	answers       []error
+	requests      []string
+	firstResponse chan struct{}
 }
 
-func (s *recordingServer) TranscribeRecording(context.Context, string, string, transcript.Recording) ([]transcript.Cue, error) {
+func (s *recordingServer) TranscribeRecording(ctx context.Context, _ string, _ string, rec transcript.Recording) ([]transcript.Cue, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.count++
+	s.requests = append(s.requests, string(rec.Content))
+	isFirst := len(s.requests) == 1
 	var err error
 	if len(s.answers) > 0 {
 		err, s.answers = s.answers[0], s.answers[1:]
+	}
+	s.mu.Unlock()
+	if isFirst && s.firstResponse != nil {
+		select {
+		case <-s.firstResponse:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	return []transcript.Cue{{Text: "The spring tide comes twice a month.", From: 240, To: 2500}}, err
 }
@@ -65,7 +75,7 @@ func (s *recordingServer) TranscribeRecording(context.Context, string, string, t
 func (s *recordingServer) countRecordings() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.count
+	return len(s.requests)
 }
 
 // refusedSelectors is a format of selectors that cannot encode a span.
@@ -77,10 +87,29 @@ func (refusedSelectors) EncodeSelector(int, int) (domain.Selector, error) {
 
 type scene struct {
 	vault       *hosttest.Vault
+	files       *vaultFiles
+	listings    *versionListings
 	store       *hosttest.Store
 	queue       *hosttest.Queue
 	server      *recordingServer
 	transcriber *transcribe.Transcriber
+}
+
+type versionListings struct {
+	mu    sync.Mutex
+	paths []string
+}
+
+type trackedVersions struct {
+	host.TextVersions
+	listings *versionListings
+}
+
+func (v trackedVersions) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {
+	v.listings.mu.Lock()
+	v.listings.paths = append(v.listings.paths, path)
+	v.listings.mu.Unlock()
+	return v.TextVersions.ListVersions(ctx, path)
 }
 
 func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer, format transcribe.TextFormat) *scene {
@@ -91,18 +120,22 @@ func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer,
 	texts := hosttest.NewTexts(vault.Vault().ID, transcribe.PluginID)
 	texts.SetStore(transcribe.PluginID, store)
 	queue := hosttest.NewQueue()
+	files := &vaultFiles{vault: vault}
+	listings := &versionListings{}
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
-			Files:     vaultFiles{vault: vault},
+			Files:     files,
 			GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-			GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-			Tasks:     queue,
-			Format:    format,
+			GetTexts: func(id domain.VaultID) host.TextVersions {
+				return trackedVersions{TextVersions: texts.With(id), listings: listings}
+			},
+			Tasks:  queue,
+			Format: format,
 		},
 		Sessions: sessions, Server: server, Report: func(string, error) {},
 	})
 	t.Cleanup(transcriber.Close)
-	return &scene{vault: vault, store: store, queue: queue, server: server, transcriber: transcriber}
+	return &scene{vault: vault, files: files, listings: listings, store: store, queue: queue, server: server, transcriber: transcriber}
 }
 
 func (s *scene) transcribe(t *testing.T) {
@@ -194,19 +227,99 @@ func TestARecordingIsNotSentAgainWithoutASessionAfterTheSignIn(t *testing.T) {
 type plainSelectors struct{}
 
 func (plainSelectors) EncodeSelector(from, to int) (domain.Selector, error) {
-	return domain.Selector(strconv.Itoa(from) + "-" + strconv.Itoa(to)), nil
+	return domain.Selector(fmt.Sprintf("[%d,%d]", from, to)), nil
 }
 
 // vaultFiles is the files of the one vault of the test host, which its window shows.
 type vaultFiles struct {
 	vault *hosttest.Vault
+	mu    sync.Mutex
+	reads []string
 }
 
-func (f vaultFiles) ReadFile(ctx context.Context, _ domain.VaultID, path string) ([]byte, error) {
+func (f *vaultFiles) ReadFile(ctx context.Context, _ domain.VaultID, path string) ([]byte, error) {
+	f.mu.Lock()
+	f.reads = append(f.reads, path)
+	f.mu.Unlock()
 	raw, _, err := f.vault.Read(ctx, path)
 	return raw, err
 }
 
-func (f vaultFiles) GetShownVaultID(context.Context) (domain.VaultID, error) {
+func (f *vaultFiles) GetShownVaultID(context.Context) (domain.VaultID, error) {
 	return f.vault.Vault().ID, nil
+}
+
+func TestAUserRequestGoesBeforeWaitingRecordingsAfterTheFirstRequestFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const (
+			first     = "first.mp3"
+			automatic = "automatic.mp3"
+			manual    = "manual.mp3"
+		)
+		server := &recordingServer{firstResponse: make(chan struct{}), answers: []error{errors.New("the server refused the first recording")}}
+		s := newScene(t, &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, server, plainSelectors{})
+		vault := s.vault.Vault().ID
+		for _, path := range []string{first, automatic, manual} {
+			s.vault.WriteFile(path, path)
+		}
+		for _, path := range []string{first, automatic} {
+			if state, err := s.transcriber.StartInBackground(t.Context(), vault, path, nil); err != nil || state != transcribe.StateStarted {
+				t.Fatalf("start %s: state %v, error %v", path, state, err)
+			}
+			synctest.Wait()
+		}
+		if outcome, err := s.transcriber.Create(t.Context(), vault, manual); err != nil || outcome.State != transcribe.StateStarted {
+			t.Fatalf("start %s: outcome %+v, error %v", manual, outcome, err)
+		}
+		if err := s.transcriber.Start(t.Context(), vault, automatic); !errors.Is(err, transcribe.ErrAlreadyTranscribing) {
+			t.Errorf("a duplicate start returned %v, want ErrAlreadyTranscribing", err)
+		}
+		synctest.Wait()
+		if tasks := s.queue.ListTasks(); len(tasks) != 3 {
+			t.Errorf("tasks while the server has the first recording: %+v, want three", tasks)
+		}
+		if !slices.Equal(s.listings.paths, []string{first}) {
+			t.Errorf("listed versions of %q before the first response, want only %s", s.listings.paths, first)
+		}
+		if !slices.Equal(s.files.reads, []string{first}) || !slices.Equal(server.requests, []string{first}) {
+			t.Errorf("before the first response, read %q and sent %q, want only %s", s.files.reads, server.requests, first)
+		}
+		close(server.firstResponse)
+		synctest.Wait()
+		want := []string{first, manual, automatic}
+		if !slices.Equal(s.listings.paths, want) {
+			t.Errorf("listed versions of %q, want %q", s.listings.paths, want)
+		}
+		if !slices.Equal(s.files.reads, want) || !slices.Equal(server.requests, want) {
+			t.Errorf("read %q and sent %q, want %q", s.files.reads, server.requests, want)
+		}
+		if failure := s.readFailure(t); failure != "the server refused the first recording" {
+			t.Errorf("the task failed with %q, want the first request's error", failure)
+		}
+	})
+}
+
+func TestCloseEndsWaitingTasksBeforeTheyReadTheirRecordings(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := &recordingServer{firstResponse: make(chan struct{})}
+		s := newScene(t, &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, server, plainSelectors{})
+		vault := s.vault.Vault().ID
+		if err := s.transcriber.Start(t.Context(), vault, lecture); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if state, err := s.transcriber.StartInBackground(t.Context(), vault, "automatic.mp3", nil); err != nil || state != transcribe.StateStarted {
+			t.Fatalf("automatic start: state %v, error %v", state, err)
+		}
+		if err := s.transcriber.Start(t.Context(), vault, "manual.mp3"); err != nil {
+			t.Fatal(err)
+		}
+		s.transcriber.Close()
+		if tasks := s.queue.ListTasks(); len(tasks) != 0 {
+			t.Errorf("tasks after closing: %+v, want none", tasks)
+		}
+		if !slices.Equal(s.files.reads, []string{lecture}) || server.countRecordings() != 1 {
+			t.Errorf("read %q and sent %d recordings, want only %s", s.files.reads, server.countRecordings(), lecture)
+		}
+	})
 }
