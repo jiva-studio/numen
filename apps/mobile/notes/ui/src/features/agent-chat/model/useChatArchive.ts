@@ -121,9 +121,9 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
     catalogue,
     opened,
     append,
-    search: (query: string, groupId?: string) =>
+    search: (query: string) =>
       search
-        ? search(query, groupId)
+        ? search(query)
         : Promise.resolve(asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })),
     open,
     readTarget: (target: { readonly chatId: string; readonly messageId?: string }, isCurrent: () => boolean) =>

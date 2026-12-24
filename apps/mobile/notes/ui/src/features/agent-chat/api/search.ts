@@ -21,19 +21,24 @@ function readMessages(rows: Awaited<ReturnType<MobileClients['search']['searchTe
 }
 
 export function createChatSearch(search: MobileClients['search'], owner: string): ChatSearch {
-  return async (query, groupId) => {
-    const request = { query, kinds: ['chat'], limit: LIMIT }
+  return async (query) => {
+    const request = {
+      query,
+      kinds: ['plugin'],
+      collectionFilter: { pluginId: owner, collection: 'chats' },
+      limit: LIMIT,
+    }
     try {
       const [names, text] = await Promise.all([
-        groupId ? undefined : search.searchNames(request),
-        search.searchText({ ...request, groupId: groupId ?? '', mode: SEARCH_MODE.HYBRID }),
+        search.searchNames(request),
+        search.searchText({ ...request, mode: SEARCH_MODE.HYBRID }),
       ])
       if (text.error !== WIRE_ERROR_CODE.UNSPECIFIED)
         return asFailure({ error: 'searchFailed', message: formatErrorCode(text.error) })
       const hits: ChatHit[] = []
-      for (const { target, title } of names?.matches ?? []) {
+      for (const { target, title, ranges } of names.matches) {
         if (isChat(target, owner))
-          hits.push({ chatId: target.groupId, title, excerpt: '', ranges: [] })
+          hits.push({ chatId: target.groupId, title, excerpt: '', ranges })
       }
       return asValue([...hits, ...readMessages(text.results, owner)])
     } catch (error) {
