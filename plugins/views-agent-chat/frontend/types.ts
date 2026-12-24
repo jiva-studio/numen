@@ -1,7 +1,7 @@
 /**
  * Types and interfaces for agent conversation tabs.
  */
-import type { ConnectionHost, TextLink, TextRange } from '@numen/plugin-sdk'
+import type { ConnectionHost, Failure, Result, TextLink, TextRange } from '@numen/plugin-sdk'
 import type { LinkPiece } from '@numen/ui'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 
@@ -50,6 +50,14 @@ export interface ChatTarget {
   readonly match?: { readonly revision: number; readonly span: MessageSpan }
 }
 
+export interface ChatHit extends ChatTarget {
+  readonly title: string
+  readonly excerpt: string
+  readonly ranges?: readonly TextRange[]
+}
+
+export type ChatSearch = (query: string) => Promise<Result<readonly ChatHit[], Failure>>
+
 export interface MessageFocus {
   readonly messageId: string
   readonly span?: MessageSpan
@@ -59,6 +67,7 @@ export interface MessageFocus {
 export interface AgentTabDeps {
   readonly history?: {
     readonly api: chathistory.ChatHistoryApi
+    readonly search: ChatSearch
     readonly chatId: string
     readonly open: (target: ChatTarget) => Promise<void>
     readonly start: () => Promise<void>

@@ -147,7 +147,7 @@ export function useAgentHistory(
     actions: {
       start: history.start,
       open: history.open,
-      search: (query: string) => api.searchChats({ query }),
+      search: history.search,
       rename: api.renameChat,
       remove: api.deleteChat,
     },

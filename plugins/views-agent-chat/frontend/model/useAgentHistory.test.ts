@@ -25,7 +25,6 @@ function createHistory() {
   }
   const api: chathistory.ChatHistoryApi = {
     listChats: async () => asValue({ chats: [], revision: 1, nextCursor: '' }),
-    searchChats: async () => asValue([]),
     getMessages: vi.fn(async () => asValue(page)),
     turns: {
       beginTurn: vi.fn(async (start: chathistory.TurnStart) => asValue({ ...start, isStarted: true, revision: 3 })),
@@ -39,7 +38,7 @@ function createHistory() {
     },
   }
   const history = scope.run(() => useAgentHistory({
-    api, chatId, open: async () => undefined, start: async () => undefined, close: () => undefined,
+    api, chatId, search: async () => asValue([]), open: async () => undefined, start: async () => undefined, close: () => undefined,
   }, conversation, null))!
   return { history, api, conversation, stop: () => scope.stop() }
 }

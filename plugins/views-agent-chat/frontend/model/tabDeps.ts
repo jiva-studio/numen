@@ -10,6 +10,7 @@ import type { chathistory } from '@numen/plugin-sdk/contracts'
 export interface AgentChatHost {
   readonly history?: {
     readonly api: chathistory.ChatHistoryApi
+    readonly search: NonNullable<AgentTabDeps['history']>['search']
     readonly open: (path: string) => Promise<string> | void
     readonly close: (id: string) => void
   }

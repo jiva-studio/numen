@@ -85,7 +85,7 @@ export function createAgentKind(
             navigation.open(target).catch(() => host.reportChatError?.(words.chatUnavailable))
           },
           history: {
-            api: host.history.api, chatId, open: navigation.open, start: navigation.start,
+            api: host.history.api, search: host.history.search, chatId, open: navigation.open, start: navigation.start,
             close: () => host.history?.close(id),
           },
         })

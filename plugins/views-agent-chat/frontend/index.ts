@@ -14,6 +14,7 @@ import { createSettingsOpener } from './model/settings'
 import { createAgentList, useAgentChoice } from './model/agents'
 import { WORDS } from './words'
 import { createChatHistoryApi } from './api/history'
+import { createChatSearch } from './api/search'
 import type { AgentTabState } from './model/useAgentConversation'
 
 export { AgentTab }
@@ -51,6 +52,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   const history = getVaultId() && host.tabs.open
     ? {
         api: createChatHistoryApi(getVaultId),
+        search: createChatSearch(host.search),
         open: (path: string) => host.tabs.open?.(AGENT, path),
         close: (id: string) => host.tabs.close(id),
       }

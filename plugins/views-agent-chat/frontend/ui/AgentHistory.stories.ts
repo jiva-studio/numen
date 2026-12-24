@@ -116,33 +116,6 @@ const createScreen = (hasChat: boolean) =>
               hasLater: false,
             })
           }
-          if (method === 'SearchChats' && 'query' in request && typeof request.query === 'string') {
-            const query = request.query.toLowerCase()
-            return asValue({
-              hits: chats.flatMap((chat) => {
-                const turns = getMessages(chat)
-                const titleMatches = chat.title.toLowerCase().includes(query)
-                  ? [
-                      {
-                        chatId: chat.chatId,
-                        title: chat.title,
-                        excerpt: turns.filter((m) => m.role === 'user').at(-1)?.text ?? '',
-                      },
-                    ]
-                  : []
-                const matches = turns
-                  .filter((m) => m.text.toLowerCase().includes(query))
-                  .map((m) => ({
-                    chatId: chat.chatId,
-                    messageId: m.messageId,
-                    title: chat.title,
-                    excerpt: m.text,
-                  }))
-                  .reverse()
-                return [...titleMatches, ...matches]
-              }),
-            })
-          }
           return asValue({})
         },
         async *stream(_, __, signal) {
@@ -163,6 +136,24 @@ const createScreen = (hasChat: boolean) =>
           ...createAgentTabDeps(createHost().host),
           history: {
             api,
+            search: async (text) => {
+              const query = text.toLowerCase()
+              return asValue(chats.flatMap((chat) => {
+                const names = chat.title.toLowerCase().includes(query)
+                  ? [{ chatId: chat.chatId, title: chat.title, excerpt: '' }]
+                  : []
+                const matches = getMessages(chat)
+                  .filter((message) => message.text.toLowerCase().includes(query))
+                  .map((message) => ({
+                    chatId: chat.chatId,
+                    messageId: message.messageId,
+                    title: chat.title,
+                    excerpt: message.text,
+                  }))
+                  .reverse()
+                return [...names, ...matches]
+              }))
+            },
             chatId,
             start: async () => {
               active.value = createTab(crypto.randomUUID(), false)

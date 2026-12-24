@@ -2,7 +2,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { getCurrentDate, reportFailure, runInBackground } from '@numen/ui'
 import { WORDS } from '../words'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
-import type { ChatTarget } from '../types'
+import type { ChatHit, ChatTarget } from '../types'
+import type { TextRange } from '@numen/plugin-sdk'
 import type { useAgentHistory } from './useAgentHistory'
 
 type History = ReturnType<typeof useAgentHistory>
@@ -27,10 +28,10 @@ function formatChatDate(instant: string) {
   return calendar.format(message) + ' · ' + time.format(message)
 }
 
-function getExcerpt(text: string, query: string) {
-  const start = text.toLowerCase().indexOf(query.toLowerCase())
+function getExcerpt(text: string, query: string, range?: TextRange) {
+  const start = range?.start ?? text.toLowerCase().indexOf(query.toLowerCase())
   if (start < 0) return { before: text, match: '', after: '' }
-  const end = start + query.length
+  const end = range?.end ?? start + query.length
   return {
     before: text.slice(0, start),
     match: text.slice(start, end),
@@ -41,7 +42,7 @@ function getExcerpt(text: string, query: string) {
 export function useHistoryRows(history: History) {
   const query = ref('')
   const term = computed(() => query.value.trim())
-  const hits = shallowRef<readonly chathistory.ChatHit[]>([])
+  const hits = shallowRef<readonly ChatHit[]>([])
   const isPending = ref(false)
   const error = ref('')
   const { catalogue } = history
@@ -50,8 +51,8 @@ export function useHistoryRows(history: History) {
       return hits.value.map((hit) => ({
         target: hit,
         text: hit.title,
-        title: getExcerpt(hit.title, term.value),
-        excerpt: getExcerpt(hit.excerpt, term.value),
+        title: getExcerpt(hit.title, term.value, hit.messageId ? undefined : hit.ranges?.[0]),
+        excerpt: getExcerpt(hit.excerpt, term.value, hit.messageId ? hit.ranges?.[0] : undefined),
         date: '',
       }))
     }
