@@ -51,20 +51,19 @@ type Catalog struct {
 
 // Turn is the durable record of a question and the answer reserved for it.
 type Turn struct {
-	Summary    Summary
-	Reference  Reference
-	ParentID   string
-	Question   string
-	WrittenAt  time.Time
-	Answer     string
-	AnsweredAt time.Time
-	Agent      string
-	Model      string
-	Status     string
-	Failure    string
-	Sequence   uint64
-	LastChunk  string
-	Parts      int
+	Summary      Summary
+	Reference    Reference
+	ParentID     string
+	Question     string
+	WrittenAt    time.Time
+	Answer       string
+	AnsweredAt   time.Time
+	Agent        string
+	Model        string
+	Status       string
+	Failure      string
+	Sequence     uint64
+	FinishDigest string
 }
 
 const (

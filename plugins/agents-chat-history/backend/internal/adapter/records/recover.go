@@ -2,76 +2,72 @@ package records
 
 import (
 	"context"
-	"fmt"
-	"strings"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
-func (s Store) recoverCatalog(ctx context.Context) (conversation.Catalog, error) {
+func (s Store) readEmptyCatalog(ctx context.Context) (conversation.Catalog, error) {
 	files, err := s.folder.List(ctx)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	found := conversation.Catalog{Revision: 0, Chats: map[string]conversation.Chat{}, Deleted: map[string]bool{}}
-	if err := s.readDeletions(ctx, files, &found); err != nil {
-		return conversation.Catalog{}, err
+	for _, file := range files {
+		if _, _, ok := parseTurnName(file.Name); ok {
+			return conversation.Catalog{}, conversation.ErrCorrupt
+		}
 	}
-	if err := s.readTurns(ctx, files, &found); err != nil {
-		return conversation.Catalog{}, err
+	return conversation.Catalog{Revision: 0, Chats: map[string]conversation.Chat{}, Deleted: map[string]bool{}}, nil
+}
+
+func (s Store) recoverOperation(ctx context.Context, pending storedCatalog) (conversation.Catalog, error) {
+	op := pending.Operation
+	if !conversation.IsID(op.ChatID) {
+		return conversation.Catalog{}, conversation.ErrCorrupt
 	}
-	if len(files) == 0 {
-		return found, nil
-	}
-	if err := s.beginWrite(ctx); err != nil {
-		return conversation.Catalog{}, err
-	}
-	for id := range found.Deleted {
-		if err := s.removeFiles(ctx, id); err != nil {
+	if op.Reference == nil {
+		if !pending.Deleted[op.ChatID] {
+			return conversation.Catalog{}, conversation.ErrCorrupt
+		}
+		if err := s.finishDeletion(ctx, pending); err != nil {
 			return conversation.Catalog{}, err
 		}
+		return pending.decode(), nil
 	}
-	if err := s.finishWrite(ctx, found); err != nil {
+	updated, err := s.recoverTurn(ctx, pending)
+	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	return found, nil
+	if err := s.writeCatalog(ctx, updated); err != nil {
+		return conversation.Catalog{}, err
+	}
+	return updated.decode(), nil
 }
 
-func (s Store) readTurns(ctx context.Context, files []host.StoreFile, found *conversation.Catalog) error {
-	for _, file := range files {
-		id, position, ok := parseTurnName(file.Name)
-		if !ok || found.Deleted[id] {
-			continue
-		}
-		turn, err := s.ReadTurn(ctx, id, position, false)
-		if err != nil {
-			return err
-		}
-		chat := found.Chats[id]
-		if position != len(chat.Turns) {
-			return fmt.Errorf("%w: missing turn in %s", conversation.ErrCorrupt, id)
-		}
-		chat.Summary = turn.Summary
-		chat.Turns = append(chat.Turns, turn.Reference)
-		found.Chats[id] = chat
-		found.Revision = max(found.Revision, turn.Summary.Revision)
+func (s Store) recoverTurn(ctx context.Context, pending storedCatalog) (storedCatalog, error) {
+	op := pending.Operation
+	chat := pending.Chats[op.ChatID]
+	if pending.Deleted[op.ChatID] || op.Position < 0 || op.Position > len(chat.Turns) {
+		return storedCatalog{}, conversation.ErrCorrupt
 	}
-	return nil
-}
-
-func (s Store) readDeletions(ctx context.Context, files []host.StoreFile, found *conversation.Catalog) error {
-	for _, file := range files {
-		id, ok := strings.CutPrefix(file.Name, "deleted-")
-		if !ok || !conversation.IsID(id) {
-			continue
-		}
-		revision, err := readValue[uint64](ctx, s.folder, file.Name)
-		if err != nil {
-			return err
-		}
-		found.Revision = max(found.Revision, revision)
-		found.Deleted[id] = true
+	turn, err := s.ReadTurn(ctx, op.ChatID, op.Position)
+	if errors.Is(err, host.ErrNotExist) && op.Position == len(chat.Turns) {
+		pending.Operation = nil
+		return pending, nil
 	}
-	return nil
+	if err != nil {
+		return storedCatalog{}, err
+	}
+	if storedReference(turn.Reference) != *op.Reference {
+		return storedCatalog{}, conversation.ErrCorrupt
+	}
+	if turn.Summary.Revision == pending.Revision+1 {
+		return pending.applyTurn(turn), nil
+	}
+	if op.Position < len(chat.Turns) && turn.Summary.Revision == chat.Summary.Revision && chat.Turns[op.Position] == *op.Reference {
+		pending.Operation = nil
+		return pending, nil
+	}
+	return storedCatalog{}, conversation.ErrCorrupt
 }

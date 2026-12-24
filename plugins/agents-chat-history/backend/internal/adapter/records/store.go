@@ -14,10 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
-const (
-	catalogFile = "catalog.json"
-	pendingFile = "pending"
-)
+const catalogFile = "catalog.json"
 
 // Folder is one plugin store bound to a vault.
 type Folder interface {
@@ -37,10 +34,6 @@ func New(folder Folder) Store {
 
 func getTurnName(chatID string, position int) string {
 	return fmt.Sprintf("turn-%s-%016d.json", chatID, position)
-}
-
-func getDeletionName(chatID string) string {
-	return "deleted-" + chatID
 }
 
 func readValue[T any](ctx context.Context, folder Folder, name string) (T, error) {
@@ -68,89 +61,126 @@ type catalogFileData struct {
 	Checksum [32]byte        `json:"checksum"`
 }
 
-// ReadCatalog checks the commit marker before trusting the derived list.
+// ReadCatalog resolves an unfinished operation before returning the list.
 func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
-	_, err := s.folder.Read(ctx, pendingFile)
-	if err == nil {
-		return s.recoverCatalog(ctx)
-	}
-	if !errors.Is(err, host.ErrNotExist) {
-		return conversation.Catalog{}, err
-	}
 	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
-	if errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt) {
-		return s.recoverCatalog(ctx)
+	if errors.Is(err, host.ErrNotExist) {
+		return s.readEmptyCatalog(ctx)
 	}
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
 	var found storedCatalog
 	if sha256.Sum256(encoded.Contents) != encoded.Checksum || json.Unmarshal(encoded.Contents, &found) != nil || found.Chats == nil || found.Deleted == nil {
-		return s.recoverCatalog(ctx)
+		return conversation.Catalog{}, conversation.ErrCorrupt
+	}
+	if found.Operation != nil {
+		return s.recoverOperation(ctx, found)
 	}
 	return found.decode(), nil
 }
 
-func (s Store) beginWrite(ctx context.Context) error {
-	return s.folder.Write(ctx, pendingFile, []byte("1"))
-}
-
-func (s Store) finishWrite(ctx context.Context, catalog conversation.Catalog) error {
-	raw, err := json.Marshal(encodeCatalog(catalog))
+func (s Store) writeCatalog(ctx context.Context, catalog storedCatalog) error {
+	raw, err := json.Marshal(catalog)
 	if err != nil {
 		return err
 	}
-	if err := writeValue(ctx, s.folder, catalogFile, catalogFileData{Contents: raw, Checksum: sha256.Sum256(raw)}); err != nil {
-		return err
-	}
-	return s.folder.Delete(ctx, pendingFile)
+	return writeValue(ctx, s.folder, catalogFile, catalogFileData{Contents: raw, Checksum: sha256.Sum256(raw)})
 }
 
-// SaveTurn commits the turn in one file replacement. Its parts are in place before it becomes visible.
+// ReadTurn loads the question and its reserved answer from one file.
+func (s Store) ReadTurn(ctx context.Context, id string, position int) (conversation.Turn, error) {
+	stored, err := readValue[storedTurn](ctx, s.folder, getTurnName(id, position))
+	if err != nil {
+		return conversation.Turn{}, err
+	}
+	turn, err := stored.decode()
+	if err != nil {
+		return conversation.Turn{}, err
+	}
+	if turn.Summary.ChatID != id || !conversation.IsID(turn.Reference.RunID) ||
+		!conversation.IsID(turn.Reference.QuestionID) || !conversation.IsID(turn.Reference.AnswerID) {
+		return conversation.Turn{}, conversation.ErrCorrupt
+	}
+	return turn, nil
+}
+
+// SaveTurn records the intended replacement before writing the pair.
 func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, position int, turn conversation.Turn) error {
-	if err := s.beginWrite(ctx); err != nil {
-		return err
-	}
-	if err := s.writeParts(ctx, position, &turn); err != nil {
-		return err
-	}
 	stored, err := encodeTurn(turn)
 	if err != nil {
 		return err
 	}
-	if err := writeValue(ctx, s.folder, getTurnName(turn.Summary.ChatID, position), stored); err != nil {
+	id := turn.Summary.ChatID
+	ref := storedReference(turn.Reference)
+	pending := encodeCatalog(catalog)
+	pending.Operation = &operation{ChatID: id, Position: position, Reference: &ref}
+	if err := s.writeCatalog(ctx, pending); err != nil {
 		return err
 	}
-	return s.finishWrite(ctx, catalog)
+	if err := writeValue(ctx, s.folder, getTurnName(id, position), stored); err != nil {
+		return err
+	}
+	if err := s.checkIntent(ctx, pending); err != nil {
+		return err
+	}
+	return s.writeCatalog(ctx, pending.applyTurn(turn))
 }
 
-// DeleteChat records the deletion before removing any part of the chat.
+// checkIntent rejects a commit after the owner removed or replaced the catalog.
+func (s Store) checkIntent(ctx context.Context, pending storedCatalog) error {
+	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(pending)
+	if err != nil {
+		return err
+	}
+	if sha256.Sum256(raw) != encoded.Checksum || sha256.Sum256(encoded.Contents) != encoded.Checksum {
+		return conversation.ErrConflict
+	}
+	return nil
+}
+
+func (pending storedCatalog) applyTurn(turn conversation.Turn) storedCatalog {
+	op := pending.Operation
+	chat := pending.Chats[op.ChatID]
+	if op.Position == len(chat.Turns) {
+		chat.Turns = append(chat.Turns, *op.Reference)
+	}
+	chat.Summary = storedSummary(turn.Summary)
+	pending.Chats[op.ChatID] = chat
+	pending.Revision = turn.Summary.Revision
+	pending.Operation = nil
+	return pending
+}
+
+// DeleteChat hides the chat before removing its files.
 func (s Store) DeleteChat(ctx context.Context, catalog conversation.Catalog, id string) error {
-	if err := s.beginWrite(ctx); err != nil {
+	pending := encodeCatalog(catalog)
+	pending.Operation = &operation{ChatID: id, Position: 0, Reference: nil}
+	if err := s.writeCatalog(ctx, pending); err != nil {
 		return err
 	}
-	if err := writeValue(ctx, s.folder, getDeletionName(id), catalog.Revision); err != nil {
-		return err
-	}
-	if err := s.removeFiles(ctx, id); err != nil {
-		return err
-	}
-	return s.finishWrite(ctx, catalog)
+	return s.finishDeletion(ctx, pending)
 }
 
-func (s Store) removeFiles(ctx context.Context, id string) error {
+func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error {
 	files, err := s.folder.List(ctx)
 	if err != nil {
 		return err
 	}
 	for _, file := range files {
-		if strings.HasPrefix(file.Name, "turn-"+id+"-") || strings.HasPrefix(file.Name, "part-"+id+"-") {
-			if err := s.folder.Delete(ctx, file.Name); err != nil {
+		id, _, ok := parseTurnName(file.Name)
+		if ok && id == pending.Operation.ChatID {
+			if err := s.folder.Delete(ctx, file.Name); err != nil && !errors.Is(err, host.ErrNotExist) {
 				return err
 			}
 		}
 	}
-	return nil
+	pending.Operation = nil
+	return s.writeCatalog(ctx, pending)
 }
 
 func parseTurnName(name string) (string, int, bool) {

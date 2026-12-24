@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { asValue } from '@numen/result'
-import { createClient, type ChatHit, type Transport, type TurnStart } from './index'
+import { createClient, type Transport, type TurnStart } from './index'
 import { readChatPage, readMessagePage } from './read'
 
 function readFixture(method: string, kind = 'response'): unknown {
@@ -23,55 +23,17 @@ function createTransport(): Transport {
 }
 
 describe('chat history', () => {
-  it('searches the active vault and preserves title-only and message hits', async () => {
-    const transport = createTransport()
-    const calls: object[] = []
-    const client = createClient(() => 'writing', {
-      ...transport,
-      call: async (method, request) => {
-        calls.push({ method, request })
-        return transport.call(method, request)
-      },
-    })
-    const { hits } = readFixture('SearchChats') as { hits: readonly ChatHit[] }
-    const chatId = hits[0]!.chatId
-    expect(await client.searchChats({ query: 'wolves', chatId })).toEqual(asValue(hits))
-    expect(calls).toEqual([{ method: 'SearchChats', request: readFixture('SearchChats', 'request') }])
-    expect(await client.searchChats({ query: 'wolves' })).toEqual(asValue(hits))
-    expect(calls[1]).toEqual({ method: 'SearchChats', request: { query: 'wolves', vaultId: 'writing' } })
-  })
-
-  it('rejects search hits outside the chat or with an invalid message anchor', async () => {
-    const client = createClient(() => 'writing', createTransport())
-    expect(await client.searchChats({ query: 'wolves', chatId: 'other' })).toMatchObject({
-      ok: false,
-      error: { code: 'invalid_response' },
-    })
-    const { hits } = readFixture('SearchChats') as { hits: readonly ChatHit[] }
-    for (const bad of [
-      { ...hits[0], excerpt: '🐾'.repeat(257) },
-      { ...hits[1], messageId: 'other' },
-      { ...hits[1], excerpt: '🐾'.repeat(257) },
-    ]) {
-      const malformed = createClient(() => 'writing', {
-        ...createTransport(),
-        call: async () => asValue({ hits: [bad] }),
-      })
-      expect(await malformed.searchChats({ query: 'wolves' })).toMatchObject({ ok: false })
-    }
-  })
-
   it('keeps the revision of a chat distinct from changes elsewhere in its vault', () => {
     const page = readFixture('ListChats') as { chats: { sourceRevision: number; chatId: string }[] }
     const chat = page.chats[0]!
     expect(readChatPage({ ...page, revision: 7 })).toMatchObject({
       ok: true,
-      value: { revision: 7, chats: [{ sourceRevision: 3 }] },
+      value: { revision: 7, chats: [{ sourceRevision: 2 }] },
     })
     const messages = readFixture('GetMessages') as { chat: typeof chat }
     expect(readMessagePage({ ...messages, revision: 7 }, chat.chatId)).toMatchObject({
       ok: true,
-      value: { revision: 7, chat: { sourceRevision: 3 } },
+      value: { revision: 7, chat: { sourceRevision: 2 } },
     })
     for (const sourceRevision of [undefined, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
       expect(readChatPage({ ...page, chats: [{ ...chat, sourceRevision }] })).toMatchObject({ ok: false })
@@ -104,14 +66,24 @@ describe('chat history', () => {
     })
   })
 
+  it('validates replies against the request sent before the caller changed its input', async () => {
+    const client = createClient(() => 'writing', createTransport())
+    const start = { ...(readFixture('BeginTurn', 'request') as TurnStart) }
+    const query = { chatId: start.chatId }
+    const receipt = client.turns.beginTurn(start)
+    const page = client.getMessages(query)
+    start.runId = 'other'
+    query.chatId = 'other'
+    expect(await receipt).toEqual(asValue(readFixture('BeginTurn')))
+    expect(await page).toEqual(asValue(readFixture('GetMessages')))
+  })
+
   it('discards a response that arrives after a vault change', async () => {
     let vaultId = 'writing'
     const client = createClient(() => vaultId, createTransport())
     const pending = client.listChats({ sort: 'lastModifiedAt', order: 'asc' })
-    const search = client.searchChats({ query: 'wolves' })
     vaultId = 'reading'
     expect(await pending).toMatchObject({ ok: false, error: { code: 'vault_changed' } })
-    expect(await search).toMatchObject({ ok: false, error: { code: 'vault_changed' } })
     expect(await client.deleteChat('old')).toMatchObject({
       ok: false,
       error: { code: 'vault_changed' },
@@ -121,7 +93,7 @@ describe('chat history', () => {
   it('reads the catalogue revision from a change event', async () => {
     const client = createClient(() => 'writing', createTransport())
     const changes = client.watchChanges(0, new AbortController().signal)
-    expect(await changes.next()).toEqual({ value: 3, done: false })
+    expect(await changes.next()).toEqual({ value: 2, done: false })
     await changes.return(null)
   })
 })

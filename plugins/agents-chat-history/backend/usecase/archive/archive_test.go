@@ -82,18 +82,22 @@ func TestTwoWindowsCanDispatchAQuestionOnce(t *testing.T) {
 
 type failingCatalog struct {
 	*hosttest.Store
+	writes int
 }
 
-func (s failingCatalog) Write(ctx context.Context, name string, content []byte) error {
+func (s *failingCatalog) Write(ctx context.Context, name string, content []byte) error {
 	if name == "catalog.json" {
-		return errors.New("disk full")
+		s.writes++
+		if s.writes == 2 {
+			return errors.New("disk full")
+		}
 	}
 	return s.Store.Write(ctx, name, content)
 }
 
 func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 	_, store, clock := createArchive()
-	a := archive.New("writing", records.New(failingCatalog{store}), clock)
+	a := archive.New("writing", records.New(&failingCatalog{Store: store, writes: 0}), clock)
 	if _, err := a.BeginTurn(t.Context(), createQuestion()); err == nil {
 		t.Fatal("the missing catalog acknowledgment was accepted")
 	}
@@ -126,44 +130,105 @@ func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 func TestOutputRejectsChangedReplayAndMissingSequence(t *testing.T) {
 	a, _, _ := createArchive()
 	begin(t, a, createQuestion())
-	output := archive.Output{ChatID: chatID, RunID: runID, Text: "first", Sequence: 1}
-	if err := a.AppendOutput(t.Context(), output); err != nil {
+	output := archive.Output{ChatID: chatID, RunID: runID, Text: "first", Sequence: 1, Status: conversation.Completed}
+	if err := a.FinishTurn(t.Context(), output); err != nil {
 		t.Fatal(err)
 	}
 	output.Text = "different"
-	if err := a.AppendOutput(t.Context(), output); !errors.Is(err, conversation.ErrConflict) {
+	if err := a.FinishTurn(t.Context(), output); !errors.Is(err, conversation.ErrConflict) {
 		t.Errorf("changed replay: %v", err)
 	}
 	output.Sequence = 3
-	if err := a.AppendOutput(t.Context(), output); !errors.Is(err, conversation.ErrConflict) {
+	if err := a.FinishTurn(t.Context(), output); !errors.Is(err, conversation.ErrInvalid) {
 		t.Errorf("gap: %v", err)
 	}
 }
 
-func TestPartialAnswerSurvivesAStopAndARepeatedChunk(t *testing.T) {
+func TestFailedRunStoresTheFullAnswerOnceInOnePair(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
-	part := strings.Repeat("волк🐾", 12000)
-	output := archive.Output{ChatID: chatID, RunID: runID, Text: part, Sequence: 1}
+	answer := strings.Repeat("волк🐾", 12000)
+	output := archive.Output{ChatID: chatID, RunID: runID, Text: answer, Sequence: 1, Status: conversation.Failed, Failure: "connection closed"}
 	for range 2 {
-		if err := a.AppendOutput(t.Context(), output); err != nil {
+		if err := a.FinishTurn(t.Context(), output); err != nil {
 			t.Fatal(err)
 		}
+	}
+	files, err := store.List(t.Context())
+	if err != nil || len(files) != 2 || files[0].Name != "catalog.json" || files[1].Name != "turn-"+chatID+"-0000000000000000.json" {
+		t.Fatalf("archive files: %+v, %v", files, err)
 	}
 	restarted := archive.New("writing", records.New(store), clock)
 	page := getPage(t, restarted, archive.Selection{ChatID: chatID, MessageID: answerID, Limit: 1})
-	if !page.HasEarlier || len(page.Messages) != 1 || page.Messages[0].Text != part || !page.Messages[0].IsInterrupted {
-		t.Fatal("the partial answer was not restored once")
+	got := page.Messages[0]
+	if page.Revision != 2 || got.Text != answer || got.Status != conversation.Failed || got.Failure != output.Failure {
+		t.Fatal("the failure replaced or duplicated the answer")
 	}
-	last := archive.Output{ChatID: chatID, RunID: runID, Sequence: 2, Status: conversation.Failed, Failure: "connection closed"}
-	for range 2 {
-		if err := restarted.FinishTurn(t.Context(), last); err != nil {
-			t.Fatal(err)
-		}
+}
+
+func TestFailedFinalWriteReleasesTheRun(t *testing.T) {
+	a, store, _ := createArchive()
+	begin(t, a, createQuestion())
+	store.Refuse("turn-"+chatID+"-0000000000000000.json", errors.New("disk full"))
+	output := archive.Output{ChatID: chatID, RunID: runID, Text: "first", Sequence: 1, Status: conversation.Completed}
+	if err := a.FinishTurn(t.Context(), output); err == nil {
+		t.Fatal("the failed write was accepted")
 	}
-	got := getPage(t, restarted, archive.Selection{ChatID: chatID, AfterID: questionID}).Messages[0]
-	if got.Text != part || got.Status != conversation.Failed || got.Failure != last.Failure {
-		t.Fatal("the failure replaced the answer")
+	store.Refuse("turn-"+chatID+"-0000000000000000.json", nil)
+	page := getPage(t, a, archive.Selection{ChatID: chatID})
+	if !page.Messages[1].IsInterrupted || page.Messages[1].Text != "" {
+		t.Fatal("the run was not released")
+	}
+	if err := a.FinishTurn(t.Context(), output); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMissingOrDamagedCatalogCannotRestoreOrphans(t *testing.T) {
+	a, store, _ := createArchive()
+	begin(t, a, createQuestion())
+	if err := store.Delete(t.Context(), "catalog.json"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ListChats(t.Context(), archive.Query{}); !errors.Is(err, conversation.ErrCorrupt) {
+		t.Fatalf("missing catalog: %v", err)
+	}
+	store.WriteFile("catalog.json", []byte("{"))
+	if _, err := a.ListChats(t.Context(), archive.Query{}); !errors.Is(err, conversation.ErrCorrupt) {
+		t.Fatalf("damaged catalog: %v", err)
+	}
+}
+
+func TestInterruptedDeletionFinishesOnReopen(t *testing.T) {
+	a, store, clock := createArchive()
+	begin(t, a, createQuestion())
+	name := "turn-" + chatID + "-0000000000000000.json"
+	store.Refuse(name, errors.New("file busy"))
+	if err := a.Delete(t.Context(), chatID); err == nil {
+		t.Fatal("the unfinished deletion was accepted")
+	}
+	store.Refuse(name, nil)
+	restarted := archive.New("writing", records.New(store), clock)
+	list, err := restarted.ListChats(t.Context(), archive.Query{})
+	if err != nil || len(list.Chats) != 0 {
+		t.Fatalf("deleted chat: %+v, %v", list, err)
+	}
+	files, err := store.List(t.Context())
+	if err != nil || len(files) != 1 || files[0].Name != "catalog.json" {
+		t.Fatalf("remaining files: %+v, %v", files, err)
+	}
+}
+
+func TestFailedDeleteDoesNotInterruptTheRun(t *testing.T) {
+	a, store, _ := createArchive()
+	begin(t, a, createQuestion())
+	store.Refuse("catalog.json", errors.New("disk full"))
+	if err := a.Delete(t.Context(), chatID); err == nil {
+		t.Fatal("the failed deletion was accepted")
+	}
+	store.Refuse("catalog.json", nil)
+	if getPage(t, a, archive.Selection{ChatID: chatID}).Messages[1].IsInterrupted {
+		t.Fatal("the failed deletion interrupted the run")
 	}
 }
 
@@ -207,7 +272,7 @@ func TestRenameChangesOnlyTheModificationDate(t *testing.T) {
 	if err := a.Rename(t.Context(), chatID, "A new title"); err != nil {
 		t.Fatal(err)
 	}
-	store.WriteFile("catalog.json", []byte("{"))
+	a = archive.New("writing", records.New(store), clock)
 	page := getPage(t, a, archive.Selection{ChatID: chatID})
 	if page.Summary.Title != "A new title" || !page.Summary.LastMessageAt.Equal(before) || !page.Summary.LastModifiedAt.Equal(clock.Now()) {
 		t.Fatalf("recovered summary: %+v", page.Summary)
@@ -221,7 +286,7 @@ func TestDeletingAnActiveChatRejectsTheLateAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted := archive.New("writing", records.New(store), clock)
-	if err := restarted.AppendOutput(t.Context(), archive.Output{ChatID: chatID, RunID: runID, Sequence: 1, Text: "late"}); !errors.Is(err, conversation.ErrMissing) {
+	if err := restarted.FinishTurn(t.Context(), archive.Output{ChatID: chatID, RunID: runID, Sequence: 1, Text: "late", Status: conversation.Completed}); !errors.Is(err, conversation.ErrMissing) {
 		t.Errorf("late update: %v", err)
 	}
 	if _, err := restarted.BeginTurn(t.Context(), createQuestion()); !errors.Is(err, conversation.ErrMissing) {
