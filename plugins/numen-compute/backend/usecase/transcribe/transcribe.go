@@ -152,7 +152,7 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 // StartInBackground transcribes the recording as work the plugin started on its own, unless a run has it or its
 // transcript is done.
 func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string) (State, error) {
-	out, err := t.startChecked(ctx, vault, path, false)
+	out, err := t.startWithVersionCheck(ctx, vault, path, false)
 	return out.State, err
 }
 
@@ -166,10 +166,10 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 		// gomutants:disable-next-line ERRORF_WRAP reason="errNoRecording is unexported and no code unwraps it, so the error reads the same either way"
 		return Outcome{}, fmt.Errorf("%s: %w", path, errNoRecording)
 	}
-	return t.startChecked(ctx, vault, path, true)
+	return t.startWithVersionCheck(ctx, vault, path, true)
 }
 
-func (t *Transcriber) startChecked(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (Outcome, error) {
+func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (Outcome, error) {
 	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
 	if t.IsRunning(vault, path) {
 		return out, nil
