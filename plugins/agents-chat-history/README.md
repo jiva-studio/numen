@@ -17,3 +17,9 @@ Keep visible text in client memory during generation. Call `FinishTurn` once wit
 `ListChats` defaults to `lastMessageAt` in descending order. It also supports `lastModifiedAt` and ascending order. The cursor belongs to the vault, sort order and catalogue revision. Start a new page sequence when the revision changes. `WatchChanges` emits the latest revision after a change.
 
 `GetMessages` returns the last page in chronological order by default. Use `messageId` to include a specific message, or `beforeId` or `afterId` for an adjacent page. Both reads default to 20 items and accept up to 100.
+
+## Chat list tool
+
+`chat_list` uses the same archive query as `ListChats`. The host supplies the vault. The optional arguments are `sort`, `order`, `limit` and `cursor`. For example, `{"sort":"lastModifiedAt","order":"desc","limit":10}` returns the ten most recently changed chats. Keep the sort and order when passing `nextCursor` as `cursor` for the next page.
+
+Each entry in `chats` contains `chatId`, `title`, `createdAt`, `lastMessageAt`, `lastModifiedAt` and a `link` to the whole chat. Dates are UTC. The host checks `vault:read`. The **Chat tools** setting controls whether the plugin offers its tools to agents and MCP clients. Turning it off also blocks calls from clients that kept an earlier listing.
