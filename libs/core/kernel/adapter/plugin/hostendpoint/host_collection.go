@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -24,7 +24,7 @@ var _ numenv1connect.HostCollectionServiceHandler = (*collectionEndpoint)(nil)
 type collectionCall struct {
 	owner   string
 	vault   domain.Vault
-	sources *indexing.PluginSources
+	sources *pluginindex.PluginSources
 }
 
 func (e *collectionEndpoint) begin(header http.Header) (collectionCall, error) {
@@ -73,7 +73,7 @@ func (e *collectionEndpoint) PublishCollectionSource(ctx context.Context, req *c
 	}
 	msg := req.Msg
 	key := source.PluginKey{Owner: call.owner, Collection: msg.GetCollection(), GroupID: msg.GetGroupId(), SourceID: msg.GetSourceId()}
-	update := indexing.PluginPublication{Key: key, Generation: msg.GetGeneration(), Revision: msg.GetRevision(),
+	update := pluginindex.PluginPublication{Key: key, Generation: msg.GetGeneration(), Revision: msg.GetRevision(),
 		Hash: msg.GetTextHash(), Name: msg.GetName(), IsDeleted: msg.GetDeleteGroup()}
 	if err := call.sources.Publish(ctx, call.vault, update); err != nil {
 		return nil, answerCollection(ctx, err)

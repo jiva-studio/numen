@@ -1,4 +1,4 @@
-package indexing
+package pluginindex
 
 import (
 	"context"

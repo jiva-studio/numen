@@ -1,18 +1,31 @@
-package indexing_test
+package pluginindex_test
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"path/filepath"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
+
+func openIndex(t *testing.T) *index.DB {
+	t.Helper()
+	db, err := index.Open(t.Context(), filepath.Join(t.TempDir(), "index.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { testsupport.Close(t, db) })
+	return db
+}
 
 type pluginSourceReader struct {
 	text   source.PluginText
@@ -31,7 +44,7 @@ func getPluginHash(text string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-func publishPluginExample(t *testing.T, sources *indexing.PluginSources, v domain.Vault, key source.PluginKey, text source.PluginText) indexing.PluginPublication {
+func publishPluginExample(t *testing.T, sources *pluginindex.PluginSources, v domain.Vault, key source.PluginKey, text source.PluginText) pluginindex.PluginPublication {
 	t.Helper()
 	ctx := t.Context()
 	generation, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, true)
@@ -40,11 +53,11 @@ func publishPluginExample(t *testing.T, sources *indexing.PluginSources, v domai
 	}
 	name := key
 	name.SourceID = name.GroupID
-	if err := sources.Publish(ctx, v, indexing.PluginPublication{Key: name, Generation: generation, Revision: 1,
+	if err := sources.Publish(ctx, v, pluginindex.PluginPublication{Key: name, Generation: generation, Revision: 1,
 		Name: text.Title, Hash: getPluginHash(text.Title)}); err != nil {
 		t.Fatal(err)
 	}
-	update := indexing.PluginPublication{Key: key, Generation: generation, Revision: 1, Hash: getPluginHash(text.Text)}
+	update := pluginindex.PluginPublication{Key: key, Generation: generation, Revision: 1, Hash: getPluginHash(text.Text)}
 	if err := sources.Publish(ctx, v, update); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +69,7 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	db := openIndex(t)
 	index := db.Chunks().Sources()
 	reader := &pluginSourceReader{text: source.PluginText{Text: "Wolves follow the trail", Title: "Field notes"}}
-	sources := indexing.NewPluginSources(index, reader, testsupport.GetMachine(), func() chunking.CutNotes {
+	sources := pluginindex.NewPluginSources(index, reader, testsupport.GetMachine(), func() chunking.CutNotes {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "message"}
@@ -79,7 +92,7 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	if got, err := sources.ReadPluginSource(ctx, vault, path, first.Hash); err != nil || got.Text != reader.text.Text {
 		t.Fatalf("text %+v, error %v", got, err)
 	}
-	remove := indexing.PluginPublication{Key: key, Generation: first.Generation, Revision: 2, IsDeleted: true}
+	remove := pluginindex.PluginPublication{Key: key, Generation: first.Generation, Revision: 2, IsDeleted: true}
 	remove.Key.SourceID = ""
 	reader.onRead = func() {
 		if err := sources.Publish(ctx, vault, remove); err != nil {
@@ -108,7 +121,7 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	}
 }
 
-func checkPluginTitle(t *testing.T, sources *indexing.PluginSources, v domain.Vault, key source.PluginKey, reader *pluginSourceReader) {
+func checkPluginTitle(t *testing.T, sources *pluginindex.PluginSources, v domain.Vault, key source.PluginKey, reader *pluginSourceReader) {
 	t.Helper()
 	key.SourceID = key.GroupID
 	path, err := source.BuildPluginPath(key)
@@ -133,7 +146,7 @@ func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &pluginSourceReader{text: source.PluginText{Title: "Field notes", Text: "Wolves follow the trail"}}
-	sources := indexing.NewPluginSources(db.Chunks().Sources(), reader, testsupport.GetMachine(), func() chunking.CutNotes {
+	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader, testsupport.GetMachine(), func() chunking.CutNotes {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "one"}
@@ -141,7 +154,7 @@ func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := indexing.PluginPublication{Key: key, Generation: generation, Revision: 1, Name: reader.text.Title, Hash: getPluginHash(reader.text.Title)}
+	name := pluginindex.PluginPublication{Key: key, Generation: generation, Revision: 1, Name: reader.text.Title, Hash: getPluginHash(reader.text.Title)}
 	if err := sources.Publish(ctx, v, name); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +177,7 @@ func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	key.SourceID = "message"
-	update := indexing.PluginPublication{Key: key, Generation: current, Revision: 1, Hash: getPluginHash(reader.text.Text)}
+	update := pluginindex.PluginPublication{Key: key, Generation: current, Revision: 1, Hash: getPluginHash(reader.text.Text)}
 	reader.onRead = func() {
 		if _, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, false); err != nil {
 			t.Fatal(err)
