@@ -11,6 +11,7 @@ import {
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import type { JsonValue } from '@/shared/api/json'
+import { SETTINGS_WORDS } from '../words'
 import type {
   Configuration,
   PluginContribution,
@@ -155,6 +156,7 @@ export const createSettingsApi = (
   settingsService: WindowClients['settingsService'],
   pluginProcessService: WindowClients['pluginProcessService'],
   pluginData: WindowClients['pluginData'],
+  getOpeningVaultId: () => string,
 ) => {
   /**
    * The settings that changed, until the signal aborts: a write by this window, another window, a
@@ -240,7 +242,9 @@ export const createSettingsApi = (
      * there.
      */
     deletePluginData: async (pluginId: string): Promise<void> => {
-      await pluginData.deletePluginData({ pluginId })
+      const vaultId = getOpeningVaultId()
+      if (!vaultId) throw new Error(SETTINGS_WORDS.noVault)
+      await pluginData.deletePluginData({ pluginId }, { headers: { 'Numen-Vault': vaultId } })
     },
   }
 }
