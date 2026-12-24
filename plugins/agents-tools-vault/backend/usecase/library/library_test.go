@@ -143,9 +143,9 @@ func TestSearchKeepsRankedFileAndChatAddresses(t *testing.T) {
 	const chatID = "00000000-0000-4000-8000-000000000001"
 	const messageID = "00000000-0000-4000-8000-000000000002"
 	target := host.CollectionTarget{PluginID: "md.numen.agents.chat.history", Collection: "chats",
-		SourceID: chatID, Selector: messageID, Author: "user", At: "2026-12-24T09:00:00Z", Revision: 2}
+		GroupID: chatID, SourceID: messageID, Author: "user", At: "2026-12-24T09:00:00Z"}
 	title := target
-	title.Selector = ""
+	title.SourceID = ""
 	results := []host.SearchResult{
 		{Collection: &target, Title: "Wolves", Text: "a pack of canines"},
 		{Path: "atlas.pdf", Start: 2, Length: 3, Selector: `{"page":4}`},

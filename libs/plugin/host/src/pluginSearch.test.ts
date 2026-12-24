@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { WIRE_ERROR_CODE, type IndexStatsClient } from '@numen/core-client'
 import { createPluginSearch } from './pluginSearch'
 
 type Answer = Awaited<ReturnType<IndexStatsClient['getIndexStats']>>
 
 const createClient = (answer: Partial<Answer>): IndexStatsClient => ({
+  searchNames: vi.fn(),
+  searchText: vi.fn(),
   getIndexStats: async () => answer as Answer,
 })
 

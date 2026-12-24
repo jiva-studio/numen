@@ -25,7 +25,7 @@ type textSearchHost struct {
 	status     *connect.Error
 	vault      string
 	request    *v1.SearchTextRequest
-	collection *v1.CollectionTarget
+	collection *v1.PluginSearchTarget
 }
 
 func (h *textSearchHost) SearchText(_ context.Context, req *connect.Request[v1.SearchTextRequest]) (*connect.Response[v1.SearchTextResponse], error) {
@@ -35,7 +35,7 @@ func (h *textSearchHost) SearchText(_ context.Context, req *connect.Request[v1.S
 	}
 	if h.collection != nil {
 		return connect.NewResponse(&v1.SearchTextResponse{
-			Results: []*v1.SearchResult{{CollectionTarget: h.collection, Text: "a pack", Title: "Wolves"}},
+			Results: []*v1.SearchResult{{Target: h.collection, Text: "a pack", Title: "Wolves"}},
 		}), nil
 	}
 	return connect.NewResponse(&v1.SearchTextResponse{
@@ -82,13 +82,13 @@ func TestASearchClientReadsTheResultsTheHostFinds(t *testing.T) {
 }
 
 func TestSearchClientPreservesCollectionScopeAndPassageIdentity(t *testing.T) {
-	h := &textSearchHost{collection: &v1.CollectionTarget{PluginId: "owner", Collection: "chats",
-		SourceId: "active", Selector: "reply", Revision: 4, At: "2026-12-24T09:00:00Z", Author: "agent"}}
+	h := &textSearchHost{collection: &v1.PluginSearchTarget{PluginId: "owner", Collection: "chats",
+		GroupId: "active", SourceId: "reply", At: "2026-12-24T09:00:00Z", Author: "agent"}}
 	got, err := dialTextSearch(t, h).SearchText(t.Context(), host.SearchResultQuery{
 		Query: "wolves", Kinds: []domain.SourceKind{"collection"},
 		CollectionFilter: &host.CollectionFilter{Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"},
 	})
-	if err != nil || len(got) != 1 || got[0].Collection == nil || got[0].Collection.Selector != "reply" ||
+	if err != nil || len(got) != 1 || got[0].Collection == nil || got[0].Collection.SourceID != "reply" ||
 		got[0].Collection.Author != "agent" || got[0].Path != "" || got[0].Title != "Wolves" {
 		t.Fatalf("collection: %+v, %v", got, err)
 	}

@@ -838,11 +838,12 @@ describe('a paid purchase that was not reported', () => {
     await startApp(core, store)
     expect(listReports(core)).toEqual([createReport('invented-paid')])
     const usageReads = core.countCalls('GetUsage')
-    expect(core.countCalls('GetSubscription')).toBe(0)
+    const subscriptionReads = core.countCalls('GetSubscription')
+    expect(subscriptionReads).toBe(1)
 
     await report.answer()
 
-    expect(core.countCalls('GetSubscription')).toBeGreaterThan(0)
+    expect(core.countCalls('GetSubscription')).toBeGreaterThan(subscriptionReads)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
   })
 
@@ -925,7 +926,8 @@ describe('the check of the purchases', () => {
     await tellOfChange(store)
     expect(store.countCalls('getPurchases')).toBe(3)
 
-    for (const method of ['ReportStorePurchase', 'PrepareStorePurchase', 'GetSubscription', 'ListPlans']) {
+    expect(core.countCalls('GetSubscription')).toBe(1)
+    for (const method of ['ReportStorePurchase', 'PrepareStorePurchase', 'ListPlans']) {
       expect(core.countCalls(method)).toBe(0)
     }
   })
@@ -980,8 +982,9 @@ describe('the row that restores a purchase', () => {
   })
 
   it('is not shown before the subscription is known', async () => {
-    const { app, core } = await startPhone()
+    const core = createPhoneCore({ subscription: NO_SUBSCRIPTION })
     const subscription = core.hold('GetSubscription', 'ListPlans')
+    const app = await startApp(core, createPlayStore())
     await openSettings('subscription')
     expect(has(app, 'subscription-placeholder')).toBe(true)
     expect(has(app, 'restore-purchases')).toBe(false)

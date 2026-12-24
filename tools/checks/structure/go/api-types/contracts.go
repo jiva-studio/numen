@@ -29,7 +29,13 @@ func readService(site goSite, serverPath string) string {
 	object := site.pkg.TypesInfo.ObjectOf(id)
 	var service string
 	for _, file := range site.pkg.Syntax {
+		if site.call.Pos() < file.Pos() || site.call.Pos() > file.End() {
+			continue
+		}
 		ast.Inspect(file, func(node ast.Node) bool {
+			if node == nil || node.Pos() >= site.call.Pos() {
+				return false
+			}
 			assignment, ok := node.(*ast.AssignStmt)
 			if !ok || len(assignment.Lhs) != 1 || len(assignment.Rhs) != 1 {
 				return true
@@ -38,6 +44,7 @@ func readService(site goSite, serverPath string) string {
 			if !ok || site.pkg.TypesInfo.ObjectOf(name) != object {
 				return true
 			}
+			service = ""
 			if call, ok := assignment.Rhs[0].(*ast.CallExpr); ok {
 				service = getServiceName(site.pkg, call, serverPath)
 			}

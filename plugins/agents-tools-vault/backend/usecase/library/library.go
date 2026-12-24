@@ -168,7 +168,7 @@ func getChatMatch(result host.SearchResult) (Match, error) {
 	if target.PluginID != "md.numen.agents.chat.history" || target.Collection != "chats" || result.Path != "" {
 		return Match{}, errInvalidChat
 	}
-	uri, err := chataddress.Format(target.SourceID, target.Selector)
+	uri, err := chataddress.Format(target.GroupID, target.SourceID)
 	if err != nil {
 		return Match{}, errInvalidChat
 	}

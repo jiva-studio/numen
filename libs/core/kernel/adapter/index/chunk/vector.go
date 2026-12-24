@@ -14,6 +14,7 @@ import (
 // and the shape it was bought under.
 type Vector struct {
 	Chunk  int64
+	Path   string
 	Hash   []byte
 	Recipe string
 	Value  []byte
@@ -55,6 +56,15 @@ func (r *Repository) SaveVectorsInBatches(ctx context.Context, vectors []Vector,
 func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
 	return sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
 		for _, v := range vectors {
+			if v.Path != "" {
+				var current bool
+				if err := tx.QueryRowContext(ctx, getStatement("current_chunk"), v.Chunk, v.Path, v.Hash).Scan(&current); err != nil {
+					return fmt.Errorf("check the source of chunk %d: %w", v.Chunk, err)
+				}
+				if !current {
+					continue
+				}
+			}
 			// The coarse index takes no conflict clause, so a row that is being
 			// replaced is removed first.
 			if err := exec(ctx, tx, "delete_vec", v.Chunk); err != nil {

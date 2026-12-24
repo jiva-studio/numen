@@ -12,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
@@ -43,7 +44,8 @@ const (
 // Runs starts the transcriptions of the files of a vault.
 type Runs interface {
 	// Start starts the transcription of the file unless one runs or its text is made.
-	Start(ctx context.Context, vault domain.VaultID, path string) (State, error)
+	// retry marks a deferred start failure or a shutdown cancellation before the run ends.
+	Start(ctx context.Context, vault domain.VaultID, path string, retry func()) (State, error)
 	IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error)
 }
 
@@ -75,14 +77,14 @@ type Follower struct {
 }
 
 // vaultRecordings is what the follower knows of one vault. pending is the recordings whose
-// transcription has not ended, by the number the index keeps each under; started is the paths this
-// process started or found running. isLoaded is false until PendingFile was read, and again after an
+// transcription has not ended, by the number the index keeps each under; started tracks whether
+// each start needs a retry. isLoaded is false until PendingFile was read, and again after an
 // update failed.
 type vaultRecordings struct {
 	mu       sync.Mutex
 	isLoaded bool
 	pending  map[int64]string
-	started  map[string]bool
+	started  map[string]*atomic.Bool
 }
 
 // New returns the follower of the vaults open opens, starting the transcriptions through runs. report
@@ -96,7 +98,7 @@ func (f *Follower) getVault(id domain.VaultID) *vaultRecordings {
 	defer f.mu.Unlock()
 	one, ok := f.vaults[id]
 	if !ok {
-		one = &vaultRecordings{mu: sync.Mutex{}, isLoaded: false, pending: map[int64]string{}, started: map[string]bool{}}
+		one = &vaultRecordings{mu: sync.Mutex{}, isLoaded: false, pending: map[int64]string{}, started: map[string]*atomic.Bool{}}
 		f.vaults[id] = one
 	}
 	return one
@@ -222,19 +224,27 @@ func (u update) startPendingRuns(ctx context.Context) error {
 	return writePendingFiles(ctx, u.vault, u.recordings.pending)
 }
 
-func (u update) startRecording(ctx context.Context, path string) (bool, error) {
-	if u.recordings.started[path] {
-		isRunning, err := u.runs.IsRunning(ctx, u.id, path)
-		if err != nil {
-			// gomutants:disable-next-line RETURN_TRUE reason="the one caller returns the error before it reads whether the run ended"
-			return false, err
-		}
-		if !isRunning {
-			delete(u.recordings.started, path)
-		}
-		return !isRunning, nil
+func (u update) checkStart(ctx context.Context, path string) (needsStart, isEnded bool, err error) {
+	retry, ok := u.recordings.started[path]
+	if !ok {
+		return true, false, nil
 	}
-	state, err := u.runs.Start(ctx, u.id, path)
+	isRunning, err := u.runs.IsRunning(ctx, u.id, path)
+	if err != nil || isRunning {
+		return false, false, err
+	}
+	delete(u.recordings.started, path)
+	needsStart = retry.Load()
+	return needsStart, !needsStart, nil
+}
+
+func (u update) startRecording(ctx context.Context, path string) (bool, error) {
+	needsStart, isEnded, err := u.checkStart(ctx, path)
+	if err != nil || !needsStart {
+		return isEnded, err
+	}
+	retry := &atomic.Bool{}
+	state, err := u.runs.Start(ctx, u.id, path, func() { retry.Store(true) })
 	if err != nil {
 		u.report("transcribe "+path, err)
 		return false, nil
@@ -247,7 +257,7 @@ func (u update) startRecording(ctx context.Context, path string) (bool, error) {
 		return false, nil
 	case StateStarted:
 	}
-	u.recordings.started[path] = true
+	u.recordings.started[path] = retry
 	return false, nil
 }
 

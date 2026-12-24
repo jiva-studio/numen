@@ -1,6 +1,6 @@
 {
   "chat": {
-    "sourceRevision": 3,
+    "sourceRevision": 2,
     "chatId": "00000000-0000-4000-8000-000000000001",
     "title": "Wolves",
     "createdAt": "2026-12-24T08:40:00Z",
@@ -25,7 +25,7 @@
     {
       "messageId": "00000000-0000-4000-8000-000000000004",
       "runId": "00000000-0000-4000-8000-000000000005",
-      "sequence": 2,
+      "sequence": 1,
       "isInterrupted": false,
       "parentId": "00000000-0000-4000-8000-000000000003",
       "role": "assistant",
@@ -39,5 +39,5 @@
   ],
   "hasEarlier": false,
   "hasLater": false,
-  "revision": 3
+  "revision": 2
 }

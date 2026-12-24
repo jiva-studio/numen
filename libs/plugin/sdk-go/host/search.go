@@ -263,9 +263,8 @@ type CollectionFilter struct {
 type CollectionTarget struct {
 	PluginID   string
 	Collection string
+	GroupID    string
 	SourceID   string
-	Selector   string
-	Revision   uint64
 	At         string
 	Author     string
 }

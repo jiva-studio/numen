@@ -1,4 +1,4 @@
-import { getNow } from '@numen/ui'
+import { getNow, reportFailure, runInBackground } from '@numen/ui'
 import { createIdentityApi } from '@/entities/identity'
 import { createSubscriptionApi } from '@/entities/subscription'
 import { createUsageApi } from '@/entities/usage'
@@ -10,7 +10,7 @@ import type { PluginCaller } from '@/shared/api/pluginService'
 /**
  * Creates the calls of the identity and what the phone keeps for it in its storage: the usage of the allowance, the
  * subscription and the purchases of it. The first two start to load at once, and load again after each call that may
- * change the identity.
+ * change the identity. The subscription also refreshes from the chosen server at startup.
  */
 export function createIdentityApis(
   clients: MobileClients,
@@ -30,6 +30,7 @@ export function createIdentityApis(
     storage,
     identity,
   })
+  runInBackground(subscription.refresh(), reportFailure)
   const storePurchases = createStorePurchases({
     plugins: core.plugins,
     service: core.accountService,

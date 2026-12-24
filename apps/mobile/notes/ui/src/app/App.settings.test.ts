@@ -368,11 +368,11 @@ describe('the settings read again', () => {
 })
 
 describe('the start of the app', () => {
-  it('asks no server for the subscription, the plans or the vaults in the cloud', async () => {
+  it('refreshes the subscription once without asking for plans or cloud vaults', async () => {
     const { core } = await startPhone()
 
     expect(core.countCalls('GetIdentity')).toBeGreaterThan(0)
-    expect(core.countCalls('test.account.service/GetSubscription')).toBe(0)
+    expect(core.countCalls('test.account.service/GetSubscription')).toBe(1)
     expect(core.countCalls('test.account.service/ListPlans')).toBe(0)
     expect(core.countCalls('test.sync.service/ListRemoteVaults')).toBe(0)
   })

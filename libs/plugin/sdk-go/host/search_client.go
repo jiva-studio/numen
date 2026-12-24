@@ -228,7 +228,7 @@ func readSearchResults(results []*v1.SearchResult) []SearchResult {
 	for i, one := range results {
 		start, end := int(one.GetByteRange().GetStart()), int(one.GetByteRange().GetEnd())
 		found[i] = SearchResult{
-			Collection: readCollectionTarget(one.GetCollectionTarget()),
+			Collection: readCollectionTarget(one.GetTarget()),
 			Path:       one.GetPath(), Text: one.GetText(), PlaceLabel: one.GetPlaceLabel(),
 			Start: start, Length: end - start, MatchLine: int(one.GetMatchLine()), Selector: one.GetSelector(),
 			Kind: one.GetKind(), Title: one.GetTitle(), Score: one.Score, IsWholeFile: one.GetIsWholeFile(),
@@ -237,13 +237,13 @@ func readSearchResults(results []*v1.SearchResult) []SearchResult {
 	return found
 }
 
-func readCollectionTarget(target *v1.CollectionTarget) *CollectionTarget {
+func readCollectionTarget(target *v1.PluginSearchTarget) *CollectionTarget {
 	if target == nil {
 		return nil
 	}
 	return &CollectionTarget{
-		PluginID: target.GetPluginId(), Collection: target.GetCollection(), SourceID: target.GetSourceId(),
-		Selector: target.GetSelector(), Revision: target.GetRevision(), At: target.GetAt(), Author: target.GetAuthor(),
+		PluginID: target.GetPluginId(), Collection: target.GetCollection(), GroupID: target.GetGroupId(),
+		SourceID: target.GetSourceId(), At: target.GetAt(), Author: target.GetAuthor(),
 	}
 }
 
