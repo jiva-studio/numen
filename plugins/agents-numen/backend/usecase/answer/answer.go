@@ -97,6 +97,10 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 	if err != nil {
 		return nil, a.readModelError(taskCtx, err, send)
 	}
+	return a.runTask(taskCtx, call, task, model, send)
+}
+
+func (a *Answerer) runTask(taskCtx context.Context, call connection.Call, task *acp.TaskRequest, model conversation.Model, send func(*acp.TaskFrame) error) (*acp.TaskDone, error) {
 	offered, err := a.tools.ListTools(taskCtx)
 	if err != nil {
 		if ctxErr := taskCtx.Err(); ctxErr != nil {
@@ -104,23 +108,26 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 		}
 		return nil, fmt.Errorf("the tools of the host: %w", err)
 	}
-	listed := make(map[string]conversation.Tool, len(offered))
-	for _, one := range offered {
-		listed[one.Name] = one
-	}
-
-	cfg := a.store.Get()
-	id := task.GetConversation()
 	prompt := writePrompt(task)
 	screen := ""
 	if a.readScreenContext != nil {
 		screen = a.readScreenContext(task.GetToolContext())
 	}
-	messages := a.getMessages(id, prompt, screen, offered)
-	taskRun := &run{
+	messages := getMessages(a.history.get(task.GetConversation()), prompt, screen, offered)
+	taskRun := a.prepareRun(call, task, model, offered, send)
+	return a.finishTask(taskCtx, taskRun, messages, task.GetConversation(), prompt)
+}
+
+func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, model conversation.Model, offered []conversation.Tool, send func(*acp.TaskFrame) error) *run {
+	listed := make(map[string]conversation.Tool, len(offered))
+	for _, one := range offered {
+		listed[one.Name] = one
+	}
+	cfg := a.store.Get()
+	return &run{
 		chat:        a.chat,
 		model:       model,
-		sessionID:   getSessionID(id),
+		sessionID:   getSessionID(task.GetConversation()),
 		temperature: cfg.Temperature,
 		tools:       a.tools,
 		offered:     offered,
@@ -129,12 +136,15 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 		turns:       cfg.GetMaxSteps(),
 		send:        send,
 	}
+}
+
+func (a *Answerer) finishTask(taskCtx context.Context, taskRun *run, messages []conversation.Message, id, prompt string) (*acp.TaskDone, error) {
 	transcript, reason, err := taskRun.answer(taskCtx, messages)
 	if ctxErr := taskCtx.Err(); ctxErr != nil {
 		return nil, ctxErr
 	}
 	if errors.Is(err, errChat) && errors.Is(err, connection.ErrNoConnection) {
-		return nil, a.readModelError(taskCtx, errNoModel, send)
+		return nil, a.readModelError(taskCtx, errNoModel, taskRun.send)
 	}
 	if errors.Is(err, errChat) {
 		return nil, connection.NewStopError(readChatReason(err))
@@ -200,7 +210,7 @@ func (a *Answerer) readModelError(ctx context.Context, err error, send func(*acp
 	return connection.NewStopError(connection.ReasonInvalidRequest)
 }
 
-func (a *Answerer) getMessages(id, prompt, screen string, offered []conversation.Tool) []conversation.Message {
+func getMessages(history []conversation.Message, prompt, screen string, offered []conversation.Tool) []conversation.Message {
 	instructions := joinInstructions(offered)
 	if screen != "" {
 		// The model caches the start of a request, so the system message is the same with and without a screen.
@@ -212,7 +222,7 @@ func (a *Answerer) getMessages(id, prompt, screen string, offered []conversation
 		messages = append(messages, conversation.Message{Role: "system", Text: instructions, ToolCalls: nil, ToolCallID: ""})
 	}
 	budget := historyBudget - measureMessages(messages) - measureMessages([]conversation.Message{question})
-	messages = append(messages, trimHistory(a.history.get(id), budget)...)
+	messages = append(messages, trimHistory(history, budget)...)
 	return append(messages, question)
 }
 

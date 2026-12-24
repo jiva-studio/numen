@@ -93,37 +93,47 @@ func (r *Runner) RunTask(
 	}
 	defer end()
 
+	return r.runTask(ctx, runCtx, program, call, request, send)
+}
+
+func (r *Runner) runTask(ctx, runCtx context.Context, program string, call connection.Call, request *contract.TaskRequest, send func(*contract.TaskFrame) error) (*contract.TaskDone, error) {
 	listed, err := r.listTools(runCtx)
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	served, err := r.serveTools(runCtx, listed, request, call.ConnectionID)
+	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
+	served, err := r.serveTools(runCtx, listed, request, call.ConnectionID, frames)
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
 	defer r.releaseTools(ctx, served)
-
-	key := ""
-	if request.GetConversation() != "" {
-		key = request.GetConversation() + "\x00" + call.ConnectionID
-	}
+	key := getSessionKey(request.GetVaultId(), request.GetConversation(), call.ConnectionID, call.Options[llm.OptionModel])
 	spec := Spec{
 		Program: program, Prompt: writePrompt(writeInstructions(listed), request),
 		Model: call.Options[llm.OptionModel], Reasoning: call.Options[llm.OptionReasoning], ToolsURL: "",
 		Thread: r.threads.get(key), IsKept: key != "",
 	}
-	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
+	return r.runSession(ctx, runCtx, key, spec, served, frames)
+}
+
+func (r *Runner) runSession(ctx, runCtx context.Context, key string, spec Spec, served ServedTools, frames *turn) (*contract.TaskDone, error) {
 	reason, err := r.runTurn(runCtx, spec, served, frames)
 	if spec.Thread != "" && isThreadGone(runCtx, frames, reason, err) {
 		spec.Thread = ""
 		reason, err = r.runTurn(runCtx, spec, served, frames)
 	}
-	r.threads.set(key, frames.thread)
-	return endTask(ctx, runCtx, frames, reason, err)
+	done, err := endTask(ctx, runCtx, frames, reason, err)
+	if err != nil || frames.thread == "" {
+		r.threads.forget(key)
+	} else {
+		r.threads.set(key, frames.thread)
+	}
+	return done, err
 }
 
 func isThreadGone(runCtx context.Context, frames *turn, reason string, err error) bool {
-	return err == nil && reason != "" && runCtx.Err() == nil && frames.thread == "" && !frames.isSent
+	return err == nil && reason == "thread/resume: no rollout found" && runCtx.Err() == nil && frames.thread == "" &&
+		!frames.isSent && !frames.hasInvokedTool.Load()
 }
 
 func (r *Runner) runTurn(ctx context.Context, spec Spec, served ServedTools, frames *turn) (string, error) {
@@ -162,12 +172,13 @@ func endTask(ctx, runCtx context.Context, frames *turn, reason string, err error
 	return nil, connection.NewStopError(connection.ReasonUnavailable)
 }
 
-func (r *Runner) serveTools(ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string) (ServedTools, error) {
+func (r *Runner) serveTools(ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string, frames *turn) (ServedTools, error) {
 	if len(listed) == 0 {
 		return nil, nil
 	}
 	toolContext, vaultID := maps.Clone(request.GetToolContext()), request.GetVaultId()
 	return r.deps.ToolServer.Serve(ctx, listed, func(ctx context.Context, name string, arguments []byte) (*tools.CallResponse, error) {
+		frames.hasInvokedTool.Store(true)
 		return r.deps.Tools.InvokeTool(ctx, tools.Call{Name: name, Arguments: arguments, Context: toolContext, VaultID: vaultID, ConnectionID: connectionID})
 	})
 }

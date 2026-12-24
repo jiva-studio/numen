@@ -20,6 +20,25 @@ type staticSettings struct{ value settings.Settings }
 
 func (s staticSettings) Get() settings.Settings { return s.value }
 
+func TestRestoreCompleteTurnsWithinBudget(t *testing.T) {
+	history := []conversation.Message{
+		{Role: "user", Text: "first"},
+		{Role: "assistant", Text: "old reply"},
+		{Role: "user", Text: "second"},
+		{Role: "assistant", Text: "recent reply"},
+	}
+	question := conversation.Message{Role: "user", Text: "continue"}
+	budget := historyBudget - measureMessages(history[2:]) - measureMessages([]conversation.Message{question})
+	instructions := string(make([]byte, budget-len("system")))
+	messages := getMessages(history, question.Text, "", []conversation.Tool{{Instructions: []string{instructions}}})
+	if len(messages) != 4 || messages[0].Role != "system" ||
+		messages[1].Role != "user" || messages[1].Text != "second" ||
+		messages[2].Role != "assistant" || messages[2].Text != "recent reply" ||
+		messages[3].Role != "user" || messages[3].Text != question.Text {
+		t.Fatalf("unexpected restored messages, count = %d", len(messages))
+	}
+}
+
 func TestRunningCancelsRemainingTasksOnClose(t *testing.T) {
 	r := &runningTasks{cancels: map[*context.CancelFunc]bool{}}
 

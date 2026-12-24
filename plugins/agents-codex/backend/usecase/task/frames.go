@@ -2,6 +2,7 @@ package task
 
 import (
 	"strconv"
+	"sync/atomic"
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -22,15 +23,16 @@ type shownCall struct {
 // shows its name. The reasoning of the model is sent as thought chunks. thread is the thread the program
 // reported, and isSent reports whether any frame was sent.
 type turn struct {
-	listed       map[string]*tools.ToolInfo
-	codec        Arguments
-	send         func(*contract.TaskFrame) error
-	calls        map[string]*shownCall
-	message      int
-	isAfterChunk bool
-	sendErr      error
-	thread       string
-	isSent       bool
+	listed         map[string]*tools.ToolInfo
+	codec          Arguments
+	send           func(*contract.TaskFrame) error
+	calls          map[string]*shownCall
+	message        int
+	isAfterChunk   bool
+	sendErr        error
+	thread         string
+	isSent         bool
+	hasInvokedTool atomic.Bool
 }
 
 var _ codexevent.Sink = (*turn)(nil)
