@@ -2,6 +2,8 @@
  * The themes of the themes plugin for the stories of the settings, as the plugin declares them: each swatch is drawn
  * in the tokens of its theme, and a theme chosen is applied to the page.
  */
+import { ref } from 'vue'
+import type { ThemeMode } from '@/entities/theme'
 import type { SettingsApis } from '@/pages/settings'
 
 interface ThemesManifest {
@@ -58,8 +60,18 @@ export function createStoryThemes(): SettingsApis['themes'] {
       ...THEMES.map((one) => one.css.replaceAll(':root', `[data-numen-theme="${one.id}"]`)),
     ].join('\n'),
   )
+  const mode = ref<ThemeMode>('system')
+  writeStyle('settings-theme-mode', '')
   writeStyle('settings-theme', '')
   return {
+    mode,
+    chooseMode: (next) => {
+      mode.value = next
+      writeStyle(
+        'settings-theme-mode',
+        `:root { color-scheme: ${next === 'system' ? 'light dark' : next}; }`,
+      )
+    },
     list: THEMES.map(({ id, name }) => ({ id, name })),
     applied: '',
     apply: (id) => {

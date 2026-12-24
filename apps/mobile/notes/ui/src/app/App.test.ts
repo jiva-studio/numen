@@ -646,6 +646,70 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
+  it('keeps the color mode when the theme changes and the theme when the mode changes', async () => {
+    const core = answerWith(THEMES_CORE)
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await openSettings(app)
+    await tap(app, '[data-testid="settings-appearance"]')
+    const mode = '[data-testid="color-mode"]'
+    expect(app.get(mode).text()).toContain('Automatic')
+    await tap(app, mode)
+    getSheetButton('Dark').click()
+    await flushPromises()
+    expect(app.get(mode).text()).toContain('Dark')
+    expect(document.getElementById('numen-theme-mode')?.textContent).toContain('color-scheme: dark')
+
+    await tap(app, '[data-testid="theme"]')
+    await getButton(app, 'Nord').trigger('click')
+    await flushPromises()
+    await getButton(app, 'Back').trigger('click')
+    await flushPromises()
+    await tap(app, mode)
+    getSheetButton('Light').click()
+    await flushPromises()
+    expect(document.getElementById('numen-theme-mode')?.textContent).toContain(
+      'color-scheme: light',
+    )
+    await tap(app, mode)
+    getSheetButton('Automatic').click()
+    await flushPromises()
+    expect(document.getElementById('numen-theme-mode')?.textContent).toContain(
+      'color-scheme: light dark',
+    )
+    expect(core.getBodies('WriteAppearance')).toEqual([
+      { name: 'preset:numen', mode: 'MODE_DARK' },
+      { name: NORD, mode: 'MODE_DARK' },
+      { name: NORD, mode: 'MODE_LIGHT' },
+      { name: NORD, mode: 'MODE_SYSTEM' },
+    ])
+    app.unmount()
+  })
+
+  it('restores the saved color mode on startup and after a failed change', async () => {
+    answerWith({
+      ...THEMES_CORE,
+      ListThemes: { ...(THEMES_CORE.ListThemes as object), mode: 'MODE_DARK' },
+      WriteAppearance: {
+        error: 'ERROR_CODE_BODY_UNWRITABLE',
+        detail: 'the settings file is read-only',
+      },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    const style = document.getElementById('numen-theme-mode')
+    expect(style?.textContent).toContain('color-scheme: dark')
+    await openSettings(app)
+    await tap(app, '[data-testid="settings-appearance"]')
+    await tap(app, '[data-testid="color-mode"]')
+    getSheetButton('Light').click()
+    await flushPromises()
+    expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
+    expect(style?.textContent).toContain('color-scheme: dark')
+    expect(app.get('[data-testid="color-mode"]').text()).toContain('Dark')
+    app.unmount()
+  })
+
   it('draws the theme the settings apply when the app starts', async () => {
     answerWith({
       GetVaultState: { id: 'vault-1', name: 'numen' },

@@ -167,7 +167,7 @@ export const AccountScanFailed: Story = {
   },
 }
 
-/** The theme and the tab transition. */
+/** The theme, color mode and tab transition. */
 export const Appearance: Story = { args: { start: ['appearance'] } }
 
 /** The themes, each with a swatch, and a field that finds one. */
