@@ -69,7 +69,7 @@ func New(parts Parts) (*Answerer, error) {
 	}
 	return &Answerer{
 		store: parts.Store, chat: parts.Chat, models: parts.Models, tools: parts.Tools,
-		history: newHistory(parts.Transcripts, parts.Clock), running: &runningTasks{mu: sync.Mutex{}, cancels: map[*context.CancelFunc]bool{}, isClosed: false},
+		history: newHistory(parts.Transcripts, parts.Clock), running: &runningTasks{mu: sync.Mutex{}, cancels: map[*context.CancelFunc]conversation.TranscriptKey{}, isClosed: false},
 		readScreenContext: parts.ReadScreenContext,
 	}, nil
 }
@@ -88,19 +88,31 @@ func New(parts Parts) (*Answerer, error) {
 func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.TaskRequest, send func(*acp.TaskFrame) error) (*acp.TaskDone, error) {
 	taskCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if !a.running.add(&cancel) {
+	id := conversation.TranscriptKey{VaultID: task.GetVaultId(), ChatID: task.GetConversation(), Generation: 0}
+	if !a.running.add(&cancel, id) {
 		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
 	defer a.running.remove(&cancel)
+	id, err := a.history.getKey(id)
+	if err != nil {
+		return nil, err
+	}
 
 	model, err := a.findModel(taskCtx, call.Options[llm.OptionModel])
 	if err != nil {
 		return nil, a.readModelError(taskCtx, err, send)
 	}
-	return a.runTask(taskCtx, call, task, model, send)
+	return a.runTask(taskCtx, call, task, id, model, send)
 }
 
-func (a *Answerer) runTask(taskCtx context.Context, call connection.Call, task *acp.TaskRequest, model conversation.Model, send func(*acp.TaskFrame) error) (*acp.TaskDone, error) {
+func (a *Answerer) runTask(
+	taskCtx context.Context,
+	call connection.Call,
+	task *acp.TaskRequest,
+	id conversation.TranscriptKey,
+	model conversation.Model,
+	send func(*acp.TaskFrame) error,
+) (*acp.TaskDone, error) {
 	offered, err := a.tools.ListTools(taskCtx)
 	if err != nil {
 		if ctxErr := taskCtx.Err(); ctxErr != nil {
@@ -113,12 +125,16 @@ func (a *Answerer) runTask(taskCtx context.Context, call connection.Call, task *
 	if a.readScreenContext != nil {
 		screen = a.readScreenContext(task.GetToolContext())
 	}
-	messages := getMessages(a.history.get(task.GetConversation()), prompt, screen, offered)
-	taskRun := a.prepareRun(call, task, model, offered, send)
-	return a.finishTask(taskCtx, taskRun, messages, task.GetConversation(), prompt)
+	kept, err := a.history.get(id)
+	if err != nil {
+		return nil, err
+	}
+	messages := getMessages(kept, prompt, screen, offered)
+	taskRun := a.prepareRun(call, task, id, model, offered, send)
+	return finishTask(taskCtx, a, taskRun, messages, id, prompt)
 }
 
-func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, model conversation.Model, offered []conversation.Tool, send func(*acp.TaskFrame) error) *run {
+func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, id conversation.TranscriptKey, model conversation.Model, offered []conversation.Tool, send func(*acp.TaskFrame) error) *run {
 	listed := make(map[string]conversation.Tool, len(offered))
 	for _, one := range offered {
 		listed[one.Name] = one
@@ -127,7 +143,7 @@ func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, model
 	return &run{
 		chat:        a.chat,
 		model:       model,
-		sessionID:   getSessionID(task.GetConversation()),
+		sessionID:   getSessionID(id),
 		temperature: cfg.Temperature,
 		tools:       a.tools,
 		offered:     offered,
@@ -138,24 +154,30 @@ func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, model
 	}
 }
 
-func (a *Answerer) finishTask(taskCtx context.Context, taskRun *run, messages []conversation.Message, id, prompt string) (*acp.TaskDone, error) {
+func finishTask(taskCtx context.Context, a *Answerer, taskRun *run, messages []conversation.Message, id conversation.TranscriptKey, prompt string) (*acp.TaskDone, error) {
 	transcript, reason, err := taskRun.answer(taskCtx, messages)
 	if ctxErr := taskCtx.Err(); ctxErr != nil {
 		return nil, ctxErr
 	}
-	if errors.Is(err, errChat) && errors.Is(err, connection.ErrNoConnection) {
-		return nil, a.readModelError(taskCtx, errNoModel, taskRun.send)
-	}
-	if errors.Is(err, errChat) {
-		return nil, connection.NewStopError(readChatReason(err))
-	}
 	if err != nil {
-		return nil, err
+		return nil, getRunError(taskCtx, a, err, taskRun.send)
 	}
 	turns := transcript[len(messages)-1:]
 	turns[0].Text = prompt
-	a.history.append(id, turns)
+	if err := a.history.append(id, turns); err != nil {
+		return nil, err
+	}
 	return &acp.TaskDone{StopReason: reason}, nil
+}
+
+func getRunError(ctx context.Context, a *Answerer, err error, send func(*acp.TaskFrame) error) error {
+	if errors.Is(err, errChat) && errors.Is(err, connection.ErrNoConnection) {
+		return a.readModelError(ctx, errNoModel, send)
+	}
+	if errors.Is(err, errChat) {
+		return connection.NewStopError(readChatReason(err))
+	}
+	return err
 }
 
 // errNoModel is a row that names no model of a connection that serves llm.chat.
@@ -260,17 +282,17 @@ func (a *Answerer) Close() error {
 // runningTasks holds the cancel of every task that has not ended.
 type runningTasks struct {
 	mu       sync.Mutex
-	cancels  map[*context.CancelFunc]bool
+	cancels  map[*context.CancelFunc]conversation.TranscriptKey
 	isClosed bool
 }
 
-func (r *runningTasks) add(cancel *context.CancelFunc) bool {
+func (r *runningTasks) add(cancel *context.CancelFunc, key conversation.TranscriptKey) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.isClosed {
 		return false
 	}
-	r.cancels[cancel] = true
+	r.cancels[cancel] = key
 	return true
 }
 
@@ -287,5 +309,5 @@ func (r *runningTasks) close() {
 	for cancel := range r.cancels {
 		(*cancel)()
 	}
-	r.cancels = map[*context.CancelFunc]bool{}
+	r.cancels = map[*context.CancelFunc]conversation.TranscriptKey{}
 }
