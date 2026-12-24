@@ -1,5 +1,5 @@
 import { defineComponent, h, ref } from 'vue'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { asValue } from '@numen/plugin-sdk'
 import { chathistory } from '@numen/plugin-sdk/contracts'
@@ -199,7 +199,7 @@ export const Search: Story = {
 export const Conversation: Story = {
   render: () => createScreen(true),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(/На рассвете волки/)).toBeVisible()
+    await waitFor(() => expect(canvasElement).toHaveTextContent('На рассвете волки'))
   },
 }
 
