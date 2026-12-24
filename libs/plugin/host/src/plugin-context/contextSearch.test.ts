@@ -21,6 +21,8 @@ const createContext = (permissions: readonly string[]) => {
     vectorBytes: 4096n,
   }
   const client: IndexStatsClient = {
+    searchNames: vi.fn(),
+    searchText: vi.fn(),
     getIndexStats: vi.fn(async () => stats),
   }
   const host = createTestContextHost({ vault: { getSearch: () => createPluginSearch(client) } })

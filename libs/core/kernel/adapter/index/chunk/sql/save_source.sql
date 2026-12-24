@@ -21,4 +21,6 @@ ON CONFLICT (vault_id, path) DO UPDATE SET
                         AND excluded.modified_at = sources.modified_at THEN sources.file_id END,
     content_hash_time = CASE WHEN excluded.content_hash = sources.content_hash AND excluded.size = sources.size
                         AND excluded.modified_at = sources.modified_at THEN sources.content_hash_time END
+WHERE sources.kind = excluded.kind
+   OR (sources.kind <> 'plugin' AND excluded.kind <> 'plugin')
 RETURNING id;
