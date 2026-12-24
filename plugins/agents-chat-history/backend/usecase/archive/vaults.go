@@ -10,29 +10,27 @@ import (
 
 // Vaults gives all windows of a vault the same write guard and change stream.
 type Vaults struct {
-	mu          sync.Mutex
-	stores      map[string]*Archive
-	open        func(string) ports.Records
-	clock       ports.Clock
-	done        chan struct{}
-	search      SearchPreference
-	index       ports.Index
-	queues      map[string]*publicationQueue
-	startExpiry func(*Archive)
-	cancel      context.CancelFunc
-	retention   *deviceRetention
+	mu        sync.Mutex
+	stores    map[string]*Archive
+	open      func(string) ports.Records
+	clock     ports.Clock
+	done      chan struct{}
+	search    SearchPreference
+	index     ports.Index
+	queues    map[string]*publicationQueue
+	stop      func() bool
+	retention *deviceRetention
 }
 
 type deviceRetention struct {
-	mu       sync.Mutex
-	policy   retention.Policy
-	isLoaded bool
+	mu     sync.Mutex
+	policy *retention.Policy
 }
 
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
 		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
-		startExpiry: nil, cancel: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: retention.Policy{}, isLoaded: false}}
+		stop: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: nil}}
 }
 
 func (v *Vaults) Close() error {
@@ -46,12 +44,14 @@ func (v *Vaults) stopPublications() {
 	select {
 	case <-v.done:
 	default:
-		if v.cancel != nil {
-			v.cancel()
+		if v.stop != nil {
+			v.stop()
 		}
 		close(v.done)
 		for _, queue := range v.queues {
 			queue.mu.Lock()
+			queue.isEnabled = false
+			queue.needsClear = false
 			queue.setGeneration(0)
 			queue.mu.Unlock()
 		}
@@ -68,16 +68,14 @@ func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archi
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.stores[id] == nil {
-		v.stores[id] = NewWithRetention(id, v.open(id), v.clock, v.retention.policy)
+		v.stores[id] = NewWithRetention(id, v.open(id), v.clock, v.retention.getPolicy())
 		v.stores[id].done = v.done
 	}
 	a := v.stores[id]
 	if activate && !a.isOpen {
 		a.isOpen = true
 		startPublication(ctx, v, a)
-		if v.startExpiry != nil {
-			v.startExpiry(a)
-		}
+		go runExpiry(context.WithoutCancel(ctx), a)
 	}
 	return a
 }
@@ -89,7 +87,9 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
 		return
 	}
-	prepareExpiry(v, ctx)
+	if v.stop == nil {
+		v.stop = context.AfterFunc(ctx, v.stopPublications)
+	}
 	v.index = index
 	for _, a := range v.stores {
 		if a.isOpen {

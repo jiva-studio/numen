@@ -120,8 +120,7 @@ func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids
 	if err := persist(ctx, confirmed.policy); err != nil {
 		return false, err
 	}
-	v.retention.policy = confirmed.policy
-	v.retention.isLoaded = true
+	v.retention.policy = &confirmed.policy
 	for _, a := range archives {
 		a.policy = confirmed.policy
 		a.notify()

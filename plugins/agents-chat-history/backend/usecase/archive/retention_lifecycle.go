@@ -9,11 +9,18 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
+func (r *deviceRetention) getPolicy() retention.Policy {
+	if r.policy == nil {
+		return retention.Policy{}
+	}
+	return *r.policy
+}
+
 // GetRetention returns the confirmed device setting, including after a cleanup failure.
 func GetRetention(v *Vaults) retention.Policy {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
-	return v.retention.policy
+	return v.retention.getPolicy()
 }
 
 // SetRetention restores the confirmed device setting before any vault opens.
@@ -21,13 +28,14 @@ func SetRetention(ctx context.Context, v *Vaults, registry ports.VaultList, poli
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
 	v.mu.Lock()
-	if len(v.stores) != 0 || v.retention.isLoaded {
+	if len(v.stores) != 0 || v.retention.policy != nil {
 		v.mu.Unlock()
 		return conversation.ErrConflict
 	}
-	prepareExpiry(v, ctx)
-	v.retention.policy = policy
-	v.retention.isLoaded = true
+	if v.stop == nil {
+		v.stop = context.AfterFunc(ctx, v.stopPublications)
+	}
+	v.retention.policy = &policy
 	v.mu.Unlock()
 	return refreshRetention(ctx, v, registry)
 }
@@ -40,7 +48,7 @@ func RefreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 }
 
 func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) error {
-	if v.retention.policy == (retention.Policy{}) {
+	if v.retention.getPolicy() == (retention.Policy{}) {
 		return nil
 	}
 	ids, err := getVaultIDs(ctx, registry)
@@ -53,17 +61,6 @@ func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 		}
 	}
 	return nil
-}
-
-func prepareExpiry(v *Vaults, ctx context.Context) {
-	if v.startExpiry != nil {
-		return
-	}
-	lifetime, cancel := context.WithCancel(ctx)
-	v.cancel = cancel
-	v.startExpiry = func(a *Archive) {
-		go runExpiry(lifetime, a)
-	}
 }
 
 func runExpiry(ctx context.Context, a *Archive) {
