@@ -31,34 +31,41 @@ type history struct {
 	mu            sync.Mutex
 	store         ports.Transcripts
 	clock         ports.Clock
-	conversations map[string]*keptTranscript
+	conversations map[conversation.TranscriptKey]*keptTranscript
+	pending       map[conversation.TranscriptKey]bool
 }
 
 func newHistory(store ports.Transcripts, clock ports.Clock) *history {
-	h := &history{mu: sync.Mutex{}, store: store, clock: clock, conversations: map[string]*keptTranscript{}}
+	h := &history{mu: sync.Mutex{}, store: store, clock: clock, conversations: map[conversation.TranscriptKey]*keptTranscript{}, pending: map[conversation.TranscriptKey]bool{}}
 	h.pruneStore(clock.Now())
 	return h
 }
 
-func (h *history) get(id string) []conversation.Message {
-	if id == "" {
-		return nil
+func (h *history) get(id conversation.TranscriptKey) ([]conversation.Message, error) {
+	if id.ChatID == "" {
+		return nil, nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if err := h.checkGeneration(id); err != nil {
+		return nil, err
+	}
 	one := h.find(id, h.clock.Now())
 	if one == nil {
-		return nil
+		return nil, nil
 	}
-	return append([]conversation.Message(nil), one.messages...)
+	return append([]conversation.Message(nil), one.messages...), nil
 }
 
-func (h *history) append(id string, transcript []conversation.Message) {
-	if id == "" {
-		return
+func (h *history) append(id conversation.TranscriptKey, transcript []conversation.Message) error {
+	if id.ChatID == "" {
+		return nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if err := h.checkGeneration(id); err != nil {
+		return err
+	}
 	now := h.clock.Now()
 	one := h.find(id, now)
 	if one == nil {
@@ -68,9 +75,10 @@ func (h *history) append(id string, transcript []conversation.Message) {
 	one.usedAt = now
 	h.store.Write(id, one.messages, now)
 	h.pruneStore(now)
+	return nil
 }
 
-func (h *history) find(id string, now time.Time) *keptTranscript {
+func (h *history) find(id conversation.TranscriptKey, now time.Time) *keptTranscript {
 	h.forgetIdle(now)
 	if one, isKept := h.conversations[id]; isKept {
 		return one
@@ -82,7 +90,7 @@ func (h *history) find(id string, now time.Time) *keptTranscript {
 	return h.keep(id, messages, usedAt)
 }
 
-func (h *history) keep(id string, messages []conversation.Message, usedAt time.Time) *keptTranscript {
+func (h *history) keep(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) *keptTranscript {
 	if len(h.conversations) >= maxConversations {
 		h.forgetOldest()
 	}
@@ -104,9 +112,9 @@ func (h *history) forgetIdle(now time.Time) {
 }
 
 func (h *history) forgetOldest() {
-	oldest := ""
+	var oldest conversation.TranscriptKey
 	for id, one := range h.conversations {
-		if oldest == "" || one.usedAt.Before(h.conversations[oldest].usedAt) {
+		if oldest.ChatID == "" || one.usedAt.Before(h.conversations[oldest].usedAt) {
 			oldest = id
 		}
 	}
