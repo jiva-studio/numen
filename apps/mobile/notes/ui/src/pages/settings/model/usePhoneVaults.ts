@@ -69,7 +69,7 @@ export function usePhoneVaults(
     }
   }
 
-  async function turnOnSync(id: string): Promise<void> {
+  async function connectVault(id: string): Promise<void> {
     const connected = await apis.sync.connectVault({ vaultId: id, mode: 'new' })
     if (!connected.ok) reportFailed(WORDS.syncNotTurnedOn, connected.error)
   }
@@ -81,7 +81,7 @@ export function usePhoneVaults(
 
   async function create(name: string): Promise<void> {
     const made = await apis.vaults.createVault(name)
-    if (made.ok) await turnOnSync(made.value)
+    if (made.ok) await connectVault(made.value)
     else reportFailed(WORDS.vaultNotCreated, made.error)
   }
 
@@ -101,7 +101,7 @@ export function usePhoneVaults(
     load,
     act: {
       removeFromPhone,
-      turnOnSync: (id: string): Promise<void> => run(() => turnOnSync(id)),
+      turnOnSync: (id: string): Promise<void> => run(() => connectVault(id)),
       getFromCloud: (vault: RemoteVault): Promise<void> => run(() => getFromCloud(vault)),
       create: (name: string): Promise<void> => run(() => create(name)),
     },

@@ -74,7 +74,7 @@ describe('createIdentityApi', () => {
     expect(core.getKeptWords()).toBeUndefined()
   })
 
-  it('tells a restore with words that are not valid from one that failed', async () => {
+  it('reports invalid words apart from a failed restore', async () => {
     const core = createIdentityCore()
     const wrong = Array.from({ length: 12 }, () => 'zoo')
 

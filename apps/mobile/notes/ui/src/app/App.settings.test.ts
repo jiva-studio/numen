@@ -89,7 +89,7 @@ afterEach(() => {
 })
 
 describe('an action of the settings that fails', () => {
-  it('is told in the one toast of the window, over the page it was made on', async () => {
+  it('shows one toast over the open page', async () => {
     const { app } = await startPhone()
     await openSettings('sync')
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
