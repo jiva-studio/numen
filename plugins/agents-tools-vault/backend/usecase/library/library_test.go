@@ -105,7 +105,7 @@ func TestSearchKeepsRankedFileAndChatAddresses(t *testing.T) {
 	}
 	matches, err := getMatches(results, map[string]string{"atlas.pdf": "atlas"})
 	if err != nil || len(matches) != 3 || matches[0].URI != "numen://chat/"+chatID+"/"+messageID ||
-		matches[0].Author != "user" || matches[0].Date != target.At || matches[1].Place.Page != 4 ||
+		matches[0].Collection != &target || matches[1].Place.Page != 4 ||
 		matches[1].URI != "numen:atlas.pdf?start=2&length=3" || matches[2].URI != "numen://chat/"+chatID {
 		t.Fatalf("matches: %+v, %v", matches, err)
 	}

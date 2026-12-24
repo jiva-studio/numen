@@ -49,18 +49,15 @@ type Place struct {
 
 // Match is a passage that matches a library search.
 type Match struct {
-	ChatID    string
-	MessageID string
-	Author    string
-	Date      string
-	Path      string
-	Title     string
-	Place     *Place
-	Text      string
-	Start     int
-	Length    int
-	Line      int
-	URI       string
+	Collection *host.CollectionTarget
+	Path       string
+	Title      string
+	Place      *Place
+	Text       string
+	Start      int
+	Length     int
+	Line       int
+	URI        string
 }
 
 // UseCase works the text index and the text versions of one vault. The ports of the library are nil
@@ -162,8 +159,7 @@ func getChatMatch(result host.SearchResult) (Match, error) {
 	if err != nil {
 		return Match{}, errInvalidChat
 	}
-	return Match{ChatID: target.SourceID, MessageID: target.Selector, Title: result.Title,
-		Author: target.Author, Date: target.At, Text: result.Text, URI: uri,
+	return Match{Collection: target, Title: result.Title, Text: result.Text, URI: uri,
 		Path: "", Place: nil, Start: 0, Length: 0, Line: 0}, nil
 }
 
@@ -174,8 +170,8 @@ func getFileMatch(result host.SearchResult, title string) Match {
 	}
 	return Match{Path: result.Path, Title: title, Place: place, Text: result.Text,
 		Start: result.Start, Length: result.Length, Line: result.MatchLine + 1,
-		URI:    textplace.FormatAddress(result.Path, result.Start, result.Length),
-		ChatID: "", MessageID: "", Author: "", Date: ""}
+		URI:        textplace.FormatAddress(result.Path, result.Start, result.Length),
+		Collection: nil}
 }
 
 func (u *UseCase) getTitles(ctx context.Context, found []host.SearchResult) (map[string]string, error) {
