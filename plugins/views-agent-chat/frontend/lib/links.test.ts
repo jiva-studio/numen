@@ -8,6 +8,19 @@ const remuna = { path: 'library/A Book.pdf', start: 62690, length: 1246 }
 
 const REMUNA = 'numen:library%2FA%20Book.pdf?start=62690&length=1246'
 
+describe('chat addresses in an answer', () => {
+  it.each([
+    'numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801',
+    'numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/ad202bda-c58c-4fbb-b70f-0612fdcfeb93',
+    'numen://chat/missing',
+    'numen://chat/invalid?start=1&length=4',
+  ])('reserves %s for the chat reader', (href) => {
+    expect(parseLinkTarget(href)).toBeNull()
+    expect(parseVaultFileLink(href)).toBeNull()
+    expect(extractLinkTargets(`[discussion](${href})`)).toEqual([])
+  })
+})
+
 describe('a link to a target', () => {
   it('reads back as the target the agent wrote it from', () => {
     expect(parseLinkTarget(REMUNA)).toStrictEqual(remuna)

@@ -43,7 +43,7 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if vaultID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
-		return plugin.ErrPrivateStore
+		return plugin.ErrStoreCleanup
 	}
 	holder := plugin.GetHolder(ctx, "delete plugin data")
 	targets, err := s.openTargets(ctx, owner, holder)

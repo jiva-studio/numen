@@ -69,7 +69,7 @@ func (h *PluginFolders) DeletePluginData(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the window has changed vaults"))
 	}
 	if err := h.data.DeleteConfirmed(ctx, v, r.Msg.GetPluginId(), len(expected) == 1); err != nil {
-		if errors.Is(err, plugin.ErrPrivateStore) {
+		if errors.Is(err, plugin.ErrStoreCleanup) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, rpcerror.NewInternalError(err)

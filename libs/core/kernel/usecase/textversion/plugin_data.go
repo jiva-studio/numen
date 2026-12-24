@@ -87,7 +87,7 @@ func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, plugi
 func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, pluginID string, isConfirmed bool) error {
 	if u.cleanup != nil && u.cleanup.IsOwner(pluginID) {
 		if !isConfirmed {
-			return plugin.ErrPrivateStore
+			return plugin.ErrStoreCleanup
 		}
 		remove := func() error {
 			return u.removeSources(ctx, v, pluginID)
@@ -96,15 +96,6 @@ func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, plugin
 			return err
 		}
 		return u.versions.DeletePluginVersions(ctx, v, pluginID)
-	}
-	files, err := u.listFiles(ctx, v, pluginID)
-	if err != nil {
-		return err
-	}
-	for _, file := range files {
-		if file.Name == plugin.PrivateStoreMarker {
-			return plugin.ErrPrivateStore
-		}
 	}
 	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
 		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)

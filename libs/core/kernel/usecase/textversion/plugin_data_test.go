@@ -83,21 +83,29 @@ func TestDeletePluginDataRemovesTheFolderAndTheRecords(t *testing.T) {
 	}
 }
 
-func TestPrivateStoreRequiresCoordinatedDeletion(t *testing.T) {
+type protectedStore struct{}
+
+func (protectedStore) IsOwner(id string) bool { return id == ocr }
+
+func (protectedStore) Delete(context.Context, domain.VaultID, string, func() error) error {
+	return errors.New("unexpected deletion")
+}
+
+func TestOwnerRequiresCoordinatedDeletion(t *testing.T) {
 	s := newScene(t)
 	s.runEntry(t, ocr)
-	s.folders.write(ocr+"/"+plugin.PrivateStoreMarker, nil)
 	data := textversion.NewPluginData(s.versions.Versions, folderStores{files: s.folders})
 
-	if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrPrivateStore) {
+	data = data.WithCleanup(protectedStore{})
+	if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrStoreCleanup) {
 		t.Fatalf("delete: %v", err)
 	}
 	size, err := data.GetPluginData(t.Context(), s.vault, ocr)
-	if err != nil || size.FileCount != 2 {
-		t.Fatalf("private folder: %+v, %v", size, err)
+	if err != nil || size.FileCount != 1 {
+		t.Fatalf("protected folder: %+v, %v", size, err)
 	}
 	listing, err := s.versions.Texts.ListVersions(t.Context(), s.vault, scanPath, s.getContentHash())
 	if err != nil || len(listing.Versions) != 1 {
-		t.Fatalf("private versions: %+v, %v", listing, err)
+		t.Fatalf("protected versions: %+v, %v", listing, err)
 	}
 }
