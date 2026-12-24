@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"sync"
@@ -215,58 +214,14 @@ func TestTheSameBytesAreNotSentTwice(t *testing.T) {
 	}
 }
 
-// lookups counts how often the transcripts were looked for, and holds the writing of a transcript until they were
-// looked for as often as want.
-type lookups struct {
-	want     int
-	mu       sync.Mutex
-	count    int
-	released chan struct{}
-}
-
-func newLookups(want int) *lookups {
-	return &lookups{want: want, mu: sync.Mutex{}, count: 0, released: make(chan struct{})}
-}
-
-func (l *lookups) wrap(folder transcribe.Folder) transcribe.Folder {
-	return heldTranscripts{Folder: folder, lookups: l}
-}
-
-// heldTranscripts is a folder of the store whose transcripts are written only after the lookups it counts.
-type heldTranscripts struct {
-	transcribe.Folder
-	lookups *lookups
-}
-
-func (f heldTranscripts) Read(ctx context.Context, name string) ([]byte, error) {
-	if strings.HasSuffix(name, ".jsonl") {
-		f.lookups.mu.Lock()
-		f.lookups.count++
-		if f.lookups.count == f.lookups.want {
-			close(f.lookups.released)
-		}
-		f.lookups.mu.Unlock()
-	}
-	return f.Folder.Read(ctx, name)
-}
-
-func (f heldTranscripts) Write(ctx context.Context, name string, content []byte) error {
-	select {
-	case <-f.lookups.released:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	return f.Folder.Write(ctx, name, content)
-}
-
 func TestTwoRecordingsWithTheSameBytesStartedTogetherAreSentOnce(t *testing.T) {
 	const lectureCopy = "Lectures/spring-tide (copy).mp3"
-	w := newTranscriptionOverStore(t, newLookups(2).wrap, "session-1")
+	w, release := newTranscriptionWithBlockedWrite(t)
 	w.vault.WriteFile(lectureCopy, lectureSound)
 	w.texts.WriteFile(lectureCopy, []byte(lectureSound))
 
-	w.transcribe(t, lecture)
 	w.transcribe(t, lectureCopy)
+	release()
 	w.waitUntilNoRun(t, lecture)
 	w.waitUntilNoRun(t, lectureCopy)
 

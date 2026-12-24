@@ -371,13 +371,13 @@ func TestAToolIsOfferedOnlyToACallerWithThePermissionsOfItsEffect(t *testing.T) 
 
 func TestChatListChecksPermissionsOnEveryCall(t *testing.T) {
 	host := newPluginHost(t, map[string]*toolPlugin{gardenPlugin: {tools: []*v1.PluginTool{
-		{Name: "chat_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY, Requires: []string{"chat:read"}},
+		{Name: "chat_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY, Requires: []string{"vault:read"}},
 	}}})
 	catalog := newCatalog(host, filesIn(t, ""))
 	call := &v1.CallToolRequest{Name: "chat_list", VaultId: "writing"}
-	for _, permissions := range [][]string{{"vault:read"}, {"vault:read", "chat:read"}, {"vault:read"}} {
+	for _, permissions := range [][]string{{}, {"vault:read"}, {}} {
 		host.setPermissions(callerPlugin, permissions...)
-		allowed := slices.Contains(permissions, "chat:read")
+		allowed := slices.Contains(permissions, "vault:read")
 		if names := getNames(catalog.ListTools(t.Context(), callerPlugin)); slices.Contains(names, "chat_list") != allowed {
 			t.Fatalf("permissions %v, listed %v", permissions, names)
 		}

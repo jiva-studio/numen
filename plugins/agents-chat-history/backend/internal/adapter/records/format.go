@@ -22,10 +22,17 @@ type storedReference struct {
 	AnswerID   string `json:"answerId"`
 }
 
+type operation struct {
+	ChatID    string           `json:"chatId"`
+	Position  int              `json:"position"`
+	Reference *storedReference `json:"reference,omitempty"`
+}
+
 type storedCatalog struct {
-	Revision uint64                `json:"revision"`
-	Chats    map[string]storedChat `json:"chats"`
-	Deleted  map[string]bool       `json:"deleted"`
+	Operation *operation            `json:"operation,omitempty"`
+	Revision  uint64                `json:"revision"`
+	Chats     map[string]storedChat `json:"chats"`
+	Deleted   map[string]bool       `json:"deleted"`
 }
 
 type storedChat struct {
@@ -34,20 +41,19 @@ type storedChat struct {
 }
 
 type storedTurn struct {
-	Summary    json.RawMessage `json:"summary"`
-	Reference  json.RawMessage `json:"reference"`
-	ParentID   string          `json:"parentId"`
-	Question   string          `json:"question"`
-	WrittenAt  time.Time       `json:"writtenAt"`
-	Answer     string          `json:"answer"`
-	AnsweredAt time.Time       `json:"answeredAt"`
-	Agent      string          `json:"agent"`
-	Model      string          `json:"model"`
-	Status     string          `json:"status"`
-	Failure    string          `json:"failure"`
-	Sequence   uint64          `json:"sequence"`
-	LastChunk  string          `json:"lastChunk"`
-	Parts      int             `json:"parts"`
+	Summary      json.RawMessage `json:"summary"`
+	Reference    json.RawMessage `json:"reference"`
+	ParentID     string          `json:"parentId"`
+	Question     string          `json:"question"`
+	WrittenAt    time.Time       `json:"writtenAt"`
+	Answer       string          `json:"answer"`
+	AnsweredAt   time.Time       `json:"answeredAt"`
+	Agent        string          `json:"agent"`
+	Model        string          `json:"model"`
+	Status       string          `json:"status"`
+	Failure      string          `json:"failure"`
+	Sequence     uint64          `json:"sequence"`
+	FinishDigest string          `json:"finishDigest"`
 }
 
 func encodeTurn(turn conversation.Turn) (storedTurn, error) {
@@ -60,20 +66,19 @@ func encodeTurn(turn conversation.Turn) (storedTurn, error) {
 		return storedTurn{}, err
 	}
 	return storedTurn{
-		Summary:    summary,
-		Reference:  reference,
-		ParentID:   turn.ParentID,
-		Question:   turn.Question,
-		WrittenAt:  turn.WrittenAt,
-		Answer:     turn.Answer,
-		AnsweredAt: turn.AnsweredAt,
-		Agent:      turn.Agent,
-		Model:      turn.Model,
-		Status:     turn.Status,
-		Failure:    turn.Failure,
-		Sequence:   turn.Sequence,
-		LastChunk:  turn.LastChunk,
-		Parts:      turn.Parts,
+		Summary:      summary,
+		Reference:    reference,
+		ParentID:     turn.ParentID,
+		Question:     turn.Question,
+		WrittenAt:    turn.WrittenAt,
+		Answer:       turn.Answer,
+		AnsweredAt:   turn.AnsweredAt,
+		Agent:        turn.Agent,
+		Model:        turn.Model,
+		Status:       turn.Status,
+		Failure:      turn.Failure,
+		Sequence:     turn.Sequence,
+		FinishDigest: turn.FinishDigest,
 	}, nil
 }
 
@@ -84,20 +89,19 @@ func (turn storedTurn) decode() (conversation.Turn, error) {
 		return conversation.Turn{}, conversation.ErrCorrupt
 	}
 	return conversation.Turn{
-		Summary:    conversation.Summary(summary),
-		Reference:  conversation.Reference(reference),
-		ParentID:   turn.ParentID,
-		Question:   turn.Question,
-		WrittenAt:  turn.WrittenAt,
-		Answer:     turn.Answer,
-		AnsweredAt: turn.AnsweredAt,
-		Agent:      turn.Agent,
-		Model:      turn.Model,
-		Status:     turn.Status,
-		Failure:    turn.Failure,
-		Sequence:   turn.Sequence,
-		LastChunk:  turn.LastChunk,
-		Parts:      turn.Parts,
+		Summary:      conversation.Summary(summary),
+		Reference:    conversation.Reference(reference),
+		ParentID:     turn.ParentID,
+		Question:     turn.Question,
+		WrittenAt:    turn.WrittenAt,
+		Answer:       turn.Answer,
+		AnsweredAt:   turn.AnsweredAt,
+		Agent:        turn.Agent,
+		Model:        turn.Model,
+		Status:       turn.Status,
+		Failure:      turn.Failure,
+		Sequence:     turn.Sequence,
+		FinishDigest: turn.FinishDigest,
 	}, nil
 }
 
@@ -110,7 +114,7 @@ func encodeCatalog(catalog conversation.Catalog) storedCatalog {
 		}
 		chats[id] = storedChat{Summary: storedSummary(chat.Summary), Turns: refs}
 	}
-	return storedCatalog{Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
+	return storedCatalog{Operation: nil, Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
 }
 
 func (catalog storedCatalog) decode() conversation.Catalog {
