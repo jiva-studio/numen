@@ -128,20 +128,20 @@ func (r *Repository) SaveSource(ctx context.Context, vaultID domain.VaultID, s S
 
 func saveSourceRow(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s Source) (int64, error) {
 	if s.Kind == string(domain.KindPlugin) {
-		return upsertSource(ctx, tx, vault, s)
+		return writeSourceRow(ctx, tx, vault, s)
 	}
 	before, err := changefeed.ReadState(ctx, tx, vault, s.Path)
 	if err != nil {
 		return 0, err
 	}
-	row, err := upsertSource(ctx, tx, vault, s)
+	row, err := writeSourceRow(ctx, tx, vault, s)
 	if err != nil {
 		return 0, err
 	}
 	return row, changefeed.RecordSaved(ctx, tx, vault, s.Path, before)
 }
 
-func upsertSource(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s Source) (int64, error) {
+func writeSourceRow(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s Source) (int64, error) {
 	var row int64
 	if err := tx.QueryRowContext(ctx, getStatement("save_source"),
 		vault, s.Path, s.Kind, s.Size, s.MTime, newNullableValue(s.ContentHash), newNullableValue(s.Recipe), newNullableValue(s.Producer)).Scan(&row); err != nil {
@@ -181,7 +181,7 @@ func (r *Repository) SaveName(ctx context.Context, vaultID domain.VaultID, s Sou
 			return err
 		}
 		s.Kind = string(domain.KindPlugin)
-		row, err := upsertSource(ctx, tx, vault, s)
+		row, err := writeSourceRow(ctx, tx, vault, s)
 		if err != nil {
 			return err
 		}
