@@ -2,8 +2,9 @@
 /**
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
  * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as
- * `open-settings`) and "New vault". Above them `VaultSheetHead` draws the `health` slot and what the phone has to do,
- * whose taps are emitted as `open-settings` too. The vault the core opened from a choice is emitted as `opened`; a
+ * `open-settings`) and "New vault". Above them `VaultSheetHead` draws the `problems` slot and "Turn on sync", emitted
+ * as `open-settings` too. What the sheet reads of the identity and the synced vaults is emitted as `sync-read`: the
+ * identity, undefined for none and null while it is not read, and why they could not be read, empty when they were. The vault the core opened from a choice is emitted as `opened`; a
  * vault that does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on
  * the screen is no longer the one the core serves.
  * The usage of the allowance is read each time the sheet opens; once it is known, a square after the actions shows it
@@ -13,7 +14,7 @@ import { computed, onMounted, watch } from 'vue'
 import { Plus, Settings } from '@lucide/vue'
 import { ActionSheet, InitialAvatar, type SheetAction, type SheetChoice } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { IdentityApi } from '@/entities/identity'
+import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { getVaultSections } from '../lib/sections'
@@ -37,10 +38,11 @@ const emit = defineEmits<{
   opened: [vault: Vault]
   error: [text: string]
   busy: [isBusy: boolean]
-  'open-settings': [section?: 'account' | 'subscription']
+  'open-settings': [section?: 'subscription']
+  'sync-read': [identity: PhoneIdentity | null | undefined, problem: string]
 }>()
 
-defineSlots<{ health?: () => unknown }>()
+defineSlots<{ problems?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
@@ -71,6 +73,9 @@ onMounted(onLoad)
 watch(isOpen, (open) => {
   if (open && !isLoading.value) onLoad()
 })
+watch([listing.phoneIdentity, listing.syncProblem], ([identity, problem]) =>
+  emit('sync-read', identity, problem),
+)
 watch(switcher.isBusy, (isBusy) => emit('busy', isBusy))
 watch(switcher.problem, (text) => {
   if (text) emit('error', text)
@@ -90,9 +95,9 @@ function onFoot(id: string): void {
   else runInBackground(switcher.create(), reportFailure)
 }
 
-function onOpenFromHead(section?: 'account'): void {
+function onOpenFromHead(): void {
   isOpen.value = false
-  emit('open-settings', section)
+  emit('open-settings')
 }
 
 function onOpenUsage(): void {
@@ -128,8 +133,8 @@ function getChoice(id: string): SheetChoice | undefined {
       />
     </template>
     <VaultSheetHead :listing="listing" @open-settings="onOpenFromHead">
-      <template v-if="$slots.health" #health>
-        <slot name="health" />
+      <template v-if="$slots.problems" #problems>
+        <slot name="problems" />
       </template>
     </VaultSheetHead>
     <template #foot-end>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * What does not work, as a stack: the first item in full with the edges of the next two under it, the way a phone
- * stacks notifications. A tap on a card always opens it; its close control dismisses it. With more than one, a
+ * stacks notifications. A tap on a card opens it, unless it is static; its close control dismisses it. With more than one, a
  * "+N more" control on the bottom edge of the stack spreads it in place into a list, and the same control, then Show less, gathers it
  * again; the cards slide apart and together and the stack's height follows, so what is below moves once, smoothly.
+ * Every card is as tall as the tallest one, so the edges line up whatever the texts are.
  * A dismissed card slides away and the others take their places. The caller orders the items, the worst first, and
  * keeps what was dismissed. With reduced motion nothing moves.
  */
@@ -27,6 +28,8 @@ const emit = defineEmits<{ open: [id: string]; dismiss: [id: string] }>()
 /* --------------------------------- State ---------------------------------- */
 const hasMore = computed(() => props.items.length > 1)
 const isOpen = computed(() => isSpread.value && hasMore.value)
+/** The room under the first card, as a share of its height. */
+const rest = computed(() => `${Math.max(props.items.length - 1, 0)}fr`)
 
 watch(hasMore, (more) => {
   if (!more) isSpread.value = false
@@ -36,8 +39,12 @@ watch(hasMore, (more) => {
 <template>
   <div
     class="numen status-stack"
-    :class="{ 'status-stack--spread': isOpen, 'status-stack--more': hasMore }"
-    :style="{ '--count': items.length }"
+    :class="{
+      'status-stack--spread': isOpen,
+      'status-stack--more': hasMore,
+      'status-stack--none': items.length === 0,
+    }"
+    :style="{ '--count': items.length, '--rest': rest }"
   >
     <TransitionGroup tag="div" name="status-stack" class="status-stack__pile">
       <StatusCard
@@ -49,6 +56,7 @@ watch(hasMore, (more) => {
         :inert="!isOpen && index > 0"
         :item="item"
         :detail="item.detail"
+        :is-static="item.isStatic === true"
         :close-label="closeLabel"
         @open="emit('open', item.id)"
         @dismiss="emit('dismiss', item.id)"
@@ -68,7 +76,6 @@ watch(hasMore, (more) => {
 
 <style scoped>
 .status-stack {
-  --card: var(--numen-phone-status-card);
   --gap: 0.5rem;
   --edge: 0.5rem;
 
@@ -77,7 +84,7 @@ watch(hasMore, (more) => {
   transition: margin var(--numen-motion-page) var(--numen-easing-screen);
 }
 
-.status-stack:has(.status-stack__pile:empty) {
+.status-stack--none {
   margin-block-end: 0;
 }
 
@@ -117,26 +124,31 @@ watch(hasMore, (more) => {
   outline-offset: 0.125rem;
 }
 
-/* Gathered, the stack is one card tall with room for two edges; spread, it holds every card and the same room under them. */
+/* Every card is in the first row, which is as tall as the tallest of them and stretches the others. The second row is the
+   room for the cards below the first: none while the stack is gathered, as many heights of a card as there are cards
+   below when it is spread. The padding holds the gaps between the cards and the two edges. */
 .status-stack__pile {
-  position: relative;
-  block-size: calc(var(--card) + 2 * var(--edge));
-  transition: block-size var(--numen-motion-page) var(--numen-easing-screen);
-}
-
-.status-stack__pile:empty {
-  block-size: 0;
+  display: grid;
+  grid-template-rows: 1fr 0fr;
+  padding-block-end: calc(2 * var(--edge));
+  transition:
+    grid-template-rows var(--numen-motion-page) var(--numen-easing-screen),
+    padding var(--numen-motion-page) var(--numen-easing-screen);
 }
 
 .status-stack--spread .status-stack__pile {
-  block-size: calc(var(--count) * var(--card) + (var(--count) - 1) * var(--gap) + 2 * var(--edge));
+  grid-template-rows: 1fr var(--rest);
+  padding-block-end: calc((var(--count) - 1) * var(--gap) + 2 * var(--edge));
+}
+
+.status-stack--none .status-stack__pile {
+  grid-template-rows: 0fr 0fr;
+  padding-block-end: 0;
 }
 
 .status-stack__card {
-  position: absolute;
+  grid-area: 1 / 1;
   z-index: calc(10 - var(--i));
-  inset-inline: 0;
-  inset-block-start: 0;
   transform: translateY(calc(min(var(--i), 2) * var(--edge))) scale(calc(1 - min(var(--i), 2) * 0.04));
   transform-origin: 50% 100%;
   transition:
@@ -159,13 +171,18 @@ watch(hasMore, (more) => {
 
 .status-stack--spread .status-stack__card {
   opacity: 1;
-  transform: translateY(calc(var(--i) * (var(--card) + var(--gap))));
+  transform: translateY(calc(var(--i) * (100% + var(--gap))));
 }
 
-/* A dismissed card slides out to the side. */
+/* A dismissed card slides out to the side; the last one lets the stack fold under it. */
 .status-stack-leave-to {
   opacity: 0;
   translate: 40% 0;
+}
+
+.status-stack--none .status-stack__card {
+  align-self: start;
+  min-block-size: 0;
 }
 
 .status-stack-enter-from {

@@ -41,7 +41,7 @@ async function openList() {
         listVaultFiles: () =>
           Promise.resolve(core.listPaths().map((path) => createVaultFile(path, true, false))),
       },
-      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage },
+      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription },
       identity: phone.identity,
       watchVault: core.watch,
       agent: linking,

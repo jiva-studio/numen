@@ -16,7 +16,7 @@ import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SettingsScreen } from '@/pages/settings'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { createSettingsPhone } from '@/testing/settings/phone'
+import { createSettingsPhone, createSubscription } from '@/testing/settings/phone'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
 import { CHATS, agent } from './fixtures/chats'
@@ -60,6 +60,7 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
     settings: await createSettingsPhone({
       themes: createStoryThemes(),
       isBackedUp: !trouble.hasNoBackup,
+      ...(trouble.subscription && { subscription: createSubscription(trouble.subscription) }),
     }),
   }
 }
@@ -124,14 +125,14 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
     template: `
       <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health, usage }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
+          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex>
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
               :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
           </template>
           <template #sync="{ stack }">
-            <SettingsScreen :apis="{ ...settings.apis, usage }" :stack="stack" />
+            <SettingsScreen :apis="{ ...settings.apis, usage, health }" :stack="stack" />
           </template>
         </HomeScreen>
       </div>

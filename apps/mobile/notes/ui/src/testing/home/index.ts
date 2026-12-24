@@ -8,15 +8,16 @@ import { createNoteApi } from '@/entities/note'
 import { createVaultApi, type WatchVaultChanges } from '@/entities/vault'
 import { createFileTextApi } from '@/features/file-text'
 import { createFileTextClients } from '@/shared/api/clients'
-import { createPluginHealthApi } from '@/features/plugin-health'
+import { createPluginHealthApi } from '@/entities/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
+import { createStorySubscription } from '@/testing/subscription'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryCore, type StoryTrouble } from './fixtures/core'
 import { VAULTS, type StoryVault } from './fixtures/vaults'
 
 export { CHATS, agent } from './fixtures/chats'
-export { COMPUTE_LIMIT, SYNC_FAILURE, type StoryTrouble } from './fixtures/core'
+export { COMPUTE_LIMIT, SUBSCRIPTION_NEEDED, SYNC_FAILURE, type StoryTrouble } from './fixtures/core'
 export { HEARD, useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
 export { focusInPlex, getButton, openNote, openView, sendMessage } from './fixtures/steps'
@@ -99,6 +100,7 @@ export function createStoryPhone(
   onPhone: readonly StoryVault[] = VAULTS,
 ) {
   const core = createStoryCore(trouble, onPhone)
+  const identity = createIdentity(!trouble.hasNoBackup)
   return {
     clients: core.clients,
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
@@ -110,7 +112,8 @@ export function createStoryPhone(
       text: createFileTextApi(createFileTextClients(core.transport)),
     },
     vaults: createVaultApi(core.clients, '/phone'),
-    identity: createIdentity(!trouble.hasNoBackup),
+    identity,
+    subscription: createStorySubscription(identity, trouble.subscription),
     health: createPluginHealthApi(core.transport),
     usage: createStoryUsage().api,
     watch: watchCore(core.listen),

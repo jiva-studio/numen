@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * One thing that does not work, as a tinted card: the whole card is one button that opens it (unless it is static, on the page it would open), and a close control at
- * its end dismisses it. Every card is as tall as the others, one line for each of its two lines.
+ * One thing that does not work, as a tinted card: the whole card is one button that opens it (unless it is static, when
+ * nothing opens), and a close control at its end dismisses it. The title and the quieter line wrap and are shown in full.
  */
 import { X } from '@lucide/vue'
 import type { StackedStatus } from './StatusStack.types'
@@ -26,7 +26,7 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
       @click="isStatic || emit('open')"
     >
       <span class="status-card__title">{{ item.title }}</span>
-      <span class="status-card__detail">{{ detail }}</span>
+      <span v-if="detail" class="status-card__detail">{{ detail }}</span>
     </component>
     <button
       type="button"
@@ -42,8 +42,9 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
 <style scoped>
 .status-card {
   position: relative;
+  display: grid;
   box-sizing: border-box;
-  block-size: var(--numen-phone-status-card);
+  min-block-size: var(--numen-phone-status-card);
   border-radius: var(--numen-radius-sheet);
 }
 
@@ -61,10 +62,8 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
   flex-direction: column;
   justify-content: center;
   box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 100%;
   min-inline-size: 0;
-  padding: 0.75rem 3.5rem 0.75rem 1rem;
+  padding: 0.75rem 2.75rem 0.75rem 1rem;
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -88,9 +87,7 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
 
 .status-card__title,
 .status-card__detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .status-card__title {

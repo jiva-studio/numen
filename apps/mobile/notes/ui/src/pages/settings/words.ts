@@ -60,9 +60,6 @@ export const WORDS = {
   save: 'Save',
   copy: 'Copy',
   written: 'Written down',
-  backupTitle: 'Back up your identity',
-  backupText:
-    'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
   checkWords: 'Check the words',
   checkHint: (positions: readonly number[]): string =>
     `Enter words ${positions
@@ -151,14 +148,5 @@ export const WORDS = {
   moveSubscriptionDetail: 'Move the subscription of this Google account to this identity',
   autoRenew: (price: string): string =>
     `${price}, renewed automatically unless you cancel at least 24 hours before the end of the period. Manage or cancel it in the store.`,
-  syncProblem: 'Sync does not work',
-  paymentFailed: 'Payment failed',
-  paymentFailedText: (writesEnd: string): string =>
-    `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,
-  onHoldText:
-    'The payment did not go through. Your vaults in the cloud can only be read. Update the payment method to sync again.',
-  readOnly: 'Read only',
-  readOnlyText: (deleteAt: string): string =>
-    `Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
   endedPlan: (line: string, date: string): string => `${line} — ended ${date}`,
 } as const

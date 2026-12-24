@@ -55,7 +55,7 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
     vault: phone.getVault(),
     notes: phone.notes,
     files: phone.files,
-    menu: { vaults: phone.vaults, health: phone.health, usage: usage.api },
+    menu: { vaults: phone.vaults, health: phone.health, usage: usage.api, subscription: phone.subscription },
     identity: phone.identity,
     watchVault: phone.watch,
     chats: CHATS,

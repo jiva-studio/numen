@@ -5,13 +5,14 @@
  */
 import { computed, ref } from 'vue'
 import { SettingsGroup, StatusStack, ValueRow } from '@numen/mobile-ui'
-import type { Section, SettingsProblem } from '../../lib/settings'
+import type { Problem } from '@/features/problems'
+import type { Section } from '../../lib/settings'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   sections: readonly Section[]
-  problems: readonly SettingsProblem[]
+  problems: readonly Problem[]
   details: Readonly<Record<string, string>>
 }>()
 
@@ -25,12 +26,13 @@ const parts = computed(() => [
   props.sections.filter((one) => !PERSONAL.includes(one.id)),
 ])
 const isSpread = ref(false)
+const cards = computed(() => props.problems.map((one) => ({ ...one, isStatic: one.section === undefined })))
 </script>
 
 <template>
   <StatusStack
     v-model:spread="isSpread"
-    :items="problems"
+    :items="cards"
     :close-label="WORDS.dismiss"
     :less-label="WORDS.showLess"
     :get-more-label="WORDS.more"

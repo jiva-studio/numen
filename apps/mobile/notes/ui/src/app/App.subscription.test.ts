@@ -301,10 +301,13 @@ describe('the kept subscription', () => {
 
   it('is read once by an opening of the settings, and not again by its page', async () => {
     const { core } = await startPhone()
+    await tap(/, switch vault$/)
+    const count = core.countCalls('test.account.service/GetSubscription')
 
-    await openSettings('subscription')
+    await tapTestId('open-settings')
+    await tapTestId('settings-subscription')
 
-    expect(core.countCalls('test.account.service/GetSubscription')).toBe(1)
+    expect(core.countCalls('test.account.service/GetSubscription')).toBe(count + 1)
     expect(core.countCalls('test.account.service/ListPlans')).toBe(1)
   })
 
@@ -507,6 +510,13 @@ describe('a subscription with no row of a store', () => {
 describe('a return to the app from Google Play', () => {
   const READ = 'test.account.service/GetSubscription'
 
+  /** Opens the Subscription page and counts the reads of the subscription after that. */
+  async function openPage() {
+    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
+    const count = core.countCalls(READ)
+    return { core, app, countReads: () => core.countCalls(READ) - count }
+  }
+
   beforeEach(() => {
     vi.useFakeTimers({
       toFake: ['Date', 'setTimeout', 'clearTimeout'],
@@ -517,54 +527,53 @@ describe('a return to the app from Google Play', () => {
   afterEach(() => setVisibility('visible'))
 
   it('reads the subscription again while the settings are open', async () => {
-    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
-    expect(core.countCalls(READ)).toBe(1)
+    const { core, app, countReads } = await openPage()
     core.state.subscription = createPlaySubscription('cancelled')
 
     await returnToApp()
 
-    expect(core.countCalls(READ)).toBe(2)
+    expect(countReads()).toBe(1)
     expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
   })
 
   it('reads it once more 10 seconds later, for a change that reached the server late', async () => {
-    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
+    const { core, app, countReads } = await openPage()
     await returnToApp()
     core.state.subscription = createPlaySubscription('cancelled')
 
     await wait(9_999)
-    expect(core.countCalls(READ)).toBe(2)
+    expect(countReads()).toBe(1)
     await wait(1)
-    expect(core.countCalls(READ)).toBe(3)
+    expect(countReads()).toBe(2)
     expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
 
     await wait(60_000)
-    expect(core.countCalls(READ)).toBe(3)
+    expect(countReads()).toBe(2)
   })
 
   it('reads it once more only after the last return', async () => {
-    const { core } = await openSubscription({ subscription: createPlaySubscription('active') })
+    const { countReads } = await openPage()
     await returnToApp()
     await wait(5_000)
     await returnToApp()
-    expect(core.countCalls(READ)).toBe(3)
+    expect(countReads()).toBe(2)
 
     await wait(9_999)
-    expect(core.countCalls(READ)).toBe(3)
+    expect(countReads()).toBe(2)
     await wait(1)
-    expect(core.countCalls(READ)).toBe(4)
+    expect(countReads()).toBe(3)
   })
 
   it('reads nothing more once the settings are closed', async () => {
-    const { core, app } = await openSubscription({ subscription: createPlaySubscription('active') })
+    const { app, countReads } = await openPage()
     await returnToApp()
-    expect(core.countCalls(READ)).toBe(2)
+    expect(countReads()).toBe(1)
 
     await closeSettings(app)
     await wait(10_000)
     await returnToApp()
     await wait(10_000)
 
-    expect(core.countCalls(READ)).toBe(2)
+    expect(countReads()).toBe(1)
   })
 })

@@ -2,7 +2,7 @@
  * The subscription of the identity with the choice of the account server, and the plans, which the plugin Numen Account
  * asks its server for. The last ones read are kept on the phone for the identity they belong to.
  */
-import type { Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createAccountRecordStore, type AccountRecordDevice } from '@/shared/model/accountRecord'
@@ -13,6 +13,7 @@ import {
   readSubscription,
   type ServedPlan,
   type ServedSubscription,
+  type Subscription,
   type SubscriptionPlan,
   type SubscriptionRead,
 } from '../lib/subscription'
@@ -25,10 +26,13 @@ import {
 /**
  * The subscription and the plans, one for every place that shows them. `known` is the last ones read for the identity of
  * the phone, also by an earlier start of the app. `hasNoIdentity` is whether the last answer about the identity was that
- * the phone has none.
+ * the phone has none. `current` is the last known subscription, null when there is none, as on a phone without an
+ * identity, and undefined while it is not known whether there is one; `isConfirmed` is whether the last read brought it.
  */
 export interface SubscriptionApi {
   readonly known: Readonly<Ref<SubscriptionRecord | undefined>>
+  readonly current: Readonly<Ref<Subscription | null | undefined>>
+  readonly isConfirmed: Readonly<Ref<boolean>>
   readonly hasNoIdentity: Readonly<Ref<boolean>>
   /**
    * Reads the subscription and the plans of the identity of the phone into `known` and returns why a part could not be
@@ -36,6 +40,11 @@ export interface SubscriptionApi {
    * the phone no longer has is dropped. Reads nothing without an identity.
    */
   read(): Promise<string>
+  /**
+   * Reads the subscription alone into `known`, as `read` does. The account server is not asked while the person did
+   * not choose it on this phone: `read` chooses it with the plans, this does not.
+   */
+  refresh(): Promise<string>
   /** Hides `known` at once, and shows it again only if it belongs to the identity the phone has now. */
   reloadForIdentity(): void
 }
@@ -58,9 +67,11 @@ export function createSubscriptionApi(
   })
   let lastRevision = 0
   let appliedRevision = 0
+  const isConfirmed = shallowRef(false)
   let loading: Promise<void> = Promise.resolve()
 
   function load(): void {
+    isConfirmed.value = false
     loading = store.load()
     runInBackground(loading, reportFailure)
   }
@@ -89,18 +100,27 @@ export function createSubscriptionApi(
     }
   }
 
-  async function read(): Promise<string> {
+  async function readChosenServer(): Promise<ServerRead> {
+    const served = await call<ServedSubscription>('GetSubscription')
+    if (!served.ok) return { read: undefined, plans: undefined, problem: served.error }
+    const choice = readChoice(served.value)
+    const read = choice.isChosen ? { subscription: readSubscription(served.value), choice } : undefined
+    return { read, plans: undefined, problem: '' }
+  }
+
+  async function update(readParts: () => Promise<ServerRead>): Promise<string> {
     lastRevision += 1
     const revision = lastRevision
     const before = await store.readAccount()
     if (!before.ok) return before.error
     if (before.value === undefined) return ''
-    const answer = await readServer()
+    const answer = await readParts()
     // A load that failed was reported where it ran.
     await loading.catch(() => undefined)
     const after = await store.readAccount()
     if (!after.ok) return after.error
     if (after.value !== before.value || revision < appliedRevision) return ''
+    isConfirmed.value = answer.read !== undefined
     if (answer.read || answer.plans) {
       appliedRevision = revision
       store.save(updateRecord(before.value, store.record.value, answer.read, answer.plans))
@@ -109,5 +129,13 @@ export function createSubscriptionApi(
   }
 
   load()
-  return { known: store.record, hasNoIdentity: store.hasNoIdentity, read, reloadForIdentity: load }
+  return {
+    known: store.record,
+    current: computed(() => (store.hasNoIdentity.value ? null : store.record.value?.subscription)),
+    isConfirmed,
+    hasNoIdentity: store.hasNoIdentity,
+    read: () => update(readServer),
+    refresh: () => update(readChosenServer),
+    reloadForIdentity: load,
+  }
 }

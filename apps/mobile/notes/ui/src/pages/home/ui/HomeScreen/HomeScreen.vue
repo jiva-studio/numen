@@ -10,7 +10,7 @@ import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatPage } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
-import { PluginHealthStatus, usePluginHealth } from '@/features/plugin-health'
+import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
@@ -21,6 +21,7 @@ import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
 import { useRecordingPage } from '../../model/useRecordingPage'
 import { useVaultItems } from '../../model/useVaultItems'
+import { useVaultListProblems } from '../../model/useVaultListProblems'
 import { useSearch } from '../../model/useSearch'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeNotice from '../HomeNotice/HomeNotice.vue'
@@ -43,7 +44,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
 const isVaultsOpen = ref(false)
-const health = usePluginHealth(props.menu.health, isVaultsOpen)
+const problems = useVaultListProblems(props.menu, isVaultsOpen)
 const isSwitching = ref(false)
 const footHeight = ref(0)
 const notice = useNotice(props.device.timer)
@@ -97,6 +98,11 @@ watch(
 )
 
 /* -------------------------------- Handlers -------------------------------- */
+function onOpenSettings(page = 'root'): void {
+  isVaultsOpen.value = false
+  pages.stack.push({ kind: 'sync', page })
+}
+
 function onOpenItem(path: string): void {
   search.isSearching.value = false
   items.open(path)
@@ -211,10 +217,11 @@ function onFindItem(path: string): void {
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
     @error="notice.show"
-    @open-settings="pages.stack.push({ kind: 'sync', page: $event ?? 'root' })"
+    @sync-read="problems.setSync"
+    @open-settings="onOpenSettings"
   >
-    <template v-if="health.lines.value.length > 0" #health>
-      <PluginHealthStatus :lines="health.lines.value" />
+    <template v-if="problems.worst.value.length > 0" #problems>
+      <ProblemRows :problems="problems.worst.value" @open="onOpenSettings" />
     </template>
   </VaultSheet>
   <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />

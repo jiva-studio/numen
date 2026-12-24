@@ -22,9 +22,11 @@ import {
   CHATS,
   COMPUTE_LIMIT,
   EMPTY_VAULTS,
+  SUBSCRIPTION_NEEDED,
   SYNC_FAILURE,
   agent,
   createStoryPhone,
+  type StoryTrouble,
 } from '@/testing/home'
 import { createStoryUsage } from '@/testing/usage'
 import HomeScreen from './HomeScreen.vue'
@@ -62,7 +64,7 @@ async function mountHome(
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage },
+      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription },
       identity: phone.identity,
       watchVault: phone.watch,
       chats: CHATS,
@@ -517,7 +519,7 @@ describe('the home screen', () => {
   it('shows the used allowance in the sheet of vaults and opens the subscription from it', async () => {
     const phone = createStoryPhone()
     const usage = createStoryUsage(() => ({ percent: 90, resetsAt: '2027-01-13T12:00:00Z' }))
-    const menu = { vaults: phone.vaults, health: phone.health, usage: usage.api }
+    const menu = { vaults: phone.vaults, health: phone.health, usage: usage.api, subscription: phone.subscription }
     const home = await mountHome({ menu }, phone)
     expect(usage.countReads()).toBe(0)
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
@@ -541,48 +543,6 @@ describe('the home screen', () => {
 
     expect(document.querySelector('[role="dialog"] [data-testid="open-settings"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="open-usage"]')).toBeNull()
-  })
-
-  it('heads the sheet of vaults with what the plugins say does not work', async () => {
-    const home = await mountHome()
-    await tap(home, 'button[aria-label="Notebook, switch vault"]')
-
-    const status = document.querySelector('[role="dialog"] [data-testid="plugin-health"]')
-    expect(status?.textContent?.trim()).toBe(COMPUTE_LIMIT.text)
-  })
-
-  it('shows a stopped sync in one row, the sign-in first, with no Retry button', async () => {
-    const home = await mountHome({}, createStoryPhone(SYNC_FAILURE))
-    await tap(home, 'button[aria-label="Notebook, switch vault"]')
-
-    const sheet = document.querySelector('[role="dialog"]')
-    const rows = [...(sheet?.querySelectorAll('[role="status"]') ?? [])]
-    expect(rows).toHaveLength(1)
-    const lines = [...(rows[0]?.querySelectorAll('span > span') ?? [])]
-    expect(lines.map((line) => line.textContent)).toStrictEqual([
-      'Could not sign in',
-      'Could not sync the vault «Notebook»',
-    ])
-    expect(sheet?.textContent).not.toContain(SYNC_FAILURE.listing)
-    expect(
-      [...(sheet?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
-    ).not.toContain('Retry')
-  })
-
-  it('says the synced vaults could not be listed, and why, when no plugin names a problem', async () => {
-    const home = await mountHome(
-      {},
-      createStoryPhone({ health: [], listing: SYNC_FAILURE.listing }),
-    )
-    await tap(home, 'button[aria-label="Notebook, switch vault"]')
-
-    const rows = [...document.querySelectorAll('[role="dialog"] [role="status"]')]
-    expect(rows).toHaveLength(1)
-    const lines = [...(rows[0]?.querySelectorAll('span > span') ?? [])]
-    expect(lines.map((line) => line.textContent)).toStrictEqual([
-      'Could not list the synced vaults',
-      SYNC_FAILURE.listing,
-    ])
   })
 
   it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {
@@ -791,7 +751,7 @@ describe('the home screen', () => {
         return phone.vaults.openVault(id)
       },
     }
-    const home = await mountHome({ menu: { vaults, health: phone.health, usage: phone.usage } })
+    const home = await mountHome({ menu: { vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription } })
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     const family = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Family'),
@@ -805,6 +765,89 @@ describe('the home screen', () => {
     await flushPromises()
     expect(home.emitted('vault-opened')).toEqual([[{ id: 'family', name: 'Family' }]])
     expect(home.get('.home-screen').attributes('inert')).toBeUndefined()
+  })
+})
+
+describe('what does not work, at the head of the vault list', () => {
+  const ENDED = {
+    title: 'Subscription ended',
+    detail: 'Changes stay on this device. The cloud deletes your synced vaults on 12/04/2027.',
+  }
+
+  async function openVaults(trouble: StoryTrouble) {
+    const home = await mountHome({}, createStoryPhone(trouble))
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+    return home
+  }
+
+  const listRows = () => [
+    ...document.querySelectorAll<HTMLElement>('[role="dialog"] [data-testid="problem"]'),
+  ]
+  const readRows = () =>
+    listRows().map((row) => [...row.querySelectorAll('span > span')].map((line) => line.textContent))
+
+  it('shows what a plugin says in a row that opens nothing', async () => {
+    await openVaults({})
+
+    expect(readRows()).toStrictEqual([[COMPUTE_LIMIT.text]])
+    expect(listRows()[0]?.tagName).not.toBe('BUTTON')
+  })
+
+  it('shows an ended subscription with its reason, and a tap opens the Subscription page', async () => {
+    const home = await openVaults({ health: [], subscription: 'readOnly' })
+    expect(readRows()).toStrictEqual([[ENDED.title, ENDED.detail]])
+
+    listRows()[0]?.click()
+    await flushPromises()
+
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('subscription')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('shows the ended subscription once when Numen Sync reports it too', async () => {
+    await openVaults({ health: [SUBSCRIPTION_NEEDED], subscription: 'readOnly' })
+
+    expect(readRows()).toStrictEqual([[ENDED.title, ENDED.detail]])
+  })
+
+  it('shows what Numen Sync says of a subscription that is not known, and opens its page', async () => {
+    const home = await openVaults({ health: [SUBSCRIPTION_NEEDED] })
+    expect(readRows()).toStrictEqual([[SUBSCRIPTION_NEEDED.text]])
+
+    listRows()[0]?.click()
+    await flushPromises()
+
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('subscription')
+  })
+
+  it('shows two problems in two rows, the worst first', async () => {
+    await openVaults({ health: [], hasNoBackup: true, subscription: 'readOnly' })
+
+    expect(readRows().map(([title]) => title)).toStrictEqual([ENDED.title, 'Back up your identity'])
+  })
+
+  it('shows only the two worst of three problems, without a counter and a close control', async () => {
+    await openVaults({ hasNoBackup: true, subscription: 'readOnly' })
+
+    expect(readRows().map(([title]) => title)).toStrictEqual([ENDED.title, COMPUTE_LIMIT.text])
+    const sheet = document.querySelector('[role="dialog"]')
+    expect(sheet?.textContent).not.toMatch(/more/)
+    expect(sheet?.querySelector('[aria-label^="Dismiss"]')).toBeNull()
+  })
+
+  it('shows a stopped sync once, by its cause', async () => {
+    await openVaults(SYNC_FAILURE)
+
+    expect(readRows()).toStrictEqual([['Could not sign in']])
+  })
+
+  it('says that sync does not work, and why, when no plugin names a problem of sync', async () => {
+    await openVaults({ listing: SYNC_FAILURE.listing })
+
+    expect(readRows()).toStrictEqual([
+      ['Sync does not work', `The cloud vaults could not be listed: ${SYNC_FAILURE.listing}`],
+      [COMPUTE_LIMIT.text],
+    ])
   })
 })
 
@@ -842,9 +885,7 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
 
     const sheet = await openVaults(home)
 
-    expect(sheet.querySelector('[data-testid="plugin-health"]')?.textContent).toContain(
-      COMPUTE_LIMIT.text,
-    )
+    expect(sheet.textContent).toContain(COMPUTE_LIMIT.text)
     expect(findRow(sheet)).toBeDefined()
   })
 
