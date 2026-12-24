@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostcollection.proto.
  */
 export const file_numen_v1_hostcollection: GenFile = /*@__PURE__*/
-  fileDesc("Ch1udW1lbi92MS9ob3N0Y29sbGVjdGlvbi5wcm90bxIIbnVtZW4udjEiQgobU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0EhIKCmNvbGxlY3Rpb24YASABKAkSDwoHZW5hYmxlZBgCIAEoCCIyChxTZXRDb2xsZWN0aW9uRW5hYmxlZFJlc3BvbnNlEhIKCmdlbmVyYXRpb24YASABKAQiwAEKHlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBISCgpjb2xsZWN0aW9uGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSEQoJc291cmNlX2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEhUKDWJhc2VfcmV2aXNpb24YBSABKAQSLAoIcGFzc2FnZXMYBiADKAsyGi5udW1lbi52MS5QdWJsaXNoZWRQYXNzYWdlEgwKBGtpbmQYByABKAkiiAEKEFB1Ymxpc2hlZFBhc3NhZ2USEAoIc2VsZWN0b3IYASABKAkSDQoFc3RhcnQYAiABKAMSDgoGYXV0aG9yGAMgASgJEhIKCndyaXR0ZW5fYXQYBCABKAMSDAoEdGV4dBgFIAEoCRIQCghncm91cF9pZBgGIAEoCRIPCgdvcmRpbmFsGAcgASgDIiEKH1B1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVzcG9uc2Uy7gEKFUhvc3RDb2xsZWN0aW9uU2VydmljZRJlChRTZXRDb2xsZWN0aW9uRW5hYmxlZBIlLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVxdWVzdBomLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVzcG9uc2USbgoXUHVibGlzaENvbGxlY3Rpb25Tb3VyY2USKC5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlcXVlc3QaKS5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
+  fileDesc("Ch1udW1lbi92MS9ob3N0Y29sbGVjdGlvbi5wcm90bxIIbnVtZW4udjEiQgobU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0EhIKCmNvbGxlY3Rpb24YASABKAkSDwoHZW5hYmxlZBgCIAEoCCIyChxTZXRDb2xsZWN0aW9uRW5hYmxlZFJlc3BvbnNlEhIKCmdlbmVyYXRpb24YASABKAQi5QEKHlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBISCgpjb2xsZWN0aW9uGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSEQoJc291cmNlX2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEhAKCGdyb3VwX2lkGAUgASgJEhEKCXRleHRfaGFzaBgGIAEoCRIMCgRraW5kGAcgASgJEgwKBG5hbWUYCCABKAkSFAoMZGVsZXRlX2dyb3VwGAkgASgIEg8KB29yZGluYWwYCiABKAMSDgoGcnVuX2lkGAsgASgJIiEKH1B1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVzcG9uc2Uy7gEKFUhvc3RDb2xsZWN0aW9uU2VydmljZRJlChRTZXRDb2xsZWN0aW9uRW5hYmxlZBIlLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVxdWVzdBomLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVzcG9uc2USbgoXUHVibGlzaENvbGxlY3Rpb25Tb3VyY2USKC5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlcXVlc3QaKS5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
 
 /**
  * @generated from message numen.v1.SetCollectionEnabledRequest
@@ -76,19 +76,39 @@ export type PublishCollectionSourceRequest = Message<"numen.v1.PublishCollection
   revision: bigint;
 
   /**
-   * @generated from field: uint64 base_revision = 5;
+   * @generated from field: string group_id = 5;
    */
-  baseRevision: bigint;
+  groupId: string;
 
   /**
-   * @generated from field: repeated numen.v1.PublishedPassage passages = 6;
+   * @generated from field: string text_hash = 6;
    */
-  passages: PublishedPassage[];
+  textHash: string;
 
   /**
    * @generated from field: string kind = 7;
    */
   kind: string;
+
+  /**
+   * @generated from field: string name = 8;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool delete_group = 9;
+   */
+  deleteGroup: boolean;
+
+  /**
+   * @generated from field: int64 ordinal = 10;
+   */
+  ordinal: bigint;
+
+  /**
+   * @generated from field: string run_id = 11;
+   */
+  runId: string;
 };
 
 /**
@@ -97,53 +117,6 @@ export type PublishCollectionSourceRequest = Message<"numen.v1.PublishCollection
  */
 export const PublishCollectionSourceRequestSchema: GenMessage<PublishCollectionSourceRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_hostcollection, 2);
-
-/**
- * @generated from message numen.v1.PublishedPassage
- */
-export type PublishedPassage = Message<"numen.v1.PublishedPassage"> & {
-  /**
-   * @generated from field: string selector = 1;
-   */
-  selector: string;
-
-  /**
-   * @generated from field: int64 start = 2;
-   */
-  start: bigint;
-
-  /**
-   * @generated from field: string author = 3;
-   */
-  author: string;
-
-  /**
-   * @generated from field: int64 written_at = 4;
-   */
-  writtenAt: bigint;
-
-  /**
-   * @generated from field: string text = 5;
-   */
-  text: string;
-
-  /**
-   * @generated from field: string group_id = 6;
-   */
-  groupId: string;
-
-  /**
-   * @generated from field: int64 ordinal = 7;
-   */
-  ordinal: bigint;
-};
-
-/**
- * Describes the message numen.v1.PublishedPassage.
- * Use `create(PublishedPassageSchema)` to create a new message.
- */
-export const PublishedPassageSchema: GenMessage<PublishedPassage> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostcollection, 3);
 
 /**
  * @generated from message numen.v1.PublishCollectionSourceResponse
@@ -156,7 +129,7 @@ export type PublishCollectionSourceResponse = Message<"numen.v1.PublishCollectio
  * Use `create(PublishCollectionSourceResponseSchema)` to create a new message.
  */
 export const PublishCollectionSourceResponseSchema: GenMessage<PublishCollectionSourceResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostcollection, 4);
+  messageDesc(file_numen_v1_hostcollection, 3);
 
 /**
  * The host resolves the vault and owner from the authenticated request.

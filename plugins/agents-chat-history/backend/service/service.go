@@ -37,7 +37,7 @@ func Mount(s *server.Server) error {
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
 	history := &histories{vaults: vaults}
-	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
+	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readSources))
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
 	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)

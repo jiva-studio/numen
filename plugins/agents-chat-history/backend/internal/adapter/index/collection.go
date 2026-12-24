@@ -1,8 +1,9 @@
-// Package index publishes visible chat passages through the host's collection client.
+// Package index publishes chat sources through the host's collection client.
 package index
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -29,19 +30,25 @@ func (c Collection) Clear(ctx context.Context, vaultID string) error {
 }
 
 func (c Collection) Publish(ctx context.Context, update ports.Publication) error {
-	if err := validateGroups(update.Fragments); err != nil {
-		return err
+	if update.IsDeleted {
+		return c.publishSource(ctx, update, ports.Source{Ordinal: -1})
 	}
-	passages := make([]host.CollectionPassage, len(update.Fragments))
-	for i, p := range update.Fragments {
-		passages[i] = host.CollectionPassage{
-			Selector: p.Selector, GroupID: p.RunID, Ordinal: p.Turn, Author: p.Author,
-			At: p.At, Start: int64(p.Start), Text: p.Text,
+	for _, source := range update.Sources {
+		if err := c.publishSource(ctx, update, source); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+func (c Collection) publishSource(ctx context.Context, update ports.Publication, source ports.Source) error {
+	var hash string
+	if !update.IsDeleted {
+		hash = hex.EncodeToString(source.Hash[:])
+	}
 	err := c.client.Publish(ctx, domain.VaultID(update.VaultID), host.CollectionSource{
-		ID: update.ChatID, Kind: "chat", Generation: update.Generation, Revision: update.Revision,
-		BaseRevision: update.BaseRevision, Passages: passages,
+		ID: source.ID, GroupID: update.ChatID, Kind: "chat", Generation: update.Generation, Revision: update.Revision,
+		Name: source.Name, TextHash: hash, IsGroupDeleted: update.IsDeleted, RunID: source.RunID, Ordinal: source.Ordinal,
 	})
 	if errors.Is(err, host.ErrCollectionChanged) {
 		return conversation.ErrConflict

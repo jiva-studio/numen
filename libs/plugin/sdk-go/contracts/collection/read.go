@@ -1,17 +1,14 @@
-// Package collection defines the host's read path for plugin-owned passages.
+// Package collection defines the host's read path for plugin-owned text sources.
 package collection
 
 // Path is the authenticated endpoint used by the host to read a batch.
 const Path = "/internal/collection/read"
 
-// Locator identifies a byte range at one revision of a conversation.
+// Locator identifies one source and the expected hash of its complete text.
 type Locator struct {
-	ChatID     string `json:"chatId"`
-	Selector   string `json:"selector"`
+	GroupID    string `json:"groupId"`
+	SourceID   string `json:"sourceId"`
 	Generation uint64 `json:"generation"`
-	Revision   uint64 `json:"revision"`
-	Start      int    `json:"start"`
-	Length     int    `json:"length"`
 	Hash       string `json:"hash"`
 }
 
@@ -21,7 +18,17 @@ type ReadRequest struct {
 	Locators []Locator `json:"locators"`
 }
 
-// ReadResponse contains one text per locator, in request order.
+// Source carries the complete text and its current display metadata.
+type Source struct {
+	Text      string `json:"text"`
+	Title     string `json:"title"`
+	Author    string `json:"author"`
+	WrittenAt int64  `json:"writtenAt"`
+	Ordinal   int    `json:"ordinal"`
+	RunID     string `json:"runId"`
+}
+
+// ReadResponse contains one source per locator, in request order.
 type ReadResponse struct {
-	Texts []string `json:"texts"`
+	Sources []Source `json:"sources"`
 }
