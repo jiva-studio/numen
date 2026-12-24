@@ -40,7 +40,7 @@ var _ codexevent.Sink = (*turn)(nil)
 func newTurn(listed map[string]*tools.ToolInfo, codec Arguments, send func(*contract.TaskFrame) error) *turn {
 	return &turn{
 		listed: listed, codec: codec, send: send, calls: map[string]*shownCall{}, message: 1, isAfterChunk: false, sendErr: nil,
-		thread: "", isSent: false,
+		thread: "", isSent: false, hasInvokedTool: atomic.Bool{},
 	}
 }
 
