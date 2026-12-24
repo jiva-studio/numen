@@ -12,7 +12,7 @@ export interface ChatHit {
   readonly ranges: readonly { readonly start: number; readonly end: number }[]
 }
 
-export type ChatSearch = (query: string, groupId?: string) => Promise<Result<readonly ChatHit[], Failure>>
+export type ChatSearch = (query: string) => Promise<Result<readonly ChatHit[], Failure>>
 
 export interface ChatListRow {
   readonly id: string
