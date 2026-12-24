@@ -109,6 +109,19 @@ const DECLARING = [
     ],
   },
   {
+    id: 'md.numen.agents.chat.history',
+    name: 'Chat History',
+    settings: [
+      {
+        key: 'searchEnabled',
+        type: 'boolean',
+        title: 'Index chats',
+        description: 'Agent search by words and meaning',
+        value: true,
+      },
+    ],
+  },
+  {
     id: 'md.numen.agents.numen',
     name: 'Numen Agent',
     settings: [

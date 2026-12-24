@@ -8,13 +8,13 @@ import (
 )
 
 // phonePlugins are the ids, read from their manifests, of the built-in plugins whose settings the settings screen of
-// the phone shows: Numen Sync, Numen Agent, the Plex graph, and the plugin of semantic search, whose switch the screen
-// also writes.
+// the phone shows: Numen Sync, Numen Agent, Chat History, the Plex graph and semantic search.
 type phonePlugins struct {
-	sync   string
-	agent  string
-	plex   string
-	search string
+	sync    string
+	agent   string
+	plex    string
+	search  string
+	history string
 }
 
 // settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id. They
@@ -25,7 +25,7 @@ type phonePlugins struct {
 type settingKeys map[string][]string
 
 func newPhoneSettingKeys(ids phonePlugins) settingKeys {
-	return settingKeys{
+	keys := settingKeys{
 		ids.sync:  {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
 		ids.agent: {"temperature", "maxSteps"},
 		ids.plex: {
@@ -33,6 +33,10 @@ func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 		},
 		ids.search: {"minChunkLength", "chunkTokens", "enabled", "source", "connections"},
 	}
+	if ids.history != "" {
+		keys[ids.history] = []string{"searchEnabled"}
+	}
+	return keys
 }
 
 func (k settingKeys) has(path []string) bool {

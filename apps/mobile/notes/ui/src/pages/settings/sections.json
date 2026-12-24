@@ -124,6 +124,18 @@
       ]
     },
     {
+      "id": "chat-history",
+      "title": "Chats",
+      "detail": "Indexing and history",
+      "groups": [
+        {
+          "settings": [
+            { "setting": "md.numen.agents.chat.history/searchEnabled" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "agent",
       "title": "Numen Agent",
       "detail": "How the agent answers",

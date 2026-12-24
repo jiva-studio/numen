@@ -792,6 +792,19 @@ describe('SettingsScreen with the subscription', () => {
 })
 
 describe('SettingsScreen with the settings of the plugins', () => {
+  it('writes the chat search switch independently of semantic search', async () => {
+    const { screen, apis } = await openSettings({}, ['chat-history'])
+    const toggle = screen.get('[role="switch"]')
+    expect(screen.text()).toContain('Index chats')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    await apis.state.settings.load()
+    await flushPromises()
+    expect(toggle.attributes('aria-checked')).toBe('false')
+  })
+
   it('writes the option chosen for a setting and shows it in its row', async () => {
     const { screen } = await openSettings({}, ['sync'])
 

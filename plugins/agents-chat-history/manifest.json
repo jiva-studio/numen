@@ -7,5 +7,14 @@
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": { "category": "agents" },
   "services": ["md.numen.agents.chat.history"],
+  "settings": [
+    {
+      "key": "searchEnabled",
+      "type": "boolean",
+      "title": "Index chats",
+      "description": "Agent search by words and meaning",
+      "default": true
+    }
+  ],
   "backend": { "entrypoint": "bin/agents-chat-history" }
 }
