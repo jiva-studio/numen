@@ -1,6 +1,9 @@
 <script setup lang="ts">
 /* --------------------------------- Props ---------------------------------- */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { Button } from '@numen/ui'
+import { Search } from '@lucide/vue'
+import AgentHistory from './AgentHistory.vue'
 import Agent from './Agent.vue'
 import type { AgentModelOption, ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
@@ -22,6 +25,13 @@ const composerWords: ComposerWords = {
 }
 
 /* --------------------------------- State ---------------------------------- */
+const isSearching = ref(false)
+const history = computed(() => props.state.history)
+const isWelcome = computed(() => !!history.value && !props.state.addresses.turns.value.length)
+const agentTitle = computed(() => {
+  const { options, selectedAgentId } = choices.value
+  return options?.find((option) => option.agentId === selectedAgentId)?.agentTitle ?? words.numen
+})
 const choices = computed<Partial<ComposerChoices>>(() => {
   const agents = props.state.agents
   if (!agents) return {}
@@ -42,6 +52,7 @@ function onUpdateQuestion(text: string) {
 }
 
 function onSubmit(text: string) {
+  isSearching.value = false
   props.state.draft.send(text)
 }
 
@@ -71,40 +82,109 @@ function onOpenChoices() {
 </script>
 
 <template>
-  <Agent
-    :model-value="props.state.draft.userQuestion.value"
-    :turns="props.state.addresses.turns.value"
-    :is-answer-pending="props.state.conversation.isAnswerPending.value"
-    :can-submit="props.state.agents?.selected.canSubmit.value ?? true"
-    :is-agent-missing="props.state.agents?.offered.isAgentMissing.value ?? false"
-    :words="composerWords"
-    :choices="choices"
-    @update:model-value="onUpdateQuestion"
-    @submit="onSubmit"
-    @stop="onStop"
-    @open="onOpenTurn"
-    @follow="onFollowLink"
-    @select-model="onSelectModel"
-    @select-reasoning="onSelectReasoning"
-    @open-choices="onOpenChoices"
-    @open-settings="props.state.openSettings()"
-  >
-    <template #silence>{{ words.noTranscript }}</template>
-    <template #failure="{ turn }">
-      <button
-        v-if="turn.offersSettings"
-        type="button"
-        class="agent-tab__settings cursor-pointer"
-        @click="props.state.openSettings()"
+  <div class="agent-tab">
+    <div
+      v-if="history && !isSearching"
+      class="agent-tab__toolbar"
+      :class="{ 'agent-tab__toolbar--floating': isWelcome }"
+    >
+      <Button
+        v-if="isWelcome"
+        size="icon-small"
+        variant="ghost"
+        :aria-label="words.searchChats"
+        @click="isSearching = true"
       >
-        {{ words.openSettings }}
-      </button>
-      <template v-else>{{ turn.voice === 'prompt' ? words.unsent : words.stopped }}</template>
-    </template>
-  </Agent>
+        <Search :size="18" />
+      </Button>
+      <Button
+        v-if="history.pagination.canLoadEarlier.value"
+        size="small"
+        variant="ghost"
+        @click="history.pagination.loadEarlier()"
+      >
+        {{ words.earlier }}
+      </Button>
+      <Button
+        v-if="history.pagination.canLoadLater.value"
+        size="small"
+        variant="ghost"
+        @click="history.pagination.loadLater()"
+      >
+        {{ words.later }}
+      </Button>
+      <span v-if="history.error.value" role="alert">{{ history.error.value.message }}</span>
+    </div>
+    <Agent
+      class="agent-tab__conversation"
+      :message-focus="history?.focus.value"
+      :model-value="props.state.draft.userQuestion.value"
+      :turns="props.state.addresses.turns.value"
+      :is-answer-pending="props.state.conversation.isAnswerPending.value"
+      :can-submit="props.state.agents?.selected.canSubmit.value ?? true"
+      :is-agent-missing="props.state.agents?.offered.isAgentMissing.value ?? false"
+      :words="composerWords"
+      :choices="choices"
+      @update:model-value="onUpdateQuestion"
+      @submit="onSubmit"
+      @stop="onStop"
+      @open="onOpenTurn"
+      @follow="onFollowLink"
+      @select-model="onSelectModel"
+      @select-reasoning="onSelectReasoning"
+      @open-choices="onOpenChoices"
+      @open-settings="props.state.openSettings()"
+    >
+      <template v-if="history && (isWelcome || isSearching)" #welcome>
+        <AgentHistory
+          :history="history"
+          :agent-title="agentTitle"
+          :is-searching="isSearching"
+          @close="isSearching = false"
+        />
+      </template>
+      <template #silence>{{ words.noTranscript }}</template>
+      <template #failure="{ turn }">
+        <button
+          v-if="turn.offersSettings"
+          type="button"
+          class="agent-tab__settings cursor-pointer"
+          @click="props.state.openSettings()"
+        >
+          {{ words.openSettings }}
+        </button>
+        <template v-else>{{ turn.voice === 'prompt' ? words.unsent : words.stopped }}</template>
+      </template>
+    </Agent>
+  </div>
 </template>
 
 <style scoped>
+.agent-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+
+.agent-tab__toolbar {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--numen-gutter);
+}
+
+.agent-tab__toolbar--floating {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 0.6rem;
+  inset-inline-end: var(--numen-gutter);
+  padding-inline: 0;
+}
+
+.agent-tab__conversation {
+  flex: 1;
+}
+
 .agent-tab__settings {
   --underline-offset: 0.2em;
   padding: 0;

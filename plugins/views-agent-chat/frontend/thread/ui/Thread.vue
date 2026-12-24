@@ -10,11 +10,13 @@ import { computed, onMounted, ref, useTemplateRef, watch, type VNode } from 'vue
 import { ThreadTurn } from './thread-turn'
 import { isAtFoot, getFoot } from '../lib/foot'
 import { placeTurns, type PlacedTurn } from '../lib/turn'
-import type { Turn } from '../../types'
+import type { MessageFocus, Turn } from '../../types'
+import { useMessageFocus } from '../model/useMessageFocus'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   turns: readonly Turn[]
+  messageFocus?: MessageFocus | undefined
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -39,6 +41,14 @@ defineExpose({ toFoot })
 const placedTurns = computed(() => placeTurns(props.turns))
 
 const area = useTemplateRef<HTMLElement>('area')
+const focus = useMessageFocus({
+  area,
+  getFocus: () => props.messageFocus,
+  getTurns: () => props.turns,
+  getRow: (id) =>
+    area.value?.querySelector<HTMLElement>('[data-message-id="' + CSS.escape(id) + '"]') ??
+    undefined,
+})
 
 /** Whether the foot is followed. Scrolling away from it stops that. */
 const follows = ref(true)
@@ -63,8 +73,11 @@ function onScroll() {
 
 /* -------------------------------- Helpers --------------------------------- */
 function toFoot(again = false) {
-  if (again) follows.value = true
-  if (!follows.value || !area.value) return
+  if (again) {
+    focus.release()
+    follows.value = true
+  }
+  if (focus.isFollowing.value || !follows.value || !area.value) return
   area.value.scrollTop = getFoot(area.value)
 }
 </script>
@@ -83,6 +96,9 @@ function toFoot(again = false) {
       v-for="entry in placedTurns"
       :key="entry.turn.id"
       :entry="entry"
+      :data-message-id="entry.turn.id"
+      :aria-current="entry.turn.id === messageFocus?.messageId ? 'true' : undefined"
+      :tabindex="entry.turn.id === messageFocus?.messageId ? -1 : undefined"
       @open="emit('open', $event)"
       @follow="(turn, href, press) => emit('follow', turn, href, press)"
     >

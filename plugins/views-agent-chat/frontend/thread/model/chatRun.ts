@@ -1,7 +1,7 @@
 import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 
-type History = Pick<chathistory.ChatHistoryApi, 'beginTurn' | 'appendOutput' | 'finishTurn'>
+type History = chathistory.ChatHistoryApi['turns']
 type Saved = Result<undefined, chathistory.HistoryError>
 
 export interface ChatRun {

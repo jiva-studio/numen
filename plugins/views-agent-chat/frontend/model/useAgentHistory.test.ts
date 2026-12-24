@@ -27,9 +27,11 @@ function createHistory() {
     listChats: async () => asValue({ chats: [], revision: 1, nextCursor: '' }),
     searchChats: async () => asValue([]),
     getMessages: vi.fn(async () => asValue(page)),
-    beginTurn: vi.fn(async (start: chathistory.TurnStart) => asValue({ ...start, isStarted: true, revision: 3 })),
-    appendOutput: async () => asValue(undefined),
-    finishTurn: vi.fn(async () => asValue(undefined)),
+    turns: {
+      beginTurn: vi.fn(async (start: chathistory.TurnStart) => asValue({ ...start, isStarted: true, revision: 3 })),
+      appendOutput: async () => asValue(undefined),
+      finishTurn: vi.fn(async () => asValue(undefined)),
+    },
     renameChat: async () => asValue(undefined),
     deleteChat: async () => asValue(undefined),
     async *watchChanges(_, signal) {
@@ -51,7 +53,7 @@ describe('archived agent tabs', () => {
     expect(history.title.value).toBe('Wolves')
     const result = await history.reserve('Continue')
     expect(result.ok).toBe(true)
-    expect(api.beginTurn).toHaveBeenCalledWith(expect.objectContaining({ chatId, parentId: 'reply', text: 'Continue' }))
+    expect(api.turns.beginTurn).toHaveBeenCalledWith(expect.objectContaining({ chatId, parentId: 'reply', text: 'Continue' }))
     stop()
   })
 
@@ -61,7 +63,7 @@ describe('archived agent tabs', () => {
     await history.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
     expect(history.error.value?.code).toBe('permission_denied')
     expect((await history.reserve('Continue')).ok).toBe(false)
-    expect(api.beginTurn).not.toHaveBeenCalled()
+    expect(api.turns.beginTurn).not.toHaveBeenCalled()
     stop()
   })
 
@@ -73,7 +75,7 @@ describe('archived agent tabs', () => {
     }
     await importSavedChat(api, chatId, saved)
     await importSavedChat(api, chatId, saved)
-    const requests = vi.mocked(api.beginTurn).mock.calls
+    const requests = vi.mocked(api.turns.beginTurn).mock.calls
     expect(requests[0]).toEqual(requests[1])
     expect(requests[0]?.[0]).toMatchObject({ agent: '', model: '', text: 'Question' })
     stop()

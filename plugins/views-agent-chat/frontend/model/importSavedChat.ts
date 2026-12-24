@@ -34,12 +34,12 @@ export async function importSavedChat(
       getLegacyId(chatId, `${position}:question`),
       getLegacyId(chatId, `${position}:answer`),
     ])
-    const receipt = await api.beginTurn({
+    const receipt = await api.turns.beginTurn({
       chatId, runId, questionId, answerId, parentId,
       text: turn.text, agent: '', model: '',
     })
     if (!receipt.ok) return receipt
-    const finished = await api.finishTurn({
+    const finished = await api.turns.finishTurn({
       chatId, runId: receipt.value.runId, sequence: 1, text: turn.answer, status: turn.answer ? 'completed' : 'stopped',
     })
     if (!finished.ok) return finished

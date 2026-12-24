@@ -16,15 +16,22 @@ type Page = chathistory.MessagePage
 
 function readTurn(message: chathistory.SavedMessage): Turn {
   const voice = message.role === 'user' ? 'prompt' : 'response'
-  const failed = message.status === 'failed' || message.status === 'interrupted' || message.isInterrupted
+  const failed =
+    message.status === 'failed' || message.status === 'interrupted' || message.isInterrupted
   return {
-    id: message.messageId, voice, text: message.text || message.error,
+    id: message.messageId,
+    voice,
+    text: message.text || message.error,
     state: failed ? 'failed' : 'settled',
     ...(message.error && message.text ? { aside: message.error } : {}),
   }
 }
 
-export function useAgentHistory(history: History, conversation: Conversation, agents: AgentChoice | null) {
+export function useAgentHistory(
+  history: History,
+  conversation: Conversation,
+  agents: AgentChoice | null,
+) {
   const { api } = history
   const chatId = ref(history.chatId)
   const title = ref('')
@@ -102,9 +109,11 @@ export function useAgentHistory(history: History, conversation: Conversation, ag
     if (!boundary || !(earlier ? previous.hasEarlier : previous.hasLater)) return
     const own = ++request
     isLoading.value = true
-    const result = await api.getMessages(earlier
-      ? { chatId: chatId.value, beforeId: boundary.messageId }
-      : { chatId: chatId.value, afterId: boundary.messageId })
+    const result = await api.getMessages(
+      earlier
+        ? { chatId: chatId.value, beforeId: boundary.messageId }
+        : { chatId: chatId.value, afterId: boundary.messageId },
+    )
     if (own !== request) return
     isLoading.value = false
     if (!result.ok) {
@@ -113,35 +122,59 @@ export function useAgentHistory(history: History, conversation: Conversation, ag
     }
     const next = result.value
     if (next.chat.sourceRevision !== previous.chat.sourceRevision) return refresh()
-    show({ page: {
-      ...next,
-      messages: earlier ? [...next.messages, ...previous.messages] : [...previous.messages, ...next.messages],
-      hasEarlier: earlier ? next.hasEarlier : previous.hasEarlier,
-      hasLater: earlier ? previous.hasLater : next.hasLater,
-    } })
+    show({
+      page: {
+        ...next,
+        messages: earlier
+          ? [...next.messages, ...previous.messages]
+          : [...previous.messages, ...next.messages],
+        hasEarlier: earlier ? next.hasEarlier : previous.hasEarlier,
+        hasLater: earlier ? previous.hasLater : next.hasLater,
+      },
+    })
   }
 
   async function reserve(text: string) {
     if (isLoading.value || legacy || isClosed || (isArchived.value && !page && error.value)) {
       return asFailure(error.value ?? { code: 'unavailable', message: WORDS.chatUnavailable })
     }
-    if (isArchived.value && (canLoadLater.value || page?.messages.at(-1)?.messageId !== parentId || error.value)) {
+    if (
+      isArchived.value &&
+      (canLoadLater.value || page?.messages.at(-1)?.messageId !== parentId || error.value)
+    ) {
       await refresh()
-      if (error.value || canLoadLater.value) return asFailure(error.value ?? { code: 'unavailable', message: WORDS.chatUnavailable })
+      if (error.value || canLoadLater.value)
+        return asFailure(
+          error.value ?? {
+            code: 'unavailable',
+            message: WORDS.chatUnavailable,
+          },
+        )
     }
     const last = page?.messages.at(-1)
     if (last?.isInterrupted && last.status === 'pending') {
-      const result = await api.finishTurn({
-        chatId: chatId.value, runId: last.runId, sequence: last.sequence + 1, status: 'interrupted', text: '',
+      const result = await api.turns.finishTurn({
+        chatId: chatId.value,
+        runId: last.runId,
+        sequence: last.sequence + 1,
+        status: 'interrupted',
+        text: '',
       })
       if (!result.ok) return result
     }
-    const result = await reserveChatRun(api, {
-      chatId: chatId.value, runId: crypto.randomUUID(), questionId: crypto.randomUUID(), answerId: crypto.randomUUID(),
-      parentId, text, agent: agents?.selected.agentId.value ?? '', model: agents?.selected.modelId.value ?? '',
+    const result = await reserveChatRun(api.turns, {
+      chatId: chatId.value,
+      runId: crypto.randomUUID(),
+      questionId: crypto.randomUUID(),
+      answerId: crypto.randomUUID(),
+      parentId,
+      text,
+      agent: agents?.selected.agentId.value ?? '',
+      model: agents?.selected.modelId.value ?? '',
     })
     if (!result.ok) {
-      if (result.error.code === 'failed_precondition' || result.error.code === 'already_started') await refresh()
+      if (result.error.code === 'failed_precondition' || result.error.code === 'already_started')
+        await refresh()
       else error.value = result.error
       return result
     }
@@ -167,8 +200,16 @@ export function useAgentHistory(history: History, conversation: Conversation, ag
   watch(catalogue.rows, (rows) => {
     const latest = rows.find((row) => row.chatId === chatId.value)
     if (latest) title.value = latest.title
-    if (latest && page && latest.sourceRevision !== page.chat.sourceRevision && !conversation.isAnswerPending.value &&
-        !isLoading.value && !focus.value && !canLoadLater.value) void refresh()
+    if (
+      latest &&
+      page &&
+      latest.sourceRevision !== page.chat.sourceRevision &&
+      !conversation.isAnswerPending.value &&
+      !isLoading.value &&
+      !focus.value &&
+      !canLoadLater.value
+    )
+      void refresh()
   })
   onScopeDispose(() => {
     request++
@@ -176,10 +217,24 @@ export function useAgentHistory(history: History, conversation: Conversation, ag
   })
 
   return {
-    chatId, title, focus, error, isLoading, isArchived, canLoadEarlier, canLoadLater, catalogue,
-    start: history.start, open: history.open, rename, remove, reserve, restore, show,
+    chatId,
+    title,
+    focus,
+    error,
+    isArchived,
+    catalogue,
+    actions: { start: history.start, rename, remove },
+    pagination: {
+      canLoadEarlier,
+      canLoadLater,
+      loadEarlier: () => loadAdjacent(true),
+      loadLater: () => loadAdjacent(false),
+    },
+    open: history.open,
+    reserve,
+    restore,
+    show,
     search: (query: string) => api.searchChats({ query }),
-    loadEarlier: () => loadAdjacent(true), loadLater: () => loadAdjacent(false),
     getLegacy: () => legacy,
   }
 }
