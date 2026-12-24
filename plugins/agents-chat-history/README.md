@@ -20,4 +20,4 @@ Number `AppendOutput` and `FinishTurn` updates consecutively from 1. A retry of 
 
 `SearchChats` searches titles and visible messages in the open vault, optionally restricted to `chatId`. The search uses case-insensitive literal matching and reads the archive directly. A blank query has no hits. A query can contain up to 128 Unicode code points.
 
-The response holds up to 50 hits, ordered by the latest message date, then chat ID. A title match precedes the matching messages of that chat, newest first. A title hit has no message ID and an empty excerpt. Each message hit identifies the message and shows up to 256 code points around the first match. A failed read or a changed catalog returns an error.
+The response holds up to 50 hits, ordered by the latest message date, then chat ID. A title match precedes the matching messages of that chat, newest first. A title hit has no message ID and shows the beginning of the latest question when present. Each message hit identifies the message and shows up to 256 code points around the first match. A failed read or a changed catalog returns an error.
