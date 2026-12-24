@@ -225,11 +225,7 @@ function scrollIntoView(): void {
 }
 
 @container (max-width: 34rem) {
-  :where(.settings__row) {
-  --settings-name-wrap: anywhere;
-}
-
-.settings__row {
+  .settings__row {
     grid-template-columns: minmax(0, 1fr);
   }
 

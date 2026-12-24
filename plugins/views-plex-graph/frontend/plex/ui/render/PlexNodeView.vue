@@ -235,6 +235,15 @@ function getMiddle(): Position | null {
   cursor: pointer;
 }
 
+.plex__node--target {
+  --node-stroke: var(--numen-ring);
+  --node-outline: var(--numen-ring-width);
+}
+
+.plex__node--reference {
+  --node-fill: color-mix(in oklab, var(--numen-raised), var(--relation-hue) 12%);
+}
+
 .plex__node--focus {
   --node-radius: var(--radius-focus);
   --node-fill: var(--numen-accent);
@@ -243,10 +252,6 @@ function getMiddle(): Position | null {
   --node-bare-color: var(--numen-ink);
   --node-icon-color: currentColor;
   cursor: default;
-}
-
-.plex__node--reference {
-  --node-fill: color-mix(in oklab, var(--numen-raised), var(--relation-hue) 12%);
 }
 
 .plex__node:hover,
@@ -267,11 +272,6 @@ function getMiddle(): Position | null {
 .plex__node--focus:hover,
 .plex__node--focus.plex__node--pointer {
   --node-fill: color-mix(in oklab, var(--numen-accent), var(--numen-accent-ink) 8%);
-}
-
-.plex__node--target {
-  --node-stroke: var(--numen-ring);
-  --node-outline: var(--numen-ring-width);
 }
 
 .plex__node--ghost {
