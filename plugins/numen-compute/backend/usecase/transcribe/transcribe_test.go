@@ -88,10 +88,28 @@ func (refusedSelectors) EncodeSelector(int, int) (domain.Selector, error) {
 type scene struct {
 	vault       *hosttest.Vault
 	files       *vaultFiles
+	listings    *versionListings
 	store       *hosttest.Store
 	queue       *hosttest.Queue
 	server      *recordingServer
 	transcriber *transcribe.Transcriber
+}
+
+type versionListings struct {
+	mu    sync.Mutex
+	paths []string
+}
+
+type trackedVersions struct {
+	host.TextVersions
+	listings *versionListings
+}
+
+func (v trackedVersions) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {
+	v.listings.mu.Lock()
+	v.listings.paths = append(v.listings.paths, path)
+	v.listings.mu.Unlock()
+	return v.TextVersions.ListVersions(ctx, path)
 }
 
 func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer, format transcribe.TextFormat) *scene {
@@ -103,18 +121,21 @@ func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer,
 	texts.SetStore(transcribe.PluginID, store)
 	queue := hosttest.NewQueue()
 	files := &vaultFiles{vault: vault}
+	listings := &versionListings{}
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
 			Files:     files,
 			GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-			GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-			Tasks:     queue,
-			Format:    format,
+			GetTexts: func(id domain.VaultID) host.TextVersions {
+				return trackedVersions{TextVersions: texts.With(id), listings: listings}
+			},
+			Tasks:  queue,
+			Format: format,
 		},
 		Sessions: sessions, Server: server, Report: func(string, error) {},
 	})
 	t.Cleanup(transcriber.Close)
-	return &scene{vault: vault, files: files, store: store, queue: queue, server: server, transcriber: transcriber}
+	return &scene{vault: vault, files: files, listings: listings, store: store, queue: queue, server: server, transcriber: transcriber}
 }
 
 func (s *scene) transcribe(t *testing.T) {
@@ -247,8 +268,8 @@ func TestAUserRequestGoesBeforeWaitingRecordingsAfterTheFirstRequestFails(t *tes
 			}
 			synctest.Wait()
 		}
-		if err := s.transcriber.Start(t.Context(), vault, manual); err != nil {
-			t.Fatal(err)
+		if outcome, err := s.transcriber.Create(t.Context(), vault, manual); err != nil || outcome.State != transcribe.StateStarted {
+			t.Fatalf("start %s: outcome %+v, error %v", manual, outcome, err)
 		}
 		if err := s.transcriber.Start(t.Context(), vault, automatic); !errors.Is(err, transcribe.ErrAlreadyTranscribing) {
 			t.Errorf("a duplicate start returned %v, want ErrAlreadyTranscribing", err)
@@ -257,12 +278,18 @@ func TestAUserRequestGoesBeforeWaitingRecordingsAfterTheFirstRequestFails(t *tes
 		if tasks := s.queue.ListTasks(); len(tasks) != 3 {
 			t.Errorf("tasks while the server has the first recording: %+v, want three", tasks)
 		}
+		if !slices.Equal(s.listings.paths, []string{first}) {
+			t.Errorf("listed versions of %q before the first response, want only %s", s.listings.paths, first)
+		}
 		if !slices.Equal(s.files.reads, []string{first}) || !slices.Equal(server.requests, []string{first}) {
 			t.Errorf("before the first response, read %q and sent %q, want only %s", s.files.reads, server.requests, first)
 		}
 		close(server.firstResponse)
 		synctest.Wait()
 		want := []string{first, manual, automatic}
+		if !slices.Equal(s.listings.paths, want) {
+			t.Errorf("listed versions of %q, want %q", s.listings.paths, want)
+		}
 		if !slices.Equal(s.files.reads, want) || !slices.Equal(server.requests, want) {
 			t.Errorf("read %q and sent %q, want %q", s.files.reads, server.requests, want)
 		}
