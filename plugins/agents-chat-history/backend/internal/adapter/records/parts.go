@@ -33,10 +33,11 @@ func (s Store) writeParts(ctx context.Context, position int, turn *conversation.
 
 // ReadTurn reads the header and its current tail. A transcript read also loads the complete prefixes.
 func (s Store) ReadTurn(ctx context.Context, id string, position int, includeParts bool) (conversation.Turn, error) {
-	turn, err := readValue[conversation.Turn](ctx, s.folder, getTurnName(id, position))
+	stored, err := readValue[storedTurn](ctx, s.folder, getTurnName(id, position))
 	if err != nil {
 		return conversation.Turn{}, err
 	}
+	turn := stored.decode()
 	if turn.Summary.ChatID != id || turn.Parts < 0 || !conversation.IsID(turn.Reference.RunID) ||
 		!conversation.IsID(turn.Reference.QuestionID) || !conversation.IsID(turn.Reference.AnswerID) {
 		return conversation.Turn{}, conversation.ErrCorrupt

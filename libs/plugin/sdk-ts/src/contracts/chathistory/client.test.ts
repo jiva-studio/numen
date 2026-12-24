@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { asValue } from '@numen/result'
 import { createClient, type Transport, type TurnStart } from './index'
+import { readChatPage, readMessagePage } from './read'
 
 function readFixture(method: string, kind = 'response'): unknown {
   const file = new URL(
@@ -22,6 +23,26 @@ function createTransport(): Transport {
 }
 
 describe('chat history', () => {
+  it('keeps the revision of a chat distinct from changes elsewhere in its vault', () => {
+    const page = readFixture('ListChats') as { chats: { sourceRevision: number; chatId: string }[] }
+    const chat = page.chats[0]!
+    expect(readChatPage({ ...page, revision: 7 })).toMatchObject({
+      ok: true,
+      value: { revision: 7, chats: [{ sourceRevision: 3 }] },
+    })
+    const messages = readFixture('GetMessages') as { chat: typeof chat }
+    expect(readMessagePage({ ...messages, revision: 7 }, chat.chatId)).toMatchObject({
+      ok: true,
+      value: { revision: 7, chat: { sourceRevision: 3 } },
+    })
+    for (const sourceRevision of [undefined, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(readChatPage({ ...page, chats: [{ ...chat, sourceRevision }] })).toMatchObject({ ok: false })
+      expect(readMessagePage({ ...messages, chat: { ...chat, sourceRevision } }, chat.chatId)).toMatchObject({
+        ok: false,
+      })
+    }
+  })
+
   it('reads the archive examples for both list and message pages', async () => {
     const client = createClient(() => 'writing', createTransport())
     const page = await client.listChats({ sort: 'lastMessageAt', order: 'desc' })

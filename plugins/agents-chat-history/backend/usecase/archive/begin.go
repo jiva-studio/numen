@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // Start identifies the intended question and the answer to reserve.
@@ -76,7 +77,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation.Chat) (bool, error) {
 	for pos, ref := range chat.Turns {
 		if ref.RunID == start.Reference.RunID {
-			return true, a.checkRetry(ctx, start, pos)
+			return true, start.checkRetry(ctx, a.records, pos)
 		}
 		if ref.HasMessage(start.Reference.QuestionID) || ref.HasMessage(start.Reference.AnswerID) {
 			return false, conversation.ErrConflict
@@ -98,8 +99,8 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 	return false, nil
 }
 
-func (a *Archive) checkRetry(ctx context.Context, start Start, pos int) error {
-	saved, err := a.records.ReadTurn(ctx, start.ChatID, pos, false)
+func (start Start) checkRetry(ctx context.Context, records ports.Records, pos int) error {
+	saved, err := records.ReadTurn(ctx, start.ChatID, pos, false)
 	if err != nil {
 		return err
 	}

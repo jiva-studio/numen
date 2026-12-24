@@ -85,11 +85,11 @@ func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	var found conversation.Catalog
+	var found storedCatalog
 	if sha256.Sum256(encoded.Contents) != encoded.Checksum || json.Unmarshal(encoded.Contents, &found) != nil || found.Chats == nil || found.Deleted == nil {
 		return s.recoverCatalog(ctx)
 	}
-	return found, nil
+	return found.decode(), nil
 }
 
 func (s Store) beginWrite(ctx context.Context) error {
@@ -100,7 +100,7 @@ func (s Store) beginWrite(ctx context.Context) error {
 }
 
 func (s Store) finishWrite(ctx context.Context, catalog conversation.Catalog) error {
-	raw, err := json.Marshal(catalog)
+	raw, err := json.Marshal(encodeCatalog(catalog))
 	if err != nil {
 		return err
 	}
@@ -118,7 +118,7 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, posit
 	if err := s.writeParts(ctx, position, &turn); err != nil {
 		return err
 	}
-	if err := writeValue(ctx, s.folder, getTurnName(turn.Summary.ChatID, position), turn); err != nil {
+	if err := writeValue(ctx, s.folder, getTurnName(turn.Summary.ChatID, position), encodeTurn(turn)); err != nil {
 		return err
 	}
 	return s.finishWrite(ctx, catalog)
