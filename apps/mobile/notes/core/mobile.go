@@ -586,5 +586,7 @@ func readPhonePlugins() (phonePlugins, error) {
 	agentID, agentErr := readPluginID(agentsnumen.Manifest)
 	plexID, plexErr := readPluginID(plexgraph.Manifest)
 	searchID, searchErr := readPluginID(embeddings.Manifest)
-	return phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID}, errors.Join(syncErr, agentErr, plexErr, searchErr)
+	historyID, historyErr := readPluginID(chathistory.Manifest)
+	return phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID, history: historyID},
+		errors.Join(syncErr, agentErr, plexErr, searchErr, historyErr)
 }

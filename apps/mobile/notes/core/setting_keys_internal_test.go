@@ -81,6 +81,18 @@ func TestThePhoneReadsOnlyTheAllowedSettingsOfAPlugin(t *testing.T) {
 	}
 }
 
+func TestThePhoneLetsTheHistoryPluginChangeItsIndexAndListSwitches(t *testing.T) {
+	ids, err := readPhonePlugins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := newPhoneSettingKeys(ids)
+	if !keys.has([]string{ids.history, "searchEnabled"}) || !keys.has([]string{ids.history, "toolsEnabled"}) ||
+		keys.has([]string{ids.history, "retentionUnit"}) {
+		t.Fatalf("chat history settings: %v", keys[ids.history])
+	}
+}
+
 func TestThePhoneReadsTheDeclarationsOfTheAllowedSettingsAlone(t *testing.T) {
 	plugins := []*v1.PluginInfo{
 		{
