@@ -94,7 +94,7 @@ function getResultMenu(deps: BuildGroupsDeps, one: SearchResult | NameMatch): re
   if (one.source) return deps.getMenu(getNoteTarget('', one.title))
   if ('isNote' in one && !one.isNote) return []
   return deps.getMenu(getNoteTarget(one.path, one.title)).filter((item) =>
-    item.kind !== 'command' || !item.values?.pluginId || !item.values.collection,
+    item.kind !== 'command' || !item.values?.['plugin-id'] || !item.values.collection,
   )
 }
 

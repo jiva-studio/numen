@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
-import type { ChatOpening } from '../lib/chatTarget'
+import { readChatTarget, type ChatOpening } from '../lib/chatTarget'
 import { WORDS } from '../words'
 import { createChatNavigator } from './chatNavigator'
 
@@ -56,6 +56,15 @@ function createReader() {
 }
 
 describe('opening a saved chat', () => {
+  it('reads a palette command for a conversation or a message and rejects an invalid target', () => {
+    expect(readChatTarget({ 'group-id': chatId })).toMatchObject({ chatId })
+    expect(readChatTarget({ 'group-id': chatId, 'source-id': messageId })).toMatchObject({
+      chatId,
+      messageId,
+    })
+    expect(readChatTarget({ 'group-id': chatId, 'source-id': 'invalid' })).toBeUndefined()
+  })
+
   it('requests the latest page for a title and the anchored page for each message', async () => {
     const { navigator, queries, opened } = createReader()
     await navigator.open({ chatId })

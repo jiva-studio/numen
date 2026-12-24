@@ -8,7 +8,8 @@ export interface ChatOpening {
 }
 
 export function readChatTarget(values: Readonly<Record<string, string>>): ChatTarget | undefined {
-  const { groupId, sourceId } = values
+  const groupId = values['group-id']
+  const sourceId = values['source-id']
   const address = chataddress.parse(`numen://chat/${groupId}${sourceId ? '/' + sourceId : ''}`)
   if (address.kind !== 'chat') return undefined
   return address

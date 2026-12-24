@@ -92,7 +92,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   plugin.register.addCommand({
     id: 'chat.open',
     handler: async (note, _itemId, values) => {
-      if (values?.groupId !== undefined) {
+      if (values?.['group-id'] !== undefined) {
         const target = readChatTarget(values)
         if (!target || !agentKind.openChat) {
           host.ui.notices.show(WORDS.chatUnavailable, 'error')

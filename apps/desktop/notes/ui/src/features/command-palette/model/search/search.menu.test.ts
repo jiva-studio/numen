@@ -96,8 +96,8 @@ const getNamesGroup = (palette: ReturnType<typeof useSearch>) =>
   palette.groups.value.find((one) => one.id === 'names')
 
 describe('a plugin collection in the palette', () => {
-  const values = { pluginId: ATLAS, collection: 'records' }
-  const source = { ...values, groupId: 'one', rank: 0 }
+  const values = { 'plugin-id': ATLAS, collection: 'records' }
+  const source = { pluginId: ATLAS, collection: values.collection, groupId: 'one', rank: 0 }
   const command: SlotCommand = { ...OTHER, values }
   const other: SlotCommand = { ...SHOW, values: { ...values, collection: 'other' } }
 
@@ -120,13 +120,13 @@ describe('a plugin collection in the palette', () => {
     expect(names[1]?.actions).toEqual([{ id: openId, text: WORDS.read }])
     expect(palette.chooseResult(names[0]!.id, command.command)?.values).toStrictEqual({
       ...values,
-      groupId: 'one',
+      'group-id': 'one',
     })
     const items = palette.groups.value.find((group) => group.id === 'text')?.items ?? []
     expect(items).toHaveLength(2)
     expect(items.map((item) => palette.chooseResult(item.id, command.command)?.values)).toEqual([
-      { ...values, groupId: 'one', sourceId: 'first' },
-      { ...values, groupId: 'one', sourceId: 'second' },
+      { ...values, 'group-id': 'one', 'source-id': 'first' },
+      { ...values, 'group-id': 'one', 'source-id': 'second' },
     ])
   })
 })
