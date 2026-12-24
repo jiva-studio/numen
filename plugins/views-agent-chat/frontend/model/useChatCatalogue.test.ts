@@ -9,7 +9,16 @@ function createPage(chatId: string, revision: number, nextCursor = ''): chathist
   return {
     revision,
     nextCursor,
-    chats: [{ chatId, sourceRevision: revision, title: 'Draft', createdAt: date, lastMessageAt: date, lastModifiedAt: date }],
+    chats: [
+      {
+        chatId,
+        sourceRevision: revision,
+        title: 'Draft',
+        createdAt: date,
+        lastMessageAt: date,
+        lastModifiedAt: date,
+      },
+    ],
   }
 }
 
@@ -62,9 +71,7 @@ describe('chat catalogue', () => {
     const first = new Promise<PageResult>((resolve) => {
       finish = resolve
     })
-    listChats
-      .mockReturnValueOnce(first)
-      .mockResolvedValueOnce(asValue(createPage('new', 2)))
+    listChats.mockReturnValueOnce(first).mockResolvedValueOnce(asValue(createPage('new', 2)))
     const pending = catalogue.open()
     await catalogue.open({ sort: 'lastModifiedAt', order: 'asc' })
     finish(asValue(createPage('old', 1)))

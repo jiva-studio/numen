@@ -23,7 +23,14 @@ const message: chathistory.SavedMessage = {
   error: '',
 }
 const page: chathistory.MessagePage = {
-  chat: { chatId, sourceRevision: 4, title: 'Wolves', createdAt: date, lastModifiedAt: date, lastMessageAt: date },
+  chat: {
+    chatId,
+    sourceRevision: 4,
+    title: 'Wolves',
+    createdAt: date,
+    lastModifiedAt: date,
+    lastMessageAt: date,
+  },
   revision: 9,
   hasEarlier: true,
   hasLater: true,

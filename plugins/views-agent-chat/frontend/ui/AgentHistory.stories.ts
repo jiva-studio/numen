@@ -138,21 +138,23 @@ const createScreen = (hasChat: boolean) =>
             api,
             search: async (text) => {
               const query = text.toLowerCase()
-              return asValue(chats.flatMap((chat) => {
-                const names = chat.title.toLowerCase().includes(query)
-                  ? [{ chatId: chat.chatId, title: chat.title, excerpt: '' }]
-                  : []
-                const matches = getMessages(chat)
-                  .filter((message) => message.text.toLowerCase().includes(query))
-                  .map((message) => ({
-                    chatId: chat.chatId,
-                    messageId: message.messageId,
-                    title: chat.title,
-                    excerpt: message.text,
-                  }))
-                  .reverse()
-                return [...names, ...matches]
-              }))
+              return asValue(
+                chats.flatMap((chat) => {
+                  const names = chat.title.toLowerCase().includes(query)
+                    ? [{ chatId: chat.chatId, title: chat.title, excerpt: '' }]
+                    : []
+                  const matches = getMessages(chat)
+                    .filter((message) => message.text.toLowerCase().includes(query))
+                    .map((message) => ({
+                      chatId: chat.chatId,
+                      messageId: message.messageId,
+                      title: chat.title,
+                      excerpt: message.text,
+                    }))
+                    .reverse()
+                  return [...names, ...matches]
+                }),
+              )
             },
             chatId,
             start: async () => {

@@ -23,8 +23,11 @@ import { WORDS as words } from '../words'
 export const AGENT = 'agent'
 
 const getAgentTitle = (state: AgentTabState): string =>
-  createTabTitle(state.history?.title.value || state.addresses.turns.value.find((turn) => turn.voice === 'prompt')?.text || '') ||
-  words.agent
+  createTabTitle(
+    state.history?.title.value ||
+      state.addresses.turns.value.find((turn) => turn.voice === 'prompt')?.text ||
+      '',
+  ) || words.agent
 
 function getChatId(path: string): string | undefined {
   const address = chataddress.parse(path)
@@ -49,7 +52,13 @@ function createHistoryNavigation(host: AgentChatHost, states: Map<string, AgentT
     const result = await navigator.open(target)
     if (!result.ok) host.reportChatError?.(result.error.message)
   }
-  return { open, openings, start: async () => { await archive.open('') } }
+  return {
+    open,
+    openings,
+    start: async () => {
+      await archive.open('')
+    },
+  }
 }
 
 function saveState(state: AgentTabState) {
@@ -59,7 +68,13 @@ function saveState(state: AgentTabState) {
   if (!history) return createSavedConversation(question, state.addresses.turns.value, model)
   const legacy = history.session.getLegacy()
   if (legacy) return { ...legacy, question, model }
-  return { chatId: history.chatId.value, isArchived: history.session.isArchived.value, question, model, turns: [] }
+  return {
+    chatId: history.chatId.value,
+    isArchived: history.session.isArchived.value,
+    question,
+    model,
+    turns: [],
+  }
 }
 
 /**
@@ -73,23 +88,33 @@ export function createAgentKind(
 ) {
   const states = new Map<string, AgentTabState>()
   const navigation = createHistoryNavigation(host, states)
-  const openTab = (path: string, id: string, saved?: Parameters<typeof parseSavedConversation>[0]) => {
+  const openTab = (
+    path: string,
+    id: string,
+    saved?: Parameters<typeof parseSavedConversation>[0],
+  ) => {
     const snapshot = parseSavedConversation(saved)
     const addressed = getChatId(path)
     const deps = createAgentTabDeps(host)
-    const chatId = getChatId(snapshot.chatId ? `numen://chat/${snapshot.chatId}` : path) ?? crypto.randomUUID()
-    const state = host.history && navigation
-      ? createState({
-          ...deps,
-          openChat: (target) => {
-            navigation.open(target).catch(() => host.reportChatError?.(words.chatUnavailable))
-          },
-          history: {
-            api: host.history.api, search: host.history.search, chatId, open: navigation.open, start: navigation.start,
-            close: () => host.history?.close(id),
-          },
-        })
-      : createState(deps)
+    const chatId =
+      getChatId(snapshot.chatId ? `numen://chat/${snapshot.chatId}` : path) ?? crypto.randomUUID()
+    const state =
+      host.history && navigation
+        ? createState({
+            ...deps,
+            openChat: (target) => {
+              navigation.open(target).catch(() => host.reportChatError?.(words.chatUnavailable))
+            },
+            history: {
+              api: host.history.api,
+              search: host.history.search,
+              chatId,
+              open: navigation.open,
+              start: navigation.start,
+              close: () => host.history?.close(id),
+            },
+          })
+        : createState(deps)
     state.draft.restore(snapshot)
     states.set(id, state)
     const opening = navigation?.openings.get(chatId)
@@ -108,10 +133,14 @@ export function createAgentKind(
     icon: Bot,
     isTool: true,
     placement: { pane: 'aside', order: 0 },
-    ...(navigation ? {
-      getIdentity: (path: string) => getChatId(path) ?? crypto.randomUUID(),
-      getOpenTab: (state: AgentTabState) => ({ path: `numen://chat/${state.history!.chatId.value}` }),
-    } : {}),
+    ...(navigation
+      ? {
+          getIdentity: (path: string) => getChatId(path) ?? crypto.randomUUID(),
+          getOpenTab: (state: AgentTabState) => ({
+            path: `numen://chat/${state.history!.chatId.value}`,
+          }),
+        }
+      : {}),
     open: openTab,
     getState: saveState,
     getTitle: getAgentTitle,

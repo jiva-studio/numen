@@ -50,14 +50,15 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   connections.onChange?.(reloadAgents)
   if (hasChangeSignal) reloadAgents()
   const getVaultId = () => host.vault.vaults?.getState().current?.id ?? ''
-  const history = getVaultId() && host.tabs.open
-    ? {
-        api: createChatHistoryApi(getVaultId),
-        search: createChatSearch(host.search),
-        open: (path: string) => host.tabs.open?.(AGENT, path),
-        close: (id: string) => host.tabs.close(id),
-      }
-    : undefined
+  const history =
+    getVaultId() && host.tabs.open
+      ? {
+          api: createChatHistoryApi(getVaultId),
+          search: createChatSearch(host.search),
+          open: (path: string) => host.tabs.open?.(AGENT, path),
+          close: (id: string) => host.tabs.close(id),
+        }
+      : undefined
   const agentKind = createAgentKind(
     {
       workspace,
@@ -73,10 +74,12 @@ export function activate(plugin: PluginContext, host: HostServices): void {
         connections,
         words: WORDS,
         conversation: deps.history?.chatId ?? `conversation:${crypto.randomUUID()}`,
-        ...(deps.history ? {
-          vault: getVaultId(),
-          reserve: (question: string) => state.history!.session.reserve(question),
-        } : {}),
+        ...(deps.history
+          ? {
+              vault: getVaultId(),
+              reserve: (question: string) => state.history!.session.reserve(question),
+            }
+          : {}),
         getPreferredRow: choice.getPreferredRow,
       })
       const state: AgentTabState = useAgentConversation(conversation, deps, choice)

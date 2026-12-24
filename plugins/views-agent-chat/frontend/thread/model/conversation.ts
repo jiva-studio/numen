@@ -61,7 +61,9 @@ export function useConversation(options: ConversationOptions): Conversation {
   const { words } = options
   const transcript = useConversationTurns()
   const { turns, paths, put, drop, nextId } = transcript
-  const { isAnswerPending, startFlight, stop, endFlight } = useFlightState(options.reserve !== undefined)
+  const { isAnswerPending, startFlight, stop, endFlight } = useFlightState(
+    options.reserve !== undefined,
+  )
 
   const ask = async (question: string) => {
     if (!question || isAnswerPending.value) return
@@ -137,7 +139,12 @@ async function finishRun(
   if (stopped) status = 'stopped'
   const result = await run.finish(status, status === 'failed' ? failure : '')
   if (!result.ok) {
-    transcript.put({ id: transcript.nextId(), voice: 'response', text: result.error.message, state: 'failed' })
+    transcript.put({
+      id: transcript.nextId(),
+      voice: 'response',
+      text: result.error.message,
+      state: 'failed',
+    })
   }
 }
 

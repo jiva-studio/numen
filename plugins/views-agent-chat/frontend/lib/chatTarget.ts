@@ -40,6 +40,7 @@ export function getChatOpening(
   if (!message) return undefined
   const { match } = target
   const focus = { messageId: message.messageId }
-  if (match?.revision !== page.chat.sourceRevision || !isSpan(message.text, match.span)) return { page, focus }
+  if (match?.revision !== page.chat.sourceRevision || !isSpan(message.text, match.span))
+    return { page, focus }
   return { page, focus: { ...focus, span: match.span } }
 }

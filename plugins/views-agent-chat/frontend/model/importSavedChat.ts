@@ -9,7 +9,13 @@ export async function getLegacyId(tabId: string, key: string): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(['agent-chat', tabId, key]))
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   const hex = Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-')
 }
 
 function readTurns(saved: SavedConversation) {
@@ -35,12 +41,22 @@ export async function importSavedChat(
       getLegacyId(chatId, `${position}:answer`),
     ])
     const receipt = await api.turns.beginTurn({
-      chatId, runId, questionId, answerId, parentId,
-      text: turn.text, agent: '', model: '',
+      chatId,
+      runId,
+      questionId,
+      answerId,
+      parentId,
+      text: turn.text,
+      agent: '',
+      model: '',
     })
     if (!receipt.ok) return receipt
     const finished = await api.turns.finishTurn({
-      chatId, runId: receipt.value.runId, sequence: 1, text: turn.answer, status: turn.answer ? 'completed' : 'stopped',
+      chatId,
+      runId: receipt.value.runId,
+      sequence: 1,
+      text: turn.answer,
+      status: turn.answer ? 'completed' : 'stopped',
     })
     if (!finished.ok) return finished
     parentId = receipt.value.answerId
