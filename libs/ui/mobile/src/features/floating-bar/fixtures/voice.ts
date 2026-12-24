@@ -26,7 +26,6 @@ interface SpokenWord {
 const TICK = 40
 const RECOGNITION_DELAY = 350
 const FINISHING_TIME = 1100
-const QUIET = 0.02
 
 /** Each phrase, and the pause after it in milliseconds. */
 const PHRASES: readonly (readonly [string, number])[] = [
@@ -142,9 +141,9 @@ function getRecognizedText(time: number): string {
 
 function getLevel(time: number): number {
   const word = WORDS.find(({ from, to }) => time >= from && time < to)
-  if (!word) return QUIET
+  if (!word) return 0
   const part = (time - word.from) / (word.to - word.from)
   const loudness =
-    0.45 + 0.4 * Math.abs(Math.sin(word.from * 0.0137)) + 0.15 * Math.sin(time * 0.05)
-  return Math.max(QUIET, loudness * Math.sin(Math.PI * Math.min(1, part + 0.12)) ** 0.7)
+    0.35 + 0.25 * Math.abs(Math.sin(word.from * 0.0137)) + 0.1 * Math.sin(time * 0.05)
+  return loudness * Math.sin(Math.PI * Math.min(1, part + 0.12)) ** 0.7
 }

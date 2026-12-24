@@ -23,25 +23,35 @@ public class AndroidMicrophoneTest {
 
     @Test
     public void levelIsZeroInSilenceAndWithNoSamples() {
-        assertEquals(0, AndroidMicrophone.getLevel(createSound(0), COUNT), 0);
-        assertEquals(0, AndroidMicrophone.getLevel(createSound(Short.MAX_VALUE), 0), 0);
+        assertEquals(0, AndroidMicrophone.getLevel(new short[COUNT], COUNT), 0);
+        assertEquals(0, AndroidMicrophone.getLevel(createSound(0), 0), 0);
     }
 
     @Test
     public void levelIsOneForTheLoudestSound() {
-        assertEquals(1, AndroidMicrophone.getLevel(createSound(Short.MAX_VALUE), COUNT), EXACT);
-        assertEquals(1, AndroidMicrophone.getLevel(createSound(Short.MIN_VALUE), COUNT), EXACT);
+        assertEquals(1, AndroidMicrophone.getLevel(createSound(0), COUNT), EXACT);
     }
 
     @Test
-    public void levelStaysLowInAQuietRoomAndRisesWithTheVoice() {
-        double room = AndroidMicrophone.getLevel(createSound(30), COUNT);
-        double quietVoice = AndroidMicrophone.getLevel(createSound(600), COUNT);
-        double loudVoice = AndroidMicrophone.getLevel(createSound(6000), COUNT);
+    public void levelIsZeroInAQuietRoom() {
+        assertEquals(0, AndroidMicrophone.getLevel(createSound(-60), COUNT), 0);
+        assertEquals(0, AndroidMicrophone.getLevel(createSound(-55), COUNT), 0);
+    }
 
-        assertTrue("room " + room, room >= 0 && room < 0.1);
-        assertTrue("quiet voice " + quietVoice, quietVoice > 0.3 && quietVoice < 0.6);
-        assertTrue("loud voice " + loudVoice, loudVoice > 0.6 && loudVoice < 1);
+    @Test
+    public void levelTellsQuietNormalAndLoudSpeechApart() {
+        double quiet = AndroidMicrophone.getLevel(createSound(-44), COUNT);
+        double normal = AndroidMicrophone.getLevel(createSound(-38), COUNT);
+        double loud = AndroidMicrophone.getLevel(createSound(-26), COUNT);
+
+        assertTrue("quiet " + quiet, quiet > 0.1 && quiet < 0.3);
+        assertTrue("normal " + normal, normal > 0.4 && normal < 0.6);
+        assertTrue("loud " + loud, loud > 0.8 && loud < 1);
+    }
+
+    @Test
+    public void levelIsOneAtThePeaksOfLoudSpeech() {
+        assertEquals(1, AndroidMicrophone.getLevel(createSound(-22), COUNT), 0.01);
     }
 
     @Test
@@ -54,12 +64,14 @@ public class AndroidMicrophoneTest {
 
     @Test
     public void levelIsTheSameForAShorterReadOfTheSameSound() {
-        short[] sound = createSound(6000);
+        short[] sound = createSound(-38);
 
         assertEquals(AndroidMicrophone.getLevel(sound, COUNT), AndroidMicrophone.getLevel(sound, COUNT / 4), EXACT);
     }
 
-    private static short[] createSound(int amplitude) {
+    /** A sound of a loudness in decibels, 0 for the loudest one the samples hold. */
+    private static short[] createSound(double decibels) {
+        int amplitude = (int) Math.round(Short.MAX_VALUE * Math.pow(10, decibels / 20));
         short[] samples = new short[COUNT];
         for (int i = 0; i < COUNT; i++) {
             samples[i] = (short) (i % 2 == 0 ? amplitude : -amplitude);
