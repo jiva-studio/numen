@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostcollection.proto.
  */
 export const file_numen_v1_hostcollection: GenFile = /*@__PURE__*/
-  fileDesc("Ch1udW1lbi92MS9ob3N0Y29sbGVjdGlvbi5wcm90bxIIbnVtZW4udjEiQgobU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0EhIKCmNvbGxlY3Rpb24YASABKAkSDwoHZW5hYmxlZBgCIAEoCCIyChxTZXRDb2xsZWN0aW9uRW5hYmxlZFJlc3BvbnNlEhIKCmdlbmVyYXRpb24YASABKAQisgEKHlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBISCgpjb2xsZWN0aW9uGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSEQoJc291cmNlX2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEhUKDWJhc2VfcmV2aXNpb24YBSABKAQSLAoIcGFzc2FnZXMYBiADKAsyGi5udW1lbi52MS5QdWJsaXNoZWRQYXNzYWdlIoMBChBQdWJsaXNoZWRQYXNzYWdlEhAKCHNlbGVjdG9yGAEgASgJEg0KBXN0YXJ0GAIgASgDEg4KBmF1dGhvchgDIAEoCRISCgp3cml0dGVuX2F0GAQgASgDEgwKBHRleHQYBSABKAkSDgoGcnVuX2lkGAYgASgJEgwKBHR1cm4YByABKAMiIQofUHVibGlzaENvbGxlY3Rpb25Tb3VyY2VSZXNwb25zZTLuAQoVSG9zdENvbGxlY3Rpb25TZXJ2aWNlEmUKFFNldENvbGxlY3Rpb25FbmFibGVkEiUubnVtZW4udjEuU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0GiYubnVtZW4udjEuU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXNwb25zZRJuChdQdWJsaXNoQ29sbGVjdGlvblNvdXJjZRIoLm51bWVuLnYxLlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBopLm51bWVuLnYxLlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
+  fileDesc("Ch1udW1lbi92MS9ob3N0Y29sbGVjdGlvbi5wcm90bxIIbnVtZW4udjEiQgobU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0EhIKCmNvbGxlY3Rpb24YASABKAkSDwoHZW5hYmxlZBgCIAEoCCIyChxTZXRDb2xsZWN0aW9uRW5hYmxlZFJlc3BvbnNlEhIKCmdlbmVyYXRpb24YASABKAQiwAEKHlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBISCgpjb2xsZWN0aW9uGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSEQoJc291cmNlX2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEhUKDWJhc2VfcmV2aXNpb24YBSABKAQSLAoIcGFzc2FnZXMYBiADKAsyGi5udW1lbi52MS5QdWJsaXNoZWRQYXNzYWdlEgwKBGtpbmQYByABKAkiiAEKEFB1Ymxpc2hlZFBhc3NhZ2USEAoIc2VsZWN0b3IYASABKAkSDQoFc3RhcnQYAiABKAMSDgoGYXV0aG9yGAMgASgJEhIKCndyaXR0ZW5fYXQYBCABKAMSDAoEdGV4dBgFIAEoCRIQCghncm91cF9pZBgGIAEoCRIPCgdvcmRpbmFsGAcgASgDIiEKH1B1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVzcG9uc2Uy7gEKFUhvc3RDb2xsZWN0aW9uU2VydmljZRJlChRTZXRDb2xsZWN0aW9uRW5hYmxlZBIlLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVxdWVzdBomLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVzcG9uc2USbgoXUHVibGlzaENvbGxlY3Rpb25Tb3VyY2USKC5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlcXVlc3QaKS5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
 
 /**
  * @generated from message numen.v1.SetCollectionEnabledRequest
@@ -84,6 +84,11 @@ export type PublishCollectionSourceRequest = Message<"numen.v1.PublishCollection
    * @generated from field: repeated numen.v1.PublishedPassage passages = 6;
    */
   passages: PublishedPassage[];
+
+  /**
+   * @generated from field: string kind = 7;
+   */
+  kind: string;
 };
 
 /**
@@ -123,14 +128,14 @@ export type PublishedPassage = Message<"numen.v1.PublishedPassage"> & {
   text: string;
 
   /**
-   * @generated from field: string run_id = 6;
+   * @generated from field: string group_id = 6;
    */
-  runId: string;
+  groupId: string;
 
   /**
-   * @generated from field: int64 turn = 7;
+   * @generated from field: int64 ordinal = 7;
    */
-  turn: bigint;
+  ordinal: bigint;
 };
 
 /**

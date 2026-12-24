@@ -125,6 +125,7 @@ type PublishCollectionSourceRequest struct {
 	Revision      uint64                 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
 	BaseRevision  uint64                 `protobuf:"varint,5,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
 	Passages      []*PublishedPassage    `protobuf:"bytes,6,rep,name=passages,proto3" json:"passages,omitempty"`
+	Kind          string                 `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -201,6 +202,13 @@ func (x *PublishCollectionSourceRequest) GetPassages() []*PublishedPassage {
 	return nil
 }
 
+func (x *PublishCollectionSourceRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 type PublishedPassage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Selector      string                 `protobuf:"bytes,1,opt,name=selector,proto3" json:"selector,omitempty"`
@@ -208,8 +216,8 @@ type PublishedPassage struct {
 	Author        string                 `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
 	WrittenAt     int64                  `protobuf:"varint,4,opt,name=written_at,json=writtenAt,proto3" json:"written_at,omitempty"`
 	Text          string                 `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
-	RunId         string                 `protobuf:"bytes,6,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Turn          int64                  `protobuf:"varint,7,opt,name=turn,proto3" json:"turn,omitempty"`
+	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Ordinal       int64                  `protobuf:"varint,7,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -279,16 +287,16 @@ func (x *PublishedPassage) GetText() string {
 	return ""
 }
 
-func (x *PublishedPassage) GetRunId() string {
+func (x *PublishedPassage) GetGroupId() string {
 	if x != nil {
-		return x.RunId
+		return x.GroupId
 	}
 	return ""
 }
 
-func (x *PublishedPassage) GetTurn() int64 {
+func (x *PublishedPassage) GetOrdinal() int64 {
 	if x != nil {
-		return x.Turn
+		return x.Ordinal
 	}
 	return 0
 }
@@ -342,7 +350,7 @@ const file_numen_v1_hostcollection_proto_rawDesc = "" +
 	"\x1cSetCollectionEnabledResponse\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
-	"generation\"\xf6\x01\n" +
+	"generation\"\x8a\x02\n" +
 	"\x1ePublishCollectionSourceRequest\x12\x1e\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\tR\n" +
@@ -353,16 +361,17 @@ const file_numen_v1_hostcollection_proto_rawDesc = "" +
 	"\tsource_id\x18\x03 \x01(\tR\bsourceId\x12\x1a\n" +
 	"\brevision\x18\x04 \x01(\x04R\brevision\x12#\n" +
 	"\rbase_revision\x18\x05 \x01(\x04R\fbaseRevision\x126\n" +
-	"\bpassages\x18\x06 \x03(\v2\x1a.numen.v1.PublishedPassageR\bpassages\"\xba\x01\n" +
+	"\bpassages\x18\x06 \x03(\v2\x1a.numen.v1.PublishedPassageR\bpassages\x12\x12\n" +
+	"\x04kind\x18\a \x01(\tR\x04kind\"\xc4\x01\n" +
 	"\x10PublishedPassage\x12\x1a\n" +
 	"\bselector\x18\x01 \x01(\tR\bselector\x12\x14\n" +
 	"\x05start\x18\x02 \x01(\x03R\x05start\x12\x16\n" +
 	"\x06author\x18\x03 \x01(\tR\x06author\x12\x1d\n" +
 	"\n" +
 	"written_at\x18\x04 \x01(\x03R\twrittenAt\x12\x12\n" +
-	"\x04text\x18\x05 \x01(\tR\x04text\x12\x15\n" +
-	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x12\n" +
-	"\x04turn\x18\a \x01(\x03R\x04turn\"!\n" +
+	"\x04text\x18\x05 \x01(\tR\x04text\x12\x19\n" +
+	"\bgroup_id\x18\x06 \x01(\tR\agroupId\x12\x18\n" +
+	"\aordinal\x18\a \x01(\x03R\aordinal\"!\n" +
 	"\x1fPublishCollectionSourceResponse2\xee\x01\n" +
 	"\x15HostCollectionService\x12e\n" +
 	"\x14SetCollectionEnabled\x12%.numen.v1.SetCollectionEnabledRequest\x1a&.numen.v1.SetCollectionEnabledResponse\x12n\n" +
