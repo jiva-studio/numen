@@ -107,3 +107,13 @@ export interface HistoryError {
   readonly code: string
   readonly message: string
 }
+
+/** A single policy applies to every vault on the device. */
+export type RetentionPolicy =
+  | { readonly unit: 'forever'; readonly count: 0 }
+  | { readonly unit: 'days' | 'months'; readonly count: number }
+
+export interface RetentionPreview {
+  readonly token: string
+  readonly affectedCount: number
+}

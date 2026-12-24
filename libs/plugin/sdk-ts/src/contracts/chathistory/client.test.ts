@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { asValue } from '@numen/result'
 import { createClient, type ChatHit, type Transport, type TurnStart } from './index'
 import { readChatPage, readMessagePage } from './read'
+import { createRetentionClient } from './retention'
 
 function readFixture(method: string, kind = 'response'): unknown {
   const file = new URL(
@@ -21,6 +22,32 @@ function createTransport(): Transport {
     },
   }
 }
+
+describe('device retention', () => {
+  it('previews all vaults and confirms the same token without an open vault', async () => {
+    const transport = createTransport()
+    const client = createRetentionClient({
+      call: async (method, request) => {
+        expect(request).toEqual(readFixture(method, 'request'))
+        return transport.call(method, request)
+      },
+    })
+    expect(await client.getRetention()).toEqual(asValue({ unit: 'forever', count: 0 }))
+    const preview = await client.previewRetention({ unit: 'months', count: 6 })
+    if (!preview.ok) throw new Error(preview.error.message)
+    expect(preview.value.affectedCount).toBe(2)
+    expect(await client.confirmRetention(preview.value.token)).toEqual(asValue({ unit: 'months', count: 6 }))
+    expect(await client.refreshRetention()).toEqual(asValue({}))
+  })
+
+  it('rejects an invalid scope or deletion count', async () => {
+    const client = createRetentionClient({
+      call: async () => asValue({ unit: 'days', count: 0, token: 'preview', affectedCount: -1 }),
+    })
+    expect(await client.getRetention()).toMatchObject({ ok: false })
+    expect(await client.previewRetention({ unit: 'days', count: 30 })).toMatchObject({ ok: false })
+  })
+})
 
 describe('chat history', () => {
   it('searches the active vault and preserves title-only and message hits', async () => {

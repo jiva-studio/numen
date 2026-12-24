@@ -6,6 +6,8 @@ import type {
   ChatSummary,
   HistoryError,
   MessagePage,
+  RetentionPolicy,
+  RetentionPreview,
   SavedMessage,
   TurnReceipt,
   TurnStart,
@@ -174,4 +176,20 @@ export function readAcknowledgement(value: unknown): Result<Record<string, never
   return isObject(value) && Object.keys(value).length === 0
     ? asValue({})
     : asFailure(invalidAnswer)
+}
+
+export function readRetentionPolicy(value: unknown): Result<RetentionPolicy, HistoryError> {
+  if (!isObject(value) || !isSequence(value.count)) return asFailure(invalidAnswer)
+  if (value.unit === 'forever' && value.count === 0) return asValue({ unit: 'forever', count: 0 })
+  if ((value.unit === 'days' || value.unit === 'months') && value.count > 0) {
+    return asValue({ unit: value.unit, count: value.count })
+  }
+  return asFailure(invalidAnswer)
+}
+
+export function readRetentionPreview(value: unknown): Result<RetentionPreview, HistoryError> {
+  if (!isObject(value) || typeof value.token !== 'string' || !value.token || !isSequence(value.affectedCount)) {
+    return asFailure(invalidAnswer)
+  }
+  return asValue({ token: value.token, affectedCount: value.affectedCount })
 }
