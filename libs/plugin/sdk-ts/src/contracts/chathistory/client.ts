@@ -135,7 +135,8 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
     deleteChat: (chatId) =>
       acknowledge(api.call<ChatRequest, Empty>('DeleteChat', { vaultId, chatId }, readAcknowledgement)),
     async *watchChanges(revision, signal) {
-      if (signal.aborted) return
+      const isStopped = () => signal.aborted
+      if (isStopped()) return
       const stream = api.stream<VaultRequest & { revision: number }, { revision: number }>(
         'WatchChanges',
         { vaultId, revision },
@@ -145,11 +146,9 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
       try {
         for (;;) {
           const next = await stream.next()
-          if (signal.aborted) return
-          if (next.done === true) {
-            if (next.value) yield asFailure(next.value)
-            return
-          }
+          if (isStopped()) return
+          if (next.done === true && next.value) yield asFailure(next.value)
+          if (next.done === true) return
           yield asValue(next.value.revision)
         }
       } finally {
