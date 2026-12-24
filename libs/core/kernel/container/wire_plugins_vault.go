@@ -10,9 +10,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
@@ -45,26 +45,29 @@ func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	if err != nil {
 		return err
 	}
+	sources := createPluginSources(install.Endpoints, db, vaultDeps, hooks.WriteWake)
 	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) {
 		l.Vault = opened
-		if install.Endpoints.collections != nil && l.Collections == nil {
-			l.Collections = indexing.NewPluginSources(db.Chunks().Sources(), *install.Endpoints.collections,
-				vaultDeps.Clock, func() chunking.CutNotes { return vaultwiring.CutNotes(vaultDeps.ChunkPolicy) }, hooks.WriteWake)
-		}
+		l.Collections = sources
 	})
 	return nil
 }
 
-// GetPluginSources returns the current plugin source reader for search and embedding.
-func GetPluginSources(endpoints *PluginEndpoints) sourceport.PluginReader {
-	if endpoints == nil || endpoints.lender == nil {
+func createPluginSources(endpoints *PluginEndpoints, db *vaultwiring.Index, deps vaultwiring.Parts, wake indexing.WriteWake) *pluginindex.PluginSources {
+	reader := endpoints.lender.Get().CollectionReader
+	if reader == nil {
 		return nil
 	}
-	sources := endpoints.lender.Get().Collections
-	if sources == nil {
-		return nil
+	if current := GetPluginSources(endpoints); current != nil {
+		return current
 	}
-	return sources
+	return pluginindex.NewPluginSources(db.Chunks().Sources(), reader,
+		deps.Clock, func() chunking.CutNotes { return vaultwiring.CutNotes(deps.ChunkPolicy) }, wake)
+}
+
+// GetPluginSources is nil until the installation lends a vault to its plugins.
+func GetPluginSources(endpoints *PluginEndpoints) *pluginindex.PluginSources {
+	return endpoints.lender.Get().Collections
 }
 
 func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
