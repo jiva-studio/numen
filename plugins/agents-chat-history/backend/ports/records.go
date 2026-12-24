@@ -5,6 +5,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
@@ -12,6 +13,11 @@ import (
 type Clock interface {
 	Now() time.Time
 	StartTimer(time.Duration) <-chan time.Time
+}
+
+// VaultList gives the complete host registry, including closed and missing vaults.
+type VaultList interface {
+	GetVaultList(context.Context) ([]host.VaultEntry, error)
 }
 
 // Records holds the turns and the catalog of a single vault.
