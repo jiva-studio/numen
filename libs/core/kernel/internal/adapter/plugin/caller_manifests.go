@@ -22,10 +22,6 @@ type CallerManifests struct {
 	capabilities capabilityLookup
 }
 
-func (m CallerManifests) HasCapability(pluginID, capability string) bool {
-	return m.capabilities.HasCapability(pluginID, capability)
-}
-
 // NewCallerManifests answers IsTakingFile from the content types and IsVaultProvider from the registry.
 func NewCallerManifests(types *ContentTypes, registry *Registry) CallerManifests {
 	return CallerManifests{files: types, capabilities: registry}
