@@ -22,13 +22,20 @@ const (
 	secondChatID = "00000000-0000-4000-8000-000000000002"
 )
 
-func createChatTools(t *testing.T) (*tools.Registry, *histories, *clocktest.Fake, *int) {
+type chatTools struct {
+	registry *tools.Registry
+	history  *histories
+	clock    *clocktest.Fake
+	opened   int
+}
+
+func createChatTools(t *testing.T) *chatTools {
 	t.Helper()
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC))
-	opened := 0
+	fixture := &chatTools{clock: clock, registry: tools.New(), history: nil, opened: 0}
 	vaults := archive.NewVaults(func(id string) ports.Records {
-		opened++
+		fixture.opened++
 		return records.New(hosttest.New(id).Store())
 	}, clock)
 	t.Cleanup(func() {
@@ -36,12 +43,11 @@ func createChatTools(t *testing.T) (*tools.Registry, *histories, *clocktest.Fake
 			t.Error(err)
 		}
 	})
-	h := &histories{vaults: vaults}
-	registry := tools.New()
-	if err := h.registerTools(registry); err != nil {
+	fixture.history = &histories{vaults: vaults}
+	if err := fixture.history.registerTools(fixture.registry); err != nil {
 		t.Fatal(err)
 	}
-	return registry, h, clock, &opened
+	return fixture
 }
 
 func createChat(t *testing.T, h *histories, vaultID domain.VaultID, id string) {
@@ -87,7 +93,8 @@ func readChatList(t *testing.T, registry *tools.Registry, vault, arguments strin
 }
 
 func TestChatListRequiresReadPermissionAndVault(t *testing.T) {
-	registry, _, _, opened := createChatTools(t)
+	fixture := createChatTools(t)
+	registry := fixture.registry
 	list, err := registry.ListTools(t.Context())
 	if err != nil || len(list.Tools) != 1 {
 		t.Fatalf("tools: %v, %v", list, err)
@@ -96,13 +103,13 @@ func TestChatListRequiresReadPermissionAndVault(t *testing.T) {
 	if tool.GetName() != "chat_list" || tool.GetEffect() != tools.ReadOnly || !slices.Equal(tool.GetRequires(), []string{"chat:read"}) {
 		t.Fatalf("tool: %v", tool)
 	}
-	if !invokeChatList(t, registry, "", "{}").GetIsError() || *opened != 0 {
+	if !invokeChatList(t, registry, "", "{}").GetIsError() || fixture.opened != 0 {
 		t.Fatal("a call without a vault must fail before opening a store")
 	}
 }
 
 func TestChatListRejectsInvalidArguments(t *testing.T) {
-	registry, _, _, _ := createChatTools(t)
+	registry := createChatTools(t).registry
 	for _, input := range []string{
 		`{"vaultId":"other"}`, `{"sort":"title"}`, `{"order":"down"}`,
 		`{"limit":0}`, `{"limit":-1}`, `{"limit":101}`, `{"cursor":"broken"}`,
@@ -114,7 +121,8 @@ func TestChatListRejectsInvalidArguments(t *testing.T) {
 }
 
 func TestChatListKeepsLinksAfterRename(t *testing.T) {
-	registry, h, _, _ := createChatTools(t)
+	fixture := createChatTools(t)
+	registry, h := fixture.registry, fixture.history
 	createChat(t, h, "writing", firstChatID)
 	page := readChatList(t, registry, "writing", "{}")
 	if len(page.Chats) != 1 || page.Chats[0].Title != "Wolves" || page.Chats[0].Link != "numen://chat/"+firstChatID {
@@ -133,7 +141,8 @@ func TestChatListKeepsLinksAfterRename(t *testing.T) {
 }
 
 func TestChatListCursorUsesArchiveScope(t *testing.T) {
-	registry, h, _, _ := createChatTools(t)
+	fixture := createChatTools(t)
+	registry, h := fixture.registry, fixture.history
 	for _, vault := range []domain.VaultID{"writing", "other"} {
 		createChat(t, h, vault, firstChatID)
 		createChat(t, h, vault, secondChatID)
@@ -154,7 +163,8 @@ func TestChatListCursorUsesArchiveScope(t *testing.T) {
 }
 
 func TestChatListSortsByMessageOrModification(t *testing.T) {
-	registry, h, clock, _ := createChatTools(t)
+	fixture := createChatTools(t)
+	registry, h, clock := fixture.registry, fixture.history, fixture.clock
 	createChat(t, h, "writing", firstChatID)
 	clock.Advance(time.Hour)
 	createChat(t, h, "writing", secondChatID)
