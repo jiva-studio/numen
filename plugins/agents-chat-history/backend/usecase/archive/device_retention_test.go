@@ -55,7 +55,11 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 	vaults := archive.NewVaults(func(id string) ports.Records {
 		return records.New(opened.Store().With(domain.VaultID(id)))
 	}, clock)
-	t.Cleanup(func() { _ = vaults.Close() })
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if err := vaults.SetRetention(t.Context(), opened, retention.Policy{}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +133,11 @@ func TestStartupAndForegroundRespectTheConfirmedDevicePolicy(t *testing.T) {
 	clock.Advance(24 * time.Hour)
 	registry := hosttest.New("writing")
 	vaults := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
-	t.Cleanup(func() { _ = vaults.Close() })
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if err := vaults.SetRetention(t.Context(), registry, getDayPolicy(t)); err != nil {
 		t.Fatal(err)
 	}

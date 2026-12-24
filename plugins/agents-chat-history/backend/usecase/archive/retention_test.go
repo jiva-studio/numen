@@ -44,7 +44,7 @@ func TestRetentionPreviewPreservesChats(t *testing.T) {
 		t.Fatalf("cancel: %v", err)
 	}
 	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 2 {
-		t.Fatalf("cancelled preview: %+v", got)
+		t.Fatalf("canceled preview: %+v", got)
 	}
 	if err := archive.ApplyRetention(t.Context(), a, plan); err != nil {
 		t.Fatal(err)

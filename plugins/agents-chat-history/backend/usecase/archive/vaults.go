@@ -75,9 +75,7 @@ func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archi
 	if activate && !a.isOpen {
 		a.isOpen = true
 		startPublication(ctx, v, a)
-		if v.ctx != nil {
-			go runExpiry(v.ctx, a)
-		}
+		v.startExpiry(a)
 	}
 	return a
 }

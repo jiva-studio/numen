@@ -25,7 +25,7 @@ func TestPolicyFileKeepsTheLastConfirmedSetting(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := store.Save(ctx, retention.Policy{}); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelled save: %v", err)
+		t.Fatalf("canceled save: %v", err)
 	}
 	if policy, err := New(dir).Read(); err != nil || policy != confirmed {
 		t.Fatalf("restored policy: %v, %v", policy, err)

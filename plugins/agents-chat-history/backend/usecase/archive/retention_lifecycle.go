@@ -57,6 +57,12 @@ func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 	return nil
 }
 
+func (v *Vaults) startExpiry(a *Archive) {
+	if v.ctx != nil {
+		go runExpiry(v.ctx, a)
+	}
+}
+
 func runExpiry(ctx context.Context, a *Archive) {
 	for ctx.Err() == nil {
 		a.mu.Lock()
