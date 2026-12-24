@@ -23,10 +23,6 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	groups, order := groupByPath(found)
-	if len(order) == 0 {
-		return found, nil
-	}
 	reader, err := u.readers.Open(v)
 	if err != nil {
 		return nil, err
@@ -36,14 +32,11 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 		return nil, err
 	}
 
+	groups, order := groupByPath(found)
+
 	fill := resultFill{
 		query: query, found: found,
 		filled: make([]domain.SearchResult, len(found)), keep: make([]bool, len(found)),
-	}
-	for i, p := range found {
-		if p.Collection != nil {
-			fill.filled[i], fill.keep[i] = p, true
-		}
 	}
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(u.getExtractorLimit())
@@ -141,9 +134,6 @@ func groupByPath(found []domain.SearchResult) (map[string][]int, []string) {
 	groups := make(map[string][]int, len(found))
 	order := make([]string, 0, len(found))
 	for i, p := range found {
-		if p.Collection != nil {
-			continue
-		}
 		if _, target := groups[p.Path]; !target {
 			order = append(order, p.Path)
 		}

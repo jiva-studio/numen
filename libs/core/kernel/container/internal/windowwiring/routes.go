@@ -80,15 +80,10 @@ func mountVaults(w *Routes, ports registry.Ports, readers vaultport.VaultReaders
 	}
 }
 
-func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch,
-	lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns, collections search.CollectionReader,
-) {
+func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns) {
 	status := editor.SearchTasks{Tasks: w.Page.Window}
-	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
-	if collections != nil {
-		searchDeps.Collections = searchwiring.NewCollectionRanker(collections, session.Index, session.Source, status, stats)
-	}
 	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
+	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
 	handler := windowsearch.NewHandler(
 		&w.Session.Runtime,
 		search.NewFindNames(session.Index.Notes().Queries(), session.Kinds),
@@ -96,7 +91,7 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch,
 		searchcancel.NewSearches(clock),
 		windowsearch.IndexStats{Stats: stats, Source: session.Source.SearchSource},
 	)
-	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status, stats).CreateAccess(runs, w.Plugins.WriteWake)
+	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status, stats).CreateAccess(runs)
 	lender.Update(func(l *hostendpoint.Lent) { l.Search = access })
 	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
@@ -221,15 +216,14 @@ func (s Startup) newIndexWorker(
 ) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
 		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
-		Reading:               getReadVault(searchDeps, vaultDeps, s.DB),
-		Source:                source,
-		VectorCounts:          counts,
-		HasPendingCollections: vaultwiring.NewCollectionWorker(searchDeps, s.DB).HasPending,
-		IndexChanged:          indexChanged,
-		Events:                events,
-		Quiet:                 indexing.QuietPeriod,
-		CreateTimer:           vaultDeps.Clock.StartTimer,
-		Now:                   vaultDeps.Clock.Now,
+		Reading:      getReadVault(searchDeps, vaultDeps, s.DB),
+		Source:       source,
+		VectorCounts: counts,
+		IndexChanged: indexChanged,
+		Events:       events,
+		Quiet:        indexing.QuietPeriod,
+		CreateTimer:  vaultDeps.Clock.StartTimer,
+		Now:          vaultDeps.Clock.Now,
 	})
 }
 

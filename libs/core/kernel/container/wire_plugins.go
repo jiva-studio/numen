@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/collectionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -144,10 +143,9 @@ type pluginProviders struct {
 
 // PluginEndpoints connects the host RPC services and the providers served by plugins.
 type PluginEndpoints struct {
-	collectionReader *collectionbridge.Reader
-	workLock         run.Lock
-	lender           *hostendpoint.Lender
-	audio            *audiosession.Sessions
+	workLock run.Lock
+	lender   *hostendpoint.Lender
+	audio    *audiosession.Sessions
 	pluginProviders
 }
 
@@ -214,9 +212,8 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		detection: detection,
 	}
 	endpoints := &PluginEndpoints{
-		collectionReader: &collectionbridge.Reader{Host: management.Activation, Resolver: management.Registry, Settings: management.Settings},
-		lender:           lender,
-		audio:            audio,
+		lender: lender,
+		audio:  audio,
 		pluginProviders: pluginProviders{
 			detection:          detection,
 			rowOptions:         connection.NewLists(roles.Storage, management.Config),

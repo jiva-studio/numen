@@ -6,15 +6,12 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"slices"
-	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -236,9 +233,6 @@ func (e *searchTextEndpoint) SearchText(
 	if err != nil {
 		return nil, err
 	}
-	if err := e.checkSearchAccess(call.pluginID, req.Msg); err != nil {
-		return nil, err
-	}
 	found, err := call.search.SearchText(ctx, call.vault, query)
 	code, err := answerSearch(ctx, err)
 	if err != nil || code != 0 {
@@ -248,20 +242,7 @@ func (e *searchTextEndpoint) SearchText(
 	if err != nil {
 		return nil, err
 	}
-	if err := e.checkSearchAccess(call.pluginID, req.Msg); err != nil {
-		return nil, err
-	}
 	return connect.NewResponse(&v1.SearchTextResponse{Results: results}), nil
-}
-
-func (e *searchTextEndpoint) checkSearchAccess(pluginID string, request *v1.SearchTextRequest) error {
-	if !slices.Contains(request.GetKinds(), string(domain.KindChat)) {
-		return nil
-	}
-	if err := e.endpoint.callers.Activation.CheckPluginPermission(pluginID, manifest.PermissionChatRead); err != nil {
-		return connect.NewError(connect.CodePermissionDenied, plugin.ErrPermissionDenied)
-	}
-	return nil
 }
 
 func readKinds(names []string) ([]domain.SourceKind, error) {
@@ -309,18 +290,6 @@ func (e *searchEndpoint) FindNearestChunks(
 func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error) {
 	results := make([]*v1.SearchResult, len(found))
 	for i, one := range found {
-		if one.Collection != nil {
-			target := one.Collection
-			results[i] = &v1.SearchResult{
-				Kind: string(one.Kind), Title: target.Title, Text: one.Text,
-				CollectionTarget: &v1.CollectionTarget{
-					PluginId: target.PluginID, Collection: target.Collection, SourceId: target.SourceID,
-					Selector: target.Selector, Revision: target.Revision, At: target.At.UTC().Format(time.RFC3339Nano),
-					Author: target.Author,
-				},
-			}
-			continue
-		}
 		end := one.Start + one.Length
 		if one.Start < 0 || one.Length < 0 || end > math.MaxInt32 || one.MatchLine < 0 || one.MatchLine > math.MaxInt32 {
 			return nil, connect.NewError(connect.CodeOutOfRange, fmt.Errorf("the passage of %s at %d+%d, line %d, exceeds the 32-bit range", one.Path, one.Start, one.Length, one.MatchLine))
@@ -386,23 +355,12 @@ func writeFloorSource(source plugin.FloorSource) v1.SearchFloorSource {
 }
 
 func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery, error) {
-	kinds, err := readKinds(slices.DeleteFunc(slices.Clone(msg.GetKinds()), func(kind string) bool {
-		return kind == string(domain.KindChat)
-	}))
+	kinds, err := readKinds(msg.GetKinds())
 	if err != nil {
 		return plugin.SearchResultQuery{}, err
 	}
-	if slices.Contains(msg.GetKinds(), string(domain.KindChat)) {
-		if msg.GetPathPrefix() != "" || msg.GetIncludeCurrentChat() && (len(kinds) > 0 || msg.GetCurrentChatId() == "" || msg.GetRunId() == "") {
-			return plugin.SearchResultQuery{}, connect.NewError(connect.CodeInvalidArgument, plugin.ErrInvalidQuery)
-		}
-		kinds = append(kinds, domain.KindChat)
-	} else if msg.GetIncludeCurrentChat() {
-		return plugin.SearchResultQuery{}, connect.NewError(connect.CodeInvalidArgument, plugin.ErrInvalidQuery)
-	}
 	return plugin.SearchResultQuery{
-		ChatScope: domain.ChatScope{CurrentID: msg.GetCurrentChatId(), RunID: msg.GetRunId(), IsEarlier: msg.GetIncludeCurrentChat()},
-		Query:     msg.GetQuery(), Limit: int(msg.GetLimit()), ResultsPerSource: int(msg.GetResultsPerSource()),
+		Query: msg.GetQuery(), Limit: int(msg.GetLimit()), ResultsPerSource: int(msg.GetResultsPerSource()),
 		Kinds: kinds, PathPrefix: msg.GetPathPrefix(),
 	}, nil
 }
