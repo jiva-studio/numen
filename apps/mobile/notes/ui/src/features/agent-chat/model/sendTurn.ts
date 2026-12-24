@@ -90,12 +90,20 @@ async function prepareTurn(
   return asValue({ question: { ...question, runId: writer.runId }, writer })
 }
 
-function appendTurns(
+function putTurn(turns: readonly ChatTurn[], next: ChatTurn) {
+  const index = next.messageId ? turns.findIndex((turn) => turn.messageId === next.messageId) : -1
+  if (index < 0) return [...turns, next]
+  const updated = turns.slice()
+  updated[index] = next
+  return updated
+}
+
+function updateChat(
   chats: readonly Chat[],
   now: string,
-  update: { chatId: string; text: string; turns: readonly ChatTurn[] },
+  update: { chatId: string; text: string; turn: ChatTurn },
 ): readonly Chat[] {
-  const { chatId, text, turns } = update
+  const { chatId, text, turn } = update
   const exists = chats.some((chat) => chat.id === chatId)
   return exists
     ? chats.map((chat) =>
@@ -104,11 +112,11 @@ function appendTurns(
               ...chat,
               title: chat.turns.length ? chat.title : getChatTitle(text),
               when: now,
-              turns: [...chat.turns, ...turns],
+              turns: putTurn(chat.turns, turn),
             }
           : chat,
       )
-    : [{ id: chatId, title: getChatTitle(text), when: now, turns }, ...chats]
+    : [{ id: chatId, title: getChatTitle(text), when: now, turns: [turn] }, ...chats]
 }
 
 export function createTurnSender(
@@ -121,8 +129,8 @@ export function createTurnSender(
   let current: string | null = null
   let runs = 0
 
-  const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
-    const updated = appendTurns(chats.value, now, { chatId, text, turns })
+  const saveTurn = (chatId: string, text: string, turn: ChatTurn): void => {
+    const updated = updateChat(chats.value, now, { chatId, text, turn })
     if (!archive) {
       chats.value = updated
       return
@@ -143,7 +151,7 @@ export function createTurnSender(
     const result = withSaveError(reply, saved)
     const page = archive?.opened.value
     if (!archive || (page?.chatId === chatId && !page.hasLater)) {
-      addTurns(chatId, text, [getReplyTurn(result, answerId, saved)])
+      saveTurn(chatId, text, getReplyTurn(result, answerId, saved))
     }
     answer.settle(chatId, run, result)
     if (archive && saved?.ok) await archive.catalogue.load()
@@ -155,7 +163,7 @@ export function createTurnSender(
 
   function rejectTurn(chatId: string, text: string, run: number, message: string) {
     if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message }
-    else addTurns(chatId, text, [{ text: message, isMine: false }])
+    else saveTurn(chatId, text, { text: message, isMine: false })
     answer.settle(chatId, run, { text: message })
   }
 
@@ -168,7 +176,7 @@ export function createTurnSender(
     const chatId = getChatId(inChat)
     const run = (runs += 1)
     current = chatId
-    if (!options.history) addTurns(chatId, text, [{ isMine: true, text }])
+    if (!options.history) saveTurn(chatId, text, { isMine: true, text })
     answer.start(chatId, run, inChat === null)
     const selected = archive?.opened.value
     const prepared = await prepareTurn({ options, chats, archive }, chatId, text, screen)
@@ -178,7 +186,7 @@ export function createTurnSender(
     if (!prepared.ok) return rejectTurn(chatId, text, run, prepared.error)
     const { writer, question } = prepared.value
     if (writer && canShowQuestion(archive, inChat, selected))
-      addTurns(chatId, text, [{ isMine: true, text, messageId: writer.questionId }])
+      saveTurn(chatId, text, { isMine: true, text, messageId: writer.questionId })
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
     const answered = await ask(question, (turn) => {
       measureFirstText(turn)
