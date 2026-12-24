@@ -1,0 +1,11 @@
+{
+  "vaultId": "writing",
+  "chatId": "00000000-0000-4000-8000-000000000001",
+  "runId": "00000000-0000-4000-8000-000000000005",
+  "sequence": 2,
+  "text": "paragraph.",
+  "status": "completed",
+  "error": "",
+  "agent": "numen",
+  "model": "local"
+}
