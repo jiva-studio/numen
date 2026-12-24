@@ -35,6 +35,7 @@ interface FootNewNote {
 
 /** What the foot of the home screen is drawn from. */
 export interface HomeFootProps {
+  readonly hasChatHistory?: boolean
   readonly vault: Vault
   readonly files: readonly VaultFile[]
   readonly textSearch: FootTextSearch

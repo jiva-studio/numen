@@ -1,16 +1,23 @@
 import { onMounted, watch, type Ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
+import { asFailure, asValue } from '@numen/result'
+import type { Timer } from '@numen/mobile-ui'
+import type { VaultFile } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import {
   CHAT_WORDS,
   createAgentModel,
   useChats,
+  useChatSubscription,
   type Agent,
   type AgentScreenContext,
   type Chat,
+  type ChatHistoryApi,
+  type ChatTarget,
 } from '@/features/agent-chat'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import { getPageChatId, type HomePage } from '../lib/home'
+import { createChatLinkOpener } from './createChatLinkOpener'
 
 /**
  * What the talk with the agent on the home screen works with: `message` is the text of the floating bar, and
@@ -19,6 +26,10 @@ import { getPageChatId, type HomePage } from '../lib/home'
  */
 interface AgentTalkOptions {
   readonly agent: Agent
+  readonly history?: ChatHistoryApi
+  readonly timer: Timer
+  readonly onError: (reason: string) => void
+  readonly openFile: (path: string) => void
   readonly chats: readonly Chat[]
   readonly vaultId: string
   readonly identity: IdentityApi
@@ -40,6 +51,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
   const { stack } = options
   const model = createAgentModel(options.agent.listModels)
   const talk = useChats({
+    history: options.history,
     initial: options.chats,
     ask: options.agent.ask,
     undo: options.agent.undo,
@@ -47,6 +59,33 @@ export function useAgentTalk(options: AgentTalkOptions) {
     vaultId: options.vaultId,
     getModel: model.getModel,
     clock: browserClock,
+  })
+  const { archive } = talk
+  if (archive && options.history) useChatSubscription(options.history, archive, options.timer)
+  if (archive) {
+    watch(archive.catalogue.error, (failure) => {
+      if (failure && stack.top.value?.kind === 'chat') options.onError(failure.message)
+    })
+  }
+  const links = createChatLinkOpener({
+    stack,
+    getScreen: options.getScreen,
+    leaveNote: options.leaveNote,
+    onError: options.onError,
+    openFile: options.openFile,
+    onOpen: (chatId) => {
+      talk.dismiss()
+      talk.remember(chatId)
+    },
+    read: (target, isCurrent) => {
+      const local = talk.chats.value.find((chat) => chat.id === target.chatId)
+      if (local && !target.messageId && (!archive || local.turns.length === 0 ||
+        talk.live.value?.chatId === target.chatId)) {
+        return Promise.resolve(asValue(undefined))
+      }
+      return archive?.readTarget(target, isCurrent) ??
+        Promise.resolve(asFailure(CHAT_WORDS.chatUnavailable))
+    },
   })
 
   async function loadModelWhenSignedIn(): Promise<void> {
@@ -58,6 +97,8 @@ export function useAgentTalk(options: AgentTalkOptions) {
   watch(
     () => stack.top.value?.kind,
     (kind, previous) => {
+      if (previous === 'chat' && kind !== 'chat' && archive)
+        runInBackground(archive.catalogue.load(), reportFailure)
       if (previous === 'sync' && kind !== 'sync')
         runInBackground(loadModelWhenSignedIn(), reportFailure)
     },
@@ -80,13 +121,14 @@ export function useAgentTalk(options: AgentTalkOptions) {
     talk.send(text, inChat, { startedAt, screen })
   }
 
-  async function openChat(chatId: string): Promise<void> {
-    if (!(await options.leaveNote())) return
-    const screen = options.getScreen()
-    const origin = screen && { ...screen, isPrevious: true as const }
-    talk.dismiss()
-    talk.remember(chatId)
-    stack.push({ kind: 'chat', id: chatId, origin })
+  function openTarget(target: ChatTarget): void {
+    runInBackground(links.open(target), reportFailure)
+  }
+
+  function newChat(): void {
+    const id = crypto.randomUUID()
+    talk.chats.value = [{ id, title: CHAT_WORDS.newChat, turns: [], when: '' }, ...talk.chats.value]
+    openTarget({ kind: 'chat', chatId: id })
   }
 
   return {
@@ -101,6 +143,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
      * Opens the chat on the page in place of the card once the open note is left. The chat keeps what was on the screen,
      * which over the list of chats is nothing.
      */
-    openChat: (chatId: string): void => runInBackground(openChat(chatId), reportFailure),
+    openChat: (chatId: string): void => openTarget({ kind: 'chat', chatId }),
+    openTarget,
+    newChat,
+    follow: (href: string, files: readonly VaultFile[]) =>
+      runInBackground(links.follow(href, files), reportFailure),
   }
 }

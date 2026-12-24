@@ -3,17 +3,33 @@ import type { VaultFile } from '@/entities/file'
 
 const VAULT_SCHEME = 'numen:'
 
+export type ChatTarget = Extract<chataddress.Address, { kind: 'chat' }>
+
+export type ReplyDestination =
+  | ChatTarget
+  | { readonly kind: 'invalid' }
+  | { readonly kind: 'file'; readonly path: string }
+  | { readonly kind: 'other' }
+
 export function isExternalReplyLink(href: string): boolean {
   return /^(?:https?:\/\/|mailto:|tel:)/iu.test(href)
 }
 
 export function readReplyLinkPath(href: string, files: readonly VaultFile[]): string | undefined {
-  if (chataddress.parse(href).kind !== 'other') return undefined
+  const destination = readReplyDestination(href, files)
+  return destination.kind === 'file' ? destination.path : undefined
+}
+
+export function readReplyDestination(href: string, files: readonly VaultFile[]): ReplyDestination {
+  const target = chataddress.parse(href)
+  if (target.kind !== 'other') return target
   const isVaultLink = href.startsWith(VAULT_SCHEME)
   const address = isVaultLink ? href.slice(VAULT_SCHEME.length) : href
   const [encoded = ''] = address.split(/[?#]/u, 1)
   const path = decodeReplyPath(encoded)
-  return path && (isVaultLink || files.some((file) => file.path === path)) ? path : undefined
+  return path && (isVaultLink || files.some((file) => file.path === path))
+    ? { kind: 'file', path }
+    : { kind: 'other' }
 }
 
 export function getReplyLinkPieces(text: string, files: readonly VaultFile[]) {

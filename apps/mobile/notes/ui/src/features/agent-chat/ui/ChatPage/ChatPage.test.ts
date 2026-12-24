@@ -13,6 +13,24 @@ const CHAT = {
 }
 
 describe('a chat page', () => {
+  it('forwards a message link and identifies the selected reply by its stable id', async () => {
+    const chatId = '11111111-1111-4111-8111-111111111111'
+    const messageId = '22222222-2222-4222-8222-222222222222'
+    const href = `numen://chat/${chatId}/${messageId}`
+    const chat = {
+      ...CHAT,
+      id: chatId,
+      turns: [{ isMine: false, messageId, text: `[Draft](${href})` }],
+    }
+    const page = mount(ChatPage, {
+      props: { chat, files: [], hasHistory: true, target: { kind: 'chat', chatId, messageId } },
+    })
+    expect(page.get('article[aria-current="true"]').attributes('data-message-id')).toBe(messageId)
+    await page.get('a').trigger('click')
+    expect(page.emitted('follow-chat')).toEqual([[href]])
+    expect(page.emitted('open')).toBeUndefined()
+  })
+
   it('shows the title and the turns, and opens the note a turn changed', async () => {
     const page = mount(ChatPage, { props: { chat: CHAT, files: [] } })
     expect(page.get('.chat-page__title').text()).toBe('Peas')

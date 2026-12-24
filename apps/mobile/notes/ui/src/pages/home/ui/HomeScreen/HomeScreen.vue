@@ -8,7 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { ChatPage } from '@/features/agent-chat'
+import { CHAT_WORDS, ChatPage, getChatRows } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
@@ -76,6 +76,10 @@ const newNote = useNewNote({
 })
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
+  history: props.createChatHistory?.(),
+  timer: props.device.timer,
+  onError: (reason) => notice.show({ title: CHAT_WORDS.chats, reason }),
+  openFile: onOpenItem,
   vaultId: props.vault.id,
   chats: props.chats,
   identity: props.identity,
@@ -92,6 +96,13 @@ const settingsStack = useSettingsStack(pages.stack, goBack)
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
+const chatTarget = computed(() => pages.shown.value?.kind === 'chat' ? pages.shown.value.target : undefined)
+const chatRows = computed(() => {
+  const archive = talk.archive
+  return archive
+    ? getChatRows(archive.catalogue.page.value?.chats ?? [], archive.catalogue.order.value.sort)
+    : talk.chats.value
+})
 const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -140,13 +151,18 @@ function onFindItem(path: string): void {
         :is-search-pending="search.isPending.value"
         :downloading="items.downloading.value"
         :new-title="newNote.title.value"
-        :chats="talk.chats.value"
+        :chats="chatRows"
+        :archive="talk.archive"
+        :chat-search="chatSearch"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
         @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
+        @open-target="agentTalk.openTarget"
+        @new-chat="agentTalk.newChat"
+        @chat-settings="onOpenSettings()"
       >
         <slot name="plex" :show-failure="notice.show" />
       </HomeViews>
@@ -172,10 +188,18 @@ function onFindItem(path: string): void {
       <ChatPage
         v-else-if="chat"
         :chat="chat"
+        :target="chatTarget"
+        :has-earlier="talk.archive?.opened.value?.chat.chatId === chat.id && talk.archive?.opened.value?.hasEarlier"
+        :has-later="talk.archive?.opened.value?.chat.chatId === chat.id && talk.archive?.opened.value?.hasLater"
+        :has-history="!!talk.archive"
         :files="items.files.value"
         :live="agentTalk.getLive(chat.id)"
         :foot-height="footHeight"
         @open="onOpenItem"
+        @follow-chat="agentTalk.follow($event, items.files.value)"
+        @earlier="talk.archive?.loadEarlier()"
+        @later="talk.archive?.loadLater()"
+        @back="goBack"
         @undo="talk.undo"
       />
       <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
@@ -196,6 +220,7 @@ function onFindItem(path: string): void {
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"
+    :has-chat-history="!!talk.archive"
     :device="device"
     :new-note="newNote.shown.value"
     @open-item="onFindItem"
@@ -204,6 +229,7 @@ function onFindItem(path: string): void {
     @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
     @follow-link="onOpenItem"
+    @follow-chat="agentTalk.follow($event, items.files.value)"
     @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"

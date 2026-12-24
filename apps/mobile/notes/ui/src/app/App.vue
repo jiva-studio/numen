@@ -107,6 +107,7 @@ function getLevel(): number {
       :menu="services.menu"
       :identity="services.identity"
       :agent="services.agent"
+      :create-chat-history="services.createChatHistory"
       :watch-vault="services.watchVault"
       :device="{
         ...services.device,

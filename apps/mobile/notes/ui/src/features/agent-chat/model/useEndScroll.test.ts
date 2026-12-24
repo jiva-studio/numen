@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
 import { useEndScroll } from './useEndScroll'
+import type { ChatTarget } from '../lib/replyLinks'
 
 const TURNS = 1000
 
@@ -71,5 +72,63 @@ describe('a chat read above its end', () => {
     space.value = 220
     await setHeight(150)
     expect(element.scrollTop).toBe(300)
+  })
+})
+
+describe('a chat opened at a message', () => {
+  it('keeps the selected row in view while the visible area or earlier messages change', async () => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe = (): void => undefined
+      disconnect = (): void => undefined
+    })
+    const target = shallowRef<ChatTarget>()
+    const turns = shallowRef(['first', 'second'])
+    const foot = ref(80)
+    let start = 550
+    const chat = mount(
+      defineComponent(() => {
+        const scroller = shallowRef<HTMLElement | null>(null)
+        useEndScroll(scroller, () => foot.value, {
+          getTarget: () => target.value,
+          getTurns: () => turns.value,
+          getHeaderHeight: () => 60,
+          getRow: (id) => scroller.value?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? undefined,
+        })
+        return () => h('div', { ref: scroller }, turns.value.map((id) =>
+          h('article', { key: id, 'data-id': id, tabindex: -1 }),
+        ))
+      }),
+      { attachTo: document.body },
+    )
+    try {
+      const scroller: HTMLElement = chat.element
+      const first = chat.get('[data-id="first"]').element as HTMLElement
+      const second = chat.get('[data-id="second"]').element as HTMLElement
+      vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 400))
+      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(() =>
+        new DOMRect(0, start - scroller.scrollTop, 300, 100),
+      )
+      vi.spyOn(second, 'getBoundingClientRect').mockImplementation(() =>
+        new DOMRect(0, start + 100 - scroller.scrollTop, 300, 100),
+      )
+      target.value = { kind: 'chat', chatId: 'draft', messageId: 'first' }
+      await flushPromises()
+      expect(document.activeElement).toBe(first)
+      expect(scroller.scrollTop).toBe(410)
+
+      start += 200
+      turns.value = ['earlier', ...turns.value]
+      foot.value = 180
+      await flushPromises()
+      expect(scroller.scrollTop).toBe(660)
+      expect(document.activeElement).toBe(first)
+
+      target.value = { kind: 'chat', chatId: 'draft', messageId: 'second' }
+      await flushPromises()
+      expect(scroller.scrollTop).toBe(760)
+      expect(document.activeElement).toBe(second)
+    } finally {
+      chat.unmount()
+    }
   })
 })

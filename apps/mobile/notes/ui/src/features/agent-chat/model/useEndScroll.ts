@@ -1,8 +1,50 @@
 import { nextTick, watch, type Ref } from 'vue'
-import { useWholeViewport } from '@numen/ui'
+import { measureRect, useWholeViewport } from '@numen/ui'
+import type { ChatTarget } from '../lib/replyLinks'
 
 /** How far in pixels a scroller at its end can be from it, because a scroll offset can be a fraction. */
 const TOLERANCE = 2
+
+interface MessageFocus {
+  readonly getTarget: () => ChatTarget | undefined
+  readonly getRow: (messageId: string) => HTMLElement | undefined
+  readonly getTurns: () => readonly unknown[]
+  readonly getHeaderHeight: () => number
+}
+
+function revealRow(scroller: HTMLElement, row: HTMLElement, header: number, foot: number): void {
+  const bounds = measureRect(scroller)
+  const message = measureRect(row)
+  const height = Math.max(0, bounds.height - header - foot)
+  const offset = Math.max(0, (height - message.height) / 2)
+  scroller.scrollTop += message.top - bounds.top - header - offset
+}
+
+function useMessageFocus(
+  scroller: Readonly<Ref<HTMLElement | null>>,
+  getSpace: () => number,
+  getHeight: () => number,
+  focus: MessageFocus,
+): void {
+  let last: ChatTarget | undefined
+  const getRow = () => {
+    const id = focus.getTarget()?.messageId
+    return id ? focus.getRow(id) : undefined
+  }
+  watch(
+    [scroller, focus.getTarget, getRow, focus.getTurns, getSpace, getHeight, focus.getHeaderHeight],
+    ([element, target, row]) => {
+      if (!element || !target || !row) {
+        last = undefined
+        return
+      }
+      if (target !== last) row.focus({ preventScroll: true })
+      last = target
+      revealRow(element, row, focus.getHeaderHeight(), getSpace())
+    },
+    { flush: 'post', immediate: true },
+  )
+}
 
 /**
  * Keeps a scroller that is at its end there when the space under its content changes, and when the scroller gets lower,
@@ -11,16 +53,20 @@ const TOLERANCE = 2
 export function useEndScroll(
   scroller: Readonly<Ref<HTMLElement | null>>,
   getSpace: () => number,
+  focus?: MessageFocus,
 ): void {
   const { viewport } = useWholeViewport(scroller)
+  if (focus) useMessageFocus(scroller, getSpace, () => viewport.value.height, focus)
 
   watch([getSpace, () => viewport.value.height], async ([, height], [, previousHeight]) => {
+    if (focus?.getTarget()?.messageId) return
     const element = scroller.value
     if (!element) return
     const lost = Math.max(0, previousHeight - height)
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight - lost
     if (distance > TOLERANCE) return
     await nextTick()
+    if (focus?.getTarget()?.messageId) return
     element.scrollTop = element.scrollHeight
   })
 }

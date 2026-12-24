@@ -1,6 +1,6 @@
 import { getRenamedPath, type VaultChangeEvent } from '@numen/plugin-host'
 import { createVaultFile, type VaultFile } from '@/entities/file'
-import type { AgentScreenContext, Chat } from '@/features/agent-chat'
+import type { AgentScreenContext, Chat, ChatTarget } from '@/features/agent-chat'
 
 /**
  * What is open over the views: a note, a recording, a chat, or a page of the settings. `origin` is what was on the screen when the
@@ -12,6 +12,7 @@ export type HomePage =
   | {
       readonly kind: 'chat'
       readonly id: string
+      readonly target?: ChatTarget
       readonly origin?: AgentScreenContext | undefined
     }
   | { readonly kind: 'sync'; readonly page: string }

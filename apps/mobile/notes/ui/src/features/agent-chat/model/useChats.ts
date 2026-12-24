@@ -61,13 +61,8 @@ interface SendSnapshot {
 }
 
 /**
- * The chats with the agent. A message sent in a chat adds to it; one sent elsewhere adds to the chat last spoken
- * in, or starts one, and its reply is shown in a card above the bar as it grows, until the card is opened or
- * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
- * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
- * chat has, so the agent never resumes another conversation under it. Every reply that changed notes offers to undo its
- * run, in its chat and in the card while the card shows it: Undo goes away at once, and the reply stays with the line
- * that says which notes the undo gave back and which it kept, or why it failed while Undo is offered again.
+ * An archived question is reserved before dispatch. The answer card and the chat share its run.
+ * Each new question outside a saved chat starts its own conversation.
  */
 export function useChats(options: ChatsOptions) {
   const { ask, now, getModel, clock } = options
@@ -82,7 +77,14 @@ export function useChats(options: ChatsOptions) {
     const exists = chats.value.some((chat) => chat.id === chatId)
     chats.value = exists
       ? chats.value.map((chat) =>
-          chat.id === chatId ? { ...chat, when: now, turns: [...chat.turns, ...turns] } : chat,
+          chat.id === chatId
+            ? {
+                ...chat,
+                title: chat.turns.length ? chat.title : getChatTitle(text),
+                when: now,
+                turns: [...chat.turns, ...turns],
+              }
+            : chat,
         )
       : [{ id: chatId, title: getChatTitle(text), when: now, turns }, ...chats.value]
   }
@@ -108,6 +110,11 @@ export function useChats(options: ChatsOptions) {
   }
 
   async function prepare(chatId: string, text: string, screen?: AgentScreenContext) {
+    const page = archive?.opened.value
+    if (archive && page?.chat.chatId === chatId && page.hasLater) {
+      const latest = await archive.open({ chatId })
+      if (!latest.ok) return asFailure(latest.error)
+    }
     const previous = chats.value.find((chat) => chat.id === chatId)?.turns.at(-1)
     const startedAt = clock.now()
     const model = await getModel()
@@ -131,7 +138,7 @@ export function useChats(options: ChatsOptions) {
     snapshot: SendSnapshot,
   ): Promise<void> => {
     const { startedAt = clock.now(), screen } = snapshot
-    const chatId = inChat ?? current ?? crypto.randomUUID()
+    const chatId = inChat ?? (archive ? null : current) ?? crypto.randomUUID()
     const run = (runs += 1)
     current = chatId
     if (!options.history) addTurns(chatId, text, [{ isMine: true, text }])
@@ -144,7 +151,7 @@ export function useChats(options: ChatsOptions) {
 
     if (!prepared.ok) {
       const reply = { text: prepared.error }
-      if (archive) archive.error.value = { code: 'chat_not_started', message: prepared.error }
+      if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message: prepared.error }
       else addTurns(chatId, text, [{ ...reply, isMine: false }])
       settle(chatId, run, reply)
       return
@@ -164,7 +171,7 @@ export function useChats(options: ChatsOptions) {
       { ...result, isMine: false, ...(writer ? { messageId: writer.answerId } : {}) },
     ])
     settle(chatId, run, result)
-    if (archive && saved?.ok) await archive.load()
+    if (archive && saved?.ok) await archive.catalogue.load()
   }
 
   return {

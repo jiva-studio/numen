@@ -33,7 +33,12 @@ import {
   type VaultApi,
   type WatchVaultChanges,
 } from '@/entities/vault'
-import { createAgentApi, type Agent } from '@/features/agent-chat'
+import {
+  createAgentApi,
+  createChatHistoryApi,
+  type Agent,
+  type ChatHistoryApi,
+} from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
@@ -72,6 +77,7 @@ interface MobileServices {
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
   readonly agent: Agent
+  readonly createChatHistory: () => ChatHistoryApi
   readonly dictation: DictationApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
@@ -223,6 +229,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     focus,
     identity,
     agent: createAgentApi(createAgentClients(transport), readLimitLine),
+    createChatHistory: () =>
+      createChatHistoryApi(plugins, core.chatHistoryService, () => openVault.value.id),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, core.syncService, () => openVault.value.id),
     menu: { vaults, health, usage, subscription },
