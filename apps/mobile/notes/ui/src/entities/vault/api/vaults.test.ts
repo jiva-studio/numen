@@ -126,6 +126,17 @@ describe('createVaultApi', () => {
     expect(await vaults.openVault('vault-1')).toStrictEqual({ ok: false, error: 'the folder is not a vault' })
   })
 
+  it('says that the folder of a vault cannot be read', async () => {
+    const vaults = createVaults(createVaultsCore([FIRST]), {
+      replies: { OpenVault: { error: 'ERROR_CODE_UNREADABLE' } },
+    })
+
+    expect(await vaults.openVault('vault-1')).toStrictEqual({
+      ok: false,
+      error: 'the folder cannot be read',
+    })
+  })
+
   it('gives the sentence of the error code when the core gives no detail of an open', async () => {
     const vaults = createVaults(createVaultsCore([FIRST]))
 

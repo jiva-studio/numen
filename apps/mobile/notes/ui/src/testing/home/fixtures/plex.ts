@@ -3,13 +3,15 @@
  * the app starts them, through the phone's plugin host and loader; only the files of the page package are stood in
  * for: the manifest the loader fetches and the module it imports, both read from `plugins/`.
  */
-import { ref, type Ref } from 'vue'
+import { shallowRef, type Ref } from 'vue'
 import { createRelations } from '@numen/plugin-host'
 import { asValue } from '@numen/result'
 import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
+import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { MobileClients } from '@/shared/api/clients'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
@@ -64,12 +66,12 @@ interface PlexDeps {
   readonly askNewNote: () => void
 }
 
-/** Starts the plugins on the phone's plugin host and returns the host, the errors the plugins reported and their settings. */
+/** Starts the plugins on the phone's plugin host and returns the host, the failure a plugin reported last and their settings. */
 export async function startPlex(deps: PlexDeps) {
-  const errors = ref<readonly string[]>([])
-  const showError = (text: string): void => {
-    errors.value = [...errors.value, text]
-  }
+  const failure = shallowRef<ActionFailure | null>(null)
+  const pluginFailures = createPluginFailureReporter((next) => {
+    failure.value = next
+  })
   const notes = createNoteApi(deps.clients.notes)
   const settings = createPluginSettingValues({
     read: () => Promise.resolve(asValue([])),
@@ -84,18 +86,18 @@ export async function startPlex(deps: PlexDeps) {
         deps.plexPath.value = path
         deps.lastPath.value = path
       },
-      showError,
+      showError: pluginFailures.reportMessage,
     }),
     commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
     settings,
     wire: createStoryWire(deps.getEntries),
-    onError: (_pluginId, error) => showError(String(error)),
+    onError: (_pluginId, error) => pluginFailures.reportError(error),
   })
   await startPhonePlugins(phone, [...PLUGINS.keys()], {
     fetch: servePageFiles,
     importModule: loadModule,
   })
-  return { phone, errors, settings }
+  return { phone, failure, settings }
 }

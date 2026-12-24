@@ -9,6 +9,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createFileApi } from '@/entities/file'
 import { createMobileClients } from '@/shared/api/clients'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 import { useVaultFiles } from './useVaultFiles'
 
@@ -37,16 +38,16 @@ function showFiles(
   stream: ReturnType<typeof createVaultStream>,
 ) {
   let listing!: ReturnType<typeof useVaultFiles>
-  const errors: string[] = []
+  const failures: ActionFailure[] = []
   const wrapper = mount(
     defineComponent({
       setup() {
-        listing = useVaultFiles(vault.api, stream.watch, (text) => errors.push(text))
+        listing = useVaultFiles(vault.api, stream.watch, (failure) => failures.push(failure))
         return () => h('div')
       },
     }),
   )
-  return { wrapper, listing, errors }
+  return { wrapper, listing, failures }
 }
 
 const getPaths = (listing: ReturnType<typeof useVaultFiles>) =>
@@ -100,14 +101,16 @@ describe('useVaultFiles', () => {
   it('says why the files could not be listed and keeps those listed before', async () => {
     const vault = createVault(['Cooking.md'])
     const stream = createVaultStream()
-    const { wrapper, listing, errors } = showFiles(vault, stream)
+    const { wrapper, listing, failures } = showFiles(vault, stream)
     await flushPromises()
 
     vault.fail(new ConnectError('numen is still starting', Code.Unavailable))
     stream.send({ paths: ['Soup.md'] })
     await flushPromises()
 
-    expect(errors).toStrictEqual(['numen is still starting'])
+    expect(failures).toStrictEqual([
+      { title: 'Files not listed', reason: 'Numen is still starting' },
+    ])
     expect(getPaths(listing)).toStrictEqual(['Cooking.md'])
     wrapper.unmount()
   })

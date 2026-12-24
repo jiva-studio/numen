@@ -2,6 +2,8 @@ import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { Timer } from '@numen/mobile-ui'
 import type { FileApi, TextSearchHits, TextSearchMode } from '@/entities/file'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { FAILURE_WORDS } from '../words'
 
 /** How long the typing pauses before the text is searched, in milliseconds. */
 const PAUSE = 250
@@ -10,7 +12,7 @@ interface TextSearchDeps {
   readonly search: Pick<FileApi, 'findText'>
   readonly query: Readonly<Ref<string>>
   readonly timer: Timer
-  readonly onError: (text: string) => void
+  readonly onFailure: (failure: ActionFailure) => void
 }
 
 function appendMatches(
@@ -31,7 +33,8 @@ function appendMatches(
  * says the vault changed. A query asked again keeps its shown hits until both of its answers are in, and then shows
  * only those; one that fails keeps them.
  */
-export function useTextSearch({ search, query, timer, onError }: TextSearchDeps) {
+export function useTextSearch({ search, query, timer, onFailure }: TextSearchDeps) {
+  const reportFailed = createFailureReporter(onFailure)
   const empty: TextSearchHits = new Map()
   const wordsTyped = computed(() => query.value.trim())
   const found = shallowRef<{
@@ -63,7 +66,7 @@ export function useTextSearch({ search, query, timer, onError }: TextSearchDeps)
       if (controller.signal.aborted) return
       if (!answer.ok) {
         hasFailed = true
-        onError(answer.error)
+        reportFailed(FAILURE_WORDS.searchFailed, answer.error)
         return
       }
       hits = appendMatches(hits, answer.value, mode)

@@ -1,10 +1,22 @@
-import { createDownloadClient } from '@numen/core-client'
-import { asFailure, asValue } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause, formatCodeClause } from '@/shared/api/errors'
 import { NumenCore, NO_APP, type NumenCorePlugin } from '@/shared/api/numenCore'
 import { createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
+
+const NOT_SHARED = 'Numen cannot pass this file to another app'
+
+async function changeDownload(
+  call: () => Promise<{ readonly error: number; readonly detail: string }>,
+): Promise<Result<null>> {
+  try {
+    const { error, detail } = await call()
+    return error ? asFailure(detail || formatCodeClause(error)) : asValue(null)
+  } catch (why) {
+    return asFailure(formatCallClause(why))
+  }
+}
 
 /**
  * The calls of the file service, and the search of the text of the files, over `clients`, in the window's own types. A
@@ -14,7 +26,6 @@ export function createFileApi(
   { files, search, vault }: Pick<MobileClients, 'files' | 'search' | 'vault'>,
   phone: Pick<NumenCorePlugin, 'openFile'> = NumenCore,
 ): FileApi {
-  const downloadClient = createDownloadClient(files)
   return {
     async listVaultFiles() {
       const found = new Map<string, VaultFile>()
@@ -28,22 +39,22 @@ export function createFileApi(
       }
       return [...found.values()].sort(compareVaultFiles)
     },
-    fetchFile: async (path) => {
-      const answer = await downloadClient.fetchFile(path)
-      return answer.ok ? answer : asFailure(answer.error.message)
-    },
-    dropDownload: async (path) => {
-      const answer = await downloadClient.dropDownload(path)
-      return answer.ok ? answer : asFailure(answer.error.message)
-    },
+    fetchFile: (path) => changeDownload(() => files.fetchFile({ path })),
+    dropDownload: (path) => changeDownload(() => files.dropDownload({ path })),
     openInPhoneApp: async (path) => {
+      let folder: string
       try {
-        const state = await vault.getVaultState({})
-        await phone.openFile({ path: `${state.path.replace(/\/+$/, '')}/${path}` })
+        folder = (await vault.getVaultState({})).path.replace(/\/+$/, '')
+      } catch (why) {
+        return asFailure(formatCallClause(why))
+      }
+      try {
+        await phone.openFile({ path: `${folder}/${path}` })
         return asValue(true)
       } catch (why) {
-        if ((why as { code?: unknown } | null)?.code === NO_APP) return asValue(false)
-        return asFailure(formatError(why))
+        return (why as { code?: unknown } | null)?.code === NO_APP
+          ? asValue(false)
+          : asFailure(NOT_SHARED)
       }
     },
     findText: createFindText(search),

@@ -4,7 +4,7 @@
  * is on, null on a phone without it. Each starts with what the app knows and is read again here, the subscription also
  * whenever the phone has another identity and on each return to the app.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
 import { useProblems } from '@/features/problems'
@@ -41,8 +41,7 @@ export function useSettingsScreen(apis: SettingsApis, stack: NavigationStack<str
         identity: sync.phoneIdentity.value,
         problem: sync.problem.value || sync.connection.connect.problem.value,
       }),
-      ref(true),
-    ),
+    ).problems,
   )
   const isSearchOn = computed(() => {
     const search = state.search.search.current.value

@@ -1,9 +1,5 @@
-import { wait } from '@numen/core-client'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { MobileClients } from '@/shared/api/clients'
-
-/** How long the page waits before it follows the vault again after the stream ended or failed. */
-const RETRY_DELAY_MS = 1000
 
 /**
  * The changes of the vault as the core reports them, until `signal` is aborted. The first message of a stream is given
@@ -31,6 +27,3 @@ export async function* watchVaultChanges(
     if (change.isReloadRequired || (isEmpty && isOpening)) yield { paths: [] }
   }
 }
-
-/** Waits the pause before the stream of the changes is followed again. */
-export const waitToFollowAgain = (): Promise<void> => wait(RETRY_DELAY_MS)

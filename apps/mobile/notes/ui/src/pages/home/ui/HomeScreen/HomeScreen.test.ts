@@ -1437,7 +1437,9 @@ describe('the open note the agent works on', () => {
 
     expect(asked).toEqual([])
     expect(readPage(home)).toBe(EDITED)
-    expect(home.text()).toContain('the note changed since it was read')
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      'Note not savedThe note changed since it was read',
+    )
     expect(home.get<HTMLTextAreaElement>('.message-field__input').element.value).toBe(
       'Add a list of tools here',
     )
@@ -1478,5 +1480,25 @@ describe('the open note the agent works on', () => {
     await tap(home, '[data-testid="edit"]')
 
     expect(getBody(phone, 'Recipes/Baked eggs.md')).toBe(EDITED)
+  })
+})
+
+describe('the toast of a problem that lasts', () => {
+  /** The value of a warning in HealthSeverity of numen.v1. */
+  const WARNING = 2
+  const readToast = () => document.querySelector('[data-testid="error"]')?.textContent
+
+  it('announces an ended subscription over the home screen', async () => {
+    await mountHome({}, createStoryPhone({ health: [SUBSCRIPTION_NEEDED] }))
+    await flushPromises()
+
+    expect(readToast()).toContain(SUBSCRIPTION_NEEDED.text)
+  })
+
+  it('does not announce a warning', async () => {
+    await mountHome({}, createStoryPhone({ health: [{ ...COMPUTE_LIMIT, severity: WARNING }] }))
+    await flushPromises()
+
+    expect(readToast()).toBe('')
   })
 })

@@ -1,28 +1,28 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, shallowRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 
 const NOTICE_MS = 6000
 
-/** The one notice of the screen: the text last shown, put away after six seconds or when dismissed. */
+/** The one notice of the screen: the failure last shown, put away after six seconds. */
 export function useNotice(timer: Timer) {
-  const text = ref('')
+  const failure = shallowRef<ActionFailure | null>(null)
   let handle: number | null = null
 
   const dismiss = (): void => {
     if (handle !== null) timer.stop(handle)
     handle = null
-    text.value = ''
+    failure.value = null
   }
 
   onBeforeUnmount(dismiss)
 
   return {
-    text,
-    show: (next: string): void => {
+    failure,
+    show: (next: ActionFailure): void => {
       dismiss()
-      text.value = next
+      failure.value = next
       handle = timer.start(dismiss, NOTICE_MS)
     },
-    dismiss,
   }
 }

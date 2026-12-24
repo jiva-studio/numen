@@ -3,17 +3,22 @@ import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
 import { createNoteEditor, type NoteEditor } from '@/features/note-editor'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useMountedNotes } from './useMountedNotes'
 import { useNoteLeave } from './useNoteLeave'
 
 /**
  * The note open on the page: read when it opens and again when the vault reports it changed, shown read-only, and
  * written when the person is done editing it, then read again. `leaving` writes its edits before the page is left.
- * A note the core does not read is reported to `onError` and closed with `onClose`; a note it does not write stays
+ * A note the core does not read is reported to `onFailure` and closed with `onClose`; a note it does not write stays
  * in editing, with the error reported. After `stop` the note stays drawn while the page slides away, and nothing its
  * pending calls answer reaches the page.
  */
-export function useNotePage(notes: NoteApi, onError: (text: string) => void, onClose: () => void) {
+export function useNotePage(
+  notes: NoteApi,
+  onFailure: (failure: ActionFailure) => void,
+  onClose: () => void,
+) {
   const editor = shallowRef<NoteEditor | null>(null)
   const isEditing = ref(false)
   const mountedNotes = useMountedNotes(notes)
@@ -30,8 +35,8 @@ export function useNotePage(notes: NoteApi, onError: (text: string) => void, onC
     const next: NoteEditor = createNoteEditor({
       notes: mountedNotes,
       path,
-      onError: (text) => {
-        if (isCurrent(next)) onError(text)
+      onFailure: (failure) => {
+        if (isCurrent(next)) onFailure(failure)
       },
       onClose: () => {
         if (!isCurrent(next)) return

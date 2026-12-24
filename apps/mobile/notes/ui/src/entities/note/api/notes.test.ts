@@ -94,7 +94,7 @@ describe('createNoteApi.readNote', () => {
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: formatErrorCodeMessage(NOTE_ERROR_CODE.UNREADABLE),
+      error: 'its frontmatter cannot be read',
     })
     expect(answer.ok ? '' : answer.error).not.toMatch(/\d/)
   })
@@ -104,7 +104,7 @@ describe('createNoteApi.readNote', () => {
 
     expect(await api.readNote('Gone.md')).toStrictEqual({
       ok: false,
-      error: formatErrorCodeMessage(NOTE_ERROR_CODE.NOT_FOUND),
+      error: 'it is not in the vault',
       isMissing: true,
     })
   })
@@ -145,7 +145,7 @@ describe('createNoteApi.writeNote', () => {
 
     expect(await api.writeNote('Kept.md', 'Two lines.\n', null)).toStrictEqual({
       ok: false,
-      error: formatErrorCodeMessage(NOTE_ERROR_CODE.CONFLICT),
+      error: 'it was changed outside Numen',
     })
   })
 })
@@ -197,7 +197,7 @@ describe('createNoteApi.createRelatedNote', () => {
 
     expect(await api.createRelatedNote('Garden.md', 'child', 'Se/eds')).toStrictEqual({
       ok: false,
-      error: formatErrorCodeMessage(NOTE_ERROR_CODE.INVALID_NAME),
+      error: 'the name is not allowed',
     })
   })
 

@@ -213,7 +213,7 @@ describe('createPhoneVaultNotes', () => {
   it('reads a note the vault does not hold as empty, with the reason', async () => {
     const { notes } = createVaultNotes()
 
-    expect(await notes.read('Gone.md')).toStrictEqual({ body: '', error: 'note not in the vault' })
+    expect(await notes.read('Gone.md')).toStrictEqual({ body: '', error: 'it is not in the vault' })
   })
 
   it('gives no headings, no properties and makes no note, since the phone keeps none of them', async () => {

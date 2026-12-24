@@ -1,12 +1,17 @@
 /** The health items of the plugins, read through the plugin health service of the core. */
 import { shallowRef } from 'vue'
 import { createHealthClient, createPluginHealthRpc, type Transport } from '@numen/core-client'
+import { reportFailure, runInBackground } from '@numen/ui'
+import { waitToFollowAgain } from '@/shared/api/followAgain'
 import type { HealthLine } from '../lib/line'
 
 /** The health items of every plugin over the transport of the core. */
 export const createPluginHealthApi = (transport: Transport) => {
   const health = createHealthClient(createPluginHealthRpc(transport))
-  /** The items of every plugin as lines until the signal aborts: at once and again on every change. */
+  const known = shallowRef<readonly HealthLine[]>([])
+  let followers = 0
+  let following = new AbortController()
+
   async function* watchHealthLines(signal: AbortSignal): AsyncGenerator<readonly HealthLine[]> {
     for await (const items of health.watchHealth(signal)) {
       yield items.map((item) => ({
@@ -17,10 +22,37 @@ export const createPluginHealthApi = (transport: Transport) => {
       }))
     }
   }
+
+  async function follow(signal: AbortSignal): Promise<void> {
+    const isStopped = (): boolean => signal.aborted
+    while (!isStopped()) {
+      try {
+        for await (const next of watchHealthLines(signal)) known.value = next
+      } catch {
+        if (isStopped()) return
+      }
+      await waitToFollowAgain()
+    }
+  }
+
   return {
-    /** The items the last watch brought, kept for the next one. */
-    known: shallowRef<readonly HealthLine[]>([]),
-    watchHealthLines,
+    /** The items the core sent last, kept while they are not followed. */
+    known,
+    /**
+     * Keeps `known` up to date until the function returned is called. All followers share one stream, which is opened
+     * again after a pause when the core ends it or it fails.
+     */
+    followHealthLines: (): (() => void) => {
+      followers += 1
+      if (followers === 1) {
+        following = new AbortController()
+        runInBackground(follow(following.signal), reportFailure)
+      }
+      return () => {
+        followers -= 1
+        if (followers === 0) following.abort()
+      }
+    },
     /** The items of every plugin as lines, as the core holds them now. */
     readHealthLines: async (): Promise<readonly HealthLine[]> => {
       const stop = new AbortController()

@@ -1,6 +1,7 @@
 export { createFileApi } from './api/files'
 export {
   createVaultFile,
+  getFileTitle,
   type FileApi,
   type SearchExcerpt,
   type TextSearchHits,

@@ -37,6 +37,7 @@ import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
+import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
@@ -47,9 +48,9 @@ import {
   createThemeClients,
   startCore,
 } from '@/shared/api/clients'
-import { formatError } from '@/shared/api/errors'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createIdentityApis } from './createIdentityApis'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
@@ -103,12 +104,12 @@ function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
   const requested = shallowRef<NoteRequest | null>(null)
-  const errorMessage = ref('')
+  const failure = shallowRef<ActionFailure | null>(null)
   return {
     lastPath,
     plexPath,
     requested,
-    errorMessage,
+    failure,
     /** Sets the note for Plex to move to, so the note Plex moved to by itself is not the one it shows any more. */
     setLastPath: (path: string): void => {
       lastPath.value = path
@@ -117,14 +118,14 @@ function createFocus() {
     open: (path: string): void => {
       requested.value = { path }
     },
-    showError: (text: string): void => {
-      errorMessage.value = text
+    showFailure: (next: ActionFailure): void => {
+      failure.value = next
     },
     clear: (): void => {
       lastPath.value = null
       plexPath.value = null
       requested.value = null
-      errorMessage.value = ''
+      failure.value = null
     },
   }
 }
@@ -172,6 +173,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
   const focus = createFocus()
+  const pluginFailures = createPluginFailureReporter(focus.showFailure)
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
   )
@@ -184,7 +186,7 @@ export async function startMobileApp(): Promise<MobileServices> {
         focus.setLastPath(path)
         focus.plexPath.value = path
       },
-      showError: focus.showError,
+      showError: pluginFailures.reportMessage,
     }),
     commands: createNoteCommands(() => {
       focus.requested.value = { isNewNote: true }
@@ -193,7 +195,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     settings: pluginSettings,
     wire,
-    onError: (_pluginId, error) => focus.showError(formatError(error)),
+    onError: (_pluginId, error) => pluginFailures.reportError(error),
   })
   const loading = startShippedPlugins(phone, pluginSettings.api)
   runInBackground(loading, reportFailure)

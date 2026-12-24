@@ -5,13 +5,15 @@ import type { Subscription } from '@/entities/subscription'
 import { WORDS } from '../words'
 
 /**
- * What does not work: its title, a quieter line with the reason and what to do, the section of the settings that
- * solves it, none when no page does, and the page under that section where the fix starts.
+ * What does not work: its title, a quieter text with the reason and what to do, the reason alone in one line for a
+ * toast, the section of the settings that solves it, none when no page does, and the page under that section where the
+ * fix starts.
  */
 export interface Problem {
   readonly id: string
   readonly title: string
   readonly detail: string
+  readonly reason?: string
   readonly tone: 'alarm' | 'caution'
   readonly section?: 'account' | 'subscription' | 'sync'
   readonly page?: 'words'
@@ -31,11 +33,11 @@ export interface ProblemSources {
 }
 
 /** The key of the health item that says the subscription ended, will end, or is missing. */
-const SUBSCRIPTION_NEEDED = 'subscription-needed'
+export const SUBSCRIPTION_NEEDED = 'subscription-needed'
 /** The key of the health item that says a round of sync over a vault failed. */
 const SYNC_FAILED = 'sync-failed'
 /** The keys of the health items that say why no vault is synced or listed: the server is not reached or refuses the phone. */
-const SYNC_STOPPED: readonly string[] = [
+export const SYNC_STOPPED: readonly string[] = [
   'server-unreachable',
   'update-required',
   'device-revoked',
@@ -66,7 +68,16 @@ export function getProblems(sources: ProblemSources): readonly Problem[] {
 
 function getSyncProblems(text: string): readonly Problem[] {
   if (!text) return []
-  return [{ id: 'sync/problem', title: WORDS.syncProblem, detail: text, tone: 'alarm', section: 'sync' }]
+  return [
+    {
+      id: 'sync/problem',
+      title: WORDS.syncProblem,
+      detail: text,
+      reason: WORDS.syncProblemReason,
+      tone: 'alarm',
+      section: 'sync',
+    },
+  ]
 }
 
 function getBackupProblems(identity: PhoneIdentity | null | undefined): readonly Problem[] {
@@ -85,16 +96,28 @@ function getBackupProblems(identity: PhoneIdentity | null | undefined): readonly
 
 function getSubscriptionProblems(subscription: Subscription | null | undefined): readonly Problem[] {
   const place = { tone: 'alarm', section: 'subscription' } as const
+  const payment = {
+    id: 'subscription/payment',
+    title: WORDS.paymentFailed,
+    reason: WORDS.paymentFailedReason,
+    ...place,
+  }
   if (subscription?.state === 'paymentFailed') {
-    const detail = WORDS.paymentFailedText(subscription.date)
-    return [{ id: 'subscription/payment', title: WORDS.paymentFailed, detail, ...place }]
+    return [{ ...payment, detail: WORDS.paymentFailedText(subscription.date) }]
   }
   if (subscription?.state === 'onHold') {
-    return [{ id: 'subscription/payment', title: WORDS.paymentFailed, detail: WORDS.onHoldText, ...place }]
+    return [{ ...payment, detail: WORDS.onHoldText }]
   }
   if (subscription?.state === 'expired') {
-    const detail = WORDS.subscriptionEndedText(subscription.date)
-    return [{ id: 'subscription/ended', title: WORDS.subscriptionEnded, detail, ...place }]
+    return [
+      {
+        id: 'subscription/ended',
+        title: WORDS.subscriptionEnded,
+        detail: WORDS.subscriptionEndedText(subscription.date),
+        reason: WORDS.subscriptionEndedReason,
+        ...place,
+      },
+    ]
   }
   return []
 }

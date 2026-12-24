@@ -2,18 +2,29 @@
  * The vaults of the phone over the vault, vaults and remote vault services. Every vault the person makes is a
  * folder in `vaults` under `dir`, the folder of the core: the one folder the core takes new vaults in.
  */
+import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatError, formatErrorCode } from '@/shared/api/errors'
+import { formatCallClause, formatCodeClause, formatError, formatErrorCode } from '@/shared/api/errors'
 import type { SyncedVault, Vault, VaultApi } from '../lib/vault'
 
 type VaultClients = Pick<MobileClients, 'vault' | 'vaults' | 'remoteVaults'>
 
-async function answer<T>(call: () => Promise<T>): Promise<Result<T, string>> {
+/** Why a vault does not open, for the codes whose shared text is about a note. */
+const OPEN_CLAUSES: Readonly<Partial<Record<number, string>>> = {
+  [NOTE_ERROR_CODE.UNREADABLE]: 'the folder cannot be read',
+  [NOTE_ERROR_CODE.INVALID]: 'the folder cannot be a vault',
+  [NOTE_ERROR_CODE.NOT_FOUND]: 'it is not on this phone',
+}
+
+async function answer<T>(
+  call: () => Promise<T>,
+  format: (error: unknown) => string = formatError,
+): Promise<Result<T, string>> {
   try {
     return asValue(await call())
   } catch (why) {
-    return asFailure(formatError(why))
+    return asFailure(format(why))
   }
 }
 
@@ -49,11 +60,11 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
     },
 
     async openVault(id) {
-      const opened = await answer(() => clients.vaults.openVault({ id }))
+      const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)
       if (!opened.ok) return opened
-      return opened.value.error
-        ? asFailure(opened.value.detail || formatErrorCode(opened.value.error))
-        : asValue(undefined)
+      const { error, detail } = opened.value
+      if (!error) return asValue(undefined)
+      return asFailure(detail || (OPEN_CLAUSES[error] ?? formatCodeClause(error)))
     },
 
     async createVault(name) {

@@ -1,9 +1,11 @@
 import { ref } from 'vue'
-import { asValue, type Result } from '@numen/result'
+import { asValue } from '@numen/result'
 import type { IdentityApi } from '@/entities/identity'
-import type { Vault, VaultApi } from '@/entities/vault'
+import { getVaultTitle, type Vault, type VaultApi } from '@/entities/vault'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { findVaultChoice } from '../lib/sections'
 import { WORDS } from '../words'
+import { createVaultOpener } from './createVaultOpener'
 import { useVaultListing } from './useVaultListing'
 
 /**
@@ -13,41 +15,33 @@ import { useVaultListing } from './useVaultListing'
  * each ends with the vault the core opened passed to `onOpen`. Removing a vault of the phone that syncs from the phone
  * opens another vault of the phone in the core first when it is the open one, and passes that to `onOpen` once the
  * removal is done; a failed removal opens the vault again and leaves the window on it. The only vault of the phone is
- * left to the core, which fails it with an error. One runs at a time; a
- * failure is `problem`.
+ * left to the core, which fails it with an error. One runs at a time. A vault that
+ * is not opened or made is reported to `onFailure`; why a removal failed is `problem`.
  */
 export function useVaultSwitch(
   api: VaultApi,
   identity: IdentityApi,
   onOpen: (vault: Vault) => void,
+  onFailure: (failure: ActionFailure) => void = () => undefined,
 ) {
   const listing = useVaultListing(api, identity)
   const problem = ref('')
   const isBusy = ref(false)
-
-  async function openMade(make: () => Promise<Result<string, string>>): Promise<void> {
-    if (isBusy.value) return
-    isBusy.value = true
-    problem.value = ''
-    try {
-      const made = await make()
-      const opened = made.ok ? await api.openVault(made.value) : made
-      const shown = opened.ok ? await api.getOpenVault() : opened
-      if (!shown.ok) {
-        problem.value = shown.error
-        return
-      }
-      onOpen(shown.value)
-    } finally {
-      isBusy.value = false
-    }
-  }
+  const openMade = createVaultOpener({ api, isBusy, onOpen, reportFailed: createFailureReporter(onFailure) })
 
   async function choose(id: string): Promise<void> {
     const choice = findVaultChoice(id, listing.synced.value.away)
     if (choice === null) return
-    if (choice.kind === 'phone') return openMade(() => Promise.resolve(asValue(choice.id)))
-    return openMade(() => api.createSyncedVault(choice.vault))
+    const vault =
+      choice.kind === 'phone' ? listing.vaults.value.find((one) => one.id === choice.id) : choice.vault
+    const notOpened = WORDS.notOpened(getVaultTitle(vault?.name ?? ''))
+    await openMade(
+      () =>
+        choice.kind === 'phone'
+          ? Promise.resolve(asValue(choice.id))
+          : api.createSyncedVault(choice.vault),
+      { notMade: notOpened, notOpened },
+    )
   }
 
   async function removeFromPhone(id: string, openId: string): Promise<void> {
@@ -94,6 +88,10 @@ export function useVaultSwitch(
     isBusy,
     choose,
     removeFromPhone,
-    create: () => openMade(() => api.createVault(WORDS.newVaultName)),
+    create: () =>
+      openMade(() => api.createVault(WORDS.newVaultName), {
+        notMade: WORDS.notCreated,
+        notOpened: WORDS.notOpened(WORDS.newVaultName),
+      }),
   }
 }

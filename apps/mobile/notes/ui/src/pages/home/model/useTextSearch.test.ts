@@ -3,6 +3,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
 import type { FileApi, SearchExcerpt, TextSearchHits } from '@/entities/file'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useTextSearch } from './useTextSearch'
 
 function createHeldTimer() {
@@ -61,7 +62,7 @@ function createGardenSearch() {
 
 function mountSearch() {
   const query = ref('')
-  const errors: string[] = []
+  const failures: ActionFailure[] = []
   const held = createHeldTimer()
   const garden = createGardenSearch()
   const scope = effectScope()
@@ -70,10 +71,10 @@ function mountSearch() {
       search: garden.search,
       query,
       timer: held.timer,
-      onError: (error) => errors.push(error),
+      onFailure: (failure) => failures.push(failure),
     }),
   )!
-  return { query, errors, held, garden, text, scope }
+  return { query, failures, held, garden, text, scope }
 }
 
 const settle = async () => {
@@ -97,8 +98,8 @@ describe('useTextSearch', () => {
       useTextSearch({
         query,
         timer: held.timer,
-        onError: (error) => {
-          throw new Error(error)
+        onFailure: ({ reason }) => {
+          throw new Error(reason)
         },
         search: {
           findText: (_query, _signal, mode) =>
@@ -137,8 +138,8 @@ describe('useTextSearch', () => {
       useTextSearch({
         query,
         timer: held.timer,
-        onError: (error) => {
-          throw new Error(error)
+        onFailure: ({ reason }) => {
+          throw new Error(reason)
         },
         search: {
           findText: (_query, _signal, mode) =>
@@ -188,8 +189,8 @@ describe('useTextSearch', () => {
       useTextSearch({
         query,
         timer: held.timer,
-        onError: (error) => {
-          throw new Error(error)
+        onFailure: ({ reason }) => {
+          throw new Error(reason)
         },
         search: {
           findText: (_query, _signal, mode) =>
@@ -269,13 +270,13 @@ describe('useTextSearch', () => {
   })
 
   it('says a failed search', async () => {
-    const { query, held, errors, text } = mountSearch()
+    const { query, held, failures, text } = mountSearch()
     query.value = 'fail'
     await nextTick()
     held.runAll()
     await settle()
 
-    expect(errors).toStrictEqual(['the index is closed'])
+    expect(failures).toStrictEqual([{ title: 'Search failed', reason: 'The index is closed' }])
     expect([...text.excerpts.value.keys()]).toStrictEqual([])
   })
 

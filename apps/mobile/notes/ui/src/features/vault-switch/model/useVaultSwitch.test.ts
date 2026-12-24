@@ -15,6 +15,7 @@ import {
   stubVaultsFetch,
   type VaultsCore,
 } from '@/shared/testing/vaultsCore'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { getVaultSections } from '../lib/sections'
 import { WORDS } from '../words'
 import { useVaultSwitch } from './useVaultSwitch'
@@ -59,12 +60,14 @@ function switchVaults(
   )
   const clients = createMobileClients(createBearerTransport('http://127.0.0.1:1', 't0ken'))
   const opened: Vault[] = []
+  const failures: ActionFailure[] = []
   const vaults = useVaultSwitch(
     createVaultApi(clients, '/data'),
     createIdentityApi(clients.identity),
     (vault) => opened.push(vault),
+    (failure) => failures.push(failure),
   )
-  return { vaults, opened, failingNow }
+  return { vaults, opened, failures, failingNow }
 }
 
 async function loadVaults(core: VaultsCore, options: { isLinked?: boolean } = {}) {
@@ -231,25 +234,43 @@ describe('useVaultSwitch', () => {
 
   it('keeps the open vault and says why when the core does not open the vault', async () => {
     const core = createVaultsCore([FIRST, GARDEN])
-    const { vaults, opened } = await loadVaults(core)
+    const { vaults, opened, failures, failingNow } = await loadVaults(core)
+    failingNow.add('OpenVault')
 
-    await vaults.choose('vault-gone')
+    await vaults.choose(GARDEN.id)
 
     expect(core.getOpenId()).toBe(FIRST.id)
-    expect(vaults.problem.value).not.toBe('')
+    expect(failures).toStrictEqual([
+      { title: 'Vault “Garden” not opened', reason: 'The vault index is closed' },
+    ])
     expect(opened).toStrictEqual([])
     expect(vaults.isBusy.value).toBe(false)
   })
 
-  it('forgets the problem of the last try when the next one starts', async () => {
-    const { vaults, opened } = await loadVaults(createVaultsCore([FIRST, GARDEN]))
-    await vaults.choose('vault-gone')
+  it.each([
+    ['AddVault', 'Vault not created'],
+    ['OpenVault', 'Vault “Vault” not opened'],
+  ])('says what did not work when %s fails for a new vault', async (method, title) => {
+    const { vaults, opened, failures, failingNow } = await loadVaults(createVaultsCore([FIRST]))
+    failingNow.add(method)
 
-    const opening = vaults.choose(GARDEN.id)
-    expect(vaults.problem.value).toBe('')
-    await opening
+    await vaults.create()
 
-    expect(opened).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
+    expect(failures).toStrictEqual([{ title, reason: 'The vault index is closed' }])
+    expect(opened).toStrictEqual([])
+  })
+
+  it('names the synced vault that is not made on the phone', async () => {
+    const { vaults, failures, failingNow } = await loadVaults(createVaultsCore([FIRST], [BOOKS]), {
+      isLinked: true,
+    })
+    failingNow.add('OpenRemoteVault')
+
+    await vaults.choose(`synced:${BOOKS.remoteId}`)
+
+    expect(failures).toStrictEqual([
+      { title: 'Vault “Books” not opened', reason: 'The vault index is closed' },
+    ])
   })
 
   it('opens one vault at a time', async () => {

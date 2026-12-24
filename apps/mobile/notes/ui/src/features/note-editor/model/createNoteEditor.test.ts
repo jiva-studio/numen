@@ -16,13 +16,13 @@ describe('createNoteEditor', () => {
       ),
       writeNote,
     }
-    const onError = vi.fn()
+    const onFailure = vi.fn()
     const onClose = vi.fn()
 
     const editor = createNoteEditor({
       notes,
       path: 'Important.md',
-      onError,
+      onFailure,
       onClose,
     })
     editor.open()
@@ -46,13 +46,13 @@ describe('createNoteEditor', () => {
       readNote: vi.fn().mockResolvedValue({ ok: true, value: { prose: 'Existing', stamp } }),
       writeNote,
     }
-    const onError = vi.fn()
+    const onFailure = vi.fn()
     const onClose = vi.fn()
 
     const editor = createNoteEditor({
       notes,
       path: 'Important.md',
-      onError,
+      onFailure,
       onClose,
     })
     editor.open()
@@ -66,7 +66,7 @@ describe('createNoteEditor', () => {
       prose: 'Existing',
       stamp,
     })
-    expect(onError).not.toHaveBeenCalled()
+    expect(onFailure).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatErrorCode } from '@/shared/api/errors'
+import { formatCodeClause } from '@/shared/api/errors'
 import { NOTE_ERROR_CODE, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
@@ -16,11 +16,11 @@ type Stat = { path: string; size: bigint; mtime: bigint; hash: string }
 /** What the core answers to a note it was asked to make. */
 type MadeAnswer = { path: string; error: number; isNameExhausted: boolean }
 
-const NOTHING_MADE = 'no note was made'
+const NOTHING_MADE = 'Numen gave no reason'
 const NAME_EXHAUSTED = 'every untitled name is taken'
 
 const readMadePath = (answer: MadeAnswer): Result<string> => {
-  if (answer.error) return asFailure(formatErrorCode(answer.error))
+  if (answer.error) return asFailure(formatCodeClause(answer.error))
   if (answer.isNameExhausted) return asFailure(NAME_EXHAUSTED)
   return answer.path ? asValue(answer.path) : asFailure(NOTHING_MADE)
 }
@@ -37,8 +37,8 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
     async readNote(path) {
       const answer = await notes.readNote({ path })
       if (answer.error === NOTE_ERROR_CODE.NOT_FOUND)
-        return { ok: false, error: formatErrorCode(answer.error), isMissing: true }
-      if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
+        return { ok: false, error: formatCodeClause(answer.error), isMissing: true }
+      if (answer.error) return { ok: false, error: formatCodeClause(answer.error) }
       return { ok: true, value: { prose: answer.body, stamp: mapStamp(answer.fileStat) } }
     },
     async writeNote(path, prose, baseline) {
@@ -47,7 +47,7 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
         body: prose,
         baseline: baseline ? { prose: baseline.prose, fileStat: baseline.stamp } : undefined,
       })
-      if (answer.error) return { ok: false, error: formatErrorCode(answer.error) }
+      if (answer.error) return { ok: false, error: formatCodeClause(answer.error) }
       return { ok: true, value: mapStamp(answer.fileStat) }
     },
     async createNote(title) {

@@ -5,6 +5,7 @@
  * the vault changed, and refuses a name a file already has. The vaults of Numen Sync are the Sync plugin's, so that one call is stood in for at the
  * edge, in the window's own types.
  */
+import { Code, ConnectError } from '@connectrpc/connect'
 import { NOTE_ERROR_CODE, NOTE_ROLE, SEARCH_MODE, type NoteRoleCode } from '@numen/core-client'
 import type { StoryHealthItem } from '@/testing/health'
 import { createCoreTransport } from '@numen/core-client/testing'
@@ -56,13 +57,14 @@ export const SUBSCRIPTION_NEEDED: StoryHealthItem = {
 
 /**
  * What the core of the phone says does not work, why the synced vaults are not listed, whether the identity has no
- * backup, and the phase of the subscription; the monthly limit alone by default.
+ * backup, the phase of the subscription, and the actions that fail; the monthly limit alone by default.
  */
 export interface StoryTrouble {
   readonly health?: readonly StoryHealthItem[]
   readonly listing?: string
   readonly hasNoBackup?: boolean
   readonly subscription?: 'grace' | 'readOnly'
+  readonly failing?: readonly ('saveNote' | 'openFile' | 'search' | 'openVault')[]
 }
 
 const getName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
@@ -108,6 +110,8 @@ export function createStoryCore(
   trouble: StoryTrouble = {},
   onPhone: readonly StoryVault[] = VAULTS,
 ) {
+  const isFailing = (action: NonNullable<StoryTrouble['failing']>[number]): boolean =>
+    trouble.failing?.includes(action) ?? false
   const listeners = new Set<(event: VaultChangeEvent) => void>()
   const vaults: { id: string; name: string; home: string; entries: readonly Entry[] }[] =
     onPhone.map((vault) => ({
@@ -159,6 +163,7 @@ export function createStoryCore(
         body: getVault().entries.find((entry) => entry.path === request.path)?.body ?? '',
       }),
       writeNote: (request) => {
+        if (isFailing('saveNote')) return { error: NOTE_ERROR_CODE.CONFLICT }
         setEntry(request.path, { body: request.body })
         for (const listen of listeners) listen({ paths: [request.path] })
         return {}
@@ -184,10 +189,13 @@ export function createStoryCore(
       searchNames: (request) => ({
         matches: findTitles(getVault().entries, request.query, request.limit),
       }),
-      searchText: (request) => ({
-        results:
-          request.mode === SEARCH_MODE.WORDS ? findText(getVault().entries, request.query) : [],
-      }),
+      searchText: (request) => {
+        if (isFailing('search')) throw new ConnectError('deadline', Code.DeadlineExceeded)
+        return {
+          results:
+            request.mode === SEARCH_MODE.WORDS ? findText(getVault().entries, request.query) : [],
+        }
+      },
     },
     vault: {
       getVaultState: () => ({ id: getVault().id, name: getVault().name }),
@@ -197,6 +205,7 @@ export function createStoryCore(
         vaults: vaults.map(({ id, name }) => ({ id, name, path: `/phone/${name}` })),
       }),
       openVault: (request) => {
+        if (isFailing('openVault')) return { error: NOTE_ERROR_CODE.UNREADABLE }
         openId = request.id
         return {}
       },

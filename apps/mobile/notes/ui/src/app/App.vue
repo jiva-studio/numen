@@ -125,7 +125,7 @@ function getLevel(): number {
       @vault-opened="onVaultOpened"
       @record="dictation.record"
     >
-      <template #plex>
+      <template #plex="{ showFailure }">
         <PlexTab
           :kinds="services.phone.kinds.value"
           :styles="services.phone.styles"
@@ -134,8 +134,9 @@ function getLevel(): number {
           :is-loading="services.phone.loading.isLoading.value"
           :failure="services.phone.loading.tabFailure.value"
           :watch="services.watchVault"
-          :error-message="services.focus.errorMessage.value"
+          :plugin-failure="services.focus.failure.value"
           @change="services.reportVaultChange"
+          @plugin-failed="showFailure"
         />
       </template>
       <template #sync="{ stack }">

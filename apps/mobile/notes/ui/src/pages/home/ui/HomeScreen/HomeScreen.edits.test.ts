@@ -30,7 +30,7 @@ const linking: Agent = {
 
 async function openList() {
   const core = createNoteCore(TEXTS)
-  const phone = createStoryPhone()
+  const phone = createStoryPhone({ health: [] })
   const home = mount(HomeScreen, {
     attachTo: document.body,
     props: {
@@ -121,7 +121,7 @@ describe('leaving a note', () => {
 
     expect(core.getText(LIST)).toBe(EDITED)
     expect(core.getText(COOKING)).toBe(TEXTS[COOKING])
-    expect(home.find('[data-testid="error"]').exists()).toBe(false)
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('')
   })
 
   it.each(LEAVING)('writes nothing when it has no edits and the person $way', async ({ leave }) => {
@@ -156,7 +156,7 @@ describe('leaving a note', () => {
       expect(isPageOpen(home)).toBe(true)
       expect(getOpenPath(home)).toBe(LIST)
       expect(getField(home).element.value).toBe(REFUSED)
-      expect(home.get('[data-testid="error"]').text()).not.toBe('')
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain('Note not saved')
       expect(core.getText(LIST)).toBe(TEXTS[LIST])
     },
   )

@@ -2,6 +2,7 @@ import { computed, type Ref } from 'vue'
 import type { VaultFile } from '@/entities/file'
 import type { NoteApi, NoteRole } from '@/entities/note'
 import { useNoteCreate } from '@/features/note-create'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 
 /** What making a note from the search of the home screen reads and whom it tells. */
 interface NewNoteDeps {
@@ -11,7 +12,7 @@ interface NewNoteDeps {
   readonly focus: () => string
   readonly onCreated: (path: string) => void
   readonly onFocus: (path: string) => void
-  readonly onError: (text: string) => void
+  readonly onFailure: (failure: ActionFailure) => void
 }
 
 /**
@@ -29,7 +30,7 @@ export function useNewNote(deps: NewNoteDeps) {
       deps.onCreated(path)
       if (isToFocus) deps.onFocus(path)
     },
-    onError: deps.onError,
+    onFailure: deps.onFailure,
   })
   const closeSearch = (): void => {
     deps.search.isSearching.value = false
