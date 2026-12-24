@@ -19,10 +19,11 @@ const (
 	historyBudget = 256 * 1024
 )
 
-// keptTranscript is the transcript of one conversation and when its last turn ended.
+// keptTranscript holds the turns of a conversation or a pending deletion of a chat or vault.
 type keptTranscript struct {
-	messages []conversation.Message
-	usedAt   time.Time
+	messages          []conversation.Message
+	usedAt            time.Time
+	isPendingDeletion bool
 }
 
 // history keeps the transcript of each conversation in memory and in the store, where a plugin that was started again
@@ -32,11 +33,10 @@ type history struct {
 	store         ports.Transcripts
 	clock         ports.Clock
 	conversations map[conversation.TranscriptKey]*keptTranscript
-	pending       map[conversation.TranscriptKey]bool
 }
 
 func newHistory(store ports.Transcripts, clock ports.Clock) *history {
-	h := &history{mu: sync.Mutex{}, store: store, clock: clock, conversations: map[conversation.TranscriptKey]*keptTranscript{}, pending: map[conversation.TranscriptKey]bool{}}
+	h := &history{mu: sync.Mutex{}, store: store, clock: clock, conversations: map[conversation.TranscriptKey]*keptTranscript{}}
 	h.pruneStore(clock.Now())
 	return h
 }
@@ -91,10 +91,8 @@ func (h *history) find(id conversation.TranscriptKey, now time.Time) *keptTransc
 }
 
 func (h *history) keep(id conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time) *keptTranscript {
-	if len(h.conversations) >= maxConversations {
-		h.forgetOldest()
-	}
-	one := &keptTranscript{messages: messages, usedAt: usedAt}
+	h.limitConversations()
+	one := &keptTranscript{messages: messages, usedAt: usedAt, isPendingDeletion: false}
 	h.conversations[id] = one
 	return one
 }
@@ -105,20 +103,27 @@ func (h *history) pruneStore(now time.Time) {
 
 func (h *history) forgetIdle(now time.Time) {
 	for id, one := range h.conversations {
-		if now.Sub(one.usedAt) >= idleLimit {
+		if !one.isPendingDeletion && now.Sub(one.usedAt) >= idleLimit {
 			delete(h.conversations, id)
 		}
 	}
 }
 
-func (h *history) forgetOldest() {
+func (h *history) limitConversations() {
+	count := 0
 	var oldest conversation.TranscriptKey
 	for id, one := range h.conversations {
+		if one.isPendingDeletion {
+			continue
+		}
+		count++
 		if oldest.ChatID == "" || one.usedAt.Before(h.conversations[oldest].usedAt) {
 			oldest = id
 		}
 	}
-	delete(h.conversations, oldest)
+	if count >= maxConversations {
+		delete(h.conversations, oldest)
+	}
 }
 
 func trimHistory(kept []conversation.Message, budget int) []conversation.Message {

@@ -2,6 +2,7 @@ package answer
 
 import (
 	"errors"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 )
@@ -20,15 +21,11 @@ func (a *Answerer) Forget(vaultID, chatID string) error {
 			delete(a.history.conversations, key)
 		}
 	}
-	a.history.pending[target] = true
+	a.history.conversations[target] = &keptTranscript{messages: nil, usedAt: time.Time{}, isPendingDeletion: true}
 	if err := a.history.store.Forget(target); err != nil {
 		return err
 	}
-	for key := range a.history.pending {
-		if key.IsDeletedBy(target) {
-			delete(a.history.pending, key)
-		}
-	}
+	delete(a.history.conversations, target)
 	return nil
 }
 
@@ -74,8 +71,8 @@ func (h *history) checkGeneration(key conversation.TranscriptKey) error {
 }
 
 func (h *history) hasPendingDeletion(key conversation.TranscriptKey) bool {
-	for target := range h.pending {
-		if key.IsDeletedBy(target) {
+	for target, one := range h.conversations {
+		if one.isPendingDeletion && key.IsDeletedBy(target) {
 			return true
 		}
 	}
