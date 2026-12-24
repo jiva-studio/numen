@@ -178,9 +178,22 @@ describe('chat history', () => {
     expect(stream.request.method).toBe('WatchChanges')
     expect(stream.request.body).toStrictEqual({ vaultId, revision: 7 })
     stream.send({ revision: 8 })
-    expect(await next).toStrictEqual({ done: false, value: 8 })
+    expect(await next).toStrictEqual({ done: false, value: { ok: true, value: 8 } })
     const end = changes.next()
     controller.abort()
-    expect(await end).toStrictEqual({ done: true, value: null })
+    expect(await end).toStrictEqual({ done: true, value: undefined })
+  })
+
+  it('delivers a rejected subscription as a result before closing', async () => {
+    const { history, plugin } = createHistory({})
+    const changes = history.watchChanges(7, new AbortController().signal)
+    const first = changes.next()
+    const stream = await waitForStream(plugin)
+    stream.fail('unavailable', 'Disconnected')
+    expect(await first).toStrictEqual({
+      done: false,
+      value: { ok: false, error: { code: 'unavailable', message: 'Disconnected' } },
+    })
+    expect(await changes.next()).toStrictEqual({ done: true, value: undefined })
   })
 })

@@ -14,7 +14,7 @@ Use a lowercase UUID for the chat and fresh UUIDs for each run, question and ans
 
 Keep visible text in client memory during generation. Call `FinishTurn` once with sequence 1 and all text received, including on stop or failure. An identical retry has the same effect as one call. A failure includes an error message. A crash before the final write leaves the question and loses the streamed text. A pending answer with no active run has `isInterrupted: true`. Finish it with `interrupted` and empty text before continuing.
 
-`ListChats` defaults to `lastMessageAt` in descending order. It also supports `lastModifiedAt` and ascending order. The cursor belongs to the vault, sort order and catalogue revision. Start a new page sequence when the revision changes. `WatchChanges` emits the latest revision after a change.
+`ListChats` defaults to `lastMessageAt` in descending order. It also supports `lastModifiedAt` and ascending order. The cursor belongs to the vault, sort order and catalogue revision. Start a new page sequence when the revision changes. `WatchChanges` emits the latest revision after a change. The TypeScript client yields a result for each revision or a final failure. Cancelling closes the stream.
 
 `GetMessages` returns the last page in chronological order by default. Use `messageId` to include a specific message, or `beforeId` or `afterId` for an adjacent page. Both reads default to 20 items and accept up to 100.
 
