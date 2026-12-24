@@ -9,14 +9,11 @@ func validateGroups(fragments []ports.Fragment) error {
 	turns := make(map[string]int)
 	runs := make(map[int]string)
 	for _, part := range fragments {
-		if part.Selector == "" {
-			if part.RunID != "" || part.Turn != -1 {
-				return conversation.ErrInvalid
-			}
-			continue
-		}
-		if part.Turn < 0 || !conversation.IsID(part.Selector) || !conversation.IsID(part.RunID) {
+		if !isValidGroup(part) {
 			return conversation.ErrInvalid
+		}
+		if part.Selector == "" {
+			continue
 		}
 		if turn, exists := turns[part.RunID]; exists && turn != part.Turn {
 			return conversation.ErrInvalid
@@ -28,4 +25,11 @@ func validateGroups(fragments []ports.Fragment) error {
 		runs[part.Turn] = part.RunID
 	}
 	return nil
+}
+
+func isValidGroup(part ports.Fragment) bool {
+	if part.Selector == "" {
+		return part.RunID == "" && part.Turn == -1
+	}
+	return part.Turn >= 0 && conversation.IsID(part.Selector) && conversation.IsID(part.RunID)
 }
