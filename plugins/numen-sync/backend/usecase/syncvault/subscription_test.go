@@ -9,6 +9,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/subscription"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
 )
 
 const (
@@ -100,8 +102,11 @@ func startEndedRun(t *testing.T, p *pair) *changingSubscription {
 	t.Helper()
 	ended := &changingSubscription{}
 	ended.phase.Store(int32(subscriptiondomain.PhaseReadOnly))
-	p.a.ShowSubscription(ended)
-	startRun(t, p.a, p.a.NewWakes())
+	rounds := p.a.RoundDeps()
+	rounds.Warn = subscription.NewWarn(subscription.WarnDeps{Subscriptions: ended, Health: rounds.Health})
+	deps := p.a.RunDeps(interval, p.a.NewWakes())
+	deps.Round = round.NewRound(rounds)
+	startRunOver(t, deps)
 	p.a.Clock.AwaitWait(t)
 	if !p.a.HasItemKey(keyNeeded) {
 		t.Fatalf("health items = %+v, want %s once the subscription ended", p.a.Health.List(), keyNeeded)
@@ -119,7 +124,7 @@ func TestRunSync_ClearsTheWarningOnceTheSubscriptionIsRenewed(t *testing.T) {
 	} {
 		t.Run(one.name, func(t *testing.T) {
 			p := newPair(t)
-			subscription := startEndedRun(t, p)
+			account := startEndedRun(t, p)
 			if !one.isConnected {
 				if err := p.a.State.ForgetVault(t.Context(), source); err != nil {
 					t.Fatal(err)
@@ -131,7 +136,7 @@ func TestRunSync_ClearsTheWarningOnceTheSubscriptionIsRenewed(t *testing.T) {
 				}
 			}
 
-			subscription.phase.Store(int32(subscriptiondomain.PhaseActive))
+			account.phase.Store(int32(subscriptiondomain.PhaseActive))
 			p.a.Clock.Advance(interval)
 			p.a.Clock.AwaitWait(t)
 

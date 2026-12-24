@@ -455,18 +455,9 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 	if len(completed.remaining) > 0 {
 		return plan, nil
 	}
-	if completed.isFailed || !completed.isConnected {
-		var err error
-		if plan, err = recheckSubscription(ctx, u, plan); err != nil || completed.isFailed {
-			return plan, err
-		}
-	}
-	if completed.isConnected {
-		read, isFailed, err := readSubscription(ctx, u, plan, passes)
-		if err != nil || isFailed {
-			return read, err
-		}
-		plan = read
+	plan, isFailed, err := readAfterRound(ctx, u, plan, passes, *completed)
+	if err != nil || isFailed {
+		return plan, err
 	}
 	return finishAllSuccess(ctx, u, plan, passes, completed.isRefused)
 }

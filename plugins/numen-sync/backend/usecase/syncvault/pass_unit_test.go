@@ -198,7 +198,7 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 	})
 }
 
-// fixturePass runs the pass of the fixture.
+// fixturePass skips the lock of the vault.
 type fixturePass struct{ f *passFixture }
 
 func (p fixturePass) Execute(ctx context.Context, _ domain.VaultID) error {

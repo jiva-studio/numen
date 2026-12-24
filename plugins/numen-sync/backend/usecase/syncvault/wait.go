@@ -268,6 +268,14 @@ func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *ac
 	return plan, true, nil
 }
 
+func readAfterRound(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, completed allRound) (schedule, bool, error) {
+	if completed.isConnected && !completed.isFailed {
+		return readSubscription(ctx, u, plan, passes)
+	}
+	plan, err := recheckSubscription(ctx, u, plan)
+	return plan, completed.isFailed, err
+}
+
 func recheckSubscription(ctx context.Context, u *RunSync, plan schedule) (schedule, error) {
 	if u.deps.Clock.Now().Before(plan.retryAt) {
 		return plan, nil

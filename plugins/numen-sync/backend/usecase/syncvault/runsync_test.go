@@ -21,9 +21,14 @@ const interval = 30 * time.Second
 
 func startRun(t *testing.T, c *synctest.Computer, wakes syncvault.Wakes) {
 	t.Helper()
+	startRunOver(t, c.RunDeps(interval, wakes))
+}
+
+func startRunOver(t *testing.T, deps syncvault.RunDeps) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- syncvault.NewRunSync(c.RunDeps(interval, wakes)).Execute(ctx) }()
+	go func() { done <- syncvault.NewRunSync(deps).Execute(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-done; !errors.Is(err, context.Canceled) {
