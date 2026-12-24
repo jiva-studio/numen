@@ -18,7 +18,18 @@ func (v *Vaults) Configure(values map[string]string) {
 	if enabled != v.search.IsEnabled {
 		v.search.IsEnabled = enabled
 		v.search.Revision++
+		for _, q := range v.queues {
+			q.configure(v.search)
+		}
 	}
+}
+
+func (q *publicationQueue) configure(preference SearchPreference) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.isEnabled = preference.IsEnabled
+	q.needsClear = q.needsClear || !preference.IsEnabled
+	q.setGeneration(0)
 }
 
 // GetSearchPreference returns the current search scope for the device.
