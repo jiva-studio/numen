@@ -122,7 +122,8 @@ func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQu
 			return host.SearchResultQuery{}, errCurrentChat
 		}
 		query.Kinds = []domain.SourceKind{"chat"}
-	} else if len(in.Kinds) == 0 {
+	}
+	if len(query.Kinds) == 0 {
 		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
 		if in.Folder == "" {
 			query.Kinds = append(query.Kinds, "chat")
@@ -162,7 +163,8 @@ func getChatMatch(result host.SearchResult) (Match, error) {
 		return Match{}, errInvalidChat
 	}
 	return Match{ChatID: target.SourceID, MessageID: target.Selector, Title: result.Title,
-		Author: target.Author, Date: target.At, Text: result.Text, URI: uri}, nil
+		Author: target.Author, Date: target.At, Text: result.Text, URI: uri,
+		Path: "", Place: nil, Start: 0, Length: 0, Line: 0}, nil
 }
 
 func getFileMatch(result host.SearchResult, title string) Match {
@@ -172,7 +174,8 @@ func getFileMatch(result host.SearchResult, title string) Match {
 	}
 	return Match{Path: result.Path, Title: title, Place: place, Text: result.Text,
 		Start: result.Start, Length: result.Length, Line: result.MatchLine + 1,
-		URI: textplace.FormatAddress(result.Path, result.Start, result.Length)}
+		URI: textplace.FormatAddress(result.Path, result.Start, result.Length),
+		ChatID: "", MessageID: "", Author: "", Date: ""}
 }
 
 func (u *UseCase) getTitles(ctx context.Context, found []host.SearchResult) (map[string]string, error) {
