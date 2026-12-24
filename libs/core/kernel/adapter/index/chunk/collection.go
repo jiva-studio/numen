@@ -33,13 +33,13 @@ func (s CollectionScope) isValid() bool {
 // CollectionPassage locates a byte range within a selector. Chat messages use
 // the zero-based turn of their run. A title has no run and uses turn -1.
 type CollectionPassage struct {
-	Selector string    `json:"Selector"`
-	RunID    string    `json:"RunID"`
-	Turn     int       `json:"Turn"`
-	Start    int64     `json:"Start"`
-	Author   string    `json:"Author"`
-	At       time.Time `json:"At"`
-	Text     string    `json:"Text"`
+	Selector string    `json:"selector"`
+	RunID    string    `json:"runId"`
+	Turn     int       `json:"turn"`
+	Start    int64     `json:"start"`
+	Author   string    `json:"author"`
+	At       time.Time `json:"at"`
+	Text     string    `json:"text"`
 }
 
 func (p CollectionPassage) isValid() bool {
@@ -50,18 +50,20 @@ func (p CollectionPassage) isValid() bool {
 
 // An empty set of passages leaves a revision watermark for a removed source.
 type CollectionSource struct {
-	ID           string              `json:"ID"`
-	Kind         string              `json:"Kind"`
-	Revision     int64               `json:"Revision"`
-	BaseRevision int64               `json:"BaseRevision"`
-	Passages     []CollectionPassage `json:"Passages"`
+	ID           string              `json:"id"`
+	Kind         string              `json:"kind"`
+	Revision     int64               `json:"revision"`
+	BaseRevision int64               `json:"baseRevision"`
+	Passages     []CollectionPassage `json:"passages"`
+}
+
+func (s CollectionSource) isValid() bool {
+	return s.ID != "" && s.Kind != "" && s.Revision > 0 && utf8.ValidString(s.ID) && utf8.ValidString(s.Kind) &&
+		s.BaseRevision >= 0 && s.BaseRevision < s.Revision
 }
 
 func (s CollectionSource) getDigest() (string, error) {
-	if s.ID == "" || s.Kind == "" || s.Revision <= 0 || !utf8.ValidString(s.ID) || !utf8.ValidString(s.Kind) {
-		return "", ErrInvalidCollection
-	}
-	if s.BaseRevision < 0 || s.BaseRevision >= s.Revision {
+	if !s.isValid() {
 		return "", ErrInvalidCollection
 	}
 	if len(s.Passages) == 0 {
