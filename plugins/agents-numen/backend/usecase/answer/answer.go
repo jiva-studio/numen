@@ -102,12 +102,11 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 	if err != nil {
 		return nil, a.readModelError(taskCtx, err, send)
 	}
-	return runTask(taskCtx, a, call, task, id, model, send)
+	return a.runTask(taskCtx, call, task, id, model, send)
 }
 
-func runTask(
+func (a *Answerer) runTask(
 	taskCtx context.Context,
-	a *Answerer,
 	call connection.Call,
 	task *acp.TaskRequest,
 	id conversation.TranscriptKey,
@@ -161,7 +160,7 @@ func (a *Answerer) finishTask(taskCtx context.Context, taskRun *run, messages []
 		return nil, ctxErr
 	}
 	if err != nil {
-		return nil, a.getRunError(taskCtx, err, taskRun.send)
+		return nil, getRunError(taskCtx, a, err, taskRun.send)
 	}
 	turns := transcript[len(messages)-1:]
 	turns[0].Text = prompt
@@ -171,7 +170,7 @@ func (a *Answerer) finishTask(taskCtx context.Context, taskRun *run, messages []
 	return &acp.TaskDone{StopReason: reason}, nil
 }
 
-func (a *Answerer) getRunError(ctx context.Context, err error, send func(*acp.TaskFrame) error) error {
+func getRunError(ctx context.Context, a *Answerer, err error, send func(*acp.TaskFrame) error) error {
 	if errors.Is(err, errChat) && errors.Is(err, connection.ErrNoConnection) {
 		return a.readModelError(ctx, errNoModel, send)
 	}
