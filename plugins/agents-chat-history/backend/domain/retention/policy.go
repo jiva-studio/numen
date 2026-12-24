@@ -9,6 +9,8 @@ import (
 // ErrInvalidPolicy identifies an unsupported unit or a nonpositive finite period.
 var ErrInvalidPolicy = errors.New("invalid chat retention policy")
 
+const months = "months"
+
 // Policy is a retention period. Its zero value keeps every chat.
 type Policy struct {
 	unit  string
@@ -20,7 +22,7 @@ func ReadPolicy(unit string, count int) (Policy, error) {
 	switch unit {
 	case "", "forever":
 		return Policy{}, nil
-	case "days", "months":
+	case "days", months:
 		if count > 0 {
 			return Policy{unit: unit, count: count}, nil
 		}
@@ -44,11 +46,11 @@ func (p Policy) GetExpiry(lastMessageAt time.Time) (time.Time, bool) {
 	last := lastMessageAt.UTC()
 	// A period longer than the entire date range cannot expire within it.
 	const years = 10000
-	if p.unit == "days" && p.count > years*366 || p.unit == "months" && p.count > years*12 {
+	if p.unit == "days" && p.count > years*366 || p.unit == months && p.count > years*12 {
 		return time.Time{}, false
 	}
 	expiry := last.AddDate(0, 0, p.count)
-	if p.unit == "months" {
+	if p.unit == months {
 		expiry = addMonths(last, p.count)
 	}
 	if expiry.Year() >= years {
