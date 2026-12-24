@@ -37,7 +37,7 @@ const messages = {
   ],
 }
 
-function createTalk(ask: Ask, answers: Readonly<Record<string, unknown>> = {}) {
+function createTalk(ask: Ask, answers: Readonly<Record<string, unknown>> = {}, beforeModel?: Promise<void>) {
   const plugin = createPluginFetch({
     ListChats: list,
     GetMessages: messages,
@@ -55,13 +55,34 @@ function createTalk(ask: Ask, answers: Readonly<Record<string, unknown>> = {}) {
     now: 'Now',
     vaultId: 'garden',
     clock: browserClock,
-    getModel: () =>
-      Promise.resolve(asValue({ connectionId: 'numen', value: 'local', title: 'Local' })),
+    getModel: async () => {
+      await beforeModel
+      return asValue({ connectionId: 'numen', value: 'local', title: 'Local' })
+    },
   })
   return { plugin, talk, archive: talk.archive! }
 }
 
 const ask: Ask = () => Promise.resolve(asValue({ text: 'Answer' }))
+
+function createPagedTalk(ask: Ask) {
+  const ids = Array.from({ length: 80 }, () => crypto.randomUUID())
+  const getPage = (start: number) => ({
+    ...messages,
+    messages: ids.slice(start, start + 20).map((messageId) => ({
+      ...messages.messages[0], messageId, status: 'completed', isInterrupted: false,
+    })),
+    hasEarlier: start > 0,
+    hasLater: start < 60,
+  })
+  const client = createTalk(ask, {
+    GetMessages: (query: { beforeId?: string; chatId: string }) => {
+      if (query.chatId !== chatId) return { ...messages, chat: { ...summary, chatId: query.chatId } }
+      return getPage(query.beforeId ? ids.indexOf(query.beforeId) - 20 : 60)
+    },
+  })
+  return { ...client, ids }
+}
 
 describe('the saved chats', () => {
   it('pages through titles without fetching messages and starts a separate chat from home', async () => {
@@ -139,21 +160,7 @@ describe('the saved chats', () => {
   })
 
   it('keeps three pages, restores the latest parent, and discards a replaced chat', async () => {
-    const ids: string[] = Array.from({ length: 80 }, () => crypto.randomUUID())
-    const getPage = (start: number) => ({
-      ...messages,
-      messages: ids.slice(start, start + 20).map((messageId) => ({
-        ...messages.messages[0], messageId, status: 'completed', isInterrupted: false,
-      })),
-      hasEarlier: start > 0,
-      hasLater: start < 60,
-    })
-    const { archive, talk, plugin } = createTalk(ask, {
-      GetMessages: (query: { beforeId?: string; chatId: string }) => {
-        if (query.chatId !== chatId) return { ...messages, chat: { ...summary, chatId: query.chatId } }
-        return getPage(query.beforeId ? ids.indexOf(query.beforeId) - 20 : 60)
-      },
-    })
+    const { archive, talk, plugin, ids } = createPagedTalk(ask)
     await archive.open({ chatId })
     for (let i = 0; i < 3; i++) await archive.loadEarlier()
     expect(talk.chats.value[0]?.turns.map((turn) => turn.messageId)).toEqual(ids.slice(0, 60))
@@ -163,6 +170,42 @@ describe('the saved chats', () => {
     expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ parentId: ids[79] })
     await archive.open({ chatId: runId })
     expect(talk.chats.value.map((chat) => chat.id)).toEqual([runId])
+  })
+
+  it('finishes the reserved turn without replacing the conversation opened during model lookup', async () => {
+    let resume: () => void = () => undefined
+    const waiting = new Promise<void>((resolve) => { resume = resolve })
+    const { talk, archive, plugin } = createTalk(ask, {
+      GetMessages: (query: { chatId: string }) => ({ ...messages, chat: { ...summary, chatId: query.chatId } }),
+    }, waiting)
+    await archive.open({ chatId })
+    talk.send('Write', chatId)
+    await flushPromises()
+    await archive.open({ chatId: runId })
+    resume()
+    await flushPromises()
+    expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ chatId })
+    expect(plugin.getRequests('FinishTurn').at(-1)?.body).toMatchObject({ chatId, text: 'Answer' })
+    expect(talk.chats.value.map((chat) => chat.id)).toEqual([runId])
+    expect(archive.opened.value?.chatId).toBe(runId)
+  })
+
+  it('keeps the older window and its later page after an answer is saved', async () => {
+    let resume: () => void = () => undefined
+    const waiting = new Promise<void>((resolve) => { resume = resolve })
+    const { archive, talk, plugin, ids } = createPagedTalk(async () => {
+      await waiting
+      return asValue({ text: 'Answer' })
+    })
+    await archive.open({ chatId })
+    talk.send('Write', chatId)
+    await flushPromises()
+    for (let i = 0; i < 3; i++) await archive.loadEarlier()
+    resume()
+    await flushPromises()
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({ chatId, text: 'Answer' })
+    expect(archive.opened.value?.hasLater).toBe(true)
+    expect(talk.chats.value[0]?.turns.map((turn) => turn.messageId)).toEqual(ids.slice(0, 60))
   })
 
   it('finishes a stopped reply once with its visible text', async () => {
