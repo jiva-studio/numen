@@ -6,8 +6,9 @@ import { runCall } from './failure'
 export async function runChange<T>(
   onChange: () => void,
   call: () => Promise<Result<T, string>>,
+  format?: (error: unknown) => string,
 ): Promise<Result<T, string>> {
-  const result = await runCall(call)
+  const result = await runCall(call, format)
   onChange()
   return result
 }

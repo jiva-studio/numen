@@ -1,15 +1,22 @@
 import { ref } from 'vue'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { readWords } from '../lib/readWords'
+import { WORDS } from '../words'
 
 /** The number of recovery words. */
 const WORD_COUNT = 12
 
 /**
  * The restore of the identity of another device from its 12 recovery words: the words go to the core, which writes the
- * identity at once, and the phone reads it. The words are forgotten once the identity is restored or the person cancels.
+ * identity at once, and the phone reads it. The words are forgotten once the identity is restored or the person cancels. `problem`
+ * says that the words are not valid; any other failure is reported to `onFailure`.
  */
-export function useIdentityRestore(api: IdentityApi) {
+export function useIdentityRestore(
+  api: IdentityApi,
+  onFailure: (failure: ActionFailure) => void = () => undefined,
+) {
+  const reportFailed = createFailureReporter(onFailure)
   const text = ref('')
   const problem = ref('')
   const isBusy = ref(false)
@@ -17,19 +24,23 @@ export function useIdentityRestore(api: IdentityApi) {
   async function restoreWords(words: readonly string[]): Promise<PhoneIdentity | undefined> {
     const started = await api.startRestore(words)
     if (!started.ok) {
-      problem.value = started.error
+      reportFailed(WORDS.notRestored, started.error)
+      return undefined
+    }
+    if (started.value === 'invalidWords') {
+      problem.value = WORDS.invalidWords
       return undefined
     }
     const found = await api.getIdentity()
     if (!found.ok) {
-      problem.value = found.error
+      reportFailed(WORDS.notRead, found.error)
       return undefined
     }
     if (found.value !== undefined) text.value = ''
     return found.value
   }
 
-  /** Restores the identity of the words in `text`; undefined when it was not restored, with `problem` saying why. */
+  /** Restores the identity of the words in `text`; undefined when it was not restored. */
   async function restore(): Promise<PhoneIdentity | undefined> {
     const words = readWords(text.value)
     if (isBusy.value || words.length !== WORD_COUNT) return undefined

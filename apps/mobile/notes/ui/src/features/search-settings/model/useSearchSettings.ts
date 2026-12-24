@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
+import { asFailure, asValue, type Result } from '@numen/result'
 import {
   createSearchState,
   readSearch,
@@ -7,21 +8,45 @@ import {
   type SearchState,
   type SemanticSearch,
 } from '@/entities/semantic-search'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause, formatError } from '@/shared/api/errors'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { getIndexLines } from '../lib/indexState'
 import { WORDS } from '../words'
 import { useIndexState } from './useIndexState'
 
+function createSearchActions(api: SearchSettingsApi) {
+  async function run(
+    call: () => Promise<Result<undefined, string>>,
+  ): Promise<Result<undefined, string>> {
+    try {
+      return await call()
+    } catch (error) {
+      return asFailure(formatCallClause(error))
+    }
+  }
+  return {
+    switchSearch: ({ pluginId }: SemanticSearch, isOn: boolean) =>
+      run(async () => {
+        if (isOn) return api.turnOn(pluginId)
+        await api.turnOff(pluginId)
+        return asValue(undefined)
+      }),
+    deleteRecipe: (recipe: string) => run(() => api.deleteRecipe(recipe)),
+  }
+}
+
 /**
  * The search settings screen: the plugin of semantic search and the state of the index are the last ones known in
  * `state` and are read again when it opens;
- * the switch turns semantic search on or off, and a recipe is deleted and the list read again. A refusal is kept to
- * show, and the status lines say what is unavailable and how far indexing is.
+ * the switch turns semantic search on or off, and a recipe is deleted and the list read again. Why
+ * neither was done is reported to `onFailure`. `problem` is why the state could not be read, and the status lines say what
+ * is unavailable and how far indexing is.
  */
 export function useSearchSettings(
   api: SearchSettingsApi,
   timer: Timer,
   state: SearchState = createSearchState(),
+  onFailure: (failure: ActionFailure) => void = () => undefined,
 ) {
   const { index } = state
   const search = computed(() => state.search.current.value ?? undefined)
@@ -29,6 +54,9 @@ export function useSearchSettings(
   const isSwitching = ref(false)
   const deleting = ref('')
   const problem = ref('')
+  const reportFailed = createFailureReporter(onFailure)
+
+  const { switchSearch, deleteRecipe } = createSearchActions(api)
 
   const report = (error: unknown): void => {
     problem.value = formatError(error)
@@ -42,31 +70,24 @@ export function useSearchSettings(
     await loadIndexState()
   }
 
-  async function switchOn(current: SemanticSearch, isOn: boolean): Promise<void> {
-    if (!isOn) {
-      await api.turnOff(current.pluginId)
-      state.search.set({ ...current, isOn })
-      await loadIndexState()
-      return
-    }
-    const answer = await api.turnOn(current.pluginId)
-    if (!answer.ok) {
-      problem.value = answer.error
-      return
-    }
-    state.search.set({ ...current, isOn })
-    await loadIndexState()
+  /** Reads the index again after an action; a failure of the read is `problem`, not a failure of the action. */
+  const reloadIndexState = (): Promise<void> => {
+    problem.value = ''
+    return loadIndexState().catch(report)
   }
 
   async function setOn(isOn: boolean): Promise<void> {
     const current = search.value
     if (current === undefined || isSwitching.value) return
     isSwitching.value = true
-    problem.value = ''
     try {
-      await switchOn(current, isOn)
-    } catch (error) {
-      report(error)
+      const switched = await switchSearch(current, isOn)
+      if (!switched.ok) {
+        reportFailed(isOn ? WORDS.notTurnedOn : WORDS.notTurnedOff, switched.error)
+        return
+      }
+      state.search.set({ ...current, isOn })
+      await reloadIndexState()
     } finally {
       isSwitching.value = false
     }
@@ -75,13 +96,10 @@ export function useSearchSettings(
   async function remove(recipe: string): Promise<void> {
     if (deleting.value !== '') return
     deleting.value = recipe
-    problem.value = ''
     try {
-      const answer = await api.deleteRecipe(recipe)
-      if (!answer.ok) problem.value = answer.error
-      await loadIndexState()
-    } catch (error) {
-      report(error)
+      const answer = await deleteRecipe(recipe)
+      if (!answer.ok) reportFailed(WORDS.notDeleted, answer.error)
+      await reloadIndexState()
     } finally {
       deleting.value = ''
     }

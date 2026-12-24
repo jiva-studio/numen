@@ -1,11 +1,12 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { formatRecoveryWords, type IdentityApi } from '@/entities/identity'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { drawBelow } from '../api/random'
 import { WORDS } from '../words'
 import { useWordsCheck } from './useWordsCheck'
 
-/** A line under the recovery words: a confirmation, or a problem. */
+/** A line under the recovery words: a confirmation, or a problem with the words typed. */
 interface WordsNotice {
   readonly text: string
   readonly isProblem: boolean
@@ -19,17 +20,21 @@ type WordsPurpose = 'show' | 'check'
 
 const NO_NOTICE: WordsNotice = { text: '', isProblem: false }
 
-function createHandOff(api: RecoveryWordsApi, notice: ShallowRef<WordsNotice>) {
+function createHandOff(
+  api: RecoveryWordsApi,
+  notice: ShallowRef<WordsNotice>,
+  reportFailed: ReturnType<typeof createFailureReporter>,
+) {
   return {
     async share(words: readonly string[]): Promise<void> {
       const shared = await api.share(formatRecoveryWords(words))
-      notice.value = shared.ok ? NO_NOTICE : { text: WORDS.notHandedOff(shared.error), isProblem: true }
+      notice.value = NO_NOTICE
+      if (!shared.ok) reportFailed(WORDS.notSaved, shared.error)
     },
     async copy(words: readonly string[]): Promise<void> {
       const copied = await api.copy(formatRecoveryWords(words))
-      notice.value = copied.ok
-        ? { text: WORDS.copied, isProblem: false }
-        : { text: WORDS.notHandedOff(copied.error), isProblem: true }
+      notice.value = copied.ok ? { text: WORDS.copied, isProblem: false } : NO_NOTICE
+      if (!copied.ok) reportFailed(WORDS.notCopied, copied.error)
     },
   }
 }
@@ -37,10 +42,12 @@ function createHandOff(api: RecoveryWordsApi, notice: ShallowRef<WordsNotice>) {
 /**
  * The backup of the recovery words the core keeps until it is made: the words shown after the screen lock, the share
  * sheet and the clipboard to save them with, and the check of three of them, whose right answer makes the backup and
- * deletes the words from the phone. `draw` picks the positions of the check.
+ * deletes the words from the phone. An action that did not work is reported to `onFailure`. `draw` picks the positions
+ * of the check.
  */
 export function useRecoveryWords(
   apis: { identity: IdentityApi; words: RecoveryWordsApi },
+  onFailure: (failure: ActionFailure) => void = () => undefined,
   draw: (limit: number) => number = drawBelow,
 ) {
   const step = ref<WordsStep>('hidden')
@@ -51,9 +58,7 @@ export function useRecoveryWords(
   const check = useWordsCheck(draw)
   let hides = 0
 
-  const report = (text: string): void => {
-    notice.value = { text, isProblem: true }
-  }
+  const reportFailed = createFailureReporter(onFailure)
 
   /**
    * Shows the kept words once the screen lock passed, unless they were hidden meanwhile; a canceled screen lock changes
@@ -63,11 +68,11 @@ export function useRecoveryWords(
     notice.value = NO_NOTICE
     const started = hides
     const unlocked = await apis.words.checkScreenLock()
-    if (!unlocked.ok) return report(WORDS.notShown(unlocked.error))
+    if (!unlocked.ok) return reportFailed(WORDS.notShown, unlocked.error)
     if (!unlocked.value) return
     const kept = await apis.identity.backup.getWords()
     if (started !== hides) return
-    if (!kept.ok) return report(WORDS.notShown(kept.error))
+    if (!kept.ok) return reportFailed(WORDS.notShown, kept.error)
     purpose.value = next
     shown.value = kept.value
     step.value = 'words'
@@ -91,20 +96,21 @@ export function useRecoveryWords(
     check.clear()
   }
 
-  /** Makes the backup when the three words are right; false with the wrong words marked or the problem said. */
+  /** Makes the backup when the three words are right; false with the wrong words marked or the failure reported. */
   async function confirm(): Promise<boolean> {
     if (isBusy.value) return false
     const answers = check.readRightAnswers(shown.value)
     if (answers === undefined) {
-      report(WORDS.wrongWords)
+      notice.value = { text: WORDS.wrongWords, isProblem: true }
       return false
     }
     isBusy.value = true
+    notice.value = NO_NOTICE
     const confirmed = await apis.identity.backup.confirmWords(answers).finally(() => {
       isBusy.value = false
     })
     if (!confirmed.ok) {
-      report(WORDS.notChecked(confirmed.error))
+      reportFailed(WORDS.notChecked, confirmed.error)
       return false
     }
     hide()
@@ -128,5 +134,5 @@ export function useRecoveryWords(
     },
   }
 
-  return { step, purpose, shown, notice, isBusy, check, handOff: createHandOff(apis.words, notice), actions }
+  return { step, purpose, shown, notice, isBusy, check, handOff: createHandOff(apis.words, notice, reportFailed), actions }
 }

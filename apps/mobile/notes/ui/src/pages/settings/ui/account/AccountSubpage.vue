@@ -22,7 +22,6 @@ const text = restore.text
 const restoreProblem = restore.problem
 const countNote = computed(() => getWordCountNote(text.value))
 const isWordsPage = computed(() => props.page === 'create' || props.page === 'words')
-const createProblem = props.sync.create.problem
 
 /* -------------------------------- Handlers -------------------------------- */
 function onType(typed: string): void {
@@ -35,7 +34,6 @@ function onType(typed: string): void {
     <PageNote is-intro>{{ WORDS.wordsHint }}</PageNote>
     <RecoveryWordList class="account-subpage__words" :words="words" data-testid="recovery-words" />
     <PageNote align="title">{{ WORDS.nobodyRecovers }}</PageNote>
-    <PageNote v-if="page === 'create' && createProblem" tone="alarm" role="alert">{{ createProblem }}</PageNote>
   </template>
 
   <template v-else-if="page === 'check'">

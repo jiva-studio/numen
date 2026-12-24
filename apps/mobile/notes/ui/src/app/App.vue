@@ -139,8 +139,13 @@ function getLevel(): number {
           @plugin-failed="showFailure"
         />
       </template>
-      <template #sync="{ stack }">
-        <SettingsScreen v-if="settingsApis" :apis="settingsApis" :stack="stack" />
+      <template #sync="{ stack, showFailure }">
+        <SettingsScreen
+          v-if="settingsApis"
+          :apis="settingsApis"
+          :stack="stack"
+          @failure="showFailure"
+        />
       </template>
     </HomeScreen>
     <ErrorScreen

@@ -30,7 +30,7 @@ describe('the note of a device that joined the identity', () => {
     const { core, api } = await createPhone()
     core.addDevice(IMAC)
     const storage = createMemoryStorage()
-    const devices = useDevices(api, () => Promise.resolve(), storage)
+    const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
 
     await devices.load()
     expect(devices.joined.value).toStrictEqual([
@@ -38,7 +38,7 @@ describe('the note of a device that joined the identity', () => {
     ])
     await devices.markSeen()
 
-    const again = useDevices(api, () => Promise.resolve(), storage)
+    const again = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
     await again.load()
     expect(again.joined.value).toStrictEqual([])
   })
@@ -47,7 +47,7 @@ describe('the note of a device that joined the identity', () => {
     setNow('2026-12-21T12:00:00Z')
     const { core, api } = await createPhone()
     core.addDevice({ ...IMAC, isAddedWithWords: true })
-    const devices = useDevices(api, () => Promise.resolve(), createMemoryStorage())
+    const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, createMemoryStorage())
 
     await devices.load()
 
@@ -61,7 +61,7 @@ describe('the note of a device that joined the identity', () => {
     const { core, api } = await createPhone()
     core.addDevice(IMAC)
     core.addDevice({ name: 'Old tablet', fingerprint: '11AA 22BB 33CC 44DD 55EE 66FF 7700 8811', addedAt: '2026-12-01T09:00:00Z' })
-    const devices = useDevices(api, () => Promise.resolve(), createMemoryStorage())
+    const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, createMemoryStorage())
 
     await devices.load()
 

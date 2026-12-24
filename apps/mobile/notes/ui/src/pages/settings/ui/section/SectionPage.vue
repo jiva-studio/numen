@@ -6,8 +6,10 @@
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SearchableChoices, SettingsGroup, StatusCard, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { DICTATION_LANGUAGES, readDictationLanguage } from '@/features/dictation'
+import type { SettingValue } from '@/entities/plugin-settings'
+import { DICTATION_LANGUAGES } from '@/features/dictation'
 import { SearchSettings } from '@/features/search-settings'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { SettingsApis } from '../../model/settingsApis'
 import type { SettingsScreenState } from '../../model/useSettingsScreen'
 import type { Section } from '../../lib/settings'
@@ -35,18 +37,16 @@ const emit = defineEmits<{
   replace: []
   keep: []
   'open-problem': [id: string]
+  failure: [failure: ActionFailure]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const { settings, sync, subscription, problems } = props.screen
+const { writes } = settings
 const { tabTransition, language } = props.apis
 const isTransitionOpen = ref(false)
 const shownProblems = computed(() => problems.shown.value.filter((one) => one.section === props.section.id))
 const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
-const wordsProblem = computed(() => {
-  const notice = sync.recoveryWords.notice.value
-  return notice.isProblem ? notice.text : ''
-})
 const languages = [
   { id: 'auto', text: WORDS.automatic },
   ...DICTATION_LANGUAGES.map(([id, text]) => ({ id, text })),
@@ -62,11 +62,15 @@ function onLeaveAccount(): void {
 }
 
 function onChooseLanguage(id: string): void {
-  runInBackground(language.save(readDictationLanguage(id)), reportFailure)
+  runInBackground(writes.writeLanguage(id), reportFailure)
 }
 
 function onChooseTransition(id: string): void {
-  runInBackground(tabTransition.save(id === 'simple'), reportFailure)
+  runInBackground(writes.writeTransition(id), reportFailure)
+}
+
+function onWrite(name: string, value: SettingValue): void {
+  runInBackground(writes.writeSetting(name, value), reportFailure)
 }
 </script>
 
@@ -88,7 +92,6 @@ function onChooseTransition(id: string): void {
       v-if="block === 'account'"
       :identity="sync.phoneIdentity.value"
       :has-no-identity="hasNoIdentity"
-      :words-problem="wordsProblem"
       :is-replace-asked="sync.stage.value === 'replace'"
       :devices="screen.account.devices"
       :cloud-data="screen.account.cloudData"
@@ -132,7 +135,13 @@ function onChooseTransition(id: string): void {
       :vaults="screen.phoneVaults"
       :has-no-identity="hasNoIdentity"
     />
-    <SearchSettings v-else-if="block === 'search'" :api="apis.search" :timer="apis.timer" :state="apis.state.search" />
+    <SearchSettings
+      v-else-if="block === 'search'"
+      :api="apis.search"
+      :timer="apis.timer"
+      :state="apis.state.search"
+      @failure="emit('failure', $event)"
+    />
     <template v-else-if="block === 'dictationLanguage'">
       <SearchableChoices
         :model-value="language.language.value"
@@ -152,7 +161,7 @@ function onChooseTransition(id: string): void {
     :previews="apis.previews ?? {}"
     :plugins="settings.plugins.value"
     :changed="settings.changed"
-    @write="settings.write"
+    @write="onWrite"
   />
   <PageNote v-if="settings.problem.value && section.groups" tone="alarm" role="alert">
     {{ settings.problem.value }}

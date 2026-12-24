@@ -31,11 +31,11 @@ describe('usePluginSettings', () => {
   it('puts back the value last written when a later write fails', async () => {
     const settings = usePluginSettings(createSettingsCore(900))
 
-    await settings.write(INTERVAL, 300)
-    await settings.write(INTERVAL, 900)
+    expect(await settings.write(INTERVAL, 300)).toStrictEqual(asValue(undefined))
+    expect(await settings.write(INTERVAL, 900)).toStrictEqual(asFailure('the core failed the value'))
 
     expect(settings.changed[INTERVAL]).toBe(300)
-    expect(settings.problem.value).toBe('the core failed the value')
+    expect(settings.problem.value).toBe('')
   })
 
   it('puts back the value read when the first write fails', async () => {
@@ -55,10 +55,9 @@ describe('usePluginSettings', () => {
     await writes[0]
     expect(settings.changed[INTERVAL]).toBe(900)
     await answerNext(asValue(undefined))
-    await writes[1]
 
+    expect(await Promise.all(writes)).toStrictEqual([asValue(undefined), asValue(undefined)])
     expect(settings.changed[INTERVAL]).toBe(900)
-    expect(settings.problem.value).toBe('')
   })
 
   it('puts back the earlier value when the newer of two overlapping writes fails', async () => {
@@ -68,9 +67,11 @@ describe('usePluginSettings', () => {
     const writes = [settings.write(INTERVAL, 300), settings.write(INTERVAL, 900)]
     await answerNext(asValue(undefined))
     await answerNext(asFailure('the core failed the value'))
-    await Promise.all(writes)
 
+    expect(await Promise.all(writes)).toStrictEqual([
+      asValue(undefined),
+      asFailure('the core failed the value'),
+    ])
     expect(settings.changed[INTERVAL]).toBe(300)
-    expect(settings.problem.value).toBe('the core failed the value')
   })
 })

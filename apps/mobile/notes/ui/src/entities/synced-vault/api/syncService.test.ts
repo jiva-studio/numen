@@ -98,6 +98,17 @@ describe('createSyncApi.getConnectPreview and connectVault', () => {
     })
     expect(plugin.requests[0]?.body).toStrictEqual({ vaultId: PHONE_VAULT_ID, mode: 'new' })
   })
+
+  it('returns the reason alone when the vault was not connected', async () => {
+    const { api } = createApi({
+      ConnectVault: new PluginRefusal('unavailable', 'the server is away', 503),
+    })
+
+    expect(await api.connectVault({ vaultId: PHONE_VAULT_ID, mode: 'new' })).toStrictEqual({
+      ok: false,
+      error: 'the server is away',
+    })
+  })
 })
 
 describe('createSyncApi.watchStatus', () => {

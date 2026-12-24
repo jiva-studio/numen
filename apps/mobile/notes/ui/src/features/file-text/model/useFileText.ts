@@ -1,7 +1,9 @@
 import { shallowRef, watch, type Ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import type { FileTextApi } from '../api/fileText'
+import { WORDS } from '../words'
 
 const REFRESH_DELAY_MS = 2000
 
@@ -17,8 +19,17 @@ interface FileTextSession {
   timer?: number
 }
 
-/** Reads an opened recording's live text and follows a requested transcription until its text is available. */
-export function useFileText(api: FileTextApi, timer: Timer, path: Readonly<Ref<string>>) {
+/**
+ * Reads an opened recording's live text and follows a requested transcription until its text is available. A request
+ * that failed is reported to `onFailure`; a text that could not be read is the state `error`.
+ */
+export function useFileText(
+  api: FileTextApi,
+  timer: Timer,
+  path: Readonly<Ref<string>>,
+  onFailure: (failure: ActionFailure) => void = () => undefined,
+) {
+  const reportFailed = createFailureReporter(onFailure)
   const state = shallowRef<FileTextState>({ kind: 'loading' })
   let active: FileTextSession | undefined
 
@@ -68,7 +79,8 @@ export function useFileText(api: FileTextApi, timer: Timer, path: Readonly<Ref<s
     const result = await api.transcribe(session.path, session.signal)
     if (session.signal.aborted) return
     if (!result.ok) {
-      state.value = { kind: 'error', message: result.error }
+      state.value = { kind: 'ready' }
+      reportFailed(WORDS.notTranscribed, result.error)
       return
     }
     await read(session, true)

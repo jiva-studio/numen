@@ -3,23 +3,24 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createIdentityApi } from '@/entities/identity'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { useIdentityCreate } from './useIdentityCreate'
 
-const NOT_RESPONDING = 'Numen is not responding; retrying'
-const NOT_SAVED = 'The identity could not be saved. Check the screen lock of the phone.'
+const TITLE = 'Identity not created'
 
 function createIdentity(options: Parameters<typeof createIdentityCore>[0] = {}) {
   const core = createIdentityCore(options)
-  return { core, create: useIdentityCreate(createIdentityApi(core.rpc)) }
+  const failures: ActionFailure[] = []
+  const create = useIdentityCreate(createIdentityApi(core.rpc), (failure) => failures.push(failure))
+  return { core, create, failures }
 }
 
 describe('useIdentityCreate', () => {
-  it('holds no words and no problem before the words are made', () => {
+  it('holds no words before the words are made', () => {
     const { create } = createIdentity()
 
     expect(create.words.value).toStrictEqual([])
-    expect(create.problem.value).toBe('')
     expect(create.isBusy.value).toBe(false)
   })
 
@@ -28,28 +29,27 @@ describe('useIdentityCreate', () => {
 
     expect(await create.finish()).toBeUndefined()
     expect(core.calls.createIdentity).toBe(0)
-    expect(create.problem.value).toBe('')
   })
 
   it('makes the 12 recovery words', async () => {
-    const { create } = createIdentity()
+    const { create, failures } = createIdentity()
 
     expect(await create.start()).toBe(true)
 
     expect(create.words.value).toStrictEqual(RECOVERY_WORDS)
-    expect(create.problem.value).toBe('')
+    expect(failures).toStrictEqual([])
   })
 
   it('says why the words were not made, and makes them on the next try', async () => {
-    const { create } = createIdentity({ failingCalls: { generateRecoveryWords: 1 } })
+    const { create, failures } = createIdentity({ failingCalls: { generateRecoveryWords: 1 } })
 
     expect(await create.start()).toBe(false)
     expect(create.words.value).toStrictEqual([])
-    expect(create.problem.value).toBe(NOT_RESPONDING)
+    expect(failures).toStrictEqual([{ title: TITLE, reason: 'Numen is not responding' }])
 
     expect(await create.start()).toBe(true)
     expect(create.words.value).toStrictEqual(RECOVERY_WORDS)
-    expect(create.problem.value).toBe('')
+    expect(failures).toHaveLength(1)
   })
 
   it('creates the identity of the words once and gives it again on every later call', async () => {
@@ -80,20 +80,21 @@ describe('useIdentityCreate', () => {
   })
 
   it('says why the identity was not created, keeps the words, and creates it on the next try', async () => {
-    const { core, create } = createIdentity({ failingCalls: { createIdentity: 1 } })
+    const { core, create, failures } = createIdentity({ failingCalls: { createIdentity: 1 } })
     await create.start()
 
     expect(await create.finish()).toBeUndefined()
-    expect(create.problem.value).toBe(NOT_SAVED)
+    expect(failures).toStrictEqual([
+      { title: TITLE, reason: 'The key was not saved, check the screen lock' },
+    ])
     expect(create.words.value).toStrictEqual(RECOVERY_WORDS)
     expect(create.isBusy.value).toBe(false)
 
     expect(await create.finish()).toBeDefined()
-    expect(create.problem.value).toBe('')
     expect(core.calls.createIdentity).toBe(2)
   })
 
-  it('forgets the words and the problem on clear', async () => {
+  it('forgets the words on clear', async () => {
     const { create } = createIdentity({ failingCalls: { createIdentity: 1 } })
     await create.start()
     await create.finish()
@@ -101,7 +102,6 @@ describe('useIdentityCreate', () => {
     create.clear()
 
     expect(create.words.value).toStrictEqual([])
-    expect(create.problem.value).toBe('')
   })
 
   it('creates another identity after clear', async () => {

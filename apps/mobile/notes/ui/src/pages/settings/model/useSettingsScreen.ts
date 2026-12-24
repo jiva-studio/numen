@@ -2,15 +2,18 @@
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the Account page, the
  * settings of the plugins, the subscription and a purchase of it, the problems they make, and whether semantic search
  * is on, null on a phone without it. Each starts with what the app knows and is read again here, the subscription also
- * whenever the phone has another identity and on each return to the app.
+ * whenever the phone has another identity and on each return to the app. An action of the person that did not work is
+ * reported to `onFailure`.
  */
 import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
 import { useProblems } from '@/features/problems'
 import { useStorePurchase } from '@/features/store-purchase'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import type { SettingsApis } from './settingsApis'
+import { createSettingWrites } from './createSettingWrites'
 import { useAccountPage } from './useAccountPage'
 import { useProblemStack } from './useProblemStack'
 import { useSettingsNav } from './useSettingsNav'
@@ -19,12 +22,16 @@ import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
-export function useSettingsScreen(apis: SettingsApis, stack: NavigationStack<string>) {
+export function useSettingsScreen(
+  apis: SettingsApis,
+  stack: NavigationStack<string>,
+  onFailure: (failure: ActionFailure) => void,
+) {
   const { state } = apis
-  const { settings } = state
+  const settings = { ...state.settings, writes: createSettingWrites(apis, onFailure) }
   const nav = useSettingsNav(stack)
-  const sync = useSyncPage(apis, state)
-  const phoneVaults = usePhoneVaults(apis, sync, state.vaults)
+  const sync = useSyncPage(apis, state, onFailure)
+  const phoneVaults = usePhoneVaults(apis, sync, state.vaults, onFailure)
   const subscription = useSubscription(
     apis.subscription,
     useStorePurchase({
@@ -33,7 +40,7 @@ export function useSettingsScreen(apis: SettingsApis, stack: NavigationStack<str
       getAccount: () => sync.phoneIdentity.value?.accountFingerprint,
     }),
   )
-  const account = useAccountPage(apis, sync, nav, subscription.state.choice)
+  const account = useAccountPage(apis, sync, nav, { choice: subscription.state.choice, onFailure })
   const problems = useProblemStack(
     useProblems(
       apis,

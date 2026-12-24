@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
 import { WORDS } from '../words'
@@ -22,16 +23,17 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
     }
   }
 
-  async function save(value: boolean): Promise<void> {
-    if (isBusy.value || (isKnown.value && value === isSimple.value)) return
+  async function save(value: boolean): Promise<Result<undefined, string>> {
+    if (isBusy.value || (isKnown.value && value === isSimple.value)) return asValue(undefined)
     isBusy.value = true
-    error.value = ''
     try {
       await preferences.setItem(KEY, value ? 'simple' : 'standard')
       isSimple.value = value
       isKnown.value = true
+      error.value = ''
+      return asValue(undefined)
     } catch {
-      error.value = WORDS.saveError
+      return asFailure(WORDS.notStored)
     } finally {
       isBusy.value = false
     }

@@ -6,8 +6,8 @@ import { OTHER_DEVICE } from '@/shared/testing/devicesCore'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createIdentityApi } from '@/entities/identity'
 
-const createPhoneWithIdentity = async () => {
-  const core = createIdentityCore()
+const createPhoneWithIdentity = async (options: Parameters<typeof createIdentityCore>[0] = {}) => {
+  const core = createIdentityCore(options)
   const api = createIdentityApi(core.rpc)
   const created = await api.createIdentity(RECOVERY_WORDS)
   if (!created.ok) throw new Error(created.error)
@@ -56,6 +56,15 @@ describe('createIdentityApi devices', () => {
     const listed = await api.devices.list()
     const other = listed.ok ? listed.value.find(({ isThis }) => !isThis) : undefined
     expect(other?.removal).toBe('pending')
+  })
+
+  it('says in one short clause that a device was added during the revoke', async () => {
+    const { api } = await createPhoneWithIdentity({ isRevokeRaced: true })
+
+    expect(await api.devices.revoke(OTHER_DEVICE.fingerprint)).toStrictEqual({
+      ok: false,
+      error: 'a device was just added, check the list',
+    })
   })
 
   it('says that the phone cannot revoke itself', async () => {

@@ -176,6 +176,16 @@ describe('useVaultConnect', () => {
     expect(connect.isBusy.value).toBe(false)
   })
 
+  it('says why the vault could not be connected', async () => {
+    const { connect } = createConnect({
+      ConnectVault: new PluginRefusal('unavailable', 'the server is away', 503),
+    })
+
+    await connect.connectNew()
+
+    expect(connect.problem.value).toBe('The vault could not be connected: the server is away')
+  })
+
   it('says why it could not tell which notes differ, and connects nothing', async () => {
     const { connect, plugin } = createConnect({
       PreviewConnect: new PluginRefusal('unavailable', 'the server is away', 503),

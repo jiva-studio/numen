@@ -148,5 +148,16 @@ export const WORDS = {
   moveSubscriptionDetail: 'Move the subscription of this Google account to this identity',
   autoRenew: (price: string): string =>
     `${price}, renewed automatically unless you cancel at least 24 hours before the end of the period. Manage or cancel it in the store.`,
+  // What did not work, as the title of a failed action.
+  settingNotSaved: 'Setting not saved',
+  transitionNotSaved: 'Tab transition not saved',
+  languageNotSaved: 'Dictation language not saved',
+  syncNotTurnedOn: 'Sync not turned on',
+  vaultNotCreated: 'Vault not created',
+  vaultNotDownloaded: (name: string): string => `Vault “${name}” not downloaded`,
+  vaultNotRemoved: (name: string): string => `Vault “${name}” not removed`,
+  deviceNotRemoved: (name: string): string => `${name} not removed`,
+  identityNotDeleted: 'Identity not deleted',
+  cloudDataNotDeleted: 'Cloud data not deleted',
   endedPlan: (line: string, date: string): string => `${line} — ended ${date}`,
 } as const

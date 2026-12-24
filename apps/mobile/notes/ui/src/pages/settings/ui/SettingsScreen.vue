@@ -9,6 +9,7 @@ import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import SECTIONS from '../sections.json'
 import { getRootDetails, getSyncState } from '../lib/rootDetails'
@@ -30,8 +31,11 @@ import { getThemeName, useThemeChoice } from '../model/themeChoice'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ apis: SettingsApis; stack: NavigationStack<string> }>()
 
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ failure: [failure: ActionFailure] }>()
+
 /* --------------------------------- State ---------------------------------- */
-const screen = useSettingsScreen(props.apis, props.stack)
+const screen = useSettingsScreen(props.apis, props.stack, (failure) => emit('failure', failure))
 const themes = useThemeChoice(props.apis.themes)
 const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
 const { link } = screen.account
@@ -157,6 +161,7 @@ function getLanguageName(code: string): string {
         @scan="onScan"
         @link="onLink"
         @open-problem="onOpenProblem"
+        @failure="emit('failure', $event)"
       />
     </SettingsPage>
 

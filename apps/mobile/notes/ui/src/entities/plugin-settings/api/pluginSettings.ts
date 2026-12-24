@@ -3,7 +3,7 @@
  * value in force, and the write of one setting. The core of the phone answers only the settings the screen lists.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause, formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
 
@@ -14,7 +14,7 @@ type ServedSetting = NonNullable<ServedPlugin['settings']>[number]
 export interface PluginSettingsApi {
   /** The plugins of the phone that declare a listed setting, with every value written before the read answers. */
   read(): Promise<Result<readonly DeclaringPlugin[], string>>
-  /** Writes the setting named `<plugin id>/<key>`. */
+  /** Writes the setting named `<plugin id>/<key>`; the failure is a clause that says why. */
   write(name: string, value: SettingValue): Promise<Result<undefined, string>>
 }
 
@@ -75,7 +75,7 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
         if (version > latest) latest = version
         return asValue(undefined)
       } catch (error) {
-        return asFailure(formatError(error))
+        return asFailure(formatCallClause(error))
       }
     },
   }

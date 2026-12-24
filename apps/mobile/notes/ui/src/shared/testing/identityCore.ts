@@ -54,12 +54,15 @@ export const COMPUTER_WORDS = [
 ] as const
 
 interface IdentityCoreOptions {
+  readonly isRevokeRaced?: boolean
   readonly link?: LinkCoreOptions
   readonly failingCalls?: {
     readonly getIdentity?: number
     readonly generateRecoveryWords?: number
     readonly createIdentity?: number
     readonly getRecoveryWords?: number
+    readonly startRestore?: number
+    readonly deleteIdentity?: number
   }
 }
 
@@ -90,9 +93,11 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     generateRecoveryWords: 0,
     createIdentity: 0,
     getRecoveryWords: 0,
+    startRestore: 0,
+    deleteIdentity: 0,
     ...options.failingCalls,
   }
-  const devices = createDevicesCore(() => identity?.deviceFingerprint)
+  const devices = createDevicesCore(() => identity?.deviceFingerprint, options.isRevokeRaced)
   const link = createLinkCore(
     {
       getAccountFingerprint: () => identity?.accountFingerprint,
@@ -148,6 +153,9 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
           confirmUnmarked: request.confirmUnmarked,
           replaceUnsavedIdentity: request.replaceUnsavedIdentity,
         })
+        if (calls.startRestore <= failing.startRestore) {
+          return { error: WIRE_ERROR_CODE.KEY_STORE_FAILED, detail: 'the keystore is locked' }
+        }
         if (!isValid(request.words, COMPUTER_WORDS)) {
           return { error: WIRE_ERROR_CODE.INVALID_WORDS, detail: 'word 1 is not valid' }
         }
@@ -188,6 +196,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
       },
       deleteIdentity: () => {
         calls.deleteIdentity += 1
+        if (calls.deleteIdentity <= failing.deleteIdentity) throw createLostConnection('the core stopped')
         identity = undefined
         keptWords = undefined
         return {}
@@ -205,7 +214,7 @@ export function createIdentityCore(options: IdentityCoreOptions = {}) {
     link,
     /** Adds a device to the identity, as a link from another device does. */
     addDevice: devices.addDevice,
-    /** Makes the next call of `name` fail as a lost connection. */
+    /** Makes the next call of `name` fail. */
     failNext: (name: keyof typeof failing): void => {
       failing[name] = calls[name] + 1
     },

@@ -53,7 +53,7 @@ const problems = useVaultListProblems(
   notice.show,
 )
 const pages = useNavigationStack()
-const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
+const audio = useRecordingPage(props.files.text, props.device.timer, pages, notice.show)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
   files: props.files,
@@ -164,10 +164,10 @@ function onFindItem(path: string): void {
         @open="onOpenItem"
       />
       <FileTextPage
-        v-else-if="recording"
-        :title="recording.title"
-        :state="fileText.state.value"
-        @transcribe="fileText.transcribe"
+        v-else-if="audio.recording.value"
+        :title="audio.recording.value.title"
+        :state="audio.fileText.state.value"
+        @transcribe="audio.fileText.transcribe"
       />
       <ChatPage
         v-else-if="chat"
@@ -179,7 +179,7 @@ function onFindItem(path: string): void {
         @undo="talk.undo"
       />
       <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
-        <slot name="sync" :stack="settingsStack" />
+        <slot name="sync" :stack="settingsStack" :show-failure="notice.show" />
       </div>
     </template>
   </ScreenSwitch>

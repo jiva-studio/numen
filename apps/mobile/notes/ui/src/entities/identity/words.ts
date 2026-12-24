@@ -9,4 +9,10 @@ export const WORDS = {
   lastDevice: 'The last device of the identity cannot be revoked.',
   revokeRaced: 'A device was added while you revoked. Check the list.',
   notAllowedThisDevice: 'This device cannot revoke itself.',
+  // Under the title of a failed action, where a longer text does not fit.
+  clauses: {
+    keyStoreFailed: 'the key was not saved, check the screen lock',
+    lastDevice: 'this is the last device of the identity',
+    revokeRaced: 'a device was just added, check the list',
+  },
 } as const

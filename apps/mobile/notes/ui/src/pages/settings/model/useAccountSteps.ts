@@ -24,11 +24,10 @@ export function useAccountSteps(sync: SyncState, nav: SettingsNav) {
     if (sync.stage.value === 'restore') nav.open('restore')
   }
 
-  /** Opens the kept words, or the Account page, which says why they cannot be shown. */
+  /** Opens the kept words once the screen lock passed. */
   async function openWords(): Promise<void> {
     await recoveryWords.actions.open('check')
     if (recoveryWords.step.value === 'words') nav.open('words')
-    else if (recoveryWords.notice.value.isProblem) nav.open('account')
   }
 
   async function confirm(): Promise<void> {

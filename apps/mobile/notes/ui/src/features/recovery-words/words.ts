@@ -3,7 +3,8 @@ export const WORDS = {
   wrongWords: 'Some words are not valid.',
   checked: 'Recovery words checked',
   copied: 'Copied. The clipboard is cleared in a minute.',
-  notShown: (reason: string): string => `The recovery words could not be shown: ${reason}`,
-  notChecked: (reason: string): string => `The recovery words could not be checked: ${reason}`,
-  notHandedOff: (reason: string): string => `The recovery words could not be saved: ${reason}`,
+  notShown: 'Recovery words not shown',
+  notChecked: 'Recovery words not checked',
+  notSaved: 'Recovery words not saved',
+  notCopied: 'Recovery words not copied',
 } as const
