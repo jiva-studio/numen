@@ -16,7 +16,7 @@ import (
 type publicationQueue struct {
 	source     publicationSource
 	index      ports.Index
-	preference SearchPreference
+	isEnabled  bool
 	needsClear bool
 	mu         sync.Mutex
 	generation uint64
@@ -45,7 +45,7 @@ type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
 	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
-	return &publicationQueue{source: source, index: nil, preference: SearchPreference{IsEnabled: false, Revision: 0}, needsClear: false, mu: sync.Mutex{}, generation: 0,
+	return &publicationQueue{source: source, index: nil, isEnabled: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }
 

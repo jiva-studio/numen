@@ -278,7 +278,7 @@ func TestPublicationWorkerWakesForChangesDuringAFailedSend(t *testing.T) {
 		cancel()
 		return nil
 	}}
-	q.preference = SearchPreference{IsEnabled: true}
+	q.isEnabled = true
 	worker := publicationWorker{queue: q}
 	worker.run(ctx, a)
 	if len(jobs) != 2 || jobs[1].Revision <= jobs[0].Revision ||
