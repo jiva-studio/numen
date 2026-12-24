@@ -19,7 +19,7 @@ func TestSearchPreferenceDoesNotAffectArchiveOrReviveOldResults(t *testing.T) {
 	if vaults.CanPublish(first) || vaults.CanPublish(vaults.GetSearchPreference()) {
 		t.Fatal("disabled search published results")
 	}
-	a := vaults.GetArchive("writing")
+	a := vaults.GetArchive(t.Context(), "writing")
 	begin(t, a, createQuestion())
 	list, err := a.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 1 {
