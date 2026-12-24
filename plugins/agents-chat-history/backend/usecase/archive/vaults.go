@@ -13,10 +13,12 @@ type Vaults struct {
 	open   func(string) ports.Records
 	clock  ports.Clock
 	done   chan struct{}
+	search SearchPreference
 }
 
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
-	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{})}
+	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
+		search: SearchPreference{IsEnabled: true, Revision: 0}}
 }
 
 func (v *Vaults) Close() error {
