@@ -64,8 +64,8 @@ export interface AgentTabDeps {
     readonly start: () => Promise<void>
     readonly close: () => void
   }
-  openChat?(target: ChatTarget): void
-  reportChatError?(message: string): void
+  openChat?: ((target: ChatTarget) => void) | undefined
+  reportChatError?: ((message: string) => void) | undefined
   openFile(path: string): void
   openFileAt(path: string, ...spans: readonly TextRange[]): void
   openFileAdjacent(path: string): void

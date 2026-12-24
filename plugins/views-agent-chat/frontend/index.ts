@@ -66,18 +66,17 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     (deps) => {
       if (!hasChangeSignal) reloadAgents()
       const choice = useAgentChoice(connections, agents)
-      let state: AgentTabState
       const conversation = useConversation({
         connections,
         words: WORDS,
         conversation: deps.history?.chatId ?? `conversation:${crypto.randomUUID()}`,
         ...(deps.history ? {
           vault: getVaultId(),
-          reserve: (question: string) => state.history!.reserve(question),
+          reserve: (question: string) => state.history!.session.reserve(question),
         } : {}),
         getPreferredRow: choice.getPreferredRow,
       })
-      state = useAgentConversation(conversation, deps, choice)
+      const state: AgentTabState = useAgentConversation(conversation, deps, choice)
       return state
     },
     AgentTab,

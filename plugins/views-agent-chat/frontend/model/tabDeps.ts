@@ -29,8 +29,8 @@ export function createAgentTabDeps({
   reportChatError,
 }: AgentChatHost): AgentTabDeps {
   return {
-    ...(openChat ? { openChat } : {}),
-    ...(reportChatError ? { reportChatError } : {}),
+    openChat,
+    reportChatError,
     openFile: (path) => workspace.files.open(path),
     openFileAt: (path, ...spans) => workspace.files.openAt(path, spans),
     openFileAdjacent: (path) => workspace.files.open(path, { placement: 'split' }),

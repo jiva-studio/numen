@@ -219,7 +219,7 @@ export function useAgentConversation(
 
   return {
     conversation,
-    ...(history ? { history } : {}),
+    history,
     addresses,
     agents,
     openSettings: deps.openSettings,

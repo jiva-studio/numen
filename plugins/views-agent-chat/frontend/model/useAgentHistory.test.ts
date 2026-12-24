@@ -48,10 +48,10 @@ function createHistory() {
 describe('archived agent tabs', () => {
   it('restores the partial reply and continues from its answer ID', async () => {
     const { history, api, conversation, stop } = createHistory()
-    await history.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
+    await history.session.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
     expect(conversation.turns.value[0]).toMatchObject({ id: 'reply', text: 'Partial text', state: 'failed' })
     expect(history.title.value).toBe('Wolves')
-    const result = await history.reserve('Continue')
+    const result = await history.session.reserve('Continue')
     expect(result.ok).toBe(true)
     expect(api.turns.beginTurn).toHaveBeenCalledWith(expect.objectContaining({ chatId, parentId: 'reply', text: 'Continue' }))
     stop()
@@ -60,9 +60,9 @@ describe('archived agent tabs', () => {
   it('leaves a denied archive unavailable for dispatch', async () => {
     const { history, api, stop } = createHistory()
     vi.mocked(api.getMessages).mockResolvedValueOnce(asFailure({ code: 'permission_denied', message: 'Denied' }))
-    await history.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
+    await history.session.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
     expect(history.error.value?.code).toBe('permission_denied')
-    expect((await history.reserve('Continue')).ok).toBe(false)
+    expect((await history.session.reserve('Continue')).ok).toBe(false)
     expect(api.turns.beginTurn).not.toHaveBeenCalled()
     stop()
   })
