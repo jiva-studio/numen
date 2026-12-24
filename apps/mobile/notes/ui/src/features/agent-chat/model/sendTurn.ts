@@ -153,6 +153,12 @@ export function createTurnSender(
     return inChat ?? (archive ? null : current) ?? crypto.randomUUID()
   }
 
+  function rejectTurn(chatId: string, text: string, run: number, message: string) {
+    if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message }
+    else addTurns(chatId, text, [{ text: message, isMine: false }])
+    answer.settle(chatId, run, { text: message })
+  }
+
   const sendTo = async (
     text: string,
     inChat: string | null,
@@ -169,13 +175,7 @@ export function createTurnSender(
     const readyAt = clock.now()
     recordTiming('request-ready', startedAt, readyAt)
 
-    if (!prepared.ok) {
-      const reply = { text: prepared.error }
-      if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message: prepared.error }
-      else addTurns(chatId, text, [{ ...reply, isMine: false }])
-      answer.settle(chatId, run, reply)
-      return
-    }
+    if (!prepared.ok) return rejectTurn(chatId, text, run, prepared.error)
     const { writer, question } = prepared.value
     if (writer && canShowQuestion(archive, inChat, selected))
       addTurns(chatId, text, [{ isMine: true, text, messageId: writer.questionId }])
