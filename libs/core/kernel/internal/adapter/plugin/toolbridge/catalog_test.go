@@ -369,6 +369,25 @@ func TestAToolIsOfferedOnlyToACallerWithThePermissionsOfItsEffect(t *testing.T) 
 	}
 }
 
+func TestChatListChecksPermissionsOnEveryCall(t *testing.T) {
+	host := newPluginHost(t, map[string]*toolPlugin{gardenPlugin: {tools: []*v1.PluginTool{
+		{Name: "chat_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY, Requires: []string{"chat:read"}},
+	}}})
+	catalog := newCatalog(host, filesIn(t, ""))
+	call := &v1.CallToolRequest{Name: "chat_list", VaultId: "writing"}
+	for _, permissions := range [][]string{{"vault:read"}, {"vault:read", "chat:read"}, {"vault:read"}} {
+		host.setPermissions(callerPlugin, permissions...)
+		allowed := slices.Contains(permissions, "chat:read")
+		if names := getNames(catalog.ListTools(t.Context(), callerPlugin)); slices.Contains(names, "chat_list") != allowed {
+			t.Fatalf("permissions %v, listed %v", permissions, names)
+		}
+		res, err := catalog.CallTool(t.Context(), callerPlugin, call)
+		if err != nil || (res.GetResult() != nil) != allowed {
+			t.Fatalf("permissions %v, returned %v, %v", permissions, res, err)
+		}
+	}
+}
+
 func TestAPluginWithOnlyVaultWriteOffersNoTools(t *testing.T) {
 	host := newPluginHost(t, map[string]*toolPlugin{gardenPlugin: {tools: []*v1.PluginTool{
 		{Name: "bed_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY},

@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
@@ -41,6 +42,11 @@ func Mount(s *server.Server) error {
 		clock:    clock.System{},
 		lifetime: lifetime,
 	}
+	registry := tools.New()
+	if err := history.registerTools(registry); err != nil {
+		return err
+	}
+	registry.Mount(s)
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
 	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
@@ -58,12 +64,16 @@ func (h *histories) getArchive(ctx context.Context, requested string) (*archive.
 	if id == "" || id != domain.VaultID(requested) {
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
 	}
+	return h.getVaultArchive(id), nil
+}
+
+func (h *histories) getVaultArchive(id domain.VaultID) *archive.Archive {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.stores[id] == nil {
-		h.stores[id] = archive.New(requested, records.New(h.open(id)), h.clock)
+		h.stores[id] = archive.New(string(id), records.New(h.open(id)), h.clock)
 	}
-	return h.stores[id], nil
+	return h.stores[id]
 }
 
 func getError(err error) error {
