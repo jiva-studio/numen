@@ -1,5 +1,5 @@
 import { asFailure, type Result } from '@numen/result'
-import * as chathistory from './types'
+import type * as chathistory from './types'
 import {
   readAcknowledgement,
   readChatPage,
