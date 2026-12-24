@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/wire/chatwire"
 )
 

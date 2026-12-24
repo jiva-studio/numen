@@ -34,7 +34,7 @@ type MessageRequest = ChatRequest & {
   afterId?: string
   limit: number
 }
-type OutputRequest = VaultRequest & chathistory.TurnEnd & { status: string; error: string }
+type OutputRequest = VaultRequest & Omit<chathistory.TurnEnd, 'status' | 'error'> & { status: string; error: string }
 
 interface ContractApi {
   call<Req extends object, Res>(
@@ -94,6 +94,7 @@ export interface ChatHistoryApi {
   readonly turns: TurnWriter
   renameChat(chatId: string, title: string): Promise<Result<undefined, chathistory.HistoryError>>
   deleteChat(chatId: string): Promise<Result<undefined, chathistory.HistoryError>>
+  /** Read the completion value with next() to distinguish a failure from a closed stream. */
   watchChanges(
     revision: number,
     signal: AbortSignal,
