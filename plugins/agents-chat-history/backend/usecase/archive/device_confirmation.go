@@ -19,7 +19,7 @@ type DeviceConfirmation struct {
 func (d *DeviceConfirmation) GetPreview(ctx context.Context, vaults *Vaults, registry ports.VaultList, policy retention.Policy, createToken func() string) (string, int, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	preview, err := vaults.GetDevicePreview(ctx, registry, policy)
+	preview, err := GetDevicePreview(ctx, vaults, registry, policy)
 	if err != nil {
 		return "", 0, err
 	}
@@ -37,5 +37,5 @@ func (d *DeviceConfirmation) Confirm(ctx context.Context, vaults *Vaults, regist
 	preview := d.preview
 	d.token = ""
 	d.preview = DevicePreview{policy: retention.Policy{}, plans: nil}
-	return vaults.ApplyDevice(ctx, registry, preview, persist)
+	return ApplyDevice(ctx, vaults, registry, preview, persist)
 }

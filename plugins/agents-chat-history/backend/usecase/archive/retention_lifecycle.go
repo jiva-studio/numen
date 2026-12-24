@@ -10,14 +10,14 @@ import (
 )
 
 // GetRetention returns the confirmed device setting, including after a cleanup failure.
-func (v *Vaults) GetRetention() retention.Policy {
+func GetRetention(v *Vaults) retention.Policy {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
 	return v.retention.policy
 }
 
 // SetRetention restores the confirmed device setting before any vault opens.
-func (v *Vaults) SetRetention(ctx context.Context, registry ports.VaultList, policy retention.Policy) error {
+func SetRetention(ctx context.Context, v *Vaults, registry ports.VaultList, policy retention.Policy) error {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
 	v.mu.Lock()
@@ -25,7 +25,7 @@ func (v *Vaults) SetRetention(ctx context.Context, registry ports.VaultList, pol
 		v.mu.Unlock()
 		return conversation.ErrConflict
 	}
-	v.prepareExpiry(ctx)
+	prepareExpiry(v, ctx)
 	v.retention.policy = policy
 	v.retention.isLoaded = true
 	v.mu.Unlock()
@@ -33,7 +33,7 @@ func (v *Vaults) SetRetention(ctx context.Context, registry ports.VaultList, pol
 }
 
 // RefreshRetention checks all registered vaults when the app returns to the foreground.
-func (v *Vaults) RefreshRetention(ctx context.Context, registry ports.VaultList) error {
+func RefreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) error {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
 	return refreshRetention(ctx, v, registry)
@@ -55,7 +55,7 @@ func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 	return nil
 }
 
-func (v *Vaults) prepareExpiry(ctx context.Context) {
+func prepareExpiry(v *Vaults, ctx context.Context) {
 	if v.startExpiry != nil {
 		return
 	}

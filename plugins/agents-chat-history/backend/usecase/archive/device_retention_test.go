@@ -15,6 +15,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
+func rejectPersistence(context.Context, retention.Policy) error {
+	return errors.New("unexpected policy write")
+}
+
 func TestDevicePreviewIncludesClosedVaultsAndRejectsAnOvertakenConfirmation(t *testing.T) {
 	_, _, clock := createArchive()
 	opened, closed := hosttest.New("writing"), hosttest.New("notes")
@@ -28,17 +32,14 @@ func TestDevicePreviewIncludesClosedVaultsAndRejectsAnOvertakenConfirmation(t *t
 		finishQuestion(t, a, chatID)
 	}
 	clock.Advance(24 * time.Hour)
-	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
 	if err != nil || preview.GetCount() != 2 {
 		t.Fatalf("device preview: %+v, %v", preview, err)
-	}
-	if err := vaults.CheckDevicePreview(t.Context(), opened, preview); err != nil {
-		t.Fatal(err)
 	}
 	if err := vaults.GetArchive(t.Context(), "notes").Rename(t.Context(), chatID, "New title"); err != nil {
 		t.Fatal(err)
 	}
-	if err := vaults.CheckDevicePreview(t.Context(), opened, preview); !errors.Is(err, conversation.ErrConflict) {
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, rejectPersistence); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("changed revision: %v", err)
 	}
 	for _, id := range []string{"writing", "notes"} {
@@ -60,7 +61,7 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := vaults.SetRetention(t.Context(), opened, retention.Policy{}); err != nil {
+	if err := archive.SetRetention(t.Context(), vaults, opened, retention.Policy{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"writing", "notes"} {
@@ -69,7 +70,7 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 		finishQuestion(t, a, chatID)
 	}
 	clock.Advance(24 * time.Hour)
-	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
 	if err != nil || preview.GetCount() != 2 {
 		t.Fatalf("preview: %+v, %v", preview, err)
 	}
@@ -81,14 +82,11 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 		}
 		return failure
 	}
-	if err := vaults.ApplyDevice(t.Context(), opened, preview, persist); !errors.Is(err, failure) {
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, persist); !errors.Is(err, failure) {
 		t.Fatalf("failed setting: %v", err)
 	}
-	if err := vaults.CheckDevicePreview(t.Context(), opened, preview); err != nil {
-		t.Fatalf("history changed after failed setting: %v", err)
-	}
 	failure = nil
-	if err := vaults.ApplyDevice(t.Context(), opened, preview, persist); err != nil {
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, persist); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"writing", "notes"} {
@@ -107,14 +105,14 @@ func TestDeviceConfirmationRejectsStalePreviewBeforePersisting(t *testing.T) {
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Rename(t.Context(), chatID, "Updated"); err != nil {
 		t.Fatal(err)
 	}
-	err = vaults.ApplyDevice(t.Context(), opened, preview, func(context.Context, retention.Policy) error {
+	err = archive.ApplyDevice(t.Context(), vaults, opened, preview, func(context.Context, retention.Policy) error {
 		t.Fatal("persisted a stale preview")
 		return nil
 	})
@@ -138,13 +136,13 @@ func TestStartupAndForegroundRespectTheConfirmedDevicePolicy(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := vaults.SetRetention(t.Context(), registry, getDayPolicy(t)); err != nil {
+	if err := archive.SetRetention(t.Context(), vaults, registry, getDayPolicy(t)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("startup cleanup: %v", err)
 	}
-	if err := vaults.SetRetention(t.Context(), registry, retention.Policy{}); !errors.Is(err, conversation.ErrConflict) {
+	if err := archive.SetRetention(t.Context(), vaults, registry, retention.Policy{}); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("policy changed without confirmation: %v", err)
 	}
 	next := createQuestion()
@@ -152,7 +150,7 @@ func TestStartupAndForegroundRespectTheConfirmedDevicePolicy(t *testing.T) {
 	begin(t, vaults.GetArchive(t.Context(), "writing"), next)
 	finishQuestion(t, vaults.GetArchive(t.Context(), "writing"), otherID)
 	clock.Advance(24 * time.Hour)
-	if err := vaults.RefreshRetention(t.Context(), registry); err != nil {
+	if err := archive.RefreshRetention(t.Context(), vaults, registry); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := vaults.GetArchive(t.Context(), "writing").GetMessages(t.Context(), archive.Selection{ChatID: otherID}); !errors.Is(err, conversation.ErrMissing) {
@@ -166,16 +164,16 @@ func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) 
 	vaults := archive.NewVaults(func(id string) ports.Records {
 		return records.New(opened.Store().With(domain.VaultID(id)))
 	}, clock)
-	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	opened.LinkBeside(closed)
-	if err := vaults.CheckDevicePreview(t.Context(), opened, preview); !errors.Is(err, conversation.ErrConflict) {
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, rejectPersistence); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("new vault: %v", err)
 	}
 	closed.SetMissing(true)
-	if _, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
+	if _, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("unavailable vault: %v", err)
 	}
 }

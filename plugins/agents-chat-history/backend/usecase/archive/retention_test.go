@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
@@ -29,24 +31,41 @@ func finishQuestion(t *testing.T, a *archive.Archive, id string) {
 	}
 }
 
+func createRetentionVault(t *testing.T, id string) (*archive.Vaults, *hosttest.Vault, *clocktest.Fake) {
+	t.Helper()
+	_, store, clock := createArchive()
+	vaults := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return vaults, hosttest.New(id), clock
+}
+
+func keepPolicy(context.Context, retention.Policy) error {
+	return nil
+}
+
 func TestRetentionPreviewPreservesChats(t *testing.T) {
-	a, _, clock := createArchive()
+	vaults, registry, clock := createRetentionVault(t, "writing")
+	a := vaults.GetArchive(t.Context(), "writing")
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	plan, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t))
+	plan, err := archive.GetDevicePreview(t.Context(), vaults, registry, getDayPolicy(t))
 	if err != nil || plan.GetCount() != 1 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := archive.ApplyRetention(ctx, a, plan); !errors.Is(err, context.Canceled) {
+	if err := archive.ApplyDevice(ctx, vaults, registry, plan, keepPolicy); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel: %v", err)
 	}
 	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 2 {
 		t.Fatalf("canceled preview: %+v", got)
 	}
-	if err := archive.ApplyRetention(t.Context(), a, plan); err != nil {
+	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.GetMessages(t.Context(), archive.Selection{ChatID: chatID, MessageID: answerID}); !errors.Is(err, conversation.ErrMissing) {
@@ -55,11 +74,12 @@ func TestRetentionPreviewPreservesChats(t *testing.T) {
 }
 
 func TestNewQuestionInvalidatesAnOldPreview(t *testing.T) {
-	a, _, clock := createArchive()
+	vaults, registry, clock := createRetentionVault(t, "writing")
+	a := vaults.GetArchive(t.Context(), "writing")
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	plan, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t))
+	plan, err := archive.GetDevicePreview(t.Context(), vaults, registry, getDayPolicy(t))
 	if err != nil || plan.GetCount() != 1 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}
@@ -67,7 +87,7 @@ func TestNewQuestionInvalidatesAnOldPreview(t *testing.T) {
 	next.ParentID = answerID
 	next.Reference = conversation.Reference{RunID: "00000000-0000-4000-8000-000000000006", QuestionID: "00000000-0000-4000-8000-000000000007", AnswerID: "00000000-0000-4000-8000-000000000008"}
 	begin(t, a, next)
-	if err := archive.ApplyRetention(t.Context(), a, plan); !errors.Is(err, conversation.ErrConflict) {
+	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("stale confirmation: %v", err)
 	}
 	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 4 {
@@ -76,19 +96,20 @@ func TestNewQuestionInvalidatesAnOldPreview(t *testing.T) {
 }
 
 func TestRetentionChecksTheVaultAndTheDeadlineAgain(t *testing.T) {
-	a, store, clock := createArchive()
+	vaults, registry, clock := createRetentionVault(t, "writing")
+	a := vaults.GetArchive(t.Context(), "writing")
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
-	plan, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t))
+	plan, err := archive.GetDevicePreview(t.Context(), vaults, registry, getDayPolicy(t))
 	if err != nil || plan.GetCount() != 0 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}
-	other := archive.New("elsewhere", records.New(store), clock)
-	if err := archive.ApplyRetention(t.Context(), other, plan); !errors.Is(err, conversation.ErrConflict) {
+	other, otherRegistry, _ := createRetentionVault(t, "elsewhere")
+	if err := archive.ApplyDevice(t.Context(), other, otherRegistry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("wrong vault: %v", err)
 	}
 	clock.Advance(24 * time.Hour)
-	if err := archive.ApplyRetention(t.Context(), a, plan); !errors.Is(err, conversation.ErrConflict) {
+	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("newly expired chat: %v", err)
 	}
 }

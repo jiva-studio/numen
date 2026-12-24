@@ -2,7 +2,6 @@ package archive
 
 import (
 	"context"
-	"slices"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
@@ -39,35 +38,6 @@ func readRetentionPreview(ctx context.Context, a *Archive, policy retention.Poli
 		return RetentionPlan{}, err
 	}
 	return RetentionPlan{vaultID: a.vaultID, current: a.policy, proposed: policy, revision: catalog.Revision, expired: expired}, nil
-}
-
-// ApplyRetention checks the confirmed preview under the same guard as new messages.
-func ApplyRetention(ctx context.Context, a *Archive, plan RetentionPlan) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if plan.vaultID != a.vaultID || plan.current != a.policy {
-		return conversation.ErrConflict
-	}
-	catalog, err := a.records.ReadCatalog(ctx)
-	if err != nil {
-		return err
-	}
-	if catalog.Revision != plan.revision {
-		return conversation.ErrConflict
-	}
-	expired, err := getExpiredChatIDs(ctx, a, catalog, plan.proposed)
-	if err != nil {
-		return err
-	}
-	if !slices.Equal(expired, plan.expired) {
-		return conversation.ErrConflict
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	a.policy = plan.proposed
-	a.notify()
-	return deleteExpired(ctx, a, &catalog, expired)
 }
 
 // CheckExpiry runs the same check as a history read for a foreground or scheduled refresh.

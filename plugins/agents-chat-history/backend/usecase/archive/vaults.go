@@ -20,7 +20,7 @@ type Vaults struct {
 	queues      map[string]*publicationQueue
 	startExpiry func(*Archive)
 	cancel      context.CancelFunc
-	retention   deviceRetention
+	retention   *deviceRetention
 }
 
 type deviceRetention struct {
@@ -32,7 +32,7 @@ type deviceRetention struct {
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
 		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
-		startExpiry: nil, cancel: nil, retention: deviceRetention{mu: sync.Mutex{}, policy: retention.Policy{}, isLoaded: false}}
+		startExpiry: nil, cancel: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: retention.Policy{}, isLoaded: false}}
 }
 
 func (v *Vaults) Close() error {
@@ -89,7 +89,7 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
 		return
 	}
-	v.prepareExpiry(ctx)
+	prepareExpiry(v, ctx)
 	v.index = index
 	for _, a := range v.stores {
 		if a.isOpen {

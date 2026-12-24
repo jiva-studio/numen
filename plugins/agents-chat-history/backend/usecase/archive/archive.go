@@ -25,12 +25,14 @@ type Archive struct {
 }
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return NewWithRetention(vaultID, records, clock, retention.Policy{})
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]string{}, policy: retention.Policy{}, isOpen: false}
 }
 
 // NewWithRetention opens a vault with its confirmed retention policy.
 func NewWithRetention(vaultID string, records ports.Records, clock ports.Clock, policy retention.Policy) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]string{}, policy: policy, isOpen: false}
+	a := New(vaultID, records, clock)
+	a.policy = policy
+	return a
 }
 
 func (a *Archive) notify() {

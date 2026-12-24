@@ -19,13 +19,13 @@ type deviceRetention struct {
 
 func (h *histories) restoreRetention(policy retention.Policy) {
 	// The host registry may become available after the plugin starts. Each vault checks its policy on access.
-	if err := h.vaults.SetRetention(context.Background(), h.retention.registry, policy); err != nil {
+	if err := archive.SetRetention(context.Background(), h.vaults, h.retention.registry, policy); err != nil {
 		policyfile.ReportRefreshError(err)
 	}
 }
 
 func (h *histories) getRetention(context.Context, struct{}) (api.RetentionSetting, error) {
-	unit, count := h.vaults.GetRetention().GetSetting()
+	unit, count := archive.GetRetention(h.vaults).GetSetting()
 	return api.RetentionSetting{Unit: unit, Count: count}, nil
 }
 
@@ -51,5 +51,5 @@ func (h *histories) confirmRetention(ctx context.Context, req api.ConfirmRetenti
 }
 
 func (h *histories) refreshRetention(ctx context.Context, _ struct{}) (struct{}, error) {
-	return struct{}{}, getError(h.vaults.RefreshRetention(ctx, h.retention.registry))
+	return struct{}{}, getError(archive.RefreshRetention(ctx, h.vaults, h.retention.registry))
 }

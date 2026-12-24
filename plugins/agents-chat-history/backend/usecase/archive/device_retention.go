@@ -24,7 +24,7 @@ func (p DevicePreview) GetCount() int {
 }
 
 // GetDevicePreview checks closed vaults through the same bound store as the shown vault.
-func (v *Vaults) GetDevicePreview(ctx context.Context, registry ports.VaultList, policy retention.Policy) (DevicePreview, error) {
+func GetDevicePreview(ctx context.Context, v *Vaults, registry ports.VaultList, policy retention.Policy) (DevicePreview, error) {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
 	ids, err := getVaultIDs(ctx, registry)
@@ -67,25 +67,13 @@ func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error
 	return ids, nil
 }
 
-// CheckDevicePreview rejects confirmations after a membership, revision or deadline change.
-func (v *Vaults) CheckDevicePreview(ctx context.Context, registry ports.VaultList, confirmed DevicePreview) error {
-	latest, err := v.GetDevicePreview(ctx, registry, confirmed.policy)
-	if err != nil {
-		return err
-	}
-	if !slices.EqualFunc(confirmed.plans, latest.plans, arePlansEqual) {
-		return conversation.ErrConflict
-	}
-	return ctx.Err()
-}
-
 func arePlansEqual(left, right RetentionPlan) bool {
 	return left.vaultID == right.vaultID && left.current == right.current && left.proposed == right.proposed &&
 		left.revision == right.revision && slices.Equal(left.expired, right.expired)
 }
 
 // ApplyDevice commits a confirmed policy only after rechecking every vault under its write guard.
-func (v *Vaults) ApplyDevice(ctx context.Context, registry ports.VaultList, confirmed DevicePreview,
+func ApplyDevice(ctx context.Context, v *Vaults, registry ports.VaultList, confirmed DevicePreview,
 	persist func(context.Context, retention.Policy) error) error {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
