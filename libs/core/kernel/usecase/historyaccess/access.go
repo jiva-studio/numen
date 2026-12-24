@@ -1,4 +1,4 @@
-// Package historyaccess resolves history tool requests against live plugin and vault state.
+// Package historyaccess authorizes history tool requests against live plugin and vault state.
 package historyaccess
 
 import (
@@ -46,9 +46,7 @@ func NewAccess(registry Registry, source Source, settings Settings) Access {
 // GetHistoryAccess resolves the caller against the host's current vault and live provider call.
 func (h Access) GetHistoryAccess(ctx context.Context, callerID, selector string) (plugindomain.HistoryScope, plugindomain.HistoryPolicy, error) {
 	caller, ok := plugindomain.GetCaller(ctx)
-	if !ok || caller.PluginID != callerID || callerID == "" || h.history == nil || h.settings == nil ||
-		(caller.ConnectionID != "" && selector != "" && caller.ConnectionID != selector) ||
-		!h.registry.IsEnabled(callerID) {
+	if !ok || !h.isTrustedCaller(caller, callerID, selector) {
 		return plugindomain.HistoryScope{}, plugindomain.HistoryPolicy{}, errHistoryAccess
 	}
 	vaultID := h.history.GetCurrentVaultID()
@@ -70,6 +68,12 @@ func (h Access) GetHistoryAccess(ctx context.Context, callerID, selector string)
 		return scope, policy, nil
 	}
 	return h.getAgentHistoryAccess(plugins, scope, policy, selector)
+}
+
+func (h Access) isTrustedCaller(caller plugindomain.Caller, callerID, selector string) bool {
+	return callerID != "" && caller.PluginID == callerID && h.history != nil && h.settings != nil &&
+		(caller.ConnectionID == "" || selector == "" || caller.ConnectionID == selector) &&
+		h.registry.IsEnabled(callerID)
 }
 
 func (h Access) getHistoryProvider(plugins []plugindomain.Info) string {

@@ -117,7 +117,7 @@ func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 	lists := OpenRowLists(plugins, settingsDeps, vaultDeps)
 	plugins.Lender.Update(func(l *hostendpoint.Lent) {
 		l.ModelCalls = calls
-		l.GetActiveCall = calls.GetActiveCall
+		l.ActiveCalls = calls
 		if lists != nil {
 			l.RowLists = lists
 		}

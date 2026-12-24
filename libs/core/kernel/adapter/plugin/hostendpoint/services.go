@@ -372,6 +372,11 @@ type ModelCalls interface {
 	Call(ctx context.Context, callerPluginID string, request modelcall.Request, send modelcall.Send) ([]byte, error)
 }
 
+// ActiveCalls resolves callbacks against the provider calls running now.
+type ActiveCalls interface {
+	GetActiveCall(providerID, selector string) (modelcall.ActiveCall, bool)
+}
+
 // RowLists lists the rows of the calling plugin and the values of their row fields.
 type RowLists interface {
 	// ListRows returns the rows of the plugin for the operation in the order of use, without the rows whose

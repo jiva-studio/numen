@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/historyaccess"
 )
 
 const (
@@ -52,7 +53,7 @@ func newHistoryHost() (ToolHost, *historyFixture) {
 		},
 		config: map[string]map[string]any{historyPluginID: {}, mcpPluginID: {}},
 	}
-	host := NewToolHost(nil, f).WithHistoryAccess(f, f)
+	host := NewToolHost(nil, f).WithHistoryAccess(historyaccess.NewAccess(f, f, f))
 	return host, f
 }
 

@@ -26,6 +26,9 @@ func newActiveCalls(currentVault func() domain.VaultID) *activeCalls {
 }
 
 func (a *activeCalls) track(ask callRequest, resolved connection.Resolution, do providerCall) providerCall {
+	if a == nil {
+		return do
+	}
 	return func(ctx context.Context, provider connectionport.Provider, request modelcall.ProviderCall) ([]byte, error) {
 		finish := a.start(ask, resolved, modelcall.IsWindowCall(ctx))
 		defer finish()
