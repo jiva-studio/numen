@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -557,6 +558,41 @@ func (r refusedWhenSet) ListVersions(ctx context.Context, path string) (host.Tex
 	return r.TextVersions.ListVersions(ctx, path)
 }
 
+func newRecordingFollower(w *transcription) *feed.Follower {
+	return feed.New(func(id domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: w.vault.With(id), Store: w.vault.Store().With(id), Pending: pendingjson.Codec{}}
+	}, transcriptionRuns{transcriber: w.transcriber}, w.reports.add)
+}
+
+func TestAFeedUpdateAfterCloseKeepsTheWaitingRecordingPending(t *testing.T) {
+	const next = "Lectures/neap-tide.mp3"
+	w := newTranscription(t, "session-1")
+	vault := w.vault.Vault().ID
+	w.vault.WriteFile(next, "ID3 the bytes of a lecture on the neap tide")
+	follower := newRecordingFollower(w)
+	holdRecordings(t, w)
+	w.transcribe(t, lecture)
+	if err := follower.Execute(t.Context(), vault); err != nil {
+		t.Fatal(err)
+	}
+	if !w.transcriber.IsRunning(vault, next) {
+		t.Fatal("the second recording is missing from the queue")
+	}
+
+	w.transcriber.Close()
+	if err := follower.Execute(t.Context(), vault); err != nil {
+		t.Fatal(err)
+	}
+	content, err := w.vault.Store().Read(t.Context(), feed.PendingFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, ok := (pendingjson.Codec{}).ParseFiles(content)
+	if !ok || !slices.Contains(slices.Collect(maps.Values(files)), next) {
+		t.Errorf("pending files = %v, want the waiting recording %s", files, next)
+	}
+}
+
 func TestTheFeedRetriesARecordingWhoseVersionCheckFailedAfterWaiting(t *testing.T) {
 	const next = "Lectures/neap-tide.mp3"
 	isRefused := &atomic.Bool{}
@@ -569,9 +605,7 @@ func TestTheFeedRetriesARecordingWhoseVersionCheckFailedAfterWaiting(t *testing.
 	vault := w.vault.Vault().ID
 	w.vault.WriteFile(next, "ID3 the bytes of a lecture on the neap tide")
 	w.texts.WriteFile(next, []byte("ID3 the bytes of a lecture on the neap tide"))
-	follower := feed.New(func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: w.vault.With(id), Store: w.vault.Store().With(id), Pending: pendingjson.Codec{}}
-	}, transcriptionRuns{transcriber: w.transcriber}, w.reports.add)
+	follower := newRecordingFollower(w)
 	release := holdRecordings(t, w)
 	w.transcribe(t, lecture)
 	if err := follower.Execute(t.Context(), vault); err != nil {

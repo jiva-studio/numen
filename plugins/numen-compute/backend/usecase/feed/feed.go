@@ -44,7 +44,7 @@ const (
 // Runs starts the transcriptions of the files of a vault.
 type Runs interface {
 	// Start starts the transcription of the file unless one runs or its text is made.
-	// retry marks a deferred start failure before the run ends.
+	// retry marks a deferred start failure or a shutdown cancellation before the run ends.
 	Start(ctx context.Context, vault domain.VaultID, path string, retry func()) (State, error)
 	IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error)
 }

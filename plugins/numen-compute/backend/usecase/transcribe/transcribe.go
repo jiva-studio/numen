@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -139,7 +140,7 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 		}
 		vault = shown
 	}
-	isStarted, err := t.start(ctx, vault, path, true, nil)
+	isStarted, err := t.start(ctx, vault, path, true, runOptions{check: nil, retry: nil})
 	if err != nil {
 		return err
 	}
@@ -150,8 +151,11 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 }
 
 // StartInBackground transcribes the recording as work the plugin started on its own, unless a run has it or its
-// transcript is done. A failed version check after queuing calls retry before the run ends.
+// transcript is done. A failed deferred version check or a run canceled by Close calls retry before the run ends.
 func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string, retry func()) (State, error) {
+	if retry != nil {
+		retry = sync.OnceFunc(retry)
+	}
 	out, err := t.startWithVersionCheck(ctx, vault, path, false, retry)
 	return out.State, err
 }
@@ -171,13 +175,18 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 
 type versionCheck func(context.Context) (bool, error)
 
+type runOptions struct {
+	check versionCheck
+	retry func()
+}
+
 func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, retry func()) (Outcome, error) {
 	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
 	if t.IsRunning(vault, path) {
 		return out, nil
 	}
 	startTask := func(check versionCheck) (Outcome, error) {
-		isStarted, err := t.start(ctx, vault, path, isUserStarted, check)
+		isStarted, err := t.start(ctx, vault, path, isUserStarted, runOptions{check: check, retry: retry})
 		if err != nil {
 			return Outcome{}, err
 		}
@@ -220,7 +229,7 @@ func getTaskID(vault domain.VaultID, path string) string {
 	return "compute-transcription:" + string(vault) + ":" + path
 }
 
-func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, check versionCheck) (bool, error) {
+func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, options runOptions) (bool, error) {
 	taskID := getTaskID(vault, path)
 	isClaimed, err := t.runs.claim(taskID)
 	if err != nil || !isClaimed {
@@ -238,7 +247,11 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, err
 	}
 	t.runs.start(context.WithoutCancel(ctx), taskID, isUserStarted, func(runCtx context.Context) {
-		t.endTask(runCtx, task, t.run(runCtx, vault, path, check))
+		err := t.run(runCtx, vault, path, options.check)
+		if err != nil && runCtx.Err() != nil && options.retry != nil {
+			options.retry()
+		}
+		t.endTask(runCtx, task, err)
 	})
 	return true, nil
 }
