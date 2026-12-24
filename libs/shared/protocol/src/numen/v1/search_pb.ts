@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/search.proto.
  */
 export const file_numen_v1_search: GenFile = /*@__PURE__*/
-  fileDesc("ChVudW1lbi92MS9zZWFyY2gucHJvdG8SCG51bWVuLnYxIkUKElNlYXJjaE5hbWVzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIRCglzZWFyY2hfaWQYAyABKAkiOwoTU2VhcmNoTmFtZXNSZXNwb25zZRIkCgdtYXRjaGVzGAEgAygLMhMubnVtZW4udjEuTmFtZU1hdGNoIp8BCglOYW1lTWF0Y2gSHAoEbm90ZRgBIAEoCzIOLm51bWVuLnYxLk5vdGUSJwoHaGVhZGluZxgCIAEoCzIRLm51bWVuLnYxLkhlYWRpbmdIAIgBARIfCgZyYW5nZXMYAyADKAsyDy5udW1lbi52MS5SYW5nZRIMCgR0eXBlGAQgASgJEhAKCHRhYl9raW5kGAUgASgJQgoKCF9oZWFkaW5nIoYCChFTZWFyY2hUZXh0UmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIiCgRtb2RlGAMgASgOMhQubnVtZW4udjEuU2VhcmNoTW9kZRIRCglzZWFyY2hfaWQYBCABKAkSDQoFa2luZHMYBSADKAkSEwoLcGF0aF9wcmVmaXgYBiABKAkSGgoScmVzdWx0c19wZXJfc291cmNlGAcgASgFEjoKEWNvbGxlY3Rpb25fZmlsdGVyGAggASgLMhoubnVtZW4udjEuQ29sbGVjdGlvbkZpbHRlckgAiAEBQhQKEl9jb2xsZWN0aW9uX2ZpbHRlckoECAkQCkoECAoQCyJyChBDb2xsZWN0aW9uRmlsdGVyEhIKCmNvbGxlY3Rpb24YASABKAkSGQoRZXhjbHVkZV9zb3VyY2VfaWQYAiABKAkSFgoOb25seV9zb3VyY2VfaWQYAyABKAkSFwoPYmVmb3JlX2dyb3VwX2lkGAQgASgJIigKE0NhbmNlbFNlYXJjaFJlcXVlc3QSEQoJc2VhcmNoX2lkGAEgASgJIhYKFENhbmNlbFNlYXJjaFJlc3BvbnNlImEKElNlYXJjaFRleHRSZXNwb25zZRInCgdyZXN1bHRzGAEgAygLMhYubnVtZW4udjEuU2VhcmNoUmVzdWx0EiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIqEDCgxTZWFyY2hSZXN1bHQSDAoEcGF0aBgBIAEoCRIhCgRub3RlGAIgASgLMg4ubnVtZW4udjEuTm90ZUgAiAEBEgwKBHRleHQYAyABKAkSJQoMbWF0Y2hfcmFuZ2VzGAQgAygLMg8ubnVtZW4udjEuUmFuZ2USEwoLcGxhY2VfbGFiZWwYBSABKAkSIwoKYnl0ZV9yYW5nZRgGIAEoCzIPLm51bWVuLnYxLlJhbmdlEhIKCm1hdGNoX2xpbmUYByABKAUSDAoEdHlwZRgIIAEoCRIQCghzZWxlY3RvchgKIAEoCRIQCgh0YWJfa2luZBgLIAEoCRIMCgRraW5kGBAgASgJEg0KBXRpdGxlGBEgASgJEhIKBXNjb3JlGBIgASgBSAGIAQESFQoNaXNfd2hvbGVfZmlsZRgTIAEoCBI6ChFjb2xsZWN0aW9uX3RhcmdldBgUIAEoCzIaLm51bWVuLnYxLkNvbGxlY3Rpb25UYXJnZXRIAogBAUIHCgVfbm90ZUIICgZfc2NvcmVCFAoSX2NvbGxlY3Rpb25fdGFyZ2V0IscBChBDb2xsZWN0aW9uVGFyZ2V0EhEKCXBsdWdpbl9pZBgBIAEoCRISCgpjb2xsZWN0aW9uGAIgASgJEhEKCXNvdXJjZV9pZBgDIAEoCRIQCghzZWxlY3RvchgEIAEoCRIQCghyZXZpc2lvbhgFIAEoBBIKCgJhdBgGIAEoCRIpCgtzb3VyY2Vfc3BhbhgHIAEoCzIPLm51bWVuLnYxLlJhbmdlSACIAQESDgoGYXV0aG9yGAggASgJQg4KDF9zb3VyY2Vfc3BhbiIWChRHZXRJbmRleFN0YXRzUmVxdWVzdCJOCg5FeHRlbnNpb25TdGF0cxIRCglleHRlbnNpb24YASABKAkSFAoMc291cmNlX2NvdW50GAIgASgDEhMKC2NodW5rX2NvdW50GAMgASgDIosCChVHZXRJbmRleFN0YXRzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGcmVjaXBlGAIgASgJEg0KBW1vZGVsGAMgASgJEhIKCmRpbWVuc2lvbnMYBCABKAMSEwoLY2h1bmtfY291bnQYBSABKAMSFAoMdmVjdG9yX2NvdW50GAYgASgDEhQKDHNvdXJjZV9jb3VudBgHIAEoAxIsCgpleHRlbnNpb25zGAggAygLMhgubnVtZW4udjEuRXh0ZW5zaW9uU3RhdHMSFgoOZGF0YWJhc2VfYnl0ZXMYCSABKAMSFAoMdmVjdG9yX2J5dGVzGAogASgDKogBCgpTZWFyY2hNb2RlEhsKF1NFQVJDSF9NT0RFX1VOU1BFQ0lGSUVEEAASFQoRU0VBUkNIX01PREVfV09SRFMQARIXChNTRUFSQ0hfTU9ERV9NRUFOSU5HEAISFQoRU0VBUkNIX01PREVfTkFNRVMQAxIWChJTRUFSQ0hfTU9ERV9IWUJSSUQQBDLFAgoNU2VhcmNoU2VydmljZRJKCgtTZWFyY2hOYW1lcxIcLm51bWVuLnYxLlNlYXJjaE5hbWVzUmVxdWVzdBodLm51bWVuLnYxLlNlYXJjaE5hbWVzUmVzcG9uc2USRwoKU2VhcmNoVGV4dBIbLm51bWVuLnYxLlNlYXJjaFRleHRSZXF1ZXN0GhwubnVtZW4udjEuU2VhcmNoVGV4dFJlc3BvbnNlEk0KDENhbmNlbFNlYXJjaBIdLm51bWVuLnYxLkNhbmNlbFNlYXJjaFJlcXVlc3QaHi5udW1lbi52MS5DYW5jZWxTZWFyY2hSZXNwb25zZRJQCg1HZXRJbmRleFN0YXRzEh4ubnVtZW4udjEuR2V0SW5kZXhTdGF0c1JlcXVlc3QaHy5udW1lbi52MS5HZXRJbmRleFN0YXRzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_note, file_numen_v1_shared]);
+  fileDesc("ChVudW1lbi92MS9zZWFyY2gucHJvdG8SCG51bWVuLnYxIosBChJTZWFyY2hOYW1lc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSEQoJc2VhcmNoX2lkGAMgASgJEg0KBWtpbmRzGAQgAygJEjUKEWNvbGxlY3Rpb25fZmlsdGVyGAUgASgLMhoubnVtZW4udjEuQ29sbGVjdGlvbkZpbHRlciI7ChNTZWFyY2hOYW1lc1Jlc3BvbnNlEiQKB21hdGNoZXMYASADKAsyEy5udW1lbi52MS5OYW1lTWF0Y2gi3AEKCU5hbWVNYXRjaBIcCgRub3RlGAEgASgLMg4ubnVtZW4udjEuTm90ZRInCgdoZWFkaW5nGAIgASgLMhEubnVtZW4udjEuSGVhZGluZ0gAiAEBEh8KBnJhbmdlcxgDIAMoCzIPLm51bWVuLnYxLlJhbmdlEgwKBHR5cGUYBCABKAkSEAoIdGFiX2tpbmQYBSABKAkSLAoGdGFyZ2V0GAYgASgLMhwubnVtZW4udjEuUGx1Z2luU2VhcmNoVGFyZ2V0Eg0KBXRpdGxlGAcgASgJQgoKCF9oZWFkaW5nInwKElBsdWdpblNlYXJjaFRhcmdldBIRCglwbHVnaW5faWQYASABKAkSEgoKY29sbGVjdGlvbhgCIAEoCRIQCghncm91cF9pZBgDIAEoCRIRCglzb3VyY2VfaWQYBCABKAkSCgoCYXQYBSABKAkSDgoGYXV0aG9yGAYgASgJIvEBChFTZWFyY2hUZXh0UmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIiCgRtb2RlGAMgASgOMhQubnVtZW4udjEuU2VhcmNoTW9kZRIRCglzZWFyY2hfaWQYBCABKAkSDQoFa2luZHMYBSADKAkSEwoLcGF0aF9wcmVmaXgYBiABKAkSGgoScmVzdWx0c19wZXJfc291cmNlGAcgASgFEhAKCGdyb3VwX2lkGAggASgJEjUKEWNvbGxlY3Rpb25fZmlsdGVyGAkgASgLMhoubnVtZW4udjEuQ29sbGVjdGlvbkZpbHRlciKFAQoQQ29sbGVjdGlvbkZpbHRlchISCgpjb2xsZWN0aW9uGAEgASgJEhkKEWV4Y2x1ZGVfc291cmNlX2lkGAIgASgJEhYKDm9ubHlfc291cmNlX2lkGAMgASgJEhcKD2JlZm9yZV9ncm91cF9pZBgEIAEoCRIRCglwbHVnaW5faWQYBSABKAkiKAoTQ2FuY2VsU2VhcmNoUmVxdWVzdBIRCglzZWFyY2hfaWQYASABKAkiFgoUQ2FuY2VsU2VhcmNoUmVzcG9uc2UiYQoSU2VhcmNoVGV4dFJlc3BvbnNlEicKB3Jlc3VsdHMYASADKAsyFi5udW1lbi52MS5TZWFyY2hSZXN1bHQSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUi/QIKDFNlYXJjaFJlc3VsdBIMCgRwYXRoGAEgASgJEiEKBG5vdGUYAiABKAsyDi5udW1lbi52MS5Ob3RlSACIAQESDAoEdGV4dBgDIAEoCRIlCgxtYXRjaF9yYW5nZXMYBCADKAsyDy5udW1lbi52MS5SYW5nZRITCgtwbGFjZV9sYWJlbBgFIAEoCRIjCgpieXRlX3JhbmdlGAYgASgLMg8ubnVtZW4udjEuUmFuZ2USEgoKbWF0Y2hfbGluZRgHIAEoBRIMCgR0eXBlGAggASgJEhAKCHNlbGVjdG9yGAogASgJEhAKCHRhYl9raW5kGAsgASgJEgwKBGtpbmQYECABKAkSDQoFdGl0bGUYESABKAkSEgoFc2NvcmUYEiABKAFIAYgBARIVCg1pc193aG9sZV9maWxlGBMgASgIEiwKBnRhcmdldBgUIAEoCzIcLm51bWVuLnYxLlBsdWdpblNlYXJjaFRhcmdldEIHCgVfbm90ZUIICgZfc2NvcmUiFgoUR2V0SW5kZXhTdGF0c1JlcXVlc3QiTgoORXh0ZW5zaW9uU3RhdHMSEQoJZXh0ZW5zaW9uGAEgASgJEhQKDHNvdXJjZV9jb3VudBgCIAEoAxITCgtjaHVua19jb3VudBgDIAEoAyKLAgoVR2V0SW5kZXhTdGF0c1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg4KBnJlY2lwZRgCIAEoCRINCgVtb2RlbBgDIAEoCRISCgpkaW1lbnNpb25zGAQgASgDEhMKC2NodW5rX2NvdW50GAUgASgDEhQKDHZlY3Rvcl9jb3VudBgGIAEoAxIUCgxzb3VyY2VfY291bnQYByABKAMSLAoKZXh0ZW5zaW9ucxgIIAMoCzIYLm51bWVuLnYxLkV4dGVuc2lvblN0YXRzEhYKDmRhdGFiYXNlX2J5dGVzGAkgASgDEhQKDHZlY3Rvcl9ieXRlcxgKIAEoAyqIAQoKU2VhcmNoTW9kZRIbChdTRUFSQ0hfTU9ERV9VTlNQRUNJRklFRBAAEhUKEVNFQVJDSF9NT0RFX1dPUkRTEAESFwoTU0VBUkNIX01PREVfTUVBTklORxACEhUKEVNFQVJDSF9NT0RFX05BTUVTEAMSFgoSU0VBUkNIX01PREVfSFlCUklEEAQyxQIKDVNlYXJjaFNlcnZpY2USSgoLU2VhcmNoTmFtZXMSHC5udW1lbi52MS5TZWFyY2hOYW1lc1JlcXVlc3QaHS5udW1lbi52MS5TZWFyY2hOYW1lc1Jlc3BvbnNlEkcKClNlYXJjaFRleHQSGy5udW1lbi52MS5TZWFyY2hUZXh0UmVxdWVzdBocLm51bWVuLnYxLlNlYXJjaFRleHRSZXNwb25zZRJNCgxDYW5jZWxTZWFyY2gSHS5udW1lbi52MS5DYW5jZWxTZWFyY2hSZXF1ZXN0Gh4ubnVtZW4udjEuQ2FuY2VsU2VhcmNoUmVzcG9uc2USUAoNR2V0SW5kZXhTdGF0cxIeLm51bWVuLnYxLkdldEluZGV4U3RhdHNSZXF1ZXN0Gh8ubnVtZW4udjEuR2V0SW5kZXhTdGF0c1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_note, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.SearchNamesRequest
@@ -44,6 +44,18 @@ export type SearchNamesRequest = Message<"numen.v1.SearchNamesRequest"> & {
    * @generated from field: string search_id = 3;
    */
   searchId: string;
+
+  /**
+   * Empty selects the ordinary vault names.
+   *
+   * @generated from field: repeated string kinds = 4;
+   */
+  kinds: string[];
+
+  /**
+   * @generated from field: numen.v1.CollectionFilter collection_filter = 5;
+   */
+  collectionFilter?: CollectionFilter | undefined;
 };
 
 /**
@@ -115,6 +127,18 @@ export type NameMatch = Message<"numen.v1.NameMatch"> & {
    * @generated from field: string tab_kind = 5;
    */
   tabKind: string;
+
+  /**
+   * A plugin name identifies its source without a note.
+   *
+   * @generated from field: numen.v1.PluginSearchTarget target = 6;
+   */
+  target?: PluginSearchTarget | undefined;
+
+  /**
+   * @generated from field: string title = 7;
+   */
+  title: string;
 };
 
 /**
@@ -123,6 +147,48 @@ export type NameMatch = Message<"numen.v1.NameMatch"> & {
  */
 export const NameMatchSchema: GenMessage<NameMatch> = /*@__PURE__*/
   messageDesc(file_numen_v1_search, 2);
+
+/**
+ * @generated from message numen.v1.PluginSearchTarget
+ */
+export type PluginSearchTarget = Message<"numen.v1.PluginSearchTarget"> & {
+  /**
+   * @generated from field: string plugin_id = 1;
+   */
+  pluginId: string;
+
+  /**
+   * @generated from field: string collection = 2;
+   */
+  collection: string;
+
+  /**
+   * @generated from field: string group_id = 3;
+   */
+  groupId: string;
+
+  /**
+   * @generated from field: string source_id = 4;
+   */
+  sourceId: string;
+
+  /**
+   * @generated from field: string at = 5;
+   */
+  at: string;
+
+  /**
+   * @generated from field: string author = 6;
+   */
+  author: string;
+};
+
+/**
+ * Describes the message numen.v1.PluginSearchTarget.
+ * Use `create(PluginSearchTargetSchema)` to create a new message.
+ */
+export const PluginSearchTargetSchema: GenMessage<PluginSearchTarget> = /*@__PURE__*/
+  messageDesc(file_numen_v1_search, 3);
 
 /**
  * @generated from message numen.v1.SearchTextRequest
@@ -154,8 +220,7 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
   searchId: string;
 
   /**
-   * The source kinds to search. A collection filter restricts the collection kind.
-   * An empty list keeps the window's file and note scope.
+   * Empty selects ordinary vault sources.
    *
    * @generated from field: repeated string kinds = 5;
    */
@@ -179,9 +244,14 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
   resultsPerSource: number;
 
   /**
-   * The host resolves the owner from the caller's authorized collection.
+   * Restrict plugin results to one group.
    *
-   * @generated from field: optional numen.v1.CollectionFilter collection_filter = 8;
+   * @generated from field: string group_id = 8;
+   */
+  groupId: string;
+
+  /**
+   * @generated from field: numen.v1.CollectionFilter collection_filter = 9;
    */
   collectionFilter?: CollectionFilter | undefined;
 };
@@ -191,7 +261,7 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
  * Use `create(SearchTextRequestSchema)` to create a new message.
  */
 export const SearchTextRequestSchema: GenMessage<SearchTextRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 3);
+  messageDesc(file_numen_v1_search, 4);
 
 /**
  * @generated from message numen.v1.CollectionFilter
@@ -203,15 +273,11 @@ export type CollectionFilter = Message<"numen.v1.CollectionFilter"> & {
   collection: string;
 
   /**
-   * Exclude one source before ranking.
-   *
    * @generated from field: string exclude_source_id = 2;
    */
   excludeSourceId: string;
 
   /**
-   * Restrict the search to one source and groups before the anchor.
-   *
    * @generated from field: string only_source_id = 3;
    */
   onlySourceId: string;
@@ -220,6 +286,11 @@ export type CollectionFilter = Message<"numen.v1.CollectionFilter"> & {
    * @generated from field: string before_group_id = 4;
    */
   beforeGroupId: string;
+
+  /**
+   * @generated from field: string plugin_id = 5;
+   */
+  pluginId: string;
 };
 
 /**
@@ -227,7 +298,7 @@ export type CollectionFilter = Message<"numen.v1.CollectionFilter"> & {
  * Use `create(CollectionFilterSchema)` to create a new message.
  */
 export const CollectionFilterSchema: GenMessage<CollectionFilter> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 4);
+  messageDesc(file_numen_v1_search, 5);
 
 /**
  * @generated from message numen.v1.CancelSearchRequest
@@ -244,7 +315,7 @@ export type CancelSearchRequest = Message<"numen.v1.CancelSearchRequest"> & {
  * Use `create(CancelSearchRequestSchema)` to create a new message.
  */
 export const CancelSearchRequestSchema: GenMessage<CancelSearchRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 5);
+  messageDesc(file_numen_v1_search, 6);
 
 /**
  * @generated from message numen.v1.CancelSearchResponse
@@ -257,7 +328,7 @@ export type CancelSearchResponse = Message<"numen.v1.CancelSearchResponse"> & {
  * Use `create(CancelSearchResponseSchema)` to create a new message.
  */
 export const CancelSearchResponseSchema: GenMessage<CancelSearchResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 6);
+  messageDesc(file_numen_v1_search, 7);
 
 /**
  * @generated from message numen.v1.SearchTextResponse
@@ -281,7 +352,7 @@ export type SearchTextResponse = Message<"numen.v1.SearchTextResponse"> & {
  * Use `create(SearchTextResponseSchema)` to create a new message.
  */
 export const SearchTextResponseSchema: GenMessage<SearchTextResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 7);
+  messageDesc(file_numen_v1_search, 8);
 
 /**
  * SearchResult is what a search returns: the text around a hit, and where it came
@@ -291,7 +362,7 @@ export const SearchTextResponseSchema: GenMessage<SearchTextResponse> = /*@__PUR
  */
 export type SearchResult = Message<"numen.v1.SearchResult"> & {
   /**
-   * The file the text was read out of, as the vault calls it. Empty for a collection.
+   * The file the text was read out of, as the vault calls it.
    *
    * @generated from field: string path = 1;
    */
@@ -400,11 +471,9 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
   isWholeFile: boolean;
 
   /**
-   * A passage owned by a plugin in the current vault.
-   *
-   * @generated from field: optional numen.v1.CollectionTarget collection_target = 20;
+   * @generated from field: numen.v1.PluginSearchTarget target = 20;
    */
-  collectionTarget?: CollectionTarget | undefined;
+  target?: PluginSearchTarget | undefined;
 };
 
 /**
@@ -412,68 +481,6 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
  * Use `create(SearchResultSchema)` to create a new message.
  */
 export const SearchResultSchema: GenMessage<SearchResult> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 8);
-
-/**
- * CollectionTarget identifies the source and passage independently of any file.
- *
- * @generated from message numen.v1.CollectionTarget
- */
-export type CollectionTarget = Message<"numen.v1.CollectionTarget"> & {
-  /**
-   * @generated from field: string plugin_id = 1;
-   */
-  pluginId: string;
-
-  /**
-   * @generated from field: string collection = 2;
-   */
-  collection: string;
-
-  /**
-   * @generated from field: string source_id = 3;
-   */
-  sourceId: string;
-
-  /**
-   * The owner's passage identifier. Empty for the source title.
-   *
-   * @generated from field: string selector = 4;
-   */
-  selector: string;
-
-  /**
-   * The source revision that supplied the text.
-   *
-   * @generated from field: uint64 revision = 5;
-   */
-  revision: bigint;
-
-  /**
-   * The date of the passage in UTC, in RFC 3339.
-   *
-   * @generated from field: string at = 6;
-   */
-  at: string;
-
-  /**
-   * The span in the original passage, in UTF-16 code units.
-   *
-   * @generated from field: optional numen.v1.Range source_span = 7;
-   */
-  sourceSpan?: Range | undefined;
-
-  /**
-   * @generated from field: string author = 8;
-   */
-  author: string;
-};
-
-/**
- * Describes the message numen.v1.CollectionTarget.
- * Use `create(CollectionTargetSchema)` to create a new message.
- */
-export const CollectionTargetSchema: GenMessage<CollectionTarget> = /*@__PURE__*/
   messageDesc(file_numen_v1_search, 9);
 
 /**

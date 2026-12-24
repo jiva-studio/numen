@@ -85,11 +85,6 @@ func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
 		return nil, errNoLibrary
 	}
 	found, err := u.search.SearchText(ctx, query)
-	if errors.Is(err, host.ErrInvalidQuery) && len(in.Kinds) == 0 && !in.IncludeCurrentChat && query.CollectionFilter != nil {
-		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
-		query.CollectionFilter = nil
-		found, err = u.search.SearchText(ctx, query)
-	}
 	if err != nil {
 		return nil, fmt.Errorf("search the library: %w", err)
 	}
@@ -138,7 +133,7 @@ func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQu
 }
 
 func getCollectionFilter(in Query) *host.CollectionFilter {
-	filter := &host.CollectionFilter{Collection: "chats", ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
+	filter := &host.CollectionFilter{PluginID: "md.numen.agents.chat.history", Collection: "chats", ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
 	if in.IncludeCurrentChat {
 		filter.ExcludeSourceID = ""
 		filter.OnlySourceID = in.CurrentChatID
@@ -168,7 +163,7 @@ func getChatMatch(result host.SearchResult) (Match, error) {
 	if target.PluginID != "md.numen.agents.chat.history" || target.Collection != "chats" || result.Path != "" {
 		return Match{}, errInvalidChat
 	}
-	uri, err := chataddress.Format(target.SourceID, target.Selector)
+	uri, err := chataddress.Format(target.GroupID, target.SourceID)
 	if err != nil {
 		return Match{}, errInvalidChat
 	}

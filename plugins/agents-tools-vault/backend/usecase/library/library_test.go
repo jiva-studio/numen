@@ -74,24 +74,19 @@ func TestImplicitSearchKeepsFileAndNoteResults(t *testing.T) {
 	}
 }
 
-func TestImplicitSearchRetriesFilesOnAnUnsupportedCollection(t *testing.T) {
-	var queries []host.SearchResultQuery
+func TestImplicitSearchReportsInvalidQuery(t *testing.T) {
+	calls := 0
 	search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
-		queries = append(queries, query)
-		if query.CollectionFilter != nil {
-			return nil, host.ErrInvalidQuery
+		calls++
+		if query.CollectionFilter == nil {
+			t.Fatal("missing collection filter")
 		}
-		return []host.SearchResult{{Path: "book.epub", Text: "wolves"}}, nil
+		return nil, host.ErrInvalidQuery
 	}}
 	uc := New(nil, nil, nil, nil, search)
-	found, err := uc.Search(t.Context(), Query{Query: "wolves", CurrentChatID: "active", RunID: "run", Limit: 2})
-	if err != nil || len(found) != 1 || found[0].File == nil || found[0].File.Path != "book.epub" {
-		t.Fatalf("file fallback: %+v, %v", found, err)
-	}
-	if len(queries) != 2 || queries[0].CollectionFilter == nil || queries[1].CollectionFilter != nil ||
-		!slices.Equal(queries[1].Kinds, []domain.SourceKind{domain.KindNote, domain.KindFile}) ||
-		queries[1].Limit != 2 || queries[1].Query != "wolves" {
-		t.Fatalf("fallback scope: %+v", queries)
+	_, err := uc.Search(t.Context(), Query{Query: "wolves", CurrentChatID: "active", RunID: "run", Limit: 2})
+	if !errors.Is(err, host.ErrInvalidQuery) || calls != 1 {
+		t.Fatalf("search calls = %d, error = %v", calls, err)
 	}
 }
 
@@ -120,9 +115,9 @@ func TestSearchDoesNotRetryAnExplicitOrDeniedScope(t *testing.T) {
 func TestSearchPassesTheCurrentChatBeforeSelectingCandidates(t *testing.T) {
 	for _, earlier := range []bool{false, true} {
 		search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
-			want := host.CollectionFilter{Collection: "chats", ExcludeSourceID: "active"}
+			want := host.CollectionFilter{PluginID: "md.numen.agents.chat.history", Collection: "chats", ExcludeSourceID: "active"}
 			if earlier {
-				want = host.CollectionFilter{Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"}
+				want = host.CollectionFilter{PluginID: "md.numen.agents.chat.history", Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"}
 			}
 			if query.CollectionFilter == nil || *query.CollectionFilter != want ||
 				query.Limit != 1 || !slices.Equal(query.Kinds, []domain.SourceKind{"collection"}) {
@@ -143,9 +138,9 @@ func TestSearchKeepsRankedFileAndChatAddresses(t *testing.T) {
 	const chatID = "00000000-0000-4000-8000-000000000001"
 	const messageID = "00000000-0000-4000-8000-000000000002"
 	target := host.CollectionTarget{PluginID: "md.numen.agents.chat.history", Collection: "chats",
-		SourceID: chatID, Selector: messageID, Author: "user", At: "2026-12-24T09:00:00Z", Revision: 2}
+		GroupID: chatID, SourceID: messageID, Author: "user", At: "2026-12-24T09:00:00Z"}
 	title := target
-	title.Selector = ""
+	title.SourceID = ""
 	results := []host.SearchResult{
 		{Collection: &target, Title: "Wolves", Text: "a pack of canines"},
 		{Path: "atlas.pdf", Start: 2, Length: 3, Selector: `{"page":4}`},

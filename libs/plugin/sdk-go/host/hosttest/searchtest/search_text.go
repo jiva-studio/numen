@@ -53,7 +53,7 @@ func getSearchSource(result host.SearchResult, query host.SearchResultQuery) (st
 		return result.Path, notesdomain.HasPathPrefix(result.Path, query.PathPrefix) &&
 			hasKind(result.Path, query.Kinds)
 	}
-	id := result.Collection.SourceID
+	id := result.Collection.GroupID
 	filter := query.CollectionFilter
 	if query.PathPrefix != "" || !slices.Contains(query.Kinds, "collection") || filter == nil {
 		return "", false

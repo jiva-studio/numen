@@ -201,7 +201,9 @@ type NearestQuery struct {
 	// Kinds are the kinds of source to search, KindNote or KindFile. Empty means every kind.
 	Kinds []domain.SourceKind
 	// PathPrefix limits the search to the sources whose path starts with it, relative to the vault.
-	PathPrefix string
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
 	// Floor is the cosine similarity a chunk reaches at least; zero applies the floor of the vault.
 	Floor float64
 }
@@ -251,6 +253,7 @@ type SearchResultQuery struct {
 //
 //numen:api
 type CollectionFilter struct {
+	PluginID        string
 	Collection      string
 	ExcludeSourceID string
 	OnlySourceID    string
@@ -263,9 +266,8 @@ type CollectionFilter struct {
 type CollectionTarget struct {
 	PluginID   string
 	Collection string
+	GroupID    string
 	SourceID   string
-	Selector   string
-	Revision   uint64
 	At         string
 	Author     string
 }

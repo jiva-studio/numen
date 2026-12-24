@@ -77,9 +77,9 @@ func TestLibrarySearchExcludesTheCurrentChatBeforeTheLimit(t *testing.T) {
 	const old = "00000000-0000-4000-8000-000000000001"
 	const reply = "00000000-0000-4000-8000-000000000002"
 	target := host.CollectionTarget{PluginID: "md.numen.agents.chat.history", Collection: "chats",
-		SourceID: old, Selector: reply, At: "2026-12-24T10:00:00Z", Author: "agent", Revision: 2}
+		GroupID: old, SourceID: reply, At: "2026-12-24T10:00:00Z", Author: "agent"}
 	current := target
-	current.SourceID = "active"
+	current.GroupID = "active"
 	_, registry := newRecordedSearch(t, hosttest.New(testVault), []host.SearchResult{
 		{Collection: &current, Text: "wolves"}, {Collection: &target, Text: "wolves in the forest", Title: "Atlas"},
 	})
