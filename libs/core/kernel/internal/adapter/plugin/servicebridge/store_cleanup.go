@@ -45,37 +45,57 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 	if vaultID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
 		return plugin.ErrPrivateStore
 	}
-	if err := s.call(ctx, vaultID, owner, owner, protocol.PrepareStoreDelete); err != nil {
+	holder := plugin.GetHolder(ctx, "delete plugin data")
+	targets, err := s.openTargets(ctx, owner, holder)
+	defer s.releaseTargets(targets, holder)
+	if err != nil {
 		return err
 	}
-	if err := s.invalidate(ctx, vaultID, owner); err != nil {
+	if err := s.call(ctx, vaultID, owner, targets[0], protocol.PrepareStoreDelete); err != nil {
 		return err
+	}
+	for _, target := range targets[1:] {
+		if err := s.call(ctx, vaultID, owner, target, protocol.InvalidateStore); err != nil {
+			return err
+		}
 	}
 	if err := removeSources(); err != nil {
 		return err
 	}
-	return s.call(ctx, vaultID, owner, owner, protocol.FinishStoreDelete)
+	return s.call(ctx, vaultID, owner, targets[0], protocol.FinishStoreDelete)
 }
 
-func (s *StoreCleanup) invalidate(ctx context.Context, vaultID domain.VaultID, owner string) error {
+type cleanupTarget struct {
+	id       string
+	endpoint transport.Endpoint
+}
+
+func (s *StoreCleanup) openTargets(ctx context.Context, owner string, holder plugin.Holder) ([]cleanupTarget, error) {
+	ids := []string{owner}
 	for _, info := range s.plugins.GetPluginInfos() {
-		if !slices.Contains(info.Capabilities, bridge.CapabilityStoreCleanup) {
-			continue
-		}
-		if err := s.call(ctx, vaultID, owner, info.ID, protocol.InvalidateStore); err != nil {
-			return err
+		if slices.Contains(info.Capabilities, bridge.CapabilityStoreCleanup) {
+			ids = append(ids, info.ID)
 		}
 	}
-	return nil
+	targets := make([]cleanupTarget, 0, len(ids))
+	for _, id := range ids {
+		endpoint, err := s.starter.EnsureActive(ctx, id, holder)
+		if err != nil {
+			return targets, fmt.Errorf("start %s for cleanup: %w", id, err)
+		}
+		targets = append(targets, cleanupTarget{id: id, endpoint: endpoint})
+	}
+	return targets, nil
 }
 
-func (s *StoreCleanup) call(ctx context.Context, vaultID domain.VaultID, owner, pluginID, path string) error {
-	holder := plugin.GetHolder(ctx, "delete plugin data")
-	endpoint, err := s.starter.EnsureActive(ctx, pluginID, holder)
-	if err != nil {
-		return err
+func (s *StoreCleanup) releaseTargets(targets []cleanupTarget, holder plugin.Holder) {
+	for _, target := range targets {
+		s.starter.Release(target.id, target.endpoint.Token, holder)
 	}
-	defer s.starter.Release(pluginID, endpoint.Token, holder)
+}
+
+func (s *StoreCleanup) call(ctx context.Context, vaultID domain.VaultID, owner string, target cleanupTarget, path string) error {
+	endpoint := target.endpoint
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transport.GetBaseURL(endpoint)+path, nil)
 	if err != nil {
 		return err
@@ -91,7 +111,7 @@ func (s *StoreCleanup) call(ctx context.Context, vaultID domain.VaultID, owner, 
 		return err
 	}
 	if res.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("clean up %s: %s", pluginID, res.Status)
+		return fmt.Errorf("clean up %s: %s", target.id, res.Status)
 	}
 	return nil
 }

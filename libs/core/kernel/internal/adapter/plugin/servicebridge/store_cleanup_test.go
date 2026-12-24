@@ -54,7 +54,6 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 	}))
 	defer server.Close()
 	h.endpoints["owner"] = endpointOf(t, server, "token")
-	h.endpoints["agent"] = endpointOf(t, server, "token")
 	cleanup := NewStoreCleanup(h, h)
 	removeSources := func() error {
 		h.mu.Lock()
@@ -62,6 +61,13 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 		h.calls = append(h.calls, "remove sources")
 		return nil
 	}
+	if err := cleanup.Delete(t.Context(), "one", "owner", removeSources); err == nil {
+		t.Fatal("accepted an unavailable dependency")
+	}
+	if calls := h.getCalls(); len(calls) != 0 || h.getReleasedCount() != 1 {
+		t.Fatalf("an unavailable dependency reached the archive: %v", calls)
+	}
+	h.endpoints["agent"] = endpointOf(t, server, "token")
 	if err := cleanup.Delete(t.Context(), "one", "owner", removeSources); err == nil {
 		t.Fatal("accepted an unsuccessful invalidation")
 	}
