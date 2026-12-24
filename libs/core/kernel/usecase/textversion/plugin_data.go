@@ -13,10 +13,15 @@ import (
 // PluginData is the folders plugins keep in a vault's store, `.numen/<plugin id>/`,
 // and the records of the text versions whose files they hold.
 type PluginData struct {
-	versions      versionDeleter
-	stores        pluginport.PluginStores
-	cleanup       StoreCleanup
-	removeSources func(context.Context, domain.Vault, string) error
+	versions   versionDeleter
+	stores     pluginport.PluginStores
+	cleanup    StoreCleanup
+	getSources func() SourceRemoval
+}
+
+// SourceRemoval removes one plugin's indexed sources from a vault.
+type SourceRemoval interface {
+	RemoveOwner(ctx context.Context, v domain.Vault, owner string) error
 }
 
 // StoreCleanup coordinates a protected folder with its owner and dependent plugins.
@@ -38,12 +43,12 @@ type versionDeleter interface {
 // NewPluginData is the plugin folders opened through stores, with the text
 // versions recorded in versions.
 func NewPluginData(versions *Versions, stores pluginport.PluginStores) *PluginData {
-	return &PluginData{versions: versions, stores: stores, cleanup: nil, removeSources: nil}
+	return &PluginData{versions: versions, stores: stores, cleanup: nil, getSources: nil}
 }
 
 // WithSourceRemoval includes the plugin's indexed sources in Delete data.
-func (u *PluginData) WithSourceRemoval(remove func(context.Context, domain.Vault, string) error) *PluginData {
-	return &PluginData{versions: u.versions, stores: u.stores, cleanup: u.cleanup, removeSources: remove}
+func (u *PluginData) WithSourceRemoval(get func() SourceRemoval) *PluginData {
+	return &PluginData{versions: u.versions, stores: u.stores, cleanup: u.cleanup, getSources: get}
 }
 
 // GetPluginData is the size of the plugin's folder in the vault.
@@ -85,7 +90,7 @@ func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, plugin
 			return plugin.ErrPrivateStore
 		}
 		remove := func() error {
-			return u.deleteSources(ctx, v, pluginID)
+			return u.removeSources(ctx, v, pluginID)
 		}
 		if err := u.cleanup.Delete(ctx, v.ID, pluginID, remove); err != nil {
 			return err
@@ -104,17 +109,21 @@ func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, plugin
 	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
 		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
 	}
-	if err := u.deleteSources(ctx, v, pluginID); err != nil {
+	if err := u.removeSources(ctx, v, pluginID); err != nil {
 		return err
 	}
 	return u.versions.DeletePluginVersions(ctx, v, pluginID)
 }
 
-func (u *PluginData) deleteSources(ctx context.Context, v domain.Vault, pluginID string) error {
-	if u.removeSources == nil {
+func (u *PluginData) removeSources(ctx context.Context, v domain.Vault, pluginID string) error {
+	if u.getSources == nil {
 		return nil
 	}
-	if err := u.removeSources(ctx, v, pluginID); err != nil {
+	sources := u.getSources()
+	if sources == nil {
+		return nil
+	}
+	if err := sources.RemoveOwner(ctx, v, pluginID); err != nil {
 		return fmt.Errorf("delete sources of %s: %w", pluginID, err)
 	}
 	return nil
