@@ -47,7 +47,9 @@ func Mount(s *server.Server) error {
 	s.AddCloser(vaults.Close)
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
-	history := &histories{vaults: vaults, retention: deviceRetention{registry: host.NewHost(endpoint).Vaults, store: store}}
+	history := &histories{vaults: vaults, retention: deviceRetention{
+		registry: host.NewHost(endpoint).Vaults, store: store, confirmation: new(archive.DeviceConfirmation),
+	}}
 	history.restoreRetention(policy)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
 	methods := s.NewAPI(api.Service)
@@ -60,7 +62,7 @@ func Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
 	server.Handle(methods, api.MethodGetRetention, history.getRetention)
-	server.Handle(methods, api.MethodPreviewRetention, history.previewRetention)
+	server.Handle(methods, api.MethodPreviewRetention, history.getRetentionPreview)
 	server.Handle(methods, api.MethodConfirmRetention, history.confirmRetention)
 	server.Handle(methods, api.MethodRefreshRetention, history.refreshRetention)
 	server.Stream(methods, api.MethodWatchChanges, history.watchChanges)

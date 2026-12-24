@@ -25,9 +25,7 @@ func (v *Vaults) SetRetention(ctx context.Context, registry ports.VaultList, pol
 		v.mu.Unlock()
 		return conversation.ErrConflict
 	}
-	if v.ctx == nil {
-		v.ctx, v.cancel = context.WithCancel(ctx)
-	}
+	v.prepareExpiry(ctx)
 	v.retention.policy = policy
 	v.retention.isLoaded = true
 	v.mu.Unlock()
@@ -57,9 +55,14 @@ func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 	return nil
 }
 
-func (v *Vaults) startExpiry(a *Archive) {
-	if v.ctx != nil {
-		go runExpiry(v.ctx, a)
+func (v *Vaults) prepareExpiry(ctx context.Context) {
+	if v.startExpiry != nil {
+		return
+	}
+	lifetime, cancel := context.WithCancel(ctx)
+	v.cancel = cancel
+	v.startExpiry = func(a *Archive) {
+		go runExpiry(lifetime, a)
 	}
 }
 

@@ -2,9 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
-	"log/slog"
-	"sync"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -15,17 +12,15 @@ import (
 )
 
 type deviceRetention struct {
-	registry ports.VaultList
-	store    policyfile.Store
-	mu       sync.Mutex
-	token    string
-	preview  archive.DevicePreview
+	registry     ports.VaultList
+	store        policyfile.Store
+	confirmation *archive.DeviceConfirmation
 }
 
 func (h *histories) restoreRetention(policy retention.Policy) {
 	// The host registry may become available after the plugin starts. Each vault checks its policy on access.
 	if err := h.vaults.SetRetention(context.Background(), h.retention.registry, policy); err != nil {
-		slog.Warn("chat retention refresh failed", "error", err)
+		policyfile.ReportRefreshError(err)
 	}
 }
 
@@ -34,34 +29,22 @@ func (h *histories) getRetention(context.Context, struct{}) (api.RetentionSettin
 	return api.RetentionSetting{Unit: unit, Count: count}, nil
 }
 
-func (h *histories) previewRetention(ctx context.Context, req api.RetentionSetting) (api.PreviewRetentionResponse, error) {
+func (h *histories) getRetentionPreview(ctx context.Context, req api.RetentionSetting) (api.PreviewRetentionResponse, error) {
 	policy, err := retention.ReadPolicy(req.Unit, req.Count)
 	if err != nil || req.Unit == "" {
 		return api.PreviewRetentionResponse{}, getError(conversation.ErrInvalid)
 	}
 	device := &h.retention
-	device.mu.Lock()
-	defer device.mu.Unlock()
-	preview, err := h.vaults.GetDevicePreview(ctx, device.registry, policy)
+	token, count, err := device.confirmation.GetPreview(ctx, h.vaults, device.registry, policy, policyfile.CreateToken)
 	if err != nil {
 		return api.PreviewRetentionResponse{}, getError(err)
 	}
-	device.token = rand.Text()
-	device.preview = preview
-	return api.PreviewRetentionResponse{Token: device.token, AffectedCount: preview.GetCount()}, nil
+	return api.PreviewRetentionResponse{Token: token, AffectedCount: count}, nil
 }
 
 func (h *histories) confirmRetention(ctx context.Context, req api.ConfirmRetentionRequest) (api.RetentionSetting, error) {
 	device := &h.retention
-	device.mu.Lock()
-	defer device.mu.Unlock()
-	if req.Token == "" || req.Token != device.token {
-		return api.RetentionSetting{}, getError(conversation.ErrConflict)
-	}
-	preview := device.preview
-	device.token = ""
-	device.preview = archive.DevicePreview{}
-	if err := h.vaults.ApplyDevice(ctx, device.registry, preview, device.store.Save); err != nil {
+	if err := device.confirmation.Confirm(ctx, h.vaults, device.registry, req.Token, device.store.Save); err != nil {
 		return api.RetentionSetting{}, getError(err)
 	}
 	return h.getRetention(ctx, struct{}{})

@@ -26,7 +26,9 @@ func createRetentionService(t *testing.T, dir string) *histories {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &histories{vaults: vaults, retention: deviceRetention{registry: registry, store: store}}
+	h := &histories{vaults: vaults, retention: deviceRetention{
+		registry: registry, store: store, confirmation: new(archive.DeviceConfirmation),
+	}}
 	h.restoreRetention(policy)
 	return h
 }
@@ -35,12 +37,12 @@ func TestRetentionRequiresTheLatestPreviewAndRestoresTheConfirmedSetting(t *test
 	dir := t.TempDir()
 	h := createRetentionService(t, dir)
 	ctx := t.Context()
-	previous, err := h.previewRetention(ctx, api.RetentionSetting{Unit: "days", Count: 1})
+	previous, err := h.getRetentionPreview(ctx, api.RetentionSetting{Unit: "days", Count: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := api.RetentionSetting{Unit: "months", Count: 6}
-	preview, err := h.previewRetention(ctx, want)
+	preview, err := h.getRetentionPreview(ctx, want)
 	if err != nil || preview.Token == "" || preview.AffectedCount != 0 {
 		t.Fatalf("preview: %+v, %v", preview, err)
 	}

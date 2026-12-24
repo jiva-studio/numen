@@ -44,16 +44,11 @@ func (p Policy) GetExpiry(lastMessageAt time.Time) (time.Time, bool) {
 	last := lastMessageAt.UTC()
 	// A period longer than the entire date range cannot expire within it.
 	const years = 10000
-	var expiry time.Time
-	if p.unit == "days" {
-		if p.count > years*366 {
-			return time.Time{}, false
-		}
-		expiry = last.AddDate(0, 0, p.count)
-	} else {
-		if p.count > years*12 {
-			return time.Time{}, false
-		}
+	if p.unit == "days" && p.count > years*366 || p.unit == "months" && p.count > years*12 {
+		return time.Time{}, false
+	}
+	expiry := last.AddDate(0, 0, p.count)
+	if p.unit == "months" {
 		expiry = addMonths(last, p.count)
 	}
 	if expiry.Year() >= years {

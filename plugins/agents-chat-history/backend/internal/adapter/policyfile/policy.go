@@ -3,9 +3,11 @@ package policyfile
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -23,6 +25,14 @@ type setting struct {
 
 func New(directory string) Store {
 	return Store{path: filepath.Join(directory, "retention.json")}
+}
+
+func CreateToken() string {
+	return rand.Text()
+}
+
+func ReportRefreshError(err error) {
+	slog.Warn("chat retention refresh failed", "error", err)
 }
 
 func (s Store) Read() (retention.Policy, error) {

@@ -10,17 +10,17 @@ import (
 
 // Vaults gives all windows of a vault the same write guard and change stream.
 type Vaults struct {
-	mu        sync.Mutex
-	stores    map[string]*Archive
-	open      func(string) ports.Records
-	clock     ports.Clock
-	done      chan struct{}
-	search    SearchPreference
-	index     ports.Index
-	queues    map[string]*publicationQueue
-	ctx       context.Context
-	cancel    context.CancelFunc
-	retention deviceRetention
+	mu          sync.Mutex
+	stores      map[string]*Archive
+	open        func(string) ports.Records
+	clock       ports.Clock
+	done        chan struct{}
+	search      SearchPreference
+	index       ports.Index
+	queues      map[string]*publicationQueue
+	startExpiry func(*Archive)
+	cancel      context.CancelFunc
+	retention   deviceRetention
 }
 
 type deviceRetention struct {
@@ -32,7 +32,7 @@ type deviceRetention struct {
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
 		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
-		ctx: nil, cancel: nil, retention: deviceRetention{}}
+		startExpiry: nil, cancel: nil, retention: deviceRetention{mu: sync.Mutex{}, policy: retention.Policy{}, isLoaded: false}}
 }
 
 func (v *Vaults) Close() error {
@@ -75,7 +75,9 @@ func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archi
 	if activate && !a.isOpen {
 		a.isOpen = true
 		startPublication(ctx, v, a)
-		v.startExpiry(a)
+		if v.startExpiry != nil {
+			v.startExpiry(a)
+		}
 	}
 	return a
 }
@@ -87,9 +89,7 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
 		return
 	}
-	if v.ctx == nil {
-		v.ctx, v.cancel = context.WithCancel(ctx)
-	}
+	v.prepareExpiry(ctx)
 	v.index = index
 	for _, a := range v.stores {
 		if a.isOpen {
