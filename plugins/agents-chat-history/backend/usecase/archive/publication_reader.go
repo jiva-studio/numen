@@ -54,14 +54,14 @@ func (v *Vaults) getReadQueue(ctx context.Context, vaultID string) (*publication
 	return q, preference
 }
 
-func (q *publicationQueue) canRead() bool {
+func canReadSource(q *publicationQueue) bool {
 	return q.isEnabled && !q.needsClear && !q.isClearing
 }
 
 func (q *publicationQueue) openForRead(ctx context.Context) (uint64, error) {
 	q.mu.Lock()
 	generation, changed := q.generation, q.changed
-	if !q.canRead() {
+	if !canReadSource(q) {
 		q.mu.Unlock()
 		return 0, conversation.ErrConflict
 	}
@@ -75,7 +75,7 @@ func (q *publicationQueue) openForRead(ctx context.Context) (uint64, error) {
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if generation == 0 || !q.canRead() || (changed != q.changed && q.generation != generation) {
+	if generation == 0 || !canReadSource(q) || (changed != q.changed && q.generation != generation) {
 		return 0, conversation.ErrConflict
 	}
 	if q.generation == 0 {
