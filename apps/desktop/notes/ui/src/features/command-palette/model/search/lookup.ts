@@ -172,7 +172,7 @@ function createPluginResult(
   const details = 'text' in one ? { detail: one.text, detailAt: one.matchRanges } : { at: one.at }
   const actions = entries.flatMap((item) =>
     item.kind === 'command' &&
-    item.values?.['plugin-id'] === source.pluginId &&
+    item.values?.plugin === source.pluginId &&
     item.values.collection === source.collection
       ? [{ id: item.command, text: item.title }]
       : [],
@@ -241,7 +241,7 @@ function resolvePluginChoice(source: PluginTarget, command: string): ResultChoic
     over: null,
     input: '',
     values: {
-      'plugin-id': pluginId,
+      plugin: pluginId,
       collection,
       'group-id': groupId,
       ...(sourceId ? { 'source-id': sourceId } : {}),

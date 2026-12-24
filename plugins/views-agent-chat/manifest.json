@@ -22,7 +22,7 @@
         "title": "Open agent chat",
         "icon": "message-square",
         "arguments": [
-          { "name": "plugin-id", "title": "Source plugin", "type": "string" },
+          { "name": "plugin", "title": "Source plugin", "type": "string" },
           { "name": "collection", "title": "Collection", "type": "string" },
           { "name": "group-id", "title": "Conversation", "type": "string" },
           { "name": "source-id", "title": "Message", "type": "string" }
@@ -40,7 +40,7 @@
       {
         "slot": "palette.searchResult",
         "command": "chat.open",
-        "values": { "plugin-id": "md.numen.agents.chat.history", "collection": "chats" },
+        "values": { "plugin": "md.numen.agents.chat.history", "collection": "chats" },
         "when": "window.isVaultOpen"
       },
       { "slot": "titleBar.commands", "command": "chat.open", "group": "navigate", "order": 30 },

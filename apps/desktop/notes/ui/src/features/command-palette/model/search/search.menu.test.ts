@@ -96,7 +96,7 @@ const getNamesGroup = (palette: ReturnType<typeof useSearch>) =>
   palette.groups.value.find((one) => one.id === 'names')
 
 describe('a plugin collection in the palette', () => {
-  const values = { 'plugin-id': ATLAS, collection: 'records' }
+  const values = { plugin: ATLAS, collection: 'records' }
   const source = { pluginId: ATLAS, collection: values.collection, groupId: 'one', rank: 0 }
   const command: SlotCommand = { ...OTHER, values }
   const other: SlotCommand = { ...SHOW, values: { ...values, collection: 'other' } }
