@@ -37,11 +37,15 @@ func (i *testIndex) Publish(ctx context.Context, update ports.Publication) error
 
 func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
 	t.Helper()
-	q := createPublicationQueue(t)
-	v := NewVaults(func(string) ports.Records { return q.archive.records }, q.archive.clock)
-	v.ctx, v.cancel = context.WithCancel(t.Context())
-	t.Cleanup(func() { _ = v.Close() })
-	v.queues[q.archive.vaultID] = q
+	q, a := createPublicationQueue(t)
+	v := NewVaults(func(string) ports.Records { return a.records }, a.clock)
+	t.Cleanup(func() {
+		if err := v.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	v.stores[a.vaultID] = a
+	v.queues[a.vaultID] = q
 	q.preference = v.search
 	index := &testIndex{generation: 1}
 	q.index = index
@@ -64,7 +68,7 @@ func TestPublicationClearPrecedesRebuildEvenAfterRapidReenable(t *testing.T) {
 	}
 	reconcileOnce(t, worker)
 	v.Configure(map[string]string{"searchEnabled": "false"})
-	a := worker.queue.archive
+	a := v.GetArchive("writing")
 	if err := a.Rename(t.Context(), publicationChat, "Atlas"); err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/wire/chatwire"
 )
 
 func TestCollectionReadRequiresTheHostAndMatchingVault(t *testing.T) {
@@ -51,7 +52,7 @@ func TestCollectionReadRequiresTheHostAndMatchingVault(t *testing.T) {
 
 func TestCollectionReadRejectsNoncanonicalDigests(t *testing.T) {
 	for _, hash := range []string{"", strings.Repeat("a", 63), strings.Repeat("A", 64), strings.Repeat("z", 64)} {
-		if _, ok := readLocator(collection.Locator{Hash: hash}); ok {
+		if _, ok := chatwire.ReadLocator(collection.Locator{Hash: hash}); ok {
 			t.Fatalf("accepted %q", hash)
 		}
 	}
