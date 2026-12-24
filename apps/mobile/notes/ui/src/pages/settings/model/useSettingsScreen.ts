@@ -8,6 +8,7 @@ import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
 import { useStorePurchase } from '@/features/store-purchase'
+import type { NavigationStack } from '@/shared/model/navigationStack'
 import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
 import { useAccountPage } from './useAccountPage'
@@ -18,10 +19,10 @@ import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
-export function useSettingsScreen(apis: SettingsApis, start: readonly string[]) {
+export function useSettingsScreen(apis: SettingsApis, stack: NavigationStack<string>) {
   const { state } = apis
   const { settings } = state
-  const nav = useSettingsNav(start)
+  const nav = useSettingsNav(stack)
   const sync = useSyncPage(apis, state)
   const phoneVaults = usePhoneVaults(apis, sync, state.vaults)
   const subscription = useSubscription(

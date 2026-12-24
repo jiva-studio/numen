@@ -1,20 +1,30 @@
-/** The pages of the settings, one over another: the page in front is the last; Back leaves it. */
-import { computed, ref } from 'vue'
+/** The pages of the settings on the navigation stack of the app, which they change only while the settings are open. */
+import { computed, onBeforeUnmount } from 'vue'
+import type { NavigationStack } from '@/shared/model/navigationStack'
 
-export function useSettingsNav(start: readonly string[]) {
-  const stack = ref<string[]>([...start])
+export function useSettingsNav(stack: NavigationStack<string>) {
+  let isOpen = true
+  const stops: (() => void)[] = []
+  onBeforeUnmount(() => {
+    isOpen = false
+    for (const stop of stops) stop()
+  })
   return {
-    depth: computed(() => stack.value.length),
-    page: computed(() => stack.value.at(-1) ?? 'root'),
-    open: (next: string): void => {
-      stack.value.push(next)
+    depth: stack.depth,
+    page: computed(() => stack.top.value ?? 'root'),
+    open: (page: string): void => {
+      if (isOpen) stack.push(page)
     },
-    /** Puts `next` in place of the page in front, so Back leads past it. */
-    replace: (next: string): void => {
-      stack.value.splice(-1, 1, next)
+    /** Puts `page` in place of the page in front, so Back leads past it. */
+    replace: (page: string): void => {
+      if (isOpen) stack.replace(page)
     },
     back: (): void => {
-      stack.value.pop()
+      if (isOpen) stack.pop()
+    },
+    /** Calls `listener` each time the person goes back from a page of the settings, before the page is left. */
+    onBack: (listener: () => void): void => {
+      stops.push(stack.onBack(listener))
     },
   }
 }

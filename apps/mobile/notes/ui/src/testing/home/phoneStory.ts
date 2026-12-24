@@ -130,8 +130,8 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
               :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
           </template>
-          <template #sync="{ start, close }">
-            <SettingsScreen :apis="{ ...settings.apis, usage }" :start="start" @close="close" />
+          <template #sync="{ stack }">
+            <SettingsScreen :apis="{ ...settings.apis, usage }" :stack="stack" />
           </template>
         </HomeScreen>
       </div>

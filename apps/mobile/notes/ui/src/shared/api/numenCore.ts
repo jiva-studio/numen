@@ -1,7 +1,7 @@
 /**
  * The native half of the application: the NumenCore plugin of Capacitor, which starts the core, asks for the screen
- * lock of the phone before the recovery words are shown, hands text to the share sheet and the clipboard, and opens a
- * file in another app of the phone. In a
+ * lock of the phone before the recovery words are shown, hands text to the share sheet and the clipboard, opens a
+ * file in another app of the phone, and passes the back of Android on. In a
  * desktop browser under `npm run dev` the dev core replaces it; a release build has no such code.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
@@ -35,6 +35,10 @@ export interface NumenCorePlugin {
   openFile(request: { path: string }): Promise<void>
   openAudio(): Promise<{ sourceId: string }>
   closeAudio(request: { sourceId: string; shouldDiscard: boolean }): Promise<void>
+  /** Puts the app behind the one the person used before, still running. */
+  moveToBackground(): Promise<void>
+  /** Sent for each back of Android. While the page listens, the app does nothing else with it. */
+  addListener(event: 'back', listener: () => void): Promise<PluginListenerHandle>
   addListener(
     event: 'microphoneError',
     listener: (error: { sourceId: string; message: string }) => void,

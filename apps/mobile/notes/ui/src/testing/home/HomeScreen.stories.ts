@@ -145,7 +145,7 @@ export const TheVaults: Story = {
   },
 }
 
-/** The used allowance in a square after the actions; a tap opens the subscription, and Back there the settings. */
+/** The used allowance in a square after the actions; a tap opens the subscription, and Back there the views. */
 export const TheVaultsWithUsage: Story = {
   args: { usedPercent: 50 },
   parameters: { trouble: { health: [] } },
@@ -161,7 +161,9 @@ export const TheVaultsWithUsage: Story = {
     const canvas = within(canvasElement)
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Subscription' })).toBeVisible())
     await userEvent.click(getButton(canvasElement, 'Back'))
-    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Settings' })).toBeVisible())
+    await waitFor(() =>
+      expect(canvas.getByRole('region', { name: 'Views' })).not.toHaveAttribute('inert'),
+    )
   },
 }
 

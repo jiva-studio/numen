@@ -72,8 +72,8 @@ async function mountHome(
     },
     slots: {
       plex: '<p>the plex</p>',
-      sync: `<template #sync="{ start, close }">
-        <button type="button" data-testid="sync-screen" :data-start="start.join(' ')" @click="close">Settings</button>
+      sync: `<template #sync="{ stack }">
+        <button type="button" data-testid="sync-screen" :data-page="stack.top.value" @click="stack.back">Settings</button>
       </template>`,
     },
   })
@@ -171,6 +171,10 @@ describe('the home screen', () => {
       'Projects/Offline sync design.md',
     )
 
+    await tap(home, '[data-testid="back"]')
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
+      'Reading/The Design of Everyday Things.md',
+    )
     await tap(home, '[data-testid="back"]')
     expect(isCurrent(home, 'Views')).toBe(true)
   })
@@ -504,7 +508,7 @@ describe('the home screen', () => {
     await flushPromises()
 
     expect(isCurrent(home, 'Page')).toBe(true)
-    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('')
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('root')
     expect(home.find('[data-testid="back"]').exists()).toBe(false)
     await tap(home, '[data-testid="sync-screen"]')
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
@@ -528,7 +532,7 @@ describe('the home screen', () => {
     await flushPromises()
 
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('subscription')
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('subscription')
   })
 
   it('shows no allowance in the sheet of vaults while its usage is not known', async () => {
@@ -850,7 +854,7 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
     findRow(await openVaults(home))?.click()
     await flushPromises()
 
-    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('account')
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('account')
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
@@ -1263,6 +1267,7 @@ describe('the screen sent to the agent with a message', () => {
     await openFromList(home, SHAKSHUKA)
     await openChatOfAnswer(home)
     await sendText(home, 'Make it shorter')
+    await tap(home, '[data-testid="back"]')
     await tap(home, '[data-testid="back"]')
     await tap(home, 'button[aria-label="Chats"]')
     await tap(home, '.chats-view__row')

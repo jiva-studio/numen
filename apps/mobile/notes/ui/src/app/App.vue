@@ -133,8 +133,8 @@ function getLevel(): number {
           @change="services.reportVaultChange"
         />
       </template>
-      <template #sync="{ start, close }">
-        <SettingsScreen v-if="settingsApis" :apis="settingsApis" :start="start" @close="close" />
+      <template #sync="{ stack }">
+        <SettingsScreen v-if="settingsApis" :apis="settingsApis" :stack="stack" />
       </template>
     </HomeScreen>
     <ErrorScreen

@@ -1,29 +1,32 @@
 /** What every story of the settings shares: the knobs, the phone kept in memory each story starts with, the screen. */
 import type { Meta } from '@storybook/vue3-vite'
-import { fn, within } from 'storybook/test'
+import { within } from 'storybook/test'
 import { SettingsScreen } from '@/pages/settings'
+import { createSettingsPages } from './pages'
 import { createSettingsPhone, type PhoneSetup } from './phone'
 import { createStoryThemes } from './storyThemes'
 
-/** What a story sets: the phone it starts with and the pages open over the first one. */
+/** What a story sets: the phone it starts with and the pages opened, the first page when none is named. */
 export interface SettingsKnobs {
   setup: PhoneSetup
   start: readonly string[]
-  onClose: () => void
 }
 
 /** Everything of the meta of a story file of the settings but its title. */
 export const SETTINGS_STORY: Omit<Meta<SettingsKnobs>, 'title'> = {
   component: SettingsScreen,
   parameters: { layout: 'fullscreen' },
-  args: { setup: {}, start: [], onClose: fn() },
+  args: { setup: {}, start: [] },
   loaders: [async ({ args }) => ({ phone: await createSettingsPhone({ themes: createStoryThemes(), ...args.setup }) })],
   render: (args, { loaded }) => ({
     components: { SettingsScreen },
-    setup: () => ({ args, phone: loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>> }),
+    setup: () => ({
+      phone: loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>>,
+      stack: createSettingsPages(args.start),
+    }),
     template: `
       <div style="block-size: 100dvh">
-        <SettingsScreen :apis="phone.apis" :start="args.start" @close="args.onClose" />
+        <SettingsScreen :apis="phone.apis" :stack="stack" />
       </div>
     `,
   }),

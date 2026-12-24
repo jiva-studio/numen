@@ -10,6 +10,7 @@ import { LinkScanner } from '@/features/device-link'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_IDENTITY } from '@/shared/testing/identityCore'
 import { LINK_TEXT, NEW_DEVICE } from '@/shared/testing/linkCore'
+import { createSettingsPages } from '@/testing/settings/pages'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -27,7 +28,7 @@ async function openAccount(hasIdentity: boolean, setup: PhoneSetup = {}) {
     ...setup,
   })
   const screen = mount(SettingsScreen, {
-    props: { apis: phone.apis, start: ['account'] },
+    props: { apis: phone.apis, stack: createSettingsPages(['account']) },
     attachTo: document.body,
   })
   mounted.push(screen)

@@ -9,8 +9,8 @@ import {
   type AgentScreenContext,
   type Chat,
 } from '@/features/agent-chat'
-import { getPageChatId } from '../lib/home'
-import type { usePage } from './usePage'
+import type { NavigationStack } from '@/shared/model/navigationStack'
+import { getPageChatId, type HomePage } from '../lib/home'
 
 /**
  * What the talk with the agent on the home screen works with: `message` is the text of the floating bar, and
@@ -22,7 +22,7 @@ interface AgentTalkOptions {
   readonly chats: readonly Chat[]
   readonly vaultId: string
   readonly identity: IdentityApi
-  readonly pages: ReturnType<typeof usePage>
+  readonly stack: NavigationStack<HomePage>
   readonly message: Ref<string>
   readonly getScreen: () => AgentScreenContext | undefined
   readonly saveNote: () => Promise<boolean>
@@ -37,7 +37,7 @@ interface AgentTalkOptions {
  * the screen when it was sent.
  */
 export function useAgentTalk(options: AgentTalkOptions) {
-  const { pages } = options
+  const { stack } = options
   const model = createAgentModel(options.agent.listModels)
   const talk = useChats({
     initial: options.chats,
@@ -56,7 +56,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
 
   onMounted(() => runInBackground(loadModelWhenSignedIn(), reportFailure))
   watch(
-    () => pages.page.value?.kind,
+    () => stack.top.value?.kind,
     (kind, previous) => {
       if (previous === 'sync' && kind !== 'sync')
         runInBackground(loadModelWhenSignedIn(), reportFailure)
@@ -65,7 +65,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
 
   async function sendTo(text: string): Promise<void> {
     const startedAt = browserClock.now()
-    const inChat = getPageChatId(pages.page.value)
+    const inChat = getPageChatId(stack.top.value)
     const screen = options.getScreen()
     if (!(await options.saveNote())) {
       options.message.value = text
@@ -74,7 +74,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
     const identity = await options.identity.getIdentity()
     if (identity.ok && identity.value === undefined) {
       options.message.value = text
-      pages.open({ kind: 'sync' })
+      if (await options.leaveNote()) stack.push({ kind: 'sync', page: 'root' })
       return
     }
     talk.send(text, inChat, { startedAt, screen })
@@ -86,7 +86,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
     const origin = screen && { ...screen, isPrevious: true as const }
     talk.dismiss()
     talk.remember(chatId)
-    pages.open({ kind: 'chat', id: chatId, origin })
+    stack.push({ kind: 'chat', id: chatId, origin })
   }
 
   return {
