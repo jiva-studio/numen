@@ -1,5 +1,7 @@
+import { defineComponent, h } from 'vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
 import PlexGraphView from './ui/PlexGraphView.vue'
+import PlexSample from './ui/PlexSample.vue'
 import { createPlexKind, PLEX } from './model/kind'
 import { usePlexView } from './model/usePlexView'
 import { readLook } from './model/look'
@@ -18,6 +20,9 @@ export * from './model/plexWidgets'
 export type { PlexWidget } from './plex'
 export * from './words'
 
+/** The target of the phone, whose settings draw the sample. */
+const MOBILE_TARGET = 'mobile.notes'
+
 export function activate(plugin: PluginContext, host: HostServices): void {
   const { workspace } = host.ui
   const { notes, relations } = host.vault
@@ -26,6 +31,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       'a plex needs the window it is drawn in, the notes of the vault and their relationships',
     )
   }
+  const look = readLook(plugin)
   const plexes = createPlexKind(
     {
       workspace,
@@ -33,13 +39,22 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       slots: host.ui.slots,
       notes,
       relations,
-      look: readLook(plugin),
+      look,
     },
     () => usePlexView({ listRelatedNotes: (paths, depth) => notes.listRelatedNotes(paths, depth) }),
     PlexGraphView,
   )
   plugin.register.addTabKind(plexes.kind)
   host.events.onVaultChange((event) => plexes.refresh(event))
+  if (plugin.identity.target === MOBILE_TARGET) {
+    plugin.register.addSettingsView({
+      id: 'sample',
+      component: defineComponent({
+        name: 'PlexSampleView',
+        setup: () => () => h(PlexSample, { look }),
+      }),
+    })
+  }
 
   plugin.register.addCommand({
     id: 'graph.open',

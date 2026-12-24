@@ -1,8 +1,8 @@
 /**
  * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
  * the phone, the notes and relationships of the vault and the values of their settings, places the slot entries their
- * manifests declare, keeps the tab kinds they register, names the core their calls go to, and offers nothing else.
- * `loading` says how far the start of the plugins is.
+ * manifests declare, keeps the tab kinds and settings views they register, names the core their calls go to, and offers
+ * nothing else. `loading` says how far the start of the plugins is.
  */
 import { shallowRef } from 'vue'
 import {
@@ -92,6 +92,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       watchSetting: settings.watchSetting,
     },
     styles: pluginHost.slotViews.styles,
+    getSettingsViews: pluginHost.registered.getRegisteredSettingsViews,
     kinds,
     loading: createPluginLoading((pluginId) => isPluginEnabledValue(settings.getSetting(pluginId, 'enabled'))),
     onError: deps.onError,

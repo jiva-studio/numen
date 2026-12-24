@@ -1,80 +1,47 @@
 <script setup lang="ts">
-/**
- * The real plex of the Plex plugin over a small invented garden, drawn with the line thickness, the animation length
- * and the pills the settings hold. When the animation length changes, the focus moves to the next note, so
- * the move is seen at the new length.
- */
-import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
+/** The preview of the plex as the app draws it, with the real sample of the Plex plugin and the settings the story holds. */
+import { defineComponent, h, watch, type Component } from 'vue'
+import { createPluginStyles, type AnyTabKind } from '@numen/plugin-host'
+import { PlexPreview } from '@/pages/plex'
 
-type PlexNode = { id: string; title: string; relation: string }
-type PlexGraph = { nodes: PlexNode[]; edges: { from: string; to: string }[] }
+type ReadLook = (context: {
+  settings: {
+    get: (key: string) => unknown
+    onChange: (key: string, handler: (value: unknown) => void) => void
+  }
+}) => object
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ setting: string; values: Readonly<Record<string, unknown>> }>()
 
-const [Plex] = Object.values(
-  import.meta.glob<Component>('../../../../../../../plugins/views-plex-graph/frontend/ui/Plex.vue', {
+/* --------------------------------- State ---------------------------------- */
+const PLEX = 'md.numen.views.plex.graph'
+
+const [PlexSample] = Object.values(
+  import.meta.glob<Component>('../../../../../../../plugins/views-plex-graph/frontend/ui/PlexSample.vue', {
     eager: true,
     import: 'default',
   }),
-)
+) as [Component]
+const [readLook] = Object.values(
+  import.meta.glob<ReadLook>('../../../../../../../plugins/views-plex-graph/frontend/model/look.ts', {
+    eager: true,
+    import: 'readLook',
+  }),
+) as [ReadLook]
 
-const NOTES = ['Garden', 'Soil', 'Roses', 'Herbs', 'Compost', 'Seeds']
-const RELATIONS = ['parent', 'child', 'child', 'jump', 'sibling']
-
-/* --------------------------------- State ---------------------------------- */
-const focus = ref(0)
-const graph = computed<PlexGraph>(() => {
-  const order = [...NOTES.slice(focus.value), ...NOTES.slice(0, focus.value)]
-  const [center = 'Garden', ...around] = order
-  return {
-    nodes: [
-      { id: center, title: center, relation: 'focus' },
-      ...around.map((title, index) => ({ id: title, title, relation: RELATIONS[index] ?? 'child' })),
-    ],
-    edges: around.map((title, index) =>
-      RELATIONS[index] === 'parent' ? { from: title, to: center } : { from: center, to: title },
-    ),
-  }
+const readSetting = (key: string): unknown => props.values[`${PLEX}/${key}`]
+const look = readLook({
+  settings: { get: readSetting, onChange: (key, handler) => watch(() => readSetting(key), handler) },
 })
-const look = computed(() => ({
-  lineWidth: Number(props.values['md.numen.views.plex.graph/lineThickness'] ?? 2),
-  duration: Number(props.values['md.numen.views.plex.graph/animationLength'] ?? 420),
-  showPills: props.values['md.numen.views.plex.graph/showPills'] !== false,
-}))
-
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(
-  () => look.value.duration,
-  () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      focus.value = (focus.value + 1) % NOTES.length
-    }, 250)
-  },
-)
-onBeforeUnmount(() => clearTimeout(timer))
+const component = defineComponent(() => () => h(PlexSample, { look }))
+const kinds: readonly AnyTabKind[] = [
+  { kind: 'plex', pluginId: PLEX, pane: component, open: () => ({}), display: { placement: { pane: 'main', order: 0 } } },
+]
+const styles = createPluginStyles()
+const settingsViews = new Map([['sample', { id: 'sample', component }]])
 </script>
 
 <template>
-  <div class="plex-preview">
-    <component
-      :is="Plex"
-      :graph="graph"
-      :look="look"
-      :drag="{ creatable: [] }"
-    />
-  </div>
+  <PlexPreview :kinds="kinds" :styles="styles" :get-settings-views="() => settingsViews" />
 </template>
-
-<style scoped>
-.plex-preview {
-  /* On a short screen it is lower, so the sheet fits without scrolling. */
-  flex: none;
-  block-size: min(14rem, max(8rem, 100dvh - 34rem));
-  margin-block-end: 0.25rem;
-  overflow: hidden;
-  border-radius: var(--numen-radius-sheet-row);
-  background: var(--numen-surface);
-}
-</style>

@@ -1,34 +1,30 @@
 <script setup lang="ts">
 /**
- * The plex in small, for the sheet of a setting of the plex: the main-pane kind the plugins registered, opened on
- * `path` with the stylesheet of its plugin, so it is drawn with the settings the plugin holds now.
+ * The plex in small, for the sheet of a setting of the plex: the sample the plugin of the main-pane kind registered as
+ * its settings view, drawn with the settings the plugin holds now.
  */
-import { computed } from 'vue'
-import { usePluginStyles, type AnyTabKind } from '@numen/plugin-host'
+import { usePluginStyles, type AnyTabKind, type PluginHost } from '@numen/plugin-host'
+import { usePlexSample } from '../../model/usePlexSample'
 import PlexPage from '../PlexPage/PlexPage.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   kinds: readonly AnyTabKind[]
   styles: Parameters<typeof usePluginStyles>[0]
-  path: string | null
+  getSettingsViews: PluginHost['registered']['getRegisteredSettingsViews']
   isLoading?: boolean
   failure?: string
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const kind = computed(
-  () =>
-    props.kinds.find((one) => one.display?.placement?.pane === 'main') ?? props.kinds.at(0) ?? null,
-)
-usePluginStyles(props.styles, () =>
-  props.kinds.flatMap((one) => (one.pluginId ? [{ pluginId: one.pluginId }] : [])),
-)
+const { sample, plugins } = usePlexSample(() => props.kinds, props.getSettingsViews)
+usePluginStyles(props.styles, () => plugins.value)
 </script>
 
 <template>
   <div class="plex-preview" data-testid="plex-preview">
-    <PlexPage :kind="kind" :path="path" :is-loading="isLoading" :failure="failure ?? ''" />
+    <component :is="sample.component" v-if="sample" />
+    <PlexPage v-else :kind="null" :path="null" :is-loading="isLoading" :failure="failure ?? ''" />
   </div>
 </template>
 

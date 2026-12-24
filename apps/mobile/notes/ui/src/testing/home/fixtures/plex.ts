@@ -64,13 +64,17 @@ interface PlexDeps {
   readonly askNewNote: () => void
 }
 
-/** Starts the plugins on the phone's plugin host and returns the host, with the errors the plugins reported. */
+/** Starts the plugins on the phone's plugin host and returns the host, the errors the plugins reported and their settings. */
 export async function startPlex(deps: PlexDeps) {
   const errors = ref<readonly string[]>([])
   const showError = (text: string): void => {
     errors.value = [...errors.value, text]
   }
   const notes = createNoteApi(deps.clients.notes)
+  const settings = createPluginSettingValues({
+    read: () => Promise.resolve(asValue([])),
+    write: () => Promise.resolve(asValue(undefined)),
+  })
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: deps.lastPath,
@@ -85,10 +89,7 @@ export async function startPlex(deps: PlexDeps) {
     commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
-    settings: createPluginSettingValues({
-      read: () => Promise.resolve(asValue([])),
-      write: () => Promise.resolve(asValue(undefined)),
-    }),
+    settings,
     wire: createStoryWire(deps.getEntries),
     onError: (_pluginId, error) => showError(String(error)),
   })
@@ -96,5 +97,5 @@ export async function startPlex(deps: PlexDeps) {
     fetch: servePageFiles,
     importModule: loadModule,
   })
-  return { phone, errors }
+  return { phone, errors, settings }
 }

@@ -45,7 +45,7 @@ const plexPreview = markRaw(
     return h(PlexPreview, {
       kinds: started.phone.kinds.value,
       styles: started.phone.styles,
-      path: started.focus.lastPath.value,
+      getSettingsViews: started.phone.getSettingsViews,
       isLoading: started.phone.loading.isLoading.value,
       failure: started.phone.loading.tabFailure.value,
     })
