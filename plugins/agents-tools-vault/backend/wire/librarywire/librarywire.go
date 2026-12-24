@@ -6,6 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/api"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/textplace"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/library"
 )
 
@@ -31,8 +32,9 @@ func writeMatch(match library.Match) api.LibraryMatch {
 			Author: target.Author, Date: target.At, Title: match.Title, Text: match.Text, URI: match.URI,
 			Path: "", Place: nil, Start: nil, Length: nil, Line: nil}
 	}
-	return api.LibraryMatch{Path: match.Path, Title: match.Title, Place: newPlace(match.Place), Text: match.Text,
-		Start: &match.Start, Length: &match.Length, Line: &match.Line, URI: match.URI,
+	file := match.File
+	return api.LibraryMatch{Path: file.Path, Title: match.Title, Place: newPlace(file.Place), Text: match.Text,
+		Start: &file.Start, Length: &file.Length, Line: &file.Line, URI: match.URI,
 		Kind: "", ChatID: "", MessageID: "", Author: "", Date: ""}
 }
 
@@ -51,7 +53,7 @@ func ReadLibrary(ctx context.Context, u *library.UseCase, in api.LibraryReadInpu
 	}, nil
 }
 
-func newPlace(place *library.Place) *api.Place {
+func newPlace(place *textplace.Place) *api.Place {
 	if place == nil {
 		return nil
 	}
