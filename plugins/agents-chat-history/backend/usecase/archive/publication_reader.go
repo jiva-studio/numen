@@ -90,7 +90,7 @@ func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return ports.SourceText{}, err
 	}
