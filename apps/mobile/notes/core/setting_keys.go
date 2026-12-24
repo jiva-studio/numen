@@ -34,7 +34,7 @@ func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 		ids.search: {"minChunkLength", "chunkTokens", "enabled", "source", "connections"},
 	}
 	if ids.history != "" {
-		keys[ids.history] = []string{"searchEnabled"}
+		keys[ids.history] = []string{"searchEnabled", "toolsEnabled"}
 	}
 	return keys
 }

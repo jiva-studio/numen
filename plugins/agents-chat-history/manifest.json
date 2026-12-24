@@ -15,7 +15,14 @@
       "key": "searchEnabled",
       "type": "boolean",
       "title": "Index chats",
-      "description": "Agent search by words and meaning",
+      "description": "Make chat history searchable",
+      "default": true
+    },
+    {
+      "key": "toolsEnabled",
+      "type": "boolean",
+      "title": "List chats",
+      "description": "Let agents list saved chats",
       "default": true
     }
   ],

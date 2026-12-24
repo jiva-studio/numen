@@ -792,17 +792,25 @@ describe('SettingsScreen with the subscription', () => {
 })
 
 describe('SettingsScreen with the settings of the plugins', () => {
-  it('writes the chat search switch independently of semantic search', async () => {
+  it('writes chat indexing and tool availability independently', async () => {
     const { screen, apis } = await openSettings({}, ['chat-history'])
-    const toggle = screen.get('[role="switch"]')
+    const [toggle, tools] = screen.findAll('[role="switch"]')
+    if (!toggle || !tools) throw new Error('Missing chat settings')
+    expect(screen.find('.settings-group__title').exists()).toBe(false)
     expect(screen.text()).toContain('Index chats')
+    expect(screen.text()).toContain('Make chat history searchable')
+    expect(screen.text()).toContain('List chats')
+    expect(screen.text()).toContain('Let agents list saved chats')
     expect(toggle.attributes('aria-checked')).toBe('true')
     await toggle.trigger('click')
     await flushPromises()
     expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(tools.attributes('aria-checked')).toBe('true')
+    await tools.trigger('click')
     await apis.state.settings.load()
     await flushPromises()
     expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(tools.attributes('aria-checked')).toBe('false')
   })
 
   it('writes the option chosen for a setting and shows it in its row', async () => {

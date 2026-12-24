@@ -130,7 +130,8 @@
       "groups": [
         {
           "settings": [
-            { "setting": "md.numen.agents.chat.history/searchEnabled" }
+            { "setting": "md.numen.agents.chat.history/searchEnabled" },
+            { "setting": "md.numen.agents.chat.history/toolsEnabled" }
           ]
         }
       ]
