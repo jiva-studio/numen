@@ -53,6 +53,8 @@ func ListPluginCapabilities() []string {
 	return []string{
 		"files.provider",
 		"search.source",
+		"store.cleanup",
+		"store.owner",
 		"tools",
 		"vault.provider",
 	}

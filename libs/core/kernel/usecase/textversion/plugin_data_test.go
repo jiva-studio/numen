@@ -2,6 +2,7 @@ package textversion_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -79,5 +80,24 @@ func TestDeletePluginDataRemovesTheFolderAndTheRecords(t *testing.T) {
 	}
 	if got := s.listener.take(); !slices.Equal(got, []string{scanPath}) {
 		t.Fatalf("deleting the data reported %v, want one change of %s", got, scanPath)
+	}
+}
+
+func TestPrivateStoreRequiresCoordinatedDeletion(t *testing.T) {
+	s := newScene(t)
+	s.runEntry(t, ocr)
+	s.folders.write(ocr+"/"+plugin.PrivateStoreMarker, nil)
+	data := textversion.NewPluginData(s.versions.Versions, folderStores{files: s.folders})
+
+	if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrPrivateStore) {
+		t.Fatalf("delete: %v", err)
+	}
+	size, err := data.GetPluginData(t.Context(), s.vault, ocr)
+	if err != nil || size.FileCount != 2 {
+		t.Fatalf("private folder: %+v, %v", size, err)
+	}
+	listing, err := s.versions.Texts.ListVersions(t.Context(), s.vault, scanPath, s.getContentHash())
+	if err != nil || len(listing.Versions) != 1 {
+		t.Fatalf("private versions: %+v, %v", listing, err)
 	}
 }

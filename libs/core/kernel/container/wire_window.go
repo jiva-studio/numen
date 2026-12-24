@@ -78,6 +78,7 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
 	windowwiring.MountVectorRecipes(opened, db)
+	windowwiring.MountPluginData(opened, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing, db.Chunks().Collections()))
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
@@ -141,7 +142,6 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 }
 
 func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {
-	windowwiring.MountPluginData(w, vaultDeps)
 	windowwiring.MountSettings(w, settingsDeps, dialog)
 	windowwiring.MountMedia(w, vaultDeps)
 	mountCommand(w, install, exec, settingsDeps, vaultDeps)

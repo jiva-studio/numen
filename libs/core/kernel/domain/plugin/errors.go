@@ -8,6 +8,9 @@ import (
 )
 
 var (
+	// ErrPrivateStore means the plugin must coordinate deletion of its private data.
+	ErrPrivateStore = errors.New("the plugin must coordinate deletion of its private data")
+
 	// ErrNoKey means the store holds no key under the name.
 	ErrNoKey = errors.New("no key is stored under that name")
 

@@ -15,6 +15,18 @@ import (
 type PluginData struct {
 	versions versionDeleter
 	stores   pluginport.PluginStores
+	cleanup  StoreCleanup
+}
+
+// StoreCleanup coordinates a protected folder with its owner and dependent plugins.
+type StoreCleanup interface {
+	IsOwner(pluginID string) bool
+	Delete(ctx context.Context, vaultID domain.VaultID, pluginID string) error
+}
+
+func (u *PluginData) WithCleanup(cleanup StoreCleanup) *PluginData {
+	u.cleanup = cleanup
+	return u
 }
 
 // versionDeleter deletes the records of the versions a plugin made.
@@ -25,18 +37,14 @@ type versionDeleter interface {
 // NewPluginData is the plugin folders opened through stores, with the text
 // versions recorded in versions.
 func NewPluginData(versions *Versions, stores pluginport.PluginStores) *PluginData {
-	return &PluginData{versions: versions, stores: stores}
+	return &PluginData{versions: versions, stores: stores, cleanup: nil}
 }
 
 // GetPluginData is the size of the plugin's folder in the vault.
 func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID string) (plugin.DataSize, error) {
-	store, err := u.stores.Open(v, pluginID)
+	files, err := u.listFiles(ctx, v, pluginID)
 	if err != nil {
 		return plugin.DataSize{}, err
-	}
-	files, err := store.List(ctx)
-	if err != nil {
-		return plugin.DataSize{}, fmt.Errorf("list the folder of %s: %w", pluginID, err)
 	}
 	size := plugin.DataSize{FileCount: len(files)}
 	for _, one := range files {
@@ -45,10 +53,45 @@ func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID
 	return size, nil
 }
 
+func (u *PluginData) listFiles(ctx context.Context, v domain.Vault, pluginID string) ([]plugin.StoreFile, error) {
+	store, err := u.stores.Open(v, pluginID)
+	if err != nil {
+		return nil, err
+	}
+	files, err := store.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list the folder of %s: %w", pluginID, err)
+	}
+	return files, nil
+}
+
 // DeletePluginData deletes the plugin's folder in the vault and the records of
 // its text versions. The files whose versions changed are reported to the
 // listener, which reindexes them.
 func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, pluginID string) error {
+	return u.DeleteConfirmed(ctx, v, pluginID, false)
+}
+
+// DeleteConfirmed requires a vault-bound confirmation for protected stores.
+func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, pluginID string, isConfirmed bool) error {
+	if u.cleanup != nil && u.cleanup.IsOwner(pluginID) {
+		if !isConfirmed {
+			return plugin.ErrPrivateStore
+		}
+		if err := u.cleanup.Delete(ctx, v.ID, pluginID); err != nil {
+			return err
+		}
+		return u.versions.DeletePluginVersions(ctx, v, pluginID)
+	}
+	files, err := u.listFiles(ctx, v, pluginID)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		if file.Name == plugin.PrivateStoreMarker {
+			return plugin.ErrPrivateStore
+		}
+	}
 	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
 		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
 	}
