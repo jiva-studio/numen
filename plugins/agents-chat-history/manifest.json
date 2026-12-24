@@ -1,0 +1,11 @@
+{
+  "id": "md.numen.agents.chat.history",
+  "name": "Chat History",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "Keeps conversations with agents in the current vault",
+  "targets": ["desktop.notes", "mobile.notes"],
+  "contributes": { "category": "agents" },
+  "services": ["md.numen.agents.chat.history"],
+  "backend": { "entrypoint": "bin/agents-chat-history" }
+}

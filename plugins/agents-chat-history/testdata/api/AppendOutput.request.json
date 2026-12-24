@@ -1,0 +1,11 @@
+{
+  "vaultId": "writing",
+  "chatId": "00000000-0000-4000-8000-000000000001",
+  "runId": "00000000-0000-4000-8000-000000000005",
+  "sequence": 1,
+  "text": "First ",
+  "status": "pending",
+  "error": "",
+  "agent": "numen",
+  "model": "local"
+}
