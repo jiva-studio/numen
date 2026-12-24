@@ -3,7 +3,8 @@
  * settings of the plugins, the subscription and a purchase of it, the problems they make, and whether semantic search
  * is on, null on a phone without it. Each starts with what the app knows and is read again here, the subscription also
  * whenever the phone has another identity and on each return to the app. A purchase the account server confirmed opens
- * the page `thanks`. An action of the person that did not work is reported to `onFailure`.
+ * the page `thanks` over the page of the subscription. An action of the person that did not work is reported to
+ * `onFailure`.
  */
 import { computed, onScopeDispose, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -42,7 +43,9 @@ export function useSettingsScreen(
   )
   onScopeDispose(
     apis.purchases.watchConfirmed(() => {
-      if (subscription.plan.value && !subscription.isBuying.value) nav.open('thanks')
+      if (!subscription.plan.value || subscription.isBuying.value || nav.page.value === 'thanks') return
+      nav.open('subscription')
+      nav.open('thanks')
     }),
   )
   const account = useAccountPage(apis, sync, nav, { choice: subscription.state.choice, onFailure })

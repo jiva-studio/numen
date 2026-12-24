@@ -46,8 +46,8 @@ export interface StorePurchases {
    */
   restore(purchaseToken: string): Promise<RestoreResult>
   /**
-   * Calls `listener` each time the server confirmed a new purchase and the subscription was read again; a restore does
-   * not call it. Returns the stop.
+   * Calls `listener` each time the server confirmed a new purchase and gave the subscription again; a restore does not
+   * call it. Returns the stop.
    */
   watchConfirmed(listener: () => void): () => void
 }
@@ -142,7 +142,7 @@ export function createStorePurchases({
 
   async function finishConfirmed(): Promise<void> {
     await readAgain()
-    confirmations.notify()
+    if (subscription.isConfirmed.value) confirmations.notify()
   }
 
   async function sendReport(purchaseToken: string): Promise<ReportResult> {

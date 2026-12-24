@@ -490,6 +490,37 @@ describe('the thanks for a purchase', () => {
     expect(has(app, 'subscription-thanks')).toBe(false)
   })
 
+  it('are not shown with the plan known before when the subscription could not be read again', async () => {
+    const { app, core, store } = await startPhone({ subscription: PLUS_IN_PLAY })
+    await openSettings('subscription')
+    core.state.storePurchase = {
+      ...core.state.storePurchase,
+      report: (purchaseToken) => {
+        store.acknowledge(purchaseToken)
+        core.state.subscription = NO_NETWORK
+        return { subscription: PLUS_IN_PLAY }
+      },
+    }
+    store.pay('invented-paid')
+
+    await returnToApp()
+
+    expect(listReports(core)).toEqual([createReport('invented-paid')])
+    expect(has(app, 'subscription-thanks')).toBe(false)
+    expect(readPlan(app)).toBe('Plus')
+  })
+
+  it('lead to the subscription when a purchase is confirmed on another page of the settings', async () => {
+    const { app, store } = await startPhone()
+    await openSettings('appearance')
+    store.pay('invented-paid')
+
+    await returnToApp()
+
+    await closeThanks(app)
+    expect(readPlan(app)).toBe('Plus')
+  })
+
   it('are not shown over another screen when a purchase is confirmed outside the settings', async () => {
     const { app, store } = await startPhone()
     store.pay('invented-paid')
