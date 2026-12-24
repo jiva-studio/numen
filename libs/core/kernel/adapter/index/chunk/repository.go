@@ -127,16 +127,27 @@ func (r *Repository) SaveSource(ctx context.Context, vaultID domain.VaultID, s S
 }
 
 func saveSourceRow(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s Source) (int64, error) {
+	if s.Kind == string(domain.KindPlugin) {
+		return writeSourceRow(ctx, tx, vault, s)
+	}
 	before, err := changefeed.ReadState(ctx, tx, vault, s.Path)
 	if err != nil {
 		return 0, err
 	}
+	row, err := writeSourceRow(ctx, tx, vault, s)
+	if err != nil {
+		return 0, err
+	}
+	return row, changefeed.RecordSaved(ctx, tx, vault, s.Path, before)
+}
+
+func writeSourceRow(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s Source) (int64, error) {
 	var row int64
 	if err := tx.QueryRowContext(ctx, getStatement("save_source"),
 		vault, s.Path, s.Kind, s.Size, s.MTime, newNullableValue(s.ContentHash), newNullableValue(s.Recipe), newNullableValue(s.Producer)).Scan(&row); err != nil {
 		return 0, fmt.Errorf("record the source %s: %w", s.Path, err)
 	}
-	return row, changefeed.RecordSaved(ctx, tx, vault, s.Path, before)
+	return row, nil
 }
 
 // SaveExtraction records what a file is and replaces its chunks with the ones
@@ -145,7 +156,7 @@ func saveSourceRow(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s
 // One write, because a recipe names the sizes a source's chunks were cut into:
 // the recipe and the chunks it describes are recorded together.
 func (r *Repository) SaveExtraction(ctx context.Context, vaultID domain.VaultID, s Source, chunks []Chunk) error {
-	return r.writeFeed(ctx, vaultID, func(tx *sqlwrite.Transaction) error {
+	save := func(tx *sqlwrite.Transaction) error {
 		vault, err := getVaultRow(ctx, tx, vaultID)
 		if err != nil {
 			return err
@@ -154,10 +165,27 @@ func (r *Repository) SaveExtraction(ctx context.Context, vaultID domain.VaultID,
 		if err != nil {
 			return err
 		}
-		if err := Replace(ctx, tx, source, vault, chunks); err != nil {
+		return Replace(ctx, tx, source, vault, chunks)
+	}
+	if s.Kind == string(domain.KindPlugin) {
+		return sqlwrite.RunInTransaction(ctx, r.db, save)
+	}
+	return r.writeFeed(ctx, vaultID, save)
+}
+
+// SaveName indexes the name of a plugin source under its own row.
+func (r *Repository) SaveName(ctx context.Context, vaultID domain.VaultID, s Source, name string) error {
+	return sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
+		vault, err := getVaultRow(ctx, tx, vaultID)
+		if err != nil {
 			return err
 		}
-		return nil
+		s.Kind = string(domain.KindPlugin)
+		row, err := writeSourceRow(ctx, tx, vault, s)
+		if err != nil {
+			return err
+		}
+		return exec(ctx, tx, "save_name", row, name)
 	})
 }
 
@@ -190,7 +218,7 @@ func (r *Repository) RemoveSources(ctx context.Context, vaultID domain.VaultID, 
 	if len(paths) == 0 {
 		return nil
 	}
-	return r.writeFeed(ctx, vaultID, func(tx *sqlwrite.Transaction) error {
+	remove := func(tx *sqlwrite.Transaction) error {
 		vault, err := getVaultRow(ctx, tx, vaultID)
 		if err != nil {
 			return err
@@ -201,7 +229,11 @@ func (r *Repository) RemoveSources(ctx context.Context, vaultID domain.VaultID, 
 			}
 		}
 		return nil
-	})
+	}
+	if kind == string(domain.KindPlugin) {
+		return sqlwrite.RunInTransaction(ctx, r.db, remove)
+	}
+	return r.writeFeed(ctx, vaultID, remove)
 }
 
 func removeSource(ctx context.Context, tx *sqlwrite.Transaction, vault int64, kind, path string) error {
@@ -211,6 +243,15 @@ func removeSource(ctx context.Context, tx *sqlwrite.Transaction, vault int64, ki
 	}
 	if err != nil {
 		return err
+	}
+	if kind == string(domain.KindPlugin) {
+		if err := Replace(ctx, tx, source, vault, nil); err != nil {
+			return err
+		}
+		if err := exec(ctx, tx, "delete_title_name", source); err != nil {
+			return err
+		}
+		return exec(ctx, tx, "delete_source", source)
 	}
 	if err := Clear(ctx, tx, source); err != nil {
 		return err

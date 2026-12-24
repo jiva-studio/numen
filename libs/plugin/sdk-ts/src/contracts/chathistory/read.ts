@@ -1,7 +1,6 @@
 /** JSON returned by plugins/agents-chat-history/backend/api/chat.go. */
 import { asFailure, asValue, type Result } from '@numen/result'
 import type {
-  ChatHit,
   ChatPage,
   ChatSummary,
   HistoryError,
@@ -48,33 +47,6 @@ function isSummary(value: unknown): value is ChatSummary {
     isDate(value.lastMessageAt) &&
     isDate(value.lastModifiedAt)
   )
-}
-
-function isChatHit(value: unknown, chatId: string | undefined): value is ChatHit {
-  if (!isObject(value) || !isId(value.chatId) || (chatId !== undefined && value.chatId !== chatId)) {
-    return false
-  }
-  if (typeof value.title !== 'string' || typeof value.excerpt !== 'string') return false
-  if ([...value.excerpt].length > 256) return false
-  return value.messageId === undefined || (isId(value.messageId) && value.excerpt !== '')
-}
-
-export function readChatHits(
-  value: unknown,
-  chatId: string | undefined,
-): Result<{ hits: readonly ChatHit[] }, HistoryError> {
-  if (
-    !isObject(value) ||
-    !Array.isArray(value.hits) ||
-    value.hits.length > 50 ||
-    !value.hits.every((hit: unknown) => isChatHit(hit, chatId))
-  ) {
-    return asFailure(invalidAnswer)
-  }
-  const hits = value.hits.map(({ chatId, messageId, title, excerpt }: ChatHit) =>
-    messageId === undefined ? { chatId, title, excerpt } : { chatId, messageId, title, excerpt },
-  )
-  return asValue({ hits })
 }
 
 function hasMessageContent(value: Fields): boolean {

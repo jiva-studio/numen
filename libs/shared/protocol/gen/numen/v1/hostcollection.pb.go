@@ -123,9 +123,13 @@ type PublishCollectionSourceRequest struct {
 	Generation    uint64                 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
 	SourceId      string                 `protobuf:"bytes,3,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
 	Revision      uint64                 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
-	BaseRevision  uint64                 `protobuf:"varint,5,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
-	Passages      []*PublishedPassage    `protobuf:"bytes,6,rep,name=passages,proto3" json:"passages,omitempty"`
+	GroupId       string                 `protobuf:"bytes,5,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	TextHash      string                 `protobuf:"bytes,6,opt,name=text_hash,json=textHash,proto3" json:"text_hash,omitempty"`
 	Kind          string                 `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
+	Name          string                 `protobuf:"bytes,8,opt,name=name,proto3" json:"name,omitempty"`
+	DeleteGroup   bool                   `protobuf:"varint,9,opt,name=delete_group,json=deleteGroup,proto3" json:"delete_group,omitempty"`
+	Ordinal       int64                  `protobuf:"varint,10,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
+	RunId         string                 `protobuf:"bytes,11,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,18 +192,18 @@ func (x *PublishCollectionSourceRequest) GetRevision() uint64 {
 	return 0
 }
 
-func (x *PublishCollectionSourceRequest) GetBaseRevision() uint64 {
+func (x *PublishCollectionSourceRequest) GetGroupId() string {
 	if x != nil {
-		return x.BaseRevision
+		return x.GroupId
 	}
-	return 0
+	return ""
 }
 
-func (x *PublishCollectionSourceRequest) GetPassages() []*PublishedPassage {
+func (x *PublishCollectionSourceRequest) GetTextHash() string {
 	if x != nil {
-		return x.Passages
+		return x.TextHash
 	}
-	return nil
+	return ""
 }
 
 func (x *PublishCollectionSourceRequest) GetKind() string {
@@ -209,96 +213,32 @@ func (x *PublishCollectionSourceRequest) GetKind() string {
 	return ""
 }
 
-type PublishedPassage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Selector      string                 `protobuf:"bytes,1,opt,name=selector,proto3" json:"selector,omitempty"`
-	Start         int64                  `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
-	Author        string                 `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
-	WrittenAt     int64                  `protobuf:"varint,4,opt,name=written_at,json=writtenAt,proto3" json:"written_at,omitempty"`
-	Text          string                 `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
-	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Ordinal       int64                  `protobuf:"varint,7,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PublishedPassage) Reset() {
-	*x = PublishedPassage{}
-	mi := &file_numen_v1_hostcollection_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PublishedPassage) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PublishedPassage) ProtoMessage() {}
-
-func (x *PublishedPassage) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostcollection_proto_msgTypes[3]
+func (x *PublishCollectionSourceRequest) GetName() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PublishedPassage.ProtoReflect.Descriptor instead.
-func (*PublishedPassage) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostcollection_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *PublishedPassage) GetSelector() string {
-	if x != nil {
-		return x.Selector
+		return x.Name
 	}
 	return ""
 }
 
-func (x *PublishedPassage) GetStart() int64 {
+func (x *PublishCollectionSourceRequest) GetDeleteGroup() bool {
 	if x != nil {
-		return x.Start
+		return x.DeleteGroup
 	}
-	return 0
+	return false
 }
 
-func (x *PublishedPassage) GetAuthor() string {
-	if x != nil {
-		return x.Author
-	}
-	return ""
-}
-
-func (x *PublishedPassage) GetWrittenAt() int64 {
-	if x != nil {
-		return x.WrittenAt
-	}
-	return 0
-}
-
-func (x *PublishedPassage) GetText() string {
-	if x != nil {
-		return x.Text
-	}
-	return ""
-}
-
-func (x *PublishedPassage) GetGroupId() string {
-	if x != nil {
-		return x.GroupId
-	}
-	return ""
-}
-
-func (x *PublishedPassage) GetOrdinal() int64 {
+func (x *PublishCollectionSourceRequest) GetOrdinal() int64 {
 	if x != nil {
 		return x.Ordinal
 	}
 	return 0
+}
+
+func (x *PublishCollectionSourceRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
 }
 
 type PublishCollectionSourceResponse struct {
@@ -309,7 +249,7 @@ type PublishCollectionSourceResponse struct {
 
 func (x *PublishCollectionSourceResponse) Reset() {
 	*x = PublishCollectionSourceResponse{}
-	mi := &file_numen_v1_hostcollection_proto_msgTypes[4]
+	mi := &file_numen_v1_hostcollection_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -321,7 +261,7 @@ func (x *PublishCollectionSourceResponse) String() string {
 func (*PublishCollectionSourceResponse) ProtoMessage() {}
 
 func (x *PublishCollectionSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostcollection_proto_msgTypes[4]
+	mi := &file_numen_v1_hostcollection_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -334,7 +274,7 @@ func (x *PublishCollectionSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishCollectionSourceResponse.ProtoReflect.Descriptor instead.
 func (*PublishCollectionSourceResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostcollection_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_hostcollection_proto_rawDescGZIP(), []int{3}
 }
 
 var File_numen_v1_hostcollection_proto protoreflect.FileDescriptor
@@ -350,7 +290,7 @@ const file_numen_v1_hostcollection_proto_rawDesc = "" +
 	"\x1cSetCollectionEnabledResponse\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
-	"generation\"\x8a\x02\n" +
+	"generation\"\xcd\x02\n" +
 	"\x1ePublishCollectionSourceRequest\x12\x1e\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\tR\n" +
@@ -359,19 +299,15 @@ const file_numen_v1_hostcollection_proto_rawDesc = "" +
 	"generation\x18\x02 \x01(\x04R\n" +
 	"generation\x12\x1b\n" +
 	"\tsource_id\x18\x03 \x01(\tR\bsourceId\x12\x1a\n" +
-	"\brevision\x18\x04 \x01(\x04R\brevision\x12#\n" +
-	"\rbase_revision\x18\x05 \x01(\x04R\fbaseRevision\x126\n" +
-	"\bpassages\x18\x06 \x03(\v2\x1a.numen.v1.PublishedPassageR\bpassages\x12\x12\n" +
-	"\x04kind\x18\a \x01(\tR\x04kind\"\xc4\x01\n" +
-	"\x10PublishedPassage\x12\x1a\n" +
-	"\bselector\x18\x01 \x01(\tR\bselector\x12\x14\n" +
-	"\x05start\x18\x02 \x01(\x03R\x05start\x12\x16\n" +
-	"\x06author\x18\x03 \x01(\tR\x06author\x12\x1d\n" +
-	"\n" +
-	"written_at\x18\x04 \x01(\x03R\twrittenAt\x12\x12\n" +
-	"\x04text\x18\x05 \x01(\tR\x04text\x12\x19\n" +
-	"\bgroup_id\x18\x06 \x01(\tR\agroupId\x12\x18\n" +
-	"\aordinal\x18\a \x01(\x03R\aordinal\"!\n" +
+	"\brevision\x18\x04 \x01(\x04R\brevision\x12\x19\n" +
+	"\bgroup_id\x18\x05 \x01(\tR\agroupId\x12\x1b\n" +
+	"\ttext_hash\x18\x06 \x01(\tR\btextHash\x12\x12\n" +
+	"\x04kind\x18\a \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\b \x01(\tR\x04name\x12!\n" +
+	"\fdelete_group\x18\t \x01(\bR\vdeleteGroup\x12\x18\n" +
+	"\aordinal\x18\n" +
+	" \x01(\x03R\aordinal\x12\x15\n" +
+	"\x06run_id\x18\v \x01(\tR\x05runId\"!\n" +
 	"\x1fPublishCollectionSourceResponse2\xee\x01\n" +
 	"\x15HostCollectionService\x12e\n" +
 	"\x14SetCollectionEnabled\x12%.numen.v1.SetCollectionEnabledRequest\x1a&.numen.v1.SetCollectionEnabledResponse\x12n\n" +
@@ -389,25 +325,23 @@ func file_numen_v1_hostcollection_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostcollection_proto_rawDescData
 }
 
-var file_numen_v1_hostcollection_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_numen_v1_hostcollection_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_numen_v1_hostcollection_proto_goTypes = []any{
 	(*SetCollectionEnabledRequest)(nil),     // 0: numen.v1.SetCollectionEnabledRequest
 	(*SetCollectionEnabledResponse)(nil),    // 1: numen.v1.SetCollectionEnabledResponse
 	(*PublishCollectionSourceRequest)(nil),  // 2: numen.v1.PublishCollectionSourceRequest
-	(*PublishedPassage)(nil),                // 3: numen.v1.PublishedPassage
-	(*PublishCollectionSourceResponse)(nil), // 4: numen.v1.PublishCollectionSourceResponse
+	(*PublishCollectionSourceResponse)(nil), // 3: numen.v1.PublishCollectionSourceResponse
 }
 var file_numen_v1_hostcollection_proto_depIdxs = []int32{
-	3, // 0: numen.v1.PublishCollectionSourceRequest.passages:type_name -> numen.v1.PublishedPassage
-	0, // 1: numen.v1.HostCollectionService.SetCollectionEnabled:input_type -> numen.v1.SetCollectionEnabledRequest
-	2, // 2: numen.v1.HostCollectionService.PublishCollectionSource:input_type -> numen.v1.PublishCollectionSourceRequest
-	1, // 3: numen.v1.HostCollectionService.SetCollectionEnabled:output_type -> numen.v1.SetCollectionEnabledResponse
-	4, // 4: numen.v1.HostCollectionService.PublishCollectionSource:output_type -> numen.v1.PublishCollectionSourceResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0, // 0: numen.v1.HostCollectionService.SetCollectionEnabled:input_type -> numen.v1.SetCollectionEnabledRequest
+	2, // 1: numen.v1.HostCollectionService.PublishCollectionSource:input_type -> numen.v1.PublishCollectionSourceRequest
+	1, // 2: numen.v1.HostCollectionService.SetCollectionEnabled:output_type -> numen.v1.SetCollectionEnabledResponse
+	3, // 3: numen.v1.HostCollectionService.PublishCollectionSource:output_type -> numen.v1.PublishCollectionSourceResponse
+	2, // [2:4] is the sub-list for method output_type
+	0, // [0:2] is the sub-list for method input_type
+	0, // [0:0] is the sub-list for extension type_name
+	0, // [0:0] is the sub-list for extension extendee
+	0, // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostcollection_proto_init() }
@@ -421,7 +355,7 @@ func file_numen_v1_hostcollection_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostcollection_proto_rawDesc), len(file_numen_v1_hostcollection_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

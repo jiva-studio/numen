@@ -87,6 +87,21 @@ func (v *Vaults) startPublication(ctx context.Context, a *Archive) {
 	go worker.run(context.WithoutCancel(ctx), a)
 }
 
+// CheckIndex wakes publication after a change to this vault's index.
+func (v *Vaults) CheckIndex(ctx context.Context, id string) {
+	v.GetArchive(ctx, id)
+	v.mu.Lock()
+	q := v.queues[id]
+	v.mu.Unlock()
+	if q == nil {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	close(q.changed)
+	q.changed = make(chan struct{})
+}
+
 func (v *Vaults) isClosed() bool {
 	select {
 	case <-v.done:

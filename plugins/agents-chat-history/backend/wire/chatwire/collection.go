@@ -16,6 +16,10 @@ func ReadLocator(value collection.Locator) (ports.Locator, bool) {
 	if _, err := hex.Decode(hash[:], []byte(value.Hash)); err != nil || hex.EncodeToString(hash[:]) != value.Hash {
 		return ports.Locator{}, false
 	}
-	return ports.Locator{ChatID: value.ChatID, Selector: value.Selector, Generation: value.Generation,
-		Revision: value.Revision, Start: value.Start, Length: value.Length, Hash: hash}, true
+	return ports.Locator{ChatID: value.GroupID, SourceID: value.SourceID, Generation: value.Generation, Hash: hash}, true
+}
+
+func WriteSource(value ports.SourceText) collection.Source {
+	return collection.Source{Text: value.Text, Title: value.Title, Author: value.Author, WrittenAt: value.At.UnixNano(),
+		Ordinal: value.Ordinal, RunID: value.RunID}
 }

@@ -95,7 +95,7 @@ func (a *Archive) GetMessages(ctx context.Context, selection Selection) (Page, e
 	page := Page{Summary: chat.Summary, Revision: catalog.Revision, HasEarlier: start > 0, HasLater: end < len(chat.Turns)*2,
 		Messages: make([]conversation.Message, 0, end-start)}
 	for pos := start / 2; pos*2 < end && start < end; pos++ {
-		turn, err := a.records.ReadTurn(ctx, selection.ChatID, pos, pos*2+1 < end)
+		turn, err := a.records.ReadTurn(ctx, selection.ChatID, pos)
 		if err != nil {
 			return Page{}, err
 		}

@@ -261,6 +261,7 @@ func (u producer) prepareBatch(
 		prep.askingMap[i] = -1
 		prep.reused[i] = vector.StoredVector{
 			ChunkID: pending[i].ChunkID,
+			Path:    pending[i].Path,
 			Hash:    hashes[i],
 			Recipe:  recipe,
 			Kind:    vector.QuantizedInt8,

@@ -51,6 +51,11 @@ func (s sources) SaveExtraction(ctx context.Context, vaultID domain.VaultID, e d
 	return s.write.SaveExtraction(ctx, vaultID, newChunkSource(e.Source), chunk.ConvertChunks(e.Chunks))
 }
 
+// SaveName records a plugin source and its searchable name together.
+func (s sources) SaveName(ctx context.Context, vaultID domain.VaultID, src domain.Source, name string) error {
+	return s.write.SaveName(ctx, vaultID, newChunkSource(src), name)
+}
+
 // RemoveSources takes out the sources at the paths given, and their chunks and
 // vectors with them.
 func (s sources) RemoveSources(ctx context.Context, vaultID domain.VaultID, kind domain.SourceKind, paths []string) error {
@@ -107,6 +112,7 @@ func (s sources) SaveVectors(ctx context.Context, vectors []vector.StoredVector)
 		}
 		out = append(out, chunk.Vector{
 			Chunk:  row,
+			Path:   v.Path,
 			Hash:   v.Hash,
 			Recipe: v.Recipe,
 			Value:  v.Value,

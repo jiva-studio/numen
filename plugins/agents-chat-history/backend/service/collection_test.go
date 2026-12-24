@@ -23,7 +23,7 @@ func TestCollectionReadRequiresTheHostAndMatchingVault(t *testing.T) {
 	}, &clocktest.Fake{})
 	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: token}, func(s *server.Server) error {
 		h := &histories{vaults: vaults}
-		s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(h.readFragments))
+		s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(h.readSources))
 		return nil
 	})
 	if err != nil {
