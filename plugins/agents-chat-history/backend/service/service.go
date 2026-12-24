@@ -31,6 +31,7 @@ func Mount(s *server.Server) error {
 		return records.New(client.With(domain.VaultID(id)))
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
+	s.SetUpdateConfig(vaults.Configure)
 	history := &histories{vaults: vaults}
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
