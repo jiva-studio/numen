@@ -250,7 +250,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 			},
 			// Run 1: second turn of conv-1 fails before any output (thread gone).
 			func(context.Context, task.Command) (task.Process, error) {
-				return &stubProcess{stderr: "error: thread gone\n", waitErr: errors.New("exit 1")}, nil
+				return &stubProcess{stderr: "error: thread/resume: no rollout found\n", waitErr: errors.New("exit 1")}, nil
 			},
 			// Run 2: retry of second turn of conv-1 with empty thread succeeds.
 			func(context.Context, task.Command) (task.Process, error) {

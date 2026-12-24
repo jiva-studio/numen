@@ -32,11 +32,11 @@ func newFolder(t *testing.T) *testFolder {
 func (f *testFolder) report(err error) { f.failures = append(f.failures, err) }
 
 func (f *testFolder) writeQuestion(id string, usedAt time.Time) {
-	f.Write(id, []conversation.Message{{Role: "user", Text: "question of " + id}}, usedAt)
+	f.Write(conversation.TranscriptKey{ChatID: id}, []conversation.Message{{Role: "user", Text: "question of " + id}}, usedAt)
 }
 
 func (f *testFolder) isKept(id string) bool {
-	messages, _ := f.Read(id)
+	messages, _ := f.Read(conversation.TranscriptKey{ChatID: id})
 	return len(messages) > 0
 }
 
@@ -55,9 +55,10 @@ func TestReadAfterWriteReturnsTheTranscript(t *testing.T) {
 		{Role: "tool", ToolCallID: "read-1", Text: "At dawn."},
 	}
 
-	folder.Write("window:trips/ferry", want, getMorning())
+	key := conversation.TranscriptKey{ChatID: "window:trips/ferry"}
+	folder.Write(key, want, getMorning())
 
-	got, usedAt := folder.Read("window:trips/ferry")
+	got, usedAt := folder.Read(key)
 	if !reflect.DeepEqual(got, want) || !usedAt.Equal(getMorning()) {
 		t.Errorf("Read = %+v, %v, want %+v used at %v", got, usedAt, want, getMorning())
 	}
@@ -136,4 +137,69 @@ func TestAMissingDataFolderStoresNothing(t *testing.T) {
 		t.Error("a transcript was kept without a folder")
 	}
 	folder.expectFailures(t, 0)
+}
+
+func TestVaultDeletionRejectsAnOldWriterAndKeepsOtherVaults(t *testing.T) {
+	folder := newFolder(t)
+	first := conversation.TranscriptKey{VaultID: "v1", ChatID: "thread"}
+	other := conversation.TranscriptKey{VaultID: "v2", ChatID: "thread"}
+	messages := []conversation.Message{{Role: "user", Text: "question"}}
+	folder.Write(first, messages, getMorning())
+	folder.Write(other, messages, getMorning())
+	if err := folder.Forget(conversation.TranscriptKey{VaultID: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	folder.Write(first, messages, getMorning())
+	if len(folder.failures) != 1 || !errors.Is(folder.failures[0], conversation.ErrForgotten) {
+		t.Fatalf("late write: %v", folder.failures)
+	}
+	kept, _ := folder.Read(other)
+	if !reflect.DeepEqual(kept, messages) {
+		t.Fatalf("unrelated vault: %v", kept)
+	}
+	generation, err := folder.GetGeneration(first)
+	if err != nil || generation == first.Generation {
+		t.Fatalf("generation: %d, %v", generation, err)
+	}
+	first.Generation = generation
+	if got, _ := folder.Read(first); len(got) != 0 {
+		t.Fatalf("the new generation has %v", got)
+	}
+}
+
+func TestDeletionMarkerSurvivesCleanupFailureAndPruning(t *testing.T) {
+	folder := newFolder(t)
+	key := conversation.TranscriptKey{VaultID: "v1", ChatID: "thread"}
+	folder.Write(key, []conversation.Message{{Role: "user", Text: "question"}}, getMorning())
+	files, err := os.ReadDir(folder.path)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("files: %v, %v", files, err)
+	}
+	path := filepath.Join(folder.path, files[0].Name())
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	blocker := filepath.Join(path, "blocker")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := folder.Forget(key); err == nil {
+		t.Fatal("cleanup succeeded with a blocked transcript")
+	}
+	if _, err := folder.GetGeneration(key); !errors.Is(err, conversation.ErrForgotten) {
+		t.Fatalf("missing marker: %v", err)
+	}
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	if err := folder.Forget(key); err != nil {
+		t.Fatal(err)
+	}
+	folder.Prune(getMorning(), 0)
+	if _, err := folder.GetGeneration(key); !errors.Is(err, conversation.ErrForgotten) {
+		t.Fatalf("pruned marker: %v", err)
+	}
 }
