@@ -11,6 +11,14 @@ WITH hits AS MATERIALIZED (
       AND s.vault_id = ?2 AND s.plugin_id = ?3 AND s.collection_id = ?4
       AND c.enabled = 1 AND c.generation = ?5 AND s.generation = ?5
       AND s.kind = ?6 AND s.source_id <> ?7
+      AND (?10 = '' OR (
+          s.source_id = ?10 AND p.selector <> '' AND p.turn_no >= 0
+          AND p.turn_no < (
+              SELECT min(anchor.turn_no) FROM plugin_passages anchor
+              WHERE anchor.source_row = s.id AND anchor.run_id = ?11 AND anchor.selector <> ''
+              HAVING min(anchor.turn_no) = max(anchor.turn_no)
+          )
+      ))
 ), ranked AS (
     SELECT *, row_number() OVER (PARTITION BY source_row ORDER BY score DESC, id) AS position
     FROM hits

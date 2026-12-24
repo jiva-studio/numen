@@ -157,7 +157,7 @@ func changeCollection(t *testing.T, db *sql.DB, change string) {
 	switch change {
 	case "revision":
 		source := CollectionSource{ID: "old", Kind: "chat", Revision: 2, Passages: []CollectionPassage{
-			{Selector: "reply", Text: "wolves"},
+			{Selector: "reply", RunID: "run", Text: "wolves"},
 		}}
 		err = replaceCollectionSource(t.Context(), db, getCollectionScope(), source)
 	case "delete":

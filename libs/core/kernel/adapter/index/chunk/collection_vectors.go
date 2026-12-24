@@ -13,17 +13,22 @@ import (
 )
 
 type CollectionVectorQuery struct {
-	Scope     CollectionScope
-	Kind      string
-	ExcludeID string
-	Recipe    string
-	Vector    []float32
-	Floor     float64
-	Each      int
-	Limit     int
+	Scope       CollectionScope
+	Kind        string
+	ExcludeID   string
+	OnlyID      string
+	BeforeRunID string
+	Recipe      string
+	Vector      []float32
+	Floor       float64
+	Each        int
+	Limit       int
 }
 
 func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVectorQuery) ([]CollectionHit, error) {
+	if !isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeRunID) {
+		return nil, ErrInvalidCollection
+	}
 	if query.Recipe == "" || len(query.Vector) == 0 {
 		return nil, nil
 	}
@@ -47,7 +52,7 @@ func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVect
 func (q *Search) readCollectionVectors(ctx context.Context, vault int64, query CollectionVectorQuery) (_ []CollectionHit, err error) {
 	s := query.Scope
 	rows, err := q.db.QueryContext(ctx, getStatement("collection_vectors"), vault, s.PluginID, s.Collection,
-		s.Generation, query.Kind, query.ExcludeID, query.Recipe, len(query.Vector))
+		s.Generation, query.Kind, query.ExcludeID, query.Recipe, len(query.Vector), query.OnlyID, query.BeforeRunID)
 	if err != nil {
 		return nil, err
 	}
