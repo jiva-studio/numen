@@ -53,14 +53,13 @@ export function useChatCatalogue(history: Catalogue) {
     changes: ReturnType<Catalogue['watchChanges']>,
     signal: AbortSignal,
   ) {
-    for (;;) {
-      const next = await changes.next()
+    for await (const change of changes) {
       if (signal.aborted) return
-      if (next.done) {
-        if (next.value) error.value = next.value
+      if (!change.ok) {
+        error.value = change.error
         return
       }
-      if (next.value !== revision) await read(false)
+      if (change.value !== revision) await read(false)
     }
   }
 

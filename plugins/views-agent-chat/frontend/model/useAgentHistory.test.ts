@@ -60,7 +60,6 @@ function createHistory() {
     deleteChat: async () => asValue(undefined),
     async *watchChanges(_, signal) {
       await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()))
-      return null
     },
   }
   const history = scope.run(() =>
