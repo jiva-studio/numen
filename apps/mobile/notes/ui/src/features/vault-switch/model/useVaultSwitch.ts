@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { asValue } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import type { IdentityApi } from '@/entities/identity'
 import { getVaultTitle, type Vault, type VaultApi } from '@/entities/vault'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
@@ -16,7 +16,7 @@ import { useVaultListing } from './useVaultListing'
  * opens another vault of the phone in the core first when it is the open one, and passes that to `onOpen` once the
  * removal is done; a failed removal opens the vault again and leaves the window on it. The only vault of the phone is
  * left to the core, which fails it with an error. One runs at a time. A vault that
- * is not opened or made is reported to `onFailure`; `removeFromPhone` returns why a removal failed, empty when it did not.
+ * is not opened or made is reported to `onFailure`; `removeFromPhone` returns the result of the removal.
  */
 export function useVaultSwitch(
   api: VaultApi,
@@ -43,8 +43,8 @@ export function useVaultSwitch(
     )
   }
 
-  async function removeFromPhone(id: string, openId: string): Promise<string> {
-    if (isBusy.value) return ''
+  async function removeFromPhone(id: string, openId: string): Promise<Result<undefined, string>> {
+    if (isBusy.value) return asValue(undefined)
     isBusy.value = true
     try {
       return id === openId ? await removeOpenVault(id) : await removeClosedVault(id)
@@ -53,30 +53,26 @@ export function useVaultSwitch(
     }
   }
 
-  async function removeClosedVault(id: string): Promise<string> {
+  async function removeClosedVault(id: string): Promise<Result<undefined, string>> {
     const removed = await api.removeVaultCopy(id)
-    if (!removed.ok) return removed.error
-    await listing.load()
-    return ''
+    if (removed.ok) await listing.load()
+    return removed
   }
 
-  async function removeOpenVault(id: string): Promise<string> {
+  async function removeOpenVault(id: string): Promise<Result<undefined, string>> {
     const other = listing.vaults.value.find((vault) => vault.id !== id)
-    if (other === undefined) {
-      const removed = await api.removeVaultCopy(id)
-      return removed.ok ? '' : removed.error
-    }
+    if (other === undefined) return api.removeVaultCopy(id)
     const opened = await api.openVault(other.id)
-    if (!opened.ok) return opened.error
+    if (!opened.ok) return opened
     const removed = await api.removeVaultCopy(id)
     if (!removed.ok) {
       await api.openVault(id)
-      return removed.error
+      return removed
     }
     await listing.load()
     const shown = await api.getOpenVault()
     onOpen(shown.ok ? shown.value : other)
-    return ''
+    return removed
   }
 
   return {

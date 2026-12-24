@@ -88,8 +88,8 @@ export function usePhoneVaults(
   async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
     await switcher.listing.load()
     const open = await apis.vaults.getOpenVault()
-    const failure = open.ok ? await switcher.removeFromPhone(vault.id, open.value.id) : open.error
-    reportFailed(WORDS.vaultNotRemoved(vault.name), failure)
+    const removed = open.ok ? await switcher.removeFromPhone(vault.id, open.value.id) : open
+    if (!removed.ok) reportFailed(WORDS.vaultNotRemoved(vault.name), removed.error)
     await Promise.all([load(), sync.connection.connect.load()])
   }
 

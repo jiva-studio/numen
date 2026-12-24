@@ -5,7 +5,7 @@
  * returns why; an earlier one that fails changes nothing. `problem` is why the last read failed. `isKnown` is false until the first read answered.
  */
 import { reactive, ref, shallowRef } from 'vue'
-import type { Result } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import type { PluginSettingsApi } from '../api/pluginSettings'
 import type { DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
 
@@ -41,8 +41,8 @@ export function usePluginSettings(api: PluginSettingsApi) {
     return api.write(name, value)
   }
 
-  /** Returns why the value was put back, empty when it was written or a newer one follows. */
-  async function write(name: string, value: SettingValue): Promise<string> {
+  /** Fails with why the value was put back; a write that a newer one follows does not fail. */
+  async function write(name: string, value: SettingValue): Promise<Result<undefined, string>> {
     changed[name] = value
     const current = queueWrite(newestWrites.get(name), name, value)
     newestWrites.set(name, current)
@@ -51,13 +51,13 @@ export function usePluginSettings(api: PluginSettingsApi) {
     if (isNewest) newestWrites.delete(name)
     if (answer.ok) {
       confirmedValues.set(name, value)
-      return ''
+      return answer
     }
-    if (!isNewest) return ''
+    if (!isNewest) return asValue(undefined)
     const inForce = confirmedValues.get(name)
     if (inForce === undefined) Reflect.deleteProperty(changed, name)
     else changed[name] = inForce
-    return answer.error
+    return answer
   }
 
   return { plugins, isKnown, changed, problem, load, write }

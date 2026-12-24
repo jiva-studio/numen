@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { asFailure, asValue } from '@numen/result'
 import { useTabTransition } from './useTabTransition'
 
 describe('tab transition preference', () => {
@@ -39,7 +40,7 @@ describe('tab transition preference', () => {
     const transition = useTabTransition(preferences)
     await flushPromises()
     expect(transition.error.value).toBe('Could not read the tab transition setting.')
-    expect(await transition.save(false)).toBe('')
+    expect(await transition.save(false)).toStrictEqual(asValue(undefined))
 
     expect(stored.get('numen.tabs.transition')).toBe('standard')
     expect(transition.error.value).toBe('')
@@ -54,7 +55,9 @@ describe('tab transition preference', () => {
     })
     await flushPromises()
 
-    expect(await transition.save(false)).toBe('the phone could not store the setting')
+    expect(await transition.save(false)).toStrictEqual(
+      asFailure('the phone could not store the setting'),
+    )
 
     expect(transition.isSimple.value).toBe(true)
     expect(transition.error.value).toBe('')

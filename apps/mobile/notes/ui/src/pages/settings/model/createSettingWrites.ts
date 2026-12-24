@@ -1,3 +1,4 @@
+import type { Result } from '@numen/result'
 import type { SettingValue } from '@/entities/plugin-settings'
 import { readDictationLanguage } from '@/features/dictation'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
@@ -10,15 +11,18 @@ export function createSettingWrites(
   onFailure: (failure: ActionFailure) => void,
 ) {
   const reportFailed = createFailureReporter(onFailure)
+  const reportResult = (title: string, saved: Result<undefined, string>): void => {
+    if (!saved.ok) reportFailed(title, saved.error)
+  }
   return {
     writeSetting: async (name: string, value: SettingValue): Promise<void> => {
-      reportFailed(WORDS.settingNotSaved, await state.settings.write(name, value))
+      reportResult(WORDS.settingNotSaved, await state.settings.write(name, value))
     },
     writeLanguage: async (id: string): Promise<void> => {
-      reportFailed(WORDS.languageNotSaved, await language.save(readDictationLanguage(id)))
+      reportResult(WORDS.languageNotSaved, await language.save(readDictationLanguage(id)))
     },
     writeTransition: async (id: string): Promise<void> => {
-      reportFailed(WORDS.transitionNotSaved, await tabTransition.save(id === 'simple'))
+      reportResult(WORDS.transitionNotSaved, await tabTransition.save(id === 'simple'))
     },
   }
 }

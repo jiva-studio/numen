@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
 import type { DictationLanguage } from '../lib/language'
@@ -25,17 +26,16 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
     return language.value
   }
 
-  /** Returns why the language was not saved, empty when it was. */
-  async function save(value: DictationLanguage): Promise<string> {
-    if (isBusy.value || value === language.value) return ''
+  async function save(value: DictationLanguage): Promise<Result<undefined, string>> {
+    if (isBusy.value || value === language.value) return asValue(undefined)
     isBusy.value = true
     try {
       await preferences.setItem(KEY, value)
       language.value = value
       error.value = ''
-      return ''
+      return asValue(undefined)
     } catch {
-      return WORDS.languageNotStored
+      return asFailure(WORDS.languageNotStored)
     } finally {
       isBusy.value = false
     }

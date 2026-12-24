@@ -31,8 +31,8 @@ describe('usePluginSettings', () => {
   it('puts back the value last written when a later write fails', async () => {
     const settings = usePluginSettings(createSettingsCore(900))
 
-    expect(await settings.write(INTERVAL, 300)).toBe('')
-    expect(await settings.write(INTERVAL, 900)).toBe('the core failed the value')
+    expect(await settings.write(INTERVAL, 300)).toStrictEqual(asValue(undefined))
+    expect(await settings.write(INTERVAL, 900)).toStrictEqual(asFailure('the core failed the value'))
 
     expect(settings.changed[INTERVAL]).toBe(300)
     expect(settings.problem.value).toBe('')
@@ -56,7 +56,7 @@ describe('usePluginSettings', () => {
     expect(settings.changed[INTERVAL]).toBe(900)
     await answerNext(asValue(undefined))
 
-    expect(await Promise.all(writes)).toStrictEqual(['', ''])
+    expect(await Promise.all(writes)).toStrictEqual([asValue(undefined), asValue(undefined)])
     expect(settings.changed[INTERVAL]).toBe(900)
   })
 
@@ -68,7 +68,10 @@ describe('usePluginSettings', () => {
     await answerNext(asValue(undefined))
     await answerNext(asFailure('the core failed the value'))
 
-    expect(await Promise.all(writes)).toStrictEqual(['', 'the core failed the value'])
+    expect(await Promise.all(writes)).toStrictEqual([
+      asValue(undefined),
+      asFailure('the core failed the value'),
+    ])
     expect(settings.changed[INTERVAL]).toBe(300)
   })
 })

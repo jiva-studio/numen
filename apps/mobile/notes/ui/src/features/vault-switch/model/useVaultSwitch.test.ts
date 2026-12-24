@@ -4,6 +4,7 @@
  * and a call it fails answers with an error of the Connect protocol.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { asFailure } from '@numen/result'
 import { flushPromises } from '@vue/test-utils'
 import { createBearerTransport } from '@numen/core-client'
 import { createIdentityApi } from '@/entities/identity'
@@ -293,7 +294,7 @@ describe('useVaultSwitch', () => {
     await vaults.choose(GARDEN.id)
     expect(vaults.listing.synced.value.syncingIds).toStrictEqual([GARDEN.id])
 
-    expect(await vaults.removeFromPhone(GARDEN.id, GARDEN.id)).toBe('')
+    expect(await vaults.removeFromPhone(GARDEN.id, GARDEN.id)).toMatchObject({ ok: true })
 
     expect(core.getOpenId()).toBe(FIRST.id)
     expect(opened.at(-1)).toStrictEqual({ id: FIRST.id, name: 'numen' })
@@ -307,9 +308,9 @@ describe('useVaultSwitch', () => {
     const { vaults, opened } = await loadVaults(core, { isLinked: true })
     await vaults.choose(GARDEN.id)
 
-    const failure = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
 
-    expect(failure).toBe('the vault is not connected to a synced vault')
+    expect(removed).toStrictEqual(asFailure('the vault is not connected to a synced vault'))
     expect(core.getOpenId()).toBe(GARDEN.id)
     expect(opened).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
     expect(vaults.listing.vaults.value).toHaveLength(2)
@@ -320,10 +321,10 @@ describe('useVaultSwitch', () => {
     const { vaults } = await loadVaults(core, { isLinked: true })
     await vaults.choose(GARDEN.id)
 
-    const failure = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
 
     expect(core.calls.filter((call) => call.method === 'RemoveVaultCopy')).toHaveLength(1)
-    expect(failure).not.toBe('')
+    expect(removed).toMatchObject({ ok: false })
     expect(core.getOpenId()).toBe(GARDEN.id)
     expect(vaults.listing.vaults.value).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
   })
@@ -332,9 +333,9 @@ describe('useVaultSwitch', () => {
     const core = createVaultsCore([FIRST, GARDEN])
     const { vaults } = await loadVaults(core, { isLinked: true })
 
-    const failure = await vaults.removeFromPhone(GARDEN.id, FIRST.id)
+    const removed = await vaults.removeFromPhone(GARDEN.id, FIRST.id)
 
-    expect(failure).toBe('the vault is not connected to a synced vault')
+    expect(removed).toStrictEqual(asFailure('the vault is not connected to a synced vault'))
     expect(core.getOpenId()).toBe(FIRST.id)
     expect(vaults.listing.vaults.value).toHaveLength(2)
     expect(vaults.isBusy.value).toBe(false)
