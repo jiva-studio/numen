@@ -3,6 +3,7 @@
  * the main entry of the SDK does not carry them.
  */
 export * as acp from './acp'
+export * as chataddress from './chataddress'
 export * as chathistory from './chathistory'
 export * as llm from './llm'
 export * as readerplace from './readerplace'
