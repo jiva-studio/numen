@@ -224,7 +224,7 @@ func (s Startup) newIndexWorker(
 		Reading:               getReadVault(searchDeps, vaultDeps, s.DB),
 		Source:                source,
 		VectorCounts:          counts,
-		HasPendingCollections: searchDeps.NewCollectionWorker(s.DB).HasPending,
+		HasPendingCollections: vaultwiring.NewCollectionWorker(searchDeps, s.DB).HasPending,
 		IndexChanged:          indexChanged,
 		Events:                events,
 		Quiet:                 indexing.QuietPeriod,

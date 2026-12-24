@@ -13,9 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 )
 
-type CollectionVectorQuery = plugin.CollectionVectorQuery
-
-func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVectorQuery) ([]CollectionHit, error) {
+func (q *Search) findCollectionVectors(ctx context.Context, query plugin.CollectionVectorQuery) ([]plugin.CollectionHit, error) {
 	if !isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeGroupID) {
 		return nil, ErrInvalidCollection
 	}
@@ -39,7 +37,7 @@ func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVect
 	return rankCollectionVectors(hits, query.Each, query.Limit), nil
 }
 
-func (q *Search) readCollectionVectors(ctx context.Context, vault int64, query CollectionVectorQuery) (_ []CollectionHit, err error) {
+func (q *Search) readCollectionVectors(ctx context.Context, vault int64, query plugin.CollectionVectorQuery) (_ []plugin.CollectionHit, err error) {
 	s := query.Scope
 	rows, err := q.db.QueryContext(ctx, getStatement("collection_vectors"), vault, s.PluginID, s.Collection,
 		s.Generation, query.Kind, query.ExcludeID, query.Recipe, len(query.Vector), query.OnlyID, query.BeforeGroupID)
@@ -47,7 +45,7 @@ func (q *Search) readCollectionVectors(ctx context.Context, vault int64, query C
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
-	var hits []CollectionHit
+	var hits []plugin.CollectionHit
 	for rows.Next() {
 		hit, err := readCollectionScore(rows, query.Vector)
 		if err != nil {
@@ -60,25 +58,25 @@ func (q *Search) readCollectionVectors(ctx context.Context, vault int64, query C
 	return hits, rows.Err()
 }
 
-func readCollectionScore(rows *sql.Rows, query []float32) (CollectionHit, error) {
-	var hit CollectionHit
+func readCollectionScore(rows *sql.Rows, query []float32) (plugin.CollectionHit, error) {
+	var hit plugin.CollectionHit
 	var stored []byte
 	var writtenAt int64
 	err := rows.Scan(&hit.Row, &hit.SourceID, &hit.Revision, &hit.Selector, &hit.Start, &hit.Length,
 		&hit.Hash, &hit.Author, &writtenAt, &stored)
 	if err != nil {
-		return CollectionHit{}, err
+		return plugin.CollectionHit{}, err
 	}
 	if len(stored) != len(query) {
-		return CollectionHit{}, ErrInvalidCollection
+		return plugin.CollectionHit{}, ErrInvalidCollection
 	}
 	hit.At = ConvertNanosToTime(writtenAt).UTC()
 	hit.Score = vector.ComputeSimilarityBytes(query, stored)
 	return hit, nil
 }
 
-func rankCollectionVectors(hits []CollectionHit, each, limit int) []CollectionHit {
-	slices.SortFunc(hits, func(a, b CollectionHit) int {
+func rankCollectionVectors(hits []plugin.CollectionHit, each, limit int) []plugin.CollectionHit {
+	slices.SortFunc(hits, func(a, b plugin.CollectionHit) int {
 		if score := cmp.Compare(b.Score, a.Score); score != 0 {
 			return score
 		}

@@ -3,6 +3,7 @@ package chunk
 import (
 	"context"
 	"encoding/json"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 )
@@ -24,9 +25,9 @@ func replaceCollectionSelectors(ctx context.Context, tx *sqlwrite.Transaction, r
 	return writeCollectionPassages(ctx, tx, row, passages)
 }
 
-func checkCollectionSnapshot(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope CollectionScope, source CollectionSource) error {
+func checkCollectionSnapshot(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope plugin.CollectionScope, source CollectionSource) error {
 	if source.BaseRevision != 0 || len(source.Passages) == 0 {
-		return ErrCollectionChanged
+		return plugin.ErrCollectionChanged
 	}
 	payload, err := getSnapshotMetadata(source.Passages)
 	if err != nil {
@@ -40,7 +41,7 @@ func checkCollectionSnapshot(ctx context.Context, tx *sqlwrite.Transaction, vaul
 		return err
 	}
 	if !matches {
-		return ErrCollectionChanged
+		return plugin.ErrCollectionChanged
 	}
 	return nil
 }

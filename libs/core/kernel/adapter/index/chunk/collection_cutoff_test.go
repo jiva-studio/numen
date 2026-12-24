@@ -3,10 +3,11 @@ package chunk
 import (
 	"database/sql"
 	"errors"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"testing"
 )
 
-func publishOrderedSource(t *testing.T, db *sql.DB, scope CollectionScope, id string) {
+func publishOrderedSource(t *testing.T, db *sql.DB, scope plugin.CollectionScope, id string) {
 	t.Helper()
 	source := CollectionSource{ID: id, Kind: "article", Revision: 1, Passages: []CollectionPassage{
 		{Ordinal: -1, Text: "wolves wolves wolves"},
@@ -33,10 +34,10 @@ func TestCollectionBeforeGroup_PrecedesLexicalAndVectorRanking(t *testing.T) {
 			saveCollectionVector(t, db, job, 1, 0)
 		}
 	}
-	words := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: "active", Each: 2, Limit: 1}
+	words := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: "active", Each: 2, Limit: 1}
 	meaning := getCollectionVectorQuery()
 	meaning.OnlyID, meaning.BeforeGroupID = "article", "active"
-	for _, hits := range [][]CollectionHit{findPassages(t, db, words), findVectorHits(t, db, meaning)} {
+	for _, hits := range [][]plugin.CollectionHit{findPassages(t, db, words), findVectorHits(t, db, meaning)} {
 		if len(hits) != 1 || hits[0].SourceID != "article" || hits[0].Selector != "old" {
 			t.Fatalf("earlier passages: %+v", hits)
 		}
@@ -47,7 +48,7 @@ func TestCollectionBeforeGroup_KeepsBothRangesOfOneSelector(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	publishOrderedSource(t, db, scope, "article")
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: "active", Each: 10, Limit: 10}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: "active", Each: 10, Limit: 10}
 	hits := findPassages(t, db, query)
 	if len(hits) != 2 || hits[0].Selector != "old" || hits[1].Selector != "old" || hits[0].Start == hits[1].Start {
 		t.Fatalf("ranges: %+v", hits)
@@ -61,7 +62,7 @@ func TestCollectionBeforeGroup_RejectsAnAnchorFromAnotherVault(t *testing.T) {
 	other := scope
 	other.VaultID = "two"
 	publishOrderedSource(t, db, other, "article")
-	words := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: "active", Each: 1, Limit: 1}
+	words := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: "active", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, words); len(hits) != 0 {
 		t.Fatalf("foreign anchor: %+v", hits)
 	}
@@ -76,7 +77,7 @@ func TestCollectionBeforeGroup_RejectsMissingAnchor(t *testing.T) {
 		saveCollectionVector(t, db, job, 1, 0)
 	}
 	for _, group := range []string{"missing", "first", "group"} {
-		words := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: group, Each: 1, Limit: 1}
+		words := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", OnlyID: "article", BeforeGroupID: group, Each: 1, Limit: 1}
 		meaning := getCollectionVectorQuery()
 		meaning.OnlyID, meaning.BeforeGroupID = "article", group
 		if len(findPassages(t, db, words)) != 0 || len(findVectorHits(t, db, meaning)) != 0 {
@@ -88,7 +89,7 @@ func TestCollectionBeforeGroup_RejectsMissingAnchor(t *testing.T) {
 func TestCollectionBeforeGroup_RejectsIncompleteScope(t *testing.T) {
 	db := openCollectionIndex(t)
 	index := NewCollections(db, db)
-	for _, filter := range []CollectionQuery{
+	for _, filter := range []plugin.CollectionQuery{
 		{OnlyID: "article"}, {BeforeGroupID: "group"}, {OnlyID: "article", BeforeGroupID: "group", ExcludeID: "article"},
 	} {
 		filter.Scope, filter.Kind, filter.Text, filter.Each, filter.Limit = getCollectionScope(), "article", "wolves", 1, 1
@@ -129,7 +130,7 @@ func TestCollectionGroup_AllowsOpaqueSelectorsAndUnorderedPassages(t *testing.T)
 	if err := NewCollections(db, db).Publish(t.Context(), scope, source); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: source.Kind, Text: "wolves", OnlyID: source.ID,
+	query := plugin.CollectionQuery{Scope: scope, Kind: source.Kind, Text: "wolves", OnlyID: source.ID,
 		BeforeGroupID: "second", Each: 10, Limit: 10}
 	hits := findPassages(t, db, query)
 	if len(hits) != 1 || hits[0].Selector != "" || hits[0].Start != 0 {

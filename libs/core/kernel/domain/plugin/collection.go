@@ -54,16 +54,16 @@ type CollectionQuery struct {
 }
 
 type CollectionHit struct {
-	Row      int64     `json:"row"`
-	SourceID string    `json:"sourceId"`
-	Revision int64     `json:"revision"`
-	Selector string    `json:"selector"`
-	Start    int64     `json:"start"`
-	Length   int64     `json:"length"`
-	Hash     string    `json:"hash"`
-	Author   string    `json:"author"`
-	At       time.Time `json:"at"`
-	Score    float64   `json:"score"`
+	Row      int64
+	SourceID string
+	Revision int64
+	Selector string
+	Start    int64
+	Length   int64
+	Hash     string
+	Author   string
+	At       time.Time
+	Score    float64
 }
 
 // CollectionText is an authorized passage read at the indexed revision.

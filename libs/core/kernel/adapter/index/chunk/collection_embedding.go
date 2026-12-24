@@ -13,10 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 )
 
-type CollectionVectorJob = plugin.CollectionVectorJob
-type CollectionLocator = plugin.CollectionHit
-
-func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) (_ []CollectionVectorJob, err error) {
+func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope plugin.CollectionScope, recipe string, limit int) (_ []plugin.CollectionVectorJob, err error) {
 	if !scope.IsValid() || recipe == "" || limit <= 0 {
 		return nil, ErrInvalidCollection
 	}
@@ -33,10 +30,10 @@ func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope Colle
 	return readCollectionEmbeddings(rows, scope, recipe)
 }
 
-func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe string) ([]CollectionVectorJob, error) {
-	var pending []CollectionVectorJob
+func readCollectionEmbeddings(rows *sql.Rows, scope plugin.CollectionScope, recipe string) ([]plugin.CollectionVectorJob, error) {
+	var pending []plugin.CollectionVectorJob
 	for rows.Next() {
-		job := CollectionVectorJob{Scope: scope, Recipe: recipe}
+		job := plugin.CollectionVectorJob{Scope: scope, Recipe: recipe}
 		h := &job.Hit
 		if err := rows.Scan(&h.Row, &h.SourceID, &h.Revision, &h.Selector, &h.Start, &h.Length,
 			&h.Hash); err != nil {
@@ -47,7 +44,7 @@ func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe stri
 	return pending, rows.Err()
 }
 
-func saveCollectionEmbedding(ctx context.Context, db *sql.DB, job CollectionVectorJob, values []float32) error {
+func saveCollectionEmbedding(ctx context.Context, db *sql.DB, job plugin.CollectionVectorJob, values []float32) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -65,7 +62,7 @@ func saveCollectionEmbedding(ctx context.Context, db *sql.DB, job CollectionVect
 	})
 }
 
-func writeCollectionEmbedding(ctx context.Context, tx *sqlwrite.Transaction, job CollectionVectorJob, encoded []byte) error {
+func writeCollectionEmbedding(ctx context.Context, tx *sqlwrite.Transaction, job plugin.CollectionVectorJob, encoded []byte) error {
 	vault, err := getVaultRow(ctx, tx, job.Scope.VaultID)
 	if err != nil {
 		return err
@@ -76,7 +73,7 @@ func writeCollectionEmbedding(ctx context.Context, tx *sqlwrite.Transaction, job
 	err = tx.QueryRowContext(ctx, getStatement("check_collection_embedding"), vault, s.PluginID, s.Collection,
 		s.Generation, h.SourceID, h.Revision, h.Row, h.Selector, h.Start, h.Length, h.Hash, job.Recipe).Scan(&hash, &width)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrCollectionChanged
+		return plugin.ErrCollectionChanged
 	}
 	if err != nil {
 		return err

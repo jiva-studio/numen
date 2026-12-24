@@ -8,9 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-type CollectionQuery = plugin.CollectionQuery
-type CollectionHit = plugin.CollectionHit
-
 func isValidCollectionCutoff(excludeID, onlyID, beforeGroupID string) bool {
 	if onlyID == "" {
 		return beforeGroupID == ""
@@ -18,7 +15,7 @@ func isValidCollectionCutoff(excludeID, onlyID, beforeGroupID string) bool {
 	return excludeID == "" && beforeGroupID != ""
 }
 
-func (q *Search) findCollectionPassages(ctx context.Context, query CollectionQuery) (_ []CollectionHit, err error) {
+func (q *Search) findCollectionPassages(ctx context.Context, query plugin.CollectionQuery) (_ []plugin.CollectionHit, err error) {
 	scope := query.Scope
 	if !scope.IsValid() || query.Kind == "" || query.Each <= 0 || query.Limit <= 0 ||
 		!isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeGroupID) {
@@ -38,7 +35,7 @@ func (q *Search) findCollectionPassages(ctx context.Context, query CollectionQue
 	return q.readCollectionHits(ctx, vault, expression, query)
 }
 
-func (q *Search) readCollectionHits(ctx context.Context, vault int64, expression string, query CollectionQuery) (_ []CollectionHit, err error) {
+func (q *Search) readCollectionHits(ctx context.Context, vault int64, expression string, query plugin.CollectionQuery) (_ []plugin.CollectionHit, err error) {
 	s := query.Scope
 	rows, err := q.db.QueryContext(ctx, getStatement("collection_lexical"), expression, vault, s.PluginID,
 		s.Collection, s.Generation, query.Kind, query.ExcludeID, query.Each, query.Limit, query.OnlyID, query.BeforeGroupID)
@@ -46,9 +43,9 @@ func (q *Search) readCollectionHits(ctx context.Context, vault int64, expression
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
-	var hits []CollectionHit
+	var hits []plugin.CollectionHit
 	for rows.Next() {
-		var p CollectionHit
+		var p plugin.CollectionHit
 		var writtenAt int64
 		if err := rows.Scan(&p.Row, &p.SourceID, &p.Revision, &p.Selector, &p.Start, &p.Length,
 			&p.Hash, &p.Author, &writtenAt, &p.Score); err != nil {

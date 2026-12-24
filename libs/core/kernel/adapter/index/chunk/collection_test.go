@@ -3,6 +3,7 @@ package chunk
 import (
 	"database/sql"
 	"errors"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"math"
 	"os"
 	"testing"
@@ -45,11 +46,11 @@ func setCollectionScope(t *testing.T, db *sql.DB) {
 	}
 }
 
-func getCollectionScope() CollectionScope {
-	return CollectionScope{VaultID: "one", PluginID: "owner", Collection: "history", Generation: 1}
+func getCollectionScope() plugin.CollectionScope {
+	return plugin.CollectionScope{VaultID: "one", PluginID: "owner", Collection: "history", Generation: 1}
 }
 
-func publishPassage(t *testing.T, db *sql.DB, scope CollectionScope, id, text string) {
+func publishPassage(t *testing.T, db *sql.DB, scope plugin.CollectionScope, id, text string) {
 	t.Helper()
 	source := CollectionSource{ID: id, Kind: "article", Revision: 1, Passages: []CollectionPassage{
 		{Selector: "reply", GroupID: "group", Text: text},
@@ -59,7 +60,7 @@ func publishPassage(t *testing.T, db *sql.DB, scope CollectionScope, id, text st
 	}
 }
 
-func findPassages(t *testing.T, db *sql.DB, query CollectionQuery) []CollectionHit {
+func findPassages(t *testing.T, db *sql.DB, query plugin.CollectionQuery) []plugin.CollectionHit {
 	t.Helper()
 	hits, err := NewSearch(db).findCollectionPassages(t.Context(), query)
 	if err != nil {
@@ -73,14 +74,14 @@ func TestCollectionScopePrecedesTheCandidateLimit(t *testing.T) {
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves in the forest")
 	publishPassage(t, db, scope, "active", "wolves wolves wolves")
-	for _, other := range []CollectionScope{
+	for _, other := range []plugin.CollectionScope{
 		{VaultID: "two", PluginID: "owner", Collection: "history", Generation: 1},
 		{VaultID: "one", PluginID: "other", Collection: "history", Generation: 1},
 		{VaultID: "one", PluginID: "owner", Collection: "private", Generation: 1},
 	} {
 		publishPassage(t, db, other, "hidden", "wolves wolves wolves wolves")
 	}
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 1 || hits[0].SourceID != "active" {
 		t.Fatalf("unfiltered: %+v", hits)
 	}
@@ -100,7 +101,7 @@ func TestCollectionLimitsBySourceAndKeepsSelectors(t *testing.T) {
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 2}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 2}
 	if hits := findPassages(t, db, query); len(hits) != 1 {
 		t.Fatalf("one per source: %+v", hits)
 	}
@@ -118,11 +119,11 @@ func TestCollectionRejectsAnExpiredGrant(t *testing.T) {
 	if _, err := db.ExecContext(t.Context(), "UPDATE plugin_collections SET generation = 2, enabled = 0"); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 0 {
 		t.Fatalf("expired grant: %+v", hits)
 	}
-	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Kind: "article", Revision: 2}); !errors.Is(err, ErrCollectionChanged) {
+	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Kind: "article", Revision: 2}); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("expired write: %v", err)
 	}
 	if _, err := db.ExecContext(t.Context(), "UPDATE plugin_collections SET enabled = 1"); err != nil {
@@ -144,7 +145,7 @@ func TestCollectionReplacementRollsBackAndRemovalKeepsRevision(t *testing.T) {
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err == nil {
 		t.Fatal("duplicate passage accepted")
 	}
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 1 || hits[0].Revision != 1 {
 		t.Fatalf("rollback: %+v", hits)
 	}
@@ -153,7 +154,7 @@ func TestCollectionReplacementRollsBackAndRemovalKeepsRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	source.Revision = 1
-	if err := replaceCollectionSource(t.Context(), db, scope, source); !errors.Is(err, ErrCollectionChanged) {
+	if err := replaceCollectionSource(t.Context(), db, scope, source); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("late write: %v", err)
 	}
 	if hits := findPassages(t, db, query); len(hits) != 0 {
@@ -171,7 +172,7 @@ func TestCollectionReplacementDeletesOldTerms(t *testing.T) {
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 0 {
 		t.Fatalf("old words: %+v", hits)
 	}
@@ -180,7 +181,7 @@ func TestCollectionReplacementDeletesOldTerms(t *testing.T) {
 		t.Fatalf("new words: %+v", hits)
 	}
 	source.Passages[0].Text = "foxes"
-	if err := replaceCollectionSource(t.Context(), db, scope, source); !errors.Is(err, ErrCollectionChanged) {
+	if err := replaceCollectionSource(t.Context(), db, scope, source); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("conflicting retry: %v", err)
 	}
 }
@@ -193,7 +194,7 @@ func TestCollectionExposesOnlyAHashAndLocator(t *testing.T) {
 	if err := db.QueryRowContext(t.Context(), "SELECT text FROM plugin_passages_fts").Scan(&text); err != nil || text.Valid {
 		t.Fatalf("stored Text: %v, %v", text, err)
 	}
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "волки", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "волки", Each: 1, Limit: 1}
 	hits := findPassages(t, db, query)
 	if len(hits) != 1 || hits[0].Hash != computeHash("волки 🐺") || hits[0].Length != int64(len("волки 🐺")) {
 		t.Fatalf("locator: %+v", hits)
@@ -217,13 +218,13 @@ func TestCollectionDeltaPreservesOtherSelectorsAndReplaysAsSnapshot(t *testing.T
 	c := NewCollections(db, db)
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
-	query := CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	before := findPassages(t, db, query)
 	delta := CollectionSource{ID: "old", Kind: "article", Revision: 2, BaseRevision: 1, Passages: []CollectionPassage{{Ordinal: -1, Text: "Atlas"}}}
 	if err := c.Publish(t.Context(), scope, delta); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Verify(t.Context(), scope, before); !errors.Is(err, ErrCollectionChanged) {
+	if err := c.Verify(t.Context(), scope, before); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("obsolete locator: %v", err)
 	}
 	after := findPassages(t, db, query)
@@ -248,14 +249,14 @@ func TestCollectionPolicyInvalidatesTheOldScope(t *testing.T) {
 	if _, err := c.SetEnabled(t.Context(), "one", "owner", "new", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.GetScope(t.Context(), "one", "owner", "new"); !errors.Is(err, ErrCollectionChanged) {
+	if _, err := c.GetScope(t.Context(), "one", "owner", "new"); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("disabled scope: %v", err)
 	}
 	active, err := c.SetEnabled(t.Context(), "one", "owner", "new", true)
 	if err != nil || active.Generation <= scope.Generation {
 		t.Fatalf("renewed scope: %+v, %v", active, err)
 	}
-	if err := c.Publish(t.Context(), scope, CollectionSource{ID: "old", Kind: "article", Revision: 2}); !errors.Is(err, ErrCollectionChanged) {
+	if err := c.Publish(t.Context(), scope, CollectionSource{ID: "old", Kind: "article", Revision: 2}); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("stale write: %v", err)
 	}
 }
@@ -270,14 +271,14 @@ func TestClearCollectionInvalidatesWritesAndKeepsOtherVaults(t *testing.T) {
 	if err := NewCollections(db, db).Clear(t.Context(), scope); err != nil {
 		t.Fatal(err)
 	}
-	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Revision: 2, Kind: "article"}); !errors.Is(err, ErrCollectionChanged) {
+	if err := replaceCollectionSource(t.Context(), db, scope, CollectionSource{ID: "old", Revision: 2, Kind: "article"}); !errors.Is(err, plugin.ErrCollectionChanged) {
 		t.Fatalf("late write: %v", err)
 	}
 	var count int
 	if err := db.QueryRowContext(t.Context(), "SELECT count(*) FROM plugin_passages_fts").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("FTS rows: %d, %v", count, err)
 	}
-	query := CollectionQuery{Scope: other, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	query := plugin.CollectionQuery{Scope: other, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, query); len(hits) != 1 {
 		t.Fatalf("other vault: %+v", hits)
 	}

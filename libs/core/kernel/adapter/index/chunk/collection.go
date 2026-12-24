@@ -13,12 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-var (
-	ErrInvalidCollection = errors.New("invalid collection passage")
-	ErrCollectionChanged = plugin.ErrCollectionChanged
-)
-
-type CollectionScope = plugin.CollectionScope
+var ErrInvalidCollection = errors.New("invalid collection passage")
 
 // CollectionPassage locates a byte range within a selector. A group has a
 // nonnegative ordinal within its source. An empty group is unordered.
@@ -79,7 +74,7 @@ func (p CollectionPassage) hasValidGroup() bool {
 	return utf8.ValidString(p.GroupID) && p.Ordinal >= 0
 }
 
-func replaceCollectionSource(ctx context.Context, db *sql.DB, scope CollectionScope, source CollectionSource) error {
+func replaceCollectionSource(ctx context.Context, db *sql.DB, scope plugin.CollectionScope, source CollectionSource) error {
 	if !scope.IsValid() {
 		return ErrInvalidCollection
 	}
@@ -96,7 +91,7 @@ func replaceCollectionSource(ctx context.Context, db *sql.DB, scope CollectionSc
 	})
 }
 
-func writeCollectionSource(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope CollectionScope, source CollectionSource, digest string) error {
+func writeCollectionSource(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope plugin.CollectionScope, source CollectionSource, digest string) error {
 	var row int64
 	err := tx.QueryRowContext(ctx, getStatement("replace_collection_source"),
 		vault, scope.PluginID, scope.Collection, scope.Generation, source.ID, source.Kind, source.Revision, digest, source.BaseRevision,
@@ -130,7 +125,7 @@ func replaceCollectionPassages(ctx context.Context, tx *sqlwrite.Transaction, ro
 	return writeCollectionPassages(ctx, tx, row, source.Passages)
 }
 
-func checkCollectionRetry(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope CollectionScope, source CollectionSource, digest string) error {
+func checkCollectionRetry(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope plugin.CollectionScope, source CollectionSource, digest string) error {
 	var matches bool
 	err := tx.QueryRowContext(ctx, getStatement("check_collection_retry"),
 		vault, scope.PluginID, scope.Collection, scope.Generation, source.ID, source.Revision, digest,
@@ -162,7 +157,7 @@ func writeCollectionPassages(ctx context.Context, tx *sqlwrite.Transaction, sour
 }
 
 // Clearing a collection invalidates every outstanding write before removing its rows.
-func (c *Collections) Clear(ctx context.Context, scope CollectionScope) error {
+func (c *Collections) Clear(ctx context.Context, scope plugin.CollectionScope) error {
 	if !scope.IsValid() || scope.Generation == math.MaxInt64 {
 		return ErrInvalidCollection
 	}
@@ -175,12 +170,12 @@ func (c *Collections) Clear(ctx context.Context, scope CollectionScope) error {
 	})
 }
 
-func clearCollectionRows(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope CollectionScope) error {
+func clearCollectionRows(ctx context.Context, tx *sqlwrite.Transaction, vault int64, scope plugin.CollectionScope) error {
 	var generation int64
 	err := tx.QueryRowContext(ctx, getStatement("disable_collection"),
 		vault, scope.PluginID, scope.Collection, scope.Generation).Scan(&generation)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrCollectionChanged
+		return plugin.ErrCollectionChanged
 	}
 	if err != nil {
 		return err

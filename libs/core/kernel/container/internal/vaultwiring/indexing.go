@@ -110,11 +110,11 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 	}
 	sources := db.Chunks().Sources()
 	embed := embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}))
-	embed.Collections = c.NewCollectionWorker(db)
+	embed.Collections = NewCollectionWorker(c, db)
 	return embed, nil
 }
 
-func (c IndexPlan) NewCollectionWorker(db *Index) embedchunks.CollectionWorker {
+func NewCollectionWorker(c IndexPlan, db *Index) embedchunks.CollectionWorker {
 	return embedchunks.CollectionWorker{Reader: c.CollectionReader, Index: db.Chunks().Collections()}
 }
 

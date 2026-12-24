@@ -14,7 +14,7 @@ func (c *Collections) SetCollectionEnabled(ctx context.Context, vault domain.Vau
 }
 
 func (c *Collections) PublishCollectionSource(ctx context.Context, vault domain.VaultID, owner string, source plugin.CollectionSource) error {
-	scope := CollectionScope{VaultID: vault, PluginID: owner, Collection: source.Collection, Generation: source.Generation}
+	scope := plugin.CollectionScope{VaultID: vault, PluginID: owner, Collection: source.Collection, Generation: source.Generation}
 	passages := make([]CollectionPassage, len(source.Passages))
 	for i, p := range source.Passages {
 		passages[i] = CollectionPassage(p)
@@ -25,12 +25,8 @@ func (c *Collections) PublishCollectionSource(ctx context.Context, vault domain.
 }
 
 func getCollectionError(err error) error {
-	switch {
-	case errors.Is(err, ErrInvalidCollection):
+	if errors.Is(err, ErrInvalidCollection) {
 		return plugin.ErrInvalidQuery
-	case errors.Is(err, ErrCollectionChanged):
-		return plugin.ErrCollectionChanged
-	default:
-		return err
 	}
+	return err
 }

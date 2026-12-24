@@ -4,11 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"testing"
 	"time"
 )
 
-func getPendingJobs(t *testing.T, db *sql.DB, scope CollectionScope, recipe string) []CollectionVectorJob {
+func getPendingJobs(t *testing.T, db *sql.DB, scope plugin.CollectionScope, recipe string) []plugin.CollectionVectorJob {
 	t.Helper()
 	jobs, err := NewSearch(db).getPendingCollectionEmbeddings(t.Context(), scope, recipe, 20)
 	if err != nil {
@@ -17,14 +18,14 @@ func getPendingJobs(t *testing.T, db *sql.DB, scope CollectionScope, recipe stri
 	return jobs
 }
 
-func saveCollectionVector(t *testing.T, db *sql.DB, job CollectionVectorJob, values ...float32) {
+func saveCollectionVector(t *testing.T, db *sql.DB, job plugin.CollectionVectorJob, values ...float32) {
 	t.Helper()
 	if err := saveCollectionEmbedding(t.Context(), db, job, values); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func findVectorHits(t *testing.T, db *sql.DB, q CollectionVectorQuery) []CollectionHit {
+func findVectorHits(t *testing.T, db *sql.DB, q plugin.CollectionVectorQuery) []plugin.CollectionHit {
 	t.Helper()
 	hits, err := NewSearch(db).findCollectionVectors(t.Context(), q)
 	if err != nil {
@@ -33,8 +34,8 @@ func findVectorHits(t *testing.T, db *sql.DB, q CollectionVectorQuery) []Collect
 	return hits
 }
 
-func getCollectionVectorQuery() CollectionVectorQuery {
-	return CollectionVectorQuery{Scope: getCollectionScope(), Kind: "article", Recipe: "first",
+func getCollectionVectorQuery() plugin.CollectionVectorQuery {
+	return plugin.CollectionVectorQuery{Scope: getCollectionScope(), Kind: "article", Recipe: "first",
 		Vector: []float32{1, 0}, Floor: 0.5, Each: 1, Limit: 1}
 }
 
@@ -65,7 +66,7 @@ func TestCollectionVectorsExcludeTheClosestChatBeforeLimiting(t *testing.T) {
 }
 
 func TestCollectionVectorLimitCountsSourcesBeforeTruncating(t *testing.T) {
-	hits := []CollectionHit{
+	hits := []plugin.CollectionHit{
 		{Row: 1, SourceID: "first", Selector: "a", Score: 0.9},
 		{Row: 2, SourceID: "first", Selector: "b", Score: 0.8},
 		{Row: 3, SourceID: "second", Selector: "a", Score: 0.7},
@@ -141,7 +142,7 @@ func TestCollectionEmbeddingRejectsLateResults(t *testing.T) {
 			publishPassage(t, db, scope, "old", "wolves")
 			job := getPendingJobs(t, db, scope, "first")[0]
 			changeCollection(t, db, change)
-			if err := saveCollectionEmbedding(t.Context(), db, job, []float32{1, 0}); !errors.Is(err, ErrCollectionChanged) {
+			if err := saveCollectionEmbedding(t.Context(), db, job, []float32{1, 0}); !errors.Is(err, plugin.ErrCollectionChanged) {
 				t.Fatalf("late result: %v", err)
 			}
 			if count := countCollectionVectors(t, db); count != 0 {
@@ -230,7 +231,7 @@ func TestCollectionWithoutAModelKeepsWordSearch(t *testing.T) {
 	if hits := findVectorHits(t, db, q); len(hits) != 0 {
 		t.Fatalf("without a model: %+v", hits)
 	}
-	words := CollectionQuery{Scope: q.Scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
+	words := plugin.CollectionQuery{Scope: q.Scope, Kind: "article", Text: "wolves", Each: 1, Limit: 1}
 	if hits := findPassages(t, db, words); len(hits) != 1 || hits[0].SourceID != "old" {
 		t.Fatalf("word search: %+v", hits)
 	}
