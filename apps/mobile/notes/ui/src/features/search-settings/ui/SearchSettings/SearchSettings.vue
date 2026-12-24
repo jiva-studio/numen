@@ -10,6 +10,7 @@ import {
   type SearchSettingsApi,
   type SearchState,
 } from '@/entities/semantic-search'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useSearchSettings } from '../../model/useSearchSettings'
 import { WORDS } from '../../words'
 import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
@@ -20,9 +21,12 @@ const props = withDefaults(
   { state: createSearchState },
 )
 
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ failure: [failure: ActionFailure] }>()
+
 /* --------------------------------- State ---------------------------------- */
 const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove } =
-  useSearchSettings(props.api, props.timer, props.state)
+  useSearchSettings(props.api, props.timer, props.state, (failure) => emit('failure', failure))
 </script>
 
 <template>

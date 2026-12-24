@@ -88,6 +88,21 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('an action of the settings that fails', () => {
+  it('is told in the one toast of the window, over the page it was made on', async () => {
+    const { app } = await startPhone()
+    await openSettings('sync')
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+
+    await tap(/Sync interval/)
+    await tap('5 minutes')
+
+    const toasts = [...document.querySelectorAll('[role="alert"]')]
+    expect(toasts.map((toast) => toast.textContent)).toEqual(['Setting not savedNumen is not responding'])
+    expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Sync')
+  })
+})
+
 describe('the first page of the settings', () => {
   it('has every row with its line on the first opening, before the core answers again', async () => {
     const { core, app } = await startPhone()

@@ -4,12 +4,21 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createIdentityApi } from '@/entities/identity'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import {
   COMPUTER_IDENTITY,
   COMPUTER_WORDS,
   createIdentityCore,
 } from '@/shared/testing/identityCore'
 import { useIdentityRestore } from './useIdentityRestore'
+
+function createRestore(core: ReturnType<typeof createIdentityCore>) {
+  const failures: ActionFailure[] = []
+  const restore = useIdentityRestore(createIdentityApi(core.rpc), (failure) =>
+    failures.push(failure),
+  )
+  return { restore, failures }
+}
 
 describe('useIdentityRestore', () => {
   it('restores the identity of the words and reads it once, with no wait', async () => {
@@ -45,11 +54,12 @@ describe('useIdentityRestore', () => {
 
   it('says that some words are not valid and reads nothing', async () => {
     const core = createIdentityCore()
-    const restore = useIdentityRestore(createIdentityApi(core.rpc))
+    const { restore, failures } = createRestore(core)
     restore.text.value = Array.from({ length: 12 }, () => 'zoo').join(' ')
 
     expect(await restore.restore()).toBeUndefined()
     expect(restore.problem.value).toBe('Some words are not valid.')
+    expect(failures).toStrictEqual([])
     expect(core.calls.getIdentity).toBe(0)
     expect(restore.isBusy.value).toBe(false)
   })
@@ -66,13 +76,27 @@ describe('useIdentityRestore', () => {
     expect(core.calls.startRestore).toBe(0)
   })
 
-  it('says why the identity could not be read after the restore and keeps the words', async () => {
-    const core = createIdentityCore({ failingCalls: { getIdentity: 1 } })
-    const restore = useIdentityRestore(createIdentityApi(core.rpc))
+  it('reports a restore that failed, says nothing of the words and keeps them', async () => {
+    const core = createIdentityCore({ failingCalls: { startRestore: 1 } })
+    const { restore, failures } = createRestore(core)
     restore.text.value = COMPUTER_WORDS.join(' ')
 
     expect(await restore.restore()).toBeUndefined()
-    expect(restore.problem.value).not.toBe('')
+    expect(restore.problem.value).toBe('')
+    expect(failures).toStrictEqual([
+      { title: 'Identity not restored', reason: 'The key was not saved, check the screen lock' },
+    ])
+    expect(restore.text.value).toBe(COMPUTER_WORDS.join(' '))
+  })
+
+  it('says why the identity could not be read after the restore and keeps the words', async () => {
+    const core = createIdentityCore({ failingCalls: { getIdentity: 1 } })
+    const { restore, failures } = createRestore(core)
+    restore.text.value = COMPUTER_WORDS.join(' ')
+
+    expect(await restore.restore()).toBeUndefined()
+    expect(restore.problem.value).toBe('')
+    expect(failures.map((one) => one.title)).toStrictEqual(['Identity not read'])
     expect(restore.text.value).toBe(COMPUTER_WORDS.join(' '))
     expect(restore.isBusy.value).toBe(false)
   })

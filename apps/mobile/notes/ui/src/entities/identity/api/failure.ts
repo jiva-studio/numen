@@ -16,15 +16,22 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>>
   notAllowedThisDevice: WORDS.notAllowedThisDevice,
 }
 
+const FAILURE_CLAUSES: Readonly<Partial<Record<IdentityFailure['error'], string>>> = WORDS.clauses
+
 export const describeFailure = (failure: IdentityFailure): string =>
   FAILURE_TEXTS[failure.error] ?? failure.message
 
+/** Why an action was refused, short enough to stand under the title of a failed action. */
+export const formatFailureClause = (failure: IdentityFailure): string =>
+  FAILURE_CLAUSES[failure.error] ?? describeFailure(failure)
+
 export async function runCall<T>(
   call: () => Promise<Result<T, string>>,
+  format: (error: unknown) => string = formatError,
 ): Promise<Result<T, string>> {
   try {
     return await call()
   } catch (error) {
-    return asFailure(formatError(error))
+    return asFailure(format(error))
   }
 }

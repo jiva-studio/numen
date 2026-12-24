@@ -25,15 +25,17 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
     return language.value
   }
 
-  async function save(value: DictationLanguage): Promise<void> {
-    if (isBusy.value || value === language.value) return
+  /** Returns why the language was not saved, empty when it was. */
+  async function save(value: DictationLanguage): Promise<string> {
+    if (isBusy.value || value === language.value) return ''
     isBusy.value = true
-    error.value = ''
     try {
       await preferences.setItem(KEY, value)
       language.value = value
+      error.value = ''
+      return ''
     } catch {
-      error.value = WORDS.languageSaveError
+      return WORDS.languageNotStored
     } finally {
       isBusy.value = false
     }

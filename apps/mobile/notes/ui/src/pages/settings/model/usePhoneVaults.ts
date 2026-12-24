@@ -3,15 +3,14 @@
  * not on the phone. A vault of the phone that is not synced becomes a new synced vault; a vault in the cloud is made on
  * the phone; a new vault is made on the phone under the name given and becomes a new synced vault; a synced vault is
  * removed from the phone, and the vault the core opens in place of the open one goes to `onVaultOpen`. One runs at a
- * time; a failure is `problem`. `asked` is the vault of the phone whose sheet is open; a failed removal opens it
- * again with the error in `removal`.
+ * time, and one that failed is reported to `onFailure`; why the vaults could not be listed is `problem`.
  */
-import { computed, ref, shallowRef, type Ref } from 'vue'
-import type { Result } from '@numen/result'
+import { computed, ref, type Ref } from 'vue'
 import { getSyncLabel, type RemoteVault, type SyncApi } from '@/entities/synced-vault'
 import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { useVaultSwitch } from '@/features/vault-switch'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import type { KnownValue } from '@/shared/model/knownValue'
 import type { SyncState } from './useSyncPage'
 import { WORDS } from '../words'
@@ -28,10 +27,10 @@ export function usePhoneVaults(
   apis: { vaults: VaultApi; sync: SyncApi; identity: IdentityApi; onVaultOpen: (vault: Vault) => void },
   sync: SyncState,
   vaults: KnownValue<readonly Vault[]>,
+  onFailure: (failure: ActionFailure) => void,
 ) {
   const switcher = useVaultSwitch(apis.vaults, apis.identity, apis.onVaultOpen)
-  const removal = ref('')
-  const asked = shallowRef<PhoneVaultRow | null>(null)
+  const reportFailed = createFailureReporter(onFailure)
   const problem = ref('')
   const isBusy = ref(false)
   const isNaming = ref(false)
@@ -56,29 +55,41 @@ export function usePhoneVaults(
 
   async function load(): Promise<void> {
     const listed = await vaults.update(() => apis.vaults.listVaults())
-    if (!listed.ok) problem.value = listed.error
+    problem.value = listed.ok ? '' : listed.error
   }
 
-  async function run(step: () => Promise<Result<unknown, string>>): Promise<void> {
+  async function run(step: () => Promise<void>): Promise<void> {
     if (isBusy.value) return
     isBusy.value = true
-    problem.value = ''
     try {
-      const done = await step()
-      if (!done.ok) problem.value = done.error
+      await step()
       await Promise.all([load(), sync.connection.connect.load()])
     } finally {
       isBusy.value = false
     }
   }
 
+  async function turnOnSync(id: string): Promise<void> {
+    const connected = await apis.sync.connectVault({ vaultId: id, mode: 'new' })
+    if (!connected.ok) reportFailed(WORDS.syncNotTurnedOn, connected.error)
+  }
+
+  async function getFromCloud(vault: RemoteVault): Promise<void> {
+    const made = await apis.vaults.createSyncedVault({ remoteId: vault.remoteId, name: vault.name })
+    if (!made.ok) reportFailed(WORDS.vaultNotDownloaded(vault.name), made.error)
+  }
+
+  async function create(name: string): Promise<void> {
+    const made = await apis.vaults.createVault(name)
+    if (made.ok) await turnOnSync(made.value)
+    else reportFailed(WORDS.vaultNotCreated, made.error)
+  }
+
   async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
-    removal.value = ''
     await switcher.listing.load()
     const open = await apis.vaults.getOpenVault()
-    if (open.ok) await switcher.removeFromPhone(vault.id, open.value.id)
-    removal.value = open.ok ? switcher.problem.value : open.error
-    if (removal.value) asked.value = vault
+    const failure = open.ok ? await switcher.removeFromPhone(vault.id, open.value.id) : open.error
+    reportFailed(WORDS.vaultNotRemoved(vault.name), failure)
     await Promise.all([load(), sync.connection.connect.load()])
   }
 
@@ -86,20 +97,13 @@ export function usePhoneVaults(
     phone,
     cloud,
     problem,
-    removal,
-    asked,
     isNaming,
     load,
     act: {
       removeFromPhone,
-      turnOnSync: (id: string): Promise<void> => run(() => apis.sync.connectVault({ vaultId: id, mode: 'new' })),
-      getFromCloud: (vault: RemoteVault): Promise<void> =>
-        run(() => apis.vaults.createSyncedVault({ remoteId: vault.remoteId, name: vault.name })),
-      create: (name: string): Promise<void> =>
-        run(async () => {
-          const made = await apis.vaults.createVault(name)
-          return made.ok ? apis.sync.connectVault({ vaultId: made.value, mode: 'new' }) : made
-        }),
+      turnOnSync: (id: string): Promise<void> => run(() => turnOnSync(id)),
+      getFromCloud: (vault: RemoteVault): Promise<void> => run(() => getFromCloud(vault)),
+      create: (name: string): Promise<void> => run(() => create(name)),
     },
   }
 }

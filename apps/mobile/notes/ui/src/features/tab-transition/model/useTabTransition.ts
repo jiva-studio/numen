@@ -22,16 +22,18 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
     }
   }
 
-  async function save(value: boolean): Promise<void> {
-    if (isBusy.value || (isKnown.value && value === isSimple.value)) return
+  /** Returns why the choice was not saved, empty when it was. */
+  async function save(value: boolean): Promise<string> {
+    if (isBusy.value || (isKnown.value && value === isSimple.value)) return ''
     isBusy.value = true
-    error.value = ''
     try {
       await preferences.setItem(KEY, value ? 'simple' : 'standard')
       isSimple.value = value
       isKnown.value = true
+      error.value = ''
+      return ''
     } catch {
-      error.value = WORDS.saveError
+      return WORDS.notStored
     } finally {
       isBusy.value = false
     }

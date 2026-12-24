@@ -6,11 +6,12 @@
 import { createIdentityClient, type IdentityInfo } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
+import { formatCallClause } from '@/shared/api/errors'
 import type { PhoneIdentity } from '../lib/identity'
 import { type BackupApi, createBackupApi } from './backup'
 import { runChange } from './change'
 import { createDevicesApi, type DevicesApi } from './devices'
-import { describeFailure, runCall } from './failure'
+import { describeFailure, formatFailureClause, runCall } from './failure'
 import { createLinkApi, type LinkApi } from './link'
 
 export interface IdentityApi {
@@ -20,9 +21,9 @@ export interface IdentityApi {
   createIdentity(words: readonly string[]): Promise<Result<PhoneIdentity, string>>
   /**
    * Restores the identity of the words, in place of an identity of the phone without backup; the core writes it at
-   * once.
+   * once. Gives 'invalidWords', and writes nothing, when the words are not of an identity.
    */
-  startRestore(words: readonly string[]): Promise<Result<undefined, string>>
+  startRestore(words: readonly string[]): Promise<Result<'invalidWords' | undefined, string>>
   /** Deletes the identity from the phone: its keys and its chain. */
   delete(): Promise<Result<undefined, string>>
   readonly backup: BackupApi
@@ -49,24 +50,40 @@ export function createIdentityApi(
         if (!found.ok) return asFailure(describeFailure(found.error))
         return asValue(found.value === undefined ? undefined : readIdentity(found.value))
       }),
-    generateWords: () => runCall(async () => asValue(await account.generateWords())),
+    generateWords: () =>
+      runCall(async () => asValue(await account.generateWords()), formatCallClause),
     createIdentity: (words) =>
-      runChange(onChange, async () => {
-        const created = await account.create(words)
-        return created.ok
-          ? asValue(readIdentity(created.value))
-          : asFailure(describeFailure(created.error))
-      }),
+      runChange(
+        onChange,
+        async () => {
+          const created = await account.create(words)
+          return created.ok
+            ? asValue(readIdentity(created.value))
+            : asFailure(formatFailureClause(created.error))
+        },
+        formatCallClause,
+      ),
     startRestore: (words) =>
-      runChange(onChange, async () => {
-        const started = await account.startRestore(words, true, true)
-        return started.ok ? asValue(undefined) : asFailure(describeFailure(started.error))
-      }),
+      runChange(
+        onChange,
+        async () => {
+          const started = await account.startRestore(words, true, true)
+          if (started.ok) return asValue(undefined)
+          return started.error.error === 'invalidWords'
+            ? asValue('invalidWords')
+            : asFailure(formatFailureClause(started.error))
+        },
+        formatCallClause,
+      ),
     delete: () =>
-      runChange(onChange, async () => {
-        await account.delete()
-        return asValue(undefined)
-      }),
+      runChange(
+        onChange,
+        async () => {
+          await account.delete()
+          return asValue(undefined)
+        },
+        formatCallClause,
+      ),
     backup: createBackupApi(rpc),
     link: createLinkApi(rpc, onChange),
     devices: createDevicesApi(rpc),

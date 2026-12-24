@@ -57,6 +57,8 @@ async function tap(name: string | RegExp): Promise<void> {
 
 const getTitle = (screen: VueWrapper): string => screen.get('h1').text()
 
+const getFailures = (screen: VueWrapper): unknown[] => (screen.emitted('failure') ?? []).flat()
+
 const getAlerts = (screen: VueWrapper): string[] => screen.findAll('[role="alert"]').map((alert) => alert.text())
 
 async function writeCheckedWords(screen: VueWrapper, words: readonly string[]): Promise<void> {
@@ -402,7 +404,7 @@ describe('SettingsScreen with the cloud data of the identity', () => {
     expect(screen.text()).toContain('The cloud data of this identity is deleted. Syncing is stopped.')
   })
 
-  it('keeps the deletion offered and says why when the account server does not answer', async () => {
+  it('keeps the deletion offered and reports why when the account server does not answer', async () => {
     const { screen } = await openAccount({
       answers: { DeleteCloudData: new PluginRefusal('unavailable', 'The account server is not available.', 503) },
     })
@@ -412,9 +414,55 @@ describe('SettingsScreen with the cloud data of the identity', () => {
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(screen.get('[role="alert"]').text()).toBe('The account server is not available.')
+      expect(getFailures(screen)).toEqual([
+        { title: 'Cloud data not deleted', reason: 'The account server is not available' },
+      ])
     })
+    expect(getAlerts(screen)).toEqual([])
     expect(hasDeleteRow(screen)).toBe(true)
+  })
+})
+
+describe('SettingsScreen when an action of the identity fails', () => {
+  it('reports that a device was not removed, and keeps it listed', async () => {
+    const { screen } = await openSettings({ failingActions: ['revokeDevice'] }, ['account'])
+
+    await tap(/MacBook Air/)
+    await tap('Remove')
+
+    expect(getFailures(screen)).toEqual([
+      { title: 'MacBook Air not removed', reason: 'A device was just added, check the list' },
+    ])
+    expect(getAlerts(screen)).toEqual([])
+    expect(screen.text()).toContain('MacBook Air')
+  })
+
+  it('reports that the identity was not deleted, and keeps it', async () => {
+    const { screen, core } = await openSettings({}, ['account'])
+    core.failNext('deleteIdentity')
+
+    await tap(/Delete identity/)
+    await tap('Delete')
+
+    expect(getFailures(screen)).toEqual([
+      { title: 'Identity not deleted', reason: 'Numen is not responding' },
+    ])
+    expect(getAlerts(screen)).toEqual([])
+    expect(screen.text()).toContain('MacBook Air')
+  })
+
+  it('reports that the identity was not created, and keeps the words on the page', async () => {
+    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    await tap(/Create identity/)
+    core.failNext('createIdentity')
+
+    await tap('Written down')
+
+    expect(getTitle(screen)).toBe('Your recovery words')
+    expect(getFailures(screen)).toEqual([
+      { title: 'Identity not created', reason: 'The key was not saved, check the screen lock' },
+    ])
+    expect(getAlerts(screen)).toEqual([])
   })
 })
 
@@ -441,57 +489,37 @@ describe('SettingsScreen with an identity without backup', () => {
     expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
     expect(screen.text()).toBe(page)
     expect(getAlerts(screen)).toEqual([])
+    expect(getFailures(screen)).toEqual([])
   })
 
-  it('shows a failed screen lock on the Account page and not on the Subscription page', async () => {
-    numenCore.checkScreenLock.mockRejectedValue(new Error('Too many attempts'))
-    const { screen } = await openSettings({ isBackedUp: false, subscription: createSubscription('none') })
-    await tap(/Back up your identity/)
-    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: Too many attempts'])
-
-    await tap('Back')
-    await screen.get('[data-testid="settings-subscription"]').trigger('click')
-    await flushPromises()
-
-    expect(getTitle(screen)).toBe('Subscription')
-    expect(getAlerts(screen)).toEqual([])
-  })
-
-  it('shows no word and says why when the screen lock does not pass', async () => {
+  it('shows no word, reports why and stays on the page when the screen lock does not pass', async () => {
     numenCore.checkScreenLock.mockRejectedValue(new Error('Too many attempts'))
     const { screen } = await openSettings({ isBackedUp: false })
+    const page = screen.text()
 
     await tap(/Back up your identity/)
 
-    expect(getTitle(screen)).toBe('Account')
-    expect(screen.find('[data-testid="recovery-words"]').exists()).toBe(false)
-    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: Too many attempts'])
+    expect(screen.text()).toBe(page)
+    expect(getAlerts(screen)).toEqual([])
+    expect(getFailures(screen)).toEqual([
+      { title: 'Recovery words not shown', reason: 'Too many attempts' },
+    ])
   })
 
-  it('says on the Account page why the core did not return the words', async () => {
+  it('reports that the core did not return the words, and shows them on a later attempt', async () => {
     const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
     core.failNext('getRecoveryWords')
 
     await tap(/Back up your identity/)
 
     expect(getTitle(screen)).toBe('Account')
-    expect(core.calls.getRecoveryWords).toBe(1)
-    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: Numen is not responding; retrying'])
-  })
-
-  it('removes the problem from the Account page once a later attempt shows the words', async () => {
-    numenCore.checkScreenLock.mockRejectedValueOnce(new Error('the screen lock did not pass'))
-    const { screen } = await openSettings({ isBackedUp: false }, ['account'])
-    await tap(/Back up your identity/)
-    expect(getAlerts(screen)).toEqual(['The recovery words could not be shown: the screen lock did not pass'])
+    expect(getFailures(screen)).toEqual([
+      { title: 'Recovery words not shown', reason: 'Numen is not responding' },
+    ])
 
     await tap(/Back up your identity/)
     expect(getTitle(screen)).toBe('Recovery words')
-    expect(getAlerts(screen)).toEqual([])
-    await tap('Back')
-
-    expect(getTitle(screen)).toBe('Account')
-    expect(getAlerts(screen)).toEqual([])
+    expect(getFailures(screen)).toHaveLength(1)
   })
 
   it('shows no problem on the Account page after Back from a check with wrong words', async () => {
@@ -544,6 +572,71 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
       { vaultId: 'vault-journal', mode: 'new' },
     ])
+  })
+
+  it('reports that sync was not turned on, and leaves the vault only on the phone', async () => {
+    const { screen } = await openSync({
+      answers: {
+        ConnectVault: new PluginRefusal('unavailable', 'the sync server could not be reached', 503),
+      },
+    })
+
+    await screen.get('[data-vault-name="Journal"]').trigger('click')
+    await flushPromises()
+    await tap('Turn on sync')
+
+    expect(getFailures(screen)).toEqual([
+      { title: 'Sync not turned on', reason: 'The sync server could not be reached' },
+    ])
+    expect(getAlerts(screen)).toEqual([])
+    expect(screen.get('[data-vault-name="Journal"]').text()).toContain('Only on this phone')
+  })
+
+  it('reports each step of getting, making and removing a vault that did not work', async () => {
+    const { screen, apis } = await openSync()
+    const refuse = () => Promise.resolve({ ok: false as const, error: 'the phone is out of space' })
+    Object.assign(apis.vaults, { createSyncedVault: refuse, createVault: refuse, removeVaultCopy: refuse })
+
+    await screen.get('[data-testid="remote-vault"][data-vault-name="Reading"]').trigger('click')
+    await flushPromises()
+    await tap('Turn on sync')
+    await tap('New vault')
+    await tap('Create')
+    await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
+    await flushPromises()
+    await tap('Remove from this phone')
+
+    const reason = 'The phone is out of space'
+    await vi.waitFor(() =>
+      expect(getFailures(screen)).toEqual([
+        { title: 'Vault “Reading” not downloaded', reason },
+        { title: 'Vault not created', reason },
+        { title: 'Vault “Recipes” not removed', reason },
+      ]),
+    )
+    expect(getAlerts(screen)).toEqual([])
+  })
+
+  it('keeps the reason on the page while the vaults of the phone cannot be listed', async () => {
+    const { apis } = await createSettingsPhone()
+    const screen = mount(SettingsScreen, {
+      props: {
+        apis: {
+          ...apis,
+          vaults: {
+            ...apis.vaults,
+            listVaults: () => Promise.resolve({ ok: false, error: 'the vault index is closed' }),
+          },
+        },
+        stack: createSettingsPages(['sync']),
+      },
+      attachTo: document.body,
+    })
+    mounted.push(screen)
+    await flushPromises()
+
+    expect(getAlerts(screen)).toEqual(['the vault index is closed'])
+    expect(getFailures(screen)).toEqual([])
   })
 
   it('gets a vault in the cloud onto the phone after the sheet confirms it', async () => {
@@ -698,6 +791,34 @@ describe('SettingsScreen with the settings of the plugins', () => {
     await tap('5 minutes')
 
     expect(screen.text()).toContain('5 minutes')
+  })
+
+  it('reports a setting that was not saved, and shows the value in force', async () => {
+    const { screen } = await openSettings({ failingActions: ['writeSettings'] }, ['sync'])
+
+    await tap(/Sync interval/)
+    await tap('5 minutes')
+
+    expect(getFailures(screen)).toEqual([
+      { title: 'Setting not saved', reason: 'Numen is not responding' },
+    ])
+    expect(getAlerts(screen)).toEqual([])
+    expect(screen.text()).not.toContain('5 minutes')
+  })
+
+  it('reports a choice the phone did not store', async () => {
+    const { screen, apis } = await openSettings({}, ['appearance'])
+    apis.state.devices.storage.setItem = () => {
+      throw new Error('preferences are not available')
+    }
+
+    await tap(/Tab transition/)
+    await tap('Standard')
+
+    expect(getFailures(screen)).toEqual([
+      { title: 'Tab transition not saved', reason: 'The phone could not store the setting' },
+    ])
+    expect(getAlerts(screen)).toEqual([])
   })
 
   it('shows the settings of the plex the core of the phone serves', async () => {

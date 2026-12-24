@@ -10,8 +10,8 @@ export const OTHER_DEVICE = { name: 'MacBook Air', fingerprint: '09B4 E71A 3C58 
 
 const REMOVAL_PENDING = 1
 
-/** `getDeviceFingerprint` is the fingerprint of the phone, or undefined while it has no identity. */
-export function createDevicesCore(getDeviceFingerprint: () => string | undefined) {
+/** `getDeviceFingerprint` is the fingerprint of the phone, or undefined while it has no identity; each revoke fails while `isRevokeRaced`. */
+export function createDevicesCore(getDeviceFingerprint: () => string | undefined, isRevokeRaced = false) {
   let isOtherRevoking = false
   const joined: { name: string; fingerprint: string; addedAt: string; isAddedWithWords?: boolean }[] = []
   const handlers = {
@@ -44,6 +44,9 @@ export function createDevicesCore(getDeviceFingerprint: () => string | undefined
           error: WIRE_ERROR_CODE.NOT_FOUND,
           detail: 'no active device has this fingerprint',
         }
+      }
+      if (isRevokeRaced) {
+        return { error: WIRE_ERROR_CODE.REVOKE_RACED, detail: 'the chain moved' }
       }
       isOtherRevoking = true
       return {}

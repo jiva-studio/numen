@@ -16,7 +16,7 @@ import { useVaultListing } from './useVaultListing'
  * opens another vault of the phone in the core first when it is the open one, and passes that to `onOpen` once the
  * removal is done; a failed removal opens the vault again and leaves the window on it. The only vault of the phone is
  * left to the core, which fails it with an error. One runs at a time. A vault that
- * is not opened or made is reported to `onFailure`; why a removal failed is `problem`.
+ * is not opened or made is reported to `onFailure`; `removeFromPhone` returns why a removal failed, empty when it did not.
  */
 export function useVaultSwitch(
   api: VaultApi,
@@ -25,7 +25,6 @@ export function useVaultSwitch(
   onFailure: (failure: ActionFailure) => void = () => undefined,
 ) {
   const listing = useVaultListing(api, identity)
-  const problem = ref('')
   const isBusy = ref(false)
   const openMade = createVaultOpener({ api, isBusy, onOpen, reportFailed: createFailureReporter(onFailure) })
 
@@ -44,12 +43,11 @@ export function useVaultSwitch(
     )
   }
 
-  async function removeFromPhone(id: string, openId: string): Promise<void> {
-    if (isBusy.value) return
+  async function removeFromPhone(id: string, openId: string): Promise<string> {
+    if (isBusy.value) return ''
     isBusy.value = true
-    problem.value = ''
     try {
-      problem.value = id === openId ? await removeOpenVault(id) : await removeClosedVault(id)
+      return id === openId ? await removeOpenVault(id) : await removeClosedVault(id)
     } finally {
       isBusy.value = false
     }
@@ -77,14 +75,12 @@ export function useVaultSwitch(
     }
     await listing.load()
     const shown = await api.getOpenVault()
-    if (!shown.ok) return shown.error
-    onOpen(shown.value)
+    onOpen(shown.ok ? shown.value : other)
     return ''
   }
 
   return {
     listing,
-    problem,
     isBusy,
     choose,
     removeFromPhone,

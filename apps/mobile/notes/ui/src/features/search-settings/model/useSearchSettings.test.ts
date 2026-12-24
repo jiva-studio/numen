@@ -14,6 +14,7 @@ import {
   createSearchCore,
 } from '@/shared/testing/searchCore'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useSearchSettings } from './useSearchSettings'
 
 const scopes: ReturnType<typeof effectScope>[] = []
@@ -22,12 +23,15 @@ async function openSearchSettings(options: Parameters<typeof createSearchCore>[0
   const core = createSearchCore(options)
   const scope = effectScope()
   scopes.push(scope)
+  const failures: ActionFailure[] = []
   const page = scope.run(() =>
-    useSearchSettings(createSearchSettingsApi(core.clients), browserTimer),
+    useSearchSettings(createSearchSettingsApi(core.clients), browserTimer, undefined, (failure) =>
+      failures.push(failure),
+    ),
   )
   if (page === undefined) throw new Error('the scope ran nothing')
   await flushPromises()
-  return { core, page }
+  return { core, page, failures }
 }
 
 afterEach(() => {
@@ -63,13 +67,16 @@ describe('useSearchSettings', () => {
   })
 
   it('writes nothing and says why when Numen Compute is not signed in', async () => {
-    const { core, page } = await openSearchSettings({ hasIdentity: false })
+    const { core, page, failures } = await openSearchSettings({ hasIdentity: false })
 
     await page.setOn(true)
 
     expect(core.getSettings()).toStrictEqual({})
     expect(page.search.value?.isOn).toBe(false)
-    expect(page.problem.value).toBe('Semantic search is not signed in')
+    expect(page.problem.value).toBe('')
+    expect(failures).toStrictEqual([
+      { title: 'Semantic search not turned on', reason: 'Semantic search is not signed in' },
+    ])
   })
 
   it('turns semantic search off by switching its plugin off', async () => {
@@ -115,11 +122,14 @@ describe('useSearchSettings', () => {
   })
 
   it('keeps the recipe search uses and says why', async () => {
-    const { core, page } = await openSearchSettings()
+    const { core, page, failures } = await openSearchSettings()
 
     await page.remove(CURRENT_RECIPE)
 
     expect(core.listRecipes()).toStrictEqual([CURRENT_RECIPE, OLD_RECIPE])
-    expect(page.problem.value).toBe('Search uses these vectors now.')
+    expect(page.problem.value).toBe('')
+    expect(failures).toStrictEqual([
+      { title: 'Stored vectors not deleted', reason: 'Search uses these vectors now' },
+    ])
   })
 })

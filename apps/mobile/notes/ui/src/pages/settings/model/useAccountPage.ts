@@ -5,6 +5,7 @@
 import { watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { AccountChoice } from '@/entities/subscription'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { SettingsApis } from './settingsApis'
 import { useAccountLink } from './useAccountLink'
 import { useCloudData } from './useCloudData'
@@ -16,19 +17,27 @@ export function useAccountPage(
   apis: SettingsApis,
   sync: SyncState,
   nav: SettingsNav,
-  choice: Readonly<Ref<AccountChoice | null>>,
+  {
+    choice,
+    onFailure,
+  }: {
+    readonly choice: Readonly<Ref<AccountChoice | null>>
+    readonly onFailure: (failure: ActionFailure) => void
+  },
 ) {
   const { state } = apis
-  const devices = useDevices(apis.identity, sync.steps.reload, state.devices.storage, state.devices)
+  const devices = useDevices(
+    apis.identity,
+    { reloadIdentity: sync.steps.reload, onFailure },
+    state.devices.storage,
+    state.devices,
+  )
   const link = useAccountLink(apis.identity.link, nav, { identity: sync.steps.reload, devices: devices.load })
-  const cloudData = useCloudData(apis.cloudData, choice, state.isCloudDataDeleted)
+  const cloudData = useCloudData(apis.cloudData, choice, state.isCloudDataDeleted, onFailure)
   watch(
     () => sync.phoneIdentity.value?.accountFingerprint,
     (fingerprint) => {
-      if (fingerprint === undefined) {
-        cloudData.clear()
-        return
-      }
+      if (fingerprint === undefined) return
       runInBackground(devices.load(), reportFailure)
       runInBackground(cloudData.load(), reportFailure)
     },

@@ -81,12 +81,11 @@ afterEach(() => {
 })
 
 describe('useVaultSwitch', () => {
-  it('lists nothing, shows no problem and does not know of Numen Sync before it loads', () => {
+  it('lists nothing and does not know of Numen Sync before it loads', () => {
     const { vaults } = switchVaults(createVaultsCore([FIRST]))
 
     expect(vaults.listing.vaults.value).toStrictEqual([])
     expect(vaults.listing.synced.value.away).toStrictEqual([])
-    expect(vaults.problem.value).toBe('')
     expect(vaults.listing.phoneIdentity.value).toBeNull()
     expect(vaults.isBusy.value).toBe(false)
   })
@@ -294,9 +293,8 @@ describe('useVaultSwitch', () => {
     await vaults.choose(GARDEN.id)
     expect(vaults.listing.synced.value.syncingIds).toStrictEqual([GARDEN.id])
 
-    await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    expect(await vaults.removeFromPhone(GARDEN.id, GARDEN.id)).toBe('')
 
-    expect(vaults.problem.value).toBe('')
     expect(core.getOpenId()).toBe(FIRST.id)
     expect(opened.at(-1)).toStrictEqual({ id: FIRST.id, name: 'numen' })
     expect(vaults.listing.vaults.value).toStrictEqual([{ id: FIRST.id, name: 'numen' }])
@@ -309,9 +307,9 @@ describe('useVaultSwitch', () => {
     const { vaults, opened } = await loadVaults(core, { isLinked: true })
     await vaults.choose(GARDEN.id)
 
-    await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    const failure = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
 
-    expect(vaults.problem.value).toBe('the vault is not connected to a synced vault')
+    expect(failure).toBe('the vault is not connected to a synced vault')
     expect(core.getOpenId()).toBe(GARDEN.id)
     expect(opened).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
     expect(vaults.listing.vaults.value).toHaveLength(2)
@@ -322,10 +320,10 @@ describe('useVaultSwitch', () => {
     const { vaults } = await loadVaults(core, { isLinked: true })
     await vaults.choose(GARDEN.id)
 
-    await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    const failure = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
 
     expect(core.calls.filter((call) => call.method === 'RemoveVaultCopy')).toHaveLength(1)
-    expect(vaults.problem.value).not.toBe('')
+    expect(failure).not.toBe('')
     expect(core.getOpenId()).toBe(GARDEN.id)
     expect(vaults.listing.vaults.value).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
   })
@@ -334,9 +332,9 @@ describe('useVaultSwitch', () => {
     const core = createVaultsCore([FIRST, GARDEN])
     const { vaults } = await loadVaults(core, { isLinked: true })
 
-    await vaults.removeFromPhone(GARDEN.id, FIRST.id)
+    const failure = await vaults.removeFromPhone(GARDEN.id, FIRST.id)
 
-    expect(vaults.problem.value).toBe('the vault is not connected to a synced vault')
+    expect(failure).toBe('the vault is not connected to a synced vault')
     expect(core.getOpenId()).toBe(FIRST.id)
     expect(vaults.listing.vaults.value).toHaveLength(2)
     expect(vaults.isBusy.value).toBe(false)

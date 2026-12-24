@@ -2,7 +2,7 @@
  * The settings of the plugins the settings screen lists: read by `load`, and the write of a value. A read that answers
  * replaces every value but one whose write still runs. The writes of one setting run one at a time, in the order they
  * were made. When the newest one fails, it puts back the value in force, the last one written or else the one read, and
- * says why; an earlier one that fails changes nothing. `isKnown` is false until the first read answered.
+ * returns why; an earlier one that fails changes nothing. `problem` is why the last read failed. `isKnown` is false until the first read answered.
  */
 import { reactive, ref, shallowRef } from 'vue'
 import type { Result } from '@numen/result'
@@ -23,6 +23,7 @@ export function usePluginSettings(api: PluginSettingsApi) {
       problem.value = read.error
       return
     }
+    problem.value = ''
     plugins.value = read.value
     isKnown.value = true
     for (const name of Object.keys(changed)) {
@@ -40,9 +41,9 @@ export function usePluginSettings(api: PluginSettingsApi) {
     return api.write(name, value)
   }
 
-  async function write(name: string, value: SettingValue): Promise<void> {
+  /** Returns why the value was put back, empty when it was written or a newer one follows. */
+  async function write(name: string, value: SettingValue): Promise<string> {
     changed[name] = value
-    problem.value = ''
     const current = queueWrite(newestWrites.get(name), name, value)
     newestWrites.set(name, current)
     const answer = await current
@@ -50,13 +51,13 @@ export function usePluginSettings(api: PluginSettingsApi) {
     if (isNewest) newestWrites.delete(name)
     if (answer.ok) {
       confirmedValues.set(name, value)
-      return
+      return ''
     }
-    if (!isNewest) return
+    if (!isNewest) return ''
     const inForce = confirmedValues.get(name)
     if (inForce === undefined) Reflect.deleteProperty(changed, name)
     else changed[name] = inForce
-    problem.value = answer.error
+    return answer.error
   }
 
   return { plugins, isKnown, changed, problem, load, write }

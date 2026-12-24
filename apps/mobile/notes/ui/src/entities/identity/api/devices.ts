@@ -2,8 +2,9 @@
 import { createIdentityClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
+import { formatCallClause } from '@/shared/api/errors'
 import type { PhoneDevice } from '../lib/devices'
-import { describeFailure, runCall } from './failure'
+import { describeFailure, formatFailureClause, runCall } from './failure'
 
 export interface DevicesApi {
   /** The devices of the identity: the active ones, then the revoked ones. */
@@ -35,7 +36,7 @@ export function createDevicesApi(rpc: MobileClients['identity']): DevicesApi {
     revoke: (fingerprint) =>
       runCall(async () => {
         const revoked = await devices.revokeDevice(fingerprint)
-        return revoked.ok ? asValue(undefined) : asFailure(describeFailure(revoked.error))
-      }),
+        return revoked.ok ? asValue(undefined) : asFailure(formatFailureClause(revoked.error))
+      }, formatCallClause),
   }
 }

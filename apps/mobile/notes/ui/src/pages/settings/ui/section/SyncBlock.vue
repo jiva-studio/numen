@@ -4,7 +4,7 @@
  * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
  * vault in the cloud gets it onto the phone; each asks first in a sheet. New vault, at the foot of the page, asks for a
  * name and makes a synced vault of it. A vault of the phone whose sync is not known yet has no line and opens no sheet. A synced vault of the phone is removed from it after
- * its sheet asks; an error of the core opens the sheet again with the reason.
+ * its sheet asks.
  */
 import { ref, shallowRef } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, TextField, ValueRow } from '@numen/mobile-ui'
@@ -18,14 +18,14 @@ import { WORDS } from '../../words'
 const props = defineProps<{ sync: SyncState; vaults: PhoneVaults; hasNoIdentity: boolean }>()
 
 /* --------------------------------- State ---------------------------------- */
+const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
 const cloudAsked = shallowRef<RemoteVault | null>(null)
 const newName = ref(WORDS.vaultName)
-const { isNaming, removal, asked: phoneAsked } = props.vaults
+const { isNaming } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
 function onPhoneOpen(vault: PhoneVaultRow): void {
   if (vault.isSynced === undefined) return
-  removal.value = ''
   phoneAsked.value = vault
 }
 
@@ -91,9 +91,7 @@ function onCreate(): void {
     :done-tone="phoneAsked.isSynced ? 'alarm' : undefined"
     @update:open="phoneAsked = null"
     @done="onPhoneDone(phoneAsked)"
-  >
-    <PageNote v-if="vaults.removal.value" tone="alarm" role="alert">{{ vaults.removal.value }}</PageNote>
-  </ActionSheet>
+  />
   <ActionSheet
     v-if="cloudAsked"
     open

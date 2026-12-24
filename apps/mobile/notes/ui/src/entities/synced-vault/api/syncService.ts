@@ -5,14 +5,15 @@
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import type { ConnectRequest, RemoteVault, SyncStatus } from '../lib/syncedVault'
+import { getConnectProblem } from '../lib/connectProblem'
 import { getListingProblem } from '../lib/listingProblem'
-import { WORDS } from '../words'
 import { readDifferCount, readRemoteVaults, readStatusChange } from './wire'
 
 export interface SyncApi {
   listRemoteVaults(): Promise<Result<readonly RemoteVault[], string>>
   /** How many notes of the vault of the phone have another text in the synced vault. */
   getConnectPreview(vaultId: string, remoteId: string): Promise<Result<number, string>>
+  /** The failure is the reason alone, for a caller that names what did not work. */
   connectVault(request: ConnectRequest): Promise<Result<undefined, string>>
   /** Yields each status until the stream ends; returns why it failed, or null. */
   watchStatus(signal: AbortSignal): AsyncGenerator<SyncStatus, string | null>
@@ -38,12 +39,12 @@ export function createSyncApi(
       })
       return answer.ok
         ? asValue(readDifferCount(answer.value))
-        : asFailure(WORDS.notConnected(answer.error.message))
+        : asFailure(getConnectProblem(answer.error.message))
     },
 
     async connectVault(request) {
       const answer = await plugins.call<ConnectRequest, unknown>(service, 'ConnectVault', request)
-      return answer.ok ? asValue(undefined) : asFailure(WORDS.notConnected(answer.error.message))
+      return answer.ok ? asValue(undefined) : asFailure(answer.error.message)
     },
 
     async *watchStatus(signal) {

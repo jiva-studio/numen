@@ -39,9 +39,25 @@ describe('tab transition preference', () => {
     const transition = useTabTransition(preferences)
     await flushPromises()
     expect(transition.error.value).toBe('Could not read the tab transition setting.')
-    await transition.save(false)
+    expect(await transition.save(false)).toBe('')
 
     expect(stored.get('numen.tabs.transition')).toBe('standard')
     expect(transition.error.value).toBe('')
+  })
+
+  it('returns why a mode was not saved and keeps the one in force', async () => {
+    const transition = useTabTransition({
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('preferences are not available')
+      },
+    })
+    await flushPromises()
+
+    expect(await transition.save(false)).toBe('the phone could not store the setting')
+
+    expect(transition.isSimple.value).toBe(true)
+    expect(transition.error.value).toBe('')
+    expect(transition.isBusy.value).toBe(false)
   })
 })

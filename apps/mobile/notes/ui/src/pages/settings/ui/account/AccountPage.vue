@@ -27,7 +27,6 @@ import { WORDS } from '../../words'
 const props = defineProps<{
   identity: PhoneIdentity | undefined
   hasNoIdentity: boolean
-  wordsProblem: string
   isReplaceAsked: boolean
   devices: Devices
   cloudData: CloudDataState
@@ -49,7 +48,7 @@ onBeforeUnmount(() => {
 /* -------------------------------- Handlers -------------------------------- */
 function onRemove(device: DeviceRow): void {
   opened.value = null
-  runInBackground(props.devices.remove(device.fingerprint), reportFailure)
+  runInBackground(props.devices.remove(device), reportFailure)
 }
 
 function onDelete(): void {
@@ -92,7 +91,6 @@ function onDeleteCloudData(): void {
       <ValueRow :title="WORDS.wordsChecked" :detail="WORDS.noKeptWords" is-static />
     </SettingsGroup>
     <template v-else>
-      <PageNote v-if="wordsProblem" tone="alarm" role="alert">{{ wordsProblem }}</PageNote>
       <SettingsGroup>
         <ValueRow
           :title="WORDS.restoreFromWords"
@@ -124,7 +122,6 @@ function onDeleteCloudData(): void {
     </SettingsGroup>
     <PageNote v-if="devices.problem.value" tone="alarm" role="alert">{{ devices.problem.value }}</PageNote>
     <PageNote v-if="cloudData.isDeleted.value" role="status">{{ WORDS.cloudDataDeleted }}</PageNote>
-    <PageNote v-if="cloudData.problem.value" tone="alarm" role="alert">{{ cloudData.problem.value }}</PageNote>
     <SettingsGroup>
       <ValueRow
         v-if="cloudData.canDelete.value"

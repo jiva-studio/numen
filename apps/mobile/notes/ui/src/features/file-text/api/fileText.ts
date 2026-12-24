@@ -1,6 +1,6 @@
 import { asFailure, asValue } from '@numen/result'
 import type { FileTextClients } from '@/shared/api/clients'
-import { formatError, formatErrorCode } from '@/shared/api/errors'
+import { formatCallClause, formatCodeClause, formatError } from '@/shared/api/errors'
 
 const CREATE_TEXT = 'app:file.createText'
 
@@ -11,10 +11,10 @@ export function createFileTextApi({ commands, texts }: FileTextClients) {
       try {
         const answer = await commands.runPluginCommand({ command: CREATE_TEXT, path }, { signal })
         return answer.error
-          ? asFailure(answer.message || formatErrorCode(answer.error))
+          ? asFailure(answer.message || formatCodeClause(answer.error))
           : asValue(null)
       } catch (error) {
-        return asFailure(formatError(error))
+        return asFailure(formatCallClause(error))
       }
     },
     async readTranscript(path: string, signal: AbortSignal) {

@@ -2,7 +2,7 @@
  * The whole phone as one screen in a story: Plex, the notes and the chats of the vault the core in memory opens with,
  * a note or a chat opened over them, the settings, and the floating bar. The notes, files and vaults come through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. A story
- * sets the trouble of the core in `trouble`, the vaults on the phone in `onPhone`, the recognized sentence in
+ * sets the trouble of the core in `trouble`, the vaults on the phone in `onPhone`, the phone behind the settings in `settings`, the recognized sentence in
  * `heard`, the agent over the notes of the phone in `createAgent`, and the used percent of the allowance, not known
  * by default and read when the sheet of vaults or the subscription opens, in the control `usedPercent`.
  */
@@ -16,7 +16,7 @@ import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { SettingsScreen } from '@/pages/settings'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { createSettingsPhone, createSubscription } from '@/testing/settings/phone'
+import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
 import { CHATS, agent } from './fixtures/chats'
@@ -26,7 +26,11 @@ import { startPlex } from './fixtures/plex'
 import { RECENT, type StoryVault } from './fixtures/vaults'
 import { createStoryPhone } from './index'
 
-const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVault[]) => {
+const loadPhone = async (
+  trouble: StoryTrouble = {},
+  onPhone?: readonly StoryVault[],
+  settings?: PhoneSetup,
+) => {
   const phone = createStoryPhone(trouble, onPhone)
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
@@ -61,6 +65,7 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
       themes: createStoryThemes(),
       isBackedUp: !trouble.hasNoBackup,
       ...(trouble.subscription && { subscription: createSubscription(trouble.subscription) }),
+      ...settings,
     }),
   }
 }
@@ -80,6 +85,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       phone: await loadPhone(
         parameters['trouble'] as StoryTrouble | undefined,
         parameters['onPhone'] as readonly StoryVault[] | undefined,
+        parameters['settings'] as PhoneSetup | undefined,
       ),
     }),
   ],
@@ -131,8 +137,8 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
               :shown-path="plexPath" :watch="watch" :plugin-failure="failure" @change="phone.emitVaultChange" @plugin-failed="showFailure" />
           </template>
-          <template #sync="{ stack }">
-            <SettingsScreen :apis="{ ...settings.apis, usage, health }" :stack="stack" />
+          <template #sync="{ stack, showFailure }">
+            <SettingsScreen :apis="{ ...settings.apis, usage, health }" :stack="stack" @failure="showFailure" />
           </template>
         </HomeScreen>
       </div>

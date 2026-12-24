@@ -13,6 +13,7 @@ import { useRecoveryWords } from '@/features/recovery-words'
 import { useVaultConnect } from '@/features/vault-connect'
 import { formatError } from '@/shared/api/errors'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 
 /**
  * Where the screen stands: reading the identity, offering to make one, making or restoring it, asking before a restore
@@ -69,7 +70,7 @@ function readConnectedLabel(current: ReturnType<typeof useSyncStatus>['status'][
  * while the person makes or restores an identity does not end that step. With no identity, the person creates or restores one, and a
  * created identity asks for three of its words, which make its backup; with one, the vault of the phone is connected
  * and its status followed. Until the backup is made the words can be shown and checked, and a restore may replace the
- * identity once the person agrees.
+ * identity once the person agrees. An action over the identity that did not work is reported to `onFailure`.
  */
 export function useSyncPage(
   apis: { identity: IdentityApi; sync: SyncApi; words: RecoveryWordsApi },
@@ -77,14 +78,15 @@ export function useSyncPage(
     identity: createKnownIdentity(),
     sync: createKnownSync(),
   },
+  onFailure: (failure: ActionFailure) => void = () => undefined,
 ) {
   const { current } = known.identity
   const stage = ref<SyncStage>(getFirstStage(current.value))
   const phoneIdentity: ComputedRef<PhoneIdentity | undefined> = computed(() => current.value ?? undefined)
   const problem = ref('')
-  const recoveryWords = useRecoveryWords(apis)
-  const create = useIdentityCreate(apis.identity)
-  const restore = useIdentityRestore(apis.identity)
+  const recoveryWords = useRecoveryWords(apis, onFailure)
+  const create = useIdentityCreate(apis.identity, onFailure)
+  const restore = useIdentityRestore(apis.identity, onFailure)
   const { status } = useSyncStatus(apis.sync, () => stage.value === 'identity', known.sync.status)
   const connect = useVaultConnect(apis.sync, () => status.value?.vault?.id, known.sync.remote)
 

@@ -74,13 +74,13 @@ describe('createIdentityApi', () => {
     expect(core.getKeptWords()).toBeUndefined()
   })
 
-  it('says that some words are not valid when the core refuses the words of a restore', async () => {
+  it('tells a restore with words that are not valid from one that failed', async () => {
     const core = createIdentityCore()
     const wrong = Array.from({ length: 12 }, () => 'zoo')
 
     expect(await createIdentityApi(core.rpc).startRestore(wrong)).toStrictEqual({
-      ok: false,
-      error: 'Some words are not valid.',
+      ok: true,
+      value: 'invalidWords',
     })
   })
 })

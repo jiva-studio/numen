@@ -1,5 +1,10 @@
 import { ref } from 'vue'
-import type { ConnectRequest, RemoteVault, SyncApi } from '@/entities/synced-vault'
+import {
+  getConnectProblem,
+  type ConnectRequest,
+  type RemoteVault,
+  type SyncApi,
+} from '@/entities/synced-vault'
 import { createKnownValue, type KnownValue } from '@/shared/model/knownValue'
 import { useConnectQuestion } from './useConnectQuestion'
 
@@ -46,7 +51,7 @@ export function useVaultConnect(
 
   async function connect(request: ConnectRequest): Promise<void> {
     const connected = await api.connectVault(request)
-    if (!connected.ok) problem.value = connected.error
+    if (!connected.ok) problem.value = getConnectProblem(connected.error)
   }
 
   function connectExisting(remoteId: string): Promise<void> {

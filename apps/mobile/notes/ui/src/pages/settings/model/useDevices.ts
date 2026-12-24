@@ -1,7 +1,7 @@
 /**
  * The devices of the identity on the Account page, each with the line under its name, the removal of one, and the
- * deletion of the identity from this phone, after which the identity is read again. One runs at a time; a failure is
- * `problem`. `joined` are the notes of the devices that joined the identity since the page was last left, which
+ * deletion of the identity from this phone, after which the identity is read again. One runs at a time, and one
+ * that failed is reported to `onFailure`; why the devices could not be listed is `problem`. `joined` are the notes of the devices that joined the identity since the page was last left, which
  * `markSeen` records on this phone.
  */
 import { computed, ref } from 'vue'
@@ -16,6 +16,7 @@ import {
   type PhoneDevice,
 } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
 import { WORDS } from '../words'
 
@@ -38,13 +39,20 @@ function getDetail(device: PhoneDevice, now: number): string {
 
 export function useDevices(
   identity: IdentityApi,
-  reloadIdentity: () => Promise<void>,
+  {
+    reloadIdentity,
+    onFailure = () => undefined,
+  }: {
+    readonly reloadIdentity: () => Promise<void>
+    readonly onFailure?: (failure: ActionFailure) => void
+  },
   preferences: DevicePreferences,
   state: DevicesState = createDevicesState(),
 ) {
   const { seenAt } = state
   const devices = state.list.current
   const problem = ref('')
+  const reportFailed = createFailureReporter(onFailure)
   const isBusy = ref(false)
   const rows = computed<readonly DeviceRow[]>(() =>
     devices.value.map((device) => ({
@@ -69,7 +77,7 @@ export function useDevices(
 
   async function load(): Promise<void> {
     const listed = await state.list.update(() => identity.devices.list())
-    if (!listed.ok) problem.value = listed.error
+    problem.value = listed.ok ? '' : listed.error
     await readSeenAt(state, preferences)
   }
 
@@ -78,13 +86,16 @@ export function useDevices(
     await writeSeenAt(state, preferences, getLatestLink(devices.value, seenAt.value))
   }
 
-  async function run(step: () => Promise<Result<undefined, string>>, after: () => Promise<void>): Promise<void> {
+  async function run(
+    title: string,
+    step: () => Promise<Result<undefined, string>>,
+    after: () => Promise<void>,
+  ): Promise<void> {
     if (isBusy.value) return
     isBusy.value = true
-    problem.value = ''
     try {
       const done = await step()
-      if (!done.ok) problem.value = done.error
+      if (!done.ok) reportFailed(title, done.error)
       await after()
     } finally {
       isBusy.value = false
@@ -97,8 +108,9 @@ export function useDevices(
     problem,
     load,
     markSeen,
-    remove: (fingerprint: string): Promise<void> => run(() => identity.devices.revoke(fingerprint), load),
-    deleteIdentity: (): Promise<void> => run(() => identity.delete(), reloadIdentity),
+    remove: (device: DeviceRow): Promise<void> =>
+      run(WORDS.deviceNotRemoved(device.name), () => identity.devices.revoke(device.fingerprint), load),
+    deleteIdentity: (): Promise<void> => run(WORDS.identityNotDeleted, () => identity.delete(), reloadIdentity),
   }
 }
 

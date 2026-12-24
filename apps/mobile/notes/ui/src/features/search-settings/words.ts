@@ -14,4 +14,7 @@ export const WORDS = {
   delete: 'Delete',
   cancel: 'Cancel',
   deleting: 'Deleting…',
+  notTurnedOn: 'Semantic search not turned on',
+  notTurnedOff: 'Semantic search not turned off',
+  notDeleted: 'Stored vectors not deleted',
 } as const

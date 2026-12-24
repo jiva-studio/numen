@@ -3,15 +3,12 @@
  * its recovery words, the settings the plugins of the phone declare, semantic search and its vectors; the services of
  * Numen Sync and Numen Account answer through the plugin service as the core forwards them. Everything is invented.
  */
-import { createSettingsRpc } from '@numen/core-client'
-import { createCoreTransport } from '@numen/core-client/testing'
 import { useDictationLanguage } from '@/features/dictation'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
-import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { createCloudDataApi } from '@/entities/cloud-data'
 import { createUsageApi, type Usage } from '@/entities/usage'
 import { createSubscriptionApi } from '@/entities/subscription'
@@ -36,52 +33,11 @@ import StoryPlexPreview from './StoryPlexPreview.vue'
 import { getStoryNow, NO_IDENTITY } from '../usage'
 import { createStoryPurchases, type PlayStoreSetup } from './playStore'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
+import { createPluginSettings } from './pluginSettings'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
 const DAY_MS = 24 * 60 * 60 * 1000
-
-/** The settings the plugins of the phone declare, as their manifests do. */
-const DECLARING = [
-  {
-    id: 'md.numen.sync',
-    name: 'Numen Sync',
-    settings: [
-      { key: 'downloadOnDemand', type: 'boolean', title: 'Keep big files in the cloud', description: 'Downloads a big file only when you open it', value: true },
-      { key: 'syncIntervalSeconds', type: 'number', title: 'Sync interval', description: 'Seconds between checks while the server is not heard', value: 60 },
-      { key: 'removalDelaySeconds', type: 'number', title: 'Removal delay', description: 'How long a removed file is watched before the removal is sent', value: 86_400 },
-    ],
-  },
-  {
-    id: 'md.numen.views.plex.graph',
-    name: 'Plex Graph',
-    settings: [
-      { key: 'references', type: 'enum', title: 'References', description: 'Notes linked in the text, by direction', value: 'both' },
-      { key: 'activateCreated', type: 'boolean', title: 'Activate a created note', description: 'Make a note active after it is created in the plex', value: true },
-      { key: 'activateLinked', type: 'boolean', title: 'Activate a linked note', description: 'Make a note active after a link to it is created in the plex', value: false },
-      { key: 'showPills', type: 'boolean', title: 'Pill background', description: 'Draw a pill behind each title', value: true },
-      { key: 'alignToGrid', type: 'boolean', title: 'Align notes to a grid', description: 'Keep the notes of a side in rows, whatever views they carry', value: false },
-      { key: 'lineThickness', type: 'range', title: 'Line thickness', description: 'Width of the lines between notes, in pixels.', value: 2 },
-      { key: 'animationLength', type: 'range', title: 'Animation', description: 'Time to move to another note, in ms; 0 is instant', value: 420 },
-    ],
-  },
-  {
-    id: 'md.numen.engines.embeddings',
-    name: 'Vector Embeddings',
-    settings: [
-      { key: 'minChunkLength', type: 'number', title: 'Smallest piece of text to index for meaning', description: '', value: 40 },
-      { key: 'chunkTokens', type: 'number', title: 'Longest chunk of a note, in tokens', description: '', value: 256 },
-    ],
-  },
-  {
-    id: 'md.numen.agents.numen',
-    name: 'Numen Agent',
-    settings: [
-      { key: 'temperature', type: 'range', title: 'Temperature', description: 'Lower is steadier, higher is more varied', value: 0.7 },
-      { key: 'maxSteps', type: 'number', title: 'Max Steps', description: 'Most model requests one task may make', value: 25 },
-    ],
-  },
-] as const
 
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
@@ -114,7 +70,7 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 /**
  * What a story starts the phone with; `answers` replace the answers of the plugin service, by method; `hasJoinedDevice`
  * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names
- * gets no answer. `play` is what Google Play sells and what its account pays for. The computer the phone links with offers the identity of the computer.
+ * gets no answer, and the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for. The computer the phone links with offers the identity of the computer.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -130,45 +86,27 @@ export interface PhoneSetup {
   readonly health?: readonly StoryHealthItem[]
   readonly play?: PlayStoreSetup
   readonly unansweredMethods?: readonly string[]
+  readonly failingActions?: readonly ('revokeDevice' | 'writeSettings')[]
 }
 
-function createPluginSettings() {
-  const values: Partial<Record<string, Record<string, unknown>>> = {}
-  const transport = createCoreTransport({
-    settingsService: {
-      getSettings: () => ({
-        plugins: DECLARING.map((plugin) => ({
-          id: plugin.id,
-          name: plugin.name,
-          settings: plugin.settings.map(({ value, ...setting }) => ({
-            ...setting,
-            valueJson: JSON.stringify(values[plugin.id]?.[setting.key] ?? value),
-          })),
-        })),
-      }),
-      writeSettings: (request) => {
-        for (const { keyPath, value } of request.settings) {
-          const [owner = '', key = ''] = keyPath
-          values[owner] = { ...values[owner], [key]: JSON.parse(value) as unknown }
-        }
-        return {}
-      },
-    },
-  })
-  return createPluginSettingsApi({ settings: createSettingsRpc(transport) })
+async function createStoryIdentity(api: ReturnType<typeof createIdentityApi>, isBackedUp: boolean): Promise<void> {
+  await api.createIdentity(RECOVERY_WORDS)
+  if (!isBackedUp) return
+  await api.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
 }
 
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
 export async function createSettingsPhone(setup: PhoneSetup = {}) {
-  const identity = createIdentityCore({ link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint } })
+  const { failingActions = [] } = setup
+  const identity = createIdentityCore({
+    link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint },
+    isRevokeRaced: failingActions.includes('revokeDevice'),
+  })
   const reloads: (() => void)[] = []
   const identityApi = createIdentityApi(identity.rpc, () => {
     for (const reload of reloads) reload()
   })
-  if (setup.hasIdentity !== false) await identityApi.createIdentity(RECOVERY_WORDS)
-  if (setup.hasIdentity !== false && setup.isBackedUp !== false) {
-    await identityApi.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
-  }
+  if (setup.hasIdentity !== false) await createStoryIdentity(identityApi, setup.isBackedUp !== false)
   if (setup.hasJoinedDevice === true) {
     identity.addDevice({
       name: 'Studio iMac',
@@ -203,7 +141,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const storage = createMemoryStorage()
   const opened: string[] = []
   const shown: Vault[] = []
-  const settings = createPluginSettings()
+  const settings = createPluginSettings(failingActions.includes('writeSettings'))
   const search = createSearchSettingsApi(
     createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
   )
