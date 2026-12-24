@@ -11,6 +11,7 @@ export const createPluginHealthApi = (transport: Transport) => {
     for await (const items of health.watchHealth(signal)) {
       yield items.map((item) => ({
         id: `${item.pluginId}/${item.key}`,
+        key: item.key,
         text: item.text,
         severity: item.severity,
       }))

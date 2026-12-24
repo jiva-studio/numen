@@ -30,12 +30,11 @@ export interface ProblemSources {
   readonly health: readonly HealthLine[]
 }
 
-const SYNC = 'md.numen.sync'
-/** Numen Sync says that the subscription ended, will end, or is missing. */
-const SUBSCRIPTION_NEEDED = `${SYNC}/subscription-needed`
-/** A round of Numen Sync over a vault failed. */
-const SYNC_FAILED = `${SYNC}/sync-failed`
-/** Why Numen Sync cannot sign in to its server or reach it, so no vault is synced or listed. */
+/** The key of the health item that says the subscription ended, will end, or is missing. */
+const SUBSCRIPTION_NEEDED = 'subscription-needed'
+/** The key of the health item that says a round of sync over a vault failed. */
+const SYNC_FAILED = 'sync-failed'
+/** The keys of the health items that say why no vault is synced or listed: the server is not reached or refuses the phone. */
 const SYNC_STOPPED: readonly string[] = [
   'server-unreachable',
   'update-required',
@@ -44,19 +43,19 @@ const SYNC_STOPPED: readonly string[] = [
   'rate-limited',
   'key-store-failed',
   'account-deleted',
-].map((key) => `${SYNC}/${key}`)
+]
 
 export function getProblems(sources: ProblemSources): readonly Problem[] {
   const subscription = getSubscriptionProblems(sources.subscription)
   const isSubscriptionTold =
     subscription.length > 0 || (Boolean(sources.subscription) && sources.isSubscriptionConfirmed)
-  const isSyncStopped = sources.health.some((line) => SYNC_STOPPED.includes(line.id))
+  const isSyncStopped = sources.health.some((line) => SYNC_STOPPED.includes(line.key))
   const health = sources.health.filter(
     (line) =>
-      !(line.id === SUBSCRIPTION_NEEDED && isSubscriptionTold) &&
-      !(line.id === SYNC_FAILED && isSyncStopped),
+      !(line.key === SUBSCRIPTION_NEEDED && isSubscriptionTold) &&
+      !(line.key === SYNC_FAILED && isSyncStopped),
   )
-  const isSyncTold = isSyncStopped || health.some((line) => line.id === SYNC_FAILED)
+  const isSyncTold = isSyncStopped || health.some((line) => line.key === SYNC_FAILED)
   return [
     ...subscription,
     ...(isSyncTold ? [] : getSyncProblems(sources.syncProblem)),
@@ -108,6 +107,6 @@ function getHealthProblems(lines: readonly HealthLine[]): readonly Problem[] {
       title: line.text,
       detail: '',
       tone: line.severity === 'error' ? 'alarm' : 'caution',
-      ...(line.id === SUBSCRIPTION_NEEDED ? { section: 'subscription' as const } : {}),
+      ...(line.key === SUBSCRIPTION_NEEDED ? { section: 'subscription' as const } : {}),
     }))
 }

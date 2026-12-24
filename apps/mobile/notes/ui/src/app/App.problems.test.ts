@@ -63,7 +63,7 @@ afterEach(() => {
 })
 
 describe('an ended subscription', () => {
-  it('is told in the same words by the list of vaults, the settings and the Subscription page', async () => {
+  it('has the same words in the list of vaults, the settings and the Subscription page', async () => {
     await openVaults(ENDED)
     expect(readVaults()).toContain(TITLE)
     expect(readVaults()).toContain(TEXT)
@@ -85,7 +85,7 @@ describe('an ended subscription', () => {
     expect(app?.get('[data-testid="settings-screen"] h1').text()).toBe('Subscription')
   })
 
-  it('is told by the list of vaults when no vault is synced', async () => {
+  it('is shown in the list of vaults when no vault is synced', async () => {
     await openVaults({ ...ENDED, isVaultSynced: false, remoteVaults: { vaults: [] } })
 
     expect(readVaults()).toContain(TITLE)

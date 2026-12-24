@@ -19,17 +19,18 @@ const createSubscription = (state: Subscription['state']): Subscription => ({
   store: '',
 })
 
-const createLine = (id: string, severity: HealthLine['severity'] = 'error'): HealthLine => ({
-  id,
-  text: `the text of ${id}`,
+const createLine = (key: string, severity: HealthLine['severity'] = 'error'): HealthLine => ({
+  id: `org.example.plugin/${key}`,
+  key,
+  text: `the text of ${key}`,
   severity,
 })
 
-const NEEDED = createLine('md.numen.sync/subscription-needed')
-const FULL = createLine('md.numen.sync/storage-full-0a1b2c3d')
-const CONFLICTS = createLine('md.numen.sync/conflicts-0a1b2c3d', 'warning')
-const SIGN_IN = createLine('md.numen.sync/sign-in-failed')
-const SYNC_FAILED = createLine('md.numen.sync/sync-failed', 'warning')
+const NEEDED = createLine('subscription-needed')
+const FULL = createLine('storage-full-0a1b2c3d')
+const CONFLICTS = createLine('conflicts-0a1b2c3d', 'warning')
+const SIGN_IN = createLine('sign-in-failed')
+const SYNC_FAILED = createLine('sync-failed', 'warning')
 
 const listIds = (sources: Partial<ProblemSources>): string[] =>
   getProblems({ ...NOTHING, ...sources }).map((one) => one.id)
@@ -52,7 +53,7 @@ describe('the problems of the phone', () => {
     ).toStrictEqual(['subscription/ended', 'sync/problem', FULL.id, 'identity/backup', CONFLICTS.id])
   })
 
-  it('tell a text that two plugins report once', () => {
+  it('contain a text of two plugins once', () => {
     const again = { ...FULL, id: 'org.example.other/storage-full' }
 
     expect(listIds({ health: [FULL, again] })).toStrictEqual([FULL.id])
@@ -74,7 +75,7 @@ describe('the subscription that Numen Sync says is needed', () => {
     },
   )
 
-  it('is not told once a read brought an active subscription', () => {
+  it('has no entry after a read of an active subscription', () => {
     const subscription = createSubscription('active')
 
     expect(
@@ -94,19 +95,19 @@ describe('the subscription that Numen Sync says is needed', () => {
 })
 
 describe('a stopped sync', () => {
-  it('is told once by its cause', () => {
+  it('has one entry, with its cause', () => {
     expect(listIds({ syncProblem: 'no answer', health: [SYNC_FAILED, SIGN_IN] })).toStrictEqual([
       SIGN_IN.id,
     ])
   })
 
-  it('is told by the failed round of a vault when no cause is named', () => {
+  it('has the entry of the failed round when no item has its cause', () => {
     expect(listIds({ syncProblem: 'no answer', health: [SYNC_FAILED] })).toStrictEqual([
       SYNC_FAILED.id,
     ])
   })
 
-  it('is told beside a problem that has another cause', () => {
+  it('does not hide a problem with another cause', () => {
     expect(listIds({ syncProblem: 'no answer', health: [CONFLICTS] })).toStrictEqual([
       'sync/problem',
       CONFLICTS.id,

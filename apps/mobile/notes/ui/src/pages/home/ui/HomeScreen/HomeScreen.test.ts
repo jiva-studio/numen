@@ -804,7 +804,7 @@ describe('what does not work, at the head of the vault list', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it('shows the ended subscription once when Numen Sync tells of it too', async () => {
+  it('shows the ended subscription once when Numen Sync reports it too', async () => {
     await openVaults({ health: [SUBSCRIPTION_NEEDED], subscription: 'readOnly' })
 
     expect(readRows()).toStrictEqual([[ENDED.title, ENDED.detail]])
