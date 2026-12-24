@@ -1,4 +1,5 @@
 /** The health items of the plugins, read through the plugin health service of the core. */
+import { shallowRef } from 'vue'
 import { createHealthClient, createPluginHealthRpc, type Transport } from '@numen/core-client'
 import type { HealthLine } from '../lib/line'
 
@@ -16,6 +17,8 @@ export const createPluginHealthApi = (transport: Transport) => {
     }
   }
   return {
+    /** The items the last watch brought, kept for the next one. */
+    known: shallowRef<readonly HealthLine[]>([]),
     watchHealthLines,
     /** The items of every plugin as lines, as the core holds them now. */
     readHealthLines: async (): Promise<readonly HealthLine[]> => {

@@ -1,7 +1,11 @@
-/** One thing that does not work: its title, a quieter line, and whether it stops something (alarm) or passes (caution). */
+/**
+ * One thing that does not work: its title, a quieter line, whether it stops something (alarm) or passes (caution), and
+ * whether a tap opens nothing (`isStatic`).
+ */
 export interface StackedStatus {
   readonly id: string
   readonly title: string
   readonly detail: string
   readonly tone: 'alarm' | 'caution'
+  readonly isStatic?: boolean
 }

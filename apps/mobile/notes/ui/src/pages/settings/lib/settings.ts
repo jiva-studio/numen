@@ -1,4 +1,4 @@
-/** What the settings screen of the phone shows: the problems and the sections with the settings they list. */
+/** What the settings screen of the phone shows: the sections with the settings they list. */
 import type { SettingValue } from '@/entities/plugin-settings'
 
 /** How a setting is changed: a switch in its row, or a sheet of options. */
@@ -42,17 +42,4 @@ export interface Section {
   readonly detail: string
   readonly blocks?: readonly SectionBlock[]
   readonly groups?: readonly SectionGroup[]
-}
-
-/**
- * What does not work: its title, the section it is shown in, a quieter line on that section's page, and the page under
- * the section a tap on it opens, where its fix starts.
- */
-export interface SettingsProblem {
-  readonly id: string
-  readonly title: string
-  readonly tone: 'alarm' | 'caution'
-  readonly section: string
-  readonly detail: string
-  readonly page?: string
 }

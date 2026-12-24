@@ -5,6 +5,7 @@
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import type { ConnectRequest, RemoteVault, SyncStatus } from '../lib/syncedVault'
+import { getListingProblem } from '../lib/listingProblem'
 import { WORDS } from '../words'
 import { readDifferCount, readRemoteVaults, readStatusChange } from './wire'
 
@@ -27,7 +28,7 @@ export function createSyncApi(
       const answer = await plugins.call<object, unknown>(service, 'ListRemoteVaults', {})
       return answer.ok
         ? asValue(readRemoteVaults(answer.value))
-        : asFailure(WORDS.cloudNotListed(answer.error.message))
+        : asFailure(getListingProblem(answer.error.message))
     },
 
     async getConnectPreview(vaultId, remoteId) {

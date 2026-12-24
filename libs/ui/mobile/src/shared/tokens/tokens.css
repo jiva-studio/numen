@@ -50,7 +50,7 @@
      is darker than its face. */
   --numen-phone-button-shadow: 0 0.0625rem 0.125rem light-dark(#0000001a, #00000047);
   --numen-phone-accent-edge: color-mix(in srgb, var(--numen-accent), #000 22%);
-  /* A card that tells of a failure: a title and a quieter line, each one line. */
+  /* The least height of a card that tells of a failure: a title and a quieter line, each one line. */
   --numen-phone-status-card: 4.5rem;
   /* A number that is the content of a card of its own, its digits set close. */
   --numen-phone-figure: 3.25rem;

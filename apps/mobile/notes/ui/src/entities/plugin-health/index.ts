@@ -1,3 +1,3 @@
 export { createPluginHealthApi, type PluginHealthApi } from './api/health'
+export type { HealthLine } from './lib/line'
 export { usePluginHealth } from './model/usePluginHealth'
-export { default as PluginHealthStatus } from './ui/PluginHealthStatus/PluginHealthStatus.vue'

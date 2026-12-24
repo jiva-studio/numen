@@ -1,16 +1,14 @@
-import { onScopeDispose, shallowRef, watch, type Ref } from 'vue'
+import { onScopeDispose, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PluginHealthApi } from '../api/health'
-import type { HealthLine } from '../lib/line'
 
-/** The health items of the plugins as lines, followed while `isShown` is true. */
-export function usePluginHealth(api: PluginHealthApi, isShown: Ref<boolean>) {
-  const lines = shallowRef<readonly HealthLine[]>([])
+/** The last known health items of the plugins as lines, followed while `isShown` is true. */
+export function usePluginHealth(api: PluginHealthApi, isShown: Readonly<Ref<boolean>>) {
   let following: AbortController | null = null
 
   const follow = async (signal: AbortSignal): Promise<void> => {
     try {
-      for await (const next of api.watchHealthLines(signal)) lines.value = next
+      for await (const next of api.watchHealthLines(signal)) api.known.value = next
     } catch (why) {
       if (!signal.aborted) throw why
     }
@@ -33,5 +31,5 @@ export function usePluginHealth(api: PluginHealthApi, isShown: Ref<boolean>) {
   )
   onScopeDispose(stop)
 
-  return { lines }
+  return { lines: api.known }
 }

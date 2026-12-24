@@ -8,7 +8,7 @@ import type { SubscriptionApi } from '@/entities/subscription'
 import type { StorePurchaseState } from '@/features/store-purchase'
 
 export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseState) {
-  const subscription = computed(() => (api.hasNoIdentity.value ? null : api.known.value?.subscription))
+  const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
   const plans = computed(() => api.known.value?.plans ?? [])
   const isYearly = ref(false)

@@ -31,6 +31,7 @@ import {
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
+import { createStoryHealth, type StoryHealthItem } from '../health'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { getStoryNow, NO_IDENTITY } from '../usage'
 import { createStoryPurchases, type PlayStoreSetup } from './playStore'
@@ -126,6 +127,7 @@ export interface PhoneSetup {
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
   readonly usage?: Usage
+  readonly health?: readonly StoryHealthItem[]
   readonly play?: PlayStoreSetup
   readonly unansweredMethods?: readonly string[]
 }
@@ -222,6 +224,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
     subscription: subscriptionApi,
     purchases: createStoryPurchases({ plugins, subscription: subscriptionApi, usage }, setup.play),
     usage,
+    health: createStoryHealth(setup.health ?? []),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search,
     timer: browserTimer,

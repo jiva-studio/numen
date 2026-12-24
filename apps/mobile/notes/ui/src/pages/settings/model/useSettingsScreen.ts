@@ -4,15 +4,15 @@
  * is on, null on a phone without it. Each starts with what the app knows and is read again here, the subscription also
  * whenever the phone has another identity and on each return to the app.
  */
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
+import { useProblems } from '@/features/problems'
 import { useStorePurchase } from '@/features/store-purchase'
 import type { NavigationStack } from '@/shared/model/navigationStack'
-import { getProblems } from '../lib/problems'
 import type { SettingsApis } from './settingsApis'
 import { useAccountPage } from './useAccountPage'
-import { useProblems } from './useProblems'
+import { useProblemStack } from './useProblemStack'
 import { useSettingsNav } from './useSettingsNav'
 import { useSubscription } from './useSubscription'
 import { useSubscriptionRefresh } from './useSubscriptionRefresh'
@@ -34,13 +34,14 @@ export function useSettingsScreen(apis: SettingsApis, stack: NavigationStack<str
     }),
   )
   const account = useAccountPage(apis, sync, nav, subscription.state.choice)
-  const problems = useProblems(
-    computed(() =>
-      getProblems(
-        sync.problem.value || sync.connection.connect.problem.value,
-        sync.phoneIdentity.value,
-        subscription.state.subscription.value ?? null,
-      ),
+  const problems = useProblemStack(
+    useProblems(
+      apis,
+      () => ({
+        identity: sync.phoneIdentity.value,
+        problem: sync.problem.value || sync.connection.connect.problem.value,
+      }),
+      ref(true),
     ),
   )
   const isSearchOn = computed(() => {

@@ -63,6 +63,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         subscription: services.value.account.subscription,
         purchases: services.value.account.purchases,
         usage: services.value.menu.usage,
+        health: services.value.menu.health,
         cloudData: services.value.account.cloudData,
         search: services.value.searchSettings,
         timer: services.value.device.timer,

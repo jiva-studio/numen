@@ -6,6 +6,7 @@
  * edge, in the window's own types.
  */
 import { NOTE_ERROR_CODE, NOTE_ROLE, SEARCH_MODE, type NoteRoleCode } from '@numen/core-client'
+import type { StoryHealthItem } from '@/testing/health'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
@@ -20,14 +21,6 @@ export const COMPUTE_LIMIT = {
   text: 'Monthly limit reached until 1 January 2027',
 }
 
-/** A health item of the core in memory; with no severity it reads as an error. */
-interface StoryHealthItem {
-  readonly pluginId: string
-  readonly key: string
-  readonly text: string
-  readonly severity?: number
-}
-
 // The values of HealthSeverity of numen.v1.
 const SEVERITY_WARNING = 2
 const SEVERITY_ERROR = 3
@@ -37,13 +30,13 @@ const SEVERITY_ERROR = 3
 export const SYNC_FAILURE = {
   health: [
     {
-      pluginId: 'org.example.sync',
-      key: 'round-failed',
+      pluginId: 'md.numen.sync',
+      key: 'sync-failed',
       severity: SEVERITY_WARNING,
       text: 'Could not sync the vault «Notebook»',
     },
     {
-      pluginId: 'org.example.sync',
+      pluginId: 'md.numen.sync',
       key: 'sign-in-failed',
       severity: SEVERITY_ERROR,
       text: 'Could not sign in',
@@ -53,14 +46,23 @@ export const SYNC_FAILURE = {
     'Something went wrong in sync. Try again; if it fails again, look at the log of the plugin.',
 }
 
+/** Numen Sync says that the subscription ended. */
+export const SUBSCRIPTION_NEEDED: StoryHealthItem = {
+  pluginId: 'md.numen.sync',
+  key: 'subscription-needed',
+  severity: SEVERITY_ERROR,
+  text: 'Subscription ended: changes stay on this device',
+}
+
 /**
- * What the core of the phone says does not work, why the synced vaults are not listed, and whether the identity has no
- * backup; the monthly limit alone by default.
+ * What the core of the phone says does not work, why the synced vaults are not listed, whether the identity has no
+ * backup, and the phase of the subscription; the monthly limit alone by default.
  */
 export interface StoryTrouble {
   readonly health?: readonly StoryHealthItem[]
   readonly listing?: string
   readonly hasNoBackup?: boolean
+  readonly subscription?: 'grace' | 'readOnly'
 }
 
 const getName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)

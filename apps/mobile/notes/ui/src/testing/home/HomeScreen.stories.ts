@@ -9,7 +9,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   COMPUTE_LIMIT,
-  SYNC_FAILURE,
   focusInPlex,
   getButton,
   openNote,
@@ -164,47 +163,6 @@ export const TheVaultsWithUsage: Story = {
     await waitFor(() =>
       expect(canvas.getByRole('region', { name: 'Views' })).not.toHaveAttribute('inert'),
     )
-  },
-}
-
-/** Sync stopped: one row on a tinted ground names what does not work, above the vaults. */
-export const TheVaultsWhenSyncStops: Story = {
-  parameters: { trouble: SYNC_FAILURE },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
-    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
-    const status = await within(sheet).findByTestId('plugin-health')
-    await expect(status).toHaveTextContent('Could not sign in')
-    await expect(status).toHaveTextContent('Could not sync the vault «Notebook»')
-    await expect(within(sheet).queryByText(/look at the log/)).toBeNull()
-  },
-}
-
-/** An identity without a backup: a row above the vaults opens the Account page. */
-export const TheVaultsWithoutBackup: Story = {
-  parameters: { trouble: { health: [], hasNoBackup: true } },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
-    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
-    await waitFor(() =>
-      expect(within(sheet).getByRole('button', { name: /^Back up your identity/ })).toBeVisible(),
-    )
-  },
-}
-
-/** An identity without a backup and a plugin that does not work: both rows above the vaults. */
-export const TheVaultsWithoutBackupAtTheLimit: Story = {
-  parameters: { trouble: { hasNoBackup: true } },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
-    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
-    await waitFor(() => expect(within(sheet).getByText(COMPUTE_LIMIT.text)).toBeVisible())
-    await expect(
-      await within(sheet).findByRole('button', { name: /^Back up your identity/ }),
-    ).toBeVisible()
   },
 }
 

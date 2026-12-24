@@ -18,6 +18,7 @@ import {
   type PluginSettingsApi,
 } from '@/entities/plugin-settings'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
+import { createPluginHealthApi, type PluginHealthApi } from '@/entities/plugin-health'
 import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
 import type { SubscriptionApi } from '@/entities/subscription'
 import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
@@ -36,7 +37,6 @@ import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
-import { createPluginHealthApi, type PluginHealthApi } from '@/features/plugin-health'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
@@ -78,6 +78,7 @@ interface MobileServices {
     readonly vaults: VaultApi
     readonly health: PluginHealthApi
     readonly usage: UsageApi
+    readonly subscription: SubscriptionApi
   }
   readonly searchSettings: SearchSettingsApi
   readonly settingsState: SettingsState
@@ -222,7 +223,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     agent: createAgentApi(createAgentClients(transport), readLimitLine),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, core.syncService, () => openVault.value.id),
-    menu: { vaults, health, usage },
+    menu: { vaults, health, usage, subscription },
     openVault,
     themes,
     words: createRecoveryWordsApi(),

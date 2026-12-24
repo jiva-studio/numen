@@ -5,6 +5,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { COMPUTE_LIMIT } from '@/testing/home'
 import { createSubscription, type createSettingsPhone } from './phone'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
@@ -15,9 +16,23 @@ type Story = StoryObj<SettingsKnobs>
 /** The first page: the identity and the subscription, then the other sections, each with its current value. */
 export const Root: Story = {}
 
-/** What does not work, stacked above the sections: the backup of the identity and a failed payment. */
-export const RootWithProblems: Story = {
-  args: { setup: { isBackedUp: false, subscription: createSubscription('grace') } },
+const THREE_PROBLEMS = {
+  isBackedUp: false,
+  subscription: createSubscription('readOnly'),
+  health: [COMPUTE_LIMIT],
+}
+
+/** What does not work, stacked above the sections: an ended subscription, a reached limit and the missing backup. */
+export const RootWithProblems: Story = { args: { setup: THREE_PROBLEMS } }
+
+/** The stack spread: each problem in full, one under another. */
+export const RootWithProblemsSpread: Story = {
+  args: { setup: THREE_PROBLEMS },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: '+2 more' }))
+    await waitFor(() => expect(canvas.getByText(/bring it back if this phone is lost\.$/)).toBeVisible())
+  },
 }
 
 /** No identity: what Numen Sync needs, and the pages that create it or restore it. */

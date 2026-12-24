@@ -11,6 +11,7 @@ import type { SettingsState } from '@/features/settings-state'
 import type { useTabTransition } from '@/features/tab-transition'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
+import type { PluginHealthApi } from '@/entities/plugin-health'
 import type { CloudDataApi } from '@/entities/cloud-data'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { ThemeSource } from '@/entities/theme'
@@ -20,7 +21,7 @@ import type { UsageApi } from '@/entities/usage'
  * What the settings of the phone read and change, what they showed last (`state`), the opener of a web page in the
  * browser of the phone, the window that shows the vault the core opened, the addresses of the terms and the privacy
  * policy of Numen Account and of the page of Google Play with the subscriptions of the person, the purchases
- * in the store of the phone, the usage of the allowance, the camera that reads the QR code of another device, the one
+ * in the store of the phone, the usage of the allowance, the health items of the plugins, the camera that reads the QR code of another device, the one
  * of the phone when none is given, and the previews a setting may name, drawn above the options of its sheet.
  */
 export interface SettingsApis {
@@ -43,6 +44,7 @@ export interface SettingsApis {
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly subscriptionsUrl: string
   readonly usage: UsageApi
+  readonly health: PluginHealthApi
   readonly camera?: ScannerCamera
   readonly previews?: Readonly<Partial<Record<string, Component>>>
 }

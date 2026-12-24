@@ -10,6 +10,7 @@ import { SCREEN_LOCK_CANCELED } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
 import { PluginRefusal } from '@/shared/testing/pluginFetch'
+import { COMPUTE_LIMIT } from '@/testing/home'
 import { createSettingsPages } from '@/testing/settings/pages'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import { readPlan } from '@/testing/settings/appScreen'
@@ -103,6 +104,54 @@ describe('SettingsScreen', () => {
       expect(screen.find('[data-testid="settings-plex"]').exists()).toBe(true)
       expect(screen.find('[data-testid="settings-agent"]').exists()).toBe(true)
     })
+  })
+})
+
+describe('SettingsScreen with what does not work', () => {
+  const ENDED = 'Changes stay on this device. The cloud deletes your synced vaults on 12/04/2027.'
+  const THREE = {
+    isBackedUp: false,
+    subscription: createSubscription('readOnly'),
+    health: [COMPUTE_LIMIT],
+  }
+  const readCards = (screen: VueWrapper): string[] =>
+    screen.findAll('.status-card').map((card) => card.text())
+
+  it('stacks every problem on its first page, the worst first', async () => {
+    const { screen } = await openSettings(THREE)
+
+    expect(readCards(screen)).toStrictEqual([
+      expect.stringMatching(/^Subscription ended/),
+      COMPUTE_LIMIT.text,
+      expect.stringMatching(/^Back up your identity/),
+    ])
+    expect(readCards(screen)[0]).toContain(ENDED)
+  })
+
+  it('says the ended subscription in the same words on its page', async () => {
+    const { screen } = await openSettings(THREE)
+
+    await tap(/^Subscription ended/)
+
+    expect(getTitle(screen)).toBe('Subscription')
+    expect(readCards(screen)).toHaveLength(1)
+    expect(readCards(screen)[0]).toMatch(/^Subscription ended/)
+    expect(readCards(screen)[0]).toContain(ENDED)
+  })
+
+  it('has no button for a problem that no page solves', async () => {
+    await openSettings(THREE)
+
+    expect(() => getButton(COMPUTE_LIMIT.text)).toThrow('no button')
+  })
+
+  it('leaves out a problem the person dismissed', async () => {
+    const { screen } = await openSettings(THREE)
+
+    await tap('Dismiss: Subscription ended')
+
+    expect(screen.text()).not.toContain(ENDED)
+    expect(screen.text()).toContain(COMPUTE_LIMIT.text)
   })
 })
 

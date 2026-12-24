@@ -72,7 +72,7 @@ function onOpenProblem(id: string): void {
   const problem = problems.find(id)
   if (!problem) return
   if (problem.page === 'words') account.showWords()
-  else nav.open(problem.section)
+  else if (problem.section) nav.open(problem.section)
 }
 
 function onFootAct(id: string): void {

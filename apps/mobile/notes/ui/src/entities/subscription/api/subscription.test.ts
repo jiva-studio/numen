@@ -152,3 +152,49 @@ describe('the kept subscription', () => {
     expect(phone.plugin.requests).toHaveLength(0)
   })
 })
+
+describe('a read of the subscription alone', () => {
+  it('brings the subscription and keeps the plans, which it does not ask for', async () => {
+    const phone = createPhone({ GetSubscription: ACTIVE, ListPlans: { plans: [PLUS] } })
+    const api = phone.start()
+    await api.read()
+
+    expect(await api.refresh()).toBe('')
+
+    expect(api.current.value?.planId).toBe('plus-year')
+    expect(api.isConfirmed.value).toBe(true)
+    expect(api.known.value?.plans).toHaveLength(1)
+    expect(phone.plugin.getRequests('ListPlans')).toHaveLength(1)
+  })
+
+  it('leaves the subscription not known while the account server is not chosen', async () => {
+    const api = createPhone({ GetSubscription: NOT_CHOSEN }).start()
+
+    await api.refresh()
+
+    expect(api.current.value).toBeUndefined()
+  })
+
+  it('asks nothing without an identity', async () => {
+    const phone = createPhone({ GetSubscription: ACTIVE })
+    phone.identity = asValue(undefined)
+    const api = phone.start()
+
+    await api.refresh()
+
+    expect(phone.plugin.getRequests('GetSubscription')).toHaveLength(0)
+    expect(api.current.value).toBeNull()
+  })
+
+  it('keeps the last subscription without a confirmation when it fails', async () => {
+    let answer: unknown = ACTIVE
+    const api = createPhone({ GetSubscription: () => answer }).start()
+    await api.refresh()
+    answer = SERVER_AWAY
+
+    expect(await api.refresh()).toBe('the server is away')
+
+    expect(api.current.value?.state).toBe('active')
+    expect(api.isConfirmed.value).toBe(false)
+  })
+})
