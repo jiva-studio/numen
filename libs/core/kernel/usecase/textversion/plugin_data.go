@@ -13,8 +13,9 @@ import (
 // PluginData is the folders plugins keep in a vault's store, `.numen/<plugin id>/`,
 // and the records of the text versions whose files they hold.
 type PluginData struct {
-	versions versionDeleter
-	stores   pluginport.PluginStores
+	versions      versionDeleter
+	stores        pluginport.PluginStores
+	removeSources func(context.Context, domain.Vault, string) error
 }
 
 // versionDeleter deletes the records of the versions a plugin made.
@@ -26,6 +27,11 @@ type versionDeleter interface {
 // versions recorded in versions.
 func NewPluginData(versions *Versions, stores pluginport.PluginStores) *PluginData {
 	return &PluginData{versions: versions, stores: stores}
+}
+
+// WithSourceRemoval includes the plugin's indexed sources in Delete data.
+func (u *PluginData) WithSourceRemoval(remove func(context.Context, domain.Vault, string) error) *PluginData {
+	return &PluginData{versions: u.versions, stores: u.stores, removeSources: remove}
 }
 
 // GetPluginData is the size of the plugin's folder in the vault.
@@ -51,6 +57,11 @@ func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID
 func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, pluginID string) error {
 	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
 		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
+	}
+	if u.removeSources != nil {
+		if err := u.removeSources(ctx, v, pluginID); err != nil {
+			return fmt.Errorf("delete sources of %s: %w", pluginID, err)
+		}
 	}
 	return u.versions.DeletePluginVersions(ctx, v, pluginID)
 }

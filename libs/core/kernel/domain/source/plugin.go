@@ -43,10 +43,11 @@ func BuildPluginPath(key PluginKey) (string, error) {
 
 // BuildPluginPrefix identifies all sources of a group or, with no group, of the collection.
 func BuildPluginPrefix(owner, collection, groupID string) (string, error) {
-	if !isValidComponent(owner) || !isValidComponent(collection) {
+	prefix, err := BuildPluginOwnerPrefix(owner)
+	if err != nil || !isValidComponent(collection) {
 		return "", ErrPluginSourceUnavailable
 	}
-	prefix := pluginPrefix + owner + "/" + collection
+	prefix += "/" + collection
 	if groupID == "" {
 		return prefix, nil
 	}
@@ -54,6 +55,14 @@ func BuildPluginPrefix(owner, collection, groupID string) (string, error) {
 		return "", ErrPluginSourceUnavailable
 	}
 	return prefix + "/" + groupID, nil
+}
+
+// BuildPluginOwnerPrefix identifies all collections belonging to one plugin.
+func BuildPluginOwnerPrefix(owner string) (string, error) {
+	if !isValidComponent(owner) {
+		return "", ErrPluginSourceUnavailable
+	}
+	return pluginPrefix + owner, nil
 }
 
 // ParsePluginPath accepts only complete, canonical plugin keys.
