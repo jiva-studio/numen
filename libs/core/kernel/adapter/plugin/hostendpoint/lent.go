@@ -19,7 +19,7 @@ type Lent struct {
 	VaultList        vault.List
 	Search           *SearchAccess
 	Collections      *pluginindex.PluginSources
-	CollectionReader pluginindex.Reader
+	CollectionReader pluginindex.ReadSource
 	Work             WorkQueue
 	Logs             LogWriter
 	Audio            AudioReads
@@ -32,6 +32,13 @@ type Lender struct {
 }
 
 func NewLender() *Lender { return &Lender{} }
+
+// NewLenderWith makes the initial host services available before a vault opens.
+func NewLenderWith(initial Lent) *Lender {
+	lender := NewLender()
+	lender.current.Store(&initial)
+	return lender
+}
 
 // Get returns the set lent now.
 func (l *Lender) Get() Lent {
