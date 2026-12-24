@@ -44,6 +44,7 @@ func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
 			t.Error(err)
 		}
 	})
+	a.isOpen = true
 	v.stores[a.vaultID] = a
 	v.queues[a.vaultID] = q
 	q.isEnabled = v.search.IsEnabled

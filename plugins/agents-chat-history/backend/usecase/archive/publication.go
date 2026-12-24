@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// The catalog and deletion markers are the durable queue. A generation starts
+// The catalog and deleted chat IDs are the durable queue. A generation starts
 // with no acknowledgments, including after a restart or an index rebuild.
 type publicationQueue struct {
 	source     publicationSource
@@ -26,10 +26,10 @@ type publicationQueue struct {
 }
 
 type publicationSource struct {
-	vaultID string
-	records ports.Records
-	mu      *sync.Mutex
-	done    <-chan struct{}
+	readCatalog func(context.Context) (conversation.Catalog, error)
+	vaultID     string
+	records     ports.Records
+	mu          *sync.Mutex
 }
 
 type publicationState struct {
@@ -43,7 +43,7 @@ type publicationState struct {
 type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
-	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
+	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, readCatalog: a.readCatalog}
 	return &publicationQueue{source: source, index: nil, isEnabled: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }
@@ -95,11 +95,6 @@ func (q *publicationQueue) start(ctx context.Context) (context.Context, context.
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	ctx, q.cancel = context.WithCancel(ctx)
-	select {
-	case <-q.source.done:
-		q.cancel()
-	default:
-	}
 	return ctx, q.cancel
 }
 
@@ -113,7 +108,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return publication{}, publicationState{}, err
 	}
@@ -164,7 +159,7 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return err
 	}
