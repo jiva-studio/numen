@@ -32,13 +32,13 @@ CREATE TABLE plugin_passages (
     hash TEXT NOT NULL,
     author TEXT NOT NULL,
     written_at INTEGER NOT NULL,
-    run_id TEXT NOT NULL,
-    turn_no INTEGER NOT NULL CHECK (turn_no >= -1),
+    group_id TEXT NOT NULL,
+    ordinal INTEGER NOT NULL CHECK (ordinal >= -1),
     UNIQUE (source_row, selector, start, length)
 );
 
 CREATE INDEX plugin_passages_by_hash ON plugin_passages(hash);
-CREATE INDEX plugin_passages_by_run ON plugin_passages(source_row, run_id, turn_no);
+CREATE INDEX plugin_passages_by_group ON plugin_passages(source_row, group_id, ordinal);
 
 CREATE VIRTUAL TABLE plugin_passages_fts USING fts5 (
     text,

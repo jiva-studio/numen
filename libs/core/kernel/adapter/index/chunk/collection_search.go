@@ -9,14 +9,14 @@ import (
 )
 
 type CollectionQuery struct {
-	Scope       CollectionScope
-	Kind        string
-	ExcludeID   string
-	OnlyID      string
-	BeforeRunID string
-	Text        string
-	Each        int
-	Limit       int
+	Scope         CollectionScope
+	Kind          string
+	ExcludeID     string
+	OnlyID        string
+	BeforeGroupID string
+	Text          string
+	Each          int
+	Limit         int
 }
 
 type CollectionHit struct {
@@ -32,17 +32,17 @@ type CollectionHit struct {
 	Score    float64   `json:"score"`
 }
 
-func isValidCollectionCutoff(excludeID, onlyID, beforeRunID string) bool {
+func isValidCollectionCutoff(excludeID, onlyID, beforeGroupID string) bool {
 	if onlyID == "" {
-		return beforeRunID == ""
+		return beforeGroupID == ""
 	}
-	return excludeID == "" && beforeRunID != ""
+	return excludeID == "" && beforeGroupID != ""
 }
 
 func (q *Search) findCollectionPassages(ctx context.Context, query CollectionQuery) (_ []CollectionHit, err error) {
 	scope := query.Scope
 	if !scope.isValid() || query.Kind == "" || query.Each <= 0 || query.Limit <= 0 ||
-		!isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeRunID) {
+		!isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeGroupID) {
 		return nil, ErrInvalidCollection
 	}
 	expression := BuildExpression(query.Text, false)
@@ -62,7 +62,7 @@ func (q *Search) findCollectionPassages(ctx context.Context, query CollectionQue
 func (q *Search) readCollectionHits(ctx context.Context, vault int64, expression string, query CollectionQuery) (_ []CollectionHit, err error) {
 	s := query.Scope
 	rows, err := q.db.QueryContext(ctx, getStatement("collection_lexical"), expression, vault, s.PluginID,
-		s.Collection, s.Generation, query.Kind, query.ExcludeID, query.Each, query.Limit, query.OnlyID, query.BeforeRunID)
+		s.Collection, s.Generation, query.Kind, query.ExcludeID, query.Each, query.Limit, query.OnlyID, query.BeforeGroupID)
 	if err != nil {
 		return nil, err
 	}
