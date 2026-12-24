@@ -50,15 +50,15 @@ export function getProblems(sources: ProblemSources): readonly Problem[] {
   const isSubscriptionTold =
     subscription.length > 0 || (Boolean(sources.subscription) && sources.isSubscriptionConfirmed)
   const isSyncStopped = sources.health.some((line) => SYNC_STOPPED.includes(line.key))
+  const syncProblems = isSyncStopped ? [] : getSyncProblems(sources.syncProblem)
   const health = sources.health.filter(
     (line) =>
       !(line.key === SUBSCRIPTION_NEEDED && isSubscriptionTold) &&
-      !(line.key === SYNC_FAILED && isSyncStopped),
+      !(line.key === SYNC_FAILED && (isSyncStopped || syncProblems.length > 0)),
   )
-  const isSyncTold = isSyncStopped || health.some((line) => line.key === SYNC_FAILED)
   return [
     ...subscription,
-    ...(isSyncTold ? [] : getSyncProblems(sources.syncProblem)),
+    ...syncProblems,
     ...getBackupProblems(sources.identity),
     ...getHealthProblems(health),
   ].sort((a, b) => Number(a.tone === 'caution') - Number(b.tone === 'caution'))

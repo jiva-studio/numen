@@ -101,10 +101,14 @@ describe('a stopped sync', () => {
     ])
   })
 
-  it('has the entry of the failed round when no item has its cause', () => {
+  it('has the reason of the failed listing when a round failed too', () => {
     expect(listIds({ syncProblem: 'no answer', health: [SYNC_FAILED] })).toStrictEqual([
-      SYNC_FAILED.id,
+      'sync/problem',
     ])
+  })
+
+  it('has the entry of the failed round when the listing works', () => {
+    expect(listIds({ health: [SYNC_FAILED] })).toStrictEqual([SYNC_FAILED.id])
   })
 
   it('does not hide a problem with another cause', () => {
