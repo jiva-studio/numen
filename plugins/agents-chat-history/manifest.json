@@ -5,6 +5,7 @@
   "protocol": 1,
   "description": "Keeps conversations with agents in the current vault",
   "targets": ["desktop.notes", "mobile.notes"],
+  "capabilities": ["search.collection"],
   "contributes": { "category": "agents" },
   "services": ["md.numen.agents.chat.history"],
   "backend": { "entrypoint": "bin/agents-chat-history" }

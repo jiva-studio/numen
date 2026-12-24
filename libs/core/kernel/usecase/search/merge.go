@@ -42,49 +42,44 @@ func merge(rankings ...ParticipantResults) []domain.SearchResult {
 	return fused
 }
 
-// resultPlace is one place in one file. A hit and the chunk enclosing it are two
-// rows standing in the same place, and one place is one search result.
-type resultPlace struct {
-	source        string
-	start, length int
-}
-
-func getLeadingSections(rankings []ParticipantResults) map[string]domain.SearchResult {
-	sections := map[string]domain.SearchResult{}
+func (places passagePlaces) getLeadingSections(rankings []ParticipantResults) map[passageSource]domain.SearchResult {
+	sections := map[passageSource]domain.SearchResult{}
 	for _, ranking := range rankings {
 		if !ranking.IsLeading {
 			continue
 		}
 		for _, p := range ranking.Results {
-			if _, target := sections[p.Path]; !target {
-				sections[p.Path] = p
+			source := places.getPlace(p).source
+			if _, target := sections[source]; !target {
+				sections[source] = p
 			}
 		}
 	}
 	return sections
 }
 
-func collapse(fused []domain.SearchResult, rankings []ParticipantResults, each, limit int) []domain.SearchResult {
-	sections := getLeadingSections(rankings)
+func (places passagePlaces) collapse(fused []domain.SearchResult, rankings []ParticipantResults, each, limit int) []domain.SearchResult {
+	sections := places.getLeadingSections(rankings)
 	out := make([]domain.SearchResult, 0, min(limit, len(fused)))
-	sourceCounts := map[string]int{}
-	seenSources := map[string]bool{}
+	sourceCounts := map[passageSource]int{}
+	seenSources := map[passageSource]bool{}
 	targetVal := map[resultPlace]bool{}
 
 	keep := func(p domain.SearchResult) bool {
-		pos := resultPlace{p.Path, p.Start, p.Length}
-		if targetVal[pos] || sourceCounts[p.Path] >= each {
+		pos := places.getPlace(p)
+		if targetVal[pos] || sourceCounts[pos.source] >= each {
 			return true
 		}
 		targetVal[pos] = true
-		sourceCounts[p.Path]++
+		sourceCounts[pos.source]++
 		out = append(out, p)
 		return len(out) < limit
 	}
 
 	for _, p := range fused {
-		if section, has := sections[p.Path]; has && !seenSources[p.Path] {
-			seenSources[p.Path] = true
+		source := places.getPlace(p).source
+		if section, has := sections[source]; has && !seenSources[source] {
+			seenSources[source] = true
 			if !keep(section) {
 				break
 			}
@@ -102,11 +97,11 @@ type placeScores struct {
 	wordScore  *float64
 }
 
-func mergeScores(kept []domain.SearchResult, rankings []ParticipantResults) []domain.SearchResult {
+func (places passagePlaces) mergeScores(kept []domain.SearchResult, rankings []ParticipantResults) []domain.SearchResult {
 	best := map[resultPlace]placeScores{}
 	for _, ranking := range rankings {
 		for _, p := range ranking.Results {
-			pos := resultPlace{p.Path, p.Start, p.Length}
+			pos := places.getPlace(p)
 			scores := best[pos]
 			scores.similarity = getHigher(scores.similarity, p.Similarity)
 			scores.wordScore = getHigher(scores.wordScore, p.WordScore)
@@ -114,7 +109,7 @@ func mergeScores(kept []domain.SearchResult, rankings []ParticipantResults) []do
 		}
 	}
 	for i, p := range kept {
-		scores := best[resultPlace{p.Path, p.Start, p.Length}]
+		scores := best[places.getPlace(p)]
 		kept[i].Similarity, kept[i].WordScore = scores.similarity, scores.wordScore
 	}
 	return kept

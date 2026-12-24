@@ -68,6 +68,7 @@ type SearchFloor struct {
 // SearchResultQuery is a text search request. ResultsPerSource is the most results of one source,
 // three where it is zero or less.
 type SearchResultQuery struct {
+	ChatScope        domain.ChatScope
 	Query            string
 	Limit            int
 	ResultsPerSource int

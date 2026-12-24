@@ -21,16 +21,22 @@ import (
 // textSearchHost returns SearchText with fixed search results and records the requests.
 type textSearchHost struct {
 	numenv1connect.UnimplementedSearchServiceHandler
-	code    v1.ErrorCode
-	status  *connect.Error
-	vault   string
-	request *v1.SearchTextRequest
+	code       v1.ErrorCode
+	status     *connect.Error
+	vault      string
+	request    *v1.SearchTextRequest
+	collection *v1.CollectionTarget
 }
 
 func (h *textSearchHost) SearchText(_ context.Context, req *connect.Request[v1.SearchTextRequest]) (*connect.Response[v1.SearchTextResponse], error) {
 	h.vault, h.request = req.Header().Get("Numen-Vault"), req.Msg
 	if h.status != nil {
 		return nil, h.status
+	}
+	if h.collection != nil {
+		return connect.NewResponse(&v1.SearchTextResponse{
+			Results: []*v1.SearchResult{{CollectionTarget: h.collection, Text: "a pack", Title: "Wolves"}},
+		}), nil
 	}
 	return connect.NewResponse(&v1.SearchTextResponse{
 		Error: h.code,
@@ -72,6 +78,21 @@ func TestASearchClientReadsTheResultsTheHostFinds(t *testing.T) {
 	r := h.request
 	if r.GetQuery() != "heron" || r.GetLimit() != 5 || !slices.Equal(r.GetKinds(), []string{"file"}) || r.GetPathPrefix() != "library/" || h.vault != "v2" {
 		t.Errorf("the host received %v for vault %q", r, h.vault)
+	}
+}
+
+func TestSearchClientPreservesChatScopeAndPassageIdentity(t *testing.T) {
+	h := &textSearchHost{collection: &v1.CollectionTarget{PluginId: "owner", Collection: "chats",
+		SourceId: "active", Selector: "reply", Revision: 4, At: "2026-12-24T09:00:00Z", Author: "agent"}}
+	got, err := dialTextSearch(t, h).SearchText(t.Context(), host.SearchResultQuery{
+		Query: "wolves", Kinds: []domain.SourceKind{"chat"}, CurrentChatID: "active", RunID: "run", IncludeCurrentChat: true,
+	})
+	if err != nil || len(got) != 1 || got[0].Collection == nil || got[0].Collection.Selector != "reply" ||
+		got[0].Collection.Author != "agent" || got[0].Path != "" || got[0].Title != "Wolves" {
+		t.Fatalf("collection: %+v, %v", got, err)
+	}
+	if h.request.GetCurrentChatId() != "active" || h.request.GetRunId() != "run" || !h.request.GetIncludeCurrentChat() {
+		t.Fatalf("request: %+v", h.request)
 	}
 }
 

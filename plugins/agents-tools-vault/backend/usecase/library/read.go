@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chataddress"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/textplace"
@@ -28,7 +29,7 @@ type ReadRequest struct {
 type Range struct {
 	Start  int
 	Length int
-	Place  *Place
+	Place  *textplace.Place
 }
 
 // Text is the text read of a file. Kind and Version are empty for a text file.
@@ -48,6 +49,9 @@ type Text struct {
 func (u *UseCase) Read(ctx context.Context, in ReadRequest) (Text, error) {
 	if strings.TrimSpace(in.Path) == "" {
 		return Text{}, errors.New("path is required")
+	}
+	if err := checkFileAddress(in.Path); err != nil {
+		return Text{}, err
 	}
 	if err := textplace.CheckRead(in.Page, in.Start, in.Length); err != nil {
 		return Text{}, err
@@ -73,6 +77,22 @@ func (u *UseCase) Read(ctx context.Context, in ReadRequest) (Text, error) {
 		return Text{}, fmt.Errorf("read the text of %s: %w", in.Path, err)
 	}
 	return out, nil
+}
+
+func checkFileAddress(path string) error {
+	address := chataddress.Parse(path)
+	switch address.Kind {
+	case chataddress.Invalid:
+		return errors.New("invalid chat address")
+	case chataddress.Chat:
+		uri, err := chataddress.Format(address.ChatID, address.MessageID)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("open %s in chat history; library_read requires a vault file path", uri)
+	default:
+		return nil
+	}
 }
 
 func getReadLength(in ReadRequest) int {

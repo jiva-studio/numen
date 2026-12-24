@@ -12,6 +12,8 @@ const (
 	// KindFile is every other regular file. Its text, if it has any, is a text
 	// version a plugin made.
 	KindFile SourceKind = "file"
+	// KindChat is a conversation published by its owner.
+	KindChat SourceKind = "chat"
 )
 
 // FileStat is what a walk of a vault reports before anything is read: enough to

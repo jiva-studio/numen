@@ -184,6 +184,7 @@ type LogWriter interface {
 // Manifests tells what the manifest of a plugin declares: the files it takes, by their types, and whether it is a
 // vault provider.
 type Manifests interface {
+	HasCapability(pluginID, capability string) bool
 	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
 	IsVaultProvider(pluginID string) bool
 }
@@ -341,6 +342,8 @@ type SearchFloors interface {
 // SearchAccess is the search index, the text search and the search floors of the vaults, and the searches
 // of the query language, which are nil where the host runs none.
 type SearchAccess struct {
+	Collections     CollectionWriter
+	WakeCollections func(domain.VaultID)
 	SearchIndex
 	TextSearch
 	SearchFloors

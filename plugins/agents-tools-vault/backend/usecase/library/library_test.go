@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +39,84 @@ func (s *stubTextSearchWithFn) SearchText(ctx context.Context, query host.Search
 		return s.searchFn(ctx, query)
 	}
 	return nil, nil
+}
+
+func TestSearchRejectsUnsupportedScopesBeforeDispatch(t *testing.T) {
+	for _, tc := range []struct {
+		query Query
+		want  error
+	}{
+		{query: Query{Query: "wolves", IncludeCurrentChat: true}, want: errCurrentChat},
+		{query: Query{Query: "wolves", IncludeCurrentChat: true, CurrentChatID: "active", RunID: "run", Kinds: []string{"file", "chat"}}, want: errCurrentChat},
+		{query: Query{Query: "wolves", Kinds: []string{"chat"}, Folder: "notes"}, want: errChatFolder},
+	} {
+		uc := New(nil, nil, nil, nil, nil)
+		if _, err := uc.Search(t.Context(), tc.query); !errors.Is(err, tc.want) {
+			t.Errorf("scope %+v: got %v, want %v", tc.query, err, tc.want)
+		}
+	}
+}
+
+func TestImplicitSearchKeepsFileAndNoteResults(t *testing.T) {
+	search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
+		if !slices.Equal(query.Kinds, []domain.SourceKind{"note", "file", "chat"}) {
+			t.Fatalf("implicit scope: %+v", query)
+		}
+		return []host.SearchResult{{Path: "note.md"}, {Path: "book.epub", Selector: `{"cfi":"chapter"}`, PlaceLabel: "Wolves"}}, nil
+	}}
+	uc := New(nil, &stubNoteLookupWithFn{}, nil, nil, search)
+	for _, kinds := range [][]string{nil, {}} {
+		got, err := uc.Search(t.Context(), Query{Query: "wolves", Kinds: kinds})
+		if err != nil || len(got) != 2 || got[0].File.Path != "note.md" || got[1].File.Path != "book.epub" {
+			t.Fatalf("implicit scope: %+v, %v", got, err)
+		}
+	}
+}
+
+func TestSearchPassesTheCurrentChatBeforeSelectingCandidates(t *testing.T) {
+	for _, earlier := range []bool{false, true} {
+		search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
+			if query.CurrentChatID != "active" || query.RunID != "run" || query.IncludeCurrentChat != earlier ||
+				query.Limit != 1 || !slices.Equal(query.Kinds, []domain.SourceKind{"chat"}) {
+				t.Fatalf("scope: %+v", query)
+			}
+			return nil, nil
+		}}
+		uc := New(nil, nil, nil, nil, search)
+		_, err := uc.Search(t.Context(), Query{Query: "wolves", Limit: 1, Kinds: []string{"chat"},
+			CurrentChatID: "active", RunID: "run", IncludeCurrentChat: earlier})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestSearchKeepsRankedFileAndChatAddresses(t *testing.T) {
+	const chatID = "00000000-0000-4000-8000-000000000001"
+	const messageID = "00000000-0000-4000-8000-000000000002"
+	target := host.CollectionTarget{PluginID: "md.numen.agents.chat.history", Collection: "chats",
+		SourceID: chatID, Selector: messageID, Author: "user", At: "2026-12-24T09:00:00Z", Revision: 2}
+	title := target
+	title.Selector = ""
+	results := []host.SearchResult{
+		{Collection: &target, Title: "Wolves", Text: "a pack of canines"},
+		{Path: "atlas.pdf", Start: 2, Length: 3, Selector: `{"page":4}`},
+		{Collection: &title, Title: "Wolves", Text: "Wolves"},
+	}
+	matches, err := getMatches(results, map[string]string{"atlas.pdf": "atlas"})
+	if err != nil || len(matches) != 3 || matches[0].URI != "numen://chat/"+chatID+"/"+messageID ||
+		matches[0].Collection != &target || matches[0].File != nil || matches[2].File != nil ||
+		matches[1].Collection != nil || matches[1].File == nil || matches[1].File.Place.Page != 4 ||
+		matches[1].URI != "numen:atlas.pdf?start=2&length=3" || matches[2].URI != "numen://chat/"+chatID {
+		t.Fatalf("matches: %+v, %v", matches, err)
+	}
+}
+
+func TestSearchRejectsCollectionResultsFromAnotherOwner(t *testing.T) {
+	target := &host.CollectionTarget{PluginID: "other", Collection: "chats", SourceID: "00000000-0000-4000-8000-000000000001"}
+	if _, err := getMatches([]host.SearchResult{{Collection: target}}, nil); !errors.Is(err, errInvalidChat) {
+		t.Fatalf("unexpected collection: %v", err)
+	}
 }
 
 func TestSearch(t *testing.T) {
@@ -150,7 +229,7 @@ func TestSearch(t *testing.T) {
 		matches, err := uc.Search(t.Context(), Query{
 			Query:  "passage",
 			Limit:  5,
-			Kinds:  []string{"note", "book"},
+			Kinds:  []string{"note", "file"},
 			Folder: "books",
 		})
 		if err != nil {
@@ -165,18 +244,18 @@ func TestSearch(t *testing.T) {
 		if len(matches) != 4 {
 			t.Fatalf("len(matches) = %d, want 4", len(matches))
 		}
-		if matches[0].Title != "Custom Title" || matches[0].Place != nil || matches[0].Line != 3 {
+		if matches[0].Title != "Custom Title" || matches[0].File.Place != nil || matches[0].File.Line != 3 {
 			t.Fatalf("matches[0] = %+v", matches[0])
 		}
-		if matches[1].Title != "book" || matches[1].Place == nil || matches[1].Place.CFI != "/6/4" || matches[1].Place.Chapter != "Chapter 2" {
+		if matches[1].Title != "book" || matches[1].File.Place == nil || matches[1].File.Place.CFI != "/6/4" || matches[1].File.Place.Chapter != "Chapter 2" {
 			t.Fatalf("matches[1] = %+v", matches[1])
 		}
-		if matches[2].Place == nil || matches[2].Place.PositionSeconds == nil || *matches[2].Place.PositionSeconds != 12.5 ||
-			matches[2].Place.EndSeconds == nil || *matches[2].Place.EndSeconds != 25.0 {
-			t.Fatalf("matches[2].Place = %+v", matches[2].Place)
+		if matches[2].File.Place == nil || matches[2].File.Place.PositionSeconds == nil || *matches[2].File.Place.PositionSeconds != 12.5 ||
+			matches[2].File.Place.EndSeconds == nil || *matches[2].File.Place.EndSeconds != 25.0 {
+			t.Fatalf("matches[2].File.Place = %+v", matches[2].File.Place)
 		}
-		if matches[3].Title != "fallback" || matches[3].Place == nil || matches[3].Place.PositionSeconds == nil ||
-			*matches[3].Place.PositionSeconds != 3.5 || matches[3].Place.EndSeconds != nil {
+		if matches[3].Title != "fallback" || matches[3].File.Place == nil || matches[3].File.Place.PositionSeconds == nil ||
+			*matches[3].File.Place.PositionSeconds != 3.5 || matches[3].File.Place.EndSeconds != nil {
 			t.Fatalf("matches[3] = %+v", matches[3])
 		}
 	})

@@ -46,3 +46,21 @@ func TestSearchTextPassesTheLimitToTheSearchUnchanged(t *testing.T) {
 		t.Errorf("the search received %+v, want the limits 500 and 0 as given", search.textQueries)
 	}
 }
+
+func TestChatSearchRequiresAnExplicitScopeForEarlierMessages(t *testing.T) {
+	for _, request := range []*v1.SearchTextRequest{
+		{Kinds: []string{"chat"}, IncludeCurrentChat: true},
+		{Kinds: []string{"chat", "file"}, IncludeCurrentChat: true, CurrentChatId: "chat", RunId: "run"},
+		{Kinds: []string{"chat"}, PathPrefix: "notes/"},
+	} {
+		if _, err := readSearchResultQuery(request); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("scope %v: %v", request, err)
+		}
+	}
+	query, err := readSearchResultQuery(&v1.SearchTextRequest{
+		Kinds: []string{"chat"}, CurrentChatId: "chat", RunId: "run", IncludeCurrentChat: true,
+	})
+	if err != nil || !query.ChatScope.IsEarlier || query.ChatScope.CurrentID != "chat" || query.ChatScope.RunID != "run" {
+		t.Fatalf("earlier messages: %+v, %v", query, err)
+	}
+}

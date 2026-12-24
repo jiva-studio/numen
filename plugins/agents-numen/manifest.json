@@ -41,6 +41,7 @@
     "vault:write",
     "vault:manage",
     "window:focus",
+    "chat:read",
     "index:read",
     "connections:use:llm.chat"
   ],
