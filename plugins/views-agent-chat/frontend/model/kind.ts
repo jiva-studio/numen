@@ -40,7 +40,7 @@ function createHistoryNavigation(host: AgentChatHost, states: Map<string, AgentT
     openings.set(chatId, opening)
     try {
       const id = await archive.open(`numen://chat/${chatId}`)
-      if (isCurrent() && id) states.get(id)?.history?.show(opening)
+      if (isCurrent() && id) states.get(id)?.history?.session.show(opening)
     } finally {
       if (openings.get(chatId) === opening) openings.delete(chatId)
     }
@@ -57,9 +57,9 @@ function saveState(state: AgentTabState) {
   const question = draft.userQuestion.value
   const model = draft.getSavedModel()
   if (!history) return createSavedConversation(question, state.addresses.turns.value, model)
-  const legacy = history.getLegacy()
+  const legacy = history.session.getLegacy()
   if (legacy) return { ...legacy, question, model }
-  return { chatId: history.chatId.value, isArchived: history.isArchived.value, question, model, turns: [] }
+  return { chatId: history.chatId.value, isArchived: history.session.isArchived.value, question, model, turns: [] }
 }
 
 /**
@@ -81,9 +81,11 @@ export function createAgentKind(
     const state = host.history && navigation
       ? createState({
           ...deps,
-          openChat: (target) => { void navigation.open(target) },
+          openChat: (target) => {
+            navigation.open(target).catch(() => host.reportChatError?.(words.chatUnavailable))
+          },
           history: {
-            api: host.history.api, chatId, open: navigation.open, start: navigation.start,
+            api: host.history.api, search: host.history.search, chatId, open: navigation.open, start: navigation.start,
             close: () => host.history?.close(id),
           },
         })
@@ -93,7 +95,9 @@ export function createAgentKind(
     const opening = navigation?.openings.get(chatId)
     if (state.history) {
       const restored = addressed && !saved ? { ...snapshot, isArchived: true } : snapshot
-      void state.history.restore(restored, id, opening)
+      state.history.session.restore(restored, id, opening).catch(() => {
+        host.reportChatError?.(words.chatUnavailable)
+      })
     }
     return state
   }

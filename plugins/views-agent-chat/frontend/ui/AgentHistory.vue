@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
-import { Button } from '@numen/ui'
+import { Button, reportFailure, runInBackground } from '@numen/ui'
 import { X } from '@lucide/vue'
 import type { useAgentHistory } from '../model/useAgentHistory'
 import type { ChatTarget } from '../types'
 import { useHistoryRows } from '../model/useHistoryRows'
+import HistoryExcerpt from './HistoryExcerpt.vue'
 import { WORDS } from '../words'
 import numenIcon from './numen.svg?url'
 
@@ -16,28 +17,28 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{
+  close: []
+  menu: [event: MouseEvent, chat: { chatId: string; title: string }]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const input = useTemplateRef<HTMLInputElement>('input')
 const { catalogue } = props.history
-const { query, term, items, isPending, error } = useHistoryRows(props.history)
+const { query, term, items, isPending, status } = useHistoryRows(props.history)
 const rows = computed(() => (props.isSearching ? items.value : items.value.slice(0, 10)))
-const status = computed(() => {
-  if (isPending.value || catalogue.isLoading.value) return ''
-  if (error.value) return error.value
-  if (catalogue.error.value) return catalogue.error.value.message
-  if (rows.value.length) return ''
-  return term.value ? WORDS.noMatches : WORDS.noChats
-})
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(props.history.chatId, () => emit('close'))
 
-watch(input, (field) => {
-  if (field) field.focus()
-  else query.value = ''
-}, { flush: 'post' })
+watch(
+  input,
+  (field) => {
+    if (field) field.focus()
+    else query.value = ''
+  },
+  { flush: 'post' },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onClear() {
@@ -50,7 +51,7 @@ function onClear() {
 }
 
 function onSelect(target: ChatTarget) {
-  void props.history.open(target)
+  runInBackground(props.history.actions.open(target), reportFailure)
   if (target.chatId === props.history.chatId.value) emit('close')
 }
 </script>
@@ -99,16 +100,15 @@ function onSelect(target: ChatTarget) {
         class="agent-history__row ring-numen rounded-node"
         type="button"
         @click="onSelect(row.target)"
+        @contextmenu.stop="emit('menu', $event, { chatId: row.target.chatId, title: row.text })"
       >
-        <span class="agent-history__title">
-          {{ row.title.before }}<strong v-if="row.title.match">{{ row.title.match }}</strong
-          >{{ row.title.after }}
-        </span>
+        <HistoryExcerpt class="agent-history__title" :excerpt="row.title" />
         <span v-if="row.date" class="agent-history__date text-hushed">{{ row.date }}</span>
-        <span v-if="row.excerpt" class="agent-history__excerpt text-hushed">
-          {{ row.excerpt.before }}<strong class="text-ink">{{ row.excerpt.match }}</strong
-          >{{ row.excerpt.after }}
-        </span>
+        <HistoryExcerpt
+          v-if="row.excerpt"
+          class="agent-history__excerpt text-hushed"
+          :excerpt="row.excerpt"
+        />
       </button>
     </div>
     <p v-if="status" class="agent-history__status text-hushed" role="status">

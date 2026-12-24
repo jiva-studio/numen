@@ -77,7 +77,7 @@ function toFoot(again = false) {
     focus.release()
     follows.value = true
   }
-  if (focus.isFollowing.value || !follows.value || !area.value) return
+  if (focus.isFollowing.value || focus.isPaging() || !follows.value || !area.value) return
   area.value.scrollTop = getFoot(area.value)
 }
 </script>

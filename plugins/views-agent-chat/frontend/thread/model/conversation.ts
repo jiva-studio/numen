@@ -19,7 +19,8 @@ import { acp, type chathistory } from '@numen/plugin-sdk/contracts'
 import { createAnswer, type Answer } from './answer'
 import type { ChatRun } from './chatRun'
 import { createWorkLine, type WorkLine } from './work'
-import type { PlanItem, PlanStatus, Turn } from '../../types'
+import { createPlanTurn, readFrames } from './frames'
+import type { Turn } from '../../types'
 import type { ConversationStrings } from './conversationStrings'
 
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
@@ -57,9 +58,10 @@ export interface ConversationOptions {
  * while the model reasons. A call still being written says how many characters of its text have arrived.
  */
 export function useConversation(options: ConversationOptions): Conversation {
-  const { connections, words, conversation, paint = onNextFrame } = options
-  const { turns, paths, put, drop, nextId } = useConversationTurns()
-  const { isAnswerPending, startFlight, stop, endFlight } = useFlightState()
+  const { words } = options
+  const transcript = useConversationTurns()
+  const { turns, paths, put, drop, nextId } = transcript
+  const { isAnswerPending, startFlight, stop, endFlight } = useFlightState(options.reserve !== undefined)
 
   const ask = async (question: string) => {
     if (!question || isAnswerPending.value) return
@@ -79,71 +81,9 @@ export function useConversation(options: ConversationOptions): Conversation {
       }
       put({ id: run?.questionId ?? promptId ?? nextId(), voice: 'prompt', text: question })
       work.setWaiting(true)
-      await sendQuestion(question, flight, work, preferred, run)
+      await sendQuestion(options, transcript, { question, flight, work, preferred, run })
     } finally {
       endFlight(flight)
-    }
-  }
-
-  async function sendQuestion(
-    question: string,
-    flight: AbortController,
-    work: WorkLine,
-    preferred: { preferred?: ConnectionPreferredRow },
-    run: ChatRun | undefined,
-  ) {
-    let answerId = run?.answerId
-    const createId = () => {
-      const id = answerId ?? nextId()
-      answerId = undefined
-      return id
-    }
-    const answer = createAnswer({ put, drop, createId }, paint)
-    const plan = createPlanTurn(put, nextId)
-    let failure = ''
-    let isStopped = false
-    try {
-      if (flight.signal.aborted) return
-      const frames = acp.runTask(
-        connections,
-        {
-          prompt: question,
-          conversation: run?.chatId ?? conversation,
-          toolContext: {
-            ...options.toolContext,
-            ...(run ? { [CHAT_CONTEXT]: run.chatId } : {}),
-            [RUN_CONTEXT]: run?.runId ?? crypto.randomUUID(),
-          },
-          vaultId: options.vault ?? '',
-        },
-        {
-          signal: flight.signal,
-          priority: 'interactive',
-          ...preferred,
-        },
-      )
-      const end = await readFrames(frames, flight.signal, { answer, work, plan, run })
-      isStopped = end?.ok === false && end.error.error === 'canceled'
-      if (end?.ok) isStopped = end.value.stopReason === acp.StopReason.CANCELED
-
-      work.clear()
-      plan.settle()
-      if (end && !flight.signal.aborted) failure = settleTurn({ answer, end, words }, put, createId)
-      else answer.settle()
-    } catch {
-      work.clear()
-      plan.settle()
-      answer.settle()
-      if (!flight.signal.aborted) {
-        failure = words.unreachable
-        put({ id: createId(), voice: 'response', text: failure, state: 'failed' })
-      }
-    } finally {
-      if (run) {
-        const status = flight.signal.aborted || isStopped ? 'stopped' : failure ? 'failed' : 'completed'
-        const result = await run.finish(status, status === 'failed' ? failure : '')
-        if (!result.ok) put({ id: nextId(), voice: 'response', text: result.error.message, state: 'failed' })
-      }
     }
   }
 
@@ -153,6 +93,91 @@ export function useConversation(options: ConversationOptions): Conversation {
     ask,
     getSourcePath: (turn: string) => paths.get(turn) ?? null,
     stop,
+  }
+}
+
+interface QuestionRequest {
+  readonly question: string
+  readonly flight: AbortController
+  readonly work: WorkLine
+  readonly preferred: { preferred?: ConnectionPreferredRow }
+  readonly run: ChatRun | undefined
+}
+
+function getTaskFrames(options: ConversationOptions, request: QuestionRequest) {
+  const { question, flight, preferred, run } = request
+  return acp.runTask(
+    options.connections,
+    {
+      prompt: question,
+      conversation: run?.chatId ?? options.conversation,
+      toolContext: {
+        ...options.toolContext,
+        ...(run ? { [CHAT_CONTEXT]: run.chatId } : {}),
+        [RUN_CONTEXT]: run?.runId ?? crypto.randomUUID(),
+      },
+      vaultId: options.vault ?? '',
+    },
+    { signal: flight.signal, priority: 'interactive', ...preferred },
+  )
+}
+
+function isCanceled(end: Result<acp.TaskDone, ConnectionError> | null) {
+  if (!end) return false
+  return end.ok ? end.value.stopReason === acp.StopReason.CANCELED : end.error.error === 'canceled'
+}
+
+async function finishRun(
+  run: ChatRun,
+  stopped: boolean,
+  failure: string,
+  transcript: ReturnType<typeof useConversationTurns>,
+) {
+  let status: chathistory.TurnOutcome = failure ? 'failed' : 'completed'
+  if (stopped) status = 'stopped'
+  const result = await run.finish(status, status === 'failed' ? failure : '')
+  if (!result.ok) {
+    transcript.put({ id: transcript.nextId(), voice: 'response', text: result.error.message, state: 'failed' })
+  }
+}
+
+async function sendQuestion(
+  options: ConversationOptions,
+  transcript: ReturnType<typeof useConversationTurns>,
+  request: QuestionRequest,
+) {
+  const { put, drop, nextId } = transcript
+  const { flight, work, run } = request
+  let answerId = run?.answerId
+  const createId = () => {
+    const id = answerId ?? nextId()
+    answerId = undefined
+    return id
+  }
+  const answer = createAnswer({ put, drop, createId }, options.paint ?? onNextFrame)
+  const plan = createPlanTurn(put, nextId)
+  let failure = ''
+  let isStopped = false
+  try {
+    if (flight.signal.aborted) return
+    const frames = getTaskFrames(options, request)
+    const end = await readFrames(frames, flight.signal, { answer, work, plan, run })
+    isStopped = isCanceled(end)
+    work.clear()
+    plan.settle()
+    if (end && !flight.signal.aborted) {
+      failure = settleTurn({ answer, end, words: options.words }, put, createId)
+    } else answer.settle()
+  } catch {
+    work.clear()
+    plan.settle()
+    answer.settle()
+    if (!flight.signal.aborted) {
+      failure = options.words.unreachable
+      put({ id: createId(), voice: 'response', text: failure, state: 'failed' })
+    }
+  } finally {
+    if (run) await finishRun(run, flight.signal.aborted || isStopped, failure, transcript)
   }
 }
 
@@ -246,6 +271,7 @@ function useConversationTurns() {
   }
 
   const drop = (id: string) => {
+    paths.delete(id)
     turns.value = turns.value.filter((turn) => turn.id !== id)
   }
 
@@ -265,7 +291,7 @@ interface Flight {
   readonly clear: () => void
 }
 
-function useFlightState() {
+function useFlightState(hasHistory: boolean) {
   const flight = shallowRef<Flight | null>(null)
   const isAnswerPending = computed(() => flight.value !== null)
 
@@ -278,7 +304,7 @@ function useFlightState() {
   const stop = () => {
     const current = flight.value
     if (!current) return
-    flight.value = null
+    if (!hasHistory) flight.value = null
     current.controller.abort()
     current.clear()
   }
@@ -288,144 +314,4 @@ function useFlightState() {
   }
 
   return { isAnswerPending, startFlight, stop, endFlight }
-}
-
-const PLAN_STATUSES: Readonly<Record<acp.PlanEntryStatus, PlanStatus>> = {
-  [acp.PlanEntryStatus.UNSPECIFIED]: 'pending',
-  [acp.PlanEntryStatus.PENDING]: 'pending',
-  [acp.PlanEntryStatus.IN_PROGRESS]: 'active',
-  [acp.PlanEntryStatus.COMPLETED]: 'done',
-}
-
-/** The plan of one exchange: one turn, put up with the first plan and replaced by each next one. */
-interface PlanTurn {
-  readonly show: (entries: readonly acp.PlanEntry[]) => void
-  readonly settle: () => void
-}
-
-function createPlanTurn(put: (turn: Turn) => void, nextId: () => string): PlanTurn {
-  let id = ''
-  let items: readonly PlanItem[] = []
-  const draw = (state: 'arriving' | 'settled') =>
-    put({ id, voice: 'plan', text: '', plan: items, state })
-  return {
-    show: (entries) => {
-      if (!id) id = nextId()
-      items = entries.map((entry) => ({
-        text: entry.content,
-        status: PLAN_STATUSES[entry.status],
-      }))
-      draw('arriving')
-    },
-    settle: () => {
-      if (id) draw('settled')
-    },
-  }
-}
-
-interface FrameContext {
-  readonly run: ChatRun | undefined
-  readonly answer: Answer
-  readonly work: WorkLine
-  readonly plan: PlanTurn
-  readonly calls: Set<string>
-}
-
-const isEnded = (status: acp.ToolCallStatus | undefined): boolean =>
-  status === acp.ToolCallStatus.COMPLETED || status === acp.ToolCallStatus.FAILED
-
-function endCall(id: string, context: FrameContext): void {
-  context.calls.delete(id)
-  context.work.end(id)
-  if (context.calls.size > 0) return
-  context.work.setWaiting(true)
-}
-
-function endCalls(context: FrameContext): void {
-  for (const id of context.calls) context.work.end(id)
-  context.calls.clear()
-}
-
-function applyMessageChunk(text: string, context: FrameContext): void {
-  if (text === '') return
-  const { answer, work } = context
-  endCalls(context)
-  work.setWaiting(false)
-  answer.say(text)
-  context.run?.append(text)
-}
-
-function applyThought(context: FrameContext): void {
-  const { answer, work } = context
-  endCalls(context)
-  answer.settle()
-  work.setWaiting(true)
-}
-
-function applyToolCallUpdate(change: acp.ToolCallUpdate, context: FrameContext): void {
-  if (isEnded(change.status)) {
-    endCall(change.toolCallId, context)
-    return
-  }
-  const written = change.diffs.reduce((count, diff) => count + [...diff.newText].length, 0)
-  if (written > 0 && context.calls.has(change.toolCallId))
-    context.work.write(change.toolCallId, written)
-}
-
-function applyToolCall(call: acp.ToolCall, context: FrameContext): void {
-  const { answer, work, calls } = context
-  answer.settle()
-  work.setWaiting(false)
-  calls.add(call.toolCallId)
-  work.reach(call.toolCallId, {
-    title: call.title,
-    subject: call.content[0] ?? '',
-    path: call.locations[0]?.path ?? '',
-  })
-  if (isEnded(call.status)) endCall(call.toolCallId, context)
-}
-
-function applyFrame(frame: acp.TaskFrame, context: FrameContext): void {
-  const { update } = frame
-  switch (update.case) {
-    case 'agentMessageChunk':
-      applyMessageChunk(update.value.text, context)
-      break
-    case 'plan':
-      context.work.setWaiting(false)
-      context.plan.show(update.value.entries)
-      break
-    case 'toolCall':
-      applyToolCall(update.value, context)
-      break
-    case 'toolCallUpdate':
-      applyToolCallUpdate(update.value, context)
-      break
-    case 'agentThoughtChunk':
-      applyThought(context)
-      break
-    default:
-      break
-  }
-}
-
-interface FrameRunner {
-  readonly run: ChatRun | undefined
-  readonly answer: Answer
-  readonly work: WorkLine
-  readonly plan: PlanTurn
-}
-
-async function readFrames(
-  frames: AsyncGenerator<acp.TaskFrame, Result<acp.TaskDone, ConnectionError>>,
-  signal: AbortSignal,
-  runner: FrameRunner,
-): Promise<Result<acp.TaskDone, ConnectionError> | null> {
-  const context: FrameContext = { ...runner, calls: new Set() }
-  for (;;) {
-    const next = await frames.next()
-    if (signal.aborted) return null
-    if (next.done === true) return next.value
-    applyFrame(next.value, context)
-  }
 }

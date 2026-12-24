@@ -2,8 +2,10 @@
 /* --------------------------------- Props ---------------------------------- */
 import { computed, ref } from 'vue'
 import { Button } from '@numen/ui'
-import { Search } from '@lucide/vue'
+import { Plus, Search } from '@lucide/vue'
 import AgentHistory from './AgentHistory.vue'
+import AgentHistoryMenu from './AgentHistoryMenu.vue'
+import { useHistoryActions } from '../model/useHistoryActions'
 import Agent from './Agent.vue'
 import type { AgentModelOption, ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
@@ -27,6 +29,7 @@ const composerWords: ComposerWords = {
 /* --------------------------------- State ---------------------------------- */
 const isSearching = ref(false)
 const history = computed(() => props.state.history)
+const actions = useHistoryActions(props.state.history)
 const isWelcome = computed(() => !!history.value && !props.state.addresses.turns.value.length)
 const agentTitle = computed(() => {
   const { options, selectedAgentId } = choices.value
@@ -82,12 +85,21 @@ function onOpenChoices() {
 </script>
 
 <template>
-  <div class="agent-tab">
+  <div class="agent-tab" @contextmenu="actions.onMenu($event)">
     <div
       v-if="history && !isSearching"
       class="agent-tab__toolbar"
       :class="{ 'agent-tab__toolbar--floating': isWelcome }"
     >
+      <Button
+        v-if="isWelcome"
+        size="icon-small"
+        variant="ghost"
+        :aria-label="words.newChat"
+        @click="actions.onNewChat"
+      >
+        <Plus :size="18" />
+      </Button>
       <Button
         v-if="isWelcome"
         size="icon-small"
@@ -140,6 +152,7 @@ function onOpenChoices() {
           :history="history"
           :agent-title="agentTitle"
           :is-searching="isSearching"
+          @menu="actions.onMenu"
           @close="isSearching = false"
         />
       </template>
@@ -156,6 +169,7 @@ function onOpenChoices() {
         <template v-else>{{ turn.voice === 'prompt' ? words.unsent : words.stopped }}</template>
       </template>
     </Agent>
+    <AgentHistoryMenu v-if="history" :actions="actions" />
   </div>
 </template>
 

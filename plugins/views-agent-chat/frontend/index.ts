@@ -15,6 +15,7 @@ import { createAgentList, useAgentChoice } from './model/agents'
 import { WORDS } from './words'
 import { createChatHistoryApi } from './api/history'
 import { readChatTarget } from './lib/chatTarget'
+import { createChatSearch } from './api/search'
 import type { AgentTabState } from './model/useAgentConversation'
 
 export { AgentTab }
@@ -52,6 +53,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   const history = getVaultId() && host.tabs.open
     ? {
         api: createChatHistoryApi(getVaultId),
+        search: createChatSearch(host.search),
         open: (path: string) => host.tabs.open?.(AGENT, path),
         close: (id: string) => host.tabs.close(id),
       }
@@ -67,18 +69,17 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     (deps) => {
       if (!hasChangeSignal) reloadAgents()
       const choice = useAgentChoice(connections, agents)
-      let state: AgentTabState
       const conversation = useConversation({
         connections,
         words: WORDS,
         conversation: deps.history?.chatId ?? `conversation:${crypto.randomUUID()}`,
         ...(deps.history ? {
           vault: getVaultId(),
-          reserve: (question: string) => state.history!.reserve(question),
+          reserve: (question: string) => state.history!.session.reserve(question),
         } : {}),
         getPreferredRow: choice.getPreferredRow,
       })
-      state = useAgentConversation(conversation, deps, choice)
+      const state: AgentTabState = useAgentConversation(conversation, deps, choice)
       return state
     },
     AgentTab,

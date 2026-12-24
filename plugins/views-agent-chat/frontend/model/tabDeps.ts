@@ -10,6 +10,7 @@ import type { chathistory } from '@numen/plugin-sdk/contracts'
 export interface AgentChatHost {
   readonly history?: {
     readonly api: chathistory.ChatHistoryApi
+    readonly search: NonNullable<AgentTabDeps['history']>['search']
     readonly open: (path: string) => Promise<string> | void
     readonly close: (id: string) => void
   }
@@ -29,8 +30,8 @@ export function createAgentTabDeps({
   reportChatError,
 }: AgentChatHost): AgentTabDeps {
   return {
-    ...(openChat ? { openChat } : {}),
-    ...(reportChatError ? { reportChatError } : {}),
+    openChat,
+    reportChatError,
     openFile: (path) => workspace.files.open(path),
     openFileAt: (path, ...spans) => workspace.files.openAt(path, spans),
     openFileAdjacent: (path) => workspace.files.open(path, { placement: 'split' }),

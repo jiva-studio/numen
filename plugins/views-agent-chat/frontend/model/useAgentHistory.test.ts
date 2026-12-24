@@ -12,7 +12,7 @@ const page: chathistory.MessagePage = {
   chat: { chatId, title: 'Wolves', sourceRevision: 2, createdAt: date, lastMessageAt: date, lastModifiedAt: date },
   revision: 9, hasEarlier: false, hasLater: false,
   messages: [{
-    messageId: 'reply', parentId: 'question', runId: 'run', sequence: 3, role: 'assistant',
+    messageId: 'reply', parentId: 'question', runId: 'run', sequence: 1, role: 'assistant',
     isInterrupted: false, status: 'failed', text: 'Partial text', error: 'Disconnected', agent: '', model: '',
   }],
 }
@@ -25,11 +25,9 @@ function createHistory() {
   }
   const api: chathistory.ChatHistoryApi = {
     listChats: async () => asValue({ chats: [], revision: 1, nextCursor: '' }),
-    searchChats: async () => asValue([]),
     getMessages: vi.fn(async () => asValue(page)),
     turns: {
       beginTurn: vi.fn(async (start: chathistory.TurnStart) => asValue({ ...start, isStarted: true, revision: 3 })),
-      appendOutput: async () => asValue(undefined),
       finishTurn: vi.fn(async () => asValue(undefined)),
     },
     renameChat: async () => asValue(undefined),
@@ -40,7 +38,7 @@ function createHistory() {
     },
   }
   const history = scope.run(() => useAgentHistory({
-    api, chatId, open: async () => undefined, start: async () => undefined, close: () => undefined,
+    api, chatId, search: async () => asValue([]), open: async () => undefined, start: async () => undefined, close: () => undefined,
   }, conversation, null))!
   return { history, api, conversation, stop: () => scope.stop() }
 }
@@ -48,21 +46,69 @@ function createHistory() {
 describe('archived agent tabs', () => {
   it('restores the partial reply and continues from its answer ID', async () => {
     const { history, api, conversation, stop } = createHistory()
-    await history.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
+    await history.session.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
     expect(conversation.turns.value[0]).toMatchObject({ id: 'reply', text: 'Partial text', state: 'failed' })
     expect(history.title.value).toBe('Wolves')
-    const result = await history.reserve('Continue')
+    const result = await history.session.reserve('Continue')
     expect(result.ok).toBe(true)
     expect(api.turns.beginTurn).toHaveBeenCalledWith(expect.objectContaining({ chatId, parentId: 'reply', text: 'Continue' }))
+    stop()
+  })
+
+  it('stores all fragments in one final write and verifies a lost acknowledgement', async () => {
+    const { history, api, stop } = createHistory()
+    const reserved = await history.session.reserve('Question')
+    if (!reserved.ok) throw new Error(reserved.error.message)
+    const run = reserved.value
+    run.append('First ')
+    run.append('part')
+    expect(api.turns.finishTurn).not.toHaveBeenCalled()
+    const error = asFailure({ code: 'unavailable', message: 'Disconnected' })
+    vi.mocked(api.turns.finishTurn).mockResolvedValueOnce(error).mockResolvedValueOnce(error)
+    vi.mocked(api.getMessages).mockResolvedValueOnce(asValue({
+      ...page,
+      messages: [{
+        ...page.messages[0]!, runId: run.runId, messageId: run.answerId, text: 'First part',
+      }],
+    }))
+    expect(await run.finish('failed', 'Disconnected')).toEqual(asValue(undefined))
+    expect(api.turns.finishTurn).toHaveBeenCalledTimes(2)
+    expect(api.turns.finishTurn).toHaveBeenCalledWith({
+      chatId, runId: run.runId, sequence: 1, text: 'First part', status: 'failed', error: 'Disconnected',
+    })
+    stop()
+  })
+
+  it('retains three pages and restores the tail before continuing from an old message', async () => {
+    const { history, api, conversation, stop } = createHistory()
+    const getPage = (start: number) => ({
+      ...page,
+      messages: Array.from({ length: 20 }, (_, index) => ({
+        ...page.messages[0]!, messageId: String(start + index),
+      })),
+      hasEarlier: start > 0,
+      hasLater: start < 60,
+    })
+    const read = vi.mocked(api.getMessages)
+    for (const start of [60, 40, 20, 0, 60]) read.mockResolvedValueOnce(asValue(getPage(start)))
+    await history.session.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
+    for (let i = 0; i < 3; i++) await history.pagination.loadEarlier()
+    expect(conversation.turns.value).toHaveLength(60)
+    expect(conversation.turns.value.at(-1)?.id).toBe('59')
+    expect(history.pagination.canLoadLater.value).toBe(true)
+    conversation.isAnswerPending.value = true
+    await history.session.reserve('Continue')
+    expect(conversation.turns.value.at(-1)?.id).toBe('79')
+    expect(api.turns.beginTurn).toHaveBeenCalledWith(expect.objectContaining({ parentId: '79' }))
     stop()
   })
 
   it('leaves a denied archive unavailable for dispatch', async () => {
     const { history, api, stop } = createHistory()
     vi.mocked(api.getMessages).mockResolvedValueOnce(asFailure({ code: 'permission_denied', message: 'Denied' }))
-    await history.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
+    await history.session.restore({ question: '', model: null, turns: [], chatId, isArchived: true }, 'tab')
     expect(history.error.value?.code).toBe('permission_denied')
-    expect((await history.reserve('Continue')).ok).toBe(false)
+    expect((await history.session.reserve('Continue')).ok).toBe(false)
     expect(api.turns.beginTurn).not.toHaveBeenCalled()
     stop()
   })

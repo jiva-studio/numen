@@ -111,6 +111,7 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
     deps
       .resolveLinks(text)
       .then((found) => {
+        if (!conversation.turns.value.some((turn) => turn.id === id)) return
         resolvedAddresses.value = new Map([
           ...resolvedAddresses.value,
           ...found.map((one) => [one.address, one.path] as const),
@@ -118,6 +119,7 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
         linksByTurn.value = new Map(linksByTurn.value).set(id, { text, links: found })
       })
       .catch(() => {
+        if (!conversation.turns.value.some((turn) => turn.id === id)) return
         linksByTurn.value = new Map(linksByTurn.value).set(id, { text, links: NO_TEXT_LINKS })
       })
       .finally(() => {
@@ -134,6 +136,9 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
       return [all.length, last?.id, last?.text, last?.state]
     },
     () => {
+      const ids = new Set(conversation.turns.value.map((turn) => turn.id))
+      if ([...linksByTurn.value.keys()].some((id) => !ids.has(id)))
+        linksByTurn.value = new Map([...linksByTurn.value].filter(([id]) => ids.has(id)))
       for (const turn of conversation.turns.value) resolveTurn(turn)
     },
     { immediate: true },
@@ -219,7 +224,7 @@ export function useAgentConversation(
 
   return {
     conversation,
-    ...(history ? { history } : {}),
+    history,
     addresses,
     agents,
     openSettings: deps.openSettings,

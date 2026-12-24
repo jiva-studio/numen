@@ -1,5 +1,6 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
+import { WORDS } from '../words'
 
 type Catalogue = Pick<chathistory.ChatHistoryApi, 'listChats' | 'watchChanges'>
 type Order = Pick<chathistory.ChatQuery, 'sort' | 'order'>
@@ -38,9 +39,14 @@ export function useChatCatalogue(history: Catalogue) {
   async function watch(signal: AbortSignal) {
     while (!signal.aborted) {
       const changes = history.watchChanges(revision, signal)
-      for await (const next of changes) {
+      for (;;) {
+        const next = await changes.next()
         if (signal.aborted) return
-        if (next !== revision) await read(false)
+        if (next.done) {
+          if (next.value) error.value = next.value
+          break
+        }
+        if (next.value !== revision) await read(false)
       }
       if (signal.aborted) return
       await new Promise<void>((resolve) => setTimeout(resolve, 1000))
@@ -55,7 +61,12 @@ export function useChatCatalogue(history: Catalogue) {
     order.value = sort
     cursor.value = ''
     await read(false)
-    if (!controller.signal.aborted) void watch(controller.signal)
+    if (controller.signal.aborted) return
+    watch(controller.signal).catch(() => {
+      if (!controller.signal.aborted) {
+        error.value = { code: 'unavailable', message: WORDS.chatUnavailable }
+      }
+    })
   }
 
   async function loadMore() {
