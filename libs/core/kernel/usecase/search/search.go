@@ -159,13 +159,13 @@ func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.
 		texts = noTextReaders{}
 	}
 	return Search{
-		words:        NewWords(queries),
-		names:        NewNames(queries),
-		sources:      newExternalSources(sources),
-		readers:      readers,
-		texts:        texts,
-		status:       status,
-		Extractors:   defaultExtractors,
+		words:      NewWords(queries),
+		names:      NewNames(queries),
+		sources:    newExternalSources(sources),
+		readers:    readers,
+		texts:      texts,
+		status:     status,
+		Extractors: defaultExtractors,
 	}
 }
 

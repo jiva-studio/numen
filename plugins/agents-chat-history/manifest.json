@@ -5,9 +5,19 @@
   "protocol": 1,
   "description": "Keeps conversations with agents in the current vault",
   "targets": ["desktop.notes", "mobile.notes"],
-  "capabilities": ["search.collection"],
+  "capabilities": ["search.collection", "tools"],
   "activationEvents": [{ "event": "onIndexChanged" }],
   "contributes": { "category": "agents" },
+  "permissions": ["vault:read"],
   "services": ["md.numen.agents.chat.history"],
+  "settings": [
+    {
+      "key": "toolsEnabled",
+      "type": "boolean",
+      "title": "List chats",
+      "description": "Let agents list saved chats",
+      "default": true
+    }
+  ],
   "backend": { "entrypoint": "bin/agents-chat-history" }
 }

@@ -19,12 +19,14 @@ describe('the search index a plugin reads', () => {
     const target = { ...collectionFilter, groupId: 'field', sourceId: 'page' }
     const title = 'Field guide'
     const ranges = [{ start: 0, end: 5 }]
-    vi.mocked(client.searchNames).mockResolvedValue({
-      matches: [{ target, title, ranges }],
-    } as Awaited<ReturnType<IndexStatsClient['searchNames']>>)
-    vi.mocked(client.searchText).mockResolvedValue({
-      results: [{ target, title, text: 'heron', matchRanges: ranges }],
-    } as Awaited<ReturnType<IndexStatsClient['searchText']>>)
+    const names = { matches: [{ target, title, ranges }] }
+    const text = { results: [{ target, title, text: 'heron', matchRanges: ranges }] }
+    vi.mocked(client.searchNames).mockResolvedValue(
+      names as Awaited<ReturnType<IndexStatsClient['searchNames']>>,
+    )
+    vi.mocked(client.searchText).mockResolvedValue(
+      text as Awaited<ReturnType<IndexStatsClient['searchText']>>,
+    )
     expect(await search.searchNames(request)).toEqual({
       ok: true,
       value: [{ target, title, text: title, matchRanges: ranges }],
