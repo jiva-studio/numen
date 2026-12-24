@@ -151,7 +151,7 @@ async function runTask(
       const { text } = state
       show({ step: '', text, isRunning: false })
       if (!next.value.ok) {
-        state.isStopped = next.value.error.error === 'stopped'
+        state.isStopped = next.value.error.error === 'stopped' && !next.value.error.failures.length
         return next.value
       }
       const { stopReason } = fromBinary(acp.TaskDoneSchema, next.value.value)
