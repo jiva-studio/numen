@@ -83,6 +83,11 @@ func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
 		return nil, errNoLibrary
 	}
 	found, err := u.search.SearchText(ctx, query)
+	if errors.Is(err, host.ErrInvalidQuery) && len(in.Kinds) == 0 && !in.IncludeCurrentChat && query.CollectionFilter != nil {
+		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
+		query.CollectionFilter = nil
+		found, err = u.search.SearchText(ctx, query)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("search the library: %w", err)
 	}
@@ -121,12 +126,23 @@ func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQu
 			query.Kinds = append(query.Kinds, "chat")
 		}
 	}
-	if slices.Contains(query.Kinds, "chat") {
-		query.CurrentChatID = in.CurrentChatID
-		query.RunID = in.RunID
-		query.IncludeCurrentChat = in.IncludeCurrentChat
+	for i, kind := range query.Kinds {
+		if kind == "chat" {
+			query.Kinds[i] = "collection"
+			query.CollectionFilter = getCollectionFilter(in)
+		}
 	}
 	return query, nil
+}
+
+func getCollectionFilter(in Query) *host.CollectionFilter {
+	filter := &host.CollectionFilter{Collection: "chats", ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
+	if in.IncludeCurrentChat {
+		filter.ExcludeSourceID = ""
+		filter.OnlySourceID = in.CurrentChatID
+		filter.BeforeGroupID = in.RunID
+	}
+	return filter
 }
 
 func getMatches(found []host.SearchResult, titles map[string]string) ([]Match, error) {

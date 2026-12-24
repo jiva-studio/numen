@@ -59,7 +59,8 @@ func TestSearchRejectsUnsupportedScopesBeforeDispatch(t *testing.T) {
 
 func TestImplicitSearchKeepsFileAndNoteResults(t *testing.T) {
 	search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
-		if !slices.Equal(query.Kinds, []domain.SourceKind{"note", "file", "chat"}) {
+		if !slices.Equal(query.Kinds, []domain.SourceKind{"note", "file", "collection"}) ||
+			query.CollectionFilter == nil || query.CollectionFilter.Collection != "chats" {
 			t.Fatalf("implicit scope: %+v", query)
 		}
 		return []host.SearchResult{{Path: "note.md"}, {Path: "book.epub", Selector: `{"cfi":"chapter"}`, PlaceLabel: "Wolves"}}, nil
@@ -73,11 +74,58 @@ func TestImplicitSearchKeepsFileAndNoteResults(t *testing.T) {
 	}
 }
 
+func TestImplicitSearchRetriesFilesOnAnUnsupportedCollection(t *testing.T) {
+	var queries []host.SearchResultQuery
+	search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
+		queries = append(queries, query)
+		if query.CollectionFilter != nil {
+			return nil, host.ErrInvalidQuery
+		}
+		return []host.SearchResult{{Path: "book.epub", Text: "wolves"}}, nil
+	}}
+	uc := New(nil, nil, nil, nil, search)
+	found, err := uc.Search(t.Context(), Query{Query: "wolves", CurrentChatID: "active", RunID: "run", Limit: 2})
+	if err != nil || len(found) != 1 || found[0].File == nil || found[0].File.Path != "book.epub" {
+		t.Fatalf("file fallback: %+v, %v", found, err)
+	}
+	if len(queries) != 2 || queries[0].CollectionFilter == nil || queries[1].CollectionFilter != nil ||
+		!slices.Equal(queries[1].Kinds, []domain.SourceKind{domain.KindNote, domain.KindFile}) ||
+		queries[1].Limit != 2 || queries[1].Query != "wolves" {
+		t.Fatalf("fallback scope: %+v", queries)
+	}
+}
+
+func TestSearchDoesNotRetryAnExplicitOrDeniedScope(t *testing.T) {
+	for _, tc := range []struct {
+		query Query
+		err   error
+	}{
+		{Query{Query: "wolves", Kinds: []string{"chat"}}, host.ErrInvalidQuery},
+		{Query{Query: "wolves", CurrentChatID: "active", RunID: "run", IncludeCurrentChat: true}, host.ErrInvalidQuery},
+		{Query{Query: "wolves"}, host.ErrPermissionDenied},
+		{Query{Query: "wolves"}, context.Canceled},
+	} {
+		calls := 0
+		search := &stubTextSearchWithFn{searchFn: func(context.Context, host.SearchResultQuery) ([]host.SearchResult, error) {
+			calls++
+			return nil, tc.err
+		}}
+		_, err := New(nil, nil, nil, nil, search).Search(t.Context(), tc.query)
+		if !errors.Is(err, tc.err) || calls != 1 {
+			t.Fatalf("scope %+v: calls=%d, err=%v", tc.query, calls, err)
+		}
+	}
+}
+
 func TestSearchPassesTheCurrentChatBeforeSelectingCandidates(t *testing.T) {
 	for _, earlier := range []bool{false, true} {
 		search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {
-			if query.CurrentChatID != "active" || query.RunID != "run" || query.IncludeCurrentChat != earlier ||
-				query.Limit != 1 || !slices.Equal(query.Kinds, []domain.SourceKind{"chat"}) {
+			want := host.CollectionFilter{Collection: "chats", ExcludeSourceID: "active"}
+			if earlier {
+				want = host.CollectionFilter{Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"}
+			}
+			if query.CollectionFilter == nil || *query.CollectionFilter != want ||
+				query.Limit != 1 || !slices.Equal(query.Kinds, []domain.SourceKind{"collection"}) {
 				t.Fatalf("scope: %+v", query)
 			}
 			return nil, nil

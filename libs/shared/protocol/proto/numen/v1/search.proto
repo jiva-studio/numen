@@ -112,7 +112,7 @@ message SearchTextRequest {
   // among its calls. Empty when the call cannot be cancelled.
   string search_id = 4;
 
-  // The source kinds to search. The window accepts "note", "file" and "chat".
+  // The source kinds to search. A collection filter restricts the collection kind.
   // An empty list keeps the window's file and note scope.
   repeated string kinds = 5;
 
@@ -125,11 +125,18 @@ message SearchTextRequest {
   // above the limit means the limit.
   int32 results_per_source = 7;
 
-  // The active chat is excluded before ranking unless earlier turns are requested.
-  string current_chat_id = 8;
-  bool include_current_chat = 9;
-  // An earlier-turn search stops before this run.
-  string run_id = 10;
+  // The host resolves the owner from the caller's authorized collection.
+  optional CollectionFilter collection_filter = 8;
+  reserved 9, 10;
+}
+
+message CollectionFilter {
+  string collection = 1;
+  // Exclude one source before ranking.
+  string exclude_source_id = 2;
+  // Restrict the search to one source and groups before the anchor.
+  string only_source_id = 3;
+  string before_group_id = 4;
 }
 
 message CancelSearchRequest {

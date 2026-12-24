@@ -291,7 +291,7 @@ type SearchTextRequest struct {
 	// The id CancelSearch names this call by, chosen by the client and unique
 	// among its calls. Empty when the call cannot be cancelled.
 	SearchId string `protobuf:"bytes,4,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
-	// The source kinds to search. The window accepts "note", "file" and "chat".
+	// The source kinds to search. A collection filter restricts the collection kind.
 	// An empty list keeps the window's file and note scope.
 	Kinds []string `protobuf:"bytes,5,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	// Limits the search to the sources whose path starts with it, relative to the
@@ -301,13 +301,10 @@ type SearchTextRequest struct {
 	// Maximum search results of one source. Zero or less takes the endpoint default;
 	// above the limit means the limit.
 	ResultsPerSource int32 `protobuf:"varint,7,opt,name=results_per_source,json=resultsPerSource,proto3" json:"results_per_source,omitempty"`
-	// The active chat is excluded before ranking unless earlier turns are requested.
-	CurrentChatId      string `protobuf:"bytes,8,opt,name=current_chat_id,json=currentChatId,proto3" json:"current_chat_id,omitempty"`
-	IncludeCurrentChat bool   `protobuf:"varint,9,opt,name=include_current_chat,json=includeCurrentChat,proto3" json:"include_current_chat,omitempty"`
-	// An earlier-turn search stops before this run.
-	RunId         string `protobuf:"bytes,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The host resolves the owner from the caller's authorized collection.
+	CollectionFilter *CollectionFilter `protobuf:"bytes,8,opt,name=collection_filter,json=collectionFilter,proto3,oneof" json:"collection_filter,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SearchTextRequest) Reset() {
@@ -389,23 +386,79 @@ func (x *SearchTextRequest) GetResultsPerSource() int32 {
 	return 0
 }
 
-func (x *SearchTextRequest) GetCurrentChatId() string {
+func (x *SearchTextRequest) GetCollectionFilter() *CollectionFilter {
 	if x != nil {
-		return x.CurrentChatId
+		return x.CollectionFilter
+	}
+	return nil
+}
+
+type CollectionFilter struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Collection string                 `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	// Exclude one source before ranking.
+	ExcludeSourceId string `protobuf:"bytes,2,opt,name=exclude_source_id,json=excludeSourceId,proto3" json:"exclude_source_id,omitempty"`
+	// Restrict the search to one source and groups before the anchor.
+	OnlySourceId  string `protobuf:"bytes,3,opt,name=only_source_id,json=onlySourceId,proto3" json:"only_source_id,omitempty"`
+	BeforeGroupId string `protobuf:"bytes,4,opt,name=before_group_id,json=beforeGroupId,proto3" json:"before_group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CollectionFilter) Reset() {
+	*x = CollectionFilter{}
+	mi := &file_numen_v1_search_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CollectionFilter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CollectionFilter) ProtoMessage() {}
+
+func (x *CollectionFilter) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_search_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CollectionFilter.ProtoReflect.Descriptor instead.
+func (*CollectionFilter) Descriptor() ([]byte, []int) {
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CollectionFilter) GetCollection() string {
+	if x != nil {
+		return x.Collection
 	}
 	return ""
 }
 
-func (x *SearchTextRequest) GetIncludeCurrentChat() bool {
+func (x *CollectionFilter) GetExcludeSourceId() string {
 	if x != nil {
-		return x.IncludeCurrentChat
+		return x.ExcludeSourceId
 	}
-	return false
+	return ""
 }
 
-func (x *SearchTextRequest) GetRunId() string {
+func (x *CollectionFilter) GetOnlySourceId() string {
 	if x != nil {
-		return x.RunId
+		return x.OnlySourceId
+	}
+	return ""
+}
+
+func (x *CollectionFilter) GetBeforeGroupId() string {
+	if x != nil {
+		return x.BeforeGroupId
 	}
 	return ""
 }
@@ -419,7 +472,7 @@ type CancelSearchRequest struct {
 
 func (x *CancelSearchRequest) Reset() {
 	*x = CancelSearchRequest{}
-	mi := &file_numen_v1_search_proto_msgTypes[4]
+	mi := &file_numen_v1_search_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -431,7 +484,7 @@ func (x *CancelSearchRequest) String() string {
 func (*CancelSearchRequest) ProtoMessage() {}
 
 func (x *CancelSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[4]
+	mi := &file_numen_v1_search_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -444,7 +497,7 @@ func (x *CancelSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelSearchRequest.ProtoReflect.Descriptor instead.
 func (*CancelSearchRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CancelSearchRequest) GetSearchId() string {
@@ -462,7 +515,7 @@ type CancelSearchResponse struct {
 
 func (x *CancelSearchResponse) Reset() {
 	*x = CancelSearchResponse{}
-	mi := &file_numen_v1_search_proto_msgTypes[5]
+	mi := &file_numen_v1_search_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -474,7 +527,7 @@ func (x *CancelSearchResponse) String() string {
 func (*CancelSearchResponse) ProtoMessage() {}
 
 func (x *CancelSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[5]
+	mi := &file_numen_v1_search_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -487,7 +540,7 @@ func (x *CancelSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelSearchResponse.ProtoReflect.Descriptor instead.
 func (*CancelSearchResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{6}
 }
 
 type SearchTextResponse struct {
@@ -501,7 +554,7 @@ type SearchTextResponse struct {
 
 func (x *SearchTextResponse) Reset() {
 	*x = SearchTextResponse{}
-	mi := &file_numen_v1_search_proto_msgTypes[6]
+	mi := &file_numen_v1_search_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +566,7 @@ func (x *SearchTextResponse) String() string {
 func (*SearchTextResponse) ProtoMessage() {}
 
 func (x *SearchTextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[6]
+	mi := &file_numen_v1_search_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +579,7 @@ func (x *SearchTextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTextResponse.ProtoReflect.Descriptor instead.
 func (*SearchTextResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SearchTextResponse) GetResults() []*SearchResult {
@@ -594,7 +647,7 @@ type SearchResult struct {
 
 func (x *SearchResult) Reset() {
 	*x = SearchResult{}
-	mi := &file_numen_v1_search_proto_msgTypes[7]
+	mi := &file_numen_v1_search_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -606,7 +659,7 @@ func (x *SearchResult) String() string {
 func (*SearchResult) ProtoMessage() {}
 
 func (x *SearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[7]
+	mi := &file_numen_v1_search_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -619,7 +672,7 @@ func (x *SearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResult.ProtoReflect.Descriptor instead.
 func (*SearchResult) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SearchResult) GetPath() string {
@@ -748,7 +801,7 @@ type CollectionTarget struct {
 
 func (x *CollectionTarget) Reset() {
 	*x = CollectionTarget{}
-	mi := &file_numen_v1_search_proto_msgTypes[8]
+	mi := &file_numen_v1_search_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +813,7 @@ func (x *CollectionTarget) String() string {
 func (*CollectionTarget) ProtoMessage() {}
 
 func (x *CollectionTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[8]
+	mi := &file_numen_v1_search_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +826,7 @@ func (x *CollectionTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectionTarget.ProtoReflect.Descriptor instead.
 func (*CollectionTarget) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CollectionTarget) GetPluginId() string {
@@ -840,7 +893,7 @@ type GetIndexStatsRequest struct {
 
 func (x *GetIndexStatsRequest) Reset() {
 	*x = GetIndexStatsRequest{}
-	mi := &file_numen_v1_search_proto_msgTypes[9]
+	mi := &file_numen_v1_search_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +905,7 @@ func (x *GetIndexStatsRequest) String() string {
 func (*GetIndexStatsRequest) ProtoMessage() {}
 
 func (x *GetIndexStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[9]
+	mi := &file_numen_v1_search_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +918,7 @@ func (x *GetIndexStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetIndexStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetIndexStatsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{10}
 }
 
 // ExtensionStats is the sources of one file extension and the chunks they hold.
@@ -882,7 +935,7 @@ type ExtensionStats struct {
 
 func (x *ExtensionStats) Reset() {
 	*x = ExtensionStats{}
-	mi := &file_numen_v1_search_proto_msgTypes[10]
+	mi := &file_numen_v1_search_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +947,7 @@ func (x *ExtensionStats) String() string {
 func (*ExtensionStats) ProtoMessage() {}
 
 func (x *ExtensionStats) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[10]
+	mi := &file_numen_v1_search_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +960,7 @@ func (x *ExtensionStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtensionStats.ProtoReflect.Descriptor instead.
 func (*ExtensionStats) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ExtensionStats) GetExtension() string {
@@ -956,7 +1009,7 @@ type GetIndexStatsResponse struct {
 
 func (x *GetIndexStatsResponse) Reset() {
 	*x = GetIndexStatsResponse{}
-	mi := &file_numen_v1_search_proto_msgTypes[11]
+	mi := &file_numen_v1_search_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +1021,7 @@ func (x *GetIndexStatsResponse) String() string {
 func (*GetIndexStatsResponse) ProtoMessage() {}
 
 func (x *GetIndexStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_search_proto_msgTypes[11]
+	mi := &file_numen_v1_search_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +1034,7 @@ func (x *GetIndexStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetIndexStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetIndexStatsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_search_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_search_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetIndexStatsResponse) GetError() ErrorCode {
@@ -1072,7 +1125,7 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x04type\x18\x04 \x01(\tR\x04type\x12\x19\n" +
 	"\btab_kind\x18\x05 \x01(\tR\atabKindB\n" +
 	"\n" +
-	"\b_heading\"\xdc\x02\n" +
+	"\b_heading\"\xdb\x02\n" +
 	"\x11SearchTextRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12(\n" +
@@ -1081,11 +1134,18 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x05kinds\x18\x05 \x03(\tR\x05kinds\x12\x1f\n" +
 	"\vpath_prefix\x18\x06 \x01(\tR\n" +
 	"pathPrefix\x12,\n" +
-	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\x12&\n" +
-	"\x0fcurrent_chat_id\x18\b \x01(\tR\rcurrentChatId\x120\n" +
-	"\x14include_current_chat\x18\t \x01(\bR\x12includeCurrentChat\x12\x15\n" +
-	"\x06run_id\x18\n" +
-	" \x01(\tR\x05runId\"2\n" +
+	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\x12L\n" +
+	"\x11collection_filter\x18\b \x01(\v2\x1a.numen.v1.CollectionFilterH\x00R\x10collectionFilter\x88\x01\x01B\x14\n" +
+	"\x12_collection_filterJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
+	"\x10\v\"\xac\x01\n" +
+	"\x10CollectionFilter\x12\x1e\n" +
+	"\n" +
+	"collection\x18\x01 \x01(\tR\n" +
+	"collection\x12*\n" +
+	"\x11exclude_source_id\x18\x02 \x01(\tR\x0fexcludeSourceId\x12$\n" +
+	"\x0eonly_source_id\x18\x03 \x01(\tR\fonlySourceId\x12&\n" +
+	"\x0fbefore_group_id\x18\x04 \x01(\tR\rbeforeGroupId\"2\n" +
 	"\x13CancelSearchRequest\x12\x1b\n" +
 	"\tsearch_id\x18\x01 \x01(\tR\bsearchId\"\x16\n" +
 	"\x14CancelSearchResponse\"q\n" +
@@ -1178,54 +1238,56 @@ func file_numen_v1_search_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_search_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_numen_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_numen_v1_search_proto_goTypes = []any{
 	(SearchMode)(0),               // 0: numen.v1.SearchMode
 	(*SearchNamesRequest)(nil),    // 1: numen.v1.SearchNamesRequest
 	(*SearchNamesResponse)(nil),   // 2: numen.v1.SearchNamesResponse
 	(*NameMatch)(nil),             // 3: numen.v1.NameMatch
 	(*SearchTextRequest)(nil),     // 4: numen.v1.SearchTextRequest
-	(*CancelSearchRequest)(nil),   // 5: numen.v1.CancelSearchRequest
-	(*CancelSearchResponse)(nil),  // 6: numen.v1.CancelSearchResponse
-	(*SearchTextResponse)(nil),    // 7: numen.v1.SearchTextResponse
-	(*SearchResult)(nil),          // 8: numen.v1.SearchResult
-	(*CollectionTarget)(nil),      // 9: numen.v1.CollectionTarget
-	(*GetIndexStatsRequest)(nil),  // 10: numen.v1.GetIndexStatsRequest
-	(*ExtensionStats)(nil),        // 11: numen.v1.ExtensionStats
-	(*GetIndexStatsResponse)(nil), // 12: numen.v1.GetIndexStatsResponse
-	(*Note)(nil),                  // 13: numen.v1.Note
-	(*Heading)(nil),               // 14: numen.v1.Heading
-	(*Range)(nil),                 // 15: numen.v1.Range
-	(ErrorCode)(0),                // 16: numen.v1.ErrorCode
+	(*CollectionFilter)(nil),      // 5: numen.v1.CollectionFilter
+	(*CancelSearchRequest)(nil),   // 6: numen.v1.CancelSearchRequest
+	(*CancelSearchResponse)(nil),  // 7: numen.v1.CancelSearchResponse
+	(*SearchTextResponse)(nil),    // 8: numen.v1.SearchTextResponse
+	(*SearchResult)(nil),          // 9: numen.v1.SearchResult
+	(*CollectionTarget)(nil),      // 10: numen.v1.CollectionTarget
+	(*GetIndexStatsRequest)(nil),  // 11: numen.v1.GetIndexStatsRequest
+	(*ExtensionStats)(nil),        // 12: numen.v1.ExtensionStats
+	(*GetIndexStatsResponse)(nil), // 13: numen.v1.GetIndexStatsResponse
+	(*Note)(nil),                  // 14: numen.v1.Note
+	(*Heading)(nil),               // 15: numen.v1.Heading
+	(*Range)(nil),                 // 16: numen.v1.Range
+	(ErrorCode)(0),                // 17: numen.v1.ErrorCode
 }
 var file_numen_v1_search_proto_depIdxs = []int32{
 	3,  // 0: numen.v1.SearchNamesResponse.matches:type_name -> numen.v1.NameMatch
-	13, // 1: numen.v1.NameMatch.note:type_name -> numen.v1.Note
-	14, // 2: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
-	15, // 3: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
+	14, // 1: numen.v1.NameMatch.note:type_name -> numen.v1.Note
+	15, // 2: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
+	16, // 3: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
 	0,  // 4: numen.v1.SearchTextRequest.mode:type_name -> numen.v1.SearchMode
-	8,  // 5: numen.v1.SearchTextResponse.results:type_name -> numen.v1.SearchResult
-	16, // 6: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
-	13, // 7: numen.v1.SearchResult.note:type_name -> numen.v1.Note
-	15, // 8: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
-	15, // 9: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
-	9,  // 10: numen.v1.SearchResult.collection_target:type_name -> numen.v1.CollectionTarget
-	15, // 11: numen.v1.CollectionTarget.source_span:type_name -> numen.v1.Range
-	16, // 12: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.ErrorCode
-	11, // 13: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
-	1,  // 14: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
-	4,  // 15: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
-	5,  // 16: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
-	10, // 17: numen.v1.SearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
-	2,  // 18: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
-	7,  // 19: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
-	6,  // 20: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
-	12, // 21: numen.v1.SearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
-	18, // [18:22] is the sub-list for method output_type
-	14, // [14:18] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	5,  // 5: numen.v1.SearchTextRequest.collection_filter:type_name -> numen.v1.CollectionFilter
+	9,  // 6: numen.v1.SearchTextResponse.results:type_name -> numen.v1.SearchResult
+	17, // 7: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
+	14, // 8: numen.v1.SearchResult.note:type_name -> numen.v1.Note
+	16, // 9: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
+	16, // 10: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
+	10, // 11: numen.v1.SearchResult.collection_target:type_name -> numen.v1.CollectionTarget
+	16, // 12: numen.v1.CollectionTarget.source_span:type_name -> numen.v1.Range
+	17, // 13: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.ErrorCode
+	12, // 14: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
+	1,  // 15: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
+	4,  // 16: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
+	6,  // 17: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
+	11, // 18: numen.v1.SearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
+	2,  // 19: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
+	8,  // 20: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
+	7,  // 21: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
+	13, // 22: numen.v1.SearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
+	19, // [19:23] is the sub-list for method output_type
+	15, // [15:19] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_search_proto_init() }
@@ -1236,15 +1298,16 @@ func file_numen_v1_search_proto_init() {
 	file_numen_v1_note_proto_init()
 	file_numen_v1_shared_proto_init()
 	file_numen_v1_search_proto_msgTypes[2].OneofWrappers = []any{}
-	file_numen_v1_search_proto_msgTypes[7].OneofWrappers = []any{}
+	file_numen_v1_search_proto_msgTypes[3].OneofWrappers = []any{}
 	file_numen_v1_search_proto_msgTypes[8].OneofWrappers = []any{}
+	file_numen_v1_search_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_search_proto_rawDesc), len(file_numen_v1_search_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

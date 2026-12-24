@@ -21,8 +21,8 @@ var (
 	ErrLimitExceeded = errors.New("host: the call exceeds the limits of one call")
 	// ErrEmbeddingFailed is what an embedding call gets when the model could not answer.
 	ErrEmbeddingFailed = errors.New("host: the embedding model could not answer")
-	// ErrInvalidQuery is what a sampling call gets whose query vector has another dimension count than the vectors of the index.
-	ErrInvalidQuery = errors.New("host: a query vector does not match the vectors of the index")
+	// ErrInvalidQuery identifies a rejected search scope or incompatible query vector.
+	ErrInvalidQuery = errors.New("host: the search query is invalid")
 	// ErrSearchNotFound is a search the plugin did not start, or one removed or not read for 10 minutes.
 	ErrSearchNotFound = errors.New("host: no such search")
 	// ErrTooManySearches is a start while the most searches kept are all running.
@@ -231,23 +231,30 @@ const (
 //numen:api
 type SearchResultQuery struct {
 	Query string
-	// CurrentChatID names the chat to exclude before ranking. RunID identifies the active turn.
-	CurrentChatID string
-	RunID         string
-	// IncludeCurrentChat limits the query to settled messages preceding RunID in CurrentChatID.
-	IncludeCurrentChat bool
+	// CollectionFilter limits the collection selected by the host.
+	CollectionFilter *CollectionFilter
 	// Limit is the maximum number of search results to return: DefaultSearchedResults when zero, at
 	// most MaxSearchedResults.
 	Limit int
 	// ResultsPerSource is the maximum number of search results of one source:
 	// DefaultSearchedResultsPerSource when zero or less, at most Limit.
 	ResultsPerSource int
-	// Kinds selects notes, files and explicitly requested chat collections. Empty searches files and notes.
+	// Kinds selects notes, files and collections. Empty searches files and notes.
 	Kinds []domain.SourceKind
 	// PathPrefix limits the search to the sources whose path starts with it, relative to the vault, in
 	// either Unicode form (NFC or NFD). The index applies it before it truncates the list to Limit. Empty
 	// means the whole vault.
 	PathPrefix string
+}
+
+// CollectionFilter limits the search to a collection authorized for this caller.
+//
+//numen:api
+type CollectionFilter struct {
+	Collection      string
+	ExcludeSourceID string
+	OnlySourceID    string
+	BeforeGroupID   string
 }
 
 // CollectionTarget identifies a passage in a plugin-owned collection.

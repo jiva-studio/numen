@@ -199,15 +199,28 @@ func (c *SearchClient) SearchText(ctx context.Context, query SearchResultQuery) 
 	res, err := c.textSearch.SearchText(ctx, newSearchRequest(c, &v1.SearchTextRequest{
 		Query: query.Query, Limit: clampInt32(query.Limit), ResultsPerSource: clampInt32(query.ResultsPerSource),
 		Kinds: kinds, PathPrefix: query.PathPrefix,
-		CurrentChatId: query.CurrentChatID, IncludeCurrentChat: query.IncludeCurrentChat, RunId: query.RunID,
+		CollectionFilter: writeCollectionFilter(query.CollectionFilter),
 	}))
 	if err != nil {
+		if connect.CodeOf(err) == connect.CodeInvalidArgument {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidQuery, err)
+		}
 		return nil, readSearchCallError(err)
 	}
 	if err := readSearchError(res.Msg.GetError()); err != nil {
 		return nil, err
 	}
 	return readSearchResults(res.Msg.GetResults()), nil
+}
+
+func writeCollectionFilter(filter *CollectionFilter) *v1.CollectionFilter {
+	if filter == nil {
+		return nil
+	}
+	return &v1.CollectionFilter{
+		Collection: filter.Collection, ExcludeSourceId: filter.ExcludeSourceID,
+		OnlySourceId: filter.OnlySourceID, BeforeGroupId: filter.BeforeGroupID,
+	}
 }
 
 func readSearchResults(results []*v1.SearchResult) []SearchResult {
