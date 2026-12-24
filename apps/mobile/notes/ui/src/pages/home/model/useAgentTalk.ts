@@ -125,7 +125,9 @@ export function useAgentTalk(options: AgentTalkOptions) {
 
   function newChat(): void {
     const id = crypto.randomUUID()
-    talk.chats.value = [{ id, title: CHAT_WORDS.newChat, turns: [], when: '' }, ...talk.chats.value]
+    const chat = { id, title: CHAT_WORDS.newChat, turns: [], when: '' }
+    if (archive) archive.append(chat)
+    else talk.chats.value = [chat, ...talk.chats.value]
     navigation.openTarget({ kind: 'chat', chatId: id })
   }
 

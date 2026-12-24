@@ -61,6 +61,7 @@ interface ReplyUndo {
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
+  readonly hasSaveError?: true
   readonly messageId?: string
   readonly interruption?: { readonly runId: string }
   readonly undo?: ReplyUndo

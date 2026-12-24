@@ -50,7 +50,8 @@ async function readPrevious(
   chatId: string,
 ) {
   const page = archive?.opened.value
-  if (archive && page?.chatId === chatId && page.hasLater) {
+  const previous = chats.value.find((chat) => chat.id === chatId)?.turns.at(-1)
+  if (archive && page?.chatId === chatId && (page.hasLater || previous?.hasSaveError)) {
     const latest = await archive.open({ chatId })
     if (!latest.ok) return asFailure(latest.error)
   }
@@ -134,7 +135,12 @@ export function createTurnSender(
     const result = withSaveError(reply, saved)
     if (!archive || archive.opened.value?.chatId === chatId) {
       addTurns(chatId, text, [
-        { ...result, isMine: false, ...(answerId ? { messageId: answerId } : {}) },
+        {
+          ...result,
+          isMine: false,
+          ...(answerId ? { messageId: answerId } : {}),
+          ...(saved && !saved.ok ? { hasSaveError: true } : {}),
+        },
       ])
     }
     answer.settle(chatId, run, result)
@@ -177,11 +183,7 @@ export function createTurnSender(
     })
     const saved = await writer?.finish(answered)
     recordTiming('total', startedAt, clock.now())
-    const partial = writer?.getText()
-    const displayed = !answered.ok && partial
-      ? asValue({ text: [partial, answered.error].filter(Boolean).join('\n') })
-      : answered
-    await finish({ chatId, text, run, answered: displayed, saved, answerId: writer?.answerId })
+    await finish({ chatId, text, run, answered: getDisplayedReply(answered, writer?.getText()), saved, answerId: writer?.answerId })
   }
 
   return {
@@ -190,6 +192,11 @@ export function createTurnSender(
       current = chatId
     },
   }
+}
+
+function getDisplayedReply(answered: Result<Reply, string>, partial?: string): Result<Reply, string> {
+  if (answered.ok || !partial) return answered
+  return asValue({ text: [partial, answered.error].filter(Boolean).join('\n') })
 }
 
 function withSaveError(reply: Reply, saved?: Result<undefined, chathistory.HistoryError>): Reply {

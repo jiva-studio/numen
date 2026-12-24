@@ -127,6 +127,16 @@ describe('a chat opened at a message', () => {
       await flushPromises()
       expect(scroller.scrollTop).toBe(760)
       expect(document.activeElement).toBe(second)
+
+      target.value = undefined
+      await flushPromises()
+      const getTop = () => Array.from(scroller.children).indexOf(first) * 100 - scroller.scrollTop
+      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, getTop(), 300, 100))
+      scroller.scrollTop = 125
+      const offset = getTop()
+      turns.value = ['oldest', ...turns.value.slice(0, -1)]
+      await flushPromises()
+      expect(getTop()).toBe(offset)
     } finally {
       chat.unmount()
     }

@@ -12,6 +12,20 @@ async function write<T>(send: () => Promise<Result<T, chathistory.HistoryError>>
   return !result.ok && result.error.code === 'unavailable' ? send() : result
 }
 
+async function closeUnacknowledgedTurn(history: History, start: chathistory.TurnStart) {
+  const { chatId, runId, answerId } = start
+  const page = await history.getMessages({ chatId, messageId: answerId })
+  if (!page.ok) return asFailure(page.error.message)
+  const answer = page.value.messages.find((message) => message.messageId === answerId)
+  if (answer?.runId === runId && answer.status === 'pending') {
+    const result = await write(() => history.turns.finishTurn({
+      chatId, runId, sequence: 1, status: 'interrupted', text: '',
+    }))
+    if (!result.ok) return asFailure(result.error.message)
+  }
+  return asFailure(WORDS.chatAlreadyStarted)
+}
+
 export async function reserveTurn(history: History, question: Question, previous?: ChatTurn) {
   const interruption = previous?.interruption
   if (interruption) {
@@ -41,19 +55,7 @@ export async function reserveTurn(history: History, question: Question, previous
   const receipt = retry ? await history.turns.beginTurn(start) : first
   if (!receipt.ok) return asFailure(receipt.error.message)
   if (!receipt.value.isStarted) {
-    if (retry) {
-      const { chatId, runId, answerId } = start
-      const page = await history.getMessages({ chatId, messageId: answerId })
-      if (!page.ok) return asFailure(page.error.message)
-      const answer = page.value.messages.find((message) => message.messageId === answerId)
-      if (answer?.runId === runId && answer.status === 'pending') {
-        const result = await write(() => history.turns.finishTurn({
-          chatId, runId, sequence: 1, status: 'interrupted', text: '',
-        }))
-        if (!result.ok) return asFailure(result.error.message)
-      }
-    }
-    return asFailure(WORDS.chatAlreadyStarted)
+    return retry ? closeUnacknowledgedTurn(history, start) : asFailure(WORDS.chatAlreadyStarted)
   }
   return asValue(createTurnWriter(history, start))
 }

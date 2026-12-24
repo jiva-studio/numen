@@ -139,7 +139,7 @@ describe('the saved chats', () => {
   })
 
   it('keeps three pages, restores the latest parent, and discards a replaced chat', async () => {
-    const ids = Array.from({ length: 80 }, () => crypto.randomUUID())
+    const ids: string[] = Array.from({ length: 80 }, () => crypto.randomUUID())
     const getPage = (start: number) => ({
       ...messages,
       messages: ids.slice(start, start + 20).map((messageId) => ({

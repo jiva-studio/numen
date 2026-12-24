@@ -80,6 +80,19 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
     show({ ...chat, turns: chat.turns.slice(-MAX_MESSAGES) }, hasEarlier || chat.turns.length > MAX_MESSAGES, false)
   }
 
+  function join(chat: Chat, current: MessageWindow, adjacent: OpenPage, before: boolean) {
+    const existing = new Set(chat.turns.map((turn) => turn.messageId))
+    if (adjacent.messages.some((message) => existing.has(message.messageId))) return
+    const added = readChat(adjacent, chats.value)
+    const turns = before ? [...added.turns, ...chat.turns] : [...chat.turns, ...added.turns]
+    const dropped = turns.length > MAX_MESSAGES
+    show(
+      { ...added, turns: before ? turns.slice(0, MAX_MESSAGES) : turns.slice(-MAX_MESSAGES) },
+      before ? adjacent.hasEarlier : current.hasEarlier || dropped,
+      before ? current.hasLater || dropped : adjacent.hasLater,
+    )
+  }
+
   async function open(
     selection: chathistory.MessageQuery,
     isCurrent: () => boolean = () => true,
@@ -124,18 +137,7 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
       catalogue.error.value = result.error
       return
     }
-    const adjacent = result.value
-    const existing = new Set(chat.turns.map((turn) => turn.messageId))
-    if (adjacent.messages.some((message) => existing.has(message.messageId))) return
-    const before = side === 'earlier'
-    const added = readChat(adjacent, chats.value)
-    const turns = before ? [...added.turns, ...chat.turns] : [...chat.turns, ...added.turns]
-    const dropped = turns.length > MAX_MESSAGES
-    show(
-      { ...added, turns: before ? turns.slice(0, MAX_MESSAGES) : turns.slice(-MAX_MESSAGES) },
-      before ? adjacent.hasEarlier : current.hasEarlier || dropped,
-      before ? current.hasLater || dropped : adjacent.hasLater,
-    )
+    join(chat, current, result.value, side === 'earlier')
   }
 
   return {
