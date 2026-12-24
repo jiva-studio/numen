@@ -79,7 +79,9 @@ async function saveAnswer(
   if (answer?.messageId !== answerId || answer.runId !== runId || answer.role !== 'assistant')
     return conflict
   if (answer.status === 'pending') return api.turns.finishTurn(output)
-  if (answer.text !== output.text || answer.status !== output.status || answer.sequence !== 1)
-    return conflict
-  return asValue(undefined)
+  return isSavedAnswer(answer, output) ? asValue(undefined) : conflict
+}
+
+function isSavedAnswer(answer: chathistory.SavedMessage, output: chathistory.TurnEnd) {
+  return answer.text === output.text && answer.status === output.status && answer.sequence === 1
 }
