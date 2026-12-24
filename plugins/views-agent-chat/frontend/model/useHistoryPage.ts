@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Conversation } from '../thread'
 import type { MessageFocus, Turn } from '../types'
@@ -71,6 +71,24 @@ function watchCatalogue(
   })
 }
 
+function applyOpening(
+  state: State,
+  conversation: Conversation,
+  opening: ChatOpening,
+  isResuming: boolean,
+) {
+  const { page } = opening
+  state.isLoading.value = false
+  state.error.value = undefined
+  state.isArchived.value = true
+  state.page.value = page
+  state.title.value = page.chat.title
+  state.focus.value = opening.focus
+  if (!page.hasLater) state.parentId.value = page.messages.at(-1)?.messageId ?? ''
+  if (isResuming || !conversation.isAnswerPending.value)
+    conversation.turns.value = page.messages.map(readTurn)
+}
+
 export function useHistoryPage(
   api: chathistory.ChatHistoryApi,
   chatId: string,
@@ -78,8 +96,6 @@ export function useHistoryPage(
   catalogue: Catalogue,
 ) {
   const state = usePageState(chatId)
-  const canLoadEarlier = ref(false)
-  const canLoadLater = ref(false)
   let request = 0
   let isClosed = false
   let pages: readonly Page[] = []
@@ -91,19 +107,8 @@ export function useHistoryPage(
   ) {
     if (isClosed || opening.page.chat.chatId !== state.chatId.value) return
     request++
-    const { page } = opening
     pages = loaded
-    state.isLoading.value = false
-    state.error.value = undefined
-    state.isArchived.value = true
-    state.page.value = page
-    state.title.value = page.chat.title
-    canLoadEarlier.value = page.hasEarlier
-    canLoadLater.value = page.hasLater
-    state.focus.value = opening.focus
-    if (!page.hasLater) state.parentId.value = page.messages.at(-1)?.messageId ?? ''
-    if (isResuming || !conversation.isAnswerPending.value)
-      conversation.turns.value = page.messages.map(readTurn)
+    applyOpening(state, conversation, opening, isResuming)
   }
 
   async function read(query: chathistory.MessageQuery) {
@@ -155,8 +160,8 @@ export function useHistoryPage(
     refresh,
     isClosed: () => isClosed,
     pagination: {
-      canLoadEarlier,
-      canLoadLater,
+      canLoadEarlier: computed(() => state.page.value?.hasEarlier ?? false),
+      canLoadLater: computed(() => state.page.value?.hasLater ?? false),
       loadEarlier: () => loadAdjacent(true),
       loadLater: () => loadAdjacent(false),
     },
