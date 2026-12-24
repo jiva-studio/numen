@@ -14,11 +14,15 @@ type publicationWorker struct {
 	queue *publicationQueue
 }
 
-// The worker observes both change signals before reading the durable queue.
-func (w publicationWorker) run(ctx context.Context) {
+func (w publicationWorker) run(ctx context.Context, a *Archive) {
 	var delay time.Duration
 	for ctx.Err() == nil {
-		archive, policy := w.getSignals()
+		archive, policy := w.getSignals(a)
+		select {
+		case <-a.done:
+			return
+		default:
+		}
 		call, stop := context.WithTimeout(ctx, publicationTimeout)
 		worked, err := w.reconcile(call)
 		stop()
@@ -27,19 +31,19 @@ func (w publicationWorker) run(ctx context.Context) {
 			continue
 		}
 		delay = getPublicationDelay(delay, err)
-		if err := w.wait(ctx, archive, policy, delay); err != nil {
+		if err := waitForPublication(ctx, a, archive, policy, delay); err != nil {
 			return
 		}
 	}
 }
 
-func (w publicationWorker) getSignals() (<-chan struct{}, <-chan struct{}) {
+func (w publicationWorker) getSignals(a *Archive) (<-chan struct{}, <-chan struct{}) {
 	q := w.queue
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.archive.mu.Lock()
-	defer q.archive.mu.Unlock()
-	return q.archive.changed, q.changed
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.changed, q.changed
 }
 
 func getPublicationDelay(previous time.Duration, err error) time.Duration {
@@ -53,16 +57,19 @@ func (w publicationWorker) reconcile(ctx context.Context) (bool, error) {
 	q := w.queue
 	ctx, stop := q.start(ctx)
 	defer stop()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	q.mu.Lock()
-	preference, clear := q.preference, q.needsClear
+	preference, needsClear := q.preference, q.needsClear
 	q.mu.Unlock()
-	if clear {
-		return w.clear(ctx)
+	if needsClear {
+		return w.clearIndex(ctx)
 	}
 	if !preference.IsEnabled {
 		return false, nil
 	}
-	generation, err := q.index.Open(ctx, q.archive.vaultID)
+	generation, err := q.index.Open(ctx, q.source.vaultID)
 	if err != nil {
 		return false, err
 	}
@@ -74,9 +81,9 @@ func (w publicationWorker) reconcile(ctx context.Context) (bool, error) {
 	})
 }
 
-func (w publicationWorker) clear(ctx context.Context) (bool, error) {
+func (w publicationWorker) clearIndex(ctx context.Context) (bool, error) {
 	q := w.queue
-	if err := q.index.Clear(ctx, q.archive.vaultID); err != nil {
+	if err := q.index.Clear(ctx, q.source.vaultID); err != nil {
 		return false, err
 	}
 	q.mu.Lock()
@@ -104,13 +111,12 @@ func (w publicationWorker) acceptGeneration(ctx context.Context, generation uint
 	return nil
 }
 
-func (w publicationWorker) wait(ctx context.Context, archive, policy <-chan struct{}, delay time.Duration) error {
-	q := w.queue
-	retry := q.archive.clock.StartTimer(delay)
+func waitForPublication(ctx context.Context, a *Archive, archive, policy <-chan struct{}, delay time.Duration) error {
+	retry := a.clock.StartTimer(delay)
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-q.archive.done:
+	case <-a.done:
 		return context.Canceled
 	case <-archive:
 	case <-policy:
