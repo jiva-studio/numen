@@ -17,11 +17,13 @@ const (
 )
 
 type historyFixture struct {
-	vaultID     domain.VaultID
-	call        modelcall.ActiveCall
-	permissions []string
-	config      map[string]map[string]any
-	disabled    string
+	vaultID             domain.VaultID
+	call                modelcall.ActiveCall
+	permissions         []string
+	config              map[string]map[string]any
+	disabled            string
+	listener            string
+	externalPermissions []string
 }
 
 func (f *historyFixture) GetCurrentVaultID() domain.VaultID { return f.vaultID }
@@ -34,14 +36,16 @@ func (f *historyFixture) GetPluginInfos() []plugindomain.Info {
 		{ID: historyPluginID, Capabilities: []string{"search.collection"}},
 		{ID: chatViewID, HasFrontend: true, Permissions: []string{"chat:read"}},
 		{ID: historyAgentID, HasBackend: true, Permissions: f.permissions},
-		{ID: mcpPluginID, HasBackend: true, Contributions: []plugindomain.Contribution{{Kind: plugindomain.ContributionListeners}}},
+		{ID: mcpPluginID, HasBackend: true, Permissions: f.externalPermissions, Contributions: []plugindomain.Contribution{
+			{Kind: plugindomain.ContributionListeners, Items: []plugindomain.ContributionItem{{Text: f.listener}}},
+		}},
 	}
 }
 func (f *historyFixture) IsEnabled(id string) bool { return id != f.disabled }
 
 func newHistoryHost() (ToolHost, *historyFixture) {
 	f := &historyFixture{
-		vaultID: "v1", permissions: []string{"chat:read"},
+		vaultID: "v1", permissions: []string{"chat:read"}, listener: "mcp", externalPermissions: []string{"vault:read", "index:read"},
 		call: modelcall.ActiveCall{
 			OwnerID: chatViewID, IsWindow: true, Operation: "acp.task", VaultID: "v1",
 			ConnectionID: "c1", ConnectionRevision: 1, Serial: 1,
@@ -113,27 +117,34 @@ func TestHistoryRejectsNestedAndInactiveAgentRequests(t *testing.T) {
 	}
 }
 
-func TestHistoryMCPRequiresCurrentVaultConsent(t *testing.T) {
+func TestHistoryMCPUsesOrdinaryPermissionsInTheCurrentVault(t *testing.T) {
 	host, f := newHistoryHost()
 	ctx := plugindomain.WithCaller(t.Context(), plugindomain.Caller{PluginID: mcpPluginID})
-	for _, tc := range []struct {
-		value   any
-		vault   domain.VaultID
-		allowed bool
-	}{{nil, "v1", false}, {true, "v1", false}, {"v2", "v1", false}, {"v1", "v1", true}, {"v1", "v2", false}} {
-		f.vaultID = tc.vault
-		f.config[mcpPluginID]["allowChatHistory"] = tc.value
-		scope, policy, err := host.GetHistoryAccess(ctx, mcpPluginID, "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, use := range []plugindomain.HistoryUse{plugindomain.HistoryList, plugindomain.HistoryOpen, plugindomain.HistorySearch} {
-			if _, allowed := policy.Authorize(scope, tc.vault, use); allowed != tc.allowed {
-				t.Errorf("opt-in %v, vault %q, use %v: got %v", tc.value, tc.vault, use, allowed)
-			}
+	scope, policy, err := host.GetHistoryAccess(ctx, mcpPluginID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, allowed := policy.Authorize(scope, "v1", plugindomain.HistoryList); !allowed {
+		t.Fatal("vault:read must permit the list")
+	}
+	if _, allowed := policy.Authorize(scope, "v2", plugindomain.HistoryList); allowed {
+		t.Fatal("metadata crossed vaults")
+	}
+	for _, use := range []plugindomain.HistoryUse{plugindomain.HistoryOpen, plugindomain.HistorySearch} {
+		if _, allowed := policy.Authorize(scope, "v1", use); allowed {
+			t.Fatal("vault:read exposed message text")
 		}
 	}
 	if _, _, err := host.GetHistoryAccess(ctx, mcpPluginID, "c1"); err == nil {
 		t.Fatal("MCP inherited a provider connection")
+	}
+	f.externalPermissions = nil
+	if _, _, err := host.GetHistoryAccess(ctx, mcpPluginID, ""); err == nil {
+		t.Fatal("listener lacked vault:read")
+	}
+	f.externalPermissions = []string{"vault:read"}
+	f.listener = "other"
+	if _, _, err := host.GetHistoryAccess(ctx, mcpPluginID, ""); err == nil {
+		t.Fatal("unrelated listener")
 	}
 }

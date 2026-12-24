@@ -30,7 +30,7 @@ func (h *historyHost) GetHistoryAccess(context.Context, string, string) (plugin.
 func newHistoryCatalog(t *testing.T, channel plugin.HistoryChannel) (*toolbridge.Catalog, *historyHost, *toolPlugin) {
 	t.Helper()
 	tools := &toolPlugin{tools: []*v1.PluginTool{
-		{Name: "chat_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY, Requires: []string{"chat:read"}},
+		{Name: "chat_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY},
 		{Name: "library_search", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY, Requires: []string{"index:read"}},
 		{Name: "note_search", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY},
 	}}
@@ -43,6 +43,8 @@ func newHistoryCatalog(t *testing.T, channel plugin.HistoryChannel) (*toolbridge
 		access.scope.ConnectionRevision = 1
 	} else {
 		host.setPermissions(callerPlugin, "vault:read", "index:read")
+		access.policy.ExternalPluginID = callerPlugin
+		access.policy.IsSearchEnabled = false
 	}
 	listings := toolbridge.Listings{Configs: host, Files: filesIn(t, ""), Revision: func() string { return "r1" }}
 	return toolbridge.NewCatalog(host, access, listings, testsupport.NewClock(), io.Discard), access, tools
@@ -62,41 +64,29 @@ func invokeHistoryCall(t *testing.T, catalog *toolbridge.Catalog, call *v1.CallT
 	return res
 }
 
-func TestHistoryToolsCheckTheMCPGrantOnListingAndInvocation(t *testing.T) {
+func TestHistoryListUsesOrdinaryVaultPermissions(t *testing.T) {
 	catalog, host, _ := newHistoryCatalog(t, plugin.HistoryMCP)
-	if names := getNames(catalog.ListTools(t.Context(), callerPlugin)); !slices.Equal(names, []string{"library_search", "note_search"}) {
-		t.Fatalf("tools before consent: %v", names)
-	}
-	host.takeStarts()
-	if got := invokeHistoryTool(t, catalog, "chat_list", "{}"); got.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
-		t.Fatalf("unauthorized list: %v", got)
-	}
-	if starts := host.takeStarts(); len(starts) != 0 {
-		t.Fatalf("unauthorized call started %v", starts)
-	}
-	host.policy.Grants = []plugin.HistoryGrant{{Scope: host.scope, Use: plugin.HistoryList}}
-	host.policy.IsSearchEnabled = false
 	if names := getNames(catalog.ListTools(t.Context(), callerPlugin)); !slices.Contains(names, "chat_list") {
-		t.Fatalf("authorized listing: %v", names)
+		t.Fatalf("metadata list: %v", names)
 	}
 	if got := invokeHistoryTool(t, catalog, "chat_list", "{}"); got.GetResult().GetText() != "chat_list" {
 		t.Fatalf("authorized list: %v", got)
 	}
-	host.policy.Grants = nil
+	host.setPermissions(callerPlugin, "index:read")
 	if got := invokeHistoryTool(t, catalog, "chat_list", "{}"); got.GetResult() != nil {
-		t.Fatalf("cached listing survived revocation: %v", got)
+		t.Fatalf("cached listing survived permission change: %v", got)
 	}
 }
 
 func TestHistoryAccessIsRecheckedBeforeReturningToolOutput(t *testing.T) {
-	for _, change := range []string{"switch", "vault", "connection", "consent"} {
+	for _, change := range []string{"switch", "vault", "connection", "caller"} {
 		t.Run(change, func(t *testing.T) {
 			channel := plugin.HistoryAgent
-			if change == "consent" {
+			if change == "caller" {
 				channel = plugin.HistoryMCP
 			}
 			catalog, host, tools := newHistoryCatalog(t, channel)
-			host.policy.Grants = []plugin.HistoryGrant{{Scope: host.scope, Use: plugin.HistoryList}, {Scope: host.scope, Use: plugin.HistorySearch}}
+			host.policy.IsSearchEnabled = true
 			tools.onCall = func(*v1.CallToolRequest) {
 				host.mu.Lock()
 				defer host.mu.Unlock()
@@ -107,8 +97,8 @@ func TestHistoryAccessIsRecheckedBeforeReturningToolOutput(t *testing.T) {
 					host.policy.CurrentVault = "v2"
 				case "connection":
 					host.scope.ConnectionRevision++
-				case "consent":
-					host.policy.Grants = nil
+				case "caller":
+					host.policy.ExternalPluginID = ""
 				}
 			}
 			call := &v1.CallToolRequest{Name: "library_search", VaultId: "v1", ConnectionId: host.scope.ConnectionID, Arguments: []byte(`{"query":"wolves","kinds":["chat"]}`)}

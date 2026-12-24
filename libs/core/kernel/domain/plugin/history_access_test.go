@@ -12,8 +12,8 @@ func TestHistorySearchSwitchKeepsLocalOpeningAndAuthorizedLists(t *testing.T) {
 	index := plugin.HistoryScope{VaultID: "v1", Channel: plugin.HistoryIndex}
 	agent := plugin.HistoryScope{VaultID: "v1", Channel: plugin.HistoryAgent, PluginID: "org.example.agent", ConnectionID: "c1", ConnectionRevision: 1}
 	mcp := plugin.HistoryScope{VaultID: "v1", Channel: plugin.HistoryMCP, PluginID: "org.example.mcp"}
-	policy := plugin.HistoryPolicy{CurrentVault: "v1", Revision: 1, Grants: []plugin.HistoryGrant{
-		{Scope: mcp, Use: plugin.HistoryList}, {Scope: mcp, Use: plugin.HistorySearch}, {Scope: agent, Use: plugin.HistorySendText},
+	policy := plugin.HistoryPolicy{CurrentVault: "v1", Revision: 1, ExternalPluginID: mcp.PluginID, Grants: []plugin.HistoryGrant{
+		{Scope: agent, Use: plugin.HistorySendText},
 	}}
 	for _, tc := range []struct {
 		scope   plugin.HistoryScope
@@ -46,7 +46,7 @@ func TestHistoryRejectsSelectorsOutsideTheAuthenticatedScope(t *testing.T) {
 	if _, allowed := policy.Authorize(scope, "v1", plugin.HistoryList); allowed {
 		t.Fatal("ordinary plugin permissions granted a private list")
 	}
-	policy.Grants = []plugin.HistoryGrant{{Scope: scope, Use: plugin.HistoryList}}
+	policy.ExternalPluginID = scope.PluginID
 	for _, requested := range []domain.VaultID{"", "v2"} {
 		if _, allowed := policy.Authorize(scope, requested, plugin.HistoryList); allowed {
 			t.Errorf("accepted vault %q", requested)
@@ -72,7 +72,7 @@ func TestHistoryRejectsSelectorsOutsideTheAuthenticatedScope(t *testing.T) {
 		t.Fatal("a result crossed a vault switch")
 	}
 	policy.CurrentVault = "v1"
-	policy.Grants = nil
+	policy.ExternalPluginID = ""
 	if policy.CanReturn(ticket, scope) {
 		t.Fatal("a result crossed a revocation")
 	}

@@ -44,10 +44,11 @@ type HistoryGrant struct {
 
 // HistoryPolicy is a snapshot of the current vault and its history preferences.
 type HistoryPolicy struct {
-	CurrentVault    domain.VaultID
-	Revision        uint64
-	IsSearchEnabled bool
-	Grants          []HistoryGrant
+	CurrentVault     domain.VaultID
+	Revision         uint64
+	IsSearchEnabled  bool
+	ExternalPluginID string
+	Grants           []HistoryGrant
 }
 
 // HistoryTicket binds an in-flight request to the decision that allowed it.
@@ -111,13 +112,8 @@ func (p HistoryPolicy) canSend(scope HistoryScope, use HistoryUse) bool {
 }
 
 func (p HistoryPolicy) canReadMCP(scope HistoryScope, use HistoryUse) bool {
-	if scope.PluginID == "" || !scope.isLocal() || !p.hasGrant(scope, HistoryList) {
-		return false
-	}
-	if use == HistoryList {
-		return true
-	}
-	return p.canReadIndexed(use) && p.hasGrant(scope, use)
+	return scope.PluginID != "" && scope.PluginID == p.ExternalPluginID && scope.isLocal() &&
+		(use == HistoryList || p.canReadIndexed(use))
 }
 
 func (s HistoryScope) isLocal() bool {

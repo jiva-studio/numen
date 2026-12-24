@@ -60,10 +60,14 @@ func (h Access) GetHistoryAccess(ctx context.Context, callerID, selector string)
 	if archiveID == "" {
 		return plugindomain.HistoryScope{}, plugindomain.HistoryPolicy{}, errHistoryAccess
 	}
-	policy := plugindomain.HistoryPolicy{CurrentVault: vaultID, IsSearchEnabled: h.isHistorySearchEnabled(archiveID)}
+	values := h.settings.GetPluginSettings(archiveID)
+	policy := plugindomain.HistoryPolicy{CurrentVault: vaultID, IsSearchEnabled: isHistorySearchEnabled(values)}
 	scope := plugindomain.HistoryScope{PluginID: callerID, VaultID: vaultID}
-	if isExternalListener(plugins, callerID) && selector == "" && caller.ConnectionID == "" {
-		return h.getListenerHistoryAccess(scope, policy)
+	if isMCPListener(plugins, callerID) && selector == "" && caller.ConnectionID == "" {
+		scope.Channel = plugindomain.HistoryMCP
+		policy.ExternalPluginID = callerID
+		policy.IsSearchEnabled = policy.IsSearchEnabled && h.canUseHistory(plugins, callerID)
+		return scope, policy, nil
 	}
 	return h.getAgentHistoryAccess(plugins, scope, policy, selector)
 }
@@ -82,31 +86,23 @@ func (h Access) getHistoryProvider(plugins []plugindomain.Info) string {
 	return providerID
 }
 
-func (h Access) isHistorySearchEnabled(providerID string) bool {
-	value, exists := h.settings.GetPluginSettings(providerID)["searchEnabled"]
+func isHistorySearchEnabled(values map[string]any) bool {
+	value, exists := values["searchEnabled"]
 	return !exists || value == true || value == "true"
 }
 
-func isExternalListener(plugins []plugindomain.Info, callerID string) bool {
+func isMCPListener(plugins []plugindomain.Info, callerID string) bool {
 	for _, info := range plugins {
-		if info.ID != callerID || !info.HasBackend {
+		if info.ID != callerID || !info.HasBackend || !slices.Contains(info.Permissions, manifest.PermissionVaultRead) {
 			continue
 		}
 		return slices.ContainsFunc(info.Contributions, func(one plugindomain.Contribution) bool {
-			return one.Kind == plugindomain.ContributionListeners
+			return one.Kind == plugindomain.ContributionListeners && slices.ContainsFunc(one.Items, func(listener plugindomain.ContributionItem) bool {
+				return listener.Text == "mcp"
+			})
 		})
 	}
 	return false
-}
-
-func (h Access) getListenerHistoryAccess(scope plugindomain.HistoryScope, policy plugindomain.HistoryPolicy) (plugindomain.HistoryScope, plugindomain.HistoryPolicy, error) {
-	scope.Channel = plugindomain.HistoryMCP
-	if h.settings.GetPluginSettings(scope.PluginID)["allowChatHistory"] == string(scope.VaultID) {
-		for _, use := range []plugindomain.HistoryUse{plugindomain.HistoryList, plugindomain.HistoryOpen, plugindomain.HistorySearch} {
-			policy.Grants = append(policy.Grants, plugindomain.HistoryGrant{Scope: scope, Use: use})
-		}
-	}
-	return scope, policy, nil
 }
 
 func (h Access) getAgentHistoryAccess(
