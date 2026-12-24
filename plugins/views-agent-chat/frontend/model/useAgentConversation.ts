@@ -2,6 +2,7 @@
  * Conversation state for agent tabs.
  */
 import { computed, ref, shallowRef, watch } from 'vue'
+import { chataddress } from '@numen/plugin-sdk/contracts'
 import type { Conversation } from '../thread'
 import type { Turn } from '../types'
 import {
@@ -43,6 +44,10 @@ function createConversationLinkFollower(
   getResolved: (href: string) => string | undefined,
 ) {
   return (turn: Turn, href: string, press: MouseEvent) => {
+    if (chataddress.parse(href).kind !== 'other') {
+      press.preventDefault()
+      return
+    }
     const here = parseLinkTarget(href)
     if (here) {
       press.preventDefault()
