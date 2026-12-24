@@ -92,7 +92,7 @@ func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, c
 		return 0, u.removeUnder(ctx, v.ID, path)
 	}
 	if state := u.active[scope]; state.generation != 0 {
-		ready, err := u.hasIndex(ctx, scope, state)
+		ready, err := state.hasIndex(ctx, u.index, scope)
 		if err != nil {
 			return 0, err
 		}
@@ -105,7 +105,7 @@ func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, c
 	return u.next, nil
 }
 
-func (u *PluginSources) hasIndex(ctx context.Context, scope collectionScope, state collectionState) (bool, error) {
+func (state collectionState) hasIndex(ctx context.Context, index pluginSourceIndex, scope collectionScope) (bool, error) {
 	for groupID, group := range state.groups {
 		if !group.hasName || group.isDeleted {
 			continue
@@ -115,7 +115,7 @@ func (u *PluginSources) hasIndex(ctx context.Context, scope collectionScope, sta
 		if err != nil {
 			return false, err
 		}
-		_, exists, err := u.index.GetSourceText(ctx, scope.vaultID, path)
+		_, exists, err := index.GetSourceText(ctx, scope.vaultID, path)
 		return exists, err
 	}
 	return true, nil
