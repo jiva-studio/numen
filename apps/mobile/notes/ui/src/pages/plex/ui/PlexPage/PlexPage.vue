@@ -4,7 +4,6 @@
  * to a path it says it shows already, `shownPath`. While no kind is registered it shows a spinner as long as the
  * plugins are loading, and then says that there is no plex, with the reason in `failure` when it is known.
  */
-import { computed } from 'vue'
 import { NoticeCard } from '@numen/mobile-ui'
 import type { AnyTabKind } from '@numen/plugin-host'
 import { Spinner } from '@numen/ui'
@@ -24,7 +23,6 @@ const props = withDefaults(
 )
 
 /* --------------------------------- State ---------------------------------- */
-const reason = computed(() => props.failure.charAt(0).toUpperCase() + props.failure.slice(1))
 const { state } = usePluginTab(
   () => props.kind,
   () => props.path,
@@ -42,7 +40,7 @@ const { state } = usePluginTab(
       v-else
       class="plex__notice"
       :title="WORDS.empty"
-      :text="reason"
+      :text="failure"
       data-testid="plex-empty"
     />
   </div>

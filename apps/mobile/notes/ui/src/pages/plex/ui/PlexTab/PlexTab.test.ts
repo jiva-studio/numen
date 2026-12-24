@@ -27,7 +27,7 @@ describe('PlexTab', () => {
   it('says once why there is no plex', () => {
     const tab = mountTab([])
 
-    expect(tab.get('[data-testid="plex-empty"]').text()).toContain('The graph is broken')
+    expect(tab.get('[data-testid="plex-empty"]').text()).toContain('the graph is broken')
     expect(tab.find('[role="alert"]').exists()).toBe(false)
   })
 

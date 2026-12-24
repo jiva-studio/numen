@@ -156,7 +156,7 @@ describe('a plugin whose start passes 30 s', () => {
       const started = startWindow(loader)
       await vi.advanceTimersByTimeAsync(30_000 + 100)
 
-      expect(loader.status.getPluginFailure(PLUGIN)).toBe('the plugin did not start within 30 s')
+      expect(loader.status.getPluginFailure(PLUGIN)).toBe('The plugin did not start within 30 s')
       expect(onError).toHaveBeenCalledTimes(1)
       expect(host.registered.getRegisteredCommands()).toStrictEqual([])
       finish.settle()
@@ -166,7 +166,7 @@ describe('a plugin whose start passes 30 s', () => {
       expect(loader.status.isPluginActive(PLUGIN)).toBe(false)
       expect(host.registered.getRegisteredCommands()).toStrictEqual([])
       expect(host.commands.getPaletteCommands()).toStrictEqual([])
-      expect(loader.status.getPluginFailure(PLUGIN)).toBe('the plugin did not start within 30 s')
+      expect(loader.status.getPluginFailure(PLUGIN)).toBe('The plugin did not start within 30 s')
     } finally {
       vi.useRealTimers()
     }

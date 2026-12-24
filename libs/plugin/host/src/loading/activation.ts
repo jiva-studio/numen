@@ -132,7 +132,7 @@ export async function activateEntry(
   if (outcome !== 'expired') return outcome
   scope.cancel()
   discardEntry(ctx, pluginId)
-  const error = new Error(`the plugin did not start within ${PLUGIN_START_LIMIT_MS / 1000} s`)
+  const error = new Error(`The plugin did not start within ${PLUGIN_START_LIMIT_MS / 1000} s`)
   setFailure(ctx, pluginId, error.message)
   ctx.reportError(pluginId, error)
   return false

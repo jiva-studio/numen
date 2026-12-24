@@ -69,7 +69,7 @@ describe('a start cancelled at the limit', () => {
     finish.settle()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(loader.status.getPluginFailure(HARBOR)).toBe('the plugin did not start within 30 s')
+    expect(loader.status.getPluginFailure(HARBOR)).toBe('The plugin did not start within 30 s')
     expect(
       [...handed]
         .filter(([, one]) => vi.mocked(one.dispose).mock.calls.length !== 1)

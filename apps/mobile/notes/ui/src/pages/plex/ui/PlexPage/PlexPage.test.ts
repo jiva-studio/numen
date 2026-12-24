@@ -37,7 +37,7 @@ describe('PlexPage', () => {
 
   it('says that there is no plex, and why, once the loading ended without one', () => {
     const page = mount(PlexPage, {
-      props: { kind: null, path: 'Cooking.md', failure: 'the plugin did not start within 30 s' },
+      props: { kind: null, path: 'Cooking.md', failure: 'The plugin did not start within 30 s' },
     })
 
     expect(page.find('[data-testid="plex-loading"]').exists()).toBe(false)
