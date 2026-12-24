@@ -18,27 +18,32 @@
 SELECT * FROM (
     SELECT 0                                AS is_heading,
            s.path                           AS path,
-           n.title                          AS title,
-           n.type                           AS type,
+           COALESCE(n.title, titles_fts.text) AS title,
+           COALESCE(n.type, '')             AS type,
+           COALESCE(s.content_hash, '')     AS content_hash,
            -1                               AS line,
            highlight(titles_fts, 0, ?, ?)   AS marked,
            bm25(titles_fts)                 AS score
     FROM titles_fts
-    JOIN notes n ON n.source_id = titles_fts.rowid
-    JOIN sources s ON s.id = n.source_id
-    WHERE titles_fts MATCH ? AND n.vault_id = ?
+    JOIN sources s ON s.id = titles_fts.rowid
+    LEFT JOIN notes n ON n.source_id = s.id
+    WHERE titles_fts MATCH ? AND s.vault_id = ?
+      AND ((? AND n.source_id IS NOT NULL) OR (? AND s.kind = 'plugin'
+           AND substr(s.path, 1, length(?)) = ?
+           AND (? = '' OR substr(s.path, 1, length(?)) <> ?)))
     ORDER BY score
     LIMIT ?
 )
 UNION ALL
-SELECT is_heading, path, title, type, line, marked, score FROM (
-    SELECT is_heading, path, title, type, line, marked, score,
+SELECT is_heading, path, title, type, content_hash, line, marked, score FROM (
+    SELECT is_heading, path, title, type, content_hash, line, marked, score,
            ROW_NUMBER() OVER (PARTITION BY note_id ORDER BY score) AS row_number
     FROM (
         SELECT 1                                AS is_heading,
                s.path                           AS path,
                n.title                          AS title,
                n.type                           AS type,
+               ''                               AS content_hash,
                h.line                           AS line,
                h.note_id                        AS note_id,
                highlight(headings_fts, 0, ?, ?) AS marked,
@@ -47,7 +52,7 @@ SELECT is_heading, path, title, type, line, marked, score FROM (
         JOIN headings h ON h.id = headings_fts.rowid
         JOIN notes n ON n.source_id = h.note_id
         JOIN sources s ON s.id = n.source_id
-        WHERE headings_fts MATCH ? AND n.vault_id = ?
+        WHERE headings_fts MATCH ? AND n.vault_id = ? AND ?
     )
 )
 WHERE row_number <= ?

@@ -187,7 +187,7 @@ func (u producer) read(
 			isFirst = false
 			track.publishNext(p.Path)
 		}
-		prose, ok, err := source.readText(ctx, p.Path, p.VersionID)
+		prose, ok, err := source.readChunkSource(ctx, p)
 		if err != nil {
 			return nil, nil, err
 		}

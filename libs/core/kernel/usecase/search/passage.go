@@ -1,6 +1,9 @@
 package search
 
-import "github.com/jiva-studio/numen/libs/shared/note/domain"
+import (
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
 
 // passageSource identifies one source for the per-source result limit. A file
 // has a path. A plugin source has an opaque identity within a vault and collection.
@@ -40,4 +43,24 @@ func (places passagePlaces) selectPassages(rankings []ParticipantResults, each, 
 	fused := merge(rankings...)
 	kept := places.collapse(fused, rankings, each, limit)
 	return places.mergeScores(kept, rankings)
+}
+
+func getPassagePlaces(vault domain.VaultID, rankings []ParticipantResults) passagePlaces {
+	places := passagePlaces{}
+	for _, ranking := range rankings {
+		for _, hit := range ranking.Results {
+			if hit.Kind != domain.KindPlugin {
+				continue
+			}
+			key, ok := source.ParsePluginPath(hit.Path)
+			if !ok {
+				continue
+			}
+			places[hit.ChunkID] = resultPlace{
+				source:   passageSource{vault: vault, owner: key.Owner, collection: key.Collection, id: key.GroupID},
+				revision: hit.FileHash, selector: domain.Selector(key.SourceID), start: hit.Start, length: hit.Length,
+			}
+		}
+	}
+	return places
 }

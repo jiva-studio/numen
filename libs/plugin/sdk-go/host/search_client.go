@@ -218,7 +218,7 @@ func writeCollectionFilter(filter *CollectionFilter) *v1.CollectionFilter {
 		return nil
 	}
 	return &v1.CollectionFilter{
-		Collection: filter.Collection, ExcludeSourceId: filter.ExcludeSourceID,
+		PluginId: filter.PluginID, Collection: filter.Collection, ExcludeSourceId: filter.ExcludeSourceID,
 		OnlySourceId: filter.OnlySourceID, BeforeGroupId: filter.BeforeGroupID,
 	}
 }
@@ -269,7 +269,7 @@ func (c *SearchClient) FindNearestChunks(ctx context.Context, query NearestQuery
 	}
 	res, err := c.rpc.FindNearestChunks(ctx, newSearchRequest(c, &v1.FindNearestChunksRequest{
 		Place: &v1.SearchPlace{VaultId: c.vault, Recipe: query.Recipe}, Vector: query.Vector,
-		Limit: int32(min(max(query.Limit, math.MinInt32), math.MaxInt32)), Kinds: kinds, PathPrefix: query.PathPrefix, Floor: query.Floor,
+		Limit: int32(min(max(query.Limit, math.MinInt32), math.MaxInt32)), Kinds: kinds, PathPrefix: query.PathPrefix, PluginPrefix: query.PluginPrefix, ExcludePrefix: query.ExcludePrefix, Floor: query.Floor,
 	}))
 	if err != nil {
 		return nil, readSearchCallError(err)

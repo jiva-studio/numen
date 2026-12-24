@@ -20,6 +20,7 @@ func NewSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, asking searchsou
 
 func NewSearchOver(c vaultwiring.TextSearch, queries searchusecase.LexicalQueries, sources []searchusecase.Participant, status searchusecase.SourceStatus) searchusecase.Search {
 	searching := searchusecase.New(queries, c.VaultReaders, c.TextReaders, sources, status)
+	searching.PluginReader = c.PluginReader
 	if workers := c.Workers; workers > 0 {
 		searching.Extractors = workers
 	}

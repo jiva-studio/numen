@@ -1,6 +1,7 @@
 package chunk_test
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
@@ -54,5 +55,43 @@ func TestPluginSourcesShareVectorsUntilTheLastSourceIsRemoved(t *testing.T) {
 	}
 	if s.count("SELECT count(*) FROM vectors") != 0 || s.count("SELECT count(*) FROM chunks_vec") != 0 {
 		t.Fatal("a delayed result restored a deleted vector")
+	}
+}
+
+func TestPluginSearchFiltersBeforeLimiting(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	repo := s.db.Chunks().Repository()
+	const prefix = "/plugin/example/records/"
+	const current = prefix + "current/"
+	for _, path := range []string{current + "one", prefix + "older/two", "/plugin/other/records/other/three"} {
+		src := chunk.Source{Path: path, Kind: string(domain.KindPlugin)}
+		if err := repo.SaveExtraction(ctx, repoVaultA, src, []chunk.Chunk{{Text: "wolf", Length: 4}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := s.db.Chunks().Search()
+	hits, err := q.FindLexical(ctx, repoVaultA, source.LexicalQuery{Text: "wolf", Kinds: []domain.SourceKind{domain.KindPlugin}, PluginPrefix: prefix, ExcludePrefix: current, Limit: 1})
+	if err != nil || len(hits) != 1 || hits[0].Path != prefix+"older/two" {
+		t.Fatalf("scoped matches: %v, %v", hits, err)
+	}
+	hits, err = q.FindLexical(ctx, repoVaultA, source.LexicalQuery{Text: "wolf", Limit: 10})
+	if err != nil || len(hits) != 0 {
+		t.Fatalf("default matches: %v, %v", hits, err)
+	}
+	name := chunk.Source{Path: prefix + "older/older", Kind: string(domain.KindPlugin)}
+	if err := repo.SaveName(ctx, repoVaultA, name, "Wolf notes"); err != nil {
+		t.Fatal(err)
+	}
+	names, err := s.db.Notes().Queries().GetScopedNameMatches(ctx, repoVaultA, "wolf", 1, []domain.SourceKind{domain.KindPlugin}, prefix, current)
+	if err != nil || len(names) != 1 || names[0].Path != name.Path {
+		t.Fatalf("scoped names: %v, %v", names, err)
+	}
+	if err := repo.RemoveSources(ctx, repoVaultA, string(domain.KindPlugin), []string{name.Path}); err != nil {
+		t.Fatal(err)
+	}
+	names, err = s.db.Notes().Queries().GetScopedNameMatches(ctx, repoVaultA, "wolf", 1, []domain.SourceKind{domain.KindPlugin}, prefix, current)
+	if err != nil || len(names) != 0 {
+		t.Fatalf("deleted names: %v, %v", names, err)
 	}
 }

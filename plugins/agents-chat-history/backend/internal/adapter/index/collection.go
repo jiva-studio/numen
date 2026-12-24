@@ -3,6 +3,7 @@ package index
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 
@@ -31,7 +32,7 @@ func (c Collection) Clear(ctx context.Context, vaultID string) error {
 
 func (c Collection) Publish(ctx context.Context, update ports.Publication) error {
 	if update.IsDeleted {
-		return c.publishSource(ctx, update, ports.Source{Ordinal: -1})
+		return c.publishSource(ctx, update, ports.Source{ID: "", RunID: "", Ordinal: -1, Name: "", Hash: [sha256.Size]byte{}})
 	}
 	for _, source := range update.Sources {
 		if err := c.publishSource(ctx, update, source); err != nil {

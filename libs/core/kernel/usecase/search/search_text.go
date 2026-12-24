@@ -29,6 +29,8 @@ type SearchResultQuery struct {
 	ResultsPerSource int
 	Kinds            []domain.SourceKind
 	PathPrefix       string
+	PluginPrefix     string
+	ExcludePrefix    string
 }
 
 // SearchText finds the search results of a vault matching a query, by keywords and by embedding, with
@@ -57,6 +59,8 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	parameters.Each = getResultsPerSource(q.ResultsPerSource, parameters.Limit)
 	parameters.Kinds = q.Kinds
 	parameters.PathPrefix = q.PathPrefix
+	parameters.PluginPrefix = q.PluginPrefix
+	parameters.ExcludePrefix = q.ExcludePrefix
 	found, err := u.finder.Execute(ctx, v, query, parameters)
 	if err != nil {
 		return nil, err

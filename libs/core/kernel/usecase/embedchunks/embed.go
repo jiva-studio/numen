@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -26,9 +27,10 @@ const chunksPerQuery = 200
 // no vector for the current model, so an interrupted run continues by starting
 // another, and a chunk that has a vector is never selected again.
 type Embed struct {
-	readers vaultport.VaultReaders
-	chunks  VectorQueries
-	vectors VectorRepository
+	PluginReader func() sourceport.PluginReader
+	readers      vaultport.VaultReaders
+	chunks       VectorQueries
+	vectors      VectorRepository
 
 	texts  textport.Readers
 	claim  IndexClaim
@@ -98,7 +100,7 @@ func (u Embed) run(
 	if err != nil {
 		return res, err
 	}
-	source := extractor{files: reader}
+	source := extractor{files: reader, vault: v, pluginReader: u.PluginReader}
 	if source.texts, err = u.texts.Open(v); err != nil {
 		return res, err
 	}

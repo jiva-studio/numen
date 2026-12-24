@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/searchwire"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
@@ -249,7 +251,7 @@ func readKinds(names []string) ([]domain.SourceKind, error) {
 	kinds := make([]domain.SourceKind, len(names))
 	for i, kind := range names {
 		switch one := domain.SourceKind(kind); one {
-		case domain.KindNote, domain.KindFile:
+		case domain.KindNote, domain.KindFile, domain.KindPlugin:
 			kinds[i] = one
 		default:
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid source kind %q: use %q or %q", kind, domain.KindNote, domain.KindFile))
@@ -274,7 +276,7 @@ func (e *searchEndpoint) FindNearestChunks(
 	}
 	found, err := call.search.FindNearestChunks(ctx, call.vault, sourcedomain.NearestQuery{
 		Recipe: req.Msg.GetPlace().GetRecipe(), Vector: req.Msg.GetVector(), Kinds: kinds,
-		PathPrefix: req.Msg.GetPathPrefix(), Limit: int(req.Msg.GetLimit()), Floor: req.Msg.GetFloor(),
+		PluginPrefix: req.Msg.GetPluginPrefix(), ExcludePrefix: req.Msg.GetExcludePrefix(), PathPrefix: req.Msg.GetPathPrefix(), Limit: int(req.Msg.GetLimit()), Floor: req.Msg.GetFloor(),
 	})
 	code, err := answerSearch(ctx, err)
 	if err != nil || code != 0 {
@@ -295,10 +297,14 @@ func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error)
 			return nil, connect.NewError(connect.CodeOutOfRange, fmt.Errorf("the passage of %s at %d+%d, line %d, exceeds the 32-bit range", one.Path, one.Start, one.Length, one.MatchLine))
 		}
 		results[i] = &v1.SearchResult{
+			Target: searchwire.WriteTarget(one.Path, one.Author, one.WrittenAt), Title: one.Title,
 			Path: one.Path, Text: one.Text, PlaceLabel: one.PlaceLabel,
 			ByteRange: &v1.Range{Start: checkedint.ClampInt32(one.Start), End: checkedint.ClampInt32(end)},
 			MatchLine: int32(one.MatchLine),
 			Selector:  string(one.Selector),
+		}
+		if results[i].Target != nil {
+			results[i].Path = ""
 		}
 	}
 	return results, nil
@@ -355,11 +361,25 @@ func writeFloorSource(source plugin.FloorSource) v1.SearchFloorSource {
 }
 
 func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery, error) {
-	kinds, err := readKinds(msg.GetKinds())
+	names := slices.Clone(msg.GetKinds())
+	for i, kind := range names {
+		if kind == "collection" {
+			names[i] = string(domain.KindPlugin)
+		}
+	}
+	kinds, err := readKinds(names)
 	if err != nil {
 		return plugin.SearchResultQuery{}, err
 	}
+	scope, err := searchwire.ReadScope(names, msg.GetCollectionFilter(), msg.GetGroupId())
+	if err != nil {
+		return plugin.SearchResultQuery{}, err
+	}
+	if slices.Contains(kinds, domain.KindPlugin) && scope.Prefix == "" {
+		return plugin.SearchResultQuery{}, connect.NewError(connect.CodeInvalidArgument, plugin.ErrInvalidQuery)
+	}
 	return plugin.SearchResultQuery{
+		PluginPrefix: scope.Prefix, ExcludePrefix: scope.ExcludePrefix,
 		Query: msg.GetQuery(), Limit: int(msg.GetLimit()), ResultsPerSource: int(msg.GetResultsPerSource()),
 		Kinds: kinds, PathPrefix: msg.GetPathPrefix(),
 	}, nil

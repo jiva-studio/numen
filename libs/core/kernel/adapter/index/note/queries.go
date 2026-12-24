@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 
@@ -111,7 +112,13 @@ const mostPerNote = 2
 // already named or a weaker name match. What one note may contribute is
 // settled before the limit applies.
 // note may contribute is settled before the limit is applied.
-func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int) (_ []domain.NameMatch, err error) {
+func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int) ([]domain.NameMatch, error) {
+	return q.GetScopedNameMatches(ctx, vaultID, query, limit, nil, "", "")
+}
+
+func (q *Queries) GetScopedNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int, kinds []domain.SourceKind, prefix, exclude string) (_ []domain.NameMatch, err error) {
+	includeNotes := len(kinds) == 0 || slices.Contains(kinds, domain.KindNote)
+	includePlugins := slices.Contains(kinds, domain.KindPlugin)
 	if limit <= 0 {
 		// The result count is the caller's decision, not a database adapter's; a
 		// missing limit is a caller error.
@@ -132,8 +139,8 @@ func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, qu
 	}
 
 	rows, err := q.db.QueryContext(ctx, titlesSQL,
-		opening, closing, words, vault, limit,
-		opening, closing, words, vault, mostPerNote, limit)
+		opening, closing, words, vault, includeNotes, includePlugins, prefix, prefix, exclude, exclude, exclude, limit,
+		opening, closing, words, vault, includeNotes, mostPerNote, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +152,7 @@ func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, qu
 		var marked, target string
 		var score float64
 		var m domain.NameMatch
-		if err := rows.Scan(&kind, &m.Path, &m.Title, &target, &line, &marked, &score); err != nil {
+		if err := rows.Scan(&kind, &m.Path, &m.Title, &target, &m.FileHash, &line, &marked, &score); err != nil {
 			return nil, err
 		}
 		m.Type = domain.NoteType(target)
