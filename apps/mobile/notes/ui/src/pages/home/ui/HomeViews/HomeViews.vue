@@ -61,16 +61,7 @@ function onOpenChat(id: string): void {
     <template #plex><slot /></template>
     <template #notes>
       <NotesView
-        :files="files"
-        :is-listing="isListing"
-        :recent="recent"
-        :fresh="fresh"
-        :query="query"
-        :text-hits="textHits"
-        :groups="groups"
-        :is-search-pending="isSearchPending"
-        :downloading="downloading"
-        :new-title="newTitle"
+        v-bind="notes"
         @open="onOpenItem"
         @target="emit('open-target', $event)"
         @scope="emit('search-scope', $event)"

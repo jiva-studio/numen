@@ -55,11 +55,6 @@ const items = useVaultItems({
   onFailure: notice.show,
 })
 const search = useSearch(props.files, items.files, props.device.timer, notice.show)
-const textSearch = computed(() => ({
-  hits: search.textHits.value,
-  groups: search.groups.value,
-  isPending: search.isPending.value,
-}))
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,
@@ -69,6 +64,18 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
+const notesView = computed(() => ({
+  files: items.files.value,
+  isListing: items.isListing.value,
+  recent: recent.recent.value,
+  fresh: recent.fresh.value,
+  query: search.query.value,
+  textHits: search.textSearch.value.hits,
+  groups: search.textSearch.value.groups,
+  isSearchPending: search.textSearch.value.isPending,
+  downloading: items.downloading.value,
+  newTitle: newNote.title.value,
+}))
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   timer: props.device.timer,
@@ -127,16 +134,7 @@ function onFindItem(path: string): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :files="items.files.value"
-        :is-listing="items.isListing.value"
-        :recent="recent.recent.value"
-        :fresh="recent.fresh.value"
-        :query="search.query.value"
-        :text-hits="search.textHits.value"
-        :groups="search.groups.value"
-        :is-search-pending="search.isPending.value"
-        :downloading="items.downloading.value"
-        :new-title="newNote.title.value"
+        :notes="notesView"
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
@@ -198,7 +196,7 @@ function onFindItem(path: string): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
-    :text-search="textSearch"
+    :text-search="search.textSearch.value"
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"

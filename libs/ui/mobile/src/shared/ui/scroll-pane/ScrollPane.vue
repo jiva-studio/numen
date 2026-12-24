@@ -83,8 +83,7 @@ function updateEdges(): void {
   overscroll-behavior: contain;
   mask-image: linear-gradient(
     transparent,
-    black var(--top),
-    black calc(100% - var(--bottom)),
+    currentcolor var(--top) calc(100% - var(--bottom)),
     transparent
   );
 }

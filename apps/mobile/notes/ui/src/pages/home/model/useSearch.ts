@@ -41,5 +41,10 @@ export function useSearch(
       ? { scope: scope.value, chats: getChatMatches(collections.value), scrollTop: scrollTop.value }
       : undefined,
   )
-  return { query, isSearching, textHits: excerpts, groups, scope, scrollTop, isPending }
+  const textSearch = computed(() => ({
+    hits: excerpts.value,
+    groups: groups.value,
+    isPending: isPending.value,
+  }))
+  return { query, isSearching, scope, scrollTop, textSearch }
 }
