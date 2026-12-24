@@ -110,6 +110,7 @@ function onFindItem(path: string): void {
   items.focus(path)
 }
 </script>
+
 <template>
   <ScreenSwitch
     :model-value="pages.layer.value"
@@ -234,6 +235,7 @@ function onFindItem(path: string): void {
     @dismiss="notice.dismiss"
   />
 </template>
+
 <style scoped>
 .home-screen {
   position: absolute;

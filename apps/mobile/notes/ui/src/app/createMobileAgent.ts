@@ -6,8 +6,11 @@ export function createMobileAgent(
   getVaultId: () => string,
   readLimitLine: () => Promise<string | undefined>,
 ) {
+  const agent = createAgentApi(createAgentClients(core.transport), readLimitLine)
   return {
-    ...createAgentApi(createAgentClients(core.transport), readLimitLine),
+    ask: agent.ask,
+    listModels: agent.listModels,
+    undo: agent.undo,
     createChatHistory: () => createChatHistoryApi(core.plugins, core.chatHistoryService, getVaultId),
   }
 }
