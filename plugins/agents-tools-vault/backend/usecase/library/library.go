@@ -20,6 +20,8 @@ import (
 
 var errNoLibrary = errors.New("the plugin was given neither text versions nor a search index")
 
+const chatKind = "chat"
+
 var (
 	errChatFolder  = errors.New("chat search cannot be combined with a folder")
 	errCurrentChat = errors.New("searching earlier turns requires an active chat and run")
@@ -103,7 +105,7 @@ func getSearchQuery(in Query) (host.SearchResultQuery, error) {
 		Query: in.Query, Limit: in.Limit, PathPrefix: folder.GetPrefix(in.Folder),
 		Kinds: make([]domain.SourceKind, 0, len(in.Kinds)),
 	}
-	hasChat := slices.Contains(in.Kinds, "chat") || in.IncludeCurrentChat
+	hasChat := slices.Contains(in.Kinds, chatKind) || in.IncludeCurrentChat
 	if hasChat && in.Folder != "" {
 		return host.SearchResultQuery{}, errChatFolder
 	}
@@ -115,19 +117,19 @@ func getSearchQuery(in Query) (host.SearchResultQuery, error) {
 
 func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQuery, error) {
 	if in.IncludeCurrentChat {
-		if in.CurrentChatID == "" || in.RunID == "" || len(in.Kinds) > 0 && !slices.Equal(in.Kinds, []string{"chat"}) {
+		if in.CurrentChatID == "" || in.RunID == "" || len(in.Kinds) > 0 && !slices.Equal(in.Kinds, []string{chatKind}) {
 			return host.SearchResultQuery{}, errCurrentChat
 		}
-		query.Kinds = []domain.SourceKind{"chat"}
+		query.Kinds = []domain.SourceKind{chatKind}
 	}
 	if len(query.Kinds) == 0 {
 		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
 		if in.Folder == "" {
-			query.Kinds = append(query.Kinds, "chat")
+			query.Kinds = append(query.Kinds, chatKind)
 		}
 	}
 	for i, kind := range query.Kinds {
-		if kind == "chat" {
+		if kind == chatKind {
 			query.Kinds[i] = "collection"
 			query.CollectionFilter = getCollectionFilter(in)
 		}
