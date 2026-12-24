@@ -71,7 +71,7 @@ function onAct(): void {
   rotate: -6deg;
 }
 
-.error-screen__sticker :deep(svg) {
+.error-screen__sticker :slotted(svg) {
   inline-size: 3.75rem;
   block-size: 3.75rem;
   stroke-width: 1.75;

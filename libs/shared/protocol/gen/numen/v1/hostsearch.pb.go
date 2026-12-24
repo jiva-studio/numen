@@ -655,9 +655,11 @@ type FindNearestChunksRequest struct {
 	// Limits the search to the sources whose path starts with it, relative to the vault.
 	PathPrefix string `protobuf:"bytes,5,opt,name=path_prefix,json=pathPrefix,proto3" json:"path_prefix,omitempty"`
 	// The floor in cosine similarity, zero where the effective floor of the vault applies.
-	Floor         float64 `protobuf:"fixed64,6,opt,name=floor,proto3" json:"floor,omitempty"`
-	PluginPrefix  string  `protobuf:"bytes,7,opt,name=plugin_prefix,json=pluginPrefix,proto3" json:"plugin_prefix,omitempty"`
-	ExcludePrefix string  `protobuf:"bytes,8,opt,name=exclude_prefix,json=excludePrefix,proto3" json:"exclude_prefix,omitempty"`
+	Floor float64 `protobuf:"fixed64,6,opt,name=floor,proto3" json:"floor,omitempty"`
+	// The common prefix of the plugin sources selected for this query.
+	PluginPrefix string `protobuf:"bytes,7,opt,name=plugin_prefix,json=pluginPrefix,proto3" json:"plugin_prefix,omitempty"`
+	// Sources under this prefix are excluded before limiting candidates.
+	ExcludePrefix string `protobuf:"bytes,8,opt,name=exclude_prefix,json=excludePrefix,proto3" json:"exclude_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

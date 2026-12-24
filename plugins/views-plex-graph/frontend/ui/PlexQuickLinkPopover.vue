@@ -89,7 +89,7 @@ watch(query, (text) => setQuery(text))
 }
 
 /* The frame is centered on the point of the popover by the middle of its search line. */
-.plex-quick-link :deep(.plex-quick-link__frame) {
+.plex-quick-link .plex-quick-link__frame {
   position: absolute;
   margin-inline-start: calc(var(--plex-quick-link-width) / -2);
   margin-block-start: calc(var(--numen-action-size) / -2);
@@ -97,7 +97,7 @@ watch(query, (text) => setQuery(text))
 }
 
 /* The frame takes the color of the relation it makes. */
-.plex-quick-link :deep(.plex-quick-link__frame) {
+.plex-quick-link .plex-quick-link__frame {
   border-color: var(--relation-color);
 }
 </style>

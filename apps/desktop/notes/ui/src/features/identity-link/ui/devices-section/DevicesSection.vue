@@ -105,6 +105,7 @@ function onClose(): void {
 
 .devices__problem {
   margin: 0;
+  padding: 0 1rem 0.75rem;
   font-size: var(--numen-text-2);
   color: var(--numen-alarm);
 }
