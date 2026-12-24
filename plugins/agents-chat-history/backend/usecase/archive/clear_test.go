@@ -35,7 +35,7 @@ func TestClearFencesLateWritesAndRetriesAfterRestart(t *testing.T) {
 		t.Fatal("accepted a partial deletion")
 	}
 	restarted := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
-	chat := restarted.GetArchive("writing")
+	chat := restarted.GetArchive(t.Context(), "writing")
 	if _, err := chat.ListChats(t.Context(), archive.Query{Limit: 20}); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("exposed a partially deleted archive: %v", err)
 	}
