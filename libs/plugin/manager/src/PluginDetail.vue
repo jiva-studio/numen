@@ -261,6 +261,8 @@ function onRunAction(key: string): void {
    of settings and code keeps only its face. */
 .plugin-detail__readme .prose,
 .plugin-detail__readme .prose * {
+  user-select: none;
+  -webkit-user-select: none;
   color: inherit;
   font: inherit;
 }

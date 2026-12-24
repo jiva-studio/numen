@@ -225,9 +225,7 @@ function getMiddle(): Position | null {
   --node-title-size: var(--numen-font-size);
   --node-bare-color: var(--node-title-color);
   --node-icon-color: var(--relation-hue);
-  --node-transition:
-    fill var(--node-fill-motion) var(--numen-easing),
-    stroke var(--plex-move) var(--numen-easing);
+  --node-transition: fill var(--node-fill-motion) var(--numen-easing), stroke var(--plex-move) var(--numen-easing);
 
   cursor: pointer;
 }
