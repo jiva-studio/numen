@@ -17,7 +17,6 @@ import (
 
 const contractSDK = "libs/plugin/sdk-ts"
 
-// readService follows the API variable to the server.NewAPI call that supplied it.
 func readService(site goSite, serverPath string) string {
 	arg := ast.Unparen(site.call.Args[0])
 	if call, ok := arg.(*ast.CallExpr); ok {
@@ -70,7 +69,6 @@ type contractBinding struct {
 	contract string
 }
 
-// readContractBindings reads each provider's service-to-contract map and verifies its manifest.
 func readContractBindings(l layout, served map[string][]servedMethod) ([]contractBinding, []finding) {
 	var bindings []contractBinding
 	var findings []finding
@@ -105,7 +103,6 @@ func readContractBindings(l layout, served map[string][]servedMethod) ([]contrac
 	return bindings, findings
 }
 
-// addContractCalls keeps shared client calls bound to the service that registered each method.
 func addContractCalls(served map[string][]servedMethod, frontends map[string]frontend, bindings []contractBinding) []finding {
 	var findings []finding
 	sdk := frontends[contractSDK]

@@ -38,7 +38,7 @@ func TestSearchMatchesTitlesAndMessagesInTheSelectedChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	hits := findChats(t, a, archive.Search{Query: " wolves "})
-	if len(hits) != 4 || hits[0].ChatID != otherID || hits[0].MessageID != "" || hits[0].Excerpt != "" ||
+	if len(hits) != 4 || hits[0].ChatID != otherID || hits[0].MessageID != "" || hits[0].Excerpt != "Tracks" ||
 		hits[1].ChatID != chatID || hits[1].MessageID != "" || hits[2].MessageID != answerID ||
 		hits[2].Excerpt != "WOLVES follow the trail." || hits[3].MessageID != questionID {
 		t.Fatalf("matches: %+v", hits)
@@ -70,7 +70,7 @@ func TestSearchFindsTheFirstMatchAcrossAnAnswerBoundary(t *testing.T) {
 	}
 }
 
-func TestSearchStopsAtTheResultLimitOnlyAfterFindingMatches(t *testing.T) {
+func TestSearchStopsAtTheResultLimitOnlyAfterFindingHasMatch(t *testing.T) {
 	a, _, _ := createArchive()
 	for i := range 60 {
 		start := createQuestion()
@@ -104,9 +104,9 @@ func TestSearchDoesNotReportAnIncompleteScanAsAnEmptyResult(t *testing.T) {
 	if hits, err := archive.SearchChats(t.Context(), a, archive.Search{Query: "wolves"}); !errors.Is(err, failure) || len(hits) > 0 {
 		t.Fatalf("partial result: %+v, %v", hits, err)
 	}
-	cancelled, cancel := context.WithCancel(t.Context())
+	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := archive.SearchChats(cancelled, a, archive.Search{Query: "wolves"}); !errors.Is(err, context.Canceled) {
+	if _, err := archive.SearchChats(canceled, a, archive.Search{Query: "wolves"}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	for _, query := range []archive.Search{{Query: "wolves", ChatID: "../../vault"}, {Query: strings.Repeat("🐾", 129)}} {
