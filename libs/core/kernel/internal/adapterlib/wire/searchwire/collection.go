@@ -1,3 +1,4 @@
+// Package searchwire translates source filters and search destinations at the RPC boundary.
 package searchwire
 
 import (

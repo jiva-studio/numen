@@ -84,8 +84,7 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, l
 	status := editor.SearchTasks{Tasks: w.Page.Window}
 	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
 	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
-	names := search.NewFindNames(session.Index.Notes().Queries(), session.Kinds)
-	names.PluginReader = searchDeps.PluginReader
+	names := search.NewFindNames(session.Index.Notes().Queries(), session.Kinds, searchDeps.PluginReader)
 	handler := windowsearch.NewHandler(
 		&w.Session.Runtime,
 		names,
