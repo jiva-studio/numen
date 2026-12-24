@@ -63,9 +63,9 @@ watch(input, (field) => field?.select(), { flush: 'post' })
     </template>
     <p v-if="error" role="alert">{{ error }}</p>
     <template #actions>
-      <Button type="button" variant="ghost" :disabled="isSaving" @click="onCancel">{{
-        WORDS.cancel
-      }}</Button>
+      <Button type="button" variant="ghost" :disabled="isSaving" @click="onCancel">
+        {{ WORDS.cancel }}
+      </Button>
       <Button
         type="submit"
         :variant="dialog === 'delete' ? 'danger' : 'solid'"

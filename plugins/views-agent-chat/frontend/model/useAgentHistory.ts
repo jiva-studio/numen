@@ -18,7 +18,12 @@ function getHistoryError() {
   return { code: 'unavailable', message: WORDS.chatUnavailable }
 }
 
-async function restoreLegacy(api: History['api'], page: Page, saved: SavedConversation, tabId: string) {
+async function restoreLegacy(
+  api: History['api'],
+  page: Page,
+  saved: SavedConversation,
+  tabId: string,
+) {
   try {
     if (!saved.chatId) page.state.chatId.value = await getLegacyId(tabId, 'chat')
     if (!page.isClosed()) return await importSavedChat(api, page.state.chatId.value, saved)
@@ -31,8 +36,11 @@ async function restoreLegacy(api: History['api'], page: Page, saved: SavedConver
 function canResume(page: Page) {
   const { state } = page
   if (!state.isArchived.value) return true
-  return !page.pagination.canLoadLater.value && !state.error.value &&
+  return (
+    !page.pagination.canLoadLater.value &&
+    !state.error.value &&
     state.page.value?.messages.at(-1)?.messageId === state.parentId.value
+  )
 }
 
 async function finishInterrupted(api: History['api'], state: State) {
@@ -47,7 +55,11 @@ async function finishInterrupted(api: History['api'], state: State) {
   })
 }
 
-function getTurnStart(state: State, agents: AgentChoice | null, text: string): chathistory.TurnStart {
+function getTurnStart(
+  state: State,
+  agents: AgentChoice | null,
+  text: string,
+): chathistory.TurnStart {
   return {
     chatId: state.chatId.value,
     runId: crypto.randomUUID(),
@@ -60,7 +72,12 @@ function getTurnStart(state: State, agents: AgentChoice | null, text: string): c
   }
 }
 
-async function reserveTurn(api: History['api'], page: Page, agents: AgentChoice | null, text: string) {
+async function reserveTurn(
+  api: History['api'],
+  page: Page,
+  agents: AgentChoice | null,
+  text: string,
+) {
   const { state } = page
   if (!canResume(page)) await page.refresh(true)
   if (page.isClosed() || !canResume(page)) return asFailure(state.error.value ?? getHistoryError())
@@ -124,7 +141,13 @@ function createHistorySession(
     return reserveTurn(api, page, agents, text)
   }
 
-  return { isArchived: state.isArchived, restore, reserve, show: page.show, getLegacy: () => legacy }
+  return {
+    isArchived: state.isArchived,
+    restore,
+    reserve,
+    show: page.show,
+    getLegacy: () => legacy,
+  }
 }
 
 export function useAgentHistory(

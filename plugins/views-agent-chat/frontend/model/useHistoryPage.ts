@@ -84,7 +84,11 @@ export function useHistoryPage(
   let isClosed = false
   let pages: readonly Page[] = []
 
-  function show(opening: ChatOpening, isResuming = false, loaded: readonly Page[] = [opening.page]) {
+  function show(
+    opening: ChatOpening,
+    isResuming = false,
+    loaded: readonly Page[] = [opening.page],
+  ) {
     if (isClosed || opening.page.chat.chatId !== state.chatId.value) return
     request++
     const { page } = opening
@@ -98,7 +102,8 @@ export function useHistoryPage(
     canLoadLater.value = page.hasLater
     state.focus.value = opening.focus
     if (!page.hasLater) state.parentId.value = page.messages.at(-1)?.messageId ?? ''
-    if (isResuming || !conversation.isAnswerPending.value) conversation.turns.value = page.messages.map(readTurn)
+    if (isResuming || !conversation.isAnswerPending.value)
+      conversation.turns.value = page.messages.map(readTurn)
   }
 
   async function read(query: chathistory.MessageQuery) {
@@ -133,7 +138,8 @@ export function useHistoryPage(
     if (!joined) return
     const { page, retained } = joined
     const focus = state.focus.value
-    const keepFocus = focus && page.messages.some((message) => message.messageId === focus.messageId)
+    const keepFocus =
+      focus && page.messages.some((message) => message.messageId === focus.messageId)
     show({ page, ...(keepFocus ? { focus } : {}) }, false, retained)
   }
 

@@ -19,7 +19,10 @@ export function useChatCatalogue(history: Catalogue) {
   async function read(isNextPage: boolean) {
     const current = ++request
     isLoading.value = true
-    const result = await history.listChats({ ...order.value, cursor: isNextPage ? cursor.value : '' })
+    const result = await history.listChats({
+      ...order.value,
+      cursor: isNextPage ? cursor.value : '',
+    })
     if (current !== request) return
     isLoading.value = false
     if (!result.ok) {
@@ -46,7 +49,10 @@ export function useChatCatalogue(history: Catalogue) {
     }
   }
 
-  async function followChanges(changes: ReturnType<Catalogue['watchChanges']>, signal: AbortSignal) {
+  async function followChanges(
+    changes: ReturnType<Catalogue['watchChanges']>,
+    signal: AbortSignal,
+  ) {
     for (;;) {
       const next = await changes.next()
       if (signal.aborted) return

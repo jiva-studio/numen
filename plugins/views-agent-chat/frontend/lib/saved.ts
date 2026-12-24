@@ -70,7 +70,9 @@ export const parseSavedConversation = (saved: JsonValue | undefined): SavedConve
   const turns = value['turns']
   const question = value['question']
   return {
-    ...(typeof value['chatId'] === 'string' ? { chatId: value['chatId'], isArchived: value['isArchived'] === true } : {}),
+    ...(typeof value['chatId'] === 'string'
+      ? { chatId: value['chatId'], isArchived: value['isArchived'] === true }
+      : {}),
     question: typeof question === 'string' ? question : '',
     turns: Array.isArray(turns) ? turns.filter(isSavedTurn) : [],
     model: parseSavedModel(value['model']),

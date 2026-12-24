@@ -15,7 +15,9 @@ export function useHistoryActions(history: History | undefined) {
   const isSaving = ref(false)
   const catalogue = history?.catalogue
   const actions = history?.actions
-  const items = computed(() => getMenuItems(catalogue?.order.value.sort, selected.value !== undefined))
+  const items = computed(() =>
+    getMenuItems(catalogue?.order.value.sort, selected.value !== undefined),
+  )
 
   function onMenu(event: MouseEvent, chat?: Selection) {
     if (!history) return

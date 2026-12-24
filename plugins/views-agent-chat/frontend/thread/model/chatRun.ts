@@ -43,7 +43,9 @@ async function closeUnacknowledgedTurn(history: History, start: chathistory.Turn
   if (!page.ok) return page
   const answer = page.value.messages.find((message) => message.messageId === answerId)
   if (answer?.runId !== runId || answer.status !== 'pending') return asValue(undefined)
-  return write(() => history.turns.finishTurn({ chatId, runId, sequence: 1, status: 'interrupted', text: '' }))
+  return write(() =>
+    history.turns.finishTurn({ chatId, runId, sequence: 1, status: 'interrupted', text: '' }),
+  )
 }
 
 function createChatRun(history: History, start: chathistory.TurnStart): ChatRun {
@@ -61,7 +63,10 @@ function createChatRun(history: History, start: chathistory.TurnStart): ChatRun 
     const page = await history.getMessages({ chatId, messageId: answerId })
     if (!page.ok) return saved
     const answer = page.value.messages.find((message) => message.messageId === answerId)
-    return answer?.runId === runId && answer.status === status && answer.text === text && answer.error === error
+    return answer?.runId === runId &&
+      answer.status === status &&
+      answer.text === text &&
+      answer.error === error
       ? asValue(undefined)
       : saved
   }

@@ -8,13 +8,15 @@ const scope = { pluginId: 'md.numen.agents.chat.history', collection: 'chats' }
 function readHit(hit: SearchHit, isName: boolean): ChatHit[] {
   const { target, title, text, matchRanges } = hit
   if (target.pluginId !== scope.pluginId || target.collection !== scope.collection) return []
-  return [{
-    chatId: target.groupId,
-    title,
-    excerpt: isName ? '' : text,
-    ranges: matchRanges,
-    ...(isName ? {} : { messageId: target.sourceId }),
-  }]
+  return [
+    {
+      chatId: target.groupId,
+      title,
+      excerpt: isName ? '' : text,
+      ranges: matchRanges,
+      ...(isName ? {} : { messageId: target.sourceId }),
+    },
+  ]
 }
 
 export function createChatSearch(search: SearchHost | undefined): ChatSearch {
