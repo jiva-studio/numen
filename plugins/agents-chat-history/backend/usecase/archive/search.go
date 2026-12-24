@@ -83,7 +83,7 @@ func checkSearchRevision(ctx context.Context, a *Archive, revision uint64) error
 func readSearchCatalog(ctx context.Context, a *Archive) (conversation.Catalog, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.records.ReadCatalog(ctx)
+	return getCatalog(ctx, a)
 }
 
 func (s Search) getRows(catalog conversation.Catalog) ([]conversation.Summary, error) {

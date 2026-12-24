@@ -45,7 +45,7 @@ func (q *publicationQueue) readFragment(ctx context.Context, locator publication
 func readCurrentFragment(ctx context.Context, a *Archive, locator publicationLocator, state publicationState) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return "", err
 	}

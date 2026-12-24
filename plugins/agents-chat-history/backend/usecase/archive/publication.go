@@ -106,7 +106,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 	a := q.archive
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return publication{}, publicationState{}, err
 	}
@@ -161,7 +161,7 @@ func (q *publicationQueue) confirm(ctx context.Context, job publication, state p
 	a := q.archive
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return err
 	}

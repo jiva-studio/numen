@@ -80,7 +80,7 @@ func (a *Archive) GetMessages(ctx context.Context, selection Selection) (Page, e
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return Page{}, err
 	}

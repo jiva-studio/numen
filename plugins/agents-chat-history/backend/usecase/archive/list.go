@@ -111,7 +111,7 @@ func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return List{}, err
 	}

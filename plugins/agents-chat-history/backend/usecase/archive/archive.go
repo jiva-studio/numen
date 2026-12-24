@@ -4,8 +4,10 @@ package archive
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
@@ -18,10 +20,17 @@ type Archive struct {
 	changed chan struct{}
 	done    chan struct{}
 	active  map[string]string
+	policy  retention.Policy
+	isOpen  bool
 }
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]string{}}
+	return NewWithRetention(vaultID, records, clock, retention.Policy{})
+}
+
+// NewWithRetention opens a vault with its confirmed retention policy.
+func NewWithRetention(vaultID string, records ports.Records, clock ports.Clock, policy retention.Policy) *Archive {
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]string{}, policy: policy, isOpen: false}
 }
 
 func (a *Archive) notify() {
@@ -46,8 +55,12 @@ func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, positi
 func (a *Archive) Watch(ctx context.Context, revision uint64) (uint64, error) {
 	for {
 		a.mu.Lock()
-		catalog, err := a.records.ReadCatalog(ctx)
+		catalog, err := getCatalog(ctx, a)
 		changed := a.changed
+		var tick <-chan time.Time
+		if err == nil && catalog.Revision == revision && a.policy != (retention.Policy{}) {
+			tick = a.clock.StartTimer(time.Minute)
+		}
 		a.mu.Unlock()
 		if err != nil {
 			return 0, err
@@ -61,6 +74,7 @@ func (a *Archive) Watch(ctx context.Context, revision uint64) (uint64, error) {
 		case <-a.done:
 			return 0, context.Canceled
 		case <-changed:
+		case <-tick:
 		}
 	}
 }
@@ -71,7 +85,7 @@ func (a *Archive) Rename(ctx context.Context, id, title string) error {
 	if !conversation.IsID(id) || conversation.GetTitle(title) == "" {
 		return conversation.ErrInvalid
 	}
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := getCatalog(ctx, a)
 	if err != nil {
 		return err
 	}
@@ -108,10 +122,14 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 	if _, ok := catalog.Chats[id]; !ok {
 		return conversation.ErrMissing
 	}
+	return deleteChat(ctx, a, &catalog, id)
+}
+
+func deleteChat(ctx context.Context, a *Archive, catalog *conversation.Catalog, id string) error {
 	delete(catalog.Chats, id)
 	delete(a.active, id)
 	catalog.Deleted[id] = true
 	catalog.Revision++
 	defer a.notify()
-	return a.records.DeleteChat(ctx, catalog, id)
+	return a.records.DeleteChat(ctx, *catalog, id)
 }
