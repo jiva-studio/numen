@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { getPointerPosition } from '@numen/ui/testing'
 import { getButton, openView } from '@/testing/home'
 import { createHistoryAgent } from '@/testing/home/fixtures/historySearch'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
@@ -40,10 +41,10 @@ export const ScrolledResults: Story = {
     const filters = within(results).getByRole('radio', { name: 'All' })
     const viewport = results.querySelector<HTMLElement>('.scroll-pane__viewport')
     if (!viewport) throw new Error('Missing search results viewport')
-    const top = filters.getBoundingClientRect().top
+    const top = getPointerPosition(filters).clientY
     viewport.scrollTop = 95
     await waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(0))
-    await expect(filters.getBoundingClientRect().top).toBeCloseTo(top, 0)
+    await expect(getPointerPosition(filters).clientY).toBeCloseTo(top, 0)
   },
 }
 
@@ -87,7 +88,7 @@ export const ChatsOnly: Story = {
     await userEvent.click(chats)
     await waitFor(() => expect(chats).toHaveAttribute('aria-checked', 'true'))
     await waitFor(() => expect(within(results).getAllByText('Atlas field guide')).toHaveLength(2))
-    await expect(within(results).queryByText('Work')).toBeNull()
+    await waitFor(() => expect(within(results).queryByText('Work')).toBeNull())
   },
 }
 
@@ -95,10 +96,10 @@ export const SelectedMessage: Story = {
   play: async ({ canvasElement }) => {
     const results = await searchVault(canvasElement)
     await userEvent.click(getButton(results, /Atlas field guide.*Start with/))
-    await waitFor(() => {
+    await waitFor(async () => {
       const message = canvasElement.querySelector('[aria-current="true"][data-message-id]')
-      expect(message).toBeVisible()
-      expect(message).toHaveTextContent('The map stays available')
+      await expect(message).toBeVisible()
+      await expect(message).toHaveTextContent('The map stays available')
     })
   },
 }

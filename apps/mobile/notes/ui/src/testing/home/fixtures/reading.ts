@@ -5,6 +5,7 @@
  */
 import { NOTE_MARKER, NOTE_RELATION, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import type { Entry } from './entries'
+import { getHistoryResults } from './historySearch'
 
 function getSides(entries: readonly Entry[], focus: string) {
   const entry = entries.find((one) => one.path === focus)
@@ -116,4 +117,18 @@ export function findText(entries: readonly Entry[], query: string) {
         .flatMap((word) => findRanges(text, word))
         .sort((first, second) => first.start - second.start),
     }))
+}
+
+export function findSources(
+  entries: readonly Entry[],
+  request: { query: string; kinds: readonly string[] },
+  hasChatResults: boolean,
+) {
+  const selected = entries.filter(
+    (entry) =>
+      !request.kinds.length || request.kinds.includes(entry.path.endsWith('.md') ? 'note' : 'file'),
+  )
+  const chats =
+    hasChatResults && request.kinds.includes('plugin') ? getHistoryResults(request.query) : []
+  return [...chats, ...findText(selected, request.query)]
 }

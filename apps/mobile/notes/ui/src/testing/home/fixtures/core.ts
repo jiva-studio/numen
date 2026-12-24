@@ -12,8 +12,7 @@ import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { findText, findTitles, getGraph } from './reading'
-import { getHistoryResults } from './historySearch'
+import { findSources, findTitles, getGraph } from './reading'
 import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
 
 /** The one health item of the phone: the monthly limit is reached. */
@@ -196,17 +195,7 @@ export function createStoryCore(
       searchText: (request) => {
         if (isFailing('search')) throw new ConnectError('deadline', Code.DeadlineExceeded)
         if (request.mode !== SEARCH_MODE.WORDS) return { results: [] }
-        const entries = getVault().entries.filter(
-          (entry) =>
-            !request.kinds.length ||
-            request.kinds.includes(entry.path.endsWith('.md') ? 'note' : 'file'),
-        )
-        const files = findText(entries, request.query)
-        const chats =
-          trouble.hasChatResults && request.kinds.includes('plugin')
-            ? getHistoryResults(request.query)
-            : []
-        return { results: [...chats, ...files] }
+        return { results: findSources(getVault().entries, request, !!trouble.hasChatResults) }
       },
     },
     vault: {

@@ -79,6 +79,7 @@ function updateEdges(): void {
   --bottom: 0px;
   min-block-size: 0;
   overflow-y: auto;
+  touch-action: pan-y;
   overscroll-behavior: contain;
   mask-image: linear-gradient(
     transparent,

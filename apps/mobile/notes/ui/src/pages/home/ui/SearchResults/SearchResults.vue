@@ -5,25 +5,17 @@
  */
 import { computed } from 'vue'
 import { ListRow } from '@numen/mobile-ui'
-import type { SearchScope, TextSearchHits, VaultFile } from '@/entities/file'
+import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from './SearchGroups.vue'
-import type { SearchGroups as Groups } from './SearchGroups.types'
+import type { SearchResultsProps } from './SearchResults.types'
 import { NewNoteRow } from '@/features/note-create'
 import { getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  files: readonly VaultFile[]
-  query: string
-  textHits: TextSearchHits
-  isSearchPending?: boolean
-  downloading: string
-  newTitle: string
-  groups?: Groups
-}>()
+const props = defineProps<SearchResultsProps>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{

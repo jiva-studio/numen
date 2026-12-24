@@ -68,15 +68,17 @@ export function createHistoryAgent() {
     ask: agent.ask,
     undo: agent.undo,
     listModels: agent.listModels,
-    searchHistory: async (query: string) =>
-      asValue(
-        getHistoryResults(query).map((hit) => ({
-          chatId: hit.target.groupId,
-          messageId: hit.target.sourceId,
-          title: hit.title,
-          excerpt: hit.text,
-          ranges: hit.matchRanges,
-        })),
+    searchHistory: (query: string) =>
+      Promise.resolve(
+        asValue(
+          getHistoryResults(query).map((hit) => ({
+            chatId: hit.target.groupId,
+            messageId: hit.target.sourceId,
+            title: hit.title,
+            excerpt: hit.text,
+            ranges: hit.matchRanges,
+          })),
+        ),
       ),
     createChatHistory: () =>
       createChatHistoryApi(caller, 'test.chat-history.service', () => 'notebook'),

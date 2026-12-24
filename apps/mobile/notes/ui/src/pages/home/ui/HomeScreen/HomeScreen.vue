@@ -55,6 +55,11 @@ const items = useVaultItems({
   onFailure: notice.show,
 })
 const search = useSearch(props.files, items.files, props.device.timer, notice.show)
+const textSearch = computed(() => ({
+  hits: search.textHits.value,
+  groups: search.groups.value,
+  isPending: search.isPending.value,
+}))
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,
@@ -193,11 +198,7 @@ function onFindItem(path: string): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
-    :text-search="{
-      hits: search.textHits.value,
-      groups: search.groups.value,
-      isPending: search.isPending.value,
-    }"
+    :text-search="textSearch"
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"
@@ -245,12 +246,4 @@ function onFindItem(path: string): void {
   />
 </template>
 
-<style scoped>
-.home-screen {
-  position: absolute;
-  inset: 0;
-}
-.home-screen__panel {
-  block-size: 100%;
-}
-</style>
+<style scoped src="./HomeScreen.css"></style>

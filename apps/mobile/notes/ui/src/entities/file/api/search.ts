@@ -39,7 +39,7 @@ function getSourceHits(results: readonly ResultRow[], mode: TextSearchMode, scop
     const target = result.target
     const excerpt = getSearchExcerpt(result.text, mode === 'words' ? result.matchRanges : [])
     if (target) {
-      if ((scope === 'all' || scope === 'chats') && !result.path) {
+      if (KINDS[scope].includes('plugin') && !result.path) {
         collections.push({
           pluginId: target.pluginId,
           collection: target.collection,
@@ -80,7 +80,7 @@ export function createFindSources(
             mode: mode === 'words' ? SEARCH_MODE.WORDS : SEARCH_MODE.MEANING,
             searchId,
             kinds: KINDS[scope],
-            resultsPerSource: scope === 'all' || scope === 'chats' ? HIT_LIMIT : 0,
+            resultsPerSource: KINDS[scope].includes('plugin') ? HIT_LIMIT : 0,
           },
           { signal },
         ),
@@ -92,23 +92,29 @@ export function createFindSources(
           : undefined,
       ])
       const hits = getSourceHits(answer.results, mode, scope)
-      for (const { target, title } of names?.matches ?? []) {
-        if (!target) continue
-        hits.collections.push({
-          pluginId: target.pluginId,
-          collection: target.collection,
-          groupId: target.groupId,
-          sourceId: target.sourceId,
-          title,
-          at: target.at,
-          excerpt: [],
-        })
-      }
+      if (names) addTitles(hits.collections, names.matches)
       return asValue(hits)
     } catch (error) {
       return asFailure(formatCallClause(error))
     } finally {
       signal.removeEventListener('abort', cancel)
     }
+  }
+}
+
+type NameRow = Awaited<ReturnType<MobileClients['search']['searchNames']>>['matches'][number]
+
+function addTitles(collections: CollectionHit[], names: readonly NameRow[]): void {
+  for (const { target, title } of names) {
+    if (!target) continue
+    collections.push({
+      pluginId: target.pluginId,
+      collection: target.collection,
+      groupId: target.groupId,
+      sourceId: target.sourceId,
+      title,
+      at: target.at,
+      excerpt: [],
+    })
   }
 }

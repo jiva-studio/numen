@@ -134,6 +134,15 @@ export function useTextSearch({ search, query, scope, timer, onFailure }: TextSe
   }
   onScopeDispose(stop)
 
+  return { ...useVisibleHits(found, wordsTyped, source, empty), askAgain }
+}
+
+function useVisibleHits(
+  found: Readonly<Ref<SearchResponse>>,
+  wordsTyped: Readonly<Ref<string>>,
+  source: Readonly<Ref<SearchScope>>,
+  empty: SourceHits,
+) {
   const hits = computed(() =>
     found.value.query === wordsTyped.value && found.value.scope === source.value
       ? found.value.hits
@@ -148,5 +157,5 @@ export function useTextSearch({ search, query, scope, timer, onFailure }: TextSe
   )
   const excerpts = computed(() => hits.value.files)
   const collections = computed(() => hits.value.collections)
-  return { excerpts, collections, isPending, askAgain }
+  return { excerpts, collections, isPending }
 }

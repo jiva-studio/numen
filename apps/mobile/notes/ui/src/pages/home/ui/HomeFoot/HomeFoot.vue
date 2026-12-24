@@ -108,14 +108,6 @@ function onAct(id: string): void {
   if (id === 'ok') emit('dismiss-answer')
 }
 
-function onOpenItem(path: string): void {
-  emit('open-item', path)
-}
-
-function onCreateNote(): void {
-  emit('create-note')
-}
-
 function onChooseRole(role: NoteRole): void {
   emit('choose-role', role)
 }
@@ -153,8 +145,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :is-search-pending="textSearch.isPending"
         :downloading="downloading"
         :new-title="newNote.title"
-        @open="onOpenItem"
-        @create="onCreateNote"
+        @open="emit('open-item', $event)"
+        @create="emit('create-note')"
         @scope="emit('search-scope', $event)"
         @target="emit('search-target', $event)"
         @scroll="emit('search-scroll', $event)"
