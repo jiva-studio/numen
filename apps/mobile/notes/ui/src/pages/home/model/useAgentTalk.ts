@@ -137,7 +137,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
   }
 }
 
-function createChatNavigation(options: AgentTalkOptions, talk: ReturnType<typeof useChats>) {
+function createChatNavigation(
+  options: Pick<AgentTalkOptions, 'stack' | 'getScreen' | 'leaveNote' | 'onError' | 'openFile'>,
+  talk: ReturnType<typeof useChats>,
+) {
   const { archive } = talk
   const opener = createChatLinkOpener({
     stack: options.stack,
