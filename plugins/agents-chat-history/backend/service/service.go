@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
@@ -23,8 +24,14 @@ type histories struct {
 	vaults *archive.Vaults
 }
 
+// App receives index events for the mounted archive.
+type App struct {
+	mu     sync.Mutex
+	vaults *archive.Vaults
+}
+
 // Mount exposes the archive to windows over the service declared in the manifest.
-func Mount(s *server.Server) error {
+func (a *App) Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
 		return err
@@ -34,6 +41,9 @@ func Mount(s *server.Server) error {
 		return records.New(client.With(domain.VaultID(id)))
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
+	a.mu.Lock()
+	a.vaults = vaults
+	a.mu.Unlock()
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
 	history := &histories{vaults: vaults}
@@ -47,6 +57,21 @@ func Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
 	server.Stream(methods, api.MethodWatchChanges, history.watchChanges)
 	return methods.Err()
+}
+
+// HandleEvent asks the publication worker to check the indexed collection.
+func (a *App) HandleEvent(ctx context.Context, event string) error {
+	id, ok := host.ReadIndexChangedEvent(event)
+	if !ok {
+		return nil
+	}
+	a.mu.Lock()
+	vaults := a.vaults
+	a.mu.Unlock()
+	if vaults != nil {
+		vaults.CheckIndex(ctx, string(id))
+	}
+	return nil
 }
 
 func (h *histories) getArchive(ctx context.Context, requested string) (*archive.Archive, error) {

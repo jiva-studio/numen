@@ -49,6 +49,7 @@ func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
 	q.isEnabled = v.search.IsEnabled
 	index := &testIndex{generation: 1}
 	q.index = index
+	v.index = index
 	return v, publicationWorker{queue: q}, index
 }
 
@@ -127,5 +128,21 @@ func TestPublicationRebuildsWhenIndexGenerationChanges(t *testing.T) {
 	if len(updates) != 2 || updates[1].Generation != 2 ||
 		len(updates[1].Sources) != 2 {
 		t.Fatalf("generation change: %+v", updates)
+	}
+}
+
+func TestPublicationReadBeforeTheFirstWorkerPass(t *testing.T) {
+	v, worker, index := createPolicyWorker(t)
+	job := sendPublication(t, worker.queue)
+	locator := getPublicationLocator(job, job.Sources[1])
+	locator.Generation = 0
+	worker.queue.setGeneration(0)
+	got, err := v.ReadSource(t.Context(), "writing", locator)
+	if err != nil || got.Text != "Wolves\nDraft outline" || index.opens != 1 {
+		t.Fatalf("initial read: %+v, %v, opens=%d", got, err, index.opens)
+	}
+	v.Configure(map[string]string{"searchEnabled": "false"})
+	if _, err := v.ReadSource(t.Context(), "writing", locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("disabled read: %v", err)
 	}
 }

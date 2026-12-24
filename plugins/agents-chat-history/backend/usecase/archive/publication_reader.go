@@ -12,9 +12,27 @@ import (
 func (v *Vaults) ReadSource(ctx context.Context, vaultID string, locator ports.Locator) (ports.SourceText, error) {
 	v.mu.Lock()
 	q, preference := v.queues[vaultID], v.search
+	hasIndex := v.index != nil
 	v.mu.Unlock()
-	if q == nil || !preference.IsEnabled || v.isClosed() {
+	if !hasIndex || !preference.IsEnabled || v.isClosed() ||
+		!conversation.IsID(locator.ChatID) || !conversation.IsID(locator.SourceID) {
 		return ports.SourceText{}, conversation.ErrConflict
+	}
+	if q == nil {
+		v.GetArchive(ctx, vaultID)
+		v.mu.Lock()
+		q = v.queues[vaultID]
+		v.mu.Unlock()
+	}
+	if q == nil {
+		return ports.SourceText{}, conversation.ErrConflict
+	}
+	generation, err := q.openForRead(ctx)
+	if err != nil {
+		return ports.SourceText{}, err
+	}
+	if locator.Generation == 0 {
+		locator.Generation = generation
 	}
 	source, err := q.readSource(ctx, locator)
 	if err != nil {
@@ -27,6 +45,32 @@ func (v *Vaults) ReadSource(ctx context.Context, vaultID string, locator ports.L
 		return ports.SourceText{}, err
 	}
 	return source, nil
+}
+
+func (q *publicationQueue) openForRead(ctx context.Context) (uint64, error) {
+	q.mu.Lock()
+	generation, changed := q.generation, q.changed
+	if !q.isEnabled || q.needsClear {
+		q.mu.Unlock()
+		return 0, conversation.ErrConflict
+	}
+	q.mu.Unlock()
+	if generation != 0 {
+		return generation, nil
+	}
+	generation, err := q.index.Open(ctx, q.source.vaultID)
+	if err != nil {
+		return 0, err
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if generation == 0 || !q.isEnabled || q.needsClear || (changed != q.changed && q.generation != generation) {
+		return 0, conversation.ErrConflict
+	}
+	if q.generation == 0 {
+		q.reset(generation)
+	}
+	return generation, nil
 }
 
 func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator) (ports.SourceText, error) {
