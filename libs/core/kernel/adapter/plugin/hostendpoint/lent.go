@@ -83,7 +83,7 @@ func (s *Services) GetPluginVaultList() vault.List { return s.getLent().VaultLis
 // GetPluginSearch returns the search index the plugins work, or nil.
 func (s *Services) GetPluginSearch() *SearchAccess { return s.getLent().Search }
 
-// GetPluginSources returns the plugin source services lent to this host.
+// GetPluginSources is nil until the host opens a vault.
 func (s *Services) GetPluginSources() *indexing.PluginSources { return s.getLent().Collections }
 
 // GetPluginWork returns the queue and the list of tasks the plugins use, or nil.
