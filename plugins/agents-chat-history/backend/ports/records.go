@@ -13,11 +13,11 @@ type Clock interface {
 	Now() time.Time
 }
 
-// Records holds the turns and the catalogue of a single vault.
+// Records holds the turns and the catalog of a single vault.
 // Turn positions are zero-based.
 type Records interface {
-	ReadCatalogue(context.Context) (conversation.Catalogue, error)
+	ReadCatalog(context.Context) (conversation.Catalog, error)
 	ReadTurn(context.Context, string, int, bool) (conversation.Turn, error)
-	SaveTurn(context.Context, conversation.Catalogue, int, conversation.Turn) error
-	DeleteChat(context.Context, conversation.Catalogue, string) error
+	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
+	DeleteChat(context.Context, conversation.Catalog, string) error
 }

@@ -9,36 +9,36 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
-func (s Store) recoverCatalogue(ctx context.Context) (conversation.Catalogue, error) {
+func (s Store) recoverCatalog(ctx context.Context) (conversation.Catalog, error) {
 	files, err := s.folder.List(ctx)
 	if err != nil {
-		return conversation.Catalogue{}, err
+		return conversation.Catalog{}, err
 	}
-	found := conversation.Catalogue{Revision: 0, Chats: map[string]conversation.Chat{}, Deleted: map[string]bool{}}
+	found := conversation.Catalog{Revision: 0, Chats: map[string]conversation.Chat{}, Deleted: map[string]bool{}}
 	if err := s.readDeletions(ctx, files, &found); err != nil {
-		return conversation.Catalogue{}, err
+		return conversation.Catalog{}, err
 	}
 	if err := s.readTurns(ctx, files, &found); err != nil {
-		return conversation.Catalogue{}, err
+		return conversation.Catalog{}, err
 	}
 	if len(files) == 0 {
 		return found, nil
 	}
 	if err := s.beginWrite(ctx); err != nil {
-		return conversation.Catalogue{}, err
+		return conversation.Catalog{}, err
 	}
 	for id := range found.Deleted {
 		if err := s.removeFiles(ctx, id); err != nil {
-			return conversation.Catalogue{}, err
+			return conversation.Catalog{}, err
 		}
 	}
 	if err := s.finishWrite(ctx, found); err != nil {
-		return conversation.Catalogue{}, err
+		return conversation.Catalog{}, err
 	}
 	return found, nil
 }
 
-func (s Store) readTurns(ctx context.Context, files []host.StoreFile, found *conversation.Catalogue) error {
+func (s Store) readTurns(ctx context.Context, files []host.StoreFile, found *conversation.Catalog) error {
 	for _, file := range files {
 		id, position, ok := parseTurnName(file.Name)
 		if !ok || found.Deleted[id] {
@@ -60,7 +60,7 @@ func (s Store) readTurns(ctx context.Context, files []host.StoreFile, found *con
 	return nil
 }
 
-func (s Store) readDeletions(ctx context.Context, files []host.StoreFile, found *conversation.Catalogue) error {
+func (s Store) readDeletions(ctx context.Context, files []host.StoreFile, found *conversation.Catalog) error {
 	for _, file := range files {
 		id, ok := strings.CutPrefix(file.Name, "deleted-")
 		if !ok || !conversation.IsID(id) {

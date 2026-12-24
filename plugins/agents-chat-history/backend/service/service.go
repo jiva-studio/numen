@@ -4,7 +4,6 @@ package service
 import (
 	"context"
 	"errors"
-	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -18,11 +17,7 @@ import (
 )
 
 type histories struct {
-	mu       sync.Mutex
-	stores   map[domain.VaultID]*archive.Archive
-	open     func(domain.VaultID) records.Folder
-	clock    ports.Clock
-	lifetime context.Context
+	vaults *archive.Vaults
 }
 
 // Mount exposes the archive to windows over the service declared in the manifest.
@@ -32,15 +27,11 @@ func Mount(s *server.Server) error {
 		return err
 	}
 	client := host.NewStoreClient(endpoint)
-	lifetime, stop := context.WithCancel(context.Background())
-	s.AddCloser(func() error { stop(); return nil })
-	history := &histories{
-		mu:       sync.Mutex{},
-		stores:   map[domain.VaultID]*archive.Archive{},
-		open:     func(id domain.VaultID) records.Folder { return client.With(id) },
-		clock:    clock.System{},
-		lifetime: lifetime,
-	}
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(client.With(domain.VaultID(id)))
+	}, clock.System{})
+	s.AddCloser(vaults.Close)
+	history := &histories{vaults: vaults}
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
 	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
@@ -58,12 +49,7 @@ func (h *histories) getArchive(ctx context.Context, requested string) (*archive.
 	if id == "" || id != domain.VaultID(requested) {
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.stores[id] == nil {
-		h.stores[id] = archive.New(requested, records.New(h.open(id)), h.clock)
-	}
-	return h.stores[id], nil
+	return h.vaults.GetArchive(requested), nil
 }
 
 func getError(err error) error {

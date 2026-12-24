@@ -71,10 +71,6 @@ func (h *histories) watchChanges(ctx context.Context, req api.WatchChangesReques
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	stop := context.AfterFunc(h.lifetime, cancel)
-	defer stop()
-	defer cancel()
 	revision := req.Revision
 	for {
 		next, err := chat.Watch(ctx, revision)

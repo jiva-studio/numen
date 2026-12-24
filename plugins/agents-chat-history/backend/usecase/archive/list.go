@@ -20,7 +20,7 @@ type Query struct {
 	Cursor string
 }
 
-// List is a view of one catalogue revision.
+// List is a view of one catalog revision.
 type List struct {
 	Chats      []conversation.Summary
 	Revision   uint64
@@ -98,7 +98,7 @@ func (a *Archive) getStart(query Query, revision uint64, rows []conversation.Sum
 	return 0, conversation.ErrConflict
 }
 
-// ListChats reads metadata only. A changed catalogue requires a new first page.
+// ListChats reads metadata only. A changed catalog requires a new first page.
 func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	query, err := query.normalize()
 	if err != nil {
@@ -106,23 +106,23 @@ func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return List{}, err
 	}
-	rows := make([]conversation.Summary, 0, len(catalogue.Chats))
-	for _, chat := range catalogue.Chats {
+	rows := make([]conversation.Summary, 0, len(catalog.Chats))
+	for _, chat := range catalog.Chats {
 		rows = append(rows, chat.Summary)
 	}
 	slices.SortFunc(rows, query.compare)
-	start, err := a.getStart(query, catalogue.Revision, rows)
+	start, err := a.getStart(query, catalog.Revision, rows)
 	if err != nil {
 		return List{}, err
 	}
 	end := min(len(rows), start+query.Limit)
-	page := List{Chats: rows[start:end], Revision: catalogue.Revision, NextCursor: ""}
+	page := List{Chats: rows[start:end], Revision: catalog.Revision, NextCursor: ""}
 	if end < len(rows) {
-		page.NextCursor = a.getCursor(query, catalogue.Revision, rows[end-1].ChatID)
+		page.NextCursor = a.getCursor(query, catalog.Revision, rows[end-1].ChatID)
 	}
 	return page, nil
 }

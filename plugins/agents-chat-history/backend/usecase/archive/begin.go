@@ -41,15 +41,15 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	if !start.isValid() {
 		return Receipt{}, conversation.ErrInvalid
 	}
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return Receipt{}, err
 	}
-	if catalogue.Deleted[start.ChatID] {
+	if catalog.Deleted[start.ChatID] {
 		return Receipt{}, conversation.ErrMissing
 	}
-	chat := catalogue.Chats[start.ChatID]
-	receipt := Receipt{IsStarted: false, ChatID: start.ChatID, RunID: start.Reference.RunID, AnswerID: start.Reference.AnswerID, Revision: catalogue.Revision}
+	chat := catalog.Chats[start.ChatID]
+	receipt := Receipt{IsStarted: false, ChatID: start.ChatID, RunID: start.Reference.RunID, AnswerID: start.Reference.AnswerID, Revision: catalog.Revision}
 	if isRetry, err := a.checkStart(ctx, start, chat); err != nil || isRetry {
 		return receipt, err
 	}
@@ -64,7 +64,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	turn := conversation.Turn{Summary: summary, Reference: start.Reference, ParentID: start.ParentID, Question: start.Text,
 		WrittenAt: now, Agent: start.Agent, Model: start.Model, Status: conversation.Pending,
 		Answer: "", AnsweredAt: time.Time{}, Sequence: 0, LastChunk: "", Failure: "", Parts: 0}
-	if err := a.save(ctx, catalogue, len(chat.Turns), turn); err != nil {
+	if err := a.save(ctx, catalog, len(chat.Turns), turn); err != nil {
 		return Receipt{}, err
 	}
 	receipt.IsStarted = true

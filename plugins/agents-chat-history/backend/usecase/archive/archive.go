@@ -9,18 +9,19 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// Archive serializes catalogue reads and commits within the plugin process.
+// Archive serializes catalog reads and commits within the plugin process.
 type Archive struct {
 	vaultID string
 	records ports.Records
 	clock   ports.Clock
 	mu      sync.Mutex
 	changed chan struct{}
+	done    chan struct{}
 	active  map[string]string
 }
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), active: map[string]string{}}
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]string{}}
 }
 
 func (a *Archive) notify() {
@@ -28,35 +29,37 @@ func (a *Archive) notify() {
 	a.changed = make(chan struct{})
 }
 
-func (a *Archive) save(ctx context.Context, catalogue conversation.Catalogue, position int, turn conversation.Turn) error {
-	catalogue.Revision++
-	turn.Summary.Revision = catalogue.Revision
-	chat := catalogue.Chats[turn.Summary.ChatID]
+func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, position int, turn conversation.Turn) error {
+	catalog.Revision++
+	turn.Summary.Revision = catalog.Revision
+	chat := catalog.Chats[turn.Summary.ChatID]
 	chat.Summary = turn.Summary
 	if position == len(chat.Turns) {
 		chat.Turns = append(chat.Turns, turn.Reference)
 	}
-	catalogue.Chats[chat.Summary.ChatID] = chat
+	catalog.Chats[chat.Summary.ChatID] = chat
 	defer a.notify()
-	return a.records.SaveTurn(ctx, catalogue, position, turn)
+	return a.records.SaveTurn(ctx, catalog, position, turn)
 }
 
-// Watch returns the latest catalogue revision when it differs from the caller's revision.
+// Watch returns the latest catalog revision when it differs from the caller's revision.
 func (a *Archive) Watch(ctx context.Context, revision uint64) (uint64, error) {
 	for {
 		a.mu.Lock()
-		catalogue, err := a.records.ReadCatalogue(ctx)
+		catalog, err := a.records.ReadCatalog(ctx)
 		changed := a.changed
 		a.mu.Unlock()
 		if err != nil {
 			return 0, err
 		}
-		if catalogue.Revision != revision {
-			return catalogue.Revision, nil
+		if catalog.Revision != revision {
+			return catalog.Revision, nil
 		}
 		select {
 		case <-ctx.Done():
 			return 0, ctx.Err()
+		case <-a.done:
+			return 0, context.Canceled
 		case <-changed:
 		}
 	}
@@ -68,11 +71,11 @@ func (a *Archive) Rename(ctx context.Context, id, title string) error {
 	if !conversation.IsID(id) || conversation.GetTitle(title) == "" {
 		return conversation.ErrInvalid
 	}
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return err
 	}
-	chat, ok := catalogue.Chats[id]
+	chat, ok := catalog.Chats[id]
 	if !ok {
 		return conversation.ErrMissing
 	}
@@ -86,7 +89,7 @@ func (a *Archive) Rename(ctx context.Context, id, title string) error {
 	}
 	turn.Summary.Title = title
 	turn.Summary.LastModifiedAt = a.clock.Now().UTC()
-	return a.save(ctx, catalogue, pos, turn)
+	return a.save(ctx, catalog, pos, turn)
 }
 
 func (a *Archive) Delete(ctx context.Context, id string) error {
@@ -95,20 +98,20 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 	if !conversation.IsID(id) {
 		return conversation.ErrInvalid
 	}
-	catalogue, err := a.records.ReadCatalogue(ctx)
+	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return err
 	}
-	if catalogue.Deleted[id] {
+	if catalog.Deleted[id] {
 		return nil
 	}
-	if _, ok := catalogue.Chats[id]; !ok {
+	if _, ok := catalog.Chats[id]; !ok {
 		return conversation.ErrMissing
 	}
-	delete(catalogue.Chats, id)
+	delete(catalog.Chats, id)
 	delete(a.active, id)
-	catalogue.Deleted[id] = true
-	catalogue.Revision++
+	catalog.Deleted[id] = true
+	catalog.Revision++
 	defer a.notify()
-	return a.records.DeleteChat(ctx, catalogue, id)
+	return a.records.DeleteChat(ctx, catalog, id)
 }

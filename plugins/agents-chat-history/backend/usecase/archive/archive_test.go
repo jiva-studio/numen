@@ -80,13 +80,23 @@ func TestTwoWindowsCanDispatchAQuestionOnce(t *testing.T) {
 	}
 }
 
-func TestRetryAfterTheCatalogueWriteFailsKeepsTheQuestion(t *testing.T) {
-	a, store, clock := createArchive()
-	store.Refuse("catalogue.json", errors.New("disk full"))
-	if _, err := a.BeginTurn(t.Context(), createQuestion()); err == nil {
-		t.Fatal("the missing catalogue acknowledgement was accepted")
+type failingCatalog struct {
+	*hosttest.Store
+}
+
+func (s failingCatalog) Write(ctx context.Context, name string, content []byte) error {
+	if name == "catalog.json" {
+		return errors.New("disk full")
 	}
-	store.Refuse("catalogue.json", nil)
+	return s.Store.Write(ctx, name, content)
+}
+
+func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
+	_, store, clock := createArchive()
+	a := archive.New("writing", records.New(failingCatalog{store}), clock)
+	if _, err := a.BeginTurn(t.Context(), createQuestion()); err == nil {
+		t.Fatal("the missing catalog acknowledgement was accepted")
+	}
 	restarted := archive.New("writing", records.New(store), clock)
 	receipt, err := restarted.BeginTurn(t.Context(), createQuestion())
 	if err != nil || receipt.IsStarted {
@@ -170,7 +180,7 @@ func TestPartialAnswerSurvivesAStopAndARepeatedChunk(t *testing.T) {
 	}
 }
 
-func TestListReadsOnlyTheCatalogueAndBindsTheCursor(t *testing.T) {
+func TestListReadsOnlyTheCatalogAndBindsTheCursor(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
 	other := createQuestion()
@@ -210,7 +220,7 @@ func TestRenameChangesOnlyTheModificationDate(t *testing.T) {
 	if err := a.Rename(t.Context(), chatID, "A new title"); err != nil {
 		t.Fatal(err)
 	}
-	store.WriteFile("catalogue.json", []byte("{"))
+	store.WriteFile("catalog.json", []byte("{"))
 	page := getPage(t, a, archive.Selection{ChatID: chatID})
 	if page.Summary.Title != "A new title" || !page.Summary.LastMessageAt.Equal(before) || !page.Summary.LastModifiedAt.Equal(clock.Now()) {
 		t.Fatalf("recovered summary: %+v", page.Summary)

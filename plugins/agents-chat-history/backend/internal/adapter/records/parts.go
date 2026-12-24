@@ -15,7 +15,6 @@ func getPartName(id string, position, part int) string {
 	return fmt.Sprintf("part-%s-%016d-%016d.txt", id, position, part)
 }
 
-// writeParts freezes complete prefixes. Only the last part is rewritten as text arrives.
 func (s Store) writeParts(ctx context.Context, position int, turn *conversation.Turn) error {
 	for len(turn.Answer) > partSize {
 		end := partSize

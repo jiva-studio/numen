@@ -42,8 +42,8 @@ type Chat struct {
 	Turns   []Reference `json:"turns"`
 }
 
-// Catalogue is the current revision of one vault.
-type Catalogue struct {
+// Catalog is the current revision of one vault.
+type Catalog struct {
 	Revision uint64          `json:"revision"`
 	Chats    map[string]Chat `json:"chats"`
 	Deleted  map[string]bool `json:"deleted"`
