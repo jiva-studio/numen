@@ -26,6 +26,5 @@ func WithWindowCall(ctx context.Context) context.Context {
 
 // IsWindowCall reports whether the request came from the window endpoint.
 func IsWindowCall(ctx context.Context) bool {
-	isWindow, _ := ctx.Value(windowCallKey{}).(bool)
-	return isWindow
+	return ctx.Value(windowCallKey{}) == true
 }

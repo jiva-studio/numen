@@ -48,8 +48,7 @@ func newHistoryHost() (ToolHost, *historyFixture) {
 		},
 		config: map[string]map[string]any{historyPluginID: {}, mcpPluginID: {}},
 	}
-	host := NewToolHost(nil, f)
-	host.SetHistoryAccess(f, f)
+	host := NewToolHost(nil, f).WithHistoryAccess(f, f)
 	return host, f
 }
 

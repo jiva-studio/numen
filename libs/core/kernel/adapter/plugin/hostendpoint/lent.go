@@ -13,16 +13,17 @@ import (
 // texts, the window, the list of vaults, the search, the queue of work, the log writer and the reads of the audio
 // sessions. What is not lent is nil, and a call that needs it is refused.
 type Lent struct {
-	ModelCalls ModelCalls
-	RowLists   RowLists
-	Vault      *vault.Access
-	Texts      TextVersions
-	Window     WindowControl
-	VaultList  vault.List
-	Search     *SearchAccess
-	Work       WorkQueue
-	Logs       LogWriter
-	Audio      AudioReads
+	ModelCalls  ModelCalls
+	ActiveCalls func(providerID, selector string) (modelcall.ActiveCall, bool)
+	RowLists    RowLists
+	Vault       *vault.Access
+	Texts       TextVersions
+	Window      WindowControl
+	VaultList   vault.List
+	Search      *SearchAccess
+	Work        WorkQueue
+	Logs        LogWriter
+	Audio       AudioReads
 }
 
 // Lender keeps the Lent the services read. It is replaced whole at each change, so a call reads one
@@ -69,13 +70,11 @@ func (s *Services) GetModelCalls() ModelCalls { return s.getLent().ModelCalls }
 
 // GetActiveCall reads a callback's live connection from the model calls in force.
 func (s *Services) GetActiveCall(providerID, selector string) (modelcall.ActiveCall, bool) {
-	calls, ok := s.GetModelCalls().(interface {
-		GetActiveCall(providerID, selector string) (modelcall.ActiveCall, bool)
-	})
-	if !ok {
+	getCall := s.getLent().ActiveCalls
+	if getCall == nil {
 		return modelcall.ActiveCall{}, false
 	}
-	return calls.GetActiveCall(providerID, selector)
+	return getCall(providerID, selector)
 }
 
 // GetCurrentVaultID returns the vault shown by the host, empty when none is open.
