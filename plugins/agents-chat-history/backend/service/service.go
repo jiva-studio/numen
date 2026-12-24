@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
@@ -26,7 +25,6 @@ type histories struct {
 
 // App receives index events for the mounted archive.
 type App struct {
-	mu     sync.Mutex
 	vaults *archive.Vaults
 }
 
@@ -41,9 +39,7 @@ func (a *App) Mount(s *server.Server) error {
 		return records.New(client.With(domain.VaultID(id)))
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
-	a.mu.Lock()
 	a.vaults = vaults
-	a.mu.Unlock()
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
 	history := &histories{vaults: vaults}
@@ -65,11 +61,8 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 	if !ok {
 		return nil
 	}
-	a.mu.Lock()
-	vaults := a.vaults
-	a.mu.Unlock()
-	if vaults != nil {
-		vaults.CheckIndex(ctx, string(id))
+	if a.vaults != nil {
+		a.vaults.CheckIndex(ctx, string(id))
 	}
 	return nil
 }

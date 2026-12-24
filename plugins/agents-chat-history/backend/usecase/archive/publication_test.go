@@ -51,10 +51,10 @@ func sendPublication(t *testing.T, q *publicationQueue) publication {
 	return sent
 }
 
-func finishPublication(t *testing.T, a *Archive, text, status, failure string) {
+func finishPublication(ctx context.Context, t *testing.T, a *Archive, text, status, failure string) {
 	t.Helper()
 	out := Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 1, Text: text, Status: status, Failure: failure, Agent: "", Model: ""}
-	if err := a.FinishTurn(t.Context(), out); err != nil {
+	if err := a.FinishTurn(ctx, out); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -77,7 +77,7 @@ func TestPublicationOnlySendsChangedVisibleText(t *testing.T) {
 		question.Hash != sha256.Sum256([]byte("Wolves\nDraft outline")) {
 		t.Fatalf("question: %+v", question)
 	}
-	finishPublication(t, a, "Visible reply", conversation.Completed, "")
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
 	answer := sendPublication(t, q)
 	if len(answer.Sources) != 1 || answer.Sources[0].ID != publicationAnswer || answer.Sources[0].Name != "" {
 		t.Fatalf("completed answer: %+v", answer)
@@ -106,7 +106,7 @@ func TestPublicationIncludesSettledPartialAnswersWithoutErrors(t *testing.T) {
 			if status == conversation.Failed {
 				failure = "internal error"
 			}
-			finishPublication(t, a, "Visible reply", status, failure)
+			finishPublication(t.Context(), t, a, "Visible reply", status, failure)
 			job := sendPublication(t, q)
 			if len(job.Sources) != 3 || job.Sources[2].Hash != sha256.Sum256([]byte("Visible reply")) {
 				t.Fatalf("settled partial answer: %+v", job)
@@ -118,7 +118,7 @@ func TestPublicationIncludesSettledPartialAnswersWithoutErrors(t *testing.T) {
 func TestPublicationSkipsAnInterruptedAnswerWithoutText(t *testing.T) {
 	q, a := createPublicationQueue(t)
 	sendPublication(t, q)
-	finishPublication(t, a, "", conversation.Interrupted, "")
+	finishPublication(t.Context(), t, a, "", conversation.Interrupted, "")
 	worked, err := q.publishNext(t.Context(), func(_ context.Context, job publication) error {
 		t.Fatalf("published an empty reply: %+v", job)
 		return nil
@@ -133,8 +133,8 @@ func TestPublicationSkipsAnInterruptedAnswerWithoutText(t *testing.T) {
 
 func TestPublicationRetainsTheQuestionWhenAnAnswerArrivesDuringSend(t *testing.T) {
 	q, a := createPublicationQueue(t)
-	_, err := q.publishNext(t.Context(), func(_ context.Context, _ publication) error {
-		finishPublication(t, a, "Visible reply", conversation.Completed, "")
+	_, err := q.publishNext(t.Context(), func(ctx context.Context, _ publication) error {
+		finishPublication(ctx, t, a, "Visible reply", conversation.Completed, "")
 		return nil
 	})
 	if !errors.Is(err, conversation.ErrConflict) {
@@ -148,7 +148,7 @@ func TestPublicationRetainsTheQuestionWhenAnAnswerArrivesDuringSend(t *testing.T
 
 func TestPublicationRetainsRunOrderForRepeatedQuestions(t *testing.T) {
 	q, a := createPublicationQueue(t)
-	finishPublication(t, a, "Visible reply", conversation.Completed, "")
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
 	first := sendPublication(t, q)
 	next := Start{ChatID: publicationChat, ParentID: publicationAnswer, Text: "Wolves\nDraft outline", Agent: "agent",
 		Reference: conversation.Reference{RunID: "00000000-0000-4000-8000-000000000005",
@@ -249,7 +249,7 @@ func TestPublicationDisableCancelsAnOutstandingCall(t *testing.T) {
 func TestPublicationReadsLongRepliesByStableSource(t *testing.T) {
 	q, a := createPublicationQueue(t)
 	text := strings.Repeat("волки 🐺", 7000)
-	finishPublication(t, a, text, conversation.Completed, "")
+	finishPublication(t.Context(), t, a, text, conversation.Completed, "")
 	job := sendPublication(t, q)
 	if len(job.Sources) != 3 || job.Sources[2].ID != publicationAnswer {
 		t.Fatalf("reply publication: %+v", job)
