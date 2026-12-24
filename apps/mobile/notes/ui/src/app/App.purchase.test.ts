@@ -234,6 +234,14 @@ const listReports = (core: PhoneCore): readonly object[] => core.getRequests('Re
 
 const createReport = (purchaseToken: string) => ({ store: 'googlePlay', purchaseToken })
 
+const readThanks = (app: VueWrapper): string => app.find('[data-testid="subscription-thanks"]').text()
+
+async function closeThanks(app: VueWrapper): Promise<void> {
+  expect(readThanks(app)).toContain('You now have the Plus plan')
+  await tap('Done')
+  expect(has(app, 'subscription-thanks')).toBe(false)
+}
+
 async function subscribeToPlus(): Promise<void> {
   await tap(/^Plus/)
   await tap('Subscribe')
@@ -347,6 +355,7 @@ describe('an expired subscription', () => {
 
     await subscribeToPlus()
 
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
     expect(findPlans(app)).toHaveLength(0)
   })
@@ -362,9 +371,10 @@ describe('a purchase', () => {
     expect(core.getRequests('PrepareStorePurchase')).toEqual([{ plan: 'plus-month', store: 'googlePlay' }])
     expect(store.requests).toEqual([{ productId: 'plus', basePlanId: 'monthly', purchaserId: PURCHASER }])
     expect(listReports(core)).toEqual([createReport('invented-token-1')])
+    expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
     expect(findPlans(app)).toHaveLength(0)
-    expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
     expectNoNotice()
   })
 
@@ -407,6 +417,7 @@ describe('a purchase', () => {
 
     store.state.dialogEnd = 'pays'
     await subscribeToPlus()
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
   })
 
@@ -420,6 +431,7 @@ describe('a purchase', () => {
     await tellOfChange(store)
 
     expect(listReports(core)).toEqual([createReport('invented-late')])
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
@@ -433,7 +445,89 @@ describe('a purchase', () => {
     expect(listReports(core)).toEqual([createReport('invented-paid')])
     expect(core.countCalls('PrepareStorePurchase')).toBe(0)
     expect(store.requests).toEqual([])
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
+  })
+})
+
+describe('the thanks for a purchase', () => {
+  it('name the plan, what it gives and the date it renews, and Done closes them', async () => {
+    const { app } = await openSubscription()
+
+    await subscribeToPlus()
+
+    for (const text of ['Thank you', 'All your devices', 'Numen agent', 'Dictation', '20 GB', '5× usage', 'Renews ']) {
+      expect(readThanks(app)).toContain(text)
+    }
+    await closeThanks(app)
+    expect(readPlan(app)).toBe('Plus')
+    await tap('Back')
+    expect(has(app, 'settings-subscription')).toBe(true)
+  })
+
+  it('are not shown for a restored purchase', async () => {
+    const { app, core, store } = await openSubscription({}, { purchases: [PAID_BEFORE] })
+    answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
+
+    await restorePurchases()
+
+    expect(has(app, 'subscription-thanks')).toBe(false)
+    expect(readPlan(app)).toBe('Plus')
+  })
+
+  it('are not shown when the subscription could not be read after the purchase', async () => {
+    const { app, core, store } = await openSubscription()
+    core.state.storePurchase = {
+      ...core.state.storePurchase,
+      report: (purchaseToken) => {
+        store.acknowledge(purchaseToken)
+        return { subscription: PLUS_IN_PLAY }
+      },
+    }
+
+    await subscribeToPlus()
+
+    expect(has(app, 'subscription-thanks')).toBe(false)
+  })
+
+  it('are not shown with the plan known before when the subscription could not be read again', async () => {
+    const { app, core, store } = await startPhone({ subscription: PLUS_IN_PLAY })
+    await openSettings('subscription')
+    core.state.storePurchase = {
+      ...core.state.storePurchase,
+      report: (purchaseToken) => {
+        store.acknowledge(purchaseToken)
+        core.state.subscription = NO_NETWORK
+        return { subscription: PLUS_IN_PLAY }
+      },
+    }
+    store.pay('invented-paid')
+
+    await returnToApp()
+
+    expect(listReports(core)).toEqual([createReport('invented-paid')])
+    expect(has(app, 'subscription-thanks')).toBe(false)
+    expect(readPlan(app)).toBe('Plus')
+  })
+
+  it('lead to the subscription when a purchase is confirmed on another page of the settings', async () => {
+    const { app, store } = await startPhone()
+    await openSettings('appearance')
+    store.pay('invented-paid')
+
+    await returnToApp()
+
+    await closeThanks(app)
+    expect(readPlan(app)).toBe('Plus')
+  })
+
+  it('are not shown over another screen when a purchase is confirmed outside the settings', async () => {
+    const { app, store } = await startPhone()
+    store.pay('invented-paid')
+
+    await returnToApp()
+
+    expect(has(app, 'subscription-thanks')).toBe(false)
   })
 })
 
@@ -445,6 +539,7 @@ describe('a purchase for an identity without a backup', () => {
 
     expect(store.requests).toEqual([{ productId: 'plus', basePlanId: 'monthly', purchaserId: PURCHASER }])
     expect(findSheet()).toBeNull()
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
   })
 })
@@ -545,6 +640,7 @@ describe('a paid purchase the server did not answer', () => {
     await returnToApp()
 
     expect(new Set(listReports(core).map((one) => JSON.stringify(one))).size).toBe(1)
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
@@ -714,6 +810,7 @@ describe('an acknowledged purchase of this identity', () => {
 
     await subscription.answer()
 
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
     expect(has(app, 'restore-purchases')).toBe(false)
     expectNoNotice()
@@ -797,6 +894,7 @@ describe('a paid purchase that was not reported', () => {
 
     await report.answer()
 
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
   })
 
@@ -1161,6 +1259,7 @@ describe('a restore and a purchase', () => {
     endDialog()
     await flushPromises()
     expect(getRestoreRequests(core)).toEqual([])
+    await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
   })
 })

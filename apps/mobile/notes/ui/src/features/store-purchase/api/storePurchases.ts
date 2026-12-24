@@ -45,6 +45,11 @@ export interface StorePurchases {
    * subscription and the usage again. Only the person asks for it.
    */
   restore(purchaseToken: string): Promise<RestoreResult>
+  /**
+   * Calls `listener` each time the server confirmed a new purchase and gave the subscription again; a restore does not
+   * call it. Returns the stop.
+   */
+  watchConfirmed(listener: () => void): () => void
 }
 
 export interface StorePurchaseDeps {
@@ -94,15 +99,8 @@ async function getSettledPurchases(
   return listed
 }
 
-export function createStorePurchases({
-  plugins,
-  service,
-  play,
-  subscription,
-  usage,
-}: StorePurchaseDeps): StorePurchases {
+function createUnconfirmedTokens() {
   const unconfirmed = shallowRef<ReadonlySet<string>>(new Set())
-  const running = new Map<string, Promise<ReportResult>>()
 
   function setUnconfirmed(purchaseToken: string, isWaiting: boolean): void {
     const tokens = new Set(unconfirmed.value)
@@ -111,8 +109,40 @@ export function createStorePurchases({
     unconfirmed.value = tokens
   }
 
+  return { unconfirmed, setUnconfirmed }
+}
+
+function createListeners() {
+  const listeners = new Set<() => void>()
+  return {
+    notify: (): void => {
+      for (const listener of listeners) listener()
+    },
+    watch: (listener: () => void): (() => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+}
+
+export function createStorePurchases({
+  plugins,
+  service,
+  play,
+  subscription,
+  usage,
+}: StorePurchaseDeps): StorePurchases {
+  const { unconfirmed, setUnconfirmed } = createUnconfirmedTokens()
+  const running = new Map<string, Promise<ReportResult>>()
+  const confirmations = createListeners()
+
   async function readAgain(): Promise<void> {
     await Promise.all([subscription.read(), usage.getUsage()])
+  }
+
+  async function finishConfirmed(): Promise<void> {
+    await readAgain()
+    if (subscription.isConfirmed.value) confirmations.notify()
   }
 
   async function sendReport(purchaseToken: string): Promise<ReportResult> {
@@ -123,7 +153,7 @@ export function createStorePurchases({
     )
     setUnconfirmed(purchaseToken, !answer.ok || answer.value.error === 'unknownPurchase')
     if (!answer.ok) return asFailure(answer.error.message)
-    if (answer.value.error === undefined) await readAgain()
+    if (answer.value.error === undefined) await finishConfirmed()
     return asValue(answer.value.error)
   }
 
@@ -151,7 +181,7 @@ export function createStorePurchases({
     const open = listed.filter((one) => !one.isAcknowledged).map((one) => one.purchaseToken)
     const settled = [...known].filter((token) => !open.includes(token))
     for (const token of settled) setUnconfirmed(token, false)
-    if (listed.some((one) => settled.includes(one.purchaseToken))) await readAgain()
+    if (listed.some((one) => settled.includes(one.purchaseToken))) await finishConfirmed()
   }
 
   return {
@@ -176,5 +206,6 @@ export function createStorePurchases({
       return asValue(listed.value.filter((one) => !ended.has(one.purchaseToken)))
     },
     restore,
+    watchConfirmed: confirmations.watch,
   }
 }

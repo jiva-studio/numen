@@ -9,6 +9,7 @@ import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
+import { SubscriptionThanks } from '@/features/subscription-thanks'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import SECTIONS from '../sections.json'
@@ -47,6 +48,7 @@ const sections = computed(() =>
 const page = nav.page
 const section = computed(() => sections.value.find((one) => one.id === page.value))
 const title = computed(() => PAGE_TITLES[page.value] ?? section.value?.title ?? WORDS.settings)
+const boughtPlan = computed(() => (page.value === 'thanks' ? subscription.plan.value : null))
 const footActions = computed(() =>
   page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : getFootActions(page.value),
 )
@@ -122,7 +124,13 @@ function getLanguageName(code: string): string {
 
 <template>
   <PageStack :page="page" :depth="nav.depth.value" data-testid="settings-screen">
-    <SettingsPage :heading="title">
+    <SubscriptionThanks
+      v-if="boughtPlan"
+      :plan="boughtPlan"
+      :date="subscription.state.subscription.value?.date ?? ''"
+      @close="stack.back"
+    />
+    <SettingsPage v-else :heading="title">
       <RootPage
         v-if="page === 'root'"
         :sections="sections"
@@ -167,6 +175,7 @@ function getLanguageName(code: string): string {
 
     <template #chrome>
       <PageFoot
+        v-if="!boughtPlan"
         :back-label="WORDS.back"
         :actions="footActions"
         @back="stack.back"

@@ -1,10 +1,11 @@
 /**
- * Buying the subscription in Google Play over a phone kept in memory: the plans it sells and why it cannot sell one, and
- * restoring a purchase.
+ * Buying the subscription in Google Play over a phone kept in memory: the plans it sells, why it cannot sell one, the
+ * thanks for a bought one, and restoring a purchase.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from './phone'
+import { createPlaySubscription } from './playSubscription'
 import { MIXED_OFFERS } from './playStore'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
@@ -33,6 +34,19 @@ export const PurchaseUnavailable: Story = {
     const canvas = getCanvas(canvasElement)
     await expect(await canvas.findByText("Google Play doesn't allow purchases")).toBeVisible()
     await expect(canvas.queryByTestId('plan')).toBeNull()
+  },
+}
+
+/** The thanks for a bought plan; Done leads to the page of the subscription. */
+export const PurchaseThanks: Story = {
+  args: {
+    setup: { subscription: { ...createPlaySubscription('active'), plan: 'plus-month' } },
+    start: ['subscription', 'thanks'],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await expect(await canvas.findByText('You now have the Plus plan')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
   },
 }
 
