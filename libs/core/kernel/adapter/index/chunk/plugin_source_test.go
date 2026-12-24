@@ -1,10 +1,10 @@
 package chunk_test
 
 import (
-	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
+	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -94,5 +94,35 @@ func TestPluginSearchFiltersBeforeLimiting(t *testing.T) {
 	names, err = s.db.Notes().Queries().GetScopedNameMatches(ctx, repoVaultA, query)
 	if err != nil || len(names) != 0 {
 		t.Fatalf("deleted names: %v, %v", names, err)
+	}
+}
+
+func TestPluginVectorSearchExcludesTheCurrentGroupBeforeTheLimit(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	repo := s.db.Chunks().Repository()
+	const prefix = "/plugin/example/records/"
+	const current = prefix + "current/"
+	const previous = prefix + "previous/one"
+	var vectors []chunk.Vector
+	for _, path := range []string{current + "one", "/plugin/other/records/one/two", previous} {
+		src := chunk.Source{Path: path, Kind: string(domain.KindPlugin)}
+		if err := repo.SaveExtraction(ctx, repoVaultA, src, []chunk.Chunk{{Text: path, Length: len(path)}}); err != nil {
+			t.Fatal(err)
+		}
+		value := s.vectorFor(s.rowsOf(repoVaultA, path)[0], recipe, 0xFF)
+		value.Path = path
+		vectors = append(vectors, value)
+	}
+	if err := repo.SaveVectors(ctx, vectors); err != nil {
+		t.Fatal(err)
+	}
+	q := s.db.Chunks().Search()
+	ids, err := q.FindCoarseCandidates(ctx, repoVaultA, sourcedomain.CoarseQuery{
+		Recipe: recipe, Vector: seedVector(0xFF), Kinds: []domain.SourceKind{domain.KindPlugin},
+		PluginPrefix: prefix, ExcludePrefix: current, Limit: 1,
+	})
+	if err != nil || len(ids) != 1 || ids[0] != chunk.FormatID(vectors[2].Chunk) {
+		t.Fatalf("candidates %v, error %v", ids, err)
 	}
 }
