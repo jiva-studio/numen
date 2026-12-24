@@ -44,7 +44,7 @@ func (n Names) Rank(ctx context.Context, v domain.Vault, q Query) (ParticipantRe
 }
 
 func getLexicalQuery(q Query) sourcedomain.LexicalQuery {
-	return sourcedomain.LexicalQuery{Text: q.Text, Kinds: q.Kinds, Limit: q.Limit, IsGrowing: q.IsGrowing, PathPrefix: q.PathPrefix}
+	return sourcedomain.LexicalQuery{Text: q.Text, Kinds: q.Kinds, Limit: q.Limit, IsGrowing: q.IsGrowing, PathPrefix: q.PathPrefix, PluginPrefix: q.PluginPrefix, ExcludePrefix: q.ExcludePrefix}
 }
 
 // EnclosingResults reads the search results that enclose chunks of a vault.
@@ -76,7 +76,7 @@ func (s Source) Rank(ctx context.Context, v domain.Vault, q Query) (ParticipantR
 	}
 	place := searchsource.Place{VaultID: v.ID, Recipe: described.Recipe()}
 	matches, err := s.source.SearchChunks(ctx, place, searchsource.Query{
-		Text: q.Text, Kinds: q.Kinds, PathPrefix: q.PathPrefix, Limit: q.Limit, Floor: q.Floor,
+		Text: q.Text, Kinds: q.Kinds, PathPrefix: q.PathPrefix, PluginPrefix: q.PluginPrefix, ExcludePrefix: q.ExcludePrefix, Limit: q.Limit, Floor: q.Floor,
 	})
 	if err != nil || len(matches) == 0 {
 		return ParticipantResults{}, err

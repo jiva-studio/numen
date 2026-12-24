@@ -23,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/vaultbridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
@@ -53,6 +54,7 @@ func (c Config) openWindow(
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
+	searchDeps.PluginReader = func() sourceport.PluginReader { return GetPluginSources(install.Endpoints) }
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)

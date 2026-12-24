@@ -7,7 +7,9 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
@@ -141,23 +143,47 @@ func (u inferrer) inferBatch(ctx context.Context, prep preparedBatch) (completed
 // the source again. The most recently opened source is cached, because the
 // chunks of one source are processed together.
 type extractor struct {
-	files     vaultport.VaultReader
-	texts     textport.Texts
-	path      string
-	from      string
-	text      string
-	isIndexed bool
+	vault        domain.Vault
+	pluginReader func() sourceport.PluginReader
+	hash         string
+	files        vaultport.VaultReader
+	texts        textport.Texts
+	path         string
+	from         string
+	text         string
+	isIndexed    bool
 }
 
 func (e *extractor) readText(ctx context.Context, path, from string) (string, bool, error) {
-	if e.path == path && e.from == from {
+	return e.readChunkSource(ctx, domain.SearchResult{Path: path, VersionID: from})
+}
+
+func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResult) (string, bool, error) {
+	path, from := chunk.Path, chunk.VersionID
+	if e.path == path && e.from == from && e.hash == chunk.FileHash {
 		return e.text, e.isIndexed, nil
 	}
 	e.path, e.from, e.text, e.isIndexed = path, from, "", false
 
-	read, err := e.read(ctx, path, from)
+	e.hash = chunk.FileHash
+	var read string
+	var err error
+	if chunk.Kind == domain.KindPlugin {
+		if e.pluginReader == nil {
+			return "", false, nil
+		}
+		reader := e.pluginReader()
+		if reader == nil {
+			return "", false, nil
+		}
+		var text source.PluginText
+		text, err = reader.ReadPluginSource(ctx, e.vault, path, chunk.FileHash)
+		read = text.Text
+	} else {
+		read, err = e.read(ctx, path, from)
+	}
 	switch {
-	case edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
+	case errors.Is(err, source.ErrPluginSourceUnavailable), edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
 		return "", false, nil
 	case err != nil:
 		return "", false, fmt.Errorf("read %s: %w", path, err)

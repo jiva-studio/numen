@@ -15,6 +15,8 @@ type ChunkID string
 // words in this place, positive and comparable only within one query. Each is nil when its
 // search did not reach the place; a similarity of zero or below is a value.
 type SearchResult struct {
+	Title   string
+	Author  string
 	ChunkID ChunkID
 
 	Path string

@@ -17,6 +17,7 @@ WITH hits AS (
     JOIN sources s ON s.id = c.source_id
     WHERE chunks_fts MATCH ?1
       AND c.vault_id = ?2
+      AND s.kind <> 'plugin'
       AND (substr(s.path, 1, length(?4)) = ?4 OR substr(s.path, 1, length(?5)) = ?5)
     ORDER BY rank
     LIMIT ?3
