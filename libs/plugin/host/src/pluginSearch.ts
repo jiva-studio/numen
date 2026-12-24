@@ -34,9 +34,14 @@ function readError(error: unknown) {
 
 /** The search index a plugin reads, over the client of the window. */
 export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
-  searchNames: async ({ query, kinds, limit }) => {
+  searchNames: async ({ query, kinds, limit, collectionFilter }) => {
     try {
-      const answer = await client.searchNames({ query, kinds: [...kinds], limit })
+      const answer = await client.searchNames({
+        query,
+        kinds: [...kinds],
+        limit,
+        ...(collectionFilter ? { collectionFilter } : {}),
+      })
       return asValue(
         answer.matches.flatMap(({ target, title, ranges }) =>
           target ? [readHit({ target, title, text: title, matchRanges: ranges })] : [],
@@ -46,7 +51,7 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
       return readError(error)
     }
   },
-  searchText: async ({ query, kinds, limit, mode, groupId }) => {
+  searchText: async ({ query, kinds, limit, mode, groupId, collectionFilter }) => {
     try {
       const answer = await client.searchText({
         query,
@@ -54,6 +59,7 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
         limit,
         mode: modes[mode],
         groupId: groupId ?? '',
+        ...(collectionFilter ? { collectionFilter } : {}),
       })
       return asValue(
         answer.results.flatMap(({ target, title, text, matchRanges }) =>
@@ -64,29 +70,31 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
       return readError(error)
     }
   },
-  getIndexStats: async () => {
-    const answer = await client.getIndexStats({})
-    switch (answer.error) {
-      case WIRE_ERROR_CODE.UNSPECIFIED:
-        return asValue({
-          recipe: answer.recipe,
-          model: answer.model,
-          dimensions: Number(answer.dimensions),
-          chunkCount: Number(answer.chunkCount),
-          vectorCount: Number(answer.vectorCount),
-          sourceCount: Number(answer.sourceCount),
-          extensions: answer.extensions.map((one) => ({
-            extension: one.extension,
-            sourceCount: Number(one.sourceCount),
-            chunkCount: Number(one.chunkCount),
-          })),
-          databaseBytes: Number(answer.databaseBytes),
-          vectorBytes: Number(answer.vectorBytes),
-        })
-      case WIRE_ERROR_CODE.NO_VAULT:
-        return asFailure({ error: 'noVault', message: 'the window shows no vault' })
-      default:
-        return asFailure({ error: 'noModel', message: 'no embedding model is installed' })
-    }
-  },
+  getIndexStats: () => readIndexStats(client),
 })
+
+async function readIndexStats(client: IndexStatsClient): ReturnType<SearchHost['getIndexStats']> {
+  const answer = await client.getIndexStats({})
+  switch (answer.error) {
+    case WIRE_ERROR_CODE.UNSPECIFIED:
+      return asValue({
+        recipe: answer.recipe,
+        model: answer.model,
+        dimensions: Number(answer.dimensions),
+        chunkCount: Number(answer.chunkCount),
+        vectorCount: Number(answer.vectorCount),
+        sourceCount: Number(answer.sourceCount),
+        extensions: answer.extensions.map((one) => ({
+          extension: one.extension,
+          sourceCount: Number(one.sourceCount),
+          chunkCount: Number(one.chunkCount),
+        })),
+        databaseBytes: Number(answer.databaseBytes),
+        vectorBytes: Number(answer.vectorBytes),
+      })
+    case WIRE_ERROR_CODE.NO_VAULT:
+      return asFailure({ error: 'noVault', message: 'the window shows no vault' })
+    default:
+      return asFailure({ error: 'noModel', message: 'no embedding model is installed' })
+  }
+}

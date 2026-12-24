@@ -50,14 +50,17 @@ func (u *FindNames) Execute(ctx context.Context, v domain.Vault, query string, l
 }
 
 type scopedNameMatches interface {
-	GetScopedNameMatches(ctx context.Context, id domain.VaultID, query string, limit int, kinds []domain.SourceKind, prefix, exclude string) ([]domain.NameMatch, error)
+	GetScopedNameMatches(ctx context.Context, id domain.VaultID, query source.LexicalQuery) ([]domain.NameMatch, error)
 }
 
 func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query string, limit int, scope Parameters) (NameResults, error) {
 	var found []domain.NameMatch
 	var err error
 	if index, ok := u.matches.queries.(scopedNameMatches); ok && len(scope.Kinds) > 0 {
-		found, err = index.GetScopedNameMatches(ctx, v.ID, query, clampWindowLimit(limit), scope.Kinds, scope.PluginPrefix, scope.ExcludePrefix)
+		found, err = index.GetScopedNameMatches(ctx, v.ID, source.LexicalQuery{
+			Text: query, Limit: clampWindowLimit(limit), Kinds: scope.Kinds,
+			PluginPrefix: scope.PluginPrefix, ExcludePrefix: scope.ExcludePrefix,
+		})
 	} else {
 		found, err = u.matches.Execute(ctx, v, query, clampWindowLimit(limit))
 	}
@@ -67,23 +70,12 @@ func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query str
 	paths := make([]string, 0, len(found))
 	matches := found[:0]
 	for _, m := range found {
-		if _, ok := source.ParsePluginPath(m.Path); ok {
-			if u.pluginReader == nil {
-				continue
-			}
-			reader := u.pluginReader()
-			if reader == nil {
-				continue
-			}
-			_, err := reader.ReadPluginSource(ctx, v, m.Path, m.FileHash)
-			if errors.Is(err, source.ErrPluginSourceUnavailable) {
-				continue
-			}
-			if err != nil {
-				return NameResults{}, err
-			}
-		} else {
+		if _, ok := source.ParsePluginPath(m.Path); !ok {
 			paths = append(paths, m.Path)
+		} else if visible, err := u.isPluginNameVisible(ctx, v, m); err != nil {
+			return NameResults{}, err
+		} else if !visible {
+			continue
 		}
 		matches = append(matches, m)
 	}
@@ -92,6 +84,21 @@ func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query str
 		return NameResults{}, err
 	}
 	return NameResults{Matches: matches, TabKinds: kinds}, nil
+}
+
+func (u *FindNames) isPluginNameVisible(ctx context.Context, v domain.Vault, match domain.NameMatch) (bool, error) {
+	if u.pluginReader == nil {
+		return false, nil
+	}
+	reader := u.pluginReader()
+	if reader == nil {
+		return false, nil
+	}
+	_, err := reader.ReadPluginSource(ctx, v, match.Path, match.FileHash)
+	if errors.Is(err, source.ErrPluginSourceUnavailable) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // FindTextOutput are the search results found and, for the notes they were read from, what each note is

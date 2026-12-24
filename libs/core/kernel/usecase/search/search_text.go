@@ -56,7 +56,7 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	}
 	parameters := GetTypingParameters(Hybrid, min(max(q.Limit, 0), MaxSearchedResults))
 	parameters.IsGrowing = false
-	parameters.Each = getResultsPerSource(q.ResultsPerSource, parameters.Limit)
+	parameters.Each = GetResultsPerSource(q.ResultsPerSource, parameters.Limit)
 	parameters.Kinds = q.Kinds
 	parameters.PathPrefix = q.PathPrefix
 	parameters.PluginPrefix = q.PluginPrefix
@@ -71,7 +71,8 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	return found, nil
 }
 
-func getResultsPerSource(perSource, limit int) int {
+// GetResultsPerSource clamps the per-source limit to the query limit.
+func GetResultsPerSource(perSource, limit int) int {
 	if perSource <= 0 {
 		perSource = DefaultSearchedResultsPerSource
 	}

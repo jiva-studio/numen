@@ -20,16 +20,11 @@ type Scope struct {
 }
 
 func ReadScope(names []string, filter *v1.CollectionFilter, group string) (Scope, error) {
-	var scope Scope
-	for _, name := range names {
-		kind := domain.SourceKind(name)
-		switch kind {
-		case domain.KindNote, domain.KindFile, domain.KindPlugin:
-			scope.Kinds = append(scope.Kinds, kind)
-		default:
-			return Scope{}, getInvalidScopeError()
-		}
+	kinds, err := readKinds(names)
+	if err != nil {
+		return Scope{}, err
 	}
+	scope := Scope{Kinds: kinds}
 	if !slices.Contains(scope.Kinds, domain.KindPlugin) {
 		if filter != nil || group != "" {
 			return Scope{}, getInvalidScopeError()
@@ -58,6 +53,19 @@ func ReadScope(names []string, filter *v1.CollectionFilter, group string) (Scope
 		scope.ExcludePrefix = prefix + "/"
 	}
 	return scope, nil
+}
+
+func readKinds(names []string) ([]domain.SourceKind, error) {
+	kinds := make([]domain.SourceKind, 0, len(names))
+	for _, name := range names {
+		switch kind := domain.SourceKind(name); kind {
+		case domain.KindNote, domain.KindFile, domain.KindPlugin:
+			kinds = append(kinds, kind)
+		default:
+			return nil, getInvalidScopeError()
+		}
+	}
+	return kinds, nil
 }
 
 func getInvalidScopeError() error {

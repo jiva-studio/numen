@@ -149,10 +149,6 @@ func (u Search) ExecuteByName(ctx context.Context, nameOrPath, query string, p P
 // A nil `texts` means only notes return their text.
 // `status` receives whether the search sources answer.
 func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.Readers, sources []Participant, status SourceStatus) Search {
-	return NewWithPlugins(queries, readers, texts, sources, status, nil)
-}
-
-func NewWithPlugins(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.Readers, sources []Participant, status SourceStatus, plugins func() sourceport.PluginReader) Search {
 	if status.ReportFailure == nil {
 		status.ReportFailure = func(error) {}
 	}
@@ -163,7 +159,6 @@ func NewWithPlugins(queries LexicalQueries, readers vaultport.VaultReaders, text
 		texts = noTextReaders{}
 	}
 	return Search{
-		pluginReader: plugins,
 		words:        NewWords(queries),
 		names:        NewNames(queries),
 		sources:      newExternalSources(sources),
@@ -172,6 +167,12 @@ func NewWithPlugins(queries LexicalQueries, readers vaultport.VaultReaders, text
 		status:       status,
 		Extractors:   defaultExtractors,
 	}
+}
+
+// WithPluginReader supplies the owners of plugin sources.
+func (u Search) WithPluginReader(reader func() sourceport.PluginReader) Search {
+	u.pluginReader = reader
+	return u
 }
 
 // Execute asks the participants the parameters name, merges their rankings by rank,
