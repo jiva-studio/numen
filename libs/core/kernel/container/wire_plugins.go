@@ -227,7 +227,8 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 
 func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision, lender *hostendpoint.Lender) {
 	services := hostendpoint.NewServices(lender.Get)
-	access := historyaccess.NewAccess(management.Registry, services, management.Settings)
+	source := historyaccess.Source{GetCurrentVaultID: services.GetCurrentVaultID, GetActiveCall: services.GetActiveCall}
+	access := historyaccess.NewAccess(management.Registry, source, management.Settings)
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry).WithHistoryAccess(access)
 	manifests := pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }

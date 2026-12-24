@@ -16,9 +16,10 @@ import (
 
 var errHistoryAccess = errors.New("chat history is unavailable to the caller")
 
-type Source interface {
-	GetCurrentVaultID() domain.VaultID
-	GetActiveCall(providerID, selector string) (modelcall.ActiveCall, bool)
+// Source reads the current vault and the live invocation of a provider.
+type Source struct {
+	GetCurrentVaultID func() domain.VaultID
+	GetActiveCall     func(providerID, selector string) (modelcall.ActiveCall, bool)
 }
 
 type Settings interface {
@@ -71,7 +72,7 @@ func (h Access) GetHistoryAccess(ctx context.Context, callerID, selector string)
 }
 
 func (h Access) isTrustedCaller(caller plugindomain.Caller, callerID, selector string) bool {
-	return callerID != "" && caller.PluginID == callerID && h.history != nil && h.settings != nil &&
+	return callerID != "" && caller.PluginID == callerID && h.settings != nil &&
 		(caller.ConnectionID == "" || selector == "" || caller.ConnectionID == selector) &&
 		h.registry.IsEnabled(callerID)
 }
