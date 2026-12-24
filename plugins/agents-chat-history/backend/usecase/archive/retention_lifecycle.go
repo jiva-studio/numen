@@ -9,6 +9,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
+// GetRetention returns the confirmed device setting, including after a cleanup failure.
+func (v *Vaults) GetRetention() retention.Policy {
+	v.retention.mu.Lock()
+	defer v.retention.mu.Unlock()
+	return v.retention.policy
+}
+
 // SetRetention restores the confirmed device setting before any vault opens.
 func (v *Vaults) SetRetention(ctx context.Context, registry ports.VaultList, policy retention.Policy) error {
 	v.retention.mu.Lock()

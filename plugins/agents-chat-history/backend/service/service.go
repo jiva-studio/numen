@@ -14,18 +14,29 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/index"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
 type histories struct {
-	vaults *archive.Vaults
+	vaults    *archive.Vaults
+	retention deviceRetention
 }
 
 // Mount exposes the archive to windows over the service declared in the manifest.
 func Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
+	if err != nil {
+		return err
+	}
+	directory, err := s.GetDataDir()
+	if err != nil {
+		return err
+	}
+	store := policyfile.New(directory)
+	policy, err := store.Read()
 	if err != nil {
 		return err
 	}
@@ -36,7 +47,8 @@ func Mount(s *server.Server) error {
 	s.AddCloser(vaults.Close)
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
-	history := &histories{vaults: vaults}
+	history := &histories{vaults: vaults, retention: deviceRetention{registry: host.NewHost(endpoint).Vaults, store: store}}
+	history.restoreRetention(policy)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
@@ -47,6 +59,10 @@ func Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodGetMessages, history.getMessages)
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
+	server.Handle(methods, api.MethodGetRetention, history.getRetention)
+	server.Handle(methods, api.MethodPreviewRetention, history.previewRetention)
+	server.Handle(methods, api.MethodConfirmRetention, history.confirmRetention)
+	server.Handle(methods, api.MethodRefreshRetention, history.refreshRetention)
 	server.Stream(methods, api.MethodWatchChanges, history.watchChanges)
 	return methods.Err()
 }
