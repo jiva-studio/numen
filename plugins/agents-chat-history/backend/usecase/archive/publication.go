@@ -83,17 +83,13 @@ func (q *publicationQueue) send(ctx context.Context, publish func(context.Contex
 	}
 	err := publish(ctx, job)
 	if errors.Is(err, conversation.ErrConflict) {
-		q.forget(job)
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		if q.generation == job.Generation {
+			delete(q.accepted, job.ChatID)
+		}
 	}
 	return err
-}
-
-func (q *publicationQueue) forget(job publication) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.generation == job.Generation {
-		delete(q.accepted, job.ChatID)
-	}
 }
 
 func (q *publicationQueue) start(ctx context.Context) (context.Context, context.CancelFunc) {
