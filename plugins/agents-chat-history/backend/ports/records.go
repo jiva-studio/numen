@@ -18,6 +18,7 @@ type Clock interface {
 type Records interface {
 	ReadCatalog(context.Context) (conversation.Catalog, error)
 	ReadTurn(context.Context, string, int, bool) (conversation.Turn, error)
+	ReadPart(context.Context, string, int, int) (string, error)
 	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
 	DeleteChat(context.Context, conversation.Catalog, string) error
 }

@@ -95,7 +95,7 @@ func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 	_, store, clock := createArchive()
 	a := archive.New("writing", records.New(failingCatalog{store}), clock)
 	if _, err := a.BeginTurn(t.Context(), createQuestion()); err == nil {
-		t.Fatal("the missing catalog acknowledgement was accepted")
+		t.Fatal("the missing catalog acknowledgment was accepted")
 	}
 	restarted := archive.New("writing", records.New(store), clock)
 	receipt, err := restarted.BeginTurn(t.Context(), createQuestion())

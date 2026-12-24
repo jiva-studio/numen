@@ -52,6 +52,7 @@ type field struct {
 
 // tsCall is one call of a JSON method that a plugin frontend makes.
 type tsCall struct {
+	Service  string `json:"service,omitempty"`
 	Method   string `json:"method"`
 	Place    string `json:"place"`
 	Request  shape  `json:"request"`
@@ -73,6 +74,7 @@ type frontend struct {
 
 // servedMethod is a JSON method a plugin backend serves, with what its request and response send.
 type servedMethod struct {
+	service  string
 	name     string
 	request  shape
 	response shape
@@ -277,6 +279,7 @@ func (x goIndex) readSite(site goSite, l layout) (plugin string, methods []serve
 		}
 		builder := shapeBuilder{bindings: method.bindings}
 		methods = append(methods, servedMethod{
+			service:  readService(site, l.serverPath),
 			name:     method.name,
 			request:  builder.getShape(instance.TypeArgs.At(0), nil),
 			response: builder.getShape(instance.TypeArgs.At(1), nil),
@@ -398,7 +401,9 @@ func compareAPIs(served map[string][]servedMethod, frontends map[string]frontend
 }
 
 func compareCall(dir string, call tsCall, methods []servedMethod) []finding {
-	matching := slices.DeleteFunc(slices.Clone(methods), func(one servedMethod) bool { return one.name != call.Method })
+	matching := slices.DeleteFunc(slices.Clone(methods), func(one servedMethod) bool {
+		return one.name != call.Method || call.Service != "" && one.service != call.Service
+	})
 	if len(matching) == 0 {
 		return []finding{{place: path.Join(dir, call.Place), text: "the frontend calls " + call.Method + ", which the backend does not serve"}}
 	}
@@ -467,8 +472,14 @@ func runAPITypes(t *testing.T, pkgs []*packages.Package, l layout) ([]finding, c
 		t.Fatal(err)
 	}
 	dirs[l.phoneDir] = phoneRoot
+	contracts, contractFindings := readContractBindings(l, served)
+	findings = append(findings, contractFindings...)
+	if len(contracts) > 0 {
+		dirs[contractSDK] = filepath.Join(l.root, filepath.FromSlash(contractSDK))
+	}
 	frontends := readFrontends(t, l.root, dirs)
 	addPhoneCalls(served, frontends, frontends[l.phoneDir], l.phoneDir)
+	findings = append(findings, addContractCalls(served, frontends, contracts)...)
 	compared, count := compareAPIs(served, frontends)
 	findings = append(findings, compared...)
 	slices.SortFunc(findings, func(a, b finding) int {
