@@ -35,6 +35,9 @@ func (c *Catalog) ListTools(ctx context.Context, callerID string) []*v1.PluginTo
 	allowed := c.listAllowedTools(ctx, callerID)
 	specs := make([]*v1.PluginTool, 0, len(allowed))
 	for _, one := range allowed {
+		if !c.canListHistoryTool(ctx, callerID, one) {
+			continue
+		}
 		specs = append(specs, one.spec)
 	}
 	return specs
@@ -52,7 +55,7 @@ func (c *Catalog) CallTool(ctx context.Context, callerID string, call *v1.CallTo
 		record.response = &v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}
 	} else {
 		record.pluginID = allowed[index].pluginID
-		record.response, record.err = c.plugins.callTool(ctx, allowed[index], call)
+		record.response, record.err = c.callAllowedTool(ctx, callerID, allowed[index], call)
 	}
 	record.duration = c.clock.Now().Sub(started)
 	writeCall(c.out, record)
