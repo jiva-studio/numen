@@ -114,8 +114,6 @@ export const WORDS = {
   changePlan: 'Change plan',
   currentPlan: 'Current plan',
   plan: 'Plan',
-  planName: (name: string, isYearly: boolean): string =>
-    `${name} ${isYearly ? 'yearly' : 'monthly'}`,
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',

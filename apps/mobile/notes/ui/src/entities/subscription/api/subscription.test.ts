@@ -131,7 +131,7 @@ describe('the kept subscription', () => {
 
     const restarted = phone.start()
     await flushPromises()
-    expect(restarted.known.value?.subscription?.date).toBe('12 March 2027')
+    expect(restarted.known.value?.subscription?.date).toBe('12/03/2027')
 
     phone.identity = asValue(BAKER)
     restarted.reloadForIdentity()

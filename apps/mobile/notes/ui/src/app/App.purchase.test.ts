@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import { COMPUTER_WORDS } from '@/shared/testing/identityCore'
-import { openSettings, tap, tapTestId } from '@/testing/settings/appScreen'
+import { openSettings, readPlan, tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSubscription, PLANS } from '@/testing/settings/phone'
 import {
   createPhoneCore,
@@ -347,7 +347,7 @@ describe('an expired subscription', () => {
 
     await subscribeToPlus()
 
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expect(findPlans(app)).toHaveLength(0)
   })
 })
@@ -362,7 +362,7 @@ describe('a purchase', () => {
     expect(core.getRequests('PrepareStorePurchase')).toEqual([{ plan: 'plus-month', store: 'googlePlay' }])
     expect(store.requests).toEqual([{ productId: 'plus', basePlanId: 'monthly', purchaserId: PURCHASER }])
     expect(listReports(core)).toEqual([createReport('invented-token-1')])
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expect(findPlans(app)).toHaveLength(0)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
     expectNoNotice()
@@ -407,7 +407,7 @@ describe('a purchase', () => {
 
     store.state.dialogEnd = 'pays'
     await subscribeToPlus()
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
   })
 
   it('is reported after a rejected purchase when Google sends a change', async () => {
@@ -420,7 +420,7 @@ describe('a purchase', () => {
     await tellOfChange(store)
 
     expect(listReports(core)).toEqual([createReport('invented-late')])
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
 
@@ -433,7 +433,7 @@ describe('a purchase', () => {
     expect(listReports(core)).toEqual([createReport('invented-paid')])
     expect(core.countCalls('PrepareStorePurchase')).toBe(0)
     expect(store.requests).toEqual([])
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
   })
 })
 
@@ -445,7 +445,7 @@ describe('a purchase for an identity without a backup', () => {
 
     expect(store.requests).toEqual([{ productId: 'plus', basePlanId: 'monthly', purchaserId: PURCHASER }])
     expect(findSheet()).toBeNull()
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
   })
 })
 
@@ -545,7 +545,7 @@ describe('a paid purchase the server did not answer', () => {
     await returnToApp()
 
     expect(new Set(listReports(core).map((one) => JSON.stringify(one))).size).toBe(1)
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
 
@@ -576,7 +576,7 @@ describe('an identity that has a subscription', () => {
 
     expect(core.countCalls('PrepareStorePurchase')).toBe(1)
     expect(store.requests).toEqual([])
-    expect(app.text()).toContain('Max monthly')
+    expect(readPlan(app)).toBe('Max')
     expect(findPlans(app)).toHaveLength(0)
     expectNoNotice()
   })
@@ -588,7 +588,7 @@ describe('an identity that has a subscription', () => {
     await subscribeToPlus()
 
     expect(listReports(core)).toHaveLength(1)
-    expect(app.text()).toContain('Max monthly')
+    expect(readPlan(app)).toBe('Max')
     expect(findPlans(app)).toHaveLength(0)
     expectNoNotice()
   })
@@ -714,7 +714,7 @@ describe('an acknowledged purchase of this identity', () => {
 
     await subscription.answer()
 
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expect(has(app, 'restore-purchases')).toBe(false)
     expectNoNotice()
   })
@@ -797,7 +797,7 @@ describe('a paid purchase that was not reported', () => {
 
     await report.answer()
 
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
   })
 
   it('is each reported when there are two', async () => {
@@ -912,7 +912,7 @@ describe('a restore', () => {
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expect(findPlans(app)).toHaveLength(0)
     expect(core.countCalls('GetUsage')).toBe(usageReads + 1)
     expect(findSheet()).toBeNull()
@@ -928,7 +928,7 @@ describe('a restore', () => {
 
     await restorePurchases()
 
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
 
@@ -937,12 +937,12 @@ describe('a restore', () => {
     const storePurchase = { prepare: () => NO_NETWORK, report }
     const { app, core, store } = await openSubscription({ storePurchase }, { purchases: [PAID] })
     answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
-    expect(app.text()).not.toContain('Plus monthly')
+    expect(readPlan(app)).toBe('')
 
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
   })
 
   it('of a subscription on hold shows the failed payment and the row that updates it', async () => {
@@ -974,7 +974,7 @@ describe('a restore', () => {
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toEqual(['invented-first', 'invented-second', 'invented-third'].map(createReport))
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
 
@@ -994,7 +994,7 @@ describe('a restore', () => {
     answerRestore(core, store, { 'invented-paid': PLUS_IN_PLAY })
     await restorePurchases()
     expect(getRestoreRequests(core)).toHaveLength(2)
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
     expectNoNotice()
   })
 
@@ -1096,7 +1096,7 @@ describe('a restore and what the page shows already', () => {
     await restorePurchases()
 
     expect(getRestoreRequests(core)).toEqual([createReport('invented-paid')])
-    expect(app.text()).toContain('Max monthly')
+    expect(readPlan(app)).toBe('Max')
     expect(has(app, 'restore-purchases')).toBe(false)
     expect(findSheet()).toBeNull()
     expectNoNotice()
@@ -1161,7 +1161,7 @@ describe('a restore and a purchase', () => {
     endDialog()
     await flushPromises()
     expect(getRestoreRequests(core)).toEqual([])
-    expect(app.text()).toContain('Plus monthly')
+    expect(readPlan(app)).toBe('Plus')
   })
 })
 

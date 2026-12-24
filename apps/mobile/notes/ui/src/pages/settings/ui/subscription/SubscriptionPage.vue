@@ -50,10 +50,7 @@ const isManagedInGooglePlay = computed(
 const isPaymentFailed = computed(() => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold')
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
-const planName = computed(() => {
-  const plan = props.sub.plan.value
-  return plan ? WORDS.planName(plan.name, plan.isYearly) : ''
-})
+const planName = computed(() => props.sub.plan.value?.name ?? '')
 const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
 const isRestoreShown = computed(() => isBuying.value && !(notice.value && isStoreUnavailable(notice.value)))
@@ -75,7 +72,7 @@ function onManage(): void {
 
 <template>
   <SubscriptionPlaceholder v-if="!isKnown" card="plan" data-testid="subscription-placeholder" />
-  <PageNote v-else-if="isBuying" :class="{ 'subscription-page__arrived': isAwaited }">
+  <PageNote v-else-if="isBuying" is-intro :class="{ 'subscription-page__arrived': isAwaited }">
     {{ WORDS.noSubscriptionText }}
   </PageNote>
   <SettingsGroup

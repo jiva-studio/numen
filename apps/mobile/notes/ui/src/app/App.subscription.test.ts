@@ -13,6 +13,7 @@ import {
   listRowElements,
   openSettings,
   readLine,
+  readPlan,
   tap,
   tapTestId,
 } from '@/testing/settings/appScreen'
@@ -156,7 +157,7 @@ describe('a subscription never read', () => {
 
     await answers.answer()
     expect(has(app, 'subscription-placeholder')).toBe(false)
-    expect(app.text()).toContain('Plus yearly')
+    expect(readPlan(app)).toBe('Plus')
     expect(has(app, 'usage-placeholder')).toBe(true)
 
     await usage.answer()
@@ -228,17 +229,17 @@ describe('the kept subscription', () => {
     const answers = core.hold('GetSubscription', 'ListPlans')
 
     await openSettings()
-    expect(readLine(app, 'subscription')).toBe('Plus yearly')
+    expect(readLine(app, 'subscription')).toBe('Plus')
     const rows = listRowElements(app)
     await tapTestId('settings-subscription')
-    expect(app.text()).toContain('Plus yearly')
-    expect(app.text()).toContain('12 March 2027')
+    expect(readPlan(app)).toBe('Plus')
+    expect(app.text()).toContain('12/03/2027')
     expect(app.text()).toContain('12.4 GB of 20 GB')
     expect(app.get('[data-testid="usage"]').text()).toContain('42%')
     await tap('Back')
 
     await answers.answer()
-    expect(readLine(app, 'subscription')).toBe('Max yearly')
+    expect(readLine(app, 'subscription')).toBe('Max')
     expect(listRowElements(app)).toHaveLength(rows.length)
     await tapTestId('settings-subscription')
     expect(app.text()).toContain('1 GB of 20 GB')
@@ -251,8 +252,8 @@ describe('the kept subscription', () => {
     for (let start = 0; start < 2; start++) {
       const app = await startApp(core)
       await openSettings('subscription')
-      expect(app.text()).toContain('Plus yearly')
-      expect(app.text()).toContain('12 March 2027')
+      expect(readPlan(app)).toBe('Plus')
+      expect(app.text()).toContain('12/03/2027')
       expect(app.get('[data-testid="usage"]').text()).toContain('42%')
     }
   })
@@ -264,7 +265,7 @@ describe('the kept subscription', () => {
 
     await openSettings('subscription')
 
-    expect(app.text()).toContain('Plus yearly')
+    expect(readPlan(app)).toBe('Plus')
     expect(app.text()).toContain('1 GB of 20 GB')
   })
 
@@ -286,7 +287,7 @@ describe('the kept subscription', () => {
 
     await openSettings()
 
-    expect(app.get('[data-testid="settings-screen"]').text()).toContain('4 January 2027')
+    expect(app.get('[data-testid="settings-screen"]').text()).toContain('04/01/2027')
   })
 
   it('offers the deletion of the cloud data on the Account page at once', async () => {
@@ -323,7 +324,7 @@ describe('the kept subscription', () => {
     expect(has(app, 'subscription-placeholder')).toBe(true)
 
     await answers.answer()
-    expect(app.text()).toContain('Plus yearly')
+    expect(readPlan(app)).toBe('Plus')
   })
 
   it.each(['', 'half', 'null', '42', '[]', '{}', `{"accountFingerprint":"${PHONE_IDENTITY.accountFingerprint}"}`])(
@@ -341,7 +342,7 @@ describe('the kept subscription', () => {
       expect(has(app, 'subscription-placeholder')).toBe(true)
 
       await answers.answer()
-      expect(app.text()).toContain('Plus yearly')
+      expect(readPlan(app)).toBe('Plus')
     },
   )
 })
@@ -394,7 +395,7 @@ describe('the kept subscription and another identity', () => {
     expect(readLine(app, 'account')).toBe('Identity 5B8E … 5555')
     expect(readLine(app, 'subscription')).toBe('')
     await answers.answer()
-    expect(readLine(app, 'subscription')).toBe('Plus yearly')
+    expect(readLine(app, 'subscription')).toBe('Plus')
   })
 
   it('is not taken from an answer that arrives after the identity was deleted', async () => {
@@ -419,7 +420,7 @@ describe('the kept subscription and another identity', () => {
 describe('a subscription bought in Google Play', () => {
   it.each([
     ['active', ['Manage in the store', 'Cancel subscription']],
-    ['cancelled', ['Renew Plus yearly', 'Manage in the store']],
+    ['cancelled', ['Renew Plus', 'Manage in the store']],
     ['paymentFailed', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
     ['onHold', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
   ] as const)('that is %s has the rows of the store, which open its page there', async (state, rows) => {
@@ -444,7 +445,7 @@ describe('a subscription bought in Google Play', () => {
     await openSubscription({ subscription: createPlaySubscription('active') })
 
     await tap('Cancel subscription')
-    expect(readSheet()).toContain('Your vaults keep syncing until 12 March 2027.')
+    expect(readSheet()).toContain('Your vaults keep syncing until 12/03/2027.')
     await tap('Keep subscription')
     expect(openedLinks).toEqual([])
 
@@ -457,10 +458,10 @@ describe('a subscription bought in Google Play', () => {
     const { app } = await openSubscription({ subscription: createPlaySubscription('onHold') })
 
     expect(app.text()).toContain('Current plan')
-    expect(app.text()).toContain('Plus yearly')
+    expect(readPlan(app)).toBe('Plus')
     expect(app.text()).toContain('12.4 GB of 20 GB')
     expect(app.text()).not.toContain('Renews')
-    expect(app.text()).not.toContain('12 April 2027')
+    expect(app.text()).not.toContain('12/04/2027')
     expect(app.text()).toContain('Payment failed')
     expect(app.text()).toContain(
       'The payment did not go through. Your vaults in the cloud can only be read. Update the payment method to sync again.',
@@ -470,7 +471,7 @@ describe('a subscription bought in Google Play', () => {
   it('shows its plan and storage without a date to renew after a failed payment', async () => {
     const { app } = await openSubscription({ subscription: createPlaySubscription('paymentFailed') })
 
-    expect(app.text()).toContain('Plus yearly')
+    expect(readPlan(app)).toBe('Plus')
     expect(app.text()).toContain('12.4 GB of 20 GB')
     expect(app.text()).not.toContain('Renews')
   })
@@ -497,7 +498,7 @@ describe('a subscription with no row of a store', () => {
   ])('is one %s, and its plan is shown', async (_kind, subscription) => {
     const { app } = await openSubscription({ subscription })
 
-    expect(app.text()).toContain('Plus yearly')
+    expect(readPlan(app)).toBe('Plus')
     expect(app.text()).toContain('12.4 GB of 20 GB')
     expect(listStoreRows(app)).toEqual([])
   })
@@ -523,7 +524,7 @@ describe('a return to the app from Google Play', () => {
     await returnToApp()
 
     expect(core.countCalls(READ)).toBe(2)
-    expect(listStoreRows(app)).toEqual(['Renew Plus yearly', 'Manage in the store'])
+    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
   })
 
   it('reads it once more 10 seconds later, for a change that reached the server late', async () => {
@@ -535,7 +536,7 @@ describe('a return to the app from Google Play', () => {
     expect(core.countCalls(READ)).toBe(2)
     await wait(1)
     expect(core.countCalls(READ)).toBe(3)
-    expect(listStoreRows(app)).toEqual(['Renew Plus yearly', 'Manage in the store'])
+    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
 
     await wait(60_000)
     expect(core.countCalls(READ)).toBe(3)

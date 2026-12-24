@@ -106,7 +106,7 @@ describe('the first page of the settings', () => {
     expect(listRowElements(app)).toEqual(rows)
     expect(readLine(app, 'account')).toBe('Identity 3F2A … 84D1')
     expect(readLine(app, 'search')).toBe('Semantic search on')
-    expect(readLine(app, 'subscription')).toBe('Plus yearly')
+    expect(readLine(app, 'subscription')).toBe('Plus')
   })
 
   it('offers an identity and a plan at once on a phone the core says has no identity', async () => {

@@ -62,7 +62,7 @@ export const SubscriptionChangePlan: Story = {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Max/ }))
     const sheet = within(document.body)
-    await waitFor(() => expect(sheet.getByRole('button', { name: /Switch to Max yearly/ })).toBeVisible())
+    await waitFor(() => expect(sheet.getByRole('button', { name: /Switch to Max/ })).toBeVisible())
   },
 }
 

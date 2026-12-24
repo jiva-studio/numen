@@ -44,7 +44,7 @@ const period = computed({
   },
 })
 const hasPlans = computed(() => !notice.value && !isPaidForOtherIdentity.value)
-const askedName = computed(() => (asked.value ? WORDS.planName(asked.value.name, asked.value.isYearly) : ''))
+const askedName = computed(() => asked.value?.name ?? '')
 
 /* --------------------------------- Hooks ---------------------------------- */
 useOfferRefresh(props.sub.purchase, () => props.sub.state.plans.value)
