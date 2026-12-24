@@ -95,12 +95,9 @@ type SearchNamesRequest struct {
 	Limit int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	// The id CancelSearch names this call by, chosen by the client and unique
 	// among its calls. Empty when the call cannot be cancelled.
-	SearchId string `protobuf:"bytes,3,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
-	// Empty selects the ordinary vault names.
-	Kinds            []string          `protobuf:"bytes,4,rep,name=kinds,proto3" json:"kinds,omitempty"`
-	CollectionFilter *CollectionFilter `protobuf:"bytes,5,opt,name=collection_filter,json=collectionFilter,proto3" json:"collection_filter,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	SearchId      string `protobuf:"bytes,3,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SearchNamesRequest) Reset() {
@@ -152,20 +149,6 @@ func (x *SearchNamesRequest) GetSearchId() string {
 		return x.SearchId
 	}
 	return ""
-}
-
-func (x *SearchNamesRequest) GetKinds() []string {
-	if x != nil {
-		return x.Kinds
-	}
-	return nil
-}
-
-func (x *SearchNamesRequest) GetCollectionFilter() *CollectionFilter {
-	if x != nil {
-		return x.CollectionFilter
-	}
-	return nil
 }
 
 type SearchNamesResponse struct {
@@ -229,10 +212,7 @@ type NameMatch struct {
 	Type string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
 	// The kind of tab the note opens in, chosen as FileKind.tab_kind is. Empty
 	// where none holds.
-	TabKind string `protobuf:"bytes,5,opt,name=tab_kind,json=tabKind,proto3" json:"tab_kind,omitempty"`
-	// A plugin name identifies its source without a note.
-	Target        *PluginSearchTarget `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
-	Title         string              `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
+	TabKind       string `protobuf:"bytes,5,opt,name=tab_kind,json=tabKind,proto3" json:"tab_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -302,28 +282,21 @@ func (x *NameMatch) GetTabKind() string {
 	return ""
 }
 
-func (x *NameMatch) GetTarget() *PluginSearchTarget {
-	if x != nil {
-		return x.Target
-	}
-	return nil
-}
-
-func (x *NameMatch) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
+// PluginSearchTarget identifies an indexed passage through its owning plugin.
 type PluginSearchTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PluginId      string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	Collection    string                 `protobuf:"bytes,2,opt,name=collection,proto3" json:"collection,omitempty"`
-	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	SourceId      string                 `protobuf:"bytes,4,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
-	At            string                 `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
-	Author        string                 `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The plugin that published the source.
+	PluginId string `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
+	// The collection within the plugin.
+	Collection string `protobuf:"bytes,2,opt,name=collection,proto3" json:"collection,omitempty"`
+	// The group containing the source.
+	GroupId string `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// The source within the group.
+	SourceId string `protobuf:"bytes,4,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	// The source timestamp in RFC 3339 format, when available.
+	At string `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	// The author reported by the owner.
+	Author        string `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -418,8 +391,7 @@ type SearchTextRequest struct {
 	// Maximum search results of one source. Zero or less takes the endpoint default;
 	// above the limit means the limit.
 	ResultsPerSource int32 `protobuf:"varint,7,opt,name=results_per_source,json=resultsPerSource,proto3" json:"results_per_source,omitempty"`
-	// Restrict plugin results to one group.
-	GroupId          string            `protobuf:"bytes,8,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Restricts the plugin sources considered by this query.
 	CollectionFilter *CollectionFilter `protobuf:"bytes,9,opt,name=collection_filter,json=collectionFilter,proto3" json:"collection_filter,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -504,13 +476,6 @@ func (x *SearchTextRequest) GetResultsPerSource() int32 {
 	return 0
 }
 
-func (x *SearchTextRequest) GetGroupId() string {
-	if x != nil {
-		return x.GroupId
-	}
-	return ""
-}
-
 func (x *SearchTextRequest) GetCollectionFilter() *CollectionFilter {
 	if x != nil {
 		return x.CollectionFilter
@@ -518,15 +483,21 @@ func (x *SearchTextRequest) GetCollectionFilter() *CollectionFilter {
 	return nil
 }
 
+// CollectionFilter selects a plugin collection and an optional group scope.
 type CollectionFilter struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Collection      string                 `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
-	ExcludeSourceId string                 `protobuf:"bytes,2,opt,name=exclude_source_id,json=excludeSourceId,proto3" json:"exclude_source_id,omitempty"`
-	OnlySourceId    string                 `protobuf:"bytes,3,opt,name=only_source_id,json=onlySourceId,proto3" json:"only_source_id,omitempty"`
-	BeforeGroupId   string                 `protobuf:"bytes,4,opt,name=before_group_id,json=beforeGroupId,proto3" json:"before_group_id,omitempty"`
-	PluginId        string                 `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The collection within the publishing plugin.
+	Collection string `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
+	// The group omitted from the query.
+	ExcludeSourceId string `protobuf:"bytes,2,opt,name=exclude_source_id,json=excludeSourceId,proto3" json:"exclude_source_id,omitempty"`
+	// The sole group to search.
+	OnlySourceId string `protobuf:"bytes,3,opt,name=only_source_id,json=onlySourceId,proto3" json:"only_source_id,omitempty"`
+	// The run before which sources in the selected group must occur.
+	BeforeGroupId string `protobuf:"bytes,4,opt,name=before_group_id,json=beforeGroupId,proto3" json:"before_group_id,omitempty"`
+	// The plugin that owns the collection.
+	PluginId      string `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CollectionFilter) Reset() {
@@ -769,7 +740,8 @@ type SearchResult struct {
 	Score *float64 `protobuf:"fixed64,18,opt,name=score,proto3,oneof" json:"score,omitempty"`
 	// The result is a whole file: byte_range is absent and text is the start of the file. Set by
 	// HostSearchRunService.GetSearch.
-	IsWholeFile   bool                `protobuf:"varint,19,opt,name=is_whole_file,json=isWholeFile,proto3" json:"is_whole_file,omitempty"`
+	IsWholeFile bool `protobuf:"varint,19,opt,name=is_whole_file,json=isWholeFile,proto3" json:"is_whole_file,omitempty"`
+	// The destination for a plugin result, whose file path is empty.
 	Target        *PluginSearchTarget `protobuf:"bytes,20,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1136,23 +1108,19 @@ var File_numen_v1_search_proto protoreflect.FileDescriptor
 
 const file_numen_v1_search_proto_rawDesc = "" +
 	"\n" +
-	"\x15numen/v1/search.proto\x12\bnumen.v1\x1a\x13numen/v1/note.proto\x1a\x15numen/v1/shared.proto\"\xbc\x01\n" +
+	"\x15numen/v1/search.proto\x12\bnumen.v1\x1a\x13numen/v1/note.proto\x1a\x15numen/v1/shared.proto\"]\n" +
 	"\x12SearchNamesRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1b\n" +
-	"\tsearch_id\x18\x03 \x01(\tR\bsearchId\x12\x14\n" +
-	"\x05kinds\x18\x04 \x03(\tR\x05kinds\x12G\n" +
-	"\x11collection_filter\x18\x05 \x01(\v2\x1a.numen.v1.CollectionFilterR\x10collectionFilter\"D\n" +
+	"\tsearch_id\x18\x03 \x01(\tR\bsearchId\"D\n" +
 	"\x13SearchNamesResponse\x12-\n" +
-	"\amatches\x18\x01 \x03(\v2\x13.numen.v1.NameMatchR\amatches\"\x91\x02\n" +
+	"\amatches\x18\x01 \x03(\v2\x13.numen.v1.NameMatchR\amatches\"\xc5\x01\n" +
 	"\tNameMatch\x12\"\n" +
 	"\x04note\x18\x01 \x01(\v2\x0e.numen.v1.NoteR\x04note\x120\n" +
 	"\aheading\x18\x02 \x01(\v2\x11.numen.v1.HeadingH\x00R\aheading\x88\x01\x01\x12'\n" +
 	"\x06ranges\x18\x03 \x03(\v2\x0f.numen.v1.RangeR\x06ranges\x12\x12\n" +
 	"\x04type\x18\x04 \x01(\tR\x04type\x12\x19\n" +
-	"\btab_kind\x18\x05 \x01(\tR\atabKind\x124\n" +
-	"\x06target\x18\x06 \x01(\v2\x1c.numen.v1.PluginSearchTargetR\x06target\x12\x14\n" +
-	"\x05title\x18\a \x01(\tR\x05titleB\n" +
+	"\btab_kind\x18\x05 \x01(\tR\atabKindB\n" +
 	"\n" +
 	"\b_heading\"\xb1\x01\n" +
 	"\x12PluginSearchTarget\x12\x1b\n" +
@@ -1163,7 +1131,7 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12\x1b\n" +
 	"\tsource_id\x18\x04 \x01(\tR\bsourceId\x12\x0e\n" +
 	"\x02at\x18\x05 \x01(\tR\x02at\x12\x16\n" +
-	"\x06author\x18\x06 \x01(\tR\x06author\"\xcf\x02\n" +
+	"\x06author\x18\x06 \x01(\tR\x06author\"\xb4\x02\n" +
 	"\x11SearchTextRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12(\n" +
@@ -1172,8 +1140,7 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x05kinds\x18\x05 \x03(\tR\x05kinds\x12\x1f\n" +
 	"\vpath_prefix\x18\x06 \x01(\tR\n" +
 	"pathPrefix\x12,\n" +
-	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\x12\x19\n" +
-	"\bgroup_id\x18\b \x01(\tR\agroupId\x12G\n" +
+	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\x12G\n" +
 	"\x11collection_filter\x18\t \x01(\v2\x1a.numen.v1.CollectionFilterR\x10collectionFilter\"\xc9\x01\n" +
 	"\x10CollectionFilter\x12\x1e\n" +
 	"\n" +
@@ -1283,35 +1250,33 @@ var file_numen_v1_search_proto_goTypes = []any{
 	(ErrorCode)(0),                // 17: numen.v1.ErrorCode
 }
 var file_numen_v1_search_proto_depIdxs = []int32{
-	6,  // 0: numen.v1.SearchNamesRequest.collection_filter:type_name -> numen.v1.CollectionFilter
-	3,  // 1: numen.v1.SearchNamesResponse.matches:type_name -> numen.v1.NameMatch
-	14, // 2: numen.v1.NameMatch.note:type_name -> numen.v1.Note
-	15, // 3: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
-	16, // 4: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
-	4,  // 5: numen.v1.NameMatch.target:type_name -> numen.v1.PluginSearchTarget
-	0,  // 6: numen.v1.SearchTextRequest.mode:type_name -> numen.v1.SearchMode
-	6,  // 7: numen.v1.SearchTextRequest.collection_filter:type_name -> numen.v1.CollectionFilter
-	10, // 8: numen.v1.SearchTextResponse.results:type_name -> numen.v1.SearchResult
-	17, // 9: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
-	14, // 10: numen.v1.SearchResult.note:type_name -> numen.v1.Note
-	16, // 11: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
-	16, // 12: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
-	4,  // 13: numen.v1.SearchResult.target:type_name -> numen.v1.PluginSearchTarget
-	17, // 14: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.ErrorCode
-	12, // 15: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
-	1,  // 16: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
-	5,  // 17: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
-	7,  // 18: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
-	11, // 19: numen.v1.SearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
-	2,  // 20: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
-	9,  // 21: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
-	8,  // 22: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
-	13, // 23: numen.v1.SearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
-	20, // [20:24] is the sub-list for method output_type
-	16, // [16:20] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	3,  // 0: numen.v1.SearchNamesResponse.matches:type_name -> numen.v1.NameMatch
+	14, // 1: numen.v1.NameMatch.note:type_name -> numen.v1.Note
+	15, // 2: numen.v1.NameMatch.heading:type_name -> numen.v1.Heading
+	16, // 3: numen.v1.NameMatch.ranges:type_name -> numen.v1.Range
+	0,  // 4: numen.v1.SearchTextRequest.mode:type_name -> numen.v1.SearchMode
+	6,  // 5: numen.v1.SearchTextRequest.collection_filter:type_name -> numen.v1.CollectionFilter
+	10, // 6: numen.v1.SearchTextResponse.results:type_name -> numen.v1.SearchResult
+	17, // 7: numen.v1.SearchTextResponse.error:type_name -> numen.v1.ErrorCode
+	14, // 8: numen.v1.SearchResult.note:type_name -> numen.v1.Note
+	16, // 9: numen.v1.SearchResult.match_ranges:type_name -> numen.v1.Range
+	16, // 10: numen.v1.SearchResult.byte_range:type_name -> numen.v1.Range
+	4,  // 11: numen.v1.SearchResult.target:type_name -> numen.v1.PluginSearchTarget
+	17, // 12: numen.v1.GetIndexStatsResponse.error:type_name -> numen.v1.ErrorCode
+	12, // 13: numen.v1.GetIndexStatsResponse.extensions:type_name -> numen.v1.ExtensionStats
+	1,  // 14: numen.v1.SearchService.SearchNames:input_type -> numen.v1.SearchNamesRequest
+	5,  // 15: numen.v1.SearchService.SearchText:input_type -> numen.v1.SearchTextRequest
+	7,  // 16: numen.v1.SearchService.CancelSearch:input_type -> numen.v1.CancelSearchRequest
+	11, // 17: numen.v1.SearchService.GetIndexStats:input_type -> numen.v1.GetIndexStatsRequest
+	2,  // 18: numen.v1.SearchService.SearchNames:output_type -> numen.v1.SearchNamesResponse
+	9,  // 19: numen.v1.SearchService.SearchText:output_type -> numen.v1.SearchTextResponse
+	8,  // 20: numen.v1.SearchService.CancelSearch:output_type -> numen.v1.CancelSearchResponse
+	13, // 21: numen.v1.SearchService.GetIndexStats:output_type -> numen.v1.GetIndexStatsResponse
+	18, // [18:22] is the sub-list for method output_type
+	14, // [14:18] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_search_proto_init() }

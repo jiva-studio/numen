@@ -201,9 +201,7 @@ type NearestQuery struct {
 	// Kinds are the kinds of source to search, KindNote or KindFile. Empty means every kind.
 	Kinds []domain.SourceKind
 	// PathPrefix limits the search to the sources whose path starts with it, relative to the vault.
-	PathPrefix    string
-	PluginPrefix  string
-	ExcludePrefix string
+	PathPrefix string
 	// Floor is the cosine similarity a chunk reaches at least; zero applies the floor of the vault.
 	Floor float64
 }
@@ -253,23 +251,34 @@ type SearchResultQuery struct {
 //
 //numen:api
 type CollectionFilter struct {
-	PluginID        string
-	Collection      string
+	// PluginID identifies the owner of the collection.
+	PluginID string
+	// Collection identifies the collection within that owner.
+	Collection string
+	// ExcludeSourceID omits one group.
 	ExcludeSourceID string
-	OnlySourceID    string
-	BeforeGroupID   string
+	// OnlySourceID restricts the search to one group.
+	OnlySourceID string
+	// BeforeGroupID selects sources preceding a run in the selected group.
+	BeforeGroupID string
 }
 
 // CollectionTarget identifies a passage in a plugin-owned collection.
 //
 //numen:api
 type CollectionTarget struct {
-	PluginID   string
+	// PluginID identifies the publisher.
+	PluginID string
+	// Collection is the publisher's collection.
 	Collection string
-	GroupID    string
-	SourceID   string
-	At         string
-	Author     string
+	// GroupID identifies the group containing the source.
+	GroupID string
+	// SourceID identifies the matching source in the group.
+	SourceID string
+	// At is the source timestamp in RFC 3339 format, when available.
+	At string
+	// Author is the display name supplied with the source.
+	Author string
 }
 
 // SearchResult is a span of source text matching a query.
