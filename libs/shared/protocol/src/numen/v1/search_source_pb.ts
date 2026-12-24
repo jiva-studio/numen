@@ -261,11 +261,15 @@ export type SearchSourceServiceSearchChunksRequest = Message<"numen.v1.SearchSou
   floor: number;
 
   /**
+   * The common prefix of the plugin sources selected for this query.
+   *
    * @generated from field: string plugin_prefix = 7;
    */
   pluginPrefix: string;
 
   /**
+   * Sources under this prefix are excluded before limiting candidates.
+   *
    * @generated from field: string exclude_prefix = 8;
    */
   excludePrefix: string;
