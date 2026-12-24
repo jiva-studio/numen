@@ -88,6 +88,18 @@ describe('a link inside an answer', () => {
     return { press, was: () => prevented }
   }
 
+  it('keeps an invalid chat address inside the window without opening a file', () => {
+    const one = tab()
+    const press = createPress()
+    const href = 'numen://chat/missing?start=1&length=4'
+
+    one.state.addresses.followLink(turn('turn-1', `[chat](${href})`), href, press.press)
+
+    expect(press.was()).toBe(true)
+    expect(one.opened).toEqual([])
+    expect(one.adjacentItems).toEqual([])
+  })
+
   it('opens the place it names, with the other places that answer names in it', () => {
     const one = tab()
     const text =
