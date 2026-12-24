@@ -190,6 +190,39 @@ describe('the saved chats', () => {
     expect(archive.opened.value?.chatId).toBe(runId)
   })
 
+  it('replaces the reserved answer after reopening a chat during a reply', async () => {
+    let resume: () => void = () => undefined
+    const waiting = new Promise<void>((resolve) => { resume = resolve })
+    let start: { questionId: string; answerId: string; runId: string }
+    const { archive, talk } = createTalk(async () => {
+      await waiting
+      return asValue({ text: 'Answer' })
+    }, {
+      BeginTurn: (request: typeof start) => {
+        start = request
+        return { ...request, isStarted: true, revision: 5 }
+      },
+      GetMessages: (query: { chatId: string }) => {
+        if (query.chatId !== chatId) return { ...messages, chat: { ...summary, chatId: query.chatId } }
+        const reserved = { ...messages.messages[0], runId: start.runId, isInterrupted: false }
+        return {
+          ...messages,
+          messages: [
+            { ...reserved, messageId: start.questionId, role: 'user', text: 'Write', status: 'completed' },
+            { ...reserved, messageId: start.answerId, parentId: start.questionId },
+          ],
+        }
+      },
+    })
+    talk.send('Write', chatId)
+    await flushPromises()
+    await archive.open({ chatId: runId })
+    await archive.open({ chatId })
+    resume()
+    await flushPromises()
+    expect(talk.chats.value[0]?.turns.map((turn) => turn.text)).toEqual(['Write', 'Answer'])
+  })
+
   it('keeps the older window and its later page after an answer is saved', async () => {
     let resume: () => void = () => undefined
     const waiting = new Promise<void>((resolve) => { resume = resolve })
