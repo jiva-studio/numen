@@ -54,13 +54,14 @@ func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 }
 
 func createPluginSources(endpoints *PluginEndpoints, db *vaultwiring.Index, deps vaultwiring.Parts, wake indexing.WriteWake) *pluginindex.PluginSources {
-	if endpoints.collections == nil {
+	read := endpoints.lender.Get().ReadCollectionSource
+	if read == nil {
 		return nil
 	}
 	if current := GetPluginSources(endpoints); current != nil {
 		return current
 	}
-	return pluginindex.NewPluginSources(db.Chunks().Sources(), *endpoints.collections,
+	return pluginindex.NewPluginSources(db.Chunks().Sources(), read,
 		deps.Clock, func() chunking.CutNotes { return vaultwiring.CutNotes(deps.ChunkPolicy) }, wake)
 }
 
