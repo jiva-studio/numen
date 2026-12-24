@@ -2,10 +2,8 @@ package derivedfile
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -78,11 +76,7 @@ func (f PluginFolder) Append(ctx context.Context, name string, content []byte) e
 	if err != nil {
 		return err
 	}
-	mode, err := f.getFileMode(ctx, name)
-	if err != nil {
-		return err
-	}
-	return appendFile(f.store, key, content, mode)
+	return f.store.Append(ctx, key, content)
 }
 
 func (f PluginFolder) List(ctx context.Context) ([]plugin.StoreFile, error) {
@@ -102,25 +96,7 @@ func (f PluginFolder) Write(ctx context.Context, name string, content []byte) er
 	if err != nil {
 		return err
 	}
-	mode, err := f.getFileMode(ctx, name)
-	if err != nil {
-		return err
-	}
-	return writeFile(ctx, f.store, key, content, mode)
-}
-
-func (f PluginFolder) getFileMode(ctx context.Context, name string) (fs.FileMode, error) {
-	if name == plugin.PrivateStoreMarker {
-		return 0o600, nil
-	}
-	marker, _, err := f.Open(ctx, plugin.PrivateStoreMarker)
-	if errors.Is(err, fs.ErrNotExist) {
-		return 0o644, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return 0o600, marker.Close()
+	return f.store.Write(ctx, key, content)
 }
 
 func (f PluginFolder) Delete(ctx context.Context, name string) error {
