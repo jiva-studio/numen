@@ -11,16 +11,17 @@ import (
 func createLibraryTools() []registration {
 	return []registration{
 		bind(requirePermission(createReadSpec("library_search", "Search the library",
-			"Search the text index of all files in the vault: the notes, and the books, "+
-				"PDFs, scans and recordings stored with them, by the words of the query and by their meaning. "+
-				"Returns passages, best first: the text around each hit, the path of the file, its place "+
-				"(a page, a chapter, a time) and its address. One file returns at most three passages. "+
+			"Search notes, books, PDFs, scans, recordings and permitted saved chats by words and meaning. "+
+				"Use kinds [\"chat\"] for conversations. The current chat is excluded by default. "+
+				"Set includeCurrentChat to true with kinds [\"chat\"] to find earlier settled messages in this chat. "+
+				"Returns passages, best first. File hits include the path and place, such as a page, chapter or time. "+
+				"Chat hits include the title, date, excerpt and a link to the message or chat. "+
 				"note_search searches only notes, by title, path and text; use library_search for the "+
 				"text of a book, a PDF or the transcript of a recording. "+
 				"A passage is truncated to a fixed size, often mid-sentence: read more with library_read "+
 				"before concluding that a source does not cover a subject. For a question about a book, "+
 				"pass kinds [\"file\"]: a vault has far more notes than books, and a search of every "+
-				"kind returns mostly notes.",
+				"kind returns mostly notes. Cite a chat match using its exact uri.",
 			noteLinkSentence, resultLinkSentence, noFileLinkSentence, searchScopeSentence, userWordsSentence, truncatedSentence, bookKindSentence),
 			host.PermissionIndexRead),
 			(*call).createLibrary, librarywire.SearchLibrary),
