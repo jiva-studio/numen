@@ -1,12 +1,15 @@
 import type { MaybeRef } from 'vue'
+import { asFailure, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createOpenNote, type NoteApi } from '@/entities/note'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause } from '@/shared/api/errors'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { WORDS } from '../words'
 
 export interface NoteEditorOptions {
   readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
   readonly path: MaybeRef<string>
-  readonly onError: (message: string) => void
+  readonly onFailure: (failure: ActionFailure) => void
   readonly onClose: () => void
 }
 
@@ -20,18 +23,27 @@ export function createNoteEditor(options: NoteEditorOptions) {
     options.notes,
     options.path,
   )
+  const reportFailed = createFailureReporter(options.onFailure)
+
+  async function runCall(call: () => Promise<Result<null>>): Promise<Result<null>> {
+    try {
+      return await call()
+    } catch (why) {
+      return asFailure(formatCallClause(why))
+    }
+  }
 
   async function readNote(): Promise<void> {
-    const answer = await read()
+    const answer = await runCall(read)
     if (answer.ok) return
-    options.onError(answer.error)
+    reportFailed(WORDS.notOpened, answer.error)
     options.onClose()
   }
 
   async function writeNote(): Promise<void> {
-    const answer = await keep()
+    const answer = await runCall(keep)
     if (!answer.ok) {
-      options.onError(answer.error)
+      reportFailed(WORDS.notSaved, answer.error)
       return
     }
     options.onClose()
@@ -39,14 +51,9 @@ export function createNoteEditor(options: NoteEditorOptions) {
 
   /** Writes the edits and leaves the sheet open; resolves to false once the error of a failed write is reported. */
   async function saveEdits(): Promise<boolean> {
-    try {
-      const answer = await keepEdits()
-      if (!answer.ok) options.onError(answer.error)
-      return answer.ok
-    } catch (why) {
-      options.onError(formatError(why))
-      return false
-    }
+    const answer = await runCall(keepEdits)
+    if (!answer.ok) reportFailed(WORDS.notSaved, answer.error)
+    return answer.ok
   }
 
   function setProse(next: string): void {

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { SEARCH_MODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { formatErrorMessage } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
@@ -115,7 +114,7 @@ describe('createFileApi.findText', () => {
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: formatErrorMessage(new ConnectError('the index is closed', Code.Internal)),
+      error: 'Numen had an internal error',
     })
   })
 })

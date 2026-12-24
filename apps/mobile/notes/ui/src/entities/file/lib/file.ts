@@ -21,7 +21,7 @@ export type TextSearchHits = ReadonlyMap<string, SearchExcerpt>
 export interface FileApi {
   /** Every file of the vault, found by listing each folder from the root, ordered by title and then by path. */
   listVaultFiles(): Promise<readonly VaultFile[]>
-  /** Downloads an absent file; the failure says why in the words the person reads. */
+  /** Downloads an absent file; the failure is a clause that says why. */
   fetchFile(path: string): Promise<Result<null>>
   /** Removes the bytes of a file from the phone; the vault keeps the file. */
   dropDownload(path: string): Promise<Result<null>>
@@ -79,6 +79,10 @@ export function createVaultFile(path: string, isNote: boolean, isAbsent: boolean
     isAbsent,
   }
 }
+
+/** The title of the file at `path`, as the lists show it. */
+export const getFileTitle = (path: string): string =>
+  createVaultFile(path, path.endsWith(NOTE_EXTENSION), false).title
 
 /** Orders files by title, and files of one title by path. */
 export const compareVaultFiles = (first: VaultFile, second: VaultFile): number =>

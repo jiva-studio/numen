@@ -81,9 +81,9 @@ const meta: Meta = {
         <HomeScreen v-model:message="message" :vault="vault" :notes="notes" :files="files" :menu="{ vaults, health, usage, subscription }"
           :identity="identity" :watch-vault="watch" :device="device" :agent="tourAgent" :requested="requested"
           :plex-path="plexPath" @focus="lastPath = $event" @record="listen">
-          <template #plex>
+          <template #plex="{ showFailure }">
             <PlexTab :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath" :shown-path="plexPath"
-              :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
+              :watch="watch" :plugin-failure="failure" @change="phone.emitVaultChange" @plugin-failed="showFailure" />
           </template>
         </HomeScreen>
       </div>

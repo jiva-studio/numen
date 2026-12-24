@@ -3,6 +3,8 @@ export const WORDS = {
   vaults: 'Vaults',
   newVault: 'New vault',
   newVaultName: 'Vault',
+  notOpened: (name: string): string => `Vault “${name}” not opened`,
+  notCreated: 'Vault not created',
   openNow: 'Open now',
   notOnPhone: 'Not on this phone',
   turnOnSync: 'Turn on sync',

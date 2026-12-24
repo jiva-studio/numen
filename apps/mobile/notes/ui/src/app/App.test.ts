@@ -329,7 +329,9 @@ describe('App startup and page wiring', () => {
       '[data-testid="note-list"] [data-testid="file-row"][data-path="Books/Guide.pdf"]',
     )
 
-    expect(app.get('[data-testid="error"]').text()).toBe('No app on this phone opens Guide.pdf.')
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      'Guide.pdf not openedNo app on this phone opens this file',
+    )
     expect(app.get('section[aria-label="Notes"]').attributes('aria-hidden')).toBe('false')
     app.unmount()
   })

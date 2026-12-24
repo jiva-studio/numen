@@ -3,9 +3,9 @@
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
  * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as
  * `open-settings`) and "New vault". Above them `VaultSheetHead` draws the `problems` slot and "Turn on sync", emitted
- * as `open-settings` too. What the sheet reads of the identity and the synced vaults is emitted as `sync-read`: the
+ * as `open-settings` too. What the sheet reads of the identity and the synced vaults is emitted as `sync-read` once each read is over: the
  * identity, undefined for none and null while it is not read, and why they could not be read, empty when they were. The vault the core opened from a choice is emitted as `opened`; a
- * vault that does not open is emitted as `error` with the reason. `busy` is true while a vault opens, when the vault on
+ * vault that does not open is emitted as `failure`. `busy` is true while a vault opens, when the vault on
  * the screen is no longer the one the core serves.
  * The usage of the allowance is read each time the sheet opens; once it is known, a square after the actions shows it
  * and emits `open-settings` with the subscription.
@@ -17,6 +17,7 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi } from '@/entities/vault'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { getVaultSections } from '../lib/sections'
 import { useVaultSwitch } from '../model/useVaultSwitch'
 import { WORDS } from '../words'
@@ -36,7 +37,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   opened: [vault: Vault]
-  error: [text: string]
+  failure: [failure: ActionFailure]
   busy: [isBusy: boolean]
   'open-settings': [section?: 'subscription']
   'sync-read': [identity: PhoneIdentity | null | undefined, problem: string]
@@ -45,7 +46,12 @@ const emit = defineEmits<{
 defineSlots<{ problems?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
-const switcher = useVaultSwitch(props.vaults, props.identity, (vault) => emit('opened', vault))
+const switcher = useVaultSwitch(
+  props.vaults,
+  props.identity,
+  (vault) => emit('opened', vault),
+  (failure) => emit('failure', failure),
+)
 const { listing } = switcher
 const { usage: used } = useUsage(props.usage, isOpen)
 const sections = computed(() =>
@@ -73,13 +79,10 @@ onMounted(onLoad)
 watch(isOpen, (open) => {
   if (open && !isLoading.value) onLoad()
 })
-watch([listing.phoneIdentity, listing.syncProblem], ([identity, problem]) =>
-  emit('sync-read', identity, problem),
-)
-watch(switcher.isBusy, (isBusy) => emit('busy', isBusy))
-watch(switcher.problem, (text) => {
-  if (text) emit('error', text)
+watch(listing.isLoadingSync, (isReading) => {
+  if (!isReading) emit('sync-read', listing.phoneIdentity.value, listing.syncProblem.value)
 })
+watch(switcher.isBusy, (isBusy) => emit('busy', isBusy))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onLoad(): void {

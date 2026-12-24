@@ -2,8 +2,8 @@
  * The health items of the plugins, read through the real health client from a core held in memory that sends the
  * items it holds and keeps the stream open until the window stops it.
  */
-import { describe, expect, it } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createPluginHealthApi } from '../api/health'
@@ -29,36 +29,51 @@ function createHealthCore() {
   return { api: createPluginHealthApi(transport), streams }
 }
 
-describe('the health items of the plugins', () => {
-  it('are followed while shown and no longer once hidden', async () => {
-    const core = createHealthCore()
-    const isShown = ref(false)
-    const scope = effectScope()
-    const health = scope.run(() => usePluginHealth(core.api, isShown))
-    await flushPromises()
-    expect(core.streams).toHaveLength(0)
+afterEach(() => {
+  vi.useRealTimers()
+})
 
-    isShown.value = true
+describe('the health items of the plugins', () => {
+  it('are followed over one stream until the last scope is disposed', async () => {
+    const core = createHealthCore()
+    const home = effectScope()
+    const settings = effectScope()
+    const health = home.run(() => usePluginHealth(core.api))
+    settings.run(() => usePluginHealth(core.api))
     await flushPromises()
     expect(health?.lines.value).toStrictEqual([
       { id: 'org.example.compute/limit', key: 'limit', text: LIMIT.text, severity: 'error' },
     ])
 
-    isShown.value = false
+    settings.stop()
+    await flushPromises()
+    expect(core.streams.map((signal) => signal.aborted)).toStrictEqual([false])
+
+    home.stop()
     await flushPromises()
     expect(core.streams.map((signal) => signal.aborted)).toStrictEqual([true])
-    scope.stop()
   })
 
-  it('stop being followed when the scope is disposed', async () => {
-    const core = createHealthCore()
+  it('are followed again after the core ends the stream', async () => {
+    vi.useFakeTimers()
+    let opened = 0
+    const api = createPluginHealthApi(
+      createCoreTransport({
+        pluginHealth: {
+          watchHealth: async function* () {
+            opened += 1
+            yield { items: opened === 1 ? [LIMIT] : [] }
+          },
+        },
+      }),
+    )
     const scope = effectScope()
-    scope.run(() => usePluginHealth(core.api, ref(true)))
-    await flushPromises()
+    const health = scope.run(() => usePluginHealth(api))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(health?.lines.value).toHaveLength(1)
 
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(health?.lines.value).toHaveLength(0)
     scope.stop()
-    await flushPromises()
-
-    expect(core.streams.map((signal) => signal.aborted)).toStrictEqual([true])
   })
 })

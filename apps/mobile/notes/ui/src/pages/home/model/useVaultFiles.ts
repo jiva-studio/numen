@@ -3,20 +3,23 @@ import type { VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import { useVaultChanges, type WatchVaultChanges } from '@/entities/vault'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause } from '@/shared/api/errors'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { FAILURE_WORDS } from '../words'
 
 /**
  * The files of the vault, listed on mount and again on every change of the vault, which is then passed to `onChange`.
- * A failure to list is reported to `onError`, and the files listed before stay.
+ * A failure to list is reported to `onFailure`, and the files listed before stay.
  */
 export function useVaultFiles(
   api: FileApi,
   watch: WatchVaultChanges,
-  onError: (text: string) => void,
+  onFailure: (failure: ActionFailure) => void,
   onChange: (event: VaultChangeEvent) => void = () => undefined,
 ) {
   const files = shallowRef<readonly VaultFile[]>([])
   const isLoading = ref(true)
+  const reportFailed = createFailureReporter(onFailure)
   let latestList: object | undefined
 
   const list = async (): Promise<void> => {
@@ -26,7 +29,7 @@ export function useVaultFiles(
       const listed = await api.listVaultFiles()
       if (mine === latestList) files.value = listed
     } catch (why) {
-      if (mine === latestList) onError(formatError(why))
+      if (mine === latestList) reportFailed(FAILURE_WORDS.filesNotListed, formatCallClause(why))
     } finally {
       if (mine === latestList) isLoading.value = false
     }

@@ -52,6 +52,11 @@
   --numen-phone-accent-edge: color-mix(in srgb, var(--numen-accent), #000 22%);
   /* The least height of a card that tells of a failure: a title and a quieter line, each one line. */
   --numen-phone-status-card: 4.5rem;
+  /* A toast that tells of a failure: its least height, its offset from the top edge, clear of the status bar, and
+     its icon, which lies on the ink colour. */
+  --numen-phone-toast: 3.95rem;
+  --numen-phone-toast-top: max(2.75rem, calc(env(safe-area-inset-top) + 0.75rem));
+  --numen-phone-toast-alarm: light-dark(#ff8a75, #b3261e);
   /* A number that is the content of a card of its own, its digits set close. */
   --numen-phone-figure: 3.25rem;
   --numen-tracking-figure: -0.03em;

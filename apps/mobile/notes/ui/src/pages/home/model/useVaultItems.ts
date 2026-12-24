@@ -3,8 +3,9 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
 import { followRenames, type WatchVaultChanges } from '@/entities/vault'
-import { formatError } from '@/shared/api/errors'
-import { getNoAppWords } from '../words'
+import { formatCallClause } from '@/shared/api/errors'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { FAILURE_WORDS } from '../words'
 import { createItemOpener } from './createItemOpener'
 import { useDownload } from './useDownload'
 import type { useNavigationStack } from './useNavigationStack'
@@ -19,7 +20,7 @@ interface VaultItemsDeps {
   readonly pages: Pick<ReturnType<typeof useNavigationStack>, 'stack' | 'followRenames'>
   readonly onOpenNote: (path: string) => void
   readonly onFocus: (path: string) => void
-  readonly onError: (text: string) => void
+  readonly onFailure: (failure: ActionFailure) => void
 }
 
 /**
@@ -29,19 +30,23 @@ interface VaultItemsDeps {
  * focus, so Plex can say the vault is empty. `isListing` holds until the files are first listed.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
-  const note = useNotePage(deps.notes, deps.onError, deps.pages.stack.back)
+  const reportFailed = createFailureReporter(deps.onFailure)
+  const note = useNotePage(deps.notes, deps.onFailure, deps.pages.stack.back)
   const openingPath = ref('')
-  const listing = useVaultFiles(deps.files, deps.watch, deps.onError, (event) => {
+  const listing = useVaultFiles(deps.files, deps.watch, deps.onFailure, (event) => {
     note.applyChange(event.paths ?? [], event.renamed)
     deps.pages.followRenames(event)
     followRenames(event, [openingPath])
   })
-  const downloads = useDownload(deps.files, deps.onError)
+  const downloads = useDownload(deps.files, deps.onFailure)
 
   async function openInPhoneApp(file: VaultFile): Promise<void> {
     const answer = await deps.files.openInPhoneApp(file.path)
-    if (!answer.ok) deps.onError(answer.error)
-    else if (!answer.value) deps.onError(getNoAppWords(file.title))
+    if (answer.ok && answer.value) return
+    reportFailed(
+      FAILURE_WORDS.notOpened(file.title),
+      answer.ok ? FAILURE_WORDS.noApp : answer.error,
+    )
   }
 
   const openItem = createItemOpener({
@@ -66,7 +71,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
       openingPath.value = path ?? ''
       deps.onFocus(path ?? '')
     } catch (why) {
-      deps.onError(formatError(why))
+      reportFailed(FAILURE_WORDS.firstNoteNotOpened, formatCallClause(why))
     }
   }
 

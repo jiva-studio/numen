@@ -1,7 +1,7 @@
 import { onBeforeUnmount } from 'vue'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { waitToFollowAgain } from '../api/changes'
+import { waitToFollowAgain } from '@/shared/api/followAgain'
 
 /** Follows the changes of the vault through `signal` until it is aborted. */
 export type WatchVaultChanges = (signal: AbortSignal) => AsyncIterable<VaultChangeEvent>

@@ -176,7 +176,7 @@ describe('startMobileApp', () => {
     const services = await startMobileApp()
 
     expect(services.focus.lastPath.value).toBeNull()
-    expect(services.focus.errorMessage.value).toBe('')
+    expect(services.focus.failure.value).toBeNull()
     services.focus.setLastPath('Bread.md')
     expect(services.focus.lastPath.value).toBe('Bread.md')
   })
@@ -193,7 +193,10 @@ describe('startMobileApp', () => {
     expect(services.focus.requested.value).toStrictEqual({ path: 'Bread.md' })
     expect(services.focus.plexPath.value).toBe('Soup.md')
     expect(services.focus.lastPath.value).toBe('Soup.md')
-    expect(services.focus.errorMessage.value).toBe('Soup could not be linked')
+    expect(services.focus.failure.value).toStrictEqual({
+      title: 'Action failed',
+      reason: 'Soup could not be linked',
+    })
   })
 
   it('forgets the note Plex moved to when another note is opened, so Plex can move back to it', async () => {
@@ -214,14 +217,14 @@ describe('startMobileApp', () => {
     services.focus.setLastPath('Bread.md')
     services.focus.plexPath.value = 'Bread.md'
     services.focus.open('Soup.md')
-    services.focus.showError('Soup could not be linked')
+    services.focus.showFailure({ title: 'Action failed', reason: 'Soup could not be linked' })
 
     services.focus.clear()
 
     expect(services.focus.lastPath.value).toBeNull()
     expect(services.focus.plexPath.value).toBeNull()
     expect(services.focus.requested.value).toBeNull()
-    expect(services.focus.errorMessage.value).toBe('')
+    expect(services.focus.failure.value).toBeNull()
   })
 
   it('keeps the note in focus under its new name when the vault renames it', async () => {
@@ -248,7 +251,10 @@ describe('startMobileApp', () => {
 
     services.phone.onError(PLEX_PLUGIN, new Error('the plex stopped'))
 
-    expect(services.focus.errorMessage.value).not.toBe('')
+    expect(services.focus.failure.value).toStrictEqual({
+      title: 'Plugin failed',
+      reason: 'It stopped with an unexpected error',
+    })
   })
 
   it('loads each plugin shipped with the app', async () => {

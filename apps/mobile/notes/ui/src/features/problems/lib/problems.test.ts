@@ -53,6 +53,18 @@ describe('the problems of the phone', () => {
     ).toStrictEqual(['subscription/ended', 'sync/problem', FULL.id, 'identity/backup', CONFLICTS.id])
   })
 
+  it.each([
+    [{ subscription: createSubscription('expired') }, 'Changes stay on this device'],
+    [{ subscription: createSubscription('paymentFailed') }, 'The payment did not go through'],
+    [{ subscription: createSubscription('onHold') }, 'The payment did not go through'],
+    [{ syncProblem: 'no answer' }, 'The cloud vaults could not be listed'],
+  ])('have a short reason besides the full text: %o', (sources, reason) => {
+    const [problem] = getProblems({ ...NOTHING, ...sources })
+
+    expect(problem.reason).toBe(reason)
+    expect(problem.detail).not.toBe('')
+  })
+
   it('contain a text of two plugins once', () => {
     const again = { ...FULL, id: 'org.example.other/storage-full' }
 

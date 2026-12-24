@@ -1,7 +1,7 @@
 import { SEARCH_MODE } from '@numen/core-client'
 import { asFailure, asValue } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause } from '@/shared/api/errors'
 import type { FileApi, SearchExcerpt } from '../lib/file'
 import { getSearchExcerpt } from '../lib/searchExcerpt'
 
@@ -37,7 +37,7 @@ export function createFindText(search: MobileClients['search']): FileApi['findTe
       }
       return asValue(excerpts)
     } catch (error) {
-      return asFailure(formatError(error))
+      return asFailure(formatCallClause(error))
     } finally {
       signal.removeEventListener('abort', cancel)
     }

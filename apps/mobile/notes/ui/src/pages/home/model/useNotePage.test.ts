@@ -6,9 +6,9 @@ import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { formatErrorCodeMessage } from '@numen/result'
 import { createNoteApi } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useNotePage } from './useNotePage'
 
 function createVault(bodies: Record<string, string>, failWrite = false) {
@@ -40,7 +40,7 @@ function createVault(bodies: Record<string, string>, failWrite = false) {
 }
 
 function openPage(vault: ReturnType<typeof createVault>) {
-  const errors: string[] = []
+  const failures: ActionFailure[] = []
   let closed = 0
   let page!: ReturnType<typeof useNotePage>
   const wrapper = mount(
@@ -48,7 +48,7 @@ function openPage(vault: ReturnType<typeof createVault>) {
       setup() {
         page = useNotePage(
           vault.notes,
-          (text) => errors.push(text),
+          (failure) => failures.push(failure),
           () => {
             closed += 1
           },
@@ -57,7 +57,7 @@ function openPage(vault: ReturnType<typeof createVault>) {
       },
     }),
   )
-  return { page, errors, getClosed: () => closed, wrapper }
+  return { page, failures, getClosed: () => closed, wrapper }
 }
 
 describe('useNotePage', () => {
@@ -120,7 +120,7 @@ describe('useNotePage', () => {
   })
 
   it('stays in editing and says why when the note is not written', async () => {
-    const { page, errors, getClosed, wrapper } = openPage(
+    const { page, failures, getClosed, wrapper } = openPage(
       createVault({ 'Cooking.md': 'salt' }, true),
     )
     page.open('Cooking.md')
@@ -133,7 +133,9 @@ describe('useNotePage', () => {
 
     expect(page.isEditing.value).toBe(true)
     expect(page.editor.value?.prose.value).toBe('pepper')
-    expect(errors).toStrictEqual([formatErrorCodeMessage(NOTE_ERROR_CODE.CONFLICT)])
+    expect(failures).toStrictEqual([
+      { title: 'Note not saved', reason: 'It was changed outside Numen' },
+    ])
     expect(getClosed()).toBe(0)
     wrapper.unmount()
   })
@@ -157,7 +159,7 @@ describe('useNotePage', () => {
 
   it('writes the edits once when they are saved while Done is writing them', async () => {
     const vault = createVault({ 'Cooking.md': 'salt' })
-    const { page, errors, getClosed, wrapper } = openPage(vault)
+    const { page, failures, getClosed, wrapper } = openPage(vault)
     page.open('Cooking.md')
     await flushPromises()
     page.toggle()
@@ -175,7 +177,7 @@ describe('useNotePage', () => {
     expect(vault.writes).toHaveLength(1)
     expect(page.isEditing.value).toBe(false)
     expect(page.editor.value?.prose.value).toBe('pepper')
-    expect(errors).toStrictEqual([])
+    expect(failures).toStrictEqual([])
     expect(getClosed()).toBe(0)
     wrapper.unmount()
   })
@@ -183,7 +185,7 @@ describe('useNotePage', () => {
   it('reports a write that does not reach the core and keeps the edits', async () => {
     const vault = createVault({ 'Cooking.md': 'salt' })
     const notes = { ...vault.notes, writeNote: () => Promise.reject(new Error('no core')) }
-    const { page, errors, wrapper } = openPage({ ...vault, notes })
+    const { page, failures, wrapper } = openPage({ ...vault, notes })
     page.open('Cooking.md')
     await flushPromises()
     page.toggle()
@@ -191,24 +193,47 @@ describe('useNotePage', () => {
 
     expect(await page.saveEdits()).toBe(false)
 
-    expect(errors).toHaveLength(1)
+    expect(failures).toStrictEqual([
+      { title: 'Note not saved', reason: 'Numen is not responding' },
+    ])
     expect(page.editor.value?.prose.value).toBe('pepper')
     wrapper.unmount()
   })
 
+  it('stays in editing and says why when Done does not reach the core', async () => {
+    const vault = createVault({ 'Cooking.md': 'salt' })
+    const notes = { ...vault.notes, writeNote: () => Promise.reject(new Error('no core')) }
+    const { page, failures, wrapper } = openPage({ ...vault, notes })
+    page.open('Cooking.md')
+    await flushPromises()
+    page.toggle()
+    page.editor.value?.setProse('pepper')
+
+    page.toggle()
+    await flushPromises()
+
+    expect(failures).toStrictEqual([
+      { title: 'Note not saved', reason: 'Numen is not responding' },
+    ])
+    expect(page.isEditing.value).toBe(true)
+    wrapper.unmount()
+  })
+
   it('says why and closes the page when the note is not read', async () => {
-    const { page, errors, getClosed, wrapper } = openPage(createVault({}))
+    const { page, failures, getClosed, wrapper } = openPage(createVault({}))
     page.open('Gone.md')
     await flushPromises()
 
-    expect(errors).toStrictEqual([formatErrorCodeMessage(NOTE_ERROR_CODE.NOT_FOUND)])
+    expect(failures).toStrictEqual([
+      { title: 'Note not opened', reason: 'It is not in the vault' },
+    ])
     expect(getClosed()).toBe(1)
     wrapper.unmount()
   })
 
   it('ignores a late failure of a note opened before', async () => {
     const vault = createVault({ 'B.md': 'flour' })
-    const { page, errors, getClosed, wrapper } = openPage(vault)
+    const { page, failures, getClosed, wrapper } = openPage(vault)
     vault.isHeld.value = true
     page.open('A.md')
     await flushPromises()
@@ -219,14 +244,14 @@ describe('useNotePage', () => {
     await flushPromises()
 
     expect(page.editor.value?.prose.value).toBe('flour')
-    expect(errors).toStrictEqual([])
+    expect(failures).toStrictEqual([])
     expect(getClosed()).toBe(0)
     wrapper.unmount()
   })
 
   it('leaves the page alone when a write of a note it left answers', async () => {
     const vault = createVault({ 'Cooking.md': 'salt' })
-    const { page, errors, getClosed, wrapper } = openPage(vault)
+    const { page, failures, getClosed, wrapper } = openPage(vault)
     page.open('Cooking.md')
     await flushPromises()
 
@@ -241,7 +266,7 @@ describe('useNotePage', () => {
 
     expect(vault.writes).toHaveLength(1)
     expect(getClosed()).toBe(0)
-    expect(errors).toStrictEqual([])
+    expect(failures).toStrictEqual([])
     wrapper.unmount()
   })
 })

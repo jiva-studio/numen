@@ -21,7 +21,6 @@ export const WORDS = {
   emptyHint: 'Create a note to see it here.',
   emptyCreate: 'Create note',
   results: 'Results',
-  dismiss: 'Dismiss',
   switchVault: 'switch vault',
 } as const
 
@@ -45,7 +44,13 @@ export function getBarWords(vault: string): FloatingBarWords {
   }
 }
 
-/** The notice of a file that no app of the phone shows. */
-export function getNoAppWords(title: string): string {
-  return `No app on this phone opens ${title}.`
-}
+/** What did not work on the home screen, as the title of a failed action, and the reason only the phone knows. */
+export const FAILURE_WORDS = {
+  notOpened: (title: string): string => `${title} not opened`,
+  noApp: 'no app on this phone opens this file',
+  notDownloaded: (title: string): string => `${title} not downloaded`,
+  downloadNotRemoved: (title: string): string => `Download of ${title} not removed`,
+  filesNotListed: 'Files not listed',
+  firstNoteNotOpened: 'First note not opened',
+  searchFailed: 'Search failed',
+} as const

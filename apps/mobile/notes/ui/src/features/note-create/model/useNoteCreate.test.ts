@@ -10,6 +10,7 @@ import { createCoreTransport, createLostConnection } from '@numen/core-client/te
 import type { VaultFile } from '@/entities/file'
 import { createNoteApi } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
+import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useNoteCreate } from './useNoteCreate'
 
 const TOMATOES: VaultFile = {
@@ -45,7 +46,7 @@ function useCreate(focusPath = '', options: { isLost?: boolean } = {}) {
   const query = ref('Seed trays')
   const focus = ref(focusPath)
   const created: { path: string; isToFocus: boolean }[] = []
-  const errors: string[] = []
+  const failures: ActionFailure[] = []
   const scope = effectScope()
   const creating = scope.run(() =>
     useNoteCreate({
@@ -54,11 +55,11 @@ function useCreate(focusPath = '', options: { isLost?: boolean } = {}) {
       query: () => query.value,
       focus: () => focus.value,
       onCreated: (path, isToFocus) => created.push({ path, isToFocus }),
-      onError: (text) => errors.push(text),
+      onFailure: (failure) => failures.push(failure),
     }),
   )
   if (!creating) throw new Error('the scope ran nothing')
-  return { creating, made, query, focus, created, errors }
+  return { creating, made, query, focus, created, failures }
 }
 
 describe('useNoteCreate', () => {
@@ -143,26 +144,27 @@ describe('useNoteCreate', () => {
   )
 
   it('says why the core made no note', async () => {
-    const { creating, query, created, errors } = useCreate()
+    const { creating, query, created, failures } = useCreate()
     query.value = 'Taken'
 
     creating.create()
     await flushPromises()
 
     expect(created).toStrictEqual([])
-    expect(errors).toHaveLength(1)
-    expect(errors[0]).toContain('Taken')
-    expect(errors[0]).toContain('a file with this name exists')
+    expect(failures).toStrictEqual([
+      { title: 'Note “Taken” not created', reason: 'A file with this name exists' },
+    ])
   })
 
   it('says why when the core cannot be reached', async () => {
-    const { creating, created, errors } = useCreate('', { isLost: true })
+    const { creating, created, failures } = useCreate('', { isLost: true })
 
     creating.create()
     await flushPromises()
 
     expect(created).toStrictEqual([])
-    expect(errors).toHaveLength(1)
-    expect(errors[0]).toContain('Seed trays')
+    expect(failures).toStrictEqual([
+      { title: 'Note “Seed trays” not created', reason: 'Numen is not responding' },
+    ])
   })
 })

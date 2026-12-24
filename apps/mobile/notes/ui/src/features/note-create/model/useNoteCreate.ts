@@ -2,9 +2,10 @@ import { computed, shallowRef, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { VaultFile } from '@/entities/file'
 import type { NoteApi, NoteLink, NoteRole } from '@/entities/note'
-import { formatError } from '@/shared/api/errors'
+import { formatCallClause } from '@/shared/api/errors'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { getNewTitle } from '../lib/newTitle'
-import { formatNotCreated } from '../words'
+import { WORDS } from '../words'
 
 /** What making a note reads and whom it tells. */
 interface NoteCreateDeps {
@@ -13,7 +14,7 @@ interface NoteCreateDeps {
   readonly query: () => string
   readonly focus: () => string
   readonly onCreated: (path: string, isToFocus: boolean) => void
-  readonly onError: (text: string) => void
+  readonly onFailure: (failure: ActionFailure) => void
 }
 
 /** A note waiting for its role: its title and the note it is to be linked to, both as they were at Create. */
@@ -27,10 +28,11 @@ interface Choosing {
  * it on its own. `start` is Create on the plex: with a note in `focus` (empty while the plex has none) it waits for
  * `choose` to say what the new note is to that note, and without one it makes the note on its own and asks
  * `onCreated` to focus it. A change of the query or of the focus drops the wait. A note that is not made is reported
- * to `onError` with the reason.
+ * to `onFailure`.
  */
 export function useNoteCreate(deps: NoteCreateDeps) {
   const title = computed(() => getNewTitle(deps.files(), deps.query()))
+  const reportFailed = createFailureReporter(deps.onFailure)
   const choosing = shallowRef<Choosing | null>(null)
 
   watch([deps.query, deps.focus], () => {
@@ -43,9 +45,9 @@ export function useNoteCreate(deps: NoteCreateDeps) {
         ? await deps.notes.createRelatedNote(link.from, link.role, name)
         : await deps.notes.createNote(name)
       if (made.ok) deps.onCreated(made.value, isToFocus)
-      else deps.onError(formatNotCreated(name, made.error))
+      else reportFailed(WORDS.notCreated(name), made.error)
     } catch (why) {
-      deps.onError(formatNotCreated(name, formatError(why)))
+      reportFailed(WORDS.notCreated(name), formatCallClause(why))
     }
   }
 

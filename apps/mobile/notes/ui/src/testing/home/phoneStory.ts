@@ -127,9 +127,9 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
           :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
-          <template #plex>
+          <template #plex="{ showFailure }">
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
-              :shown-path="plexPath" :watch="watch" :error-message="errors.join(' ')" @change="phone.emitVaultChange" />
+              :shown-path="plexPath" :watch="watch" :plugin-failure="failure" @change="phone.emitVaultChange" @plugin-failed="showFailure" />
           </template>
           <template #sync="{ stack }">
             <SettingsScreen :apis="{ ...settings.apis, usage, health }" :stack="stack" />

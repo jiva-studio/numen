@@ -5,10 +5,5 @@ export const WORDS = {
   asParent: 'Parent',
   asChild: 'Child',
   asJump: 'Jump',
-  notCreated: 'Note not created',
+  notCreated: (title: string): string => `Note “${title}” not created`,
 } as const
-
-/** The notice of a note that was not made: its title and why. */
-export function formatNotCreated(title: string, reason: string): string {
-  return `${WORDS.notCreated} “${title}”: ${reason}`
-}

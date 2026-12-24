@@ -5,7 +5,7 @@
  * When the phone has no identity, sending a message opens Sync and keeps the draft.
  */
 import { computed, ref, watch } from 'vue'
-import { ScreenSwitch } from '@numen/mobile-ui'
+import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatPage } from '@/features/agent-chat'
@@ -24,7 +24,6 @@ import { useVaultItems } from '../../model/useVaultItems'
 import { useVaultListProblems } from '../../model/useVaultListProblems'
 import { useSearch } from '../../model/useSearch'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
-import HomeNotice from '../HomeNotice/HomeNotice.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
@@ -44,10 +43,15 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
 const isVaultsOpen = ref(false)
-const problems = useVaultListProblems(props.menu, isVaultsOpen)
 const isSwitching = ref(false)
 const footHeight = ref(0)
 const notice = useNotice(props.device.timer)
+const problems = useVaultListProblems(
+  props.menu,
+  isVaultsOpen,
+  props.device.storage,
+  notice.show,
+)
 const pages = useNavigationStack()
 const { recording, fileText } = useRecordingPage(props.files.text, props.device.timer, pages)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
@@ -58,7 +62,7 @@ const items = useVaultItems({
   pages,
   onOpenNote: recent.remember,
   onFocus: (path) => emit('focus', path),
-  onError: notice.show,
+  onFailure: notice.show,
 })
 const search = useSearch(props.files, items.files, props.device.timer, notice.show)
 const newNote = useNewNote({
@@ -68,7 +72,7 @@ const newNote = useNewNote({
   focus: () => props.plexPath || items.openingPath.value,
   onCreated: recent.add,
   onFocus: (path) => emit('focus', path),
-  onError: notice.show,
+  onFailure: notice.show,
 })
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
@@ -144,7 +148,7 @@ function onFindItem(path: string): void {
         @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
       >
-        <slot name="plex" />
+        <slot name="plex" :show-failure="notice.show" />
       </HomeViews>
     </template>
     <template #page>
@@ -216,7 +220,7 @@ function onFindItem(path: string): void {
     :usage="menu.usage"
     @opened="emit('vault-opened', $event)"
     @busy="isSwitching = $event"
-    @error="notice.show"
+    @failure="notice.show"
     @sync-read="problems.setSync"
     @open-settings="onOpenSettings"
   >
@@ -224,7 +228,11 @@ function onFindItem(path: string): void {
       <ProblemRows :problems="problems.worst.value" @open="onOpenSettings" />
     </template>
   </VaultSheet>
-  <HomeNotice :text="notice.text.value" @dismiss="notice.dismiss" />
+  <AlertToast
+    :title="notice.failure.value?.title ?? ''"
+    :text="notice.failure.value?.reason"
+    data-testid="error"
+  />
 </template>
 
 <style scoped>

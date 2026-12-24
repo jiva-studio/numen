@@ -12,7 +12,7 @@ const mounted: VueWrapper[] = []
 
 async function openPreview(onPhone?: readonly StoryVault[]) {
   const vault = createStoryPhone({}, onPhone)
-  const { phone, errors, settings } = await startPlex({
+  const { phone, failure, settings } = await startPlex({
     clients: vault.clients,
     getEntries: vault.getEntries,
     lastPath: ref('Home.md'),
@@ -30,7 +30,7 @@ async function openPreview(onPhone?: readonly StoryVault[]) {
   })
   mounted.push(preview)
   await flushPromises()
-  return { preview, errors, settings }
+  return { preview, failure, settings }
 }
 
 const readTitles = (preview: VueWrapper): string[] =>
@@ -62,9 +62,9 @@ describe('the preview of the plex settings', () => {
     ['an empty vault', EMPTY_VAULTS],
     ['a vault with notes', undefined],
   ])('draws the sample plex over %s', async (_name, onPhone) => {
-    const { preview, errors } = await openPreview(onPhone)
+    const { preview, failure } = await openPreview(onPhone)
 
-    expect(errors.value).toStrictEqual([])
+    expect(failure.value).toBeNull()
     expect(readTitles(preview).sort()).toStrictEqual([...SAMPLE].sort())
   })
 

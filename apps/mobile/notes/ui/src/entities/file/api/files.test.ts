@@ -3,9 +3,7 @@
  * wire is a stand-in for `fetch`, which answers in the protocol's JSON encoding.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Code, ConnectError } from '@connectrpc/connect'
 import { createBearerTransport } from '@numen/core-client'
-import { formatErrorMessage } from '@numen/result'
 import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
@@ -90,7 +88,7 @@ describe('createFileApi.fetchFile and dropDownload', () => {
     })
   })
 
-  it('formats non-carried internal errors through formatErrorMessage without leaking raw details', async () => {
+  it('formats non-carried internal errors without leaking raw details', async () => {
     const { api } = answerFileService(500, {
       code: 'internal',
       message: 'open /data/user/0/vault/Books/Guide.pdf: permission denied',
@@ -100,7 +98,7 @@ describe('createFileApi.fetchFile and dropDownload', () => {
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: formatErrorMessage(new ConnectError('internal', Code.Internal)),
+      error: 'Numen had an internal error',
     })
     expect(answer.ok ? '' : answer.error).not.toContain('permission denied')
   })

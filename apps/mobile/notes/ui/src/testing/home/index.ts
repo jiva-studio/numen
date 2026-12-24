@@ -8,6 +8,7 @@ import { createNoteApi } from '@/entities/note'
 import { createVaultApi, type WatchVaultChanges } from '@/entities/vault'
 import { createFileTextApi } from '@/features/file-text'
 import { createFileTextClients } from '@/shared/api/clients'
+import { NO_APP } from '@/shared/api/numenCore'
 import { createPluginHealthApi } from '@/entities/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import type { VaultChangeEvent } from '@numen/plugin-host'
@@ -108,7 +109,12 @@ export function createStoryPhone(
     renameNote: core.renameNote,
     notes: createNoteApi(core.clients.notes),
     files: {
-      ...createFileApi(core.clients),
+      ...createFileApi(core.clients, {
+        openFile: () =>
+          trouble.failing?.includes('openFile')
+            ? Promise.reject(Object.assign(new Error('no app'), { code: NO_APP }))
+            : Promise.resolve(),
+      }),
       text: createFileTextApi(createFileTextClients(core.transport)),
     },
     vaults: createVaultApi(core.clients, '/phone'),
