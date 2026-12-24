@@ -209,6 +209,7 @@ const getRole = (node: PlacedNode): GestureRole => {
 
 <style scoped>
 .plex {
+  --node-fill-motion: var(--numen-motion-hover);
   display: block;
   inline-size: 100%;
   block-size: 100%;

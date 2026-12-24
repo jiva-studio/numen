@@ -119,17 +119,13 @@ function hasAnything(vnodes: readonly VNode[] | undefined): boolean {
    nothing here. The outline changes over the length of the move that changes
    the relation; the fill answers the pointer at the speed a pointer is answered. */
 .plex__box {
-  rx: var(--node-radius, var(--radius));
-  fill: var(--node-fill, var(--numen-raised));
-  stroke: var(--node-stroke, var(--relation-hue));
-  stroke-width: var(--node-outline, var(--plex-outline));
-  stroke-dasharray: var(--node-dash, none);
+  rx: var(--node-radius);
+  fill: var(--node-fill);
+  stroke: var(--node-stroke);
+  stroke-width: var(--node-outline);
+  stroke-dasharray: var(--node-dash);
   outline: none;
-  transition: var(
-    --node-transition,
-    fill var(--node-fill-motion, var(--numen-motion-hover)) var(--numen-easing),
-    stroke var(--plex-move) var(--numen-easing)
-  );
+  transition: var(--node-transition);
 }
 
 /* Icon then title, centered together in a box of a size the arrangement chose. A
@@ -140,11 +136,11 @@ function hasAnything(vnodes: readonly VNode[] | undefined): boolean {
   align-items: center;
   justify-content: center;
   gap: var(--numen-node-gap);
-  padding-inline: var(--node-title-padding, var(--plex-pad-inline));
+  padding-inline: var(--node-title-padding);
   box-sizing: border-box;
-  color: var(--node-title-color, var(--numen-ink));
+  color: var(--node-title-color);
   font-family: var(--numen-font-sans);
-  font-size: var(--node-title-size, var(--numen-font-size));
+  font-size: var(--node-title-size);
   line-height: var(--numen-line-height);
   pointer-events: none;
   user-select: none;
@@ -153,7 +149,7 @@ function hasAnything(vnodes: readonly VNode[] | undefined): boolean {
 }
 
 .plex__title--bare {
-  color: var(--node-bare-color, var(--node-title-color, var(--numen-ink)));
+  color: var(--node-bare-color);
 }
 
 /* The area is filled with nothing, which still takes the pointer: `fill: none` would not. */
@@ -172,7 +168,7 @@ function hasAnything(vnodes: readonly VNode[] | undefined): boolean {
   flex: none;
   display: flex;
   align-items: center;
-  color: var(--node-icon-color, var(--relation-hue));
+  color: var(--node-icon-color);
 }
 
 .plex__title-text {

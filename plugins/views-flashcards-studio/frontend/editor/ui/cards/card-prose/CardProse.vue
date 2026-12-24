@@ -52,4 +52,4 @@ const onClick = (press: MouseEvent) => {
 }
 </style>
 
-<style src="../../../../CardContent.css"></style>
+<style src="../../../../styles.css"></style>

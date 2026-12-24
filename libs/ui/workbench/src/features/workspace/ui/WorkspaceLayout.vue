@@ -187,12 +187,16 @@ function onResizeBranch(branch: NodeId, sizes: readonly number[]): void {
 </template>
 
 <style scoped>
+:where(.workspace) {
+  --workspace-drag-layer: var(--numen-lift-tooltip);
+}
+
 .workspace {
   block-size: 100%;
   overflow: hidden;
 }
 
 .workspace__dragged {
-  z-index: var(--workspace-drag-layer, var(--numen-lift-tooltip));
+  z-index: var(--workspace-drag-layer);
 }
 </style>

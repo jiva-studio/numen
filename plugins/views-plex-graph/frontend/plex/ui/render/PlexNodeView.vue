@@ -215,6 +215,19 @@ function getMiddle(): Position | null {
   --radius-focus: 0.5rem;
   /* The dash the outline of a node that is not there yet is drawn in. */
   --ghost-dash: 6 4;
+  --node-radius: var(--radius);
+  --node-fill: var(--numen-raised);
+  --node-stroke: var(--relation-hue);
+  --node-outline: var(--plex-outline);
+  --node-dash: none;
+  --node-title-padding: var(--plex-pad-inline);
+  --node-title-color: var(--numen-ink);
+  --node-title-size: var(--numen-font-size);
+  --node-bare-color: var(--node-title-color);
+  --node-icon-color: var(--relation-hue);
+  --node-transition:
+    fill var(--node-fill-motion) var(--numen-easing),
+    stroke var(--plex-move) var(--numen-easing);
 
   cursor: pointer;
 }

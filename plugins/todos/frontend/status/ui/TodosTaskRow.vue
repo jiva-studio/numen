@@ -67,10 +67,10 @@ function onTipClose() {
 .todos-status__row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem;
-  font-size: var(--numen-text-2);
-  border-radius: var(--numen-radius);
+  gap: calc(0.5 * var(--numen-chrome-unit));
+  padding: calc(0.25 * var(--numen-chrome-unit)) calc(0.5 * var(--numen-chrome-unit));
+  font-size: var(--numen-chrome-text-2);
+  border-radius: var(--numen-chrome-radius);
 }
 
 .todos-status__row:hover {

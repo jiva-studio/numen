@@ -134,6 +134,10 @@ function scrollIntoView(): void {
 </template>
 
 <style scoped>
+:where(.settings__row) {
+  --settings-name-wrap: anywhere;
+}
+
 .settings__row {
   --gap: 0.5rem;
   display: grid;
@@ -185,7 +189,7 @@ function scrollIntoView(): void {
 
 .settings__name {
   min-inline-size: 0;
-  overflow-wrap: var(--settings-name-wrap, anywhere);
+  overflow-wrap: var(--settings-name-wrap);
   color: var(--numen-ink);
   font-weight: var(--numen-weight-medium);
 }
@@ -221,7 +225,11 @@ function scrollIntoView(): void {
 }
 
 @container (max-width: 34rem) {
-  .settings__row {
+  :where(.settings__row) {
+  --settings-name-wrap: anywhere;
+}
+
+.settings__row {
     grid-template-columns: minmax(0, 1fr);
   }
 
