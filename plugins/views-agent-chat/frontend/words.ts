@@ -22,6 +22,7 @@ export const WORDS = {
   noChats: 'No chats yet',
   noMatches: 'No matches',
   newChat: 'New chat',
+  sortChats: 'Sort chats',
   lastMessage: 'Last message',
   lastChange: 'Last change',
   earlier: 'Earlier messages',

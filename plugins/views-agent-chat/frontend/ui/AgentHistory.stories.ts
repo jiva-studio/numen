@@ -1,4 +1,5 @@
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref, shallowRef } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { asValue } from '@numen/plugin-sdk'
@@ -87,12 +88,25 @@ const createScreen = (hasChat: boolean) =>
   defineComponent({
     name: 'HistoryScreen',
     setup() {
+      let chats = [...summaries]
       const api = chathistory.createClient(() => 'writing', {
         async call(method, request) {
-          if (method === 'ListChats')
-            return asValue({ chats: summaries, revision: 1, nextCursor: '' })
+          if (method === 'ListChats') {
+            const sorted =
+              'sort' in request && request.sort === 'lastModifiedAt'
+                ? [...chats].sort((a, b) => b.lastModifiedAt.localeCompare(a.lastModifiedAt))
+                : chats
+            return asValue({ chats: sorted, revision: 1, nextCursor: '' })
+          }
+          if (method === 'DeleteChat' && 'chatId' in request) {
+            chats = chats.filter((row) => row.chatId !== request.chatId)
+          }
+          if (method === 'RenameChat' && 'chatId' in request && 'title' in request) {
+            const title = String(request.title)
+            chats = chats.map((row) => (row.chatId === request.chatId ? { ...row, title } : row))
+          }
           if (method === 'GetMessages' && 'chatId' in request) {
-            const chat = summaries.find((row) => row.chatId === request.chatId)
+            const chat = chats.find((row) => row.chatId === request.chatId)
             if (!chat) return asValue({})
             return asValue({
               chat,
@@ -105,7 +119,7 @@ const createScreen = (hasChat: boolean) =>
           if (method === 'SearchChats' && 'query' in request && typeof request.query === 'string') {
             const query = request.query.toLowerCase()
             return asValue({
-              hits: summaries.flatMap((chat) => {
+              hits: chats.flatMap((chat) => {
                 const turns = getMessages(chat)
                 const titleMatches = chat.title.toLowerCase().includes(query)
                   ? [
@@ -136,42 +150,56 @@ const createScreen = (hasChat: boolean) =>
           return null
         },
       })
-      const conversation: Conversation = {
-        turns: ref([]),
-        isAnswerPending: ref(false),
-        ask: async () => undefined,
-        getSourcePath: () => null,
-        stop: () => undefined,
-      }
-      const state: AgentTabState = useAgentConversation(conversation, {
-        ...createAgentTabDeps(createHost().host),
-        history: {
-          api,
-          chatId: hasChat ? id(2) : id(90),
-          start: async () => undefined,
-          close: () => undefined,
-          open: async (target) => {
-            const result = await api.getMessages({ chatId: target.chatId })
-            const history = state.history
-            if (!history || !result.ok) return
-            const opening = getChatOpening(result.value, target)
-            if (!opening) return
-            history.chatId.value = target.chatId
-            history.show(opening)
+      const active = shallowRef<AgentTabState>()
+      function createTab(chatId: string, isArchived: boolean) {
+        const conversation: Conversation = {
+          turns: ref([]),
+          isAnswerPending: ref(false),
+          ask: async () => undefined,
+          getSourcePath: () => null,
+          stop: () => undefined,
+        }
+        const state: AgentTabState = useAgentConversation(conversation, {
+          ...createAgentTabDeps(createHost().host),
+          history: {
+            api,
+            chatId,
+            start: async () => {
+              active.value = createTab(crypto.randomUUID(), false)
+            },
+            close: () => undefined,
+            open: async (target) => {
+              const result = await api.getMessages({ chatId: target.chatId })
+              const history = state.history
+              if (!history || !result.ok) return
+              const opening = getChatOpening(result.value, target)
+              if (!opening) return
+              history.chatId.value = target.chatId
+              history.session.show(opening)
+            },
           },
-        },
-      })
-      void state.history?.restore(
-        {
-          question: '',
-          model: null,
-          turns: [],
-          chatId: hasChat ? id(2) : id(90),
-          isArchived: hasChat,
-        },
-        'tab',
-      )
-      return () => h('div', { style: { height: '100vh', width: '100%' } }, [h(AgentTab, { state })])
+        })
+        if (state.history)
+          runInBackground(
+            state.history.session.restore(
+              {
+                question: '',
+                model: null,
+                turns: [],
+                chatId,
+                isArchived,
+              },
+              'tab',
+            ),
+            reportFailure,
+          )
+        return state
+      }
+      active.value = createTab(hasChat ? id(2) : id(90), hasChat)
+      return () =>
+        h('div', { style: { height: '100vh', width: '100%' } }, [
+          h(AgentTab, { state: active.value!, key: active.value?.history?.chatId.value }),
+        ])
     },
   })
 async function openHistory(canvasElement: HTMLElement) {
@@ -211,5 +239,28 @@ export const TitleSearch: Story = {
     await userEvent.type(await canvas.findByPlaceholderText('Search chats'), 'литературы')
     await expect(await canvas.findByText('Какие издания добавить в список?')).toBeVisible()
     await expect(canvas.getByRole('button', { name: /Список литературы/ })).toBeVisible()
+  },
+}
+
+export const ChatMenu: Story = {
+  render: () => createScreen(false),
+  play: async ({ canvasElement }) => {
+    const canvas = await openHistory(canvasElement)
+    const row = await canvas.findByRole('button', { name: /Набросок статьи о волках/ })
+    await userEvent.pointer({ target: row, keys: '[MouseRight]' })
+    await expect(await within(document.body).findByText('Rename')).toBeVisible()
+  },
+}
+
+export const BackgroundMenu: Story = {
+  render: () => createScreen(false),
+  play: async ({ canvasElement }) => {
+    const canvas = await openHistory(canvasElement)
+    const page = canvasElement.querySelector<HTMLElement>('.agent-tab')!
+    await userEvent.pointer({ target: page, keys: '[MouseRight]' })
+    const menu = await within(document.body).findByRole('menu')
+    await expect(within(menu).getByText('New chat')).toBeVisible()
+    await expect(within(menu).queryByText('Rename')).toBeNull()
+    await expect(canvas.getByRole('button', { name: 'New chat' })).toBeVisible()
   },
 }
