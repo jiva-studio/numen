@@ -11,6 +11,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -152,6 +154,44 @@ func TestReadDropsAResultOfASourceTheVaultNoLongerContains(t *testing.T) {
 	}
 	if len(out) != 1 || out[0].ChunkID != "2" {
 		t.Fatalf("got %+v, want the one passage of the source still there", out)
+	}
+}
+
+type pluginReader struct {
+	vaultID domain.VaultID
+	path    string
+}
+
+func (r pluginReader) ReadPluginSource(_ context.Context, v domain.Vault, path, hash string) (source.PluginText, error) {
+	if v.ID != r.vaultID || path != r.path || hash != "current" {
+		return source.PluginText{}, source.ErrPluginSourceUnavailable
+	}
+	return source.PluginText{Text: "Wolves follow the trail."}, nil
+}
+
+func TestReadKeepsNotesAndCurrentPluginPassages(t *testing.T) {
+	v := domain.Vault{ID: "writing"}
+	vault := &fakeVault{content: map[string]string{"here.md": "The trail"}, calls: map[string]int{}}
+	u := Search{readers: fakeVaultReaders{reader: vault}, texts: noTextReaders{}}
+	const path = "/plugin/example/texts/group/item"
+	found := []domain.SearchResult{
+		{Kind: domain.KindPlugin, Path: path, FileHash: "current", Start: 18, Length: 5},
+		{Kind: domain.KindNote, Path: "here.md", Length: 9},
+		{Kind: domain.KindPlugin, Path: path, FileHash: "old", Length: 5},
+		{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/gone", FileHash: "current", Length: 5},
+	}
+	reader := pluginReader{vaultID: v.ID, path: path}
+	withReader := u.WithPluginReader(func() sourceport.PluginReader { return reader })
+	out, err := withReader.read(t.Context(), v, found)
+	if err != nil || len(out) != 2 || out[0].Text != "trail" || out[1].Text != "The trail" {
+		t.Fatalf("mixed results: %+v, %v", out, err)
+	}
+	out, err = u.read(t.Context(), v, found)
+	if err != nil || len(out) != 1 || out[0].Text != "The trail" {
+		t.Fatalf("without a plugin reader: %+v, %v", out, err)
+	}
+	if len(vault.calls) != 1 || vault.calls["here.md"] != 2 {
+		t.Fatalf("the vault read %v", vault.calls)
 	}
 }
 
