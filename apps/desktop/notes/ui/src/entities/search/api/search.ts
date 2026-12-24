@@ -5,7 +5,7 @@ import { getCodesByWord, SEARCH_MODE, type SearchModeCode } from '@numen/core-cl
 import type { Selector } from '@numen/plugin-host'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapNoteType, mapRange } from '@/shared/api/wire'
-import type { PluginTarget, SearchDeps, SearchMode, SearchResult } from '../lib/search/types'
+import type { PluginTarget, SearchDeps, SearchMode, SearchResult } from '../lib/types'
 import type { JsonObject, JsonValue } from '@/shared/api/json'
 
 const queryModes: Record<SearchModeCode, SearchMode | null> = {
@@ -19,6 +19,7 @@ const queryModes: Record<SearchModeCode, SearchMode | null> = {
 const modes = getCodesByWord<SearchMode, SearchModeCode>(queryModes)
 const kinds = ['note', 'file', 'plugin']
 type Result = Awaited<ReturnType<WindowClients['search']['searchText']>>['results'][number]
+type Name = Awaited<ReturnType<WindowClients['search']['searchNames']>>['matches'][number]
 type Target = Result['target']
 
 function readTarget(target: Target, rank: number, isName: boolean): PluginTarget | undefined {
@@ -44,17 +45,25 @@ const parseSelector = (json: string): Selector | null => {
   }
 }
 
-function readPassage(one: Result, rank: number): SearchResult[] {
-  const source = readTarget(one.target, rank, false)
-  if (one.target && !source) return []
-  const start = one.byteRange?.start ?? 0
-  return [{
-    path: one.path,
+function readLocation(one: Name | Result, rank: number, isName: boolean) {
+  const source = readTarget(one.target, rank, isName)
+  if (one.target && !source) return undefined
+  return {
     title: source ? one.title : (one.note?.title ?? ''),
     ...(source ? { source } : {}),
-    isNote: one.note !== undefined,
     type: mapNoteType(one.type),
     ...(one.tabKind ? { tabKind: one.tabKind } : {}),
+  }
+}
+
+function readPassage(one: Result, rank: number): SearchResult[] {
+  const location = readLocation(one, rank, false)
+  if (!location) return []
+  const start = one.byteRange?.start ?? 0
+  return [{
+    ...location,
+    path: one.path,
+    isNote: one.note !== undefined,
     selector: parseSelector(one.selector),
     text: one.text,
     start,
@@ -91,17 +100,14 @@ export const createSearchCore = (search: WindowClients['search']): SearchDeps =>
         search.searchNames({ query, limit, searchId, ...scope }, options),
       )
       return answer.matches.flatMap((one, rank) => {
-        const source = readTarget(one.target, rank, true)
-        if (one.target && !source) return []
+        const location = readLocation(one, rank, true)
+        if (!location) return []
         return [{
-          ...(source ? { source } : {}),
+          ...location,
           path: one.note?.path ?? '',
-          title: source ? one.title : (one.note?.title ?? ''),
           heading: one.heading?.text ?? '',
           line: one.heading?.line ?? -1,
           at: one.ranges.map(mapRange),
-          type: mapNoteType(one.type),
-          ...(one.tabKind ? { tabKind: one.tabKind } : {}),
         }]
       })
     },

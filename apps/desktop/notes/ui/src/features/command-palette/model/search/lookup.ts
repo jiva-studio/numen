@@ -5,7 +5,7 @@ import type { PaletteItem } from '@numen/workbench'
 import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
 import type { NoteType } from '@/entities/file'
 import { COMMAND, ROW } from '@/shared/model/command'
-import type { NameMatch, PluginTarget, SearchResult } from '../../lib/search/types'
+import type { NameMatch, PluginTarget, SearchResult } from '@/entities/search'
 import type { Words } from './search'
 
 export type { NameMatch, SearchResult }
@@ -234,6 +234,16 @@ export interface ResultChoice {
   readonly values?: Readonly<Record<string, string>>
 }
 
+function resolvePluginChoice(source: PluginTarget, command: string): ResultChoice {
+  const { pluginId, collection, groupId, sourceId } = source
+  return {
+    command,
+    over: null,
+    input: '',
+    values: { pluginId, collection, groupId, ...(sourceId ? { sourceId } : {}) },
+  }
+}
+
 function resolveNoteChoice(result: SearchHit, action: string): ResultChoice {
   const { path, title, line } = result.spot
   const place = { path, file: path, title }
@@ -264,15 +274,7 @@ export function resolveChoice(
       input: typed.trim(),
     }
   }
-  if (result.source) {
-    const { pluginId, collection, groupId, sourceId } = result.source
-    return {
-      command: action,
-      over: null,
-      input: '',
-      values: { pluginId, collection, groupId, ...(sourceId ? { sourceId } : {}) },
-    }
-  }
+  if (result.source) return resolvePluginChoice(result.source, action)
   if (result.type === null) {
     if (action !== ROW.openDocument) return null
     const place = { path: '', file: result.spot.path, title: result.spot.title }

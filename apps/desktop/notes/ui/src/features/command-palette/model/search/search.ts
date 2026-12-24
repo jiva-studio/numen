@@ -17,7 +17,8 @@ import {
   type SearchMenuDeps,
   type SearchRow,
 } from './lookup'
-import type { EmptyWords, SearchDeps } from '../../lib/search/types'
+import type { SearchDeps } from '@/entities/search'
+import type { EmptyWords } from '../../lib/search/types'
 import { getCreateNoteActions } from '../../lib/entries/entries'
 import type { CommandTarget } from '@/shared/model/command'
 import { GROUP_RESULT_LIMIT, type SearchGroup } from './score'
