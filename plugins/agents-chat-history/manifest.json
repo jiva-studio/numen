@@ -11,6 +11,13 @@
   "services": ["md.numen.agents.chat.history"],
   "settings": [
     {
+      "key": "searchEnabled",
+      "type": "boolean",
+      "title": "Index chats",
+      "description": "Make chat history searchable",
+      "default": true
+    },
+    {
       "key": "toolsEnabled",
       "type": "boolean",
       "title": "List chats",

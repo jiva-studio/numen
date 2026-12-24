@@ -137,6 +137,7 @@ The settings of the plugin Chat History.
 
 | | | |
 | --- | --- | --- |
+| `searchEnabled` | yes or no | make chat history searchable. |
 | `toolsEnabled` | yes or no | let agents list saved chats. |
 
 ### `md.numen.agents.claude`
