@@ -34,7 +34,7 @@ func Mount(s *server.Server) error {
 	s.AddCloser(vaults.Close)
 	history := &histories{vaults: vaults}
 	registry := tools.New()
-	if err := history.registerTools(registry); err != nil {
+	if err := history.registerTools(registry, s.Lifecycle()); err != nil {
 		return err
 	}
 	registry.Mount(s)

@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
@@ -44,7 +45,7 @@ func createChatTools(t *testing.T) *chatTools {
 		}
 	})
 	fixture.history = &histories{vaults: vaults}
-	if err := fixture.history.registerTools(fixture.registry); err != nil {
+	if err := fixture.history.registerTools(fixture.registry, server.New().Lifecycle()); err != nil {
 		t.Fatal(err)
 	}
 	return fixture
@@ -100,11 +101,35 @@ func TestChatListRequiresReadPermissionAndVault(t *testing.T) {
 		t.Fatalf("tools: %v, %v", list, err)
 	}
 	tool := list.Tools[0]
-	if tool.GetName() != "chat_list" || tool.GetEffect() != tools.ReadOnly || !slices.Equal(tool.GetRequires(), []string{"chat:read"}) {
+	if tool.GetName() != "chat_list" || tool.GetEffect() != tools.ReadOnly || !slices.Equal(tool.GetRequires(), []string{"vault:read"}) {
 		t.Fatalf("tool: %v", tool)
 	}
 	if !invokeChatList(t, registry, "", "{}").GetIsError() || fixture.opened != 0 {
 		t.Fatal("a call without a vault must fail before opening a store")
+	}
+}
+
+func TestChatToolsFollowLiveSettings(t *testing.T) {
+	fixture := createChatTools(t)
+	config := server.New().Lifecycle()
+	registry := tools.New()
+	if err := fixture.history.registerTools(registry, config); err != nil {
+		t.Fatal(err)
+	}
+	for _, setting := range []string{"false", "true"} {
+		if _, err := config.ApplyConfig(t.Context(), map[string]string{"toolsEnabled": setting}); err != nil {
+			t.Fatal(err)
+		}
+		list, err := registry.ListTools(t.Context())
+		if err != nil || (len(list.Tools) == 1) != (setting == "true") {
+			t.Fatalf("toolsEnabled=%s: %v, %v", setting, list, err)
+		}
+		if setting == "false" {
+			result, err := registry.InvokeTool(t.Context(), tools.Call{Name: "chat_list", VaultID: "writing", Arguments: []byte("{}")})
+			if err != nil || result.GetError() != tools.ErrorCodeUnknownTool || fixture.opened != 0 {
+				t.Fatalf("disabled tool: %v, %v", result, err)
+			}
+		}
 	}
 }
 

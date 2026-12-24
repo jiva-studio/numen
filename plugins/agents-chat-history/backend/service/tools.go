@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chataddress"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
@@ -32,11 +33,15 @@ type chatListOutput struct {
 	NextCursor string         `json:"nextCursor,omitempty"`
 }
 
-func (h *histories) registerTools(registry *tools.Registry) error {
+func (h *histories) registerTools(registry *tools.Registry, config *server.LifecycleServer) error {
 	return tools.Add(registry, tools.Spec{
 		Name: "chat_list", Title: "List chats",
 		Description: "List saved chats in the current vault by last message or last modification. Returns titles, dates in UTC and links to whole chats.",
-		Effect:      tools.ReadOnly, Requires: []string{"chat:read"},
+		Effect:      tools.ReadOnly, Requires: []string{"vault:read"},
+		IsOffered: func(context.Context) bool {
+			enabled, ok := config.GetConfig("toolsEnabled")
+			return !ok || enabled == "true"
+		},
 		Instructions: []string{"Use each chat's link as returned to open the conversation."},
 	}, h.listChatTool)
 }
