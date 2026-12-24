@@ -39,8 +39,6 @@ export const PERMISSION = {
   linkOpen: 'link:open',
   // Allows reading the search index of a vault: its note titles, the stored vectors of its chunks, and the state of its embedding.
   indexRead: 'index:read',
-  // Allows the host to consider chat history for an authorized request.
-  chatRead: 'chat:read',
   // Allows reading and setting the floor that a search by meaning applies.
   searchPolicy: 'search:policy',
   // Allows focusing the window of the vault on a note or a file, and reading the tabs it has open.

@@ -28,7 +28,7 @@ func SearchLibrary(ctx context.Context, u *library.UseCase, in api.LibrarySearch
 
 func writeMatch(match library.Match) api.LibraryMatch {
 	if target := match.Collection; target != nil {
-		return api.LibraryMatch{Kind: "chat", ChatID: target.SourceID, MessageID: target.Selector,
+		return api.LibraryMatch{Kind: "chat", ChatID: target.GroupID, MessageID: target.SourceID,
 			Author: target.Author, Date: target.At, Title: match.Title, Text: match.Text, URI: match.URI,
 			Path: "", Place: nil, Start: nil, Length: nil, Line: nil}
 	}

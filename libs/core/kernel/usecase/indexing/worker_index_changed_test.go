@@ -28,26 +28,6 @@ type emitted struct {
 	timers int
 }
 
-func TestVectorPlanIncludesCollectionsWhenFilesAreCurrent(t *testing.T) {
-	source := sourcefake.Wrap(&fakeEmbedder{dims: 8})
-	worker := NewWorker(Config{
-		Source:      source,
-		VectorSkips: indexskips.NewVectorSkips(),
-		VectorCounts: func(context.Context, domain.Vault) (EmbeddingProgress, error) {
-			return EmbeddingProgress{TotalCount: 4, EmbeddedCount: 4}, nil
-		},
-		HasPendingCollections: func(_ context.Context, id domain.VaultID, recipe string) (bool, error) {
-			return id == "one" && recipe == source.Describe().Recipe(), nil
-		},
-	})
-	if !worker.planVectors(t.Context(), domain.Vault{ID: "one"}).hasPending {
-		t.Fatal("missing collection pass")
-	}
-	if worker.planVectors(t.Context(), domain.Vault{ID: "two"}).hasPending {
-		t.Fatal("another vault scheduled a collection pass")
-	}
-}
-
 // steps is a fake of the index under a session. Each step takes the next result queued for it and
 // answers nothing more once the queue is empty. The pass calls it from its own goroutine.
 type steps struct {

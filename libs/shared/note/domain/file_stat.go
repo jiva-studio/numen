@@ -2,8 +2,7 @@ package domain
 
 import "time"
 
-// SourceKind classifies a file as a note or another file. The index stores it
-// with each row, and it is derived from the file's name alone.
+// SourceKind classifies the source of a text in the index.
 type SourceKind string
 
 const (
@@ -12,8 +11,8 @@ const (
 	// KindFile is every other regular file. Its text, if it has any, is a text
 	// version a plugin made.
 	KindFile SourceKind = "file"
-	// KindChat is a conversation published by its owner.
-	KindChat SourceKind = "chat"
+	// KindPlugin identifies a source whose text is supplied by its owner.
+	KindPlugin SourceKind = "plugin"
 )
 
 // FileStat is what a walk of a vault reports before anything is read: enough to

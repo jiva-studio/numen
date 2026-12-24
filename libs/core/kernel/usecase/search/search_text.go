@@ -24,7 +24,6 @@ type ResultFinder interface {
 
 // SearchResultQuery is a text search request.
 type SearchResultQuery struct {
-	ChatScope        domain.ChatScope
 	Query            string
 	Limit            int
 	ResultsPerSource int
@@ -58,7 +57,6 @@ func (u *SearchText) Execute(ctx context.Context, v domain.Vault, q SearchResult
 	parameters.Each = getResultsPerSource(q.ResultsPerSource, parameters.Limit)
 	parameters.Kinds = q.Kinds
 	parameters.PathPrefix = q.PathPrefix
-	parameters.ChatScope = q.ChatScope
 	found, err := u.finder.Execute(ctx, v, query, parameters)
 	if err != nil {
 		return nil, err

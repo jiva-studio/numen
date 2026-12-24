@@ -22,10 +22,6 @@ type CallerManifests struct {
 	capabilities capabilityLookup
 }
 
-func (m CallerManifests) HasCapability(pluginID, capability string) bool {
-	return m.capabilities.HasCapability(pluginID, capability)
-}
-
 // NewCallerManifests answers IsTakingFile from the content types and IsVaultProvider from the registry.
 func NewCallerManifests(types *ContentTypes, registry *Registry) CallerManifests {
 	return CallerManifests{files: types, capabilities: registry}
@@ -39,4 +35,9 @@ func (m CallerManifests) IsTakingFile(pluginID, path string, noteTypes []domain.
 // IsVaultProvider reports whether the manifest of the plugin declares the capability vault.provider.
 func (m CallerManifests) IsVaultProvider(pluginID string) bool {
 	return m.capabilities.HasCapability(pluginID, bridge.CapabilityVaultProvider)
+}
+
+// IsCollectionProvider reports whether the plugin declares search.collection.
+func (m CallerManifests) IsCollectionProvider(pluginID string) bool {
+	return m.capabilities.HasCapability(pluginID, bridge.CapabilitySearchCollection)
 }

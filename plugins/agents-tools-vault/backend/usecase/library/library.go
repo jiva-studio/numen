@@ -20,6 +20,8 @@ import (
 
 var errNoLibrary = errors.New("the plugin was given neither text versions nor a search index")
 
+const chatKind = "chat"
+
 var (
 	errChatFolder  = errors.New("chat search cannot be combined with a folder")
 	errCurrentChat = errors.New("searching earlier turns requires an active chat and run")
@@ -83,6 +85,11 @@ func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
 		return nil, errNoLibrary
 	}
 	found, err := u.search.SearchText(ctx, query)
+	if errors.Is(err, host.ErrInvalidQuery) && len(in.Kinds) == 0 && !in.IncludeCurrentChat && query.CollectionFilter != nil {
+		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
+		query.CollectionFilter = nil
+		found, err = u.search.SearchText(ctx, query)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("search the library: %w", err)
 	}
@@ -98,7 +105,7 @@ func getSearchQuery(in Query) (host.SearchResultQuery, error) {
 		Query: in.Query, Limit: in.Limit, PathPrefix: folder.GetPrefix(in.Folder),
 		Kinds: make([]domain.SourceKind, 0, len(in.Kinds)),
 	}
-	hasChat := slices.Contains(in.Kinds, "chat") || in.IncludeCurrentChat
+	hasChat := slices.Contains(in.Kinds, chatKind) || in.IncludeCurrentChat
 	if hasChat && in.Folder != "" {
 		return host.SearchResultQuery{}, errChatFolder
 	}
@@ -110,23 +117,34 @@ func getSearchQuery(in Query) (host.SearchResultQuery, error) {
 
 func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQuery, error) {
 	if in.IncludeCurrentChat {
-		if in.CurrentChatID == "" || in.RunID == "" || len(in.Kinds) > 0 && !slices.Equal(in.Kinds, []string{"chat"}) {
+		if in.CurrentChatID == "" || in.RunID == "" || len(in.Kinds) > 0 && !slices.Equal(in.Kinds, []string{chatKind}) {
 			return host.SearchResultQuery{}, errCurrentChat
 		}
-		query.Kinds = []domain.SourceKind{"chat"}
+		query.Kinds = []domain.SourceKind{chatKind}
 	}
 	if len(query.Kinds) == 0 {
 		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
 		if in.Folder == "" {
-			query.Kinds = append(query.Kinds, "chat")
+			query.Kinds = append(query.Kinds, chatKind)
 		}
 	}
-	if slices.Contains(query.Kinds, "chat") {
-		query.CurrentChatID = in.CurrentChatID
-		query.RunID = in.RunID
-		query.IncludeCurrentChat = in.IncludeCurrentChat
+	for i, kind := range query.Kinds {
+		if kind == chatKind {
+			query.Kinds[i] = "collection"
+			query.CollectionFilter = getCollectionFilter(in)
+		}
 	}
 	return query, nil
+}
+
+func getCollectionFilter(in Query) *host.CollectionFilter {
+	filter := &host.CollectionFilter{Collection: "chats", ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
+	if in.IncludeCurrentChat {
+		filter.ExcludeSourceID = ""
+		filter.OnlySourceID = in.CurrentChatID
+		filter.BeforeGroupID = in.RunID
+	}
+	return filter
 }
 
 func getMatches(found []host.SearchResult, titles map[string]string) ([]Match, error) {
@@ -150,7 +168,7 @@ func getChatMatch(result host.SearchResult) (Match, error) {
 	if target.PluginID != "md.numen.agents.chat.history" || target.Collection != "chats" || result.Path != "" {
 		return Match{}, errInvalidChat
 	}
-	uri, err := chataddress.Format(target.SourceID, target.Selector)
+	uri, err := chataddress.Format(target.GroupID, target.SourceID)
 	if err != nil {
 		return Match{}, errInvalidChat
 	}

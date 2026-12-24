@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	filewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/file"
 	mediawindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/media"
@@ -81,13 +80,10 @@ func mountVaults(w *Routes, ports registry.Ports, readers vaultport.VaultReaders
 	}
 }
 
-func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns, collections hostsearch.CollectionReader) {
+func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, lender *hostendpoint.Lender, clock vaultwiring.Clock, runs *searchquery.SearchRuns) {
 	status := editor.SearchTasks{Tasks: w.Page.Window}
-	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
-	if collections != nil {
-		searchDeps.Collections = searchwiring.NewCollectionRanker(collections, session.Index, session.Source, status, stats)
-	}
 	finds := searchwiring.NewSearch(searchDeps, session.Index, session.Source.SearchSource, searchwiring.GetSourceStatus(status))
+	stats := search.NewStats(session.Index.Chunks().Vectors(), clock)
 	handler := windowsearch.NewHandler(
 		&w.Session.Runtime,
 		search.NewFindNames(session.Index.Notes().Queries(), session.Kinds),
@@ -96,7 +92,6 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, l
 		windowsearch.IndexStats{Stats: stats, Source: session.Source.SearchSource},
 	)
 	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status, stats).CreateAccess(runs)
-	access.WakeCollections = w.Plugins.WriteWake
 	lender.Update(func(l *hostendpoint.Lent) { l.Search = access })
 	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
@@ -181,10 +176,10 @@ func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.P
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts) {
+func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts, removeSources func(context.Context, domain.Vault, string) error) {
 	folders := windowsettings.NewUnavailablePluginData()
 	if data := vaultwiring.OpenPluginData(vaultDeps.Options, vaultDeps.TextVersions); data != nil {
-		folders = windowsettings.NewPluginFolders(data, &w.Session.Runtime)
+		folders = windowsettings.NewPluginFolders(data.WithSourceRemoval(removeSources), &w.Session.Runtime)
 	}
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewPluginDataRoute(folders, w.Page.Gate.CountQuestions())))
 }
@@ -221,15 +216,14 @@ func (s Startup) newIndexWorker(
 ) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
 		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
-		Reading:               getReadVault(searchDeps, vaultDeps, s.DB),
-		Source:                source,
-		VectorCounts:          counts,
-		HasPendingCollections: searchDeps.NewCollectionWorker(s.DB).HasPending,
-		IndexChanged:          indexChanged,
-		Events:                events,
-		Quiet:                 indexing.QuietPeriod,
-		CreateTimer:           vaultDeps.Clock.StartTimer,
-		Now:                   vaultDeps.Clock.Now,
+		Reading:      getReadVault(searchDeps, vaultDeps, s.DB),
+		Source:       source,
+		VectorCounts: counts,
+		IndexChanged: indexChanged,
+		Events:       events,
+		Quiet:        indexing.QuietPeriod,
+		CreateTimer:  vaultDeps.Clock.StartTimer,
+		Now:          vaultDeps.Clock.Now,
 	})
 }
 

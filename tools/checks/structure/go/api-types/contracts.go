@@ -26,24 +26,35 @@ func readService(site goSite, serverPath string) string {
 	if !ok {
 		return ""
 	}
+	for _, file := range site.pkg.Syntax {
+		if file.Pos() <= site.call.Pos() && site.call.Pos() < file.End() {
+			return readAssignedService(site, file, id, serverPath)
+		}
+	}
+	return ""
+}
+
+func readAssignedService(site goSite, file *ast.File, id *ast.Ident, serverPath string) string {
 	object := site.pkg.TypesInfo.ObjectOf(id)
 	var service string
-	for _, file := range site.pkg.Syntax {
-		ast.Inspect(file, func(node ast.Node) bool {
-			assignment, ok := node.(*ast.AssignStmt)
-			if !ok || len(assignment.Lhs) != 1 || len(assignment.Rhs) != 1 {
-				return true
-			}
-			name, ok := assignment.Lhs[0].(*ast.Ident)
-			if !ok || site.pkg.TypesInfo.ObjectOf(name) != object {
-				return true
-			}
-			if call, ok := assignment.Rhs[0].(*ast.CallExpr); ok {
-				service = getServiceName(site.pkg, call, serverPath)
-			}
+	ast.Inspect(file, func(node ast.Node) bool {
+		if node == nil || node.Pos() >= site.call.Pos() {
 			return false
-		})
-	}
+		}
+		assignment, ok := node.(*ast.AssignStmt)
+		if !ok || len(assignment.Lhs) != 1 || len(assignment.Rhs) != 1 {
+			return true
+		}
+		name, ok := assignment.Lhs[0].(*ast.Ident)
+		if !ok || site.pkg.TypesInfo.ObjectOf(name) != object {
+			return true
+		}
+		service = ""
+		if call, ok := assignment.Rhs[0].(*ast.CallExpr); ok {
+			service = getServiceName(site.pkg, call, serverPath)
+		}
+		return false
+	})
 	return service
 }
 

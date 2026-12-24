@@ -35,7 +35,6 @@ type Embed struct {
 	source searchsourceport.Source
 
 	BatchCharacters int
-	Collections     CollectionWorker
 
 	Concurrency int
 }
@@ -135,9 +134,7 @@ func (u Embed) run(
 	if err := g.Wait(); err != nil {
 		return res, err
 	}
-	count, err := u.Collections.embed(ctx, v.ID, u.source, model)
-	res.Embedded += count
-	return res, err
+	return res, nil
 }
 
 func (u Embed) claimIndex(ctx context.Context) (func() error, bool, error) {

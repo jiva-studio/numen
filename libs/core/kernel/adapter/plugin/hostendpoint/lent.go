@@ -4,22 +4,24 @@ import (
 	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
 
 // Lent is what the host lends to the plugins that call it: the calls on models, the rows, the vault, the
 // texts, the window, the list of vaults, the search, the queue of work, the log writer and the reads of the audio
 // sessions. What is not lent is nil, and a call that needs it is refused.
 type Lent struct {
-	ModelCalls ModelCalls
-	RowLists   RowLists
-	Vault      *vault.Access
-	Texts      TextVersions
-	Window     WindowControl
-	VaultList  vault.List
-	Search     *SearchAccess
-	Work       WorkQueue
-	Logs       LogWriter
-	Audio      AudioReads
+	ModelCalls  ModelCalls
+	RowLists    RowLists
+	Vault       *vault.Access
+	Texts       TextVersions
+	Window      WindowControl
+	VaultList   vault.List
+	Search      *SearchAccess
+	Collections *indexing.PluginSources
+	Work        WorkQueue
+	Logs        LogWriter
+	Audio       AudioReads
 }
 
 // Lender keeps the Lent the services read. It is replaced whole at each change, so a call reads one
@@ -80,6 +82,9 @@ func (s *Services) GetPluginVaultList() vault.List { return s.getLent().VaultLis
 
 // GetPluginSearch returns the search index the plugins work, or nil.
 func (s *Services) GetPluginSearch() *SearchAccess { return s.getLent().Search }
+
+// GetPluginSources returns the plugin source services lent to this host.
+func (s *Services) GetPluginSources() *indexing.PluginSources { return s.getLent().Collections }
 
 // GetPluginWork returns the queue and the list of tasks the plugins use, or nil.
 func (s *Services) GetPluginWork() WorkQueue { return s.getLent().Work }

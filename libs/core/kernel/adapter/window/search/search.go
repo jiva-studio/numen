@@ -118,11 +118,7 @@ func (h *Handler) SearchText(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	query, err := readWindowQuery(r.Msg, mode)
-	if err != nil {
-		return nil, err
-	}
-	found, err := h.findText.ExecuteScoped(ctx, showing, query)
+	found, err := h.findText.Execute(ctx, showing, r.Msg.GetQuery(), mode, int(r.Msg.GetLimit()))
 	if errors.Is(err, context.Canceled) {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
@@ -133,7 +129,22 @@ func (h *Handler) SearchText(
 	out := &v1.SearchTextResponse{Results: make([]*v1.SearchResult, 0, len(found.Results))}
 	for i, p := range found.Results {
 		snippet := found.Snippets[i]
-		out.Results = append(out.Results, writeWindowResult(p, snippet, found))
+		result := &v1.SearchResult{
+			Path:        p.Path,
+			Text:        snippet.Text,
+			MatchRanges: convertUnitRangesToWire(snippet.Ranges),
+			PlaceLabel:  p.PlaceLabel,
+			ByteRange:   &v1.Range{Start: checkedint.ClampInt32(p.Start), End: checkedint.ClampInt32(p.Start + p.Length)},
+			MatchLine:   checkedint.ClampInt32(p.MatchLine),
+			Selector:    string(p.Selector),
+		}
+		// A source that is not a note is absent, and a window offering to open notes offers none for it.
+		if noteRef, target := found.Notes[p.Path]; target {
+			result.Note = convertNoteToWire(noteRef)
+			result.Type = convertNoteTypeToWire(found.Types[p.Path])
+			result.TabKind = found.TabKinds[p.Path]
+		}
+		out.Results = append(out.Results, result)
 	}
 	return connect.NewResponse(out), nil
 }

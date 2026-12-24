@@ -1,36 +1,11 @@
 package search
 
 import (
-	"context"
 	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
-
-type recordedCollectionRanker struct {
-	rankings []ParticipantResults
-}
-
-func (r recordedCollectionRanker) RankCollection(context.Context, domain.Vault, string, Parameters) ([]ParticipantResults, error) {
-	return r.rankings, nil
-}
-
-func TestChatSearchKeepsPassagesFromDifferentConversations(t *testing.T) {
-	first := domain.SearchResult{ChunkID: "collection:1", Kind: domain.KindChat, Text: "wolves", Length: 6,
-		Collection: &domain.CollectionTarget{SourceID: "one", Selector: "message", Revision: 1}}
-	second := first
-	second.ChunkID = "collection:2"
-	second.Collection = &domain.CollectionTarget{SourceID: "two", Selector: "message", Revision: 1}
-	ranker := recordedCollectionRanker{rankings: []ParticipantResults{{Results: []domain.SearchResult{first, second}}}}
-	finder := Search{Collections: ranker}
-	results, err := finder.Execute(t.Context(), domain.Vault{ID: "vault"}, "wolves", Parameters{
-		Kinds: []domain.SourceKind{domain.KindChat}, Limit: 2, Each: 1,
-	})
-	if err != nil || len(results) != 2 || results[0].Collection.SourceID != "one" || results[1].Collection.SourceID != "two" {
-		t.Fatalf("collection search: %+v, %v", results, err)
-	}
-}
 
 func TestEqualPassagesRemainDistinctAcrossSources(t *testing.T) {
 	first := passageSource{vault: "v", owner: "org.example", collection: "current", id: "one"}

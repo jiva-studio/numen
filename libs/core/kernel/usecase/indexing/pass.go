@@ -248,10 +248,6 @@ func (w *Worker) planVectors(ctx context.Context, v domain.Vault) vectorPlan {
 	plan.skipped = min(plan.skipped, max(0, progress.TotalCount-progress.EmbeddedCount))
 	plan.pending = max(0, progress.TotalCount-progress.EmbeddedCount-plan.skipped)
 	plan.hasPending = plan.pending > 0
-	if !plan.hasPending && w.hasPendingCollections != nil {
-		pending, err := w.hasPendingCollections(ctx, v.ID, plan.source.Recipe())
-		plan.hasPending = pending || err != nil
-	}
 	return plan
 }
 
