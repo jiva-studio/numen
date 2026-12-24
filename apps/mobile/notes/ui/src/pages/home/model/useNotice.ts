@@ -4,7 +4,7 @@ import type { ActionFailure } from '@/shared/lib/actionFailure'
 
 const NOTICE_MS = 6000
 
-/** The one notice of the screen: the failure last shown, put away after six seconds. */
+/** The one notice of the screen: the failure last shown, put away after six seconds or by `dismiss`. */
 export function useNotice(timer: Timer) {
   const failure = shallowRef<ActionFailure | null>(null)
   let handle: number | null = null
@@ -19,6 +19,7 @@ export function useNotice(timer: Timer) {
 
   return {
     failure,
+    dismiss,
     show: (next: ActionFailure): void => {
       dismiss()
       failure.value = next

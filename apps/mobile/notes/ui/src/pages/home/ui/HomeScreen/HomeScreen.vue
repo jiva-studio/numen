@@ -232,6 +232,7 @@ function onFindItem(path: string): void {
     :title="notice.failure.value?.title ?? ''"
     :text="notice.failure.value?.reason"
     data-testid="error"
+    @dismiss="notice.dismiss"
   />
 </template>
 
