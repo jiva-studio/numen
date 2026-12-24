@@ -48,7 +48,7 @@ func checkCollectionSnapshot(ctx context.Context, tx *sqlwrite.Transaction, vaul
 func getSnapshotMetadata(passages []CollectionPassage) (string, error) {
 	metadata := make([][]any, len(passages))
 	for i, p := range passages {
-		metadata[i] = []any{p.Selector, p.Start, len(p.Text), computeHash(p.Text), p.Author, ConvertTimeToNanos(p.At)}
+		metadata[i] = []any{p.Selector, p.Start, len(p.Text), computeHash(p.Text), p.Author, ConvertTimeToNanos(p.At), p.RunID, p.Turn}
 	}
 	payload, err := json.Marshal(metadata)
 	return string(payload), err

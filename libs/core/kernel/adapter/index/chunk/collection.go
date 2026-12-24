@@ -30,9 +30,12 @@ func (s CollectionScope) isValid() bool {
 	return s.VaultID != "" && s.PluginID != "" && s.Collection != "" && s.Generation > 0
 }
 
-// CollectionPassage locates a contiguous byte range in the owner's store.
+// CollectionPassage locates a byte range within a selector. Chat messages use
+// the zero-based turn of their run. A title has no run and uses turn -1.
 type CollectionPassage struct {
 	Selector string
+	RunID    string
+	Turn     int
 	Start    int64
 	Author   string
 	At       time.Time
@@ -66,7 +69,7 @@ func (s CollectionSource) getDigest() (string, error) {
 		s.BaseRevision = 0
 	}
 	for _, p := range s.Passages {
-		if !p.isValid() {
+		if !p.isValid() || s.Kind == "chat" && !p.hasChatTurn() {
 			return "", ErrInvalidCollection
 		}
 	}
@@ -75,6 +78,13 @@ func (s CollectionSource) getDigest() (string, error) {
 		return "", err
 	}
 	return computeHash(string(data)), nil
+}
+
+func (p CollectionPassage) hasChatTurn() bool {
+	if p.Selector == "" {
+		return p.RunID == "" && p.Turn == -1
+	}
+	return p.RunID != "" && utf8.ValidString(p.RunID) && p.Turn >= 0
 }
 
 func replaceCollectionSource(ctx context.Context, db *sql.DB, scope CollectionScope, source CollectionSource) error {
@@ -147,6 +157,7 @@ func writeCollectionPassages(ctx context.Context, tx *sqlwrite.Transaction, sour
 		var row int64
 		err := tx.QueryRowContext(ctx, getStatement("insert_collection_passage"),
 			source, p.Selector, p.Start, len(p.Text), computeHash(p.Text), p.Author, ConvertTimeToNanos(p.At),
+			p.RunID, p.Turn,
 		).Scan(&row)
 		if err != nil {
 			return err

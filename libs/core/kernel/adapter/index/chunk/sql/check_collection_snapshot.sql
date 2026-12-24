@@ -1,5 +1,5 @@
 WITH selected AS (
-    SELECT p.id, p.selector, p.start, p.length, p.hash, p.author, p.written_at
+    SELECT p.id, p.selector, p.start, p.length, p.hash, p.author, p.written_at, p.run_id, p.turn_no
     FROM plugin_passages p
     JOIN plugin_sources s ON s.id = p.source_row
     JOIN plugin_collections c USING (vault_id, plugin_id, collection_id)
@@ -11,4 +11,5 @@ SELECT (SELECT count(*) FROM selected) = ?9 AND count(DISTINCT p.id) = ?9
 FROM selected p JOIN json_each(?8) j
 WHERE p.selector = json_extract(j.value, '$[0]') AND p.start = json_extract(j.value, '$[1]')
   AND p.length = json_extract(j.value, '$[2]') AND p.hash = json_extract(j.value, '$[3]')
-  AND p.author = json_extract(j.value, '$[4]') AND p.written_at = json_extract(j.value, '$[5]');
+  AND p.author = json_extract(j.value, '$[4]') AND p.written_at = json_extract(j.value, '$[5]')
+  AND p.run_id = json_extract(j.value, '$[6]') AND p.turn_no = json_extract(j.value, '$[7]');

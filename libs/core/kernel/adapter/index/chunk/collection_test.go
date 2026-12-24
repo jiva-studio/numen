@@ -52,7 +52,7 @@ func getCollectionScope() CollectionScope {
 func publishPassage(t *testing.T, db *sql.DB, scope CollectionScope, id, text string) {
 	t.Helper()
 	source := CollectionSource{ID: id, Kind: "chat", Revision: 1, Passages: []CollectionPassage{
-		{Selector: "reply", Text: text},
+		{Selector: "reply", RunID: "run", Text: text},
 	}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
@@ -94,8 +94,8 @@ func TestCollectionLimitsBySourceAndKeepsSelectors(t *testing.T) {
 	db := openCollectionIndex(t)
 	scope := getCollectionScope()
 	source := CollectionSource{ID: "old", Revision: 1, Kind: "chat", Passages: []CollectionPassage{
-		{Selector: "a", Text: "wolves"},
-		{Selector: "b", Text: "wolves"},
+		{Selector: "a", RunID: "run", Text: "wolves"},
+		{Selector: "b", RunID: "run", Text: "wolves"},
 	}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func TestCollectionReplacementRollsBackAndRemovalKeepsRevision(t *testing.T) {
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
 	publishPassage(t, db, scope, "old", "wolves")
-	passage := CollectionPassage{Selector: "reply", Text: "bears"}
+	passage := CollectionPassage{Selector: "reply", RunID: "run", Text: "bears"}
 	source := CollectionSource{ID: "old", Revision: 2, Kind: "chat", Passages: []CollectionPassage{passage, passage}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err == nil {
 		t.Fatal("duplicate passage accepted")
@@ -166,7 +166,7 @@ func TestCollectionReplacementDeletesOldTerms(t *testing.T) {
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
 	source := CollectionSource{ID: "old", Revision: 2, Kind: "chat", Passages: []CollectionPassage{
-		{Selector: "reply", Text: "bears"},
+		{Selector: "reply", RunID: "run", Text: "bears"},
 	}}
 	if err := replaceCollectionSource(t.Context(), db, scope, source); err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestCollectionDeltaPreservesOtherSelectorsAndReplaysAsSnapshot(t *testing.T
 	publishPassage(t, db, scope, "old", "wolves")
 	query := CollectionQuery{Scope: scope, Kind: "chat", Text: "wolves", Each: 1, Limit: 1}
 	before := findPassages(t, db, query)
-	delta := CollectionSource{ID: "old", Kind: "chat", Revision: 2, BaseRevision: 1, Passages: []CollectionPassage{{Text: "Atlas"}}}
+	delta := CollectionSource{ID: "old", Kind: "chat", Revision: 2, BaseRevision: 1, Passages: []CollectionPassage{{Turn: -1, Text: "Atlas"}}}
 	if err := c.Publish(t.Context(), scope, delta); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestCollectionDeltaPreservesOtherSelectorsAndReplaysAsSnapshot(t *testing.T
 		t.Fatalf("unchanged reply: %+v", after)
 	}
 	delta.BaseRevision = 0
-	delta.Passages = append(delta.Passages, CollectionPassage{Selector: "reply", Text: "wolves"})
+	delta.Passages = append(delta.Passages, CollectionPassage{Selector: "reply", RunID: "run", Text: "wolves"})
 	if err := c.Publish(t.Context(), scope, delta); err != nil {
 		t.Fatalf("replayed snapshot: %v", err)
 	}
