@@ -46,7 +46,7 @@ func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
 	})
 	v.stores[a.vaultID] = a
 	v.queues[a.vaultID] = q
-	q.preference = v.search
+	q.isEnabled = v.search.IsEnabled
 	index := &testIndex{generation: 1}
 	q.index = index
 	return v, publicationWorker{queue: q}, index
