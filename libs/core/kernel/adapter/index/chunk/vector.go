@@ -56,14 +56,12 @@ func (r *Repository) SaveVectorsInBatches(ctx context.Context, vectors []Vector,
 func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
 	return sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
 		for _, v := range vectors {
-			if v.Path != "" {
-				var current bool
-				if err := tx.QueryRowContext(ctx, getStatement("current_chunk"), v.Chunk, v.Path, v.Hash).Scan(&current); err != nil {
-					return fmt.Errorf("check the source of chunk %d: %w", v.Chunk, err)
-				}
-				if !current {
-					continue
-				}
+			current, err := isCurrentChunk(ctx, tx, v)
+			if err != nil {
+				return err
+			}
+			if !current {
+				continue
 			}
 			// The coarse index takes no conflict clause, so a row that is being
 			// replaced is removed first.
@@ -88,4 +86,15 @@ func deleteOrphanVectors(ctx context.Context, tx *sqlwrite.Transaction, texts []
 		}
 	}
 	return nil
+}
+
+func isCurrentChunk(ctx context.Context, tx *sqlwrite.Transaction, v Vector) (bool, error) {
+	if v.Path == "" {
+		return true, nil
+	}
+	var current bool
+	if err := tx.QueryRowContext(ctx, getStatement("current_chunk"), v.Chunk, v.Path, v.Hash).Scan(&current); err != nil {
+		return false, fmt.Errorf("check the source of chunk %d: %w", v.Chunk, err)
+	}
+	return current, nil
 }
