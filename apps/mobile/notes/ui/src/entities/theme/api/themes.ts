@@ -4,7 +4,12 @@
  * drawn and written into the settings.
  */
 import { ref, type Ref } from 'vue'
-import { createThemeClient, type ThemeMode } from '@numen/core-client'
+import {
+  createThemeClient,
+  type ThemeAppearance,
+  type ThemeClient,
+  type ThemeMode,
+} from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
 import numenTokens from '@numen/ui/tokens.css?raw'
 import type { ThemeClients } from '@/shared/api/clients'
@@ -55,6 +60,19 @@ function drawMode(mode: ThemeMode): void {
   writeStyle(MODE_STYLE, `:root { color-scheme: ${scheme}; }`)
 }
 
+async function drawSwatches(client: ThemeClient, appearance: ThemeAppearance): Promise<void> {
+  const sheets = await Promise.all(
+    appearance.themes
+      .filter((one) => one.name !== NUMEN_THEME)
+      .map(async ({ name }) =>
+        (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`),
+      ),
+  )
+  // The theme of Numen is the tokens the page is built with, so its swatch is drawn in them.
+  const numen = numenTokens.replaceAll(':root', '[data-numen-theme="numen"]')
+  writeStyle(SWATCH_STYLE, [numen, ...sheets].join('\n'))
+}
+
 /**
  * Reads the themes from the core, draws the theme applied and, once read, the swatch of every theme. The themes chosen
  * are applied one after another, and a theme a later choice replaces before its turn is skipped, so the settings end at
@@ -79,19 +97,6 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
     appliedCss = css
     if (chosen !== applied) return
     writeStyle(THEME_STYLE, css)
-  }
-
-  async function drawSwatches(): Promise<void> {
-    const sheets = await Promise.all(
-      appearance.themes
-        .filter((one) => one.name !== NUMEN_THEME)
-        .map(async ({ name }) =>
-          (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`),
-        ),
-    )
-    // The theme of Numen is the tokens the page is built with, so its swatch is drawn in them.
-    const numen = numenTokens.replaceAll(':root', '[data-numen-theme="numen"]')
-    writeStyle(SWATCH_STYLE, [numen, ...sheets].join('\n'))
   }
 
   function fail(error: unknown): ThemeApplied {
@@ -131,7 +136,7 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
   }
 
   let turn: Promise<unknown> = drawApplied().catch(reportFailure)
-  runInBackground(drawSwatches(), reportFailure)
+  runInBackground(drawSwatches(client, appearance), reportFailure)
   return {
     mode,
     chooseMode: (next) => {
