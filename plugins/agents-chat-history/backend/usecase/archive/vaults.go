@@ -43,6 +43,8 @@ func stopPublications(v *Vaults) {
 		close(v.done)
 		for _, queue := range v.queues {
 			queue.mu.Lock()
+			queue.isEnabled = false
+			queue.needsClear = false
 			queue.setGeneration(0)
 			queue.mu.Unlock()
 		}

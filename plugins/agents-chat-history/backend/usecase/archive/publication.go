@@ -11,10 +11,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// The catalog and deletion markers are the durable queue. A generation starts
+// The catalog and deleted chat IDs are the durable queue. A generation starts
 // with no acknowledgments, including after a restart or an index rebuild.
 type publicationQueue struct {
-	source     *publicationSource
+	source     publicationSource
 	index      ports.Index
 	isEnabled  bool
 	isClearing bool
@@ -30,7 +30,6 @@ type publicationSource struct {
 	vaultID string
 	records ports.Records
 	mu      *sync.Mutex
-	done    <-chan struct{}
 }
 
 type publicationState struct {
@@ -44,7 +43,7 @@ type publicationState struct {
 type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
-	source := &publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
+	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu}
 	return &publicationQueue{source: source, index: nil, isEnabled: false, isClearing: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }
@@ -98,11 +97,6 @@ func (q *publicationQueue) start(ctx context.Context) (context.Context, context.
 	ctx, q.cancel = context.WithCancel(ctx)
 	if q.isClearing {
 		q.cancel()
-	}
-	select {
-	case <-q.source.done:
-		q.cancel()
-	default:
 	}
 	return ctx, q.cancel
 }

@@ -14,6 +14,9 @@ func (v *Vaults) Configure(values map[string]string) {
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.isClosed() {
+		return
+	}
 	enabled := raw == "true"
 	if enabled != v.search.IsEnabled {
 		v.search.IsEnabled = enabled
