@@ -59,6 +59,8 @@ func getError(err error) error {
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
 	case errors.Is(err, conversation.ErrMissing), errors.Is(err, host.ErrUnknownVault):
 		return server.NewAPIError(server.CodeNotFound, err.Error())
+	case errors.Is(err, conversation.ErrCorrupt):
+		return server.NewAPIError(server.CodeFailedPrecondition, "the chat catalog is missing or damaged")
 	case errors.Is(err, conversation.ErrConflict):
 		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
 	default:
