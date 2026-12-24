@@ -49,13 +49,13 @@ func (v *Vaults) stopPublications() {
 	}
 }
 
-func (v *Vaults) GetArchive(id string) *Archive {
+func (v *Vaults) GetArchive(ctx context.Context, id string) *Archive {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.stores[id] == nil {
 		v.stores[id] = New(id, v.open(id), v.clock)
 		v.stores[id].done = v.done
-		v.startPublication(v.stores[id])
+		v.startPublication(ctx, v.stores[id])
 	}
 	return v.stores[id]
 }
@@ -70,11 +70,11 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	v.stop = context.AfterFunc(ctx, v.stopPublications)
 	v.index = index
 	for _, a := range v.stores {
-		v.startPublication(a)
+		v.startPublication(ctx, a)
 	}
 }
 
-func (v *Vaults) startPublication(a *Archive) {
+func (v *Vaults) startPublication(ctx context.Context, a *Archive) {
 	if v.index == nil || v.isClosed() {
 		return
 	}
@@ -84,7 +84,7 @@ func (v *Vaults) startPublication(a *Archive) {
 	q.needsClear = !v.search.IsEnabled
 	v.queues[a.vaultID] = q
 	worker := publicationWorker{queue: q}
-	go worker.run(context.Background(), a)
+	go worker.run(context.WithoutCancel(ctx), a)
 }
 
 func (v *Vaults) isClosed() bool {
