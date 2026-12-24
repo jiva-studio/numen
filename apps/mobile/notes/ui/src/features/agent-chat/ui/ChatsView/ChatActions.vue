@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ActionSheet, TextField, type SheetAction } from '@numen/mobile-ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { ChatListRow } from '../../lib/chatList'
 import type { useChatArchive } from '../../model/useChatArchive'
 import { WORDS } from '../../words'
@@ -21,9 +22,10 @@ const items: readonly SheetAction[] = [
 const deleting = computed(() => action.value === 'delete')
 
 /* -------------------------------- Handlers -------------------------------- */
-async function onConfirm(): Promise<void> {
-  if (deleting.value) await props.archive.catalogue.deleteChat(props.row.id)
-  else if (title.value.trim()) await props.archive.catalogue.rename(props.row.id, title.value.trim())
+function onConfirm(): void {
+  const catalogue = props.archive.catalogue
+  if (deleting.value) runInBackground(catalogue.deleteChat(props.row.id), reportFailure)
+  else if (title.value.trim()) runInBackground(catalogue.rename(props.row.id, title.value.trim()), reportFailure)
   emit('close')
 }
 </script>

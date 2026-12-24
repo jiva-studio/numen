@@ -1,18 +1,17 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
+import type { useChatArchive } from './model/useChatArchive'
 
 export { createAgentApi } from './api/agent'
 export { createChatHistoryApi } from './api/history'
 export type ChatHistoryApi = chathistory.ChatHistoryApi
-export type ChatSummary = chathistory.ChatSummary
-export { getChatRows, type ChatListRow, type ChatSearch, type ChatSort } from './lib/chatList'
-export type ChatArchive = NonNullable<ReturnType<typeof import('./model/useChats').useChats>['archive']>
+export { getChatRows, type ChatListRow } from './lib/chatList'
+export type ChatArchive = ReturnType<typeof useChatArchive>
 export { getActionButtons } from './lib/actionButtons'
 export type { Agent, AgentScreenContext, Chat, ReplyAction } from './lib/chat'
 export {
   getReplyLinkPieces,
   isExternalReplyLink,
   readReplyDestination,
-  readReplyLinkPath,
   type ChatTarget,
 } from './lib/replyLinks'
 export { createAgentModel } from './model/createAgentModel'

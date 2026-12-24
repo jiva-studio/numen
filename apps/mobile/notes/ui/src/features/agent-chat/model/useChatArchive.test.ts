@@ -12,7 +12,7 @@ const chatId = '11111111-1111-4111-8111-111111111111'
 const answerId = '22222222-2222-4222-8222-222222222222'
 const runId = '33333333-3333-4333-8333-333333333333'
 const at = '2026-01-01T00:00:00Z'
-const summary = { chatId, title: 'Draft', createdAt: at, lastModifiedAt: at, lastMessageAt: at }
+const summary = { chatId, sourceRevision: 1, title: 'Draft', createdAt: at, lastModifiedAt: at, lastMessageAt: at }
 const list = { chats: [summary], revision: 4, nextCursor: '' }
 const messages = {
   chat: summary,

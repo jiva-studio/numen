@@ -57,7 +57,7 @@ const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
 const words = computed(() => {
   const normal = getBarWords(props.vault.name)
-  if (!props.hasChatHistory || props.page.kind !== 'chat') return normal
+  if (!props.page.hasChatHistory || props.page.kind !== 'chat') return normal
   return { ...normal, message: { ...normal.message, placeholder: CHAT_WORDS.continueChat } }
 })
 const avatar = computed(() => ({
@@ -178,7 +178,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       @send="onSend"
       @record="onRecord"
     >
-      <template v-if="page.kind === 'chat' && !hasChatHistory" #lead>
+      <template v-if="page.kind === 'chat'" #lead>
         <ChatBack @click="emit('back')" />
       </template>
       <template #page>

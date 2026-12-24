@@ -23,9 +23,9 @@ describe('a chat page', () => {
       turns: [{ isMine: false, messageId, text: `[Draft](${href})` }],
     }
     const page = mount(ChatPage, {
-      props: { chat, files: [], hasHistory: true, target: { kind: 'chat', chatId, messageId } },
+      props: { chat, files: [], target: { kind: 'chat', chatId, messageId } },
     })
-    expect(page.get('article[aria-current="true"]').attributes('data-message-id')).toBe(messageId)
+    expect(page.get('.reply-text[aria-current="true"]').attributes('data-message-id')).toBe(messageId)
     await page.get('a').trigger('click')
     expect(page.emitted('follow-chat')).toEqual([[href]])
     expect(page.emitted('open')).toBeUndefined()
@@ -35,6 +35,7 @@ describe('a chat page', () => {
     const page = mount(ChatPage, { props: { chat: CHAT, files: [] } })
     expect(page.get('.chat-page__title').text()).toBe('Peas')
     expect(page.get('.message-bubble').text()).toBe('Add peas')
+    expect(page.get('.chat-page__turns > .message-bubble').text()).toBe('Add peas')
     await page.get('li button').trigger('click')
     expect(page.emitted('open')).toEqual([['Seeds.md']])
   })

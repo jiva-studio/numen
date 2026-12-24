@@ -15,11 +15,6 @@ export function isExternalReplyLink(href: string): boolean {
   return /^(?:https?:\/\/|mailto:|tel:)/iu.test(href)
 }
 
-export function readReplyLinkPath(href: string, files: readonly VaultFile[]): string | undefined {
-  const destination = readReplyDestination(href, files)
-  return destination.kind === 'file' ? destination.path : undefined
-}
-
 export function readReplyDestination(href: string, files: readonly VaultFile[]): ReplyDestination {
   const target = chataddress.parse(href)
   if (target.kind !== 'other') return target

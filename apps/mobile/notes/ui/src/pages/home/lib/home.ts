@@ -131,6 +131,7 @@ export function findPageChat(chats: readonly Chat[], page: HomePage | null): Cha
 export function getFootPage(
   page: HomePage | null,
   isEditing: boolean,
-): { readonly kind: HomePage['kind'] | 'none'; readonly isEditing: boolean } {
-  return { kind: page?.kind ?? 'none', isEditing }
+  hasChatHistory = false,
+) {
+  return { kind: page?.kind ?? 'none' as const, isEditing, ...(hasChatHistory ? { hasChatHistory } : {}) }
 }

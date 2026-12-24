@@ -6,27 +6,15 @@
  * `footHeight` pixels high.
  */
 import { useTemplateRef } from 'vue'
-import { ChevronLeft } from '@lucide/vue'
 import { Spinner, useWholeViewport } from '@numen/ui'
-import type { VaultFile } from '@/entities/file'
-import type { Chat, LiveTurn } from '../../lib/chat'
-import type { ChatTarget } from '../../lib/replyLinks'
+import type { ChatPageProps } from './ChatPage.types'
 import { WORDS } from '../../words'
 import { useEndScroll } from '../../model/useEndScroll'
 import ChatTurn from '../ChatTurn/ChatTurn.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
-  defineProps<{
-    chat: Chat
-    files: readonly VaultFile[]
-    live?: LiveTurn | null
-    footHeight?: number
-    target?: ChatTarget
-    hasEarlier?: boolean
-    hasLater?: boolean
-    hasHistory?: boolean
-  }>(),
+  defineProps<ChatPageProps>(),
   { live: null, footHeight: 0 },
 )
 
@@ -36,7 +24,6 @@ const emit = defineEmits<{
   'follow-chat': [href: string]
   earlier: []
   later: []
-  back: []
   undo: [run: string]
 }>()
 
@@ -63,32 +50,25 @@ function onUndo(run: string | undefined): void {
 
 <template>
   <div class="chat-page">
-    <div ref="header" class="chat-page__head" :class="{ 'chat-page__head--history': hasHistory }">
-      <button v-if="hasHistory" type="button" :aria-label="WORDS.back" @click="emit('back')">
-        <ChevronLeft :size="22" aria-hidden="true" />
-      </button>
+    <div ref="header" class="chat-page__head">
       <h1 class="chat-page__title">{{ chat.title }}</h1>
     </div>
     <div ref="turns" class="chat-page__turns" :style="{ '--foot': `${footHeight}px` }">
       <button v-if="hasEarlier" class="chat-page__earlier" type="button" @click="emit('earlier')">
         {{ WORDS.earlier }}
       </button>
-      <article
+      <ChatTurn
         v-for="(turn, at) in chat.turns"
         :key="turn.messageId ?? at"
         :data-message-id="turn.messageId"
         :aria-current="target?.messageId && target.messageId === turn.messageId ? 'true' : undefined"
         tabindex="-1"
-      >
-        <span v-if="hasHistory && !turn.isMine" class="chat-page__agent">{{ WORDS.agent }}</span>
-        <ChatTurn
-          :turn="turn"
-          :files="files"
-          @open="onOpen"
-          @follow-chat="emit('follow-chat', $event)"
-          @undo="onUndo(turn.run)"
-        />
-      </article>
+        :turn="turn"
+        :files="files"
+        @open="onOpen"
+        @follow-chat="emit('follow-chat', $event)"
+        @undo="onUndo(turn.run)"
+      />
       <button v-if="hasLater" class="chat-page__earlier" type="button" @click="emit('later')">
         {{ WORDS.later }}
       </button>
@@ -135,16 +115,6 @@ function onUndo(run: string | undefined): void {
   white-space: nowrap;
 }
 
-.chat-page__head--history {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1.875rem 0.875rem 0.875rem;
-  border-block-end: 1px solid var(--numen-rule);
-  background: var(--numen-surface);
-}
-
-.chat-page__head--history button,
 .chat-page__earlier {
   border: 0;
   background: none;
@@ -152,18 +122,6 @@ function onUndo(run: string | undefined): void {
   font: inherit;
   pointer-events: auto;
   cursor: pointer;
-}
-
-.chat-page__agent {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-}
-
-.chat-page__turns article[aria-current] {
-  padding: 0.875rem;
-  border-inline-start: 0.1875rem solid var(--numen-accent);
-  border-radius: var(--numen-radius);
-  background: var(--numen-highlight);
 }
 
 .chat-page__turns {

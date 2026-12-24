@@ -11,18 +11,19 @@ export function useChatSubscription(
   timer: Timer,
 ): void {
   const controller = new AbortController()
+  const isStopped = () => controller.signal.aborted
   let retry: number | undefined
 
   async function connect(): Promise<void> {
     await archive.catalogue.load()
-    if (controller.signal.aborted) return
+    if (isStopped()) return
     const revision = archive.catalogue.page.value?.revision ?? 0
     const stream = history.watchChanges(revision, controller.signal)
     for await (const next of stream) {
-      if (controller.signal.aborted) return
+      if (isStopped()) return
       if (next !== archive.catalogue.page.value?.revision) await archive.catalogue.load()
     }
-    if (!controller.signal.aborted) retry = timer.start(start, 1000)
+    if (!isStopped()) retry = timer.start(start, 1000)
   }
 
   function start(): void {

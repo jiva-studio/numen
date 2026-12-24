@@ -190,7 +190,7 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     const first = '22222222-2222-4222-8222-222222222222'
     const second = '33333333-3333-4333-8333-333333333333'
     const at = '2026-01-01T12:00:00Z'
-    const chat = { chatId, title: 'Draft', createdAt: at, lastMessageAt: at, lastModifiedAt: at }
+    const chat = { chatId, sourceRevision: 1, title: 'Draft', createdAt: at, lastMessageAt: at, lastModifiedAt: at }
     const message = {
       messageId: first, runId: first, sequence: 1, isInterrupted: false, parentId: '',
       text: `[Second](numen://chat/${chatId}/${second})`, role: 'assistant',
@@ -198,6 +198,7 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     }
     const plugin = createPluginFetch({
       ListChats: { chats: [chat], revision: 1, nextCursor: '' },
+      SearchChats: { hits: [{ chatId, messageId: second, title: 'Draft', excerpt: 'Second answer' }] },
       GetMessages: {
         chat, revision: 1, hasEarlier: false, hasLater: false,
         messages: [message, { ...message, messageId: second, text: 'Second answer' }],
@@ -208,7 +209,10 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     const { app } = await startPhone({
       home: {
         identity: { ...identity, getIdentity: () => Promise.resolve(asValue(undefined)) },
-        createChatHistory: () => createChatHistoryApi(caller, 'test.chat-history', () => 'garden'),
+        agent: {
+          ...agent,
+          createChatHistory: () => createChatHistoryApi(caller, 'test.chat-history', () => 'garden'),
+        },
       },
     })
     await tap('Chats')
@@ -217,10 +221,15 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     expect(plugin.getRequests('GetMessages')).toHaveLength(0)
     await click(app, '.chats-view__row')
     await click(app, '.chat-page a')
-    expect(app.get('article[aria-current="true"]').attributes('data-message-id')).toBe(second)
+    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(second)
     expect(plugin.getRequests('GetMessages').at(-1)?.body).toMatchObject({ chatId, messageId: second })
     await goBack()
     expect(getScreen(app)).toBe('home')
+    await app.get('.chats-view input').setValue('answer')
+    await vi.waitFor(() => expect(app.get('.chats-view .list-row strong').text()).toBe('answer'))
+    expect(plugin.getRequests('SearchChats')[0]?.body).toEqual({ vaultId: 'garden', query: 'answer' })
+    await click(app, '.chats-view .list-row')
+    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(second)
   })
 
   it('leads from the settings a message opened over a note to the note', async () => {

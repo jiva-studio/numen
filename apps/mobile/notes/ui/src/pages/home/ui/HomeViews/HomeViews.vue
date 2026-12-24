@@ -75,9 +75,8 @@ function onOpenChat(id: string): void {
     </template>
     <template #chats>
       <ChatsView
-        :chats="chats"
-        :archive="archive"
-        :search="chatSearch"
+        :chats="chats.rows"
+        :archive="chats.archive"
         @open="onOpenChat"
         @target="emit('open-target', $event)"
         @new-chat="emit('new-chat')"

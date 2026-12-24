@@ -114,6 +114,7 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>) {
   return {
     catalogue,
     opened,
+    search: (query: string) => history.searchChats({ query }),
     open,
     readTarget,
     loadEarlier: () => loadAdjacent('earlier'),

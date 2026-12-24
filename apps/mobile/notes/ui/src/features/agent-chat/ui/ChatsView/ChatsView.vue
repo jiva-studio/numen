@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { ListFilter, Plus, SlidersHorizontal } from '@lucide/vue'
-import { TextField } from '@numen/mobile-ui'
+import { Plus, Settings, SlidersHorizontal } from '@lucide/vue'
+import { ActionSheet, EmptyState, ListRow, TextField } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { ChatListRow, ChatSearch, ChatSort, SearchMode } from '../../lib/chatList'
+import type { ChatListRow } from '../../lib/chatList'
 import type { ChatTarget } from '../../lib/replyLinks'
 import type { useChatArchive } from '../../model/useChatArchive'
 import { useChatSearch } from '../../model/useChatSearch'
@@ -14,7 +14,6 @@ import ChatActions from './ChatActions.vue'
 const props = defineProps<{
   chats: readonly ChatListRow[]
   archive?: ReturnType<typeof useChatArchive>
-  search?: ChatSearch
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -26,20 +25,22 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { query, mode, term, rows, pending, error } = useChatSearch(props.search)
-const modes: readonly { id: SearchMode; label: string }[] = [
-  { id: 'both', label: WORDS.all },
-  { id: 'words', label: WORDS.words },
-  { id: 'meaning', label: WORDS.meaning },
+const { query, term, rows, pending, error } = useChatSearch(props)
+const isOptionsOpen = shallowRef(false)
+const sorts = [
+  { id: 'lastMessageAt', text: WORDS.byMessage },
+  { id: 'lastModifiedAt', text: WORDS.byChange },
 ]
+const footActions = [{ id: 'settings', text: WORDS.chatSettings, icon: Settings }]
 const selected = shallowRef<ChatListRow>()
 const failure = computed(() => term.value ? error.value : props.archive?.catalogue.error.value?.message)
 
 /* -------------------------------- Handlers -------------------------------- */
-function onSort(event: Event): void {
-  if (!props.archive || !(event.target instanceof HTMLSelectElement)) return
-  const sort: ChatSort = event.target.value === 'lastModifiedAt' ? 'lastModifiedAt' : 'lastMessageAt'
-  runInBackground(props.archive.catalogue.load({ sort, order: 'desc' }), reportFailure)
+function onChoose(id: string): void {
+  if (!props.archive) return
+  if (id === 'lastMessageAt' || id === 'lastModifiedAt') {
+    runInBackground(props.archive.catalogue.load({ sort: id, order: 'desc' }), reportFailure)
+  }
 }
 
 function onOpen(id: string): void {
@@ -55,54 +56,41 @@ function onMenu(row: ChatListRow): void {
   <div class="chats-view">
     <header class="chats-view__header">
       <h1 class="chats-view__title">{{ WORDS.chats }}</h1>
-      <button v-if="archive" type="button" :aria-label="WORDS.chatSettings" @click="emit('settings')">
+      <button v-if="archive" type="button" :aria-label="WORDS.chatOptions" @click="isOptionsOpen = true">
         <SlidersHorizontal :size="19" aria-hidden="true" />
       </button>
       <button type="button" class="chats-view__new" :aria-label="WORDS.newChat" @click="emit('new-chat')">
         <Plus :size="20" aria-hidden="true" />
       </button>
     </header>
-    <template v-if="archive">
-      <TextField v-model="query" is-search :label="WORDS.searchChats" :placeholder="WORDS.searchChats" />
-      <div v-if="term" class="chats-view__filter">
-        <button
-          v-for="choice in modes"
-          :key="choice.id"
-          type="button"
-          :aria-pressed="choice.id === mode"
-          @click="mode = choice.id"
-        >
-          {{ choice.label }}
-        </button>
-      </div>
-      <label v-else class="chats-view__filter">
-        <ListFilter :size="17" aria-hidden="true" />
-        <select :value="archive.catalogue.order.value.sort" :aria-label="WORDS.sort" @change="onSort">
-          <option value="lastMessageAt">{{ WORDS.byMessage }}</option>
-          <option value="lastModifiedAt">{{ WORDS.byChange }}</option>
-        </select>
-      </label>
-    </template>
+    <TextField v-model="query" is-search :label="WORDS.searchChats" :placeholder="WORDS.searchChats" />
+    <ActionSheet
+      v-if="archive"
+      v-model:open="isOptionsOpen"
+      :title="WORDS.sort"
+      :items="sorts"
+      :current="archive.catalogue.order.value.sort"
+      :foot-actions="footActions"
+      :cancel-label="WORDS.cancel"
+      @act="onChoose"
+      @foot="emit('settings')"
+    />
     <div class="chats-view__list" :aria-busy="pending" aria-live="polite">
-      <p v-if="failure" role="alert">{{ failure }}</p>
+      <EmptyState v-if="failure" :title="failure" />
       <button v-if="failure && !term" type="button" @click="archive?.catalogue.load()">{{ WORDS.retry }}</button>
-      <template v-if="term">
+      <ListRow
+        v-for="row in rows"
+        :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
+        class="chats-view__result"
+        :has-leading-icon="false"
+        :title="row.title"
+        :excerpt="row.excerpt"
+        is-search-result
+        @open="emit('target', row.target)"
+      />
+        <EmptyState v-if="term && !pending && !failure && !rows.length" :title="WORDS.noMatches" />
         <button
-          v-for="row in rows"
-          :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
-          type="button"
-          class="chats-view__row"
-          @click="emit('target', row.target)"
-        >
-          <span class="chats-view__name">{{ row.title }}</span>
-          <span class="chats-view__when">{{ row.when }}</span>
-          <span>{{ row.excerpt }}</span>
-        </button>
-        <p v-if="!pending && !failure && !rows.length">{{ WORDS.noMatches }}</p>
-      </template>
-      <template v-else>
-        <button
-          v-for="chat in chats"
+          v-for="chat in term ? [] : chats"
           :key="chat.id"
           type="button"
           class="chats-view__row"
@@ -113,11 +101,10 @@ function onMenu(row: ChatListRow): void {
           <span class="chats-view__name">{{ chat.title }}</span>
           <span class="chats-view__when">{{ chat.when }}</span>
         </button>
-        <button v-if="archive?.catalogue.page.value?.nextCursor" type="button" @click="archive.catalogue.loadMore()">
+        <button v-if="!term && archive?.catalogue.page.value?.nextCursor" type="button" @click="archive.catalogue.loadMore()">
           {{ WORDS.loadMore }}
         </button>
-        <p v-if="archive?.catalogue.page.value && !chats.length && !failure">{{ WORDS.noChats }}</p>
-      </template>
+        <EmptyState v-if="!term && archive?.catalogue.page.value && !chats.length && !failure" :title="WORDS.noChats" />
     </div>
     <ChatActions v-if="selected && archive" :row="selected" :archive="archive" @close="selected = undefined" />
   </div>
@@ -132,8 +119,7 @@ function onMenu(row: ChatListRow): void {
   padding: 2.5rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }
 
-.chats-view__header,
-.chats-view__filter {
+.chats-view__header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -151,8 +137,8 @@ function onMenu(row: ChatListRow): void {
   letter-spacing: var(--numen-tracking-tighter);
 }
 
-.chats-view button,
-.chats-view select {
+.chats-view__header button,
+.chats-view__list > button {
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
   background: transparent;
@@ -173,15 +159,12 @@ function onMenu(row: ChatListRow): void {
   color: var(--numen-accent-ink);
 }
 
-.chats-view__filter {
-  min-block-size: 3.5rem;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
+.chats-view__list {
+  margin-block-start: 1rem;
 }
 
-.chats-view__filter button[aria-pressed='true'] {
-  background: var(--numen-selection-match);
-  color: var(--numen-ink);
+.chats-view__result {
+  padding-inline: 0.75rem;
 }
 
 .chats-view__list,

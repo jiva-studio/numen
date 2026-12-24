@@ -7,7 +7,6 @@ type History = chathistory.ChatHistoryApi
 type Question = Parameters<Ask>[0]
 type Saved = Result<undefined, chathistory.HistoryError>
 
-/** A lost acknowledgement can be retried with the same identifiers and sequence. */
 async function write<T>(send: () => Promise<Result<T, chathistory.HistoryError>>) {
   const result = await send()
   return !result.ok && result.error.code === 'unavailable' ? send() : result
@@ -17,7 +16,7 @@ export async function reserveTurn(history: History, question: Question, previous
   const interruption = previous?.interruption
   if (interruption) {
     const ended = await write(() =>
-      history.finishTurn({
+      history.turns.finishTurn({
         chatId: question.chatId,
         runId: interruption.runId,
         sequence: interruption.sequence + 1,
@@ -37,13 +36,12 @@ export async function reserveTurn(history: History, question: Question, previous
     agent: question.model.connectionId,
     model: question.model.value,
   }
-  const receipt = await write(() => history.beginTurn(start))
+  const receipt = await write(() => history.turns.beginTurn(start))
   if (!receipt.ok) return asFailure(receipt.error.message)
   if (!receipt.value.isStarted) return asFailure(WORDS.chatAlreadyStarted)
   return asValue(createTurnWriter(history, start))
 }
 
-/** The agent shows cumulative text. The archive accepts each new suffix once, in order. */
 function createTurnWriter(history: History, start: chathistory.TurnStart) {
   const { chatId, runId, questionId, answerId } = start
   let sequence = 0
@@ -56,7 +54,7 @@ function createTurnWriter(history: History, start: chathistory.TurnStart) {
     text = next
     const output = { chatId, runId, sequence: ++sequence, text: part }
     pending = pending.then((saved) =>
-      saved.ok ? write(() => history.appendOutput(output)) : saved,
+      saved.ok ? write(() => history.turns.appendOutput(output)) : saved,
     )
   }
 
@@ -72,7 +70,7 @@ function createTurnWriter(history: History, start: chathistory.TurnStart) {
       status: answer.ok ? 'completed' : 'failed',
       error: answer.ok ? '' : answer.error || WORDS.notAnswered,
     } as const
-    return write(() => history.finishTurn(output))
+    return write(() => history.turns.finishTurn(output))
   }
 
   return { runId, questionId, answerId, append, finish }

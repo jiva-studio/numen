@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readReplyDestination, readReplyLinkPath } from './replyLinks'
+import { readReplyDestination } from './replyLinks'
 
 describe('a reply link on the phone', () => {
   it('distinguishes a chat, a message and a malformed address', () => {
@@ -22,12 +22,13 @@ describe('a reply link on the phone', () => {
     'numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801/ad202bda-c58c-4fbb-b70f-0612fdcfeb93',
     'numen://chat/missing?start=1&length=4',
   ])('reserves %s for the chat reader', (href) => {
-    expect(readReplyLinkPath(href, [])).toBeUndefined()
+    expect(readReplyDestination(href, []).kind).not.toBe('file')
   })
 
   it('keeps the file path of a book passage', () => {
-    expect(readReplyLinkPath('numen:library%2FA%20Book.pdf?start=62690&length=1246', [])).toBe(
-      'library/A Book.pdf',
-    )
+    expect(readReplyDestination('numen:library%2FA%20Book.pdf?start=62690&length=1246', [])).toStrictEqual({
+      kind: 'file',
+      path: 'library/A Book.pdf',
+    })
   })
 })
