@@ -10,20 +10,10 @@ import (
 
 // ReadSource returns one complete source from the current archive.
 func (v *Vaults) ReadSource(ctx context.Context, vaultID string, locator ports.Locator) (ports.SourceText, error) {
-	v.mu.Lock()
-	q, preference := v.queues[vaultID], v.search
-	hasIndex := v.index != nil
-	v.mu.Unlock()
-	if !hasIndex || !preference.IsEnabled || v.isClosed() ||
-		!conversation.IsID(locator.ChatID) || !conversation.IsID(locator.SourceID) {
+	if !conversation.IsID(locator.ChatID) || !conversation.IsID(locator.SourceID) {
 		return ports.SourceText{}, conversation.ErrConflict
 	}
-	if q == nil {
-		v.GetArchive(ctx, vaultID)
-		v.mu.Lock()
-		q = v.queues[vaultID]
-		v.mu.Unlock()
-	}
+	q, preference := v.getReadQueue(ctx, vaultID)
 	if q == nil {
 		return ports.SourceText{}, conversation.ErrConflict
 	}
@@ -45,6 +35,23 @@ func (v *Vaults) ReadSource(ctx context.Context, vaultID string, locator ports.L
 		return ports.SourceText{}, err
 	}
 	return source, nil
+}
+
+func (v *Vaults) getReadQueue(ctx context.Context, vaultID string) (*publicationQueue, SearchPreference) {
+	v.mu.Lock()
+	q, preference := v.queues[vaultID], v.search
+	hasIndex := v.index != nil
+	v.mu.Unlock()
+	if !hasIndex || !preference.IsEnabled || v.isClosed() {
+		return nil, preference
+	}
+	if q == nil {
+		v.GetArchive(ctx, vaultID)
+		v.mu.Lock()
+		q = v.queues[vaultID]
+		v.mu.Unlock()
+	}
+	return q, preference
 }
 
 func (q *publicationQueue) openForRead(ctx context.Context) (uint64, error) {

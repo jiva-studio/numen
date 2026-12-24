@@ -31,6 +31,26 @@ func getPluginHash(text string) string {
 	return hex.EncodeToString(hash[:])
 }
 
+func publishPluginExample(t *testing.T, sources *indexing.PluginSources, v domain.Vault, key source.PluginKey, text source.PluginText) indexing.PluginPublication {
+	t.Helper()
+	ctx := t.Context()
+	generation, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := key
+	name.SourceID = name.GroupID
+	if err := sources.Publish(ctx, v, indexing.PluginPublication{Key: name, Generation: generation, Revision: 1,
+		Name: text.Title, Hash: getPluginHash(text.Title)}); err != nil {
+		t.Fatal(err)
+	}
+	update := indexing.PluginPublication{Key: key, Generation: generation, Revision: 1, Hash: getPluginHash(text.Text)}
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	return update
+}
+
 func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	ctx := t.Context()
 	db := openIndex(t)
@@ -46,29 +66,13 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	}
 	vault := domain.Vault{ID: "writing"}
 	other := domain.Vault{ID: "reading"}
-	var first indexing.PluginPublication
 	for _, v := range []domain.Vault{vault, other} {
 		if err := db.Vaults().Repository().Register(ctx, v.ID); err != nil {
 			t.Fatal(err)
 		}
-		generation, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		name := key
-		name.SourceID = name.GroupID
-		if err := sources.Publish(ctx, v, indexing.PluginPublication{Key: name, Generation: generation, Revision: 1,
-			Name: reader.text.Title, Hash: getPluginHash(reader.text.Title)}); err != nil {
-			t.Fatal(err)
-		}
-		update := indexing.PluginPublication{Key: key, Generation: generation, Revision: 1, Hash: getPluginHash(reader.text.Text)}
-		if err := sources.Publish(ctx, v, update); err != nil {
-			t.Fatal(err)
-		}
-		if v.ID == vault.ID {
-			first = update
-		}
 	}
+	first := publishPluginExample(t, sources, vault, key, reader.text)
+	publishPluginExample(t, sources, other, key, reader.text)
 	if reopened, err := sources.SetEnabled(ctx, vault, key.Owner, key.Collection, true); err != nil || reopened != first.Generation {
 		t.Fatalf("reopened generation %d, error %v", reopened, err)
 	}
@@ -95,25 +99,29 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	if got, err := sources.ReadPluginSource(ctx, other, path, first.Hash); err != nil || got.Text != reader.text.Text {
 		t.Fatalf("other vault: %+v, %v", got, err)
 	}
-	name := key
-	name.SourceID = name.GroupID
-	namePath, err := source.BuildPluginPath(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	nameHash := getPluginHash(reader.text.Title)
-	if got, err := sources.ReadPluginSource(ctx, other, namePath, nameHash); err != nil || got.Title != reader.text.Title {
-		t.Fatalf("name: %+v, %v", got, err)
-	}
-	reader.text.Title = "Changed title"
-	if _, err := sources.ReadPluginSource(ctx, other, namePath, nameHash); !errors.Is(err, source.ErrPluginSourceUnavailable) {
-		t.Fatalf("stale title: %v", err)
-	}
+	checkPluginTitle(t, sources, other, key, reader)
 	if err := sources.RemoveOwner(ctx, other, key.Owner); err != nil {
 		t.Fatal(err)
 	}
 	if found, err := index.GetFileStats(ctx, other.ID, domain.KindPlugin); err != nil || len(found) != 0 {
 		t.Fatalf("owner cleanup: %+v, %v", found, err)
+	}
+}
+
+func checkPluginTitle(t *testing.T, sources *indexing.PluginSources, v domain.Vault, key source.PluginKey, reader *pluginSourceReader) {
+	t.Helper()
+	key.SourceID = key.GroupID
+	path, err := source.BuildPluginPath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := getPluginHash(reader.text.Title)
+	if got, err := sources.ReadPluginSource(t.Context(), v, path, hash); err != nil || got.Title != reader.text.Title {
+		t.Fatalf("name: %+v, %v", got, err)
+	}
+	reader.text.Title = "Changed title"
+	if _, err := sources.ReadPluginSource(t.Context(), v, path, hash); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+		t.Fatalf("stale title: %v", err)
 	}
 }
 
