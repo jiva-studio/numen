@@ -55,7 +55,7 @@ func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, positi
 func (a *Archive) Watch(ctx context.Context, revision uint64) (uint64, error) {
 	for {
 		a.mu.Lock()
-		catalog, err := getCatalog(ctx, a)
+		catalog, err := a.readCatalog(ctx)
 		changed := a.changed
 		var tick <-chan time.Time
 		if err == nil && catalog.Revision == revision && a.policy != (retention.Policy{}) {
@@ -85,7 +85,7 @@ func (a *Archive) Rename(ctx context.Context, id, title string) error {
 	if !conversation.IsID(id) || conversation.GetTitle(title) == "" {
 		return conversation.ErrInvalid
 	}
-	catalog, err := getCatalog(ctx, a)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return err
 	}

@@ -28,7 +28,7 @@ func TestDevicePreviewIncludesClosedVaultsAndRejectsAnOvertakenConfirmation(t *t
 		finishQuestion(t, a, chatID)
 	}
 	clock.Advance(24 * time.Hour)
-	preview, err := vaults.PreviewDevice(t.Context(), opened, getDayPolicy(t))
+	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
 	if err != nil || preview.GetCount() != 2 {
 		t.Fatalf("device preview: %+v, %v", preview, err)
 	}
@@ -65,7 +65,7 @@ func TestDeviceConfirmationPersistsBeforeRemovingExpiredChats(t *testing.T) {
 		finishQuestion(t, a, chatID)
 	}
 	clock.Advance(24 * time.Hour)
-	preview, err := vaults.PreviewDevice(t.Context(), opened, getDayPolicy(t))
+	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
 	if err != nil || preview.GetCount() != 2 {
 		t.Fatalf("preview: %+v, %v", preview, err)
 	}
@@ -103,7 +103,7 @@ func TestDeviceConfirmationRejectsStalePreviewBeforePersisting(t *testing.T) {
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	preview, err := vaults.PreviewDevice(t.Context(), opened, getDayPolicy(t))
+	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) 
 	vaults := archive.NewVaults(func(id string) ports.Records {
 		return records.New(opened.Store().With(domain.VaultID(id)))
 	}, clock)
-	preview, err := vaults.PreviewDevice(t.Context(), opened, getDayPolicy(t))
+	preview, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) 
 		t.Fatalf("new vault: %v", err)
 	}
 	closed.SetMissing(true)
-	if _, err := vaults.PreviewDevice(t.Context(), opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
+	if _, err := vaults.GetDevicePreview(t.Context(), opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("unavailable vault: %v", err)
 	}
 }

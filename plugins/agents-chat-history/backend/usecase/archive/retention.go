@@ -22,19 +22,19 @@ func (p RetentionPlan) GetCount() int {
 	return len(p.expired)
 }
 
-// PreviewRetention checks the proposed policy without changing it or deleting chats.
-func PreviewRetention(ctx context.Context, a *Archive, policy retention.Policy) (RetentionPlan, error) {
+// GetRetentionPreview checks the proposed policy without changing it or deleting chats.
+func GetRetentionPreview(ctx context.Context, a *Archive, policy retention.Policy) (RetentionPlan, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return previewRetention(ctx, a, policy)
+	return readRetentionPreview(ctx, a, policy)
 }
 
-func previewRetention(ctx context.Context, a *Archive, policy retention.Policy) (RetentionPlan, error) {
+func readRetentionPreview(ctx context.Context, a *Archive, policy retention.Policy) (RetentionPlan, error) {
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return RetentionPlan{}, err
 	}
-	expired, err := getExpired(ctx, a, catalog, policy)
+	expired, err := getExpiredChatIDs(ctx, a, catalog, policy)
 	if err != nil {
 		return RetentionPlan{}, err
 	}
@@ -55,7 +55,7 @@ func ApplyRetention(ctx context.Context, a *Archive, plan RetentionPlan) error {
 	if catalog.Revision != plan.revision {
 		return conversation.ErrConflict
 	}
-	expired, err := getExpired(ctx, a, catalog, plan.proposed)
+	expired, err := getExpiredChatIDs(ctx, a, catalog, plan.proposed)
 	if err != nil {
 		return err
 	}
@@ -74,16 +74,16 @@ func ApplyRetention(ctx context.Context, a *Archive, plan RetentionPlan) error {
 func CheckExpiry(ctx context.Context, a *Archive) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	_, err := getCatalog(ctx, a)
+	_, err := a.readCatalog(ctx)
 	return err
 }
 
-func getCatalog(ctx context.Context, a *Archive) (conversation.Catalog, error) {
+func (a *Archive) readCatalog(ctx context.Context) (conversation.Catalog, error) {
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil || a.policy == (retention.Policy{}) {
 		return catalog, err
 	}
-	expired, err := getExpired(ctx, a, catalog, a.policy)
+	expired, err := getExpiredChatIDs(ctx, a, catalog, a.policy)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
@@ -93,7 +93,7 @@ func getCatalog(ctx context.Context, a *Archive) (conversation.Catalog, error) {
 	return catalog, nil
 }
 
-func getExpired(ctx context.Context, a *Archive, catalog conversation.Catalog, policy retention.Policy) ([]string, error) {
+func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Catalog, policy retention.Policy) ([]string, error) {
 	now := a.clock.Now().UTC()
 	var expired []string
 	for id, chat := range catalog.Chats {

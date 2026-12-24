@@ -29,12 +29,12 @@ func finishQuestion(t *testing.T, a *archive.Archive, id string) {
 	}
 }
 
-func TestPreviewLeavesHistoryUntilConfirmed(t *testing.T) {
+func TestRetentionPreviewPreservesChats(t *testing.T) {
 	a, _, clock := createArchive()
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	plan, err := archive.PreviewRetention(t.Context(), a, getDayPolicy(t))
+	plan, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t))
 	if err != nil || plan.GetCount() != 1 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}
@@ -59,7 +59,7 @@ func TestNewQuestionInvalidatesAnOldPreview(t *testing.T) {
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	plan, err := archive.PreviewRetention(t.Context(), a, getDayPolicy(t))
+	plan, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t))
 	if err != nil || plan.GetCount() != 1 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}
@@ -79,7 +79,7 @@ func TestRetentionChecksTheVaultAndTheDeadlineAgain(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
-	plan, err := archive.PreviewRetention(t.Context(), a, getDayPolicy(t))
+	plan, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t))
 	if err != nil || plan.GetCount() != 0 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}

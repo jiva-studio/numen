@@ -26,10 +26,11 @@ type publicationQueue struct {
 }
 
 type publicationSource struct {
-	vaultID string
-	records ports.Records
-	mu      *sync.Mutex
-	done    <-chan struct{}
+	readCatalog func(context.Context) (conversation.Catalog, error)
+	vaultID     string
+	records     ports.Records
+	mu          *sync.Mutex
+	done        <-chan struct{}
 }
 
 type publicationState struct {
@@ -44,7 +45,7 @@ type publicationState struct {
 type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
-	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
+	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done, readCatalog: a.readCatalog}
 	return &publicationQueue{source: source, index: nil, isEnabled: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }
@@ -118,7 +119,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := getCatalog(ctx, a)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return publication{}, publicationState{}, err
 	}
@@ -169,7 +170,7 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := getCatalog(ctx, a)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return err
 	}

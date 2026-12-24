@@ -23,8 +23,8 @@ func (p DevicePreview) GetCount() int {
 	return count
 }
 
-// PreviewDevice checks closed vaults through the same bound store as the shown vault.
-func (v *Vaults) PreviewDevice(ctx context.Context, registry ports.VaultList, policy retention.Policy) (DevicePreview, error) {
+// GetDevicePreview checks closed vaults through the same bound store as the shown vault.
+func (v *Vaults) GetDevicePreview(ctx context.Context, registry ports.VaultList, policy retention.Policy) (DevicePreview, error) {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
 	ids, err := getVaultIDs(ctx, registry)
@@ -33,7 +33,7 @@ func (v *Vaults) PreviewDevice(ctx context.Context, registry ports.VaultList, po
 	}
 	preview := DevicePreview{policy: policy, plans: make([]RetentionPlan, 0, len(ids))}
 	for _, id := range ids {
-		plan, err := PreviewRetention(ctx, getArchive(ctx, v, id, false), policy)
+		plan, err := GetRetentionPreview(ctx, getArchive(ctx, v, id, false), policy)
 		if err != nil {
 			return DevicePreview{}, err
 		}
@@ -69,17 +69,17 @@ func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error
 
 // CheckDevicePreview rejects confirmations after a membership, revision or deadline change.
 func (v *Vaults) CheckDevicePreview(ctx context.Context, registry ports.VaultList, confirmed DevicePreview) error {
-	latest, err := v.PreviewDevice(ctx, registry, confirmed.policy)
+	latest, err := v.GetDevicePreview(ctx, registry, confirmed.policy)
 	if err != nil {
 		return err
 	}
-	if !slices.EqualFunc(confirmed.plans, latest.plans, samePlan) {
+	if !slices.EqualFunc(confirmed.plans, latest.plans, arePlansEqual) {
 		return conversation.ErrConflict
 	}
 	return ctx.Err()
 }
 
-func samePlan(left, right RetentionPlan) bool {
+func arePlansEqual(left, right RetentionPlan) bool {
 	return left.vaultID == right.vaultID && left.current == right.current && left.proposed == right.proposed &&
 		left.revision == right.revision && slices.Equal(left.expired, right.expired)
 }
@@ -143,11 +143,11 @@ func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids
 
 func checkPlans(ctx context.Context, archives []*Archive, confirmed DevicePreview) error {
 	for i, a := range archives {
-		plan, err := previewRetention(ctx, a, confirmed.policy)
+		plan, err := readRetentionPreview(ctx, a, confirmed.policy)
 		if err != nil {
 			return err
 		}
-		if !samePlan(plan, confirmed.plans[i]) {
+		if !arePlansEqual(plan, confirmed.plans[i]) {
 			return conversation.ErrConflict
 		}
 	}
@@ -156,7 +156,7 @@ func checkPlans(ctx context.Context, archives []*Archive, confirmed DevicePrevie
 
 func applyExpiry(ctx context.Context, archives []*Archive) error {
 	for _, a := range archives {
-		if _, err := getCatalog(ctx, a); err != nil {
+		if _, err := a.readCatalog(ctx); err != nil {
 			return err
 		}
 	}
