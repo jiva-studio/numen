@@ -75,6 +75,9 @@ func (h *Handler) SearchNames(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
+	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
+	}
 	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), "")
 	if err != nil {
 		return nil, err
@@ -129,6 +132,9 @@ func (h *Handler) SearchText(
 	defer done()
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
+	}
+	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
 	}
 	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), r.Msg.GetGroupId())
 	if err != nil {
