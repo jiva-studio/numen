@@ -46,7 +46,7 @@ func (h *histories) listChatTool(ctx context.Context, input chatListInput) (chat
 	if vaultID == "" {
 		return chatListOutput{}, errors.New("a vault is required")
 	}
-	query := archive.Query{Sort: input.Sort, Order: input.Order, Cursor: input.Cursor}
+	query := archive.Query{Sort: input.Sort, Order: input.Order, Cursor: input.Cursor, Limit: 0}
 	if input.Limit != nil {
 		if *input.Limit < 1 || *input.Limit > 100 {
 			return chatListOutput{}, errors.New("limit must be between 1 and 100")
