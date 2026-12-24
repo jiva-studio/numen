@@ -84,14 +84,22 @@ func (p HistoryPolicy) canUse(scope HistoryScope, use HistoryUse) bool {
 	case HistoryIndex:
 		return scope.isHost() && p.IsSearchEnabled && use == HistoryIndexText
 	case HistoryAgent:
-		return scope.hasConnection() && (use == HistoryList || p.IsSearchEnabled && (use == HistorySearch || use == HistoryOpen))
+		return scope.hasConnection() && (use == HistoryList || p.canReadIndexed(use))
 	case HistoryMCP:
 		return p.canReadMCP(scope, use)
 	case HistoryEmbedding, HistoryRanking:
-		return p.IsSearchEnabled && scope.hasConnection() && (use == HistorySendText || use == HistorySendQuery) && p.hasGrant(scope, use)
+		return p.canSend(scope, use)
 	default:
 		return false
 	}
+}
+
+func (p HistoryPolicy) canReadIndexed(use HistoryUse) bool {
+	return p.IsSearchEnabled && (use == HistorySearch || use == HistoryOpen)
+}
+
+func (p HistoryPolicy) canSend(scope HistoryScope, use HistoryUse) bool {
+	return p.IsSearchEnabled && scope.hasConnection() && (use == HistorySendText || use == HistorySendQuery) && p.hasGrant(scope, use)
 }
 
 func (p HistoryPolicy) canReadMCP(scope HistoryScope, use HistoryUse) bool {
@@ -101,7 +109,7 @@ func (p HistoryPolicy) canReadMCP(scope HistoryScope, use HistoryUse) bool {
 	if use == HistoryList {
 		return true
 	}
-	return p.IsSearchEnabled && (use == HistorySearch || use == HistoryOpen) && p.hasGrant(scope, use)
+	return p.canReadIndexed(use) && p.hasGrant(scope, use)
 }
 
 func (s HistoryScope) isLocal() bool {
