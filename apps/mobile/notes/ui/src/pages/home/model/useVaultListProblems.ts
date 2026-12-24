@@ -2,7 +2,7 @@ import { computed, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PhoneIdentity } from '@/entities/identity'
 import type { PluginHealthApi } from '@/entities/plugin-health'
-import type { SubscriptionApi } from '@/entities/subscription'
+import { usePaymentRefresh, type SubscriptionApi } from '@/entities/subscription'
 import { useProblemAnnouncement, useProblems } from '@/features/problems'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
@@ -28,6 +28,7 @@ export function useVaultListProblems(
   useProblemAnnouncement(sources, storage, ({ title, reason = '' }) =>
     onAnnounce({ title, reason }),
   )
+  usePaymentRefresh(apis.subscription, () => isOpen.value)
   watch(isOpen, (open) => {
     if (open) runInBackground(apis.subscription.refresh(), reportFailure)
   })

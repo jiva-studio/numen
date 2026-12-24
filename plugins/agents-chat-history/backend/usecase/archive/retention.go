@@ -100,16 +100,14 @@ func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Cat
 		if !policy.IsExpired(chat.Summary.LastMessageAt, now, a.active[id] != "") {
 			continue
 		}
-		turn, err := a.records.ReadTurn(ctx, id, len(chat.Turns)-1, false)
+		turn, err := a.records.ReadTurn(ctx, id, len(chat.Turns)-1)
 		if err != nil {
 			return nil, err
 		}
 		if turn.Summary.Revision != chat.Summary.Revision {
 			return nil, conversation.ErrConflict
 		}
-		if turn.Status != conversation.Pending {
-			expired = append(expired, id)
-		}
+		expired = append(expired, id)
 	}
 	slices.Sort(expired)
 	return expired, nil

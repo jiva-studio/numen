@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -17,6 +18,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
@@ -69,7 +72,7 @@ func TestATranscriptionAskedForAfterTheCloseIsRefused(t *testing.T) {
 	if _, err := w.transcriber.Create(t.Context(), vault, lecture); err == nil {
 		t.Error("transcript_create started a transcription after the close")
 	}
-	if _, err := w.transcriber.StartInBackground(t.Context(), vault, lecture); err == nil {
+	if _, err := w.transcriber.StartInBackground(t.Context(), vault, lecture, nil); err == nil {
 		t.Error("the feed started a transcription after the close")
 	}
 	if w.transcriber.IsRunning(vault, lecture) || len(w.queue.ListTasks()) != 0 || len(w.stand.ListListenRequests()) != 0 {
@@ -86,8 +89,8 @@ func TestARecordingIsNotStartedAgainWhileItIsTranscribed(t *testing.T) {
 	w.transcribe(t, lecture)
 
 	err := w.runCommand(t, lecture)
-	state, backgroundErr := w.transcriber.StartInBackground(t.Context(), vault, lecture)
-	other, otherErr := w.transcriber.StartInBackground(t.Context(), vault, neapTide)
+	state, backgroundErr := w.transcriber.StartInBackground(t.Context(), vault, lecture, nil)
+	other, otherErr := w.transcriber.StartInBackground(t.Context(), vault, neapTide, nil)
 
 	if !errors.Is(err, transcribe.ErrAlreadyTranscribing) {
 		t.Errorf("a second command answered %v, want %v", err, transcribe.ErrAlreadyTranscribing)
@@ -105,7 +108,7 @@ func TestARecordingIsNotStartedAgainWhileItIsTranscribed(t *testing.T) {
 	release()
 	w.waitUntilNoRun(t, lecture)
 	w.waitUntilNoRun(t, neapTide)
-	if done, err := w.transcriber.StartInBackground(t.Context(), vault, lecture); done != transcribe.StateDone || err != nil {
+	if done, err := w.transcriber.StartInBackground(t.Context(), vault, lecture, nil); done != transcribe.StateDone || err != nil {
 		t.Errorf("the feed found the state %v (%v) for the transcribed recording, want done", done, err)
 	}
 	if sent := w.stand.ListListenRequests(); len(sent) != 2 {
@@ -178,7 +181,7 @@ func TestNothingStartsWhenTheTextsOfTheRecordingCannotBeListed(t *testing.T) {
 	vault := w.vault.Vault().ID
 
 	_, createErr := w.transcriber.Create(t.Context(), vault, lecture)
-	_, backgroundErr := w.transcriber.StartInBackground(t.Context(), vault, lecture)
+	_, backgroundErr := w.transcriber.StartInBackground(t.Context(), vault, lecture, nil)
 
 	if !errors.Is(createErr, busy) || !errors.Is(backgroundErr, busy) {
 		t.Errorf("transcript_create answered %v and the feed %v, want the failure of the host", createErr, backgroundErr)
@@ -366,36 +369,31 @@ func TestCloseEndsARunningTranscriptionWithoutAFailure(t *testing.T) {
 	}
 }
 
-// refusedLookup is the plugin's folder whose lookup of a transcript fails the nth time.
+// refusedLookup is the plugin's folder whose lookup of a transcript fails.
 type refusedLookup struct {
 	transcribe.Folder
-	nth   int
-	count *atomic.Int32
 }
 
 func (r refusedLookup) Read(ctx context.Context, name string) ([]byte, error) {
-	if strings.HasSuffix(name, ".jsonl") && int(r.count.Add(1)) == r.nth {
+	if strings.HasSuffix(name, ".jsonl") {
 		return nil, errors.New("the store is unreadable")
 	}
 	return r.Folder.Read(ctx, name)
 }
 
 func TestATranscriptLookupTheStoreRefusesFailsTheTask(t *testing.T) {
-	for _, nth := range []int{1, 2} {
-		count := &atomic.Int32{}
-		w := newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder {
-			return refusedLookup{Folder: folder, nth: nth, count: count}
-		}, "session-1")
+	w := newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder {
+		return refusedLookup{Folder: folder}
+	}, "session-1")
 
-		w.transcribe(t, lecture)
-		w.waitUntilNoRun(t, lecture)
+	w.transcribe(t, lecture)
+	w.waitUntilNoRun(t, lecture)
 
-		if failures := listFailures(w); len(failures) != 1 || !strings.Contains(failures[0], "the store is unreadable") {
-			t.Errorf("lookup %d: the failures are %q, want the refused lookup", nth, failures)
-		}
-		if sent := w.stand.ListListenRequests(); len(sent) != 0 {
-			t.Errorf("lookup %d: the server got %d recordings, want none", nth, len(sent))
-		}
+	if failures := listFailures(w); len(failures) != 1 || !strings.Contains(failures[0], "the store is unreadable") {
+		t.Errorf("the failures are %q, want the refused lookup", failures)
+	}
+	if sent := w.stand.ListListenRequests(); len(sent) != 0 {
+		t.Errorf("the server got %d recordings, want none", len(sent))
 	}
 }
 
@@ -510,19 +508,25 @@ func (s stuckTranscriptWrite) Write(ctx context.Context, name string, content []
 	return s.Folder.Write(ctx, name, content)
 }
 
-func TestCloseEndsARunWaitingForAnotherRunOfTheSameBytes(t *testing.T) {
-	const lectureCopy = "Lectures/spring-tide (copy).mp3"
+func newTranscriptionWithBlockedWrite(t *testing.T) (*transcription, func()) {
+	t.Helper()
 	entered, release := make(chan struct{}), make(chan struct{})
-	looked := newLookups(3)
 	w := newTranscriptionOverStore(t, func(folder transcribe.Folder) transcribe.Folder {
-		return stuckTranscriptWrite{Folder: looked.wrap(folder), entered: entered, release: release}
+		return stuckTranscriptWrite{Folder: folder, entered: entered, release: release}
 	}, "session-1")
-	w.vault.WriteFile(lectureCopy, lectureSound)
-	w.texts.WriteFile(lectureCopy, []byte(lectureSound))
+	unblock := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(unblock)
 	w.transcribe(t, lecture)
 	<-entered
+	return w, unblock
+}
+
+func TestCloseEndsARunWaitingForAnotherRunOfTheSameBytes(t *testing.T) {
+	const lectureCopy = "Lectures/spring-tide (copy).mp3"
+	w, release := newTranscriptionWithBlockedWrite(t)
+	w.vault.WriteFile(lectureCopy, lectureSound)
+	w.texts.WriteFile(lectureCopy, []byte(lectureSound))
 	w.transcribe(t, lectureCopy)
-	<-looked.released
 
 	closed := make(chan struct{})
 	go func() {
@@ -530,7 +534,7 @@ func TestCloseEndsARunWaitingForAnotherRunOfTheSameBytes(t *testing.T) {
 		close(closed)
 	}()
 	w.waitUntilNoRun(t, lectureCopy)
-	close(release)
+	release()
 	<-closed
 
 	if failures := listFailures(w); len(failures) != 0 {
@@ -554,6 +558,82 @@ func (r refusedWhenSet) ListVersions(ctx context.Context, path string) (host.Tex
 	return r.TextVersions.ListVersions(ctx, path)
 }
 
+func newRecordingFollower(w *transcription) *feed.Follower {
+	return feed.New(func(id domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: w.vault.With(id), Store: w.vault.Store().With(id), Pending: pendingjson.Codec{}}
+	}, transcriptionRuns{transcriber: w.transcriber}, w.reports.add)
+}
+
+func TestAFeedUpdateAfterCloseKeepsTheWaitingRecordingPending(t *testing.T) {
+	const next = "Lectures/neap-tide.mp3"
+	w := newTranscription(t, "session-1")
+	vault := w.vault.Vault().ID
+	w.vault.WriteFile(next, "ID3 the bytes of a lecture on the neap tide")
+	follower := newRecordingFollower(w)
+	holdRecordings(t, w)
+	w.transcribe(t, lecture)
+	if err := follower.Execute(t.Context(), vault); err != nil {
+		t.Fatal(err)
+	}
+	if !w.transcriber.IsRunning(vault, next) {
+		t.Fatal("the second recording is missing from the queue")
+	}
+
+	w.transcriber.Close()
+	if err := follower.Execute(t.Context(), vault); err != nil {
+		t.Fatal(err)
+	}
+	content, err := w.vault.Store().Read(t.Context(), feed.PendingFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, ok := (pendingjson.Codec{}).ParseFiles(content)
+	if !ok || !slices.Contains(slices.Collect(maps.Values(files)), next) {
+		t.Errorf("pending files = %v, want the waiting recording %s", files, next)
+	}
+}
+
+func TestTheFeedRetriesARecordingWhoseVersionCheckFailedAfterWaiting(t *testing.T) {
+	const next = "Lectures/neap-tide.mp3"
+	isRefused := &atomic.Bool{}
+	w := newTranscriptionInWorld(t, newWorld(t, "session-1"), hostWraps{
+		files: nil, store: nil, tasks: nil,
+		texts: func(texts host.TextVersions) host.TextVersions {
+			return refusedWhenSet{TextVersions: texts, isRefused: isRefused}
+		},
+	})
+	vault := w.vault.Vault().ID
+	w.vault.WriteFile(next, "ID3 the bytes of a lecture on the neap tide")
+	w.texts.WriteFile(next, []byte("ID3 the bytes of a lecture on the neap tide"))
+	follower := newRecordingFollower(w)
+	release := holdRecordings(t, w)
+	w.transcribe(t, lecture)
+	if err := follower.Execute(t.Context(), vault); err != nil {
+		t.Fatal(err)
+	}
+	if !w.transcriber.IsRunning(vault, next) {
+		t.Fatal("the second recording is missing from the queue")
+	}
+	isRefused.Store(true)
+	release()
+	w.waitUntilNoRun(t, next)
+	if failures := listFailures(w); !slices.Equal(failures, []string{next + ": the index is busy"}) {
+		t.Fatalf("failures = %q, want the failed version check", failures)
+	}
+
+	isRefused.Store(false)
+	if err := follower.Execute(t.Context(), vault); err != nil {
+		t.Fatal(err)
+	}
+	w.waitUntilNoRun(t, next)
+	if sent := w.stand.ListListenRequests(); len(sent) != 2 {
+		t.Errorf("the server got %d recordings, want both lectures once", len(sent))
+	}
+	if version, _ := w.readLiveTranscript(t, next); version.PluginID != transcribe.PluginID {
+		t.Errorf("the live version is %+v, want the transcript of the second lecture", version)
+	}
+}
+
 func TestAStartOfARecordingThatIsBeingTranscribedAnswersRunningWithoutListingItsTexts(t *testing.T) {
 	isRefused := &atomic.Bool{}
 	w := newTranscriptionInWorld(t, newWorld(t, "session-1"), hostWraps{
@@ -567,7 +647,7 @@ func TestAStartOfARecordingThatIsBeingTranscribedAnswersRunningWithoutListingIts
 	w.transcribe(t, lecture)
 	isRefused.Store(true)
 
-	state, backgroundErr := w.transcriber.StartInBackground(t.Context(), vault, lecture)
+	state, backgroundErr := w.transcriber.StartInBackground(t.Context(), vault, lecture, nil)
 	outcome, createErr := w.transcriber.Create(t.Context(), vault, lecture)
 
 	if state != transcribe.StateRunning || backgroundErr != nil {
@@ -604,7 +684,7 @@ func TestABackgroundStartThatAPersonOvertakesAnswersRunning(t *testing.T) {
 	release := holdRecordings(t, w)
 	start = func() { w.transcribe(t, lecture) }
 
-	state, err := w.transcriber.StartInBackground(t.Context(), w.vault.Vault().ID, lecture)
+	state, err := w.transcriber.StartInBackground(t.Context(), w.vault.Vault().ID, lecture, nil)
 
 	if state != transcribe.StateRunning || err != nil {
 		t.Errorf("the feed found the state %v (%v), want the run the person started", state, err)

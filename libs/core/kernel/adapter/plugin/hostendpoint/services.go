@@ -186,6 +186,7 @@ type LogWriter interface {
 type Manifests interface {
 	IsTakingFile(pluginID, path string, noteTypes []domain.NoteType) bool
 	IsVaultProvider(pluginID string) bool
+	IsCollectionProvider(pluginID string) bool
 }
 
 // ProcessRelease stops the process of a plugin that has finished its work: at once where it holds no

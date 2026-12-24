@@ -49,6 +49,7 @@ func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
 	q.isEnabled = v.search.IsEnabled
 	index := &testIndex{generation: 1}
 	q.index = index
+	v.index = index
 	return v, publicationWorker{queue: q}, index
 }
 
@@ -72,9 +73,9 @@ func TestPublicationClearPrecedesRebuildEvenAfterRapidReenable(t *testing.T) {
 	if err := a.Rename(t.Context(), publicationChat, "Atlas"); err != nil {
 		t.Fatal(err)
 	}
-	hits, err := SearchChats(t.Context(), a, Search{Query: "wolves"})
-	if err != nil || len(hits) != 1 || hits[0].MessageID != publicationQuestion {
-		t.Fatalf("local hits: %+v, %v", hits, err)
+	list, err := a.ListChats(t.Context(), Query{})
+	if err != nil || len(list.Chats) != 1 || list.Chats[0].Title != "Atlas" {
+		t.Fatalf("archive: %+v, %v", list, err)
 	}
 	v.Configure(map[string]string{"searchEnabled": "true"})
 	index.clearErr = errors.New("index unavailable")
@@ -84,8 +85,8 @@ func TestPublicationClearPrecedesRebuildEvenAfterRapidReenable(t *testing.T) {
 	index.clearErr = nil
 	reconcileOnce(t, worker)
 	reconcileOnce(t, worker)
-	if len(updates) != 2 || updates[1].Generation != 2 || updates[1].BaseRevision != 0 ||
-		len(updates[1].Fragments) != 2 || updates[1].Fragments[0].Text != "Atlas" {
+	if len(updates) != 2 || updates[1].Generation != 2 ||
+		len(updates[1].Sources) != 2 || updates[1].Sources[0].Name != "Atlas" {
 		t.Fatalf("rebuild: %+v", updates)
 	}
 }
@@ -94,11 +95,10 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 	v, worker, index := createPolicyWorker(t)
 	var locator ports.Locator
 	index.publish = func(ctx context.Context, update ports.Publication) error {
-		part := update.Fragments[0]
-		locator = ports.Locator{ChatID: update.ChatID, Generation: update.Generation, Revision: update.Revision,
-			Selector: part.Selector, Start: part.Start, Length: len(part.Text), Hash: part.Hash}
-		if got, err := v.ReadFragment(ctx, update.VaultID, locator); err != nil || got != part.Text {
-			t.Fatalf("active locator: %q, %v", got, err)
+		source := update.Sources[1]
+		locator = getPublicationLocator(publication(update), source)
+		if got, err := v.ReadSource(ctx, update.VaultID, locator); err != nil || got.Text != "Wolves\nDraft outline" {
+			t.Fatalf("active locator: %+v, %v", got, err)
 		}
 		v.Configure(map[string]string{"searchEnabled": "false"})
 		return nil
@@ -106,7 +106,7 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 	if _, err := worker.reconcile(t.Context()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("delayed acknowledgment: %v", err)
 	}
-	if _, err := v.ReadFragment(t.Context(), "writing", locator); !errors.Is(err, conversation.ErrConflict) {
+	if _, err := v.ReadSource(t.Context(), "writing", locator); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("disabled read: %v", err)
 	}
 	reconcileOnce(t, worker)
@@ -125,8 +125,24 @@ func TestPublicationRebuildsWhenIndexGenerationChanges(t *testing.T) {
 	reconcileOnce(t, worker)
 	index.generation++
 	reconcileOnce(t, worker)
-	if len(updates) != 2 || updates[1].Generation != 2 || updates[1].BaseRevision != 0 ||
-		len(updates[1].Fragments) != 2 {
+	if len(updates) != 2 || updates[1].Generation != 2 ||
+		len(updates[1].Sources) != 2 {
 		t.Fatalf("generation change: %+v", updates)
+	}
+}
+
+func TestPublicationReadBeforeTheFirstWorkerPass(t *testing.T) {
+	v, worker, index := createPolicyWorker(t)
+	job := sendPublication(t, worker.queue)
+	locator := getPublicationLocator(job, job.Sources[1])
+	locator.Generation = 0
+	worker.queue.setGeneration(0)
+	got, err := v.ReadSource(t.Context(), "writing", locator)
+	if err != nil || got.Text != "Wolves\nDraft outline" || index.opens != 1 {
+		t.Fatalf("initial read: %+v, %v, opens=%d", got, err, index.opens)
+	}
+	v.Configure(map[string]string{"searchEnabled": "false"})
+	if _, err := v.ReadSource(t.Context(), "writing", locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("disabled read: %v", err)
 	}
 }

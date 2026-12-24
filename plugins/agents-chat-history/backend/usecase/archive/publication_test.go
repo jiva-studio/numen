@@ -2,16 +2,17 @@ package archive
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
@@ -38,6 +39,26 @@ func createPublicationQueue(t *testing.T) (*publicationQueue, *Archive) {
 	return q, a
 }
 
+func TestExpiredSourceIsWithdrawnBeforeReading(t *testing.T) {
+	q, a := createPublicationQueue(t)
+	if err := a.FinishTurn(t.Context(), Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 1, Status: conversation.Completed, Text: "answer"}); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := retention.ReadPolicy("days", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.policy = policy
+	a.clock.(*clocktest.Fake).Advance(24 * time.Hour)
+	locator := ports.Locator{ChatID: publicationChat, SourceID: publicationAnswer, Generation: 1, Hash: sha256.Sum256([]byte("answer"))}
+	if _, err := q.readSource(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("expired source: %v", err)
+	}
+	if job := sendPublication(t, q); !job.IsDeleted || job.ChatID != publicationChat {
+		t.Fatalf("missing deletion: %+v", job)
+	}
+}
+
 func sendPublication(t *testing.T, q *publicationQueue) publication {
 	t.Helper()
 	var sent publication
@@ -51,75 +72,104 @@ func sendPublication(t *testing.T, q *publicationQueue) publication {
 	return sent
 }
 
-func finishPublication(t *testing.T, a *Archive, status, failure string) {
+func finishPublication(ctx context.Context, t *testing.T, a *Archive, text, status, failure string) {
 	t.Helper()
-	out := Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 2, Text: "", Status: status, Failure: failure, Agent: "", Model: ""}
-	if err := a.FinishTurn(t.Context(), out); err != nil {
+	out := Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 1, Text: text, Status: status, Failure: failure, Agent: "", Model: ""}
+	if err := a.FinishTurn(ctx, out); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func appendPublication(t *testing.T, a *Archive, text string) {
-	t.Helper()
-	out := Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 1, Text: text, Status: "", Failure: "", Agent: "", Model: ""}
-	if err := a.AppendOutput(t.Context(), out); err != nil {
-		t.Fatal(err)
-	}
+func getPublicationLocator(job publication, source ports.Source) ports.Locator {
+	return ports.Locator{ChatID: job.ChatID, Generation: job.Generation, SourceID: source.ID, Hash: source.Hash}
 }
 
 func TestPublicationOnlySendsChangedVisibleText(t *testing.T) {
 	q, a := createPublicationQueue(t)
 	start := sendPublication(t, q)
-	if len(start.Fragments) != 2 || start.Fragments[0].Selector != "" || start.Fragments[1].Selector != publicationQuestion {
+	if len(start.Sources) != 2 || start.Sources[0].ID != publicationChat || start.Sources[1].ID != publicationQuestion {
 		t.Fatalf("initial publication: %+v", start)
 	}
-	if start.Fragments[0].Turn != -1 || start.Fragments[0].RunID != "" ||
-		start.Fragments[1].Turn != 0 || start.Fragments[1].RunID != publicationRun {
-		t.Fatal("missing question or title identity")
+	name, question := start.Sources[0], start.Sources[1]
+	if name.Ordinal != -1 || name.RunID != "" || name.Name != "Wolves" || name.Hash != sha256.Sum256([]byte("Wolves")) {
+		t.Fatalf("title: %+v", name)
 	}
-	appendPublication(t, a, "Partial answer")
-	if pending := sendPublication(t, q); pending.ChatID != "" {
-		t.Fatalf("pending answer: %+v", pending)
+	if question.Ordinal != 0 || question.RunID != publicationRun || question.Name != "" ||
+		question.Hash != sha256.Sum256([]byte("Wolves\nDraft outline")) {
+		t.Fatalf("question: %+v", question)
 	}
-	finishPublication(t, a, conversation.Completed, "")
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
 	answer := sendPublication(t, q)
-	if answer.BaseRevision != start.Revision || len(answer.Fragments) != 1 || answer.Fragments[0].Selector != publicationAnswer {
+	if len(answer.Sources) != 1 || answer.Sources[0].ID != publicationAnswer || answer.Sources[0].Name != "" {
 		t.Fatalf("completed answer: %+v", answer)
 	}
-	if answer.Fragments[0].RunID != publicationRun || answer.Fragments[0].Turn != 0 {
+	if answer.Sources[0].RunID != publicationRun || answer.Sources[0].Ordinal != 1 {
 		t.Fatal("missing answer identity")
 	}
 	if err := a.Rename(t.Context(), publicationChat, "Atlas"); err != nil {
 		t.Fatal(err)
 	}
 	renamed := sendPublication(t, q)
-	if len(renamed.Fragments) != 1 || renamed.Fragments[0].Selector != "" || renamed.Fragments[0].Text != "Atlas" {
+	if len(renamed.Sources) != 1 || renamed.Sources[0].ID != publicationChat || renamed.Sources[0].Name != "Atlas" {
 		t.Fatalf("rename: %+v", renamed)
+	}
+	got, err := q.readSource(t.Context(), getPublicationLocator(start, question))
+	if err != nil || got.Text != "Wolves\nDraft outline" || got.Title != "Atlas" || got.Author != "user" {
+		t.Fatalf("unchanged question after answer and rename: %+v, %v", got, err)
 	}
 }
 
 func TestPublicationIncludesSettledPartialAnswersWithoutErrors(t *testing.T) {
-	for _, status := range []string{conversation.Stopped, conversation.Failed, conversation.Interrupted} {
+	for _, status := range []string{conversation.Stopped, conversation.Failed} {
 		t.Run(status, func(t *testing.T) {
 			q, a := createPublicationQueue(t)
-			appendPublication(t, a, "Visible reply")
 			failure := ""
 			if status == conversation.Failed {
 				failure = "internal error"
 			}
-			finishPublication(t, a, status, failure)
+			finishPublication(t.Context(), t, a, "Visible reply", status, failure)
 			job := sendPublication(t, q)
-			if len(job.Fragments) != 3 || job.Fragments[2].Text != "Visible reply" || job.Fragments[2].Author != "agent" {
+			if len(job.Sources) != 3 || job.Sources[2].Hash != sha256.Sum256([]byte("Visible reply")) {
 				t.Fatalf("settled partial answer: %+v", job)
 			}
 		})
 	}
 }
 
+func TestPublicationSkipsAnInterruptedAnswerWithoutText(t *testing.T) {
+	q, a := createPublicationQueue(t)
+	sendPublication(t, q)
+	finishPublication(t.Context(), t, a, "", conversation.Interrupted, "")
+	worked, err := q.publishNext(t.Context(), func(_ context.Context, job publication) error {
+		t.Fatalf("published an empty reply: %+v", job)
+		return nil
+	})
+	if !worked || err != nil {
+		t.Fatalf("interrupted reply: worked=%v, error=%v", worked, err)
+	}
+	if worked, err := q.publishNext(t.Context(), nil); worked || err != nil {
+		t.Fatalf("interrupted reply retried: worked=%v, error=%v", worked, err)
+	}
+}
+
+func TestPublicationRetainsTheQuestionWhenAnAnswerArrivesDuringSend(t *testing.T) {
+	q, a := createPublicationQueue(t)
+	_, err := q.publishNext(t.Context(), func(ctx context.Context, _ publication) error {
+		finishPublication(ctx, t, a, "Visible reply", conversation.Completed, "")
+		return nil
+	})
+	if !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("delayed acknowledgment: %v", err)
+	}
+	job := sendPublication(t, q)
+	if len(job.Sources) != 1 || job.Sources[0].ID != publicationAnswer {
+		t.Fatalf("expected only the new answer: %+v", job)
+	}
+}
+
 func TestPublicationRetainsRunOrderForRepeatedQuestions(t *testing.T) {
 	q, a := createPublicationQueue(t)
-	appendPublication(t, a, "Visible reply")
-	finishPublication(t, a, conversation.Completed, "")
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
 	first := sendPublication(t, q)
 	next := Start{ChatID: publicationChat, ParentID: publicationAnswer, Text: "Wolves\nDraft outline", Agent: "agent",
 		Reference: conversation.Reference{RunID: "00000000-0000-4000-8000-000000000005",
@@ -128,12 +178,12 @@ func TestPublicationRetainsRunOrderForRepeatedQuestions(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := sendPublication(t, q)
-	if second.BaseRevision != first.Revision || len(second.Fragments) != 1 {
+	if second.Revision <= first.Revision || len(second.Sources) != 1 {
 		t.Fatalf("next turn: %+v", second)
 	}
-	question := second.Fragments[0]
-	if question.Hash != first.Fragments[1].Hash || question.Selector != next.Reference.QuestionID ||
-		question.RunID != next.Reference.RunID || question.Turn != 1 {
+	question := second.Sources[0]
+	if question.Hash != first.Sources[1].Hash || question.ID != next.Reference.QuestionID ||
+		question.RunID != next.Reference.RunID || question.Ordinal != 2 {
 		t.Fatalf("repeated question: %+v", question)
 	}
 }
@@ -158,7 +208,7 @@ func TestPublicationRetriesAndRebuildsFromTheCatalog(t *testing.T) {
 		t.Fatalf("restarted publication: %+v", job)
 	}
 	q.setGeneration(2)
-	if reset := sendPublication(t, q); reset.Generation != 2 || reset.BaseRevision != 0 || len(reset.Fragments) != 2 {
+	if reset := sendPublication(t, q); reset.Generation != 2 || len(reset.Sources) != 2 {
 		t.Fatalf("rebuilt publication: %+v", reset)
 	}
 }
@@ -174,7 +224,7 @@ func TestPublicationRejectsAnAcknowledgmentAfterDeletion(t *testing.T) {
 	restarted := newPublicationQueue(New(a.vaultID, a.records, a.clock))
 	restarted.setGeneration(1)
 	job := sendPublication(t, restarted)
-	if !job.IsDeleted || job.Revision != 2 || len(job.Fragments) != 0 {
+	if !job.IsDeleted || job.Revision != 2 || len(job.Sources) != 0 {
 		t.Fatalf("deletion: %+v", job)
 	}
 }
@@ -192,7 +242,7 @@ func TestPublicationResendsAFullSnapshotAfterARevisionConflict(t *testing.T) {
 		t.Fatalf("conflicting publication: %v", err)
 	}
 	snapshot := sendPublication(t, q)
-	if snapshot.BaseRevision != 0 || len(snapshot.Fragments) != 2 || snapshot.Fragments[0].Text != "Atlas" {
+	if len(snapshot.Sources) != 2 || snapshot.Sources[0].Name != "Atlas" {
 		t.Fatalf("snapshot: %+v", snapshot)
 	}
 }
@@ -212,52 +262,49 @@ func TestPublicationDisableCancelsAnOutstandingCall(t *testing.T) {
 		t.Fatalf("disabled queue: %v, %v", ok, err)
 	}
 	q.setGeneration(2)
-	if job := sendPublication(t, q); len(job.Fragments) != 2 || job.Generation != 2 {
+	if job := sendPublication(t, q); len(job.Sources) != 2 || job.Generation != 2 {
 		t.Fatalf("enabled queue: %+v", job)
 	}
 }
 
-func TestPublicationReadsLongRepliesByStableSelector(t *testing.T) {
+func TestPublicationReadsLongRepliesByStableSource(t *testing.T) {
 	q, a := createPublicationQueue(t)
 	text := strings.Repeat("волки 🐺", 7000)
-	appendPublication(t, a, text)
-	finishPublication(t, a, conversation.Completed, "")
+	finishPublication(t.Context(), t, a, text, conversation.Completed, "")
 	job := sendPublication(t, q)
-	var read strings.Builder
-	for _, part := range job.Fragments[2:] {
-		locator := publicationLocator{ChatID: job.ChatID, Generation: job.Generation, Revision: job.Revision,
-			Selector: part.Selector, Start: part.Start, Length: len(part.Text), Hash: part.Hash}
-		got, err := q.readFragment(t.Context(), locator)
-		if err != nil || !utf8.ValidString(got) || part.Selector != publicationAnswer || part.Start != read.Len() {
-			t.Fatalf("fragment %d: %v", part.Start, err)
-		}
-		read.WriteString(got)
+	if len(job.Sources) != 3 || job.Sources[2].ID != publicationAnswer {
+		t.Fatalf("reply publication: %+v", job)
 	}
-	if read.String() != text {
-		t.Fatal("reply changed in transit")
+	got, err := q.readSource(t.Context(), getPublicationLocator(job, job.Sources[2]))
+	if err != nil || got.Text != text || got.Author != "agent" || got.RunID != publicationRun || got.Ordinal != 1 {
+		t.Fatalf("reply metadata or text mismatch: %v", err)
 	}
 }
 
 func TestPublicationReaderRejectsChangedAndDisabledSources(t *testing.T) {
 	q, a := createPublicationQueue(t)
 	job := sendPublication(t, q)
-	title := job.Fragments[0]
-	locator := publicationLocator{ChatID: job.ChatID, Generation: job.Generation, Revision: job.Revision,
-		Selector: title.Selector, Start: title.Start, Length: len(title.Text), Hash: title.Hash}
+	title := job.Sources[0]
+	locator := getPublicationLocator(job, title)
 	locator.Hash[0]++
-	if _, err := q.readFragment(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
-		t.Fatalf("wrong Hash: %v", err)
+	if _, err := q.readSource(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("wrong hash: %v", err)
 	}
 	locator.Hash = title.Hash
 	if err := a.Rename(t.Context(), publicationChat, "Atlas"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.readFragment(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
-		t.Fatalf("obsolete Revision: %v", err)
+	if _, err := q.readSource(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("obsolete title: %v", err)
 	}
+	question := getPublicationLocator(job, job.Sources[1])
 	q.setGeneration(0)
-	if _, err := q.readFragment(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
+	if _, err := q.readSource(t.Context(), question); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("disabled reader: %v", err)
+	}
+	q.setGeneration(2)
+	if _, err := q.readSource(t.Context(), question); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("obsolete generation: %v", err)
 	}
 }
 
@@ -282,7 +329,7 @@ func TestPublicationWorkerWakesForChangesDuringAFailedSend(t *testing.T) {
 	worker := publicationWorker{queue: q}
 	worker.run(ctx, a)
 	if len(jobs) != 2 || jobs[1].Revision <= jobs[0].Revision ||
-		jobs[1].Fragments[0].Text != "Atlas" {
+		jobs[1].Sources[0].Name != "Atlas" {
 		t.Fatalf("worker: %+v", jobs)
 	}
 }

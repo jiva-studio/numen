@@ -39,14 +39,7 @@ func (a *Archive) notify() {
 }
 
 func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, position int, turn conversation.Turn) error {
-	catalog.Revision++
-	turn.Summary.Revision = catalog.Revision
-	chat := catalog.Chats[turn.Summary.ChatID]
-	chat.Summary = turn.Summary
-	if position == len(chat.Turns) {
-		chat.Turns = append(chat.Turns, turn.Reference)
-	}
-	catalog.Chats[chat.Summary.ChatID] = chat
+	turn.Summary.Revision = catalog.Revision + 1
 	defer a.notify()
 	return a.records.SaveTurn(ctx, catalog, position, turn)
 }
@@ -97,7 +90,7 @@ func (a *Archive) Rename(ctx context.Context, id, title string) error {
 		return nil
 	}
 	pos := len(chat.Turns) - 1
-	turn, err := a.records.ReadTurn(ctx, id, pos, false)
+	turn, err := a.records.ReadTurn(ctx, id, pos)
 	if err != nil {
 		return err
 	}
@@ -117,6 +110,7 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if catalog.Deleted[id] {
+		delete(a.active, id)
 		return nil
 	}
 	if _, ok := catalog.Chats[id]; !ok {
@@ -127,9 +121,12 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 
 func deleteChat(ctx context.Context, a *Archive, catalog *conversation.Catalog, id string) error {
 	delete(catalog.Chats, id)
-	delete(a.active, id)
 	catalog.Deleted[id] = true
 	catalog.Revision++
 	defer a.notify()
-	return a.records.DeleteChat(ctx, *catalog, id)
+	if err := a.records.DeleteChat(ctx, *catalog, id); err != nil {
+		return err
+	}
+	delete(a.active, id)
+	return nil
 }

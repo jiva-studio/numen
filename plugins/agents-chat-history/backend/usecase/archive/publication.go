@@ -35,7 +35,6 @@ type publicationSource struct {
 
 type publicationState struct {
 	seenRevision uint64
-	revision     uint64
 	title        string
 	nextTurn     int
 	hasQuestion  bool
@@ -79,7 +78,7 @@ func (q *publicationQueue) publishNext(ctx context.Context, publish func(context
 }
 
 func (q *publicationQueue) send(ctx context.Context, publish func(context.Context, publication) error, job publication) error {
-	if !job.IsDeleted && len(job.Fragments) == 0 {
+	if !job.IsDeleted && len(job.Sources) == 0 {
 		return nil
 	}
 	err := publish(ctx, job)
@@ -130,8 +129,8 @@ func (q *publicationQueue) getNextDeletion(ctx context.Context, catalog conversa
 	for _, id := range slices.Sorted(maps.Keys(catalog.Deleted)) {
 		if catalog.Deleted[id] && !accepted[id].isDeleted {
 			job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
-				BaseRevision: accepted[id].revision, Revision: catalog.Revision, IsDeleted: true, Fragments: nil}
-			return job, publicationState{seenRevision: catalog.Revision, revision: catalog.Revision,
+				Revision: catalog.Revision, IsDeleted: true, Sources: nil}
+			return job, publicationState{seenRevision: catalog.Revision,
 				title: "", nextTurn: 0, hasQuestion: false, isDeleted: true}, nil
 		}
 	}
@@ -149,7 +148,7 @@ func (q *publicationQueue) getNextChat(ctx context.Context, catalog conversation
 			return publication{}, publicationState{}, conversation.ErrConflict
 		}
 		job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
-			BaseRevision: state.revision, Revision: chat.Summary.Revision, IsDeleted: false, Fragments: nil}
+			Revision: chat.Summary.Revision, IsDeleted: false, Sources: nil}
 		if err := readChanges(ctx, q.source.records, chat, &job, &state); err != nil {
 			return publication{}, publicationState{}, err
 		}
@@ -175,7 +174,9 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 		return err
 	}
 	if !isCurrentPublication(job, catalog) {
-		delete(q.accepted, job.ChatID)
+		if _, exists := catalog.Chats[job.ChatID]; exists && !job.IsDeleted {
+			q.accepted[job.ChatID] = state
+		}
 		return conversation.ErrConflict
 	}
 	q.accepted[job.ChatID] = state

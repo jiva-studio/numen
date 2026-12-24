@@ -24,8 +24,7 @@ type VaultList interface {
 // Turn positions are zero-based.
 type Records interface {
 	ReadCatalog(context.Context) (conversation.Catalog, error)
-	ReadTurn(context.Context, string, int, bool) (conversation.Turn, error)
-	ReadPart(context.Context, string, int, int) (string, error)
+	ReadTurn(context.Context, string, int) (conversation.Turn, error)
 	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
 	DeleteChat(context.Context, conversation.Catalog, string) error
 }

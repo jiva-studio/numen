@@ -90,7 +90,15 @@ export type {
   TextErrorCode,
   VaultTexts,
 } from './texts'
-export type { ExtensionStats, IndexStats, IndexStatsErrorCode, SearchHost } from './search'
+export type {
+  ExtensionStats,
+  IndexStats,
+  IndexStatsErrorCode,
+  SearchHit,
+  SearchHost,
+  SearchQuery,
+  TextSearchQuery,
+} from './search'
 export type {
   HistoryChange,
   HistoryErrorCode,

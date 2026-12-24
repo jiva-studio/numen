@@ -25,8 +25,13 @@ type histories struct {
 	retention deviceRetention
 }
 
+// App receives index events for the mounted archive.
+type App struct {
+	vaults *archive.Vaults
+}
+
 // Mount exposes the archive to windows over the service declared in the manifest.
-func Mount(s *server.Server) error {
+func (a *App) Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
 		return err
@@ -45,19 +50,18 @@ func Mount(s *server.Server) error {
 		return records.New(client.With(domain.VaultID(id)))
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
+	a.vaults = vaults
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
 	history := &histories{vaults: vaults, retention: deviceRetention{
 		registry: host.NewHost(endpoint).Vaults, store: store, confirmation: new(archive.DeviceConfirmation),
 	}}
 	history.restoreRetention(policy)
-	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
+	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readSources))
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)
-	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
 	server.Handle(methods, api.MethodFinishTurn, history.finishTurn)
 	server.Handle(methods, api.MethodListChats, history.listChats)
-	server.Handle(methods, api.MethodSearchChats, history.searchChats)
 	server.Handle(methods, api.MethodGetMessages, history.getMessages)
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
@@ -67,6 +71,18 @@ func Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodRefreshRetention, history.refreshRetention)
 	server.Stream(methods, api.MethodWatchChanges, history.watchChanges)
 	return methods.Err()
+}
+
+// HandleEvent asks the publication worker to check the indexed collection.
+func (a *App) HandleEvent(ctx context.Context, event string) error {
+	id, ok := host.ReadIndexChangedEvent(event)
+	if !ok {
+		return nil
+	}
+	if a.vaults != nil {
+		a.vaults.CheckIndex(ctx, string(id))
+	}
+	return nil
 }
 
 func (h *histories) getArchive(ctx context.Context, requested string) (*archive.Archive, error) {
@@ -85,6 +101,8 @@ func getError(err error) error {
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
 	case errors.Is(err, conversation.ErrMissing), errors.Is(err, host.ErrUnknownVault):
 		return server.NewAPIError(server.CodeNotFound, err.Error())
+	case errors.Is(err, conversation.ErrCorrupt):
+		return server.NewAPIError(server.CodeFailedPrecondition, "the chat catalog is missing or damaged")
 	case errors.Is(err, conversation.ErrConflict):
 		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
 	default:

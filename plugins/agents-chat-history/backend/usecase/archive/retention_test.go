@@ -133,18 +133,13 @@ func TestReadAfterRestartExpiresOnlyOldMessages(t *testing.T) {
 	}
 }
 
-func TestSearchExpiresChatsBeforeMatchingText(t *testing.T) {
+func TestAbandonedQuestionsExpireAfterRestart(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
-	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
 	restarted := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
-	hits, err := archive.SearchChats(t.Context(), restarted, archive.Search{Query: "paragraph"})
-	if err != nil || len(hits) != 0 {
-		t.Fatalf("expired search: %+v, %v", hits, err)
-	}
-	if _, err := archive.SearchChats(t.Context(), restarted, archive.Search{ChatID: chatID, Query: "paragraph"}); !errors.Is(err, conversation.ErrMissing) {
-		t.Fatalf("expired scoped search: %v", err)
+	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
+		t.Fatalf("abandoned question: %v", err)
 	}
 }
 
@@ -154,7 +149,7 @@ func TestFailedExpiryCannotReturnOldMessagesAndRecoversAfterRestart(t *testing.T
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
 	policy := getDayPolicy(t)
-	failed := archive.NewWithRetention("writing", records.New(failingCatalog{store}), clock, policy)
+	failed := archive.NewWithRetention("writing", records.New(&failingCatalog{Store: store, writes: 0}), clock, policy)
 	if page, err := failed.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil || len(page.Messages) != 0 {
 		t.Fatalf("interrupted expiry: %+v, %v", page, err)
 	}
