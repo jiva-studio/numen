@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Keeps conversations with agents in the current vault",
+  "capabilities": ["store.owner"],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": { "category": "agents" },
   "services": ["md.numen.agents.chat.history"],

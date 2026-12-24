@@ -71,8 +71,11 @@ type catalogFileData struct {
 
 // ReadCatalog checks the commit marker before trusting the derived list.
 func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
-	_, err := s.folder.Read(ctx, pendingFile)
+	pending, err := s.folder.Read(ctx, pendingFile)
 	if err == nil {
+		if string(pending) == clearing {
+			return conversation.Catalog{}, conversation.ErrConflict
+		}
 		return s.recoverCatalog(ctx)
 	}
 	if !errors.Is(err, host.ErrNotExist) {

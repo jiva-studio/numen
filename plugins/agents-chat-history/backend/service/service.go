@@ -35,6 +35,7 @@ func Mount(s *server.Server) error {
 	s.AddCloser(vaults.Close)
 	s.SetUpdateConfig(vaults.Configure)
 	history := &histories{vaults: vaults}
+	host.MountStoreOwner(s, api.Service, vaults.PrepareClear, vaults.FinishClear)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readFragments))
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.MethodBeginTurn, history.beginTurn)

@@ -22,4 +22,6 @@ type Records interface {
 	ReadPart(context.Context, string, int, int) (string, error)
 	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
 	DeleteChat(context.Context, conversation.Catalog, string) error
+	PrepareClear(context.Context) error
+	FinishClear(context.Context) error
 }
