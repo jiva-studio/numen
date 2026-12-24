@@ -1,7 +1,8 @@
 import { computed, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { Timer } from '@numen/mobile-ui'
-import type { FileApi, TextSearchHits, TextSearchMode } from '@/entities/file'
+import { asValue } from '@numen/result'
+import type { FileApi, SearchScope, SourceHits, TextSearchMode } from '@/entities/file'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { FAILURE_WORDS } from '../words'
 
@@ -9,23 +10,51 @@ import { FAILURE_WORDS } from '../words'
 const PAUSE = 250
 
 interface TextSearchDeps {
-  readonly search: Pick<FileApi, 'findText'>
+  readonly search: Pick<FileApi, 'findText' | 'findSources'>
+  readonly scope?: Readonly<Ref<SearchScope>>
   readonly query: Readonly<Ref<string>>
   readonly timer: Timer
   readonly onFailure: (failure: ActionFailure) => void
 }
 
+interface SearchResponse {
+  readonly query: string
+  readonly scope: SearchScope
+  readonly hits: SourceHits
+  readonly isPending: boolean
+}
+
 function appendMatches(
-  current: TextSearchHits,
-  incoming: TextSearchHits,
+  current: SourceHits,
+  incoming: SourceHits,
   mode: TextSearchMode,
-): TextSearchHits {
-  const matches = new Map(current)
-  for (const [path, excerpt] of incoming) {
+): SourceHits {
+  const matches = new Map(current.files)
+  for (const [path, excerpt] of incoming.files) {
     const isWordMatch = mode === 'words' && excerpt.length > 0
     if (isWordMatch || !matches.get(path)?.length) matches.set(path, excerpt)
   }
-  return matches
+  const collections = new Map(current.collections.map((hit) => [getKey(hit), hit]))
+  for (const hit of incoming.collections) {
+    const key = getKey(hit)
+    if (mode === 'words' || !collections.has(key)) collections.set(key, hit)
+  }
+  return { files: matches, collections: [...collections.values()] }
+}
+
+function getKey(hit: SourceHits['collections'][number]): string {
+  return JSON.stringify([hit.pluginId, hit.collection, hit.groupId, hit.sourceId])
+}
+
+async function readHits(
+  search: TextSearchDeps['search'],
+  query: { words: string; scope: SearchScope },
+  signal: AbortSignal,
+  mode: TextSearchMode,
+) {
+  if (search.findSources) return search.findSources(query.words, signal, mode, query.scope)
+  const result = await search.findText(query.words, signal, mode)
+  return result.ok ? asValue({ files: result.value, collections: [] }) : result
 }
 
 /**
@@ -33,16 +62,14 @@ function appendMatches(
  * says the vault changed. A query asked again keeps its shown hits until both of its answers are in, and then shows
  * only those; one that fails keeps them.
  */
-export function useTextSearch({ search, query, timer, onFailure }: TextSearchDeps) {
+export function useTextSearch({ search, query, scope, timer, onFailure }: TextSearchDeps) {
   const reportFailed = createFailureReporter(onFailure)
-  const empty: TextSearchHits = new Map()
+  const empty: SourceHits = { files: new Map(), collections: [] }
+  const source = computed(() => scope?.value ?? 'all')
   const wordsTyped = computed(() => query.value.trim())
-  const found = shallowRef<{
-    readonly query: string
-    readonly hits: TextSearchHits
-    readonly isPending: boolean
-  }>({
+  const found = shallowRef<SearchResponse>({
     query: '',
+    scope: source.value,
     hits: empty,
     isPending: false,
   })
@@ -62,7 +89,7 @@ export function useTextSearch({ search, query, timer, onFailure }: TextSearchDep
     let hits = empty
     let hasFailed = false
     const publish = async (mode: TextSearchMode): Promise<void> => {
-      const answer = await search.findText(words, controller.signal, mode)
+      const answer = await readHits(search, { words, scope: source.value }, controller.signal, mode)
       if (controller.signal.aborted) return
       if (!answer.ok) {
         hasFailed = true
@@ -94,9 +121,9 @@ export function useTextSearch({ search, query, timer, onFailure }: TextSearchDep
     }, PAUSE)
   }
 
-  watch(wordsTyped, (words) => {
+  watch([wordsTyped, source], ([words, selected]) => {
     stop()
-    found.value = { query: words, hits: empty, isPending: words !== '' }
+    found.value = { query: words, scope: selected, hits: empty, isPending: words !== '' }
     if (words) askAfterPause(words, false)
   })
   const askAgain = (): void => {
@@ -107,12 +134,19 @@ export function useTextSearch({ search, query, timer, onFailure }: TextSearchDep
   }
   onScopeDispose(stop)
 
-  const excerpts = computed(() =>
-    found.value.query === wordsTyped.value ? found.value.hits : empty,
+  const hits = computed(() =>
+    found.value.query === wordsTyped.value && found.value.scope === source.value
+      ? found.value.hits
+      : empty,
   )
   const isPending = computed(
     () =>
-      wordsTyped.value !== '' && (found.value.query !== wordsTyped.value || found.value.isPending),
+      wordsTyped.value !== '' &&
+      (found.value.query !== wordsTyped.value ||
+        found.value.scope !== source.value ||
+        found.value.isPending),
   )
-  return { excerpts, isPending, askAgain }
+  const excerpts = computed(() => hits.value.files)
+  const collections = computed(() => hits.value.collections)
+  return { excerpts, collections, isPending, askAgain }
 }

@@ -1,5 +1,6 @@
 import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { ChatArchive, ChatListRow } from '@/features/agent-chat'
+import type { SearchGroups } from '../SearchResults/SearchGroups.types'
 
 /** What the views of a vault are drawn from. */
 export interface HomeViewsProps {
@@ -9,6 +10,7 @@ export interface HomeViewsProps {
   readonly fresh: string
   readonly query: string
   readonly textHits: TextSearchHits
+  readonly groups?: SearchGroups
   readonly isSearchPending?: boolean
   readonly downloading: string
   readonly newTitle: string

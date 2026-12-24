@@ -2,7 +2,13 @@ import { SEARCH_MODE } from '@numen/core-client'
 import { asFailure, asValue } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause } from '@/shared/api/errors'
-import type { FileApi, SearchExcerpt } from '../lib/file'
+import type {
+  CollectionHit,
+  FileApi,
+  SearchExcerpt,
+  SearchScope,
+  TextSearchMode,
+} from '../lib/file'
 import { getSearchExcerpt } from '../lib/searchExcerpt'
 
 /** How many hits a search asks for; a file with several hits takes several of them. */
@@ -10,32 +16,95 @@ const HIT_LIMIT = 50
 
 /** The search of the vault over `search`: by the words typed, and by their meaning too while semantic search is on. */
 export function createFindText(search: MobileClients['search']): FileApi['findText'] {
+  const find = createFindSources(search)
   return async (query, signal, mode) => {
+    const result = await find(query, signal, mode, 'all')
+    return result.ok ? asValue(result.value.files) : result
+  }
+}
+
+const KINDS: Record<SearchScope, string[]> = {
+  notes: ['note'],
+  files: ['file'],
+  chats: ['plugin'],
+  all: ['note', 'file', 'plugin'],
+}
+
+type ResultRow = Awaited<ReturnType<MobileClients['search']['searchText']>>['results'][number]
+
+function getSourceHits(results: readonly ResultRow[], mode: TextSearchMode, scope: SearchScope) {
+  const files = new Map<string, SearchExcerpt>()
+  const collections: CollectionHit[] = []
+  for (const result of results) {
+    const target = result.target
+    const excerpt = getSearchExcerpt(result.text, mode === 'words' ? result.matchRanges : [])
+    if (target) {
+      if ((scope === 'all' || scope === 'chats') && !result.path) {
+        collections.push({
+          pluginId: target.pluginId,
+          collection: target.collection,
+          groupId: target.groupId,
+          sourceId: target.sourceId,
+          title: result.title,
+          at: target.at,
+          excerpt,
+        })
+      }
+      continue
+    }
+    if (scope !== 'chats' && result.path && !files.get(result.path)?.length)
+      files.set(result.path, excerpt)
+  }
+  return { files, collections }
+}
+
+export function createFindSources(
+  search: MobileClients['search'],
+): NonNullable<FileApi['findSources']> {
+  return async (query, signal, mode, scope) => {
     const searchId = crypto.randomUUID()
+    const nameSearchId =
+      mode === 'words' && KINDS[scope].includes('plugin') ? crypto.randomUUID() : undefined
     // An aborted fetch does not end the call in the core, so the abort cancels it by its id.
     const cancel = () => {
       search.cancelSearch({ searchId }).catch(() => undefined)
+      if (nameSearchId) search.cancelSearch({ searchId: nameSearchId }).catch(() => undefined)
     }
     signal.addEventListener('abort', cancel, { once: true })
     try {
-      const answer = await search.searchText(
-        {
-          query,
-          limit: HIT_LIMIT,
-          mode: mode === 'words' ? SEARCH_MODE.WORDS : SEARCH_MODE.MEANING,
-          searchId,
-        },
-        { signal },
-      )
-      const excerpts = new Map<string, SearchExcerpt>()
-      for (const result of answer.results) {
-        if (excerpts.get(result.path)?.length) continue
-        excerpts.set(
-          result.path,
-          getSearchExcerpt(result.text, mode === 'words' ? result.matchRanges : []),
-        )
+      const [answer, names] = await Promise.all([
+        search.searchText(
+          {
+            query,
+            limit: HIT_LIMIT,
+            mode: mode === 'words' ? SEARCH_MODE.WORDS : SEARCH_MODE.MEANING,
+            searchId,
+            kinds: KINDS[scope],
+            resultsPerSource: scope === 'all' || scope === 'chats' ? HIT_LIMIT : 0,
+          },
+          { signal },
+        ),
+        nameSearchId
+          ? search.searchNames(
+              { query, kinds: ['plugin'], limit: HIT_LIMIT, searchId: nameSearchId },
+              { signal },
+            )
+          : undefined,
+      ])
+      const hits = getSourceHits(answer.results, mode, scope)
+      for (const { target, title } of names?.matches ?? []) {
+        if (!target) continue
+        hits.collections.push({
+          pluginId: target.pluginId,
+          collection: target.collection,
+          groupId: target.groupId,
+          sourceId: target.sourceId,
+          title,
+          at: target.at,
+          excerpt: [],
+        })
       }
-      return asValue(excerpts)
+      return asValue(hits)
     } catch (error) {
       return asFailure(formatCallClause(error))
     } finally {

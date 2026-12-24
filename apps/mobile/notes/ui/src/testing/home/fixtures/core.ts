@@ -13,6 +13,7 @@ import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { findText, findTitles, getGraph } from './reading'
+import { getHistoryResults } from './historySearch'
 import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
 
 /** The one health item of the phone: the monthly limit is reached. */
@@ -60,6 +61,7 @@ export const SUBSCRIPTION_NEEDED: StoryHealthItem = {
  * backup, the phase of the subscription, and the actions that fail; the monthly limit alone by default.
  */
 export interface StoryTrouble {
+  readonly hasChatResults?: boolean
   readonly health?: readonly StoryHealthItem[]
   readonly listing?: string
   readonly hasNoBackup?: boolean
@@ -187,14 +189,24 @@ export function createStoryCore(
     },
     search: {
       searchNames: (request) => ({
-        matches: findTitles(getVault().entries, request.query, request.limit),
+        matches: request.kinds.includes('plugin')
+          ? []
+          : findTitles(getVault().entries, request.query, request.limit),
       }),
       searchText: (request) => {
         if (isFailing('search')) throw new ConnectError('deadline', Code.DeadlineExceeded)
-        return {
-          results:
-            request.mode === SEARCH_MODE.WORDS ? findText(getVault().entries, request.query) : [],
-        }
+        if (request.mode !== SEARCH_MODE.WORDS) return { results: [] }
+        const entries = getVault().entries.filter(
+          (entry) =>
+            !request.kinds.length ||
+            request.kinds.includes(entry.path.endsWith('.md') ? 'note' : 'file'),
+        )
+        const files = findText(entries, request.query)
+        const chats =
+          trouble.hasChatResults && request.kinds.includes('plugin')
+            ? getHistoryResults(request.query)
+            : []
+        return { results: [...chats, ...files] }
       },
     },
     vault: {

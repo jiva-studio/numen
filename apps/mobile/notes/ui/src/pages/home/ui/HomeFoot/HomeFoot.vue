@@ -10,6 +10,8 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useWholeViewport } from '@numen/ui'
 import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
 import type { NoteRole } from '@/entities/note'
+import type { SearchScope } from '@/entities/file'
+import type { ChatTarget } from '@/features/agent-chat'
 import { getVaultAvatar } from '@/entities/vault'
 import {
   CHAT_WORDS,
@@ -42,6 +44,9 @@ const emit = defineEmits<{
   'open-answer': []
   'follow-link': [path: string]
   'follow-chat': [href: string]
+  'search-target': [target: ChatTarget]
+  'search-scope': [scope: SearchScope]
+  'search-scroll': [offset: number]
   'dismiss-answer': []
   'undo-answer': []
   'open-vaults': []
@@ -65,7 +70,11 @@ const avatar = computed(() => ({
   label: `${props.vault.name}, ${WORDS.switchVault}`,
 }))
 const isPlexSearch = computed(
-  () => view.value === 'plex' && isSearching.value && query.value.trim() !== '',
+  () =>
+    view.value === 'plex' &&
+    props.page.kind === 'none' &&
+    isSearching.value &&
+    query.value.trim() !== '',
 )
 
 const answerStep = computed(() => {
@@ -140,11 +149,15 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :files="files"
         :query="query"
         :text-hits="textSearch.hits"
+        :groups="textSearch.groups"
         :is-search-pending="textSearch.isPending"
         :downloading="downloading"
         :new-title="newNote.title"
         @open="onOpenItem"
         @create="onCreateNote"
+        @scope="emit('search-scope', $event)"
+        @target="emit('search-target', $event)"
+        @scroll="emit('search-scroll', $event)"
       />
       <AnswerCard
         v-else-if="answer"

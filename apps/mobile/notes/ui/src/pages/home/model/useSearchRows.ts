@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import type { SearchExcerpt, TextSearchHits, VaultFile } from '@/entities/file'
+import type { SearchExcerpt, SearchScope, TextSearchHits, VaultFile } from '@/entities/file'
 import { findItems } from '../lib/home'
 
 interface SearchRows {
@@ -7,6 +7,7 @@ interface SearchRows {
   readonly query: string
   readonly textHits: TextSearchHits
   readonly isSearchPending?: boolean
+  readonly groups?: { readonly scope: SearchScope; readonly chats: readonly unknown[] }
 }
 
 interface SearchResult {
@@ -28,7 +29,24 @@ export function useSearchRows(props: SearchRows, titleLimit?: number) {
       rows: updateRows(props, titleLimit, previous?.query ? previous.rows : [], paths.value),
     }
   })
-  return computed(() => result.value.rows)
+  const scopes = computed<SearchScope[]>(() => {
+    if (!props.groups || !props.query.trim()) return []
+    const available: SearchScope[] = ['all']
+    if (result.value.rows.some(({ file }) => file.isNote)) available.push('notes')
+    if (result.value.rows.some(({ file }) => !file.isNote)) available.push('files')
+    if (props.groups.chats.length) available.push('chats')
+    return available
+  })
+  const scope = computed(() => {
+    const selected = props.groups?.scope
+    return selected && scopes.value.includes(selected) ? selected : 'all'
+  })
+  const found = computed(() => {
+    if (scope.value === 'chats') return []
+    if (scope.value === 'all') return result.value.rows
+    return result.value.rows.filter(({ file }) => file.isNote === (scope.value === 'notes'))
+  })
+  return { found, scope, scopes }
 }
 
 function updateRows(

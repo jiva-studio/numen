@@ -1,6 +1,7 @@
-import { ref, watch, type WatchSource } from 'vue'
+import { computed, ref, watch, type WatchSource } from 'vue'
+import { getChatMatches } from '@/features/agent-chat'
 import type { Timer } from '@numen/mobile-ui'
-import type { FileApi } from '@/entities/file'
+import type { FileApi, SearchScope } from '@/entities/file'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useTextSearch } from './useTextSearch'
 
@@ -10,17 +11,35 @@ import { useTextSearch } from './useTextSearch'
  * change of the vault.
  */
 export function useSearch(
-  api: Pick<FileApi, 'findText'>,
+  api: Pick<FileApi, 'findText' | 'findSources'>,
   vaultFiles: WatchSource<unknown>,
   timer: Timer,
   onFailure: (failure: ActionFailure) => void,
 ) {
   const query = ref('')
   const isSearching = ref(false)
-  watch(isSearching, (open) => {
-    if (!open) query.value = ''
+  const scope = ref<SearchScope>(api.findSources ? 'all' : 'files')
+  const scrollTop = ref(0)
+  watch([query, scope], () => {
+    scrollTop.value = 0
   })
-  const { excerpts, isPending, askAgain } = useTextSearch({ search: api, query, timer, onFailure })
+  watch(isSearching, (open) => {
+    if (!open) {
+      query.value = ''
+      scope.value = api.findSources ? 'all' : 'files'
+    }
+  })
+  const { excerpts, collections, isPending, askAgain } = useTextSearch({
+    search: api,
+    query,
+    timer,
+    onFailure,
+  })
   watch(vaultFiles, askAgain)
-  return { query, isSearching, textHits: excerpts, isPending }
+  const groups = computed(() =>
+    api.findSources
+      ? { scope: scope.value, chats: getChatMatches(collections.value), scrollTop: scrollTop.value }
+      : undefined,
+  )
+  return { query, isSearching, textHits: excerpts, groups, scope, scrollTop, isPending }
 }
