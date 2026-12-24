@@ -3,7 +3,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { shallowRef, type Ref } from 'vue'
 import type { Chat, ChatTurn } from '../lib/chat'
 import { WORDS } from '../words'
-import { formatChatDate } from '../lib/chatList'
+import { formatChatDate, type ChatSearch } from '../lib/chatList'
 import { useChatCatalogue } from './useChatCatalogue'
 
 type History = chathistory.ChatHistoryApi
@@ -61,7 +61,7 @@ function getAdjacentQuery(page: MessageWindow, turns: readonly ChatTurn[], side:
 }
 
 /** A list request reads only summaries. A transcript is fetched for the selected chat. */
-export function useChatArchive(history: History, chats: Ref<readonly Chat[]>) {
+export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, search?: ChatSearch) {
   const opened = shallowRef<MessageWindow | null>(null)
   let openRequest = 0
   const catalogue = useChatCatalogue(history, chats, (chatId) => {
@@ -142,7 +142,10 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>) {
     catalogue,
     opened,
     append,
-    search: (query: string) => history.searchChats({ query }),
+    search: (query: string, groupId?: string) =>
+      search
+        ? search(query, groupId)
+        : Promise.resolve(asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })),
     open,
     readTarget,
     loadEarlier: () => loadAdjacent('earlier'),

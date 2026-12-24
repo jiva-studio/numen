@@ -41,7 +41,7 @@ interface Live {
  */
 export function useChats(options: ChatsOptions) {
   const chats = ref<readonly Chat[]>(options.initial)
-  const archive = options.history ? useChatArchive(options.history, chats) : undefined
+  const archive = options.history ? useChatArchive(options.history, chats, options.searchHistory) : undefined
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<ShownAnswer | null>(null)
   const isShownOn = (run: number): boolean => shown.value !== null && shown.value.run === run

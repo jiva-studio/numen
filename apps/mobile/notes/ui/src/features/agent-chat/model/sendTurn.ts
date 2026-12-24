@@ -14,6 +14,7 @@ import {
   type Undo,
 } from '../lib/chat'
 import { WORDS } from '../words'
+import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
 import type { useChatArchive } from './useChatArchive'
 
@@ -27,6 +28,7 @@ export interface ChatsOptions {
   readonly clock: Pick<Clock, 'now'>
   readonly undo: Undo
   readonly history?: chathistory.ChatHistoryApi
+  readonly searchHistory?: ChatSearch | undefined
 }
 
 export interface SendSnapshot {

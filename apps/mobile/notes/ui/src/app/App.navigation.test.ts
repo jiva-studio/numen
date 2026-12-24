@@ -198,7 +198,6 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     }
     const plugin = createPluginFetch({
       ListChats: { chats: [chat], revision: 1, nextCursor: '' },
-      SearchChats: { hits: [{ chatId, messageId: second, title: 'Draft', excerpt: 'Second answer' }] },
       GetMessages: {
         chat, revision: 1, hasEarlier: false, hasLater: false,
         messages: [message, { ...message, messageId: second, text: 'Second answer' }],
@@ -212,6 +211,9 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
         agent: {
           ...agent,
           createChatHistory: () => createChatHistoryApi(caller, 'test.chat-history', () => 'garden'),
+          searchHistory: async (query: string) => asValue(query === 'answer'
+            ? [{ chatId, messageId: second, title: 'Draft', excerpt: 'Second answer', ranges: [{ start: 7, end: 13 }] }]
+            : []),
         },
       },
     })
@@ -227,7 +229,6 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     expect(getScreen(app)).toBe('home')
     await app.get('.chats-view input').setValue('answer')
     await vi.waitFor(() => expect(app.get('.chats-view .list-row strong').text()).toBe('answer'))
-    expect(plugin.getRequests('SearchChats')[0]?.body).toEqual({ vaultId: 'garden', query: 'answer' })
     await click(app, '.chats-view .list-row')
     expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(second)
   })

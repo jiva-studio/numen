@@ -55,6 +55,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
   const history = options.agent.createChatHistory?.()
   const talk = useChats({
     history,
+    searchHistory: options.agent.searchHistory,
     initial: options.chats,
     ask: options.agent.ask,
     undo: options.agent.undo,
