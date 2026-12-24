@@ -48,7 +48,7 @@ describe('a start cancelled at 30 s', () => {
     finish.settle()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(loader.status.getPluginFailure(PLUGIN)).toBe('the plugin did not start within 30 s')
+    expect(loader.status.getPluginFailure(PLUGIN)).toBe('The plugin did not start within 30 s')
     expect(loader.status.isPluginActive(PLUGIN)).toBe(false)
     expect(bar.value).toBeNull()
   })

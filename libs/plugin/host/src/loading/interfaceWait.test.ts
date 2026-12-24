@@ -225,7 +225,7 @@ describe('the wait for the plugins of the window slots', () => {
 
     await vi.advanceTimersByTimeAsync(PLUGIN_START_LIMIT_MS)
     expect(await secondRun).toBe(false)
-    expect(overlapCtx.failures.value.get('p')).toBe('the plugin did not start within 30 s')
+    expect(overlapCtx.failures.value.get('p')).toBe('The plugin did not start within 30 s')
 
     const expiredResolveCtx = createCtx()
     let rejectLoader: ((err: Error) => void) | undefined
@@ -252,7 +252,7 @@ describe('the wait for the plugins of the window slots', () => {
         limit: { expired: new Promise(() => undefined), isPassed: () => true, stop: vi.fn() },
       }),
     ).toBe(false)
-    expect(passedAfterResolve.failures.value.get('p')).toBe('the plugin did not start within 30 s')
+    expect(passedAfterResolve.failures.value.get('p')).toBe('The plugin did not start within 30 s')
 
     let passedInActivate = false
     const passedAfterActivate = createCtx()
@@ -271,7 +271,7 @@ describe('the wait for the plugins of the window slots', () => {
       }),
     ).toBe(false)
     expect(passedAfterActivate.host.disposePlugin).toHaveBeenCalledWith('p')
-    expect(passedAfterActivate.failures.value.get('p')).toBe('the plugin did not start within 30 s')
+    expect(passedAfterActivate.failures.value.get('p')).toBe('The plugin did not start within 30 s')
   })
 })
 

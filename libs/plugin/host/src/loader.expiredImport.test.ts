@@ -45,7 +45,7 @@ describe('a plugin whose module is read after the start limit', () => {
     await vi.runAllTimersAsync()
     await started
 
-    expect(loader.status.getPluginFailure(HARBOR)).toBe('the plugin did not start within 30 s')
+    expect(loader.status.getPluginFailure(HARBOR)).toBe('The plugin did not start within 30 s')
     expect(activate).not.toHaveBeenCalled()
   })
 })

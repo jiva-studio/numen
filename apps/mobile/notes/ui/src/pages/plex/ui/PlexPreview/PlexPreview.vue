@@ -12,6 +12,8 @@ const props = defineProps<{
   kinds: readonly AnyTabKind[]
   styles: Parameters<typeof usePluginStyles>[0]
   path: string | null
+  isLoading?: boolean
+  failure?: string
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -26,7 +28,7 @@ usePluginStyles(props.styles, () =>
 
 <template>
   <div class="plex-preview" data-testid="plex-preview">
-    <PlexPage :kind="kind" :path="path" />
+    <PlexPage :kind="kind" :path="path" :is-loading="isLoading" :failure="failure ?? ''" />
   </div>
 </template>
 

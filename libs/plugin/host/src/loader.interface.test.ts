@@ -173,7 +173,7 @@ describe('a plugin that has not started within 30 s', () => {
     expect(loader.status.getPluginFailure(BAR)).toBeUndefined()
     await vi.advanceTimersByTimeAsync(200)
 
-    expect(loader.status.getPluginFailure(BAR)).toBe('the plugin did not start within 30 s')
+    expect(loader.status.getPluginFailure(BAR)).toBe('The plugin did not start within 30 s')
     barActivate.settle()
     await vi.advanceTimersByTimeAsync(0)
     expect(loader.status.isPluginActive(BAR)).toBe(false)

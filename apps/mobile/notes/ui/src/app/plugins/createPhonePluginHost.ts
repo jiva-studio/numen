@@ -2,10 +2,12 @@
  * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
  * the phone, the notes and relationships of the vault and the values of their settings, places the slot entries their
  * manifests declare, keeps the tab kinds they register, names the core their calls go to, and offers nothing else.
+ * `loading` says how far the start of the plugins is.
  */
 import { shallowRef } from 'vue'
 import {
   createPluginHost,
+  isPluginEnabledValue,
   readManifestSlotEntries,
   setWire,
   NO_COMMANDS,
@@ -27,6 +29,7 @@ import {
 } from '@numen/plugin-host'
 import { createNamedIcon, reportFailure, runInBackground } from '@numen/ui'
 import type { PluginSettingValues } from '@/entities/plugin-settings'
+import { createPluginLoading } from '@/features/plugin-loading'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.notes'
@@ -90,6 +93,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     },
     styles: pluginHost.slotViews.styles,
     kinds,
+    loading: createPluginLoading((pluginId) => isPluginEnabledValue(settings.getSetting(pluginId, 'enabled'))),
     onError: deps.onError,
     /** Tells every plugin listening of a change of the vault. */
     emitVaultChange: (event: VaultChangeEvent): void => events.emitVaultChange(PHONE_TARGET, event),

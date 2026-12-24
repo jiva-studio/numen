@@ -1,23 +1,18 @@
 <script setup lang="ts">
 /**
  * The Plex tab: the main-pane kind the plugins registered, drawn on `path`, the note opened last, with the stylesheet
- * of its plugin; `shownPath` is the note the tab says it shows. Each change of the vault is emitted as `change`, which
- * the app passes to the plugins.
+ * of its plugin; `shownPath` is the note the tab says it shows. While no kind is registered the page shows
+ * that the plugins are loading or why there is no plex, and `errorMessage` waits until the plex is drawn. Each change of
+ * the vault is emitted as `change`, which the app passes to the plugins.
  */
 import { computed } from 'vue'
-import { usePluginStyles, type AnyTabKind, type VaultChangeEvent } from '@numen/plugin-host'
-import { useVaultChanges, type WatchVaultChanges } from '@/entities/vault'
+import { usePluginStyles, type VaultChangeEvent } from '@numen/plugin-host'
+import { useVaultChanges } from '@/entities/vault'
 import PlexPage from '../PlexPage/PlexPage.vue'
+import type { PlexTabProps } from './PlexTab.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  kinds: readonly AnyTabKind[]
-  styles: Parameters<typeof usePluginStyles>[0]
-  path: string | null
-  shownPath?: string | null
-  watch: WatchVaultChanges
-  errorMessage?: string
-}>()
+const props = defineProps<PlexTabProps>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ change: [event: VaultChangeEvent] }>()
@@ -34,8 +29,14 @@ usePluginStyles(props.styles, () =>
 </script>
 
 <template>
-  <p v-if="errorMessage" role="alert" class="plex-tab__error">{{ errorMessage }}</p>
-  <PlexPage :kind="kind" :path="path" :shown-path="shownPath ?? null" />
+  <p v-if="kind && errorMessage" role="alert" class="plex-tab__error">{{ errorMessage }}</p>
+  <PlexPage
+    :kind="kind"
+    :path="path"
+    :shown-path="shownPath ?? null"
+    :is-loading="isLoading"
+    :failure="failure ?? ''"
+  />
 </template>
 
 <style scoped>
