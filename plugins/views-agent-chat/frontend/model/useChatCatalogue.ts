@@ -39,9 +39,14 @@ export function useChatCatalogue(history: Catalogue) {
   async function watch(signal: AbortSignal) {
     while (!signal.aborted) {
       const changes = history.watchChanges(revision, signal)
-      for await (const next of changes) {
+      for (;;) {
+        const next = await changes.next()
         if (signal.aborted) return
-        if (next !== revision) await read(false)
+        if (next.done) {
+          if (next.value) error.value = next.value
+          break
+        }
+        if (next.value !== revision) await read(false)
       }
       if (signal.aborted) return
       await new Promise<void>((resolve) => setTimeout(resolve, 1000))

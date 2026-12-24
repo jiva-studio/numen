@@ -61,7 +61,7 @@ export function useConversation(options: ConversationOptions): Conversation {
   const { words } = options
   const transcript = useConversationTurns()
   const { turns, paths, put, drop, nextId } = transcript
-  const { isAnswerPending, startFlight, stop, endFlight } = useFlightState()
+  const { isAnswerPending, startFlight, stop, endFlight } = useFlightState(options.reserve !== undefined)
 
   const ask = async (question: string) => {
     if (!question || isAnswerPending.value) return
@@ -271,6 +271,7 @@ function useConversationTurns() {
   }
 
   const drop = (id: string) => {
+    paths.delete(id)
     turns.value = turns.value.filter((turn) => turn.id !== id)
   }
 
@@ -290,7 +291,7 @@ interface Flight {
   readonly clear: () => void
 }
 
-function useFlightState() {
+function useFlightState(hasHistory: boolean) {
   const flight = shallowRef<Flight | null>(null)
   const isAnswerPending = computed(() => flight.value !== null)
 
@@ -303,7 +304,7 @@ function useFlightState() {
   const stop = () => {
     const current = flight.value
     if (!current) return
-    flight.value = null
+    if (!hasHistory) flight.value = null
     current.controller.abort()
     current.clear()
   }

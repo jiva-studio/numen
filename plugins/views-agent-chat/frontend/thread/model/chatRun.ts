@@ -1,7 +1,7 @@
 import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 
-type History = chathistory.ChatHistoryApi['turns']
+type History = Pick<chathistory.ChatHistoryApi, 'turns' | 'getMessages'>
 type Saved = Result<undefined, chathistory.HistoryError>
 
 export interface ChatRun {
@@ -23,9 +23,23 @@ export async function reserveChatRun(
   history: History,
   start: chathistory.TurnStart,
 ): Promise<Result<ChatRun, chathistory.HistoryError>> {
-  const receipt = await write(() => history.beginTurn(start))
+  const first = await history.turns.beginTurn(start)
+  const retry = !first.ok && first.error.code === 'unavailable'
+  const receipt = retry ? await history.turns.beginTurn(start) : first
   if (!receipt.ok) return receipt
   if (!receipt.value.isStarted) {
+    if (retry) {
+      const { chatId, runId, answerId } = start
+      const page = await history.getMessages({ chatId, messageId: answerId })
+      if (!page.ok) return page
+      const answer = page.value.messages.find((message) => message.messageId === answerId)
+      if (answer?.runId === runId && answer.status === 'pending') {
+        const result = await write(() => history.turns.finishTurn({
+          chatId, runId, sequence: 1, status: 'interrupted', text: '',
+        }))
+        if (!result.ok) return result
+      }
+    }
     return asFailure({ code: 'already_started', message: 'This question is already saved.' })
   }
   return asValue(createChatRun(history, start))
@@ -33,22 +47,22 @@ export async function reserveChatRun(
 
 function createChatRun(history: History, start: chathistory.TurnStart): ChatRun {
   const { chatId, runId, questionId, answerId } = start
-  let sequence = 0
-  let pending: Promise<Saved> = Promise.resolve(asValue(undefined))
+  let text = ''
 
-  function append(text: string) {
-    if (!text) return
-    const output = { chatId, runId, sequence: ++sequence, text }
-    pending = pending.then((result) =>
-      result.ok ? write(() => history.appendOutput(output)) : result,
-    )
+  function append(part: string) {
+    text += part
   }
 
   async function finish(status: chathistory.TurnOutcome, error: string): Promise<Saved> {
-    const saved = await pending
-    if (!saved.ok) return saved
-    const output = { chatId, runId, sequence: sequence + 1, text: '', status, error }
-    return write(() => history.finishTurn(output))
+    const output = { chatId, runId, sequence: 1, text, status, error }
+    const saved = await write(() => history.turns.finishTurn(output))
+    if (saved.ok) return saved
+    const page = await history.getMessages({ chatId, messageId: answerId })
+    if (!page.ok) return saved
+    const answer = page.value.messages.find((message) => message.messageId === answerId)
+    return answer?.runId === runId && answer.status === status && answer.text === text && answer.error === error
+      ? asValue(undefined)
+      : saved
   }
 
   return { chatId, runId, questionId, answerId, append, finish }

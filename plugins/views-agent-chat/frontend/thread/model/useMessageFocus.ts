@@ -1,4 +1,4 @@
-import { computed, shallowRef, watch, type Ref } from 'vue'
+import { computed, nextTick, shallowRef, watch, type Ref } from 'vue'
 import { measureRect, useWholeViewport } from '@numen/ui'
 import type { MessageFocus, Turn } from '../../types'
 
@@ -26,6 +26,27 @@ export function useMessageFocus({ area, getFocus, getTurns, getRow }: FocusOptio
   })
   const row = computed(() => active.value && getRow(active.value.messageId))
   let previous: MessageFocus | undefined
+  let isPaging = false
+
+  watch(getTurns, async (next, before) => {
+    const element = area.value
+    if (!element || active.value || !before.length || next[0]?.id === before[0]?.id) return
+    const ids = new Set(next.map((turn) => turn.id))
+    const top = measureRect(element).top
+    const anchor = before.find((turn) => {
+      if (!ids.has(turn.id)) return false
+      const target = getRow(turn.id)
+      return target && measureRect(target).bottom > top
+    })
+    const target = anchor && getRow(anchor.id)
+    if (!target) return
+    const offset = measureRect(target).top
+    isPaging = true
+    await nextTick()
+    isPaging = false
+    if (area.value === element && target.isConnected && !active.value)
+      element.scrollTop += measureRect(target).top - offset
+  })
 
   watch(
     [area, active, row, getTurns, () => viewport.value.height],
@@ -43,6 +64,7 @@ export function useMessageFocus({ area, getFocus, getTurns, getRow }: FocusOptio
 
   return {
     isFollowing: computed(() => active.value !== undefined),
+    isPaging: () => isPaging,
     release: () => {
       released.value = getFocus()
     },

@@ -41,7 +41,7 @@ async function finishInterrupted(api: History['api'], state: State) {
   return api.turns.finishTurn({
     chatId: state.chatId.value,
     runId: last.runId,
-    sequence: last.sequence + 1,
+    sequence: 1,
     status: 'interrupted',
     text: '',
   })
@@ -63,17 +63,17 @@ function getTurnStart(state: State, agents: AgentChoice | null, text: string): c
 async function reserveTurn(api: History['api'], page: Page, agents: AgentChoice | null, text: string) {
   const { state } = page
   if (!canResume(page)) {
-    await page.refresh()
+    await page.refresh(true)
     if (state.error.value || page.pagination.canLoadLater.value || page.isClosed()) {
       return asFailure(state.error.value ?? getUnavailable())
     }
   }
   const interrupted = await finishInterrupted(api, state)
   if (interrupted && !interrupted.ok) return interrupted
-  const result = await reserveChatRun(api.turns, getTurnStart(state, agents, text))
+  const result = await reserveChatRun(api, getTurnStart(state, agents, text))
   if (!result.ok) {
     if (result.error.code === 'failed_precondition' || result.error.code === 'already_started') {
-      await page.refresh()
+      await page.refresh(true)
     } else state.error.value = result.error
     return result
   }

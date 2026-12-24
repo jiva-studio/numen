@@ -8,6 +8,8 @@ import { WORDS } from '../words'
 
 type Page = chathistory.MessagePage
 type Catalogue = ReturnType<typeof useChatCatalogue>
+const PAGE_SIZE = 20
+const MAX_PAGES = 3
 
 function readTurn(message: chathistory.SavedMessage): Turn {
   const voice = message.role === 'user' ? 'prompt' : 'response'
@@ -16,7 +18,7 @@ function readTurn(message: chathistory.SavedMessage): Turn {
   return {
     id: message.messageId,
     voice,
-    text: message.text || message.error,
+    text: message.text || message.error || (failed ? WORDS.stopped : ''),
     state: failed ? 'failed' : 'settled',
     ...(message.error && message.text ? { aside: message.error } : {}),
   }
@@ -32,17 +34,6 @@ function getAdjacentQuery(page: Page, earlier: boolean): chathistory.MessageQuer
   const last = page.messages.at(-1)
   if (last && page.hasLater) return { chatId, afterId: last.messageId }
   return undefined
-}
-
-function joinPages(previous: Page, next: Page, earlier: boolean): Page {
-  const first = earlier ? next : previous
-  const last = earlier ? previous : next
-  return {
-    ...next,
-    messages: [...first.messages, ...last.messages],
-    hasEarlier: first.hasEarlier,
-    hasLater: last.hasLater,
-  }
 }
 
 function usePageState(chatId: string) {
@@ -66,7 +57,7 @@ function watchCatalogue(
   conversation: Conversation,
   refresh: () => Promise<void>,
 ) {
-  watch(catalogue.rows, (rows) => {
+  watch([catalogue.rows, conversation.isAnswerPending], ([rows]) => {
     const latest = rows.find((row) => row.chatId === state.chatId.value)
     if (!latest) return
     state.title.value = latest.title
@@ -91,11 +82,13 @@ export function useHistoryPage(
   const canLoadLater = ref(false)
   let request = 0
   let isClosed = false
+  let pages: readonly Page[] = []
 
-  function show(opening: ChatOpening) {
+  function show(opening: ChatOpening, isResuming = false, loaded: readonly Page[] = [opening.page]) {
     if (isClosed || opening.page.chat.chatId !== state.chatId.value) return
     request++
     const { page } = opening
+    pages = loaded
     state.isLoading.value = false
     state.error.value = undefined
     state.isArchived.value = true
@@ -105,13 +98,13 @@ export function useHistoryPage(
     canLoadLater.value = page.hasLater
     state.focus.value = opening.focus
     if (!page.hasLater) state.parentId.value = page.messages.at(-1)?.messageId ?? ''
-    if (!conversation.isAnswerPending.value) conversation.turns.value = page.messages.map(readTurn)
+    if (isResuming || !conversation.isAnswerPending.value) conversation.turns.value = page.messages.map(readTurn)
   }
 
   async function read(query: chathistory.MessageQuery) {
     const own = ++request
     state.isLoading.value = true
-    const result = await api.getMessages(query)
+    const result = await api.getMessages({ ...query, limit: PAGE_SIZE })
     if (own !== request) return undefined
     state.isLoading.value = false
     if (result.ok) return result.value
@@ -119,9 +112,9 @@ export function useHistoryPage(
     return undefined
   }
 
-  async function refresh() {
+  async function refresh(isResuming = false) {
     const page = await read({ chatId: state.chatId.value })
-    if (page) show({ page })
+    if (page) show({ page }, isResuming)
   }
 
   async function loadAdjacent(earlier: boolean) {
@@ -132,7 +125,20 @@ export function useHistoryPage(
     const next = await read(query)
     if (!next) return
     if (next.chat.sourceRevision !== previous.chat.sourceRevision) return refresh()
-    show({ page: joinPages(previous, next, earlier) })
+    const existing = new Set(previous.messages.map((message) => message.messageId))
+    if (next.messages.some((message) => existing.has(message.messageId))) return
+    const expanded = earlier ? [next, ...pages] : [...pages, next]
+    const retained = earlier ? expanded.slice(0, MAX_PAGES) : expanded.slice(-MAX_PAGES)
+    const dropped = expanded.length > MAX_PAGES
+    const page = {
+      ...next,
+      messages: retained.flatMap((item) => item.messages),
+      hasEarlier: earlier ? next.hasEarlier : previous.hasEarlier || dropped,
+      hasLater: earlier ? previous.hasLater || dropped : next.hasLater,
+    }
+    const focus = state.focus.value
+    const keepFocus = focus && page.messages.some((message) => message.messageId === focus.messageId)
+    show({ page, ...(keepFocus ? { focus } : {}) }, false, retained)
   }
 
   watchCatalogue(catalogue, state, conversation, refresh)
