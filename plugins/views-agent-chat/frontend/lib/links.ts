@@ -6,6 +6,8 @@
  * ends of that contract are findable from either side.
  */
 
+import { chataddress } from '@numen/plugin-sdk/contracts'
+
 /** The scheme a link to somewhere in the vault carries. */
 const LINK_SCHEME = 'numen:'
 
@@ -20,6 +22,7 @@ export interface LinkTarget {
  * Parses a link href into a LinkTarget, or returns null if href is not a valid vault link.
  */
 export function parseLinkTarget(href: string): LinkTarget | null {
+  if (chataddress.parse(href).kind !== 'other') return null
   if (!href.startsWith(LINK_SCHEME)) return null
   const rest = href.slice(LINK_SCHEME.length)
   // Stryker disable next-line StringLiteral: Missing query defaults to an empty query string.
@@ -58,6 +61,7 @@ function extractRawVaultPath(href: string): string | null {
  * Parses a vault file or note path from a `numen:` link without a span or a relative markdown link.
  */
 export function parseVaultFileLink(href: string): string | null {
+  if (chataddress.parse(href).kind !== 'other') return null
   const raw = extractRawVaultPath(href.trim())
   if (!raw) return null
   const [withoutHash = ''] = raw.split('#', 2)
