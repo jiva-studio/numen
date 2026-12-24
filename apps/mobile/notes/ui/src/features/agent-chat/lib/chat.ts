@@ -169,7 +169,6 @@ export function getReplyLine({ text, changes, run }: Reply): string {
   return names.filter(Boolean).join('. ') || (run ? WORDS.changed : '')
 }
 
-/** The title of a chat opened by a message: the message, cut to fit one row. */
 function getChatTitle(text: string): string {
   return text.length > 34 ? `${text.slice(0, 32)}…` : text
 }
