@@ -98,10 +98,6 @@ func (s Search) getRows(catalog conversation.Catalog) ([]conversation.Summary, e
 }
 
 func searchChat(ctx context.Context, a *Archive, matcher conversation.Matcher, chat conversation.Chat, hits []Hit) ([]Hit, error) {
-	hit := Hit{ChatID: chat.Summary.ChatID, Title: chat.Summary.Title, MessageID: "", Excerpt: ""}
-	if matcher.HasMatch(hit.Title) {
-		hits = append(hits, hit)
-	}
 	for pos := len(chat.Turns) - 1; pos >= 0 && len(hits) < maxHits; pos-- {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -126,11 +122,14 @@ func searchTurn(ctx context.Context, a *Archive, matcher conversation.Matcher, c
 	if turn.Reference != chat.Turns[pos] || turn.Summary.Revision > chat.Summary.Revision {
 		return nil, conversation.ErrConflict
 	}
+	var hits []Hit
+	if pos == len(chat.Turns)-1 && matcher.HasMatch(chat.Summary.Title) {
+		hits = append(hits, Hit{ChatID: id, Title: chat.Summary.Title, MessageID: "", Excerpt: conversation.GetQuestionExcerpt(turn.Question)})
+	}
 	answer, err := findAnswer(ctx, a, matcher, turn, pos)
 	if err != nil {
 		return nil, err
 	}
-	var hits []Hit
 	if answer != "" {
 		hits = append(hits, Hit{ChatID: id, Title: chat.Summary.Title, MessageID: turn.Reference.AnswerID, Excerpt: answer})
 	}

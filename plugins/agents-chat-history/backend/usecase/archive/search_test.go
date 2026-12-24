@@ -38,7 +38,7 @@ func TestSearchMatchesTitlesAndMessagesInTheSelectedChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	hits := findChats(t, a, archive.Search{Query: " wolves "})
-	if len(hits) != 4 || hits[0].ChatID != otherID || hits[0].MessageID != "" || hits[0].Excerpt != "" ||
+	if len(hits) != 4 || hits[0].ChatID != otherID || hits[0].MessageID != "" || hits[0].Excerpt != "Tracks" ||
 		hits[1].ChatID != chatID || hits[1].MessageID != "" || hits[2].MessageID != answerID ||
 		hits[2].Excerpt != "WOLVES follow the trail." || hits[3].MessageID != questionID {
 		t.Fatalf("matches: %+v", hits)

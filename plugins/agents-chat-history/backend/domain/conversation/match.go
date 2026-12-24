@@ -86,3 +86,12 @@ func getExcerpt(text []rune, start, end int) string {
 	}
 	return excerpt
 }
+
+// GetQuestionExcerpt gives a title match the context of the latest question.
+func GetQuestionExcerpt(question string) string {
+	text := []rune(strings.TrimSpace(question))
+	if len(text) > maxExcerptLength {
+		return string(text[:maxExcerptLength-1]) + "…"
+	}
+	return string(text)
+}
