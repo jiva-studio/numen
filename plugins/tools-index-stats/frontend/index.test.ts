@@ -38,9 +38,7 @@ const setup = (answer: IndexStats) => {
   }
   const get = vi.fn<SearchHost['getIndexStats']>(async () => ({ ok: true, value: answer }))
   const context = createMockPluginContext({ pluginId: 'md.numen.tools.index.stats' })
-  const host = createMockHostServices({
-    search: { getIndexStats: get, searchNames: vi.fn(), searchText: vi.fn() },
-  })
+  const host = createMockHostServices({ search: { getIndexStats: get } })
   activate(context, host, {
     timer,
     activity: { isActive: () => true, onActive: () => () => undefined },
