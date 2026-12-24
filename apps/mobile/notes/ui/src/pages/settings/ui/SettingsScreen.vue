@@ -5,7 +5,7 @@
  * the file lists, each drawn from the declaration in its plugin's manifest; a setting the file does not list is not
  * shown. The pages of the identity float their actions beside Back; Back leads to the screen the person came from.
  */
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
@@ -36,6 +36,7 @@ const themes = useThemeChoice(props.apis.themes)
 const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
 const { link } = screen.account
 const account = useAccountSteps(sync, nav, subscription.purchase.backup)
+nav.onBack(endStep)
 const sections = computed(() =>
   (SECTIONS as { sections: readonly Section[] }).sections.filter((one) => hasContent(one)),
 )
@@ -65,7 +66,6 @@ watch(
   },
   { immediate: true },
 )
-onBeforeUnmount(props.stack.onBack(endStep))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenProblem(id: string): void {
@@ -96,7 +96,6 @@ function onLink(): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-/** Ends the step of the page in front as Back leaves it. */
 function endStep(): void {
   account.leave()
   if (page.value === 'link' || page.value === 'scan') link.leave()

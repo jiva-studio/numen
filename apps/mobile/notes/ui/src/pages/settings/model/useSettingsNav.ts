@@ -4,8 +4,10 @@ import type { NavigationStack } from '@/shared/model/navigationStack'
 
 export function useSettingsNav(stack: NavigationStack<string>) {
   let isOpen = true
+  const stops: (() => void)[] = []
   onBeforeUnmount(() => {
     isOpen = false
+    for (const stop of stops) stop()
   })
   return {
     depth: stack.depth,
@@ -19,6 +21,10 @@ export function useSettingsNav(stack: NavigationStack<string>) {
     },
     back: (): void => {
       if (isOpen) stack.pop()
+    },
+    /** Calls `listener` each time the person goes back from a page of the settings, before the page is left. */
+    onBack: (listener: () => void): void => {
+      stops.push(stack.onBack(listener))
     },
   }
 }

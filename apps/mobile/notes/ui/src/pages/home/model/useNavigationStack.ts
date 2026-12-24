@@ -1,7 +1,5 @@
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { computed, shallowRef, watch } from 'vue'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { moveToBackground, watchAndroidBack } from '@/shared/api/androidBack'
 import { createNavigationStack, type NavigationStack } from '@/shared/model/navigationStack'
 import { isSamePage, renamePage, type HomePage } from '../lib/home'
 
@@ -30,7 +28,7 @@ export function useNavigationStack() {
 }
 
 /** The same stack as the settings read it, by the names of their pages; `goBack` is the back of the whole app. */
-export function createSettingsStack(
+export function useSettingsStack(
   stack: NavigationStack<HomePage>,
   goBack: () => void,
 ): NavigationStack<string> {
@@ -44,14 +42,4 @@ export function createSettingsStack(
     back: goBack,
     onBack: stack.onBack,
   }
-}
-
-/** Follows the back of Android while the screen is mounted: `goBack` leaves a page, and the views leave the app. */
-export function useAndroidBack(stack: NavigationStack<HomePage>, goBack: () => void): void {
-  onBeforeUnmount(
-    watchAndroidBack(() => {
-      if (stack.depth.value > 0) goBack()
-      else runInBackground(moveToBackground(), reportFailure)
-    }),
-  )
 }

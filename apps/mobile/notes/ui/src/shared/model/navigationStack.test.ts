@@ -38,7 +38,7 @@ describe('createNavigationStack', () => {
     expect(stack.top.value).toBe('account')
   })
 
-  it('tells a listener of back, not of pop, with the screen still in front', () => {
+  it('calls the listener on back and not on pop, before the screen is removed', () => {
     const stack = createNavigationStack<string>()
     const left: (string | null)[] = []
     const stop = stack.onBack(() => left.push(stack.top.value))

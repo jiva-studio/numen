@@ -16,11 +16,8 @@ import { VaultSheet } from '@/features/vault-switch'
 import { findPageChat, findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
-import {
-  createSettingsStack,
-  useAndroidBack,
-  useNavigationStack,
-} from '../../model/useNavigationStack'
+import { useAndroidBack } from '../../model/useAndroidBack'
+import { useNavigationStack, useSettingsStack } from '../../model/useNavigationStack'
 import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
 import { useRecordingPage } from '../../model/useRecordingPage'
@@ -87,7 +84,7 @@ const { talk, ...agentTalk } = useAgentTalk({
 })
 
 const { goBack } = items.note.leaving
-const settingsStack = createSettingsStack(pages.stack, goBack)
+const settingsStack = useSettingsStack(pages.stack, goBack)
 
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))

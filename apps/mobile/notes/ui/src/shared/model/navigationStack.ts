@@ -1,18 +1,18 @@
 import { computed, shallowRef, type Ref } from 'vue'
 
-/** The screens the person opened, one over another. Nothing under them stands for the home screen. */
+/**
+ * The screens the person opened, one over another; `top` is the one in front, null on the home screen. `push` leaves
+ * the stack as it is when the screen is already in front, and `replace` puts the screen in place of the one in front, so
+ * Back leads past it. `back` is the step of the person: it calls the listeners of `onBack` with the screen still in
+ * front, then removes the screen, while `pop` only removes it. `onBack` returns the stop of its listener.
+ */
 export interface NavigationStack<T> {
-  /** The screen in front, null on the home screen. */
   readonly top: Readonly<Ref<T | null>>
   readonly depth: Readonly<Ref<number>>
-  /** Opens the screen over the one in front; the screen already in front stays as it is. */
   readonly push: (screen: T) => void
-  /** Puts the screen in place of the one in front, so Back leads past it. */
   readonly replace: (screen: T) => void
   readonly pop: () => void
-  /** Leaves the screen in front as the person does with Back. */
   readonly back: () => void
-  /** Calls `listener` each time the person goes back, before the screen in front is left; returns the stop of it. */
   readonly onBack: (listener: () => void) => () => void
 }
 

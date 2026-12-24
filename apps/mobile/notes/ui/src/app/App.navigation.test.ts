@@ -91,7 +91,6 @@ const WAYS = [
   { way: 'the back of Android', goBack: goBackInAndroid },
 ]
 
-/** The screen in front: the title of a page of the settings, the path of a note, the chat, or the home screen. */
 function getScreen(app: VueWrapper): string {
   if (app.get('section[aria-label="Page"]').attributes('inert') !== undefined) return 'home'
   const settings = app.find('[data-testid="settings-screen"] h1')
@@ -240,7 +239,7 @@ describe('the back of Android', () => {
     expect(android.plugin.moveToBackground).toHaveBeenCalledOnce()
   })
 
-  it('is no longer followed once the home screen is gone', async () => {
+  it('has no listener after the home screen is unmounted', async () => {
     await startPhone()
     expect(android.listeners.size).toBe(1)
 
