@@ -1,5 +1,6 @@
-import type { Result } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import { WORDS } from '../words'
+import type { ChatSearch } from './chatList'
 
 /** A note a reply changed, by the path it has now, or deleted, by the path it had. */
 export interface TurnChange {
@@ -19,9 +20,25 @@ interface TurnGroup {
  */
 export interface Reply {
   readonly text: string
+  readonly isStopped?: true
+  readonly failure?: string
   readonly changes?: readonly TurnChange[]
   readonly groups?: readonly TurnGroup[]
   readonly run?: string
+}
+
+export function getTaskReply(
+  answered: Result<string, string>,
+  state: { readonly isStopped: boolean; readonly text: string },
+  change: Pick<Reply, 'changes' | 'run'> | undefined,
+  runId: string | undefined,
+): Result<Reply, string> {
+  if (state.isStopped) return asValue({ text: state.text, isStopped: true, ...change })
+  if (answered.ok) return asValue({ text: answered.value, ...change })
+  if (!change) return answered
+  if (!runId) return asValue({ text: answered.error, ...change })
+  const text = [state.text, answered.error].filter(Boolean).join('\n')
+  return asValue({ text, failure: answered.error, ...change })
 }
 
 /** What an undo of a run did: the notes given back their state before it, and those kept because they changed since. */
@@ -58,8 +75,9 @@ interface ReplyUndo {
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
+  readonly hasSaveError?: true
   readonly messageId?: string
-  readonly interruption?: { readonly runId: string; readonly sequence: number }
+  readonly interruption?: { readonly runId: string }
   readonly undo?: ReplyUndo
 }
 
@@ -161,6 +179,7 @@ export type ListModels = () => Promise<Result<readonly AgentModel[], string>>
 
 /** The agent a message is put to, the models it answers with, and the undo of a run that changed notes. */
 export interface Agent {
+  readonly searchHistory?: ChatSearch
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo

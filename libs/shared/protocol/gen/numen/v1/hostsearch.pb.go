@@ -656,6 +656,8 @@ type FindNearestChunksRequest struct {
 	PathPrefix string `protobuf:"bytes,5,opt,name=path_prefix,json=pathPrefix,proto3" json:"path_prefix,omitempty"`
 	// The floor in cosine similarity, zero where the effective floor of the vault applies.
 	Floor         float64 `protobuf:"fixed64,6,opt,name=floor,proto3" json:"floor,omitempty"`
+	PluginPrefix  string  `protobuf:"bytes,7,opt,name=plugin_prefix,json=pluginPrefix,proto3" json:"plugin_prefix,omitempty"`
+	ExcludePrefix string  `protobuf:"bytes,8,opt,name=exclude_prefix,json=excludePrefix,proto3" json:"exclude_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -730,6 +732,20 @@ func (x *FindNearestChunksRequest) GetFloor() float64 {
 		return x.Floor
 	}
 	return 0
+}
+
+func (x *FindNearestChunksRequest) GetPluginPrefix() string {
+	if x != nil {
+		return x.PluginPrefix
+	}
+	return ""
+}
+
+func (x *FindNearestChunksRequest) GetExcludePrefix() string {
+	if x != nil {
+		return x.ExcludePrefix
+	}
+	return ""
 }
 
 type FindNearestChunksResponse struct {
@@ -1058,7 +1074,7 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x1e\n" +
 	"\n" +
 	"similarity\x18\x02 \x01(\x01R\n" +
-	"similarity\"\xc2\x01\n" +
+	"similarity\"\x8e\x02\n" +
 	"\x18FindNearestChunksRequest\x12+\n" +
 	"\x05place\x18\x01 \x01(\v2\x15.numen.v1.SearchPlaceR\x05place\x12\x16\n" +
 	"\x06vector\x18\x02 \x03(\x02R\x06vector\x12\x14\n" +
@@ -1066,7 +1082,9 @@ const file_numen_v1_hostsearch_proto_rawDesc = "" +
 	"\x05kinds\x18\x04 \x03(\tR\x05kinds\x12\x1f\n" +
 	"\vpath_prefix\x18\x05 \x01(\tR\n" +
 	"pathPrefix\x12\x14\n" +
-	"\x05floor\x18\x06 \x01(\x01R\x05floor\"v\n" +
+	"\x05floor\x18\x06 \x01(\x01R\x05floor\x12#\n" +
+	"\rplugin_prefix\x18\a \x01(\tR\fpluginPrefix\x12%\n" +
+	"\x0eexclude_prefix\x18\b \x01(\tR\rexcludePrefix\"v\n" +
 	"\x19FindNearestChunksResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12.\n" +
 	"\amatches\x18\x02 \x03(\v2\x14.numen.v1.ChunkMatchR\amatches\"/\n" +

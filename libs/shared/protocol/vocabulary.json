@@ -37,10 +37,6 @@
       "about": "reading the search index of a vault: its note titles, the stored vectors of its chunks, and the state of its embedding"
     },
     {
-      "name": "chat:read",
-      "about": "the host to consider chat history for an authorized request"
-    },
-    {
       "name": "search:policy",
       "about": "reading and setting the floor that a search by meaning applies"
     },

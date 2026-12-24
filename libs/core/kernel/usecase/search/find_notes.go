@@ -2,9 +2,12 @@ package search
 
 import (
 	"context"
+	"errors"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -17,8 +20,9 @@ type NameResults struct {
 
 // FindNames finds the names in a vault that match the words typed, with the kind of tab each note opens in.
 type FindNames struct {
-	matches  *GetNameMatches
-	tabKinds windowport.TabKinds
+	PluginReader func() sourceport.PluginReader
+	matches      *GetNameMatches
+	tabKinds     windowport.TabKinds
 }
 
 // NewFindNames creates the search over the names of the index.
@@ -42,19 +46,52 @@ func clampWindowLimit(limit int) int {
 }
 
 func (u *FindNames) Execute(ctx context.Context, v domain.Vault, query string, limit int) (NameResults, error) {
-	found, err := u.matches.Execute(ctx, v, query, clampWindowLimit(limit))
+	return u.ExecuteScoped(ctx, v, query, limit, Parameters{})
+}
+
+type scopedNameMatches interface {
+	GetScopedNameMatches(ctx context.Context, id domain.VaultID, query string, limit int, kinds []domain.SourceKind, prefix, exclude string) ([]domain.NameMatch, error)
+}
+
+func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query string, limit int, scope Parameters) (NameResults, error) {
+	var found []domain.NameMatch
+	var err error
+	if index, ok := u.matches.queries.(scopedNameMatches); ok && len(scope.Kinds) > 0 {
+		found, err = index.GetScopedNameMatches(ctx, v.ID, query, clampWindowLimit(limit), scope.Kinds, scope.PluginPrefix, scope.ExcludePrefix)
+	} else {
+		found, err = u.matches.Execute(ctx, v, query, clampWindowLimit(limit))
+	}
 	if err != nil {
 		return NameResults{}, err
 	}
 	paths := make([]string, 0, len(found))
+	matches := found[:0]
 	for _, m := range found {
-		paths = append(paths, m.Path)
+		if _, ok := source.ParsePluginPath(m.Path); ok {
+			if u.PluginReader == nil {
+				continue
+			}
+			reader := u.PluginReader()
+			if reader == nil {
+				continue
+			}
+			_, err := reader.ReadPluginSource(ctx, v, m.Path, m.FileHash)
+			if errors.Is(err, source.ErrPluginSourceUnavailable) {
+				continue
+			}
+			if err != nil {
+				return NameResults{}, err
+			}
+		} else {
+			paths = append(paths, m.Path)
+		}
+		matches = append(matches, m)
 	}
 	kinds, err := u.tabKinds.ListTabKinds(ctx, v, paths)
 	if err != nil {
 		return NameResults{}, err
 	}
-	return NameResults{Matches: found, TabKinds: kinds}, nil
+	return NameResults{Matches: matches, TabKinds: kinds}, nil
 }
 
 // FindTextOutput are the search results found and, for the notes they were read from, what each note is
@@ -83,39 +120,19 @@ func NewFindText(finds Search, notes noteport.NoteRefs, types noteport.NoteTypes
 // Execute searches the way `mode` names while the query is being typed, and returns at most `limit` search results.
 // A blank query returns nothing.
 func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mode Mode, limit int) (FindTextOutput, error) {
-	return u.ExecuteScoped(ctx, v, WindowQuery{Query: query, Mode: mode, Limit: limit})
+	return u.ExecuteScoped(ctx, v, query, GetTypingParameters(mode, limit))
 }
 
-// WindowQuery limits the search to the source kinds selected by the window.
-type WindowQuery struct {
-	Query            string
-	Mode             Mode
-	Limit            int
-	Kinds            []domain.SourceKind
-	ResultsPerSource int
-	PathPrefix       string
-}
-
-// ExecuteScoped reads the requested sources and resolves metadata for file hits.
-func (u *FindText) ExecuteScoped(ctx context.Context, v domain.Vault, q WindowQuery) (FindTextOutput, error) {
-	if strings.TrimSpace(q.Query) == "" {
+func (u *FindText) ExecuteScoped(ctx context.Context, v domain.Vault, query string, parameters Parameters) (FindTextOutput, error) {
+	parameters.Limit = clampWindowLimit(parameters.Limit)
+	if strings.TrimSpace(query) == "" {
 		return FindTextOutput{}, nil
 	}
-	parameters := GetTypingParameters(q.Mode, clampWindowLimit(q.Limit))
-	parameters.Kinds = q.Kinds
-	parameters.PathPrefix = q.PathPrefix
-	if q.ResultsPerSource > 0 {
-		parameters.Each = min(q.ResultsPerSource, parameters.Limit)
-	}
-	found, err := u.finds.Execute(ctx, v, q.Query, parameters)
+	found, err := u.finds.Execute(ctx, v, query, parameters)
 	if err != nil {
 		return FindTextOutput{}, err
 	}
-	output := FindTextOutput{Results: found, Snippets: cutSnippets(found, q.Query)}
 	sources := getResultPaths(found)
-	if len(sources) == 0 {
-		return output, nil
-	}
 	notes, err := u.notes.GetNotes(ctx, v.ID, sources)
 	if err != nil {
 		return FindTextOutput{}, err
@@ -128,18 +145,14 @@ func (u *FindText) ExecuteScoped(ctx context.Context, v domain.Vault, q WindowQu
 	if err != nil {
 		return FindTextOutput{}, err
 	}
-	output.Notes, output.Types, output.TabKinds = notes, types, kinds
-	return output, nil
+	return FindTextOutput{Results: found, Snippets: cutSnippets(found, query), Notes: notes, Types: types, TabKinds: kinds}, nil
 }
 
 func getResultPaths(found []domain.SearchResult) []string {
 	observed := make(map[string]bool, len(found))
 	out := make([]string, 0, len(found))
 	for _, p := range found {
-		if p.Collection != nil || p.Path == "" {
-			continue
-		}
-		if observed[p.Path] {
+		if p.Kind == domain.KindPlugin || observed[p.Path] {
 			continue
 		}
 		observed[p.Path] = true

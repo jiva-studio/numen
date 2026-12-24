@@ -447,6 +447,8 @@ type SearchSourceServiceSearchChunksRequest struct {
 	PathPrefix string `protobuf:"bytes,5,opt,name=path_prefix,json=pathPrefix,proto3" json:"path_prefix,omitempty"`
 	// The floor the query names, zero where the floor of the vault applies.
 	Floor         float64 `protobuf:"fixed64,6,opt,name=floor,proto3" json:"floor,omitempty"`
+	PluginPrefix  string  `protobuf:"bytes,7,opt,name=plugin_prefix,json=pluginPrefix,proto3" json:"plugin_prefix,omitempty"`
+	ExcludePrefix string  `protobuf:"bytes,8,opt,name=exclude_prefix,json=excludePrefix,proto3" json:"exclude_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -521,6 +523,20 @@ func (x *SearchSourceServiceSearchChunksRequest) GetFloor() float64 {
 		return x.Floor
 	}
 	return 0
+}
+
+func (x *SearchSourceServiceSearchChunksRequest) GetPluginPrefix() string {
+	if x != nil {
+		return x.PluginPrefix
+	}
+	return ""
+}
+
+func (x *SearchSourceServiceSearchChunksRequest) GetExcludePrefix() string {
+	if x != nil {
+		return x.ExcludePrefix
+	}
+	return ""
 }
 
 // ChunkMatch is a chunk the core handed the source with its text, and how well it answers.
@@ -740,7 +756,7 @@ const file_numen_v1_search_source_proto_rawDesc = "" +
 	"\avectors\x18\x01 \x03(\v2\x15.numen.v1.FloatVectorR\avectors\x121\n" +
 	"\x05pause\x18\x02 \x01(\v2\x1b.numen.v1.SearchSourcePauseR\x05pause\"7\n" +
 	"\x11SearchSourcePause\x12\"\n" +
-	"\runtil_unix_ms\x18\x01 \x01(\x03R\vuntilUnixMs\"\xce\x01\n" +
+	"\runtil_unix_ms\x18\x01 \x01(\x03R\vuntilUnixMs\"\x9a\x02\n" +
 	"&SearchSourceServiceSearchChunksRequest\x12+\n" +
 	"\x05place\x18\x01 \x01(\v2\x15.numen.v1.SearchPlaceR\x05place\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
@@ -748,7 +764,9 @@ const file_numen_v1_search_source_proto_rawDesc = "" +
 	"\x05kinds\x18\x04 \x03(\tR\x05kinds\x12\x1f\n" +
 	"\vpath_prefix\x18\x05 \x01(\tR\n" +
 	"pathPrefix\x12\x14\n" +
-	"\x05floor\x18\x06 \x01(\x01R\x05floor\"=\n" +
+	"\x05floor\x18\x06 \x01(\x01R\x05floor\x12#\n" +
+	"\rplugin_prefix\x18\a \x01(\tR\fpluginPrefix\x12%\n" +
+	"\x0eexclude_prefix\x18\b \x01(\tR\rexcludePrefix\"=\n" +
 	"\n" +
 	"ChunkMatch\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\tR\achunkId\x12\x14\n" +

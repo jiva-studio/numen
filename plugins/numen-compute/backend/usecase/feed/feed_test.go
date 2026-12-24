@@ -33,7 +33,7 @@ func newRuns(done ...string) *recordedRuns {
 	return r
 }
 
-func (r *recordedRuns) Start(_ context.Context, _ domain.VaultID, path string) (feed.State, error) {
+func (r *recordedRuns) Start(_ context.Context, _ domain.VaultID, path string, _ func()) (feed.State, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch {

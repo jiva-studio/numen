@@ -68,12 +68,13 @@ type SearchFloor struct {
 // SearchResultQuery is a text search request. ResultsPerSource is the most results of one source,
 // three where it is zero or less.
 type SearchResultQuery struct {
-	ChatScope        domain.ChatScope
 	Query            string
 	Limit            int
 	ResultsPerSource int
 	Kinds            []domain.SourceKind
 	PathPrefix       string
+	PluginPrefix     string
+	ExcludePrefix    string
 }
 
 // ExtensionStats is the sources of one file extension and the chunks they hold.

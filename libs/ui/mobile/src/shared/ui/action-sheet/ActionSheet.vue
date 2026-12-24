@@ -7,7 +7,7 @@
  * has one, and the current one is marked with a ground and a check. Otherwise they are actions, the one that removes
  * something in the alarm colour.
  *
- * The foot actions of a sheet sit between the card and its lower buttons. A sheet that
+ * One rule for the foot: a sheet that lists actions has them in the card and Cancel alone under it; a sheet that
  * confirms one thing, an input or a choice (`doneLabel`) has the confirming button under the card and Cancel under
  * it, one under the other, full width and shaped alike, the confirming one in the accent or, when it removes something
  * (`doneTone`), the alarm colour. No label wraps. An options list without a preview applies a tap and closes, with
@@ -85,12 +85,12 @@ function onCancel(): void {
     <DialogOverlay class="numen action-sheet__dim" />
     <DialogContent
       class="numen action-sheet rise-numen"
-      :class="{ 'action-sheet--menu': isMenu, 'card-numen': isMenu }"
+      :class="{ 'action-sheet--menu': isMenu }"
       :aria-describedby="undefined"
     >
       <div
-        class="action-sheet__card"
-        :class="{ 'card-numen': !isMenu, 'action-sheet__card--options': current !== null }"
+        class="action-sheet__card card-numen"
+        :class="{ 'action-sheet__card--options': current !== null }"
       >
         <SheetHead :title="title" :detail="detail" :is-hidden="isMenu" />
         <slot />
@@ -102,14 +102,13 @@ function onCancel(): void {
           :lead="lead"
           @act="onAct"
         />
+        <SheetFoot
+          v-if="footActions.length > 0"
+          :actions="footActions"
+          :end="footEnd"
+          @act="onFoot"
+        />
       </div>
-      <SheetFoot
-        v-if="footActions.length > 0"
-        :actions="footActions"
-        :end="footEnd"
-        :class="{ 'action-sheet__actions': !isMenu }"
-        @act="onFoot"
-      />
       <button
         v-if="doneLabel"
         type="button"
@@ -155,9 +154,6 @@ function onCancel(): void {
 
 /* The menu of the floating bar rises from the bar, one card with nothing under it. */
 .action-sheet--menu {
-  gap: 0;
-  padding: var(--numen-sheet-inset);
-  box-shadow: var(--numen-panel-shadow);
   inset-block-end: var(--numen-float-above);
   max-block-size: calc(100% - var(--numen-float-above) - 1rem);
   transform-origin: 8% 100%;
@@ -165,19 +161,8 @@ function onCancel(): void {
 
 .action-sheet--menu .action-sheet__card {
   gap: 0;
-  padding: 0;
-}
-
-.action-sheet__actions {
-  flex: none;
-  padding-block-start: 0;
-}
-
-.action-sheet__actions :deep(.sheet-foot__button) {
-  min-block-size: 3.5rem;
-  border: 1px solid var(--numen-rule);
-  border-radius: var(--numen-radius-sheet);
-  background: var(--numen-raised);
+  padding: var(--numen-sheet-inset);
+  box-shadow: var(--numen-panel-shadow);
 }
 
 .action-sheet:focus-visible {

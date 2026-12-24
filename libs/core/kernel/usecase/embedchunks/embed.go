@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -26,16 +27,16 @@ const chunksPerQuery = 200
 // no vector for the current model, so an interrupted run continues by starting
 // another, and a chunk that has a vector is never selected again.
 type Embed struct {
-	readers vaultport.VaultReaders
-	chunks  VectorQueries
-	vectors VectorRepository
+	PluginReader func() sourceport.PluginReader
+	readers      vaultport.VaultReaders
+	chunks       VectorQueries
+	vectors      VectorRepository
 
 	texts  textport.Readers
 	claim  IndexClaim
 	source searchsourceport.Source
 
 	BatchCharacters int
-	Collections     CollectionWorker
 
 	Concurrency int
 }
@@ -99,7 +100,7 @@ func (u Embed) run(
 	if err != nil {
 		return res, err
 	}
-	source := extractor{files: reader}
+	source := extractor{files: reader, vault: v, pluginReader: u.PluginReader}
 	if source.texts, err = u.texts.Open(v); err != nil {
 		return res, err
 	}
@@ -135,9 +136,7 @@ func (u Embed) run(
 	if err := g.Wait(); err != nil {
 		return res, err
 	}
-	count, err := u.Collections.embed(ctx, v.ID, u.source, model)
-	res.Embedded += count
-	return res, err
+	return res, nil
 }
 
 func (u Embed) claimIndex(ctx context.Context) (func() error, bool, error) {

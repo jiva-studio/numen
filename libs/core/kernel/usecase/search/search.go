@@ -3,9 +3,9 @@ package search
 import (
 	"context"
 	"errors"
-	"slices"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 
 	"golang.org/x/sync/errgroup"
 
@@ -38,16 +38,17 @@ const DefaultFloor = 0.30
 // configured, all of them run. Lexical is the words of the index, Named the names of its sections,
 // and Sources every search source a plugin provides.
 type Parameters struct {
-	ChatScope  domain.ChatScope
-	Limit      int
-	Each       int
-	Lexical    int
-	Sources    int
-	Named      int
-	Floor      float64
-	IsGrowing  bool
-	Kinds      []domain.SourceKind
-	PathPrefix string
+	Limit         int
+	Each          int
+	Lexical       int
+	Sources       int
+	Named         int
+	Floor         float64
+	IsGrowing     bool
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
 }
 
 func (p Parameters) fill() Parameters {
@@ -68,12 +69,14 @@ func (p Parameters) fill() Parameters {
 // Query is what a search asks one participant: the text, the filters, how many search results to rank and
 // the floor the query names, zero where the participant applies its own.
 type Query struct {
-	Text       string
-	Kinds      []domain.SourceKind
-	PathPrefix string
-	Limit      int
-	IsGrowing  bool
-	Floor      float64
+	Text          string
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
+	IsGrowing     bool
+	Floor         float64
 }
 
 // ParticipantResults is the answer of one participant: search results best first. In a leading ranking the first
@@ -95,16 +98,16 @@ type VaultPreparer = func(ctx context.Context, v domain.Vault) (Search, error)
 // Search answers a query within one vault. Without a search source only the participants of the core run.
 // Extractors is how many sources are extracted at once; the default holds where it is not positive.
 type Search struct {
-	Collections CollectionRanker
-	lookup      vaultport.VaultLookup
-	prepare     VaultPreparer
-	words       Participant
-	names       Participant
-	sources     []externalSource
-	readers     vaultport.VaultReaders
-	texts       textport.Readers
-	status      SourceStatus
-	Extractors  int
+	PluginReader func() sourceport.PluginReader
+	lookup       vaultport.VaultLookup
+	prepare      VaultPreparer
+	words        Participant
+	names        Participant
+	sources      []externalSource
+	readers      vaultport.VaultReaders
+	texts        textport.Readers
+	status       SourceStatus
+	Extractors   int
 }
 
 // SourceStatus is where a search reports the error a search source answered with, and each answer of a source.
@@ -178,41 +181,12 @@ func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Par
 	}
 	p = p.fill()
 
-	rankings, err := u.rankSources(ctx, v, query, p)
+	rankings, err := u.rankAll(ctx, v, query, p)
 	if err != nil {
 		return nil, err
 	}
-	places := getCollectionPlaces(v.ID, rankings)
+	places := getPassagePlaces(v.ID, rankings)
 	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p.Each, p.Limit))
-}
-
-// CollectionRanker supplies separate rankings for lexical and semantic results.
-type CollectionRanker interface {
-	RankCollection(context.Context, domain.Vault, string, Parameters) ([]ParticipantResults, error)
-}
-
-func (u Search) rankSources(ctx context.Context, v domain.Vault, query string, p Parameters) ([]ParticipantResults, error) {
-	if !slices.Contains(p.Kinds, domain.KindChat) {
-		return u.rankAll(ctx, v, query, p)
-	}
-	if u.Collections == nil {
-		return nil, errors.New("chat index unavailable")
-	}
-	rankings, err := u.Collections.RankCollection(ctx, v, query, p)
-	if err != nil {
-		return nil, err
-	}
-	p.Kinds = slices.DeleteFunc(slices.Clone(p.Kinds), func(kind domain.SourceKind) bool {
-		return kind == domain.KindChat
-	})
-	if len(p.Kinds) == 0 {
-		return rankings, nil
-	}
-	files, err := u.rankAll(ctx, v, query, p)
-	if err != nil {
-		return nil, err
-	}
-	return append(files, rankings...), nil
 }
 
 // participantRun is one participant a search asks, with the number of search results it ranks and whether its failure
@@ -246,7 +220,7 @@ func (u Search) rankAll(ctx context.Context, v domain.Vault, query string, p Par
 	for i, one := range asks {
 		g.Go(func() error {
 			ranking, err := u.rank(gctx, v, one, Query{
-				Text: query, Kinds: p.Kinds, PathPrefix: p.PathPrefix, Limit: one.limit, IsGrowing: p.IsGrowing,
+				Text: query, Kinds: p.Kinds, PathPrefix: p.PathPrefix, PluginPrefix: p.PluginPrefix, ExcludePrefix: p.ExcludePrefix, Limit: one.limit, IsGrowing: p.IsGrowing,
 				Floor: p.Floor,
 			})
 			answers[i] = ranking

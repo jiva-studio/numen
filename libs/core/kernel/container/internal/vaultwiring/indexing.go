@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
@@ -17,7 +18,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -35,7 +35,7 @@ type ChunkPolicy struct {
 }
 
 type IndexPlan struct {
-	CollectionReader   embedchunks.CollectionReader
+	PluginReader       func() sourceport.PluginReader
 	ChunkPolicy        ChunkPolicy
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
@@ -45,14 +45,14 @@ type IndexPlan struct {
 }
 
 type TextSearch struct {
-	Collections  search.CollectionRanker
+	PluginReader func() sourceport.PluginReader
 	VaultReaders vaultport.VaultReaders
 	TextReaders  textport.Readers
 	Workers      int
 }
 
 func NewTextSearch(plan IndexPlan, workers int) TextSearch {
-	return TextSearch{VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
+	return TextSearch{PluginReader: plan.PluginReader, VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
 }
 
 func CutNotes(c ChunkPolicy) chunking.CutNotes {
@@ -110,12 +110,8 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 	}
 	sources := db.Chunks().Sources()
 	embed := embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}))
-	embed.Collections = c.NewCollectionWorker(db)
+	embed.PluginReader = c.PluginReader
 	return embed, nil
-}
-
-func (c IndexPlan) NewCollectionWorker(db *Index) embedchunks.CollectionWorker {
-	return embedchunks.CollectionWorker{Reader: c.CollectionReader, Index: db.Chunks().Collections()}
 }
 
 func IndexTexts(

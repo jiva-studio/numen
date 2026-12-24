@@ -14,6 +14,7 @@ import {
   type Undo,
 } from '../lib/chat'
 import { WORDS } from '../words'
+import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
 import type { useChatArchive } from './useChatArchive'
 
@@ -27,6 +28,7 @@ export interface ChatsOptions {
   readonly clock: Pick<Clock, 'now'>
   readonly undo: Undo
   readonly history?: chathistory.ChatHistoryApi
+  readonly searchHistory?: ChatSearch | undefined
 }
 
 export interface SendSnapshot {
@@ -48,11 +50,13 @@ async function readPrevious(
   chatId: string,
 ) {
   const page = archive?.opened.value
-  if (archive && page?.chat.chatId === chatId && page.hasLater) {
+  const previous = chats.value.find((chat) => chat.id === chatId)?.turns.at(-1)
+  if (archive && page?.chatId === chatId && (page.hasLater || previous?.hasSaveError)) {
     const latest = await archive.open({ chatId })
     if (!latest.ok) return asFailure(latest.error)
+    return asValue(latest.value.turns.at(-1))
   }
-  return asValue(chats.value.find((chat) => chat.id === chatId)?.turns.at(-1))
+  return asValue(previous)
 }
 
 async function prepareTurn(
@@ -111,7 +115,13 @@ export function createTurnSender(
   let runs = 0
 
   const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
-    chats.value = appendTurns(chats.value, now, { chatId, text, turns })
+    const updated = appendTurns(chats.value, now, { chatId, text, turns })
+    if (!archive) {
+      chats.value = updated
+      return
+    }
+    const chat = updated.find((entry) => entry.id === chatId)
+    if (chat) archive.append(chat)
   }
 
   async function finish({ chatId, text, run, answered, saved, answerId }: {
@@ -124,9 +134,9 @@ export function createTurnSender(
   }) {
     const reply = answered.ok ? answered.value : { text: answered.error }
     const result = withSaveError(reply, saved)
-    addTurns(chatId, text, [
-      { ...result, isMine: false, ...(answerId ? { messageId: answerId } : {}) },
-    ])
+    if (!archive || archive.opened.value?.chatId === chatId) {
+      addTurns(chatId, text, [getReplyTurn(result, answerId, saved)])
+    }
     answer.settle(chatId, run, result)
     if (archive && saved?.ok) await archive.catalogue.load()
   }
@@ -163,11 +173,11 @@ export function createTurnSender(
     const answered = await ask(question, (turn) => {
       measureFirstText(turn)
       answer.showTurn(chatId, run, turn)
-      if (turn.isRunning) writer?.append(turn.text)
+      if (turn.isRunning) writer?.remember(turn.text)
     })
     const saved = await writer?.finish(answered)
     recordTiming('total', startedAt, clock.now())
-    await finish({ chatId, text, run, answered, saved, answerId: writer?.answerId })
+    await finish({ chatId, text, run, answered: getDisplayedReply(answered, writer?.getText()), saved, answerId: writer?.answerId })
   }
 
   return {
@@ -176,6 +186,24 @@ export function createTurnSender(
       current = chatId
     },
   }
+}
+
+function getReplyTurn(
+  result: Reply,
+  answerId: string | undefined,
+  saved: Result<undefined, chathistory.HistoryError> | undefined,
+): ChatTurn {
+  return {
+    ...result,
+    isMine: false,
+    ...(answerId ? { messageId: answerId } : {}),
+    ...(saved && !saved.ok ? { hasSaveError: true } : {}),
+  }
+}
+
+function getDisplayedReply(answered: Result<Reply, string>, partial?: string): Result<Reply, string> {
+  if (answered.ok || !partial) return answered
+  return asValue({ text: [partial, answered.error].filter(Boolean).join('\n') })
 }
 
 function withSaveError(reply: Reply, saved?: Result<undefined, chathistory.HistoryError>): Reply {

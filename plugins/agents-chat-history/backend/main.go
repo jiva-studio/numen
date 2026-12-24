@@ -7,5 +7,6 @@ import (
 )
 
 func main() {
-	server.Run(service.Mount)
+	app := &service.App{}
+	server.Run(app.Mount, server.WithEventHandler(app.HandleEvent))
 }

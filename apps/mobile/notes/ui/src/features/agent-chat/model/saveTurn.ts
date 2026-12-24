@@ -12,18 +12,28 @@ async function write<T>(send: () => Promise<Result<T, chathistory.HistoryError>>
   return !result.ok && result.error.code === 'unavailable' ? send() : result
 }
 
+async function closeUnacknowledgedTurn(history: History, start: chathistory.TurnStart) {
+  const { chatId, runId, answerId } = start
+  const page = await history.getMessages({ chatId, messageId: answerId })
+  if (!page.ok) return asFailure(page.error.message)
+  const answer = page.value.messages.find((message) => message.messageId === answerId)
+  if (answer?.runId === runId && answer.status === 'pending') {
+    const result = await finishInterrupted(history, chatId, runId)
+    if (!result.ok) return asFailure(result.error.message)
+  }
+  return asFailure(WORDS.chatAlreadyStarted)
+}
+
+async function finishInterrupted(history: History, chatId: string, runId: string) {
+  return write(() => history.turns.finishTurn({
+    chatId, runId, sequence: 1, text: '', status: 'interrupted',
+  }))
+}
+
 export async function reserveTurn(history: History, question: Question, previous?: ChatTurn) {
   const interruption = previous?.interruption
   if (interruption) {
-    const ended = await write(() =>
-      history.turns.finishTurn({
-        chatId: question.chatId,
-        runId: interruption.runId,
-        sequence: interruption.sequence + 1,
-        text: '',
-        status: 'interrupted',
-      }),
-    )
+    const ended = await finishInterrupted(history, question.chatId, interruption.runId)
     if (!ended.ok) return asFailure(ended.error.message)
   }
   const start = {
@@ -36,46 +46,48 @@ export async function reserveTurn(history: History, question: Question, previous
     agent: question.model.connectionId,
     model: question.model.value,
   }
-  const receipt = await write(() => history.turns.beginTurn(start))
+  return beginTurn(history, start)
+}
+
+async function beginTurn(history: History, start: chathistory.TurnStart) {
+  const first = await history.turns.beginTurn(start)
+  const retry = !first.ok && first.error.code === 'unavailable'
+  const receipt = retry ? await history.turns.beginTurn(start) : first
   if (!receipt.ok) return asFailure(receipt.error.message)
-  if (!receipt.value.isStarted) return asFailure(WORDS.chatAlreadyStarted)
+  if (!receipt.value.isStarted) {
+    return retry ? closeUnacknowledgedTurn(history, start) : asFailure(WORDS.chatAlreadyStarted)
+  }
   return asValue(createTurnWriter(history, start))
 }
 
 function readFinalOutput(answer: Result<Reply, string>, text: string) {
   if (!answer.ok)
-    return { text: '', status: 'failed', error: answer.error || WORDS.notAnswered } as const
-  if (!answer.value.text.startsWith(text))
-    return { text: '', status: 'failed', error: WORDS.chatTextChanged } as const
-  return { text: answer.value.text.slice(text.length), status: 'completed', error: '' } as const
+    return { text, status: 'failed', error: answer.error || WORDS.notAnswered } as const
+  const { failure, isStopped } = answer.value
+  if (failure) return { text, status: 'failed', error: failure } as const
+  return { text: answer.value.text, status: isStopped ? 'stopped' : 'completed', error: '' } as const
 }
 
 function createTurnWriter(history: History, start: chathistory.TurnStart) {
   const { chatId, runId, questionId, answerId } = start
-  let sequence = 0
   let text = ''
-  let pending: Promise<Saved> = Promise.resolve(asValue(undefined))
 
-  function append(next: string): void {
-    if (next.length <= text.length || !next.startsWith(text)) return
-    const part = next.slice(text.length)
+  function remember(next: string): void {
     text = next
-    const output = { chatId, runId, sequence: ++sequence, text: part }
-    pending = pending.then((saved) =>
-      saved.ok ? write(() => history.turns.appendOutput(output)) : saved,
-    )
   }
 
   async function finish(answer: Result<Reply, string>): Promise<Saved> {
-    const saved = await pending
-    if (!saved.ok) return saved
-    const final = readFinalOutput(answer, text)
-    const output = { chatId, runId, sequence: sequence + 1, ...final }
-    const result = await write(() => history.turns.finishTurn(output))
-    if (result.ok && answer.ok && final.status === 'failed')
-      return asFailure({ code: 'chat_text_changed', message: final.error })
-    return result
+    const output = { chatId, runId, sequence: 1, ...readFinalOutput(answer, text) }
+    const saved = await write(() => history.turns.finishTurn(output))
+    if (saved.ok) return saved
+    const page = await history.getMessages({ chatId, messageId: answerId })
+    if (!page.ok) return saved
+    const message = page.value.messages.find((entry) => entry.messageId === answerId)
+    return message?.runId === runId && message.status === output.status &&
+      message.text === output.text && message.error === output.error
+      ? asValue(undefined)
+      : saved
   }
 
-  return { runId, questionId, answerId, append, finish }
+  return { runId, questionId, answerId, remember, finish, getText: () => text }
 }

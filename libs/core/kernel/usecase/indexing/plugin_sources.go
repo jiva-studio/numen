@@ -1,0 +1,257 @@
+package indexing
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"sync"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
+
+type pluginSourceIndex interface {
+	SaveName(ctx context.Context, vaultID domain.VaultID, src domain.Source, name string) error
+	SaveExtraction(ctx context.Context, vaultID domain.VaultID, extraction domain.SourceChunks) error
+	RemoveSources(ctx context.Context, vaultID domain.VaultID, kind domain.SourceKind, paths []string) error
+	GetSourcesUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.FileStat, error)
+	GetSourceText(ctx context.Context, vaultID domain.VaultID, path string) (source.Text, bool, error)
+}
+
+type pluginSourceReader interface {
+	Read(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (source.PluginText, error)
+}
+
+// PluginPublication describes one changed source or a removed group.
+type PluginPublication struct {
+	Key        source.PluginKey
+	Generation uint64
+	Revision   uint64
+	Hash       string
+	Name       string
+	IsDeleted  bool
+}
+
+type collectionScope struct {
+	vaultID    domain.VaultID
+	owner      string
+	collection string
+}
+
+type collectionState struct {
+	generation uint64
+	groups     map[string]groupState
+}
+
+type groupState struct {
+	revision  uint64
+	isDeleted bool
+	hasName   bool
+}
+
+// PluginSources coordinates publications and reads against the shared source index.
+type PluginSources struct {
+	index  pluginSourceIndex
+	reader pluginSourceReader
+	clock  machineport.Clock
+	cut    func() chunking.CutNotes
+	wake   WriteWake
+	mu     sync.Mutex
+	next   uint64
+	active map[collectionScope]collectionState
+}
+
+// NewPluginSources connects plugin publications to the installation's index.
+func NewPluginSources(index pluginSourceIndex, reader pluginSourceReader, clock machineport.Clock,
+	cut func() chunking.CutNotes, wake WriteWake,
+) *PluginSources {
+	return &PluginSources{index: index, reader: reader, clock: clock, cut: cut, wake: wake,
+		active: make(map[collectionScope]collectionState)}
+}
+
+// SetEnabled opens a collection or invalidates outstanding work and removes its sources.
+func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, collection string, enabled bool) (uint64, error) {
+	path, err := source.BuildPluginPrefix(owner, collection, "")
+	if err != nil {
+		return 0, err
+	}
+	scope := collectionScope{vaultID: v.ID, owner: owner, collection: collection}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if !enabled {
+		u.active[scope] = collectionState{}
+		return 0, u.removeUnder(ctx, v.ID, path)
+	}
+	if state := u.active[scope]; state.generation != 0 {
+		ready, err := u.hasIndex(ctx, scope, state)
+		if err != nil {
+			return 0, err
+		}
+		if ready {
+			return state.generation, nil
+		}
+	}
+	u.next++
+	u.active[scope] = collectionState{generation: u.next, groups: make(map[string]groupState)}
+	return u.next, nil
+}
+
+func (u *PluginSources) hasIndex(ctx context.Context, scope collectionScope, state collectionState) (bool, error) {
+	for groupID, group := range state.groups {
+		if !group.hasName || group.isDeleted {
+			continue
+		}
+		path, err := source.BuildPluginPath(source.PluginKey{Owner: scope.owner, Collection: scope.collection,
+			GroupID: groupID, SourceID: groupID})
+		if err != nil {
+			return false, err
+		}
+		_, exists, err := u.index.GetSourceText(ctx, scope.vaultID, path)
+		return exists, err
+	}
+	return true, nil
+}
+
+func (u *PluginSources) removeUnder(ctx context.Context, vaultID domain.VaultID, prefix string) error {
+	files, err := u.index.GetSourcesUnder(ctx, vaultID, prefix)
+	if err != nil {
+		return err
+	}
+	paths := make([]string, 0, len(files))
+	for _, file := range files {
+		if file.Kind == domain.KindPlugin {
+			paths = append(paths, file.Path)
+		}
+	}
+	return u.index.RemoveSources(ctx, vaultID, domain.KindPlugin, paths)
+}
+
+// RemoveOwner invalidates every collection of one plugin in the selected vault.
+func (u *PluginSources) RemoveOwner(ctx context.Context, v domain.Vault, owner string) error {
+	prefix, err := source.BuildPluginOwnerPrefix(owner)
+	if err != nil {
+		return err
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for scope := range u.active {
+		if scope.vaultID == v.ID && scope.owner == owner {
+			u.active[scope] = collectionState{}
+		}
+	}
+	return u.removeUnder(ctx, v.ID, prefix)
+}
+
+// Publish reads and cuts a complete source outside the write lock.
+func (u *PluginSources) Publish(ctx context.Context, v domain.Vault, update PluginPublication) error {
+	key := update.Key
+	if key.GroupID == "" || update.Revision == 0 || update.Generation == 0 || !u.isCurrent(v.ID, update) {
+		return source.ErrPluginSourceUnavailable
+	}
+	if update.IsDeleted {
+		if key.SourceID != "" || update.Name != "" || update.Hash != "" {
+			return source.ErrPluginSourceUnavailable
+		}
+		prefix, err := source.BuildPluginPrefix(key.Owner, key.Collection, key.GroupID)
+		if err != nil {
+			return err
+		}
+		return u.commit(ctx, v.ID, update, func() error {
+			return u.removeUnder(ctx, v.ID, prefix)
+		})
+	}
+	path, err := source.BuildPluginPath(key)
+	if err != nil {
+		return err
+	}
+	if update.Name != "" {
+		if key.SourceID != key.GroupID || !hasHash(update.Name, update.Hash) {
+			return source.ErrPluginSourceUnavailable
+		}
+		return u.commit(ctx, v.ID, update, func() error {
+			if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash); unchanged || err != nil {
+				return err
+			}
+			return u.index.SaveName(ctx, v.ID, u.getSource(path, update.Hash, update.Name), update.Name)
+		})
+	}
+	if key.SourceID == key.GroupID {
+		return source.ErrPluginSourceUnavailable
+	}
+	if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash); err != nil {
+		return err
+	} else if unchanged {
+		return u.commit(ctx, v.ID, update, func() error { return u.verifySource(ctx, v.ID, path, update.Hash) })
+	}
+	text, err := u.read(ctx, v, key, update.Generation, update.Hash)
+	if err != nil {
+		return err
+	}
+	cut := u.cut()
+	doc := domain.NewVersionText(domain.TextVersion{}, []domain.TextSegment{{Text: text.Text}})
+	src := u.getSource(path, update.Hash, text.Text)
+	src.Recipe = chunking.GetTextVersionRecipe(cut.Sizes)
+	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility)}
+	err = u.commit(ctx, v.ID, update, func() error {
+		return u.index.SaveExtraction(ctx, v.ID, extraction)
+	})
+	if err == nil {
+		u.wake.ReportWrites(v.ID, nil)
+	}
+	return err
+}
+
+func (u *PluginSources) isUnchanged(ctx context.Context, id domain.VaultID, path, hash string) (bool, error) {
+	record, exists, err := u.index.GetSourceText(ctx, id, path)
+	return exists && record.ContentHash == hash, err
+}
+
+func (u *PluginSources) getSource(path, hash, text string) domain.Source {
+	return domain.Source{FileStat: domain.FileStat{Path: path, Kind: domain.KindPlugin,
+		Size: int64(len(text)), ModTime: u.clock.Now()}, ContentHash: hash}
+}
+
+func (u *PluginSources) isCurrent(id domain.VaultID, update PluginPublication) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.canCommit(id, update)
+}
+
+func (u *PluginSources) canCommit(id domain.VaultID, update PluginPublication) bool {
+	key := update.Key
+	state := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
+	group := state.groups[key.GroupID]
+	return update.Generation != 0 && state.generation == update.Generation &&
+		update.Revision >= group.revision && (!group.isDeleted || update.IsDeleted)
+}
+
+func (u *PluginSources) commit(ctx context.Context, id domain.VaultID, update PluginPublication, write func() error) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !u.canCommit(id, update) {
+		return source.ErrPluginSourceUnavailable
+	}
+	if err := write(); err != nil {
+		return fmt.Errorf("store plugin source: %w", err)
+	}
+	key := update.Key
+	state := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
+	group := state.groups[key.GroupID]
+	state.groups[key.GroupID] = groupState{revision: update.Revision, isDeleted: update.IsDeleted,
+		hasName: group.hasName || update.Name != ""}
+	return nil
+}
+
+func hasHash(text, expected string) bool {
+	hash := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(hash[:]) == expected
+}

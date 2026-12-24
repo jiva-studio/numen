@@ -1,4 +1,4 @@
-// Package collectionbridge reads passages from the plugin that owns their source.
+// Package collectionbridge reads logical sources from their owning plugin.
 package collectionbridge
 
 import (
@@ -6,92 +6,99 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-type Resolver interface {
-	ResolveCapability(string) (manifest.DiscoveredPlugin, error)
+type capabilities interface {
+	HasCapability(pluginID, capability string) bool
+	IsEnabled(pluginID string) bool
 }
 
-type Settings interface {
-	GetPluginSettings(string) map[string]any
-}
-
+// Reader requests the full text of one source using the owner's authenticated endpoint.
 type Reader struct {
-	Host     bridge.Activator
-	Resolver Resolver
-	Settings Settings
+	activation bridge.Activator
+	plugins    capabilities
 }
 
-func (r Reader) GetOwner() (string, error) {
-	owner, err := r.Resolver.ResolveCapability("search.collection")
-	if err != nil {
-		return "", plugin.ErrNoSearchSource
-	}
-	id := owner.Manifest.ID
-	if enabled, ok := r.Settings.GetPluginSettings(id)["searchEnabled"]; ok && enabled != true && enabled != "true" {
-		return "", plugin.ErrPermissionDenied
-	}
-	return id, nil
+func NewReader(activation bridge.Activator, plugins capabilities) Reader {
+	return Reader{activation: activation, plugins: plugins}
 }
 
-func (r Reader) Read(ctx context.Context, scope plugin.CollectionScope, hits []plugin.CollectionHit) ([]plugin.CollectionText, error) {
-	owner := scope.PluginID
-	if current, err := r.GetOwner(); err != nil || current != owner {
-		return nil, plugin.ErrPermissionDenied
-	}
-	holder := plugin.GetHolder(ctx, "read collection passages")
-	endpoint, err := r.Host.EnsureActiveForQuestion(ctx, owner, holder)
-	if err != nil {
-		return nil, err
-	}
-	defer r.Host.ReleaseQuestion(owner, endpoint.Token, holder)
-	result, err := readBatch(ctx, transport.GetClient(r.Host, endpoint), endpoint, newRequest(scope, hits))
-	if err != nil {
-		return nil, err
-	}
-	if current, err := r.GetOwner(); err != nil || current != owner {
-		return nil, plugin.ErrPermissionDenied
-	}
-	return result, nil
+type locator struct {
+	GroupID    string `json:"groupId"`
+	SourceID   string `json:"sourceId"`
+	Generation uint64 `json:"generation"`
+	Hash       string `json:"hash"`
 }
 
-func readBatch(ctx context.Context, client *http.Client, endpoint transport.Endpoint, request readRequest) ([]plugin.CollectionText, error) {
-	payload, err := json.Marshal(request)
-	if err != nil {
-		return nil, err
+type readRequest struct {
+	VaultID  string    `json:"vaultId"`
+	Locators []locator `json:"locators"`
+}
+
+type readResponse struct {
+	Sources []struct {
+		Text      string `json:"text"`
+		Title     string `json:"title"`
+		Author    string `json:"author"`
+		WrittenAt int64  `json:"writtenAt"`
+		Ordinal   int    `json:"ordinal"`
+		RunID     string `json:"runId"`
+	} `json:"sources"`
+}
+
+// Read asks the current owner for the source at the given generation and hash.
+func (r Reader) Read(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (_ source.PluginText, err error) {
+	if !r.canRead(key.Owner) {
+		return source.PluginText{}, source.ErrPluginSourceUnavailable
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transport.GetBaseURL(endpoint)+"/internal/collection/read", bytes.NewReader(payload))
+	holder := plugin.GetHolder(ctx, "read indexed text")
+	endpoint, err := r.activation.EnsureActive(ctx, key.Owner, holder)
 	if err != nil {
-		return nil, err
+		return source.PluginText{}, bridge.ConvertActivationError(key.Owner, err)
+	}
+	defer r.activation.Release(key.Owner, endpoint.Token, holder)
+	body, err := json.Marshal(readRequest{VaultID: string(v.ID), Locators: []locator{{
+		GroupID: key.GroupID, SourceID: key.SourceID, Generation: generation, Hash: hash,
+	}}})
+	if err != nil {
+		return source.PluginText{}, fmt.Errorf("encode plugin source request: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transport.GetBaseURL(endpoint)+"/internal/collection/read", bytes.NewReader(body))
+	if err != nil {
+		return source.PluginText{}, fmt.Errorf("create plugin source request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+endpoint.Token)
+	req.Header.Set("Numen-Vault", string(v.ID))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Numen-Vault", request.VaultID)
-	res, err := client.Do(req)
+	res, err := transport.GetClient(r.activation, endpoint).Do(req)
 	if err != nil {
-		return nil, err
+		return source.PluginText{}, fmt.Errorf("read source from %s: %w", key.Owner, err)
 	}
-	defer func() { _ = res.Body.Close() }()
+	defer func() { err = errors.Join(err, res.Body.Close()) }()
 	if res.StatusCode != http.StatusOK {
-		return nil, plugin.ErrCollectionChanged
+		return source.PluginText{}, source.ErrPluginSourceUnavailable
 	}
-	var response readResponse
-	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&response); err != nil {
-		return nil, err
+	var reply readResponse
+	if err := json.NewDecoder(res.Body).Decode(&reply); err != nil {
+		return source.PluginText{}, fmt.Errorf("decode plugin source: %w", err)
 	}
-	if len(response.Texts) != len(request.Locators) || len(response.Titles) != len(request.Locators) {
-		return nil, errors.New("incomplete collection batch")
+	if len(reply.Sources) != 1 || !r.canRead(key.Owner) {
+		return source.PluginText{}, source.ErrPluginSourceUnavailable
 	}
-	result := make([]plugin.CollectionText, len(request.Locators))
-	for i := range result {
-		result[i] = plugin.CollectionText{Title: response.Titles[i], Text: response.Texts[i]}
-	}
-	return result, nil
+	text := reply.Sources[0]
+	return source.PluginText{Text: text.Text, Title: text.Title, Author: text.Author,
+		WrittenAt: time.Unix(0, text.WrittenAt).UTC(), Ordinal: text.Ordinal, RunID: text.RunID}, nil
+}
+
+func (r Reader) canRead(owner string) bool {
+	return r.plugins.IsEnabled(owner) && r.plugins.HasCapability(owner, bridge.CapabilitySearchCollection)
 }

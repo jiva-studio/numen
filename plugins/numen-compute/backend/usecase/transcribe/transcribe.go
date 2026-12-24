@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -35,8 +36,6 @@ const (
 var (
 	// ErrAlreadyTranscribing is returned for a recording another run is transcribing.
 	ErrAlreadyTranscribing = errors.New("the recording is already being transcribed")
-	// errClosed is returned for a transcription requested after Close.
-	errClosed = errors.New("the transcriptions are closed")
 	// errNoVault is returned for a request that names no vault.
 	errNoVault = errors.New("no vault")
 	// errNoRecording is returned for a file whose format the Compute server does not transcribe.
@@ -109,8 +108,7 @@ type Deps struct {
 	Report   func(what string, err error)
 }
 
-// Transcriber transcribes recordings in the background, one run for a recording at a time, and reports each as a
-// task of the host.
+// Transcriber transcribes one recording at a time and reports each request as a task of the host.
 type Transcriber struct {
 	deps Deps
 	runs *runs
@@ -142,7 +140,7 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 		}
 		vault = shown
 	}
-	isStarted, err := t.start(ctx, vault, path, true)
+	isStarted, err := t.start(ctx, vault, path, true, runOptions{check: nil, retry: nil})
 	if err != nil {
 		return err
 	}
@@ -153,20 +151,13 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 }
 
 // StartInBackground transcribes the recording as work the plugin started on its own, unless a run has it or its
-// transcript is done.
-func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string) (State, error) {
-	if t.IsRunning(vault, path) {
-		return StateRunning, nil
+// transcript is done. A failed deferred version check or a run canceled by Close calls retry before the run ends.
+func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string, retry func()) (State, error) {
+	if retry != nil {
+		retry = sync.OnceFunc(retry)
 	}
-	_, isDone, err := t.findDoneVersion(ctx, vault, path)
-	if err != nil || isDone {
-		return StateDone, err
-	}
-	isStarted, err := t.start(ctx, vault, path, false)
-	if err != nil || !isStarted {
-		return StateRunning, err
-	}
-	return StateStarted, nil
+	out, err := t.startWithVersionCheck(ctx, vault, path, false, retry)
+	return out.State, err
 }
 
 // Create transcribes the recording of the vault as a person asked for it, unless a run has it or its transcript is
@@ -179,11 +170,46 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 		// gomutants:disable-next-line ERRORF_WRAP reason="errNoRecording is unexported and no code unwraps it, so the error reads the same either way"
 		return Outcome{}, fmt.Errorf("%s: %w", path, errNoRecording)
 	}
+	return t.startWithVersionCheck(ctx, vault, path, true, nil)
+}
+
+type versionCheck func(context.Context) (bool, error)
+
+type runOptions struct {
+	check versionCheck
+	retry func()
+}
+
+func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, retry func()) (Outcome, error) {
 	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
 	if t.IsRunning(vault, path) {
 		return out, nil
 	}
-	version, isDone, err := t.findDoneVersion(ctx, vault, path)
+	startTask := func(check versionCheck) (Outcome, error) {
+		isStarted, err := t.start(ctx, vault, path, isUserStarted, runOptions{check: check, retry: retry})
+		if err != nil {
+			return Outcome{}, err
+		}
+		if isStarted {
+			out.State = StateStarted
+		}
+		return out, nil
+	}
+	// Listing versions can read the entire recording on a cache miss.
+	if !t.runs.reserveCheck() {
+		check := func(ctx context.Context) (bool, error) {
+			_, isDone, err := t.findDoneVersion(ctx, vault, path)
+			if err != nil && retry != nil {
+				retry()
+			}
+			return isDone, err
+		}
+		return startTask(check)
+	}
+	defer t.runs.releaseCheck()
+	checkCtx, cancel := t.runs.cancelOnClose(ctx)
+	defer cancel()
+	version, isDone, err := t.findDoneVersion(checkCtx, vault, path)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -191,14 +217,7 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 		out.State, out.Version = StateDone, version
 		return out, nil
 	}
-	isStarted, err := t.start(ctx, vault, path, true)
-	if err != nil {
-		return Outcome{}, err
-	}
-	if isStarted {
-		out.State = StateStarted
-	}
-	return out, nil
+	return startTask(nil)
 }
 
 // IsRunning reports whether a run transcribes the recording of the vault.
@@ -210,7 +229,7 @@ func getTaskID(vault domain.VaultID, path string) string {
 	return "compute-transcription:" + string(vault) + ":" + path
 }
 
-func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (bool, error) {
+func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, options runOptions) (bool, error) {
 	taskID := getTaskID(vault, path)
 	isClaimed, err := t.runs.claim(taskID)
 	if err != nil || !isClaimed {
@@ -223,19 +242,17 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	reportCtx, cancelReport := context.WithTimeout(ctx, taskReportTimeout)
 	defer cancelReport()
 	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
-		t.runs.release(taskID)
-		t.runs.wg.Done()
+		t.runs.release(taskID, false)
 		// gomutants:disable-next-line RETURN_TRUE reason="every caller returns the error before it reads whether the run was started"
 		return false, err
 	}
-	go func() {
-		defer t.runs.wg.Done()
-		runCtx, cancel := t.runs.cancelOnClose(context.WithoutCancel(ctx))
-		defer cancel()
-		err := t.run(runCtx, vault, path)
+	t.runs.start(context.WithoutCancel(ctx), taskID, isUserStarted, func(runCtx context.Context) {
+		err := t.run(runCtx, vault, path, options.check)
+		if err != nil && runCtx.Err() != nil && options.retry != nil {
+			options.retry()
+		}
 		t.endTask(runCtx, task, err)
-		t.runs.release(taskID)
-	}()
+	})
 	return true, nil
 }
 
@@ -255,7 +272,16 @@ func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
 	t.deps.Report("transcribe "+task.Detail, err)
 }
 
-func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string) error {
+func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string, check versionCheck) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if check != nil {
+		isDone, err := check(ctx)
+		if err != nil || isDone {
+			return err
+		}
+	}
 	raw, err := t.deps.Host.Files.ReadFile(ctx, vault, path)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
@@ -266,16 +292,6 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 	}
 	isKept, err := j.putKeptVersion(ctx)
 	if err != nil || isKept {
-		return err
-	}
-	// a run of another recording with the same bytes may be sending them; its transcript is kept once it ends
-	release, err := t.runs.claimContent(ctx, "compute-content:"+string(vault)+":"+j.key)
-	if err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the only error is the cancel of the run by Close, and a canceled run ends its task as one without error does"
-		return err
-	}
-	defer release()
-	if isKept, err = j.putKeptVersion(ctx); err != nil || isKept {
 		return err
 	}
 	contentType, isListed := recording.GetContentType(path)

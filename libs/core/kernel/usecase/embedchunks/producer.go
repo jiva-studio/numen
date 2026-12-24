@@ -187,7 +187,7 @@ func (u producer) read(
 			isFirst = false
 			track.publishNext(p.Path)
 		}
-		prose, ok, err := source.readText(ctx, p.Path, p.VersionID)
+		prose, ok, err := source.readChunkSource(ctx, p)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -261,6 +261,7 @@ func (u producer) prepareBatch(
 		prep.askingMap[i] = -1
 		prep.reused[i] = vector.StoredVector{
 			ChunkID: pending[i].ChunkID,
+			Path:    pending[i].Path,
 			Hash:    hashes[i],
 			Recipe:  recipe,
 			Kind:    vector.QuantizedInt8,

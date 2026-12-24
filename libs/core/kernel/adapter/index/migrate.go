@@ -89,9 +89,6 @@ func checkVersion(ctx context.Context, db *sql.DB, file string, available []migr
 	if current > newest {
 		return 0, &NewerIndexError{File: file, Found: current, Supported: newest}
 	}
-	if current == 10 {
-		return 0, fmt.Errorf("the index %s has the retired schema version 10 and is left as it is", file)
-	}
 	if current > 0 {
 		return 0, fmt.Errorf("the index %s is at version %d and this build expects version %d: %w", file, current, newest, errUnknownVersion)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/searchwire"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
@@ -72,7 +73,11 @@ func (h *Handler) SearchNames(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	found, err := h.findNames.Execute(ctx, showing, r.Msg.GetQuery(), int(r.Msg.GetLimit()))
+	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), "")
+	if err != nil {
+		return nil, err
+	}
+	found, err := h.findNames.ExecuteScoped(ctx, showing, r.Msg.GetQuery(), int(r.Msg.GetLimit()), search.Parameters{Kinds: scope.Kinds, PluginPrefix: scope.Prefix, ExcludePrefix: scope.ExcludePrefix})
 	if errors.Is(err, context.Canceled) {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
@@ -87,6 +92,11 @@ func (h *Handler) SearchNames(
 			Ranges:  convertUnitRangesToWire(m.Ranges),
 			Type:    convertNoteTypeToWire(m.Type),
 			TabKind: tabKinds[m.Path],
+		}
+		if target := searchwire.WriteTarget(m.Path, ""); target != nil {
+			titled.Note = nil
+			titled.Target = target
+			titled.Title = m.Title
 		}
 		if m.Heading != "" {
 			titled.Heading = &v1.Heading{Text: m.Heading, Line: checkedint.ClampInt32(m.Line)}
@@ -118,11 +128,15 @@ func (h *Handler) SearchText(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	query, err := readWindowQuery(r.Msg, mode)
+	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), r.Msg.GetGroupId())
 	if err != nil {
 		return nil, err
 	}
-	found, err := h.findText.ExecuteScoped(ctx, showing, query)
+	parameters := search.GetTypingParameters(mode, int(r.Msg.GetLimit()))
+	parameters.Kinds = scope.Kinds
+	parameters.PluginPrefix = scope.Prefix
+	parameters.ExcludePrefix = scope.ExcludePrefix
+	found, err := h.findText.ExecuteScoped(ctx, showing, r.Msg.GetQuery(), parameters)
 	if errors.Is(err, context.Canceled) {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
@@ -133,7 +147,27 @@ func (h *Handler) SearchText(
 	out := &v1.SearchTextResponse{Results: make([]*v1.SearchResult, 0, len(found.Results))}
 	for i, p := range found.Results {
 		snippet := found.Snippets[i]
-		out.Results = append(out.Results, writeWindowResult(p, snippet, found))
+		result := &v1.SearchResult{
+			Path:        p.Path,
+			Text:        snippet.Text,
+			MatchRanges: convertUnitRangesToWire(snippet.Ranges),
+			PlaceLabel:  p.PlaceLabel,
+			ByteRange:   &v1.Range{Start: checkedint.ClampInt32(p.Start), End: checkedint.ClampInt32(p.Start + p.Length)},
+			MatchLine:   checkedint.ClampInt32(p.MatchLine),
+			Selector:    string(p.Selector),
+		}
+		// A source that is not a note is absent, and a window offering to open notes offers none for it.
+		if target := searchwire.WriteTarget(p.Path, p.Author); target != nil {
+			result.Path = ""
+			result.Target = target
+			result.Title = p.Title
+		}
+		if noteRef, target := found.Notes[p.Path]; target {
+			result.Note = convertNoteToWire(noteRef)
+			result.Type = convertNoteTypeToWire(found.Types[p.Path])
+			result.TabKind = found.TabKinds[p.Path]
+		}
+		out.Results = append(out.Results, result)
 	}
 	return connect.NewResponse(out), nil
 }

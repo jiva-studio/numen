@@ -1,8 +1,7 @@
 package search
 
 import (
-	"strconv"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -29,27 +28,6 @@ type resultPlace struct {
 // Chunk IDs belong to one index and are unique across its participants.
 type passagePlaces map[domain.ChunkID]resultPlace
 
-func getCollectionPlaces(vault domain.VaultID, rankings []ParticipantResults) passagePlaces {
-	var places passagePlaces
-	for _, ranking := range rankings {
-		for _, hit := range ranking.Results {
-			target := hit.Collection
-			if target == nil {
-				continue
-			}
-			if places == nil {
-				places = make(passagePlaces)
-			}
-			places[hit.ChunkID] = resultPlace{
-				source:   passageSource{vault: vault, owner: target.PluginID, collection: target.Collection, id: target.SourceID},
-				revision: strconv.FormatUint(target.Revision, 10), selector: domain.Selector(target.Selector),
-				start: hit.Start, length: hit.Length,
-			}
-		}
-	}
-	return places
-}
-
 func (places passagePlaces) getPlace(hit domain.SearchResult) resultPlace {
 	if place, ok := places[hit.ChunkID]; ok {
 		return place
@@ -65,4 +43,24 @@ func (places passagePlaces) selectPassages(rankings []ParticipantResults, each, 
 	fused := merge(rankings...)
 	kept := places.collapse(fused, rankings, each, limit)
 	return places.mergeScores(kept, rankings)
+}
+
+func getPassagePlaces(vault domain.VaultID, rankings []ParticipantResults) passagePlaces {
+	places := passagePlaces{}
+	for _, ranking := range rankings {
+		for _, hit := range ranking.Results {
+			if hit.Kind != domain.KindPlugin {
+				continue
+			}
+			key, ok := source.ParsePluginPath(hit.Path)
+			if !ok {
+				continue
+			}
+			places[hit.ChunkID] = resultPlace{
+				source:   passageSource{vault: vault, owner: key.Owner, collection: key.Collection, id: key.GroupID},
+				revision: hit.FileHash, selector: domain.Selector(key.SourceID), start: hit.Start, length: hit.Length,
+			}
+		}
+	}
+	return places
 }

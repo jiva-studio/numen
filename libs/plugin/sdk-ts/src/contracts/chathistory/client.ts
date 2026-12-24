@@ -2,7 +2,6 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type * as chathistory from './types'
 import {
   readAcknowledgement,
-  readChatHits,
   readChatPage,
   readMessagePage,
   readReceipt,
@@ -35,7 +34,7 @@ type MessageRequest = ChatRequest & {
   afterId?: string
   limit: number
 }
-type OutputRequest = VaultRequest & chathistory.TurnOutput & { status: string; error: string }
+type OutputRequest = VaultRequest & Omit<chathistory.TurnEnd, 'status' | 'error'> & { status: string; error: string }
 
 interface ContractApi {
   call<Req extends object, Res>(
@@ -82,7 +81,6 @@ export interface TurnWriter {
   beginTurn(
     start: chathistory.TurnStart,
   ): Promise<Result<chathistory.TurnReceipt, chathistory.HistoryError>>
-  appendOutput(output: chathistory.TurnOutput): Promise<Result<undefined, chathistory.HistoryError>>
   finishTurn(output: chathistory.TurnEnd): Promise<Result<undefined, chathistory.HistoryError>>
 }
 
@@ -90,13 +88,13 @@ export interface ChatHistoryApi {
   listChats(
     query: chathistory.ChatQuery,
   ): Promise<Result<chathistory.ChatPage, chathistory.HistoryError>>
-  searchChats(query: chathistory.ChatSearch): Promise<Reply<readonly chathistory.ChatHit[]>>
   getMessages(
     query: chathistory.MessageQuery,
   ): Promise<Result<chathistory.MessagePage, chathistory.HistoryError>>
   readonly turns: TurnWriter
   renameChat(chatId: string, title: string): Promise<Result<undefined, chathistory.HistoryError>>
   deleteChat(chatId: string): Promise<Result<undefined, chathistory.HistoryError>>
+  /** Read the completion value with next() to distinguish a failure from a closed stream. */
   watchChanges(
     revision: number,
     signal: AbortSignal,
@@ -117,20 +115,14 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         { limit: PAGE_SIZE, cursor: '', ...query, vaultId },
         readChatPage,
       ),
-    async searchChats(query) {
-      const { chatId } = query
-      const answer = await api.call<
-        VaultRequest & chathistory.ChatSearch,
-        { hits: readonly chathistory.ChatHit[] }
-      >('SearchChats', { ...query, vaultId }, (value) => readChatHits(value, chatId))
-      return answer.ok ? asValue(answer.value.hits) : answer
-    },
-    getMessages: (query) =>
-      api.call<MessageRequest, chathistory.MessagePage>(
+    getMessages: (query) => {
+      const request = { limit: PAGE_SIZE, ...query, vaultId }
+      return api.call<MessageRequest, chathistory.MessagePage>(
         'GetMessages',
-        { limit: PAGE_SIZE, ...query, vaultId },
-        (value) => readMessagePage(value, query.chatId),
-      ),
+        request,
+        (value) => readMessagePage(value, request.chatId),
+      )
+    },
     turns: createTurnWriter(api, vaultId),
     renameChat: (chatId, title) =>
       acknowledge(
@@ -172,20 +164,14 @@ function createTurnWriter(
   vaultId: string,
 ): TurnWriter {
   return {
-    beginTurn: (start) =>
-      api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
+    beginTurn: (start) => {
+      const request = { ...start, vaultId }
+      return api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
         'BeginTurn',
-        { ...start, vaultId },
-        (value) => readReceipt(value, start),
-      ),
-    appendOutput: (output) =>
-      acknowledge(
-        api.call<OutputRequest, Empty>(
-          'AppendOutput',
-          { ...output, vaultId, status: 'pending', error: '' },
-          readAcknowledgement,
-        ),
-      ),
+        request,
+        (value) => readReceipt(value, request),
+      )
+    },
     finishTurn: (output) =>
       acknowledge(
         api.call<OutputRequest, Empty>('FinishTurn', { error: '', ...output, vaultId }, readAcknowledgement),

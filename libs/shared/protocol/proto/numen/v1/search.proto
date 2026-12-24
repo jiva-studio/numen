@@ -51,6 +51,10 @@ message SearchNamesRequest {
   // The id CancelSearch names this call by, chosen by the client and unique
   // among its calls. Empty when the call cannot be cancelled.
   string search_id = 3;
+
+  // Empty selects the ordinary vault names.
+  repeated string kinds = 4;
+  CollectionFilter collection_filter = 5;
 }
 
 message SearchNamesResponse {
@@ -78,6 +82,19 @@ message NameMatch {
   // The kind of tab the note opens in, chosen as FileKind.tab_kind is. Empty
   // where none holds.
   string tab_kind = 5;
+
+  // A plugin name identifies its source without a note.
+  PluginSearchTarget target = 6;
+  string title = 7;
+}
+
+message PluginSearchTarget {
+  string plugin_id = 1;
+  string collection = 2;
+  string group_id = 3;
+  string source_id = 4;
+  string at = 5;
+  string author = 6;
 }
 
 // SearchMode is how a search is asked. Each mode is an order of its own, and a
@@ -112,8 +129,7 @@ message SearchTextRequest {
   // among its calls. Empty when the call cannot be cancelled.
   string search_id = 4;
 
-  // The source kinds to search. The window accepts "note", "file" and "chat".
-  // An empty list keeps the window's file and note scope.
+  // Empty selects ordinary vault sources.
   repeated string kinds = 5;
 
   // Limits the search to the sources whose path starts with it, relative to the
@@ -125,11 +141,17 @@ message SearchTextRequest {
   // above the limit means the limit.
   int32 results_per_source = 7;
 
-  // The active chat is excluded before ranking unless earlier turns are requested.
-  string current_chat_id = 8;
-  bool include_current_chat = 9;
-  // An earlier-turn search stops before this run.
-  string run_id = 10;
+  // Restrict plugin results to one group.
+  string group_id = 8;
+  CollectionFilter collection_filter = 9;
+}
+
+message CollectionFilter {
+  string collection = 1;
+  string exclude_source_id = 2;
+  string only_source_id = 3;
+  string before_group_id = 4;
+  string plugin_id = 5;
 }
 
 message CancelSearchRequest {
@@ -148,7 +170,7 @@ message SearchTextResponse {
 // SearchResult is what a search returns: the text around a hit, and where it came
 // from.
 message SearchResult {
-  // The file the text was read out of, as the vault calls it. Empty for a collection.
+  // The file the text was read out of, as the vault calls it.
   string path = 1;
 
   // The note the text was read out of, absent for a source that is not one.
@@ -202,24 +224,7 @@ message SearchResult {
   // HostSearchRunService.GetSearch.
   bool is_whole_file = 19;
 
-  // A passage owned by a plugin in the current vault.
-  optional CollectionTarget collection_target = 20;
-}
-
-// CollectionTarget identifies the source and passage independently of any file.
-message CollectionTarget {
-  string plugin_id = 1;
-  string collection = 2;
-  string source_id = 3;
-  // The owner's passage identifier. Empty for the source title.
-  string selector = 4;
-  // The source revision that supplied the text.
-  uint64 revision = 5;
-  // The date of the passage in UTC, in RFC 3339.
-  string at = 6;
-  // The span in the original passage, in UTF-16 code units.
-  optional Range source_span = 7;
-  string author = 8;
+  PluginSearchTarget target = 20;
 }
 
 message GetIndexStatsRequest {}

@@ -69,7 +69,6 @@ type pluginResolver interface {
 
 // pluginRuntime is what runs, finds and addresses the plugins.
 type pluginRuntime struct {
-	CollectionReader *collectionbridge.Reader
 	servicebridge.Starter
 	pluginRetrier
 	Listing   installedPlugins
@@ -145,9 +144,10 @@ type pluginProviders struct {
 
 // PluginEndpoints connects the host RPC services and the providers served by plugins.
 type PluginEndpoints struct {
-	workLock run.Lock
-	lender   *hostendpoint.Lender
-	audio    *audiosession.Sessions
+	workLock    run.Lock
+	lender      *hostendpoint.Lender
+	audio       *audiosession.Sessions
+	collections *collectionbridge.Reader
 	pluginProviders
 }
 
@@ -167,7 +167,6 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	}
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
-			CollectionReader:   &collectionbridge.Reader{Host: management.Activation, Resolver: management.Registry, Settings: management.Settings},
 			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            linkedPlugins{installedPlugins: management.Registry, LinkedFiles: management.linkedFiles},
@@ -224,6 +223,8 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			sourceDescriptions: sourcebridge.NewDescriptions(roles.Storage, management.Config),
 		},
 	}
+	reader := collectionbridge.NewReader(management.Activation, management.Registry)
+	endpoints.collections = &reader
 	return exec, prefs, endpoints
 }
 
