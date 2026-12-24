@@ -212,7 +212,7 @@ func TestRoundFinishVault(t *testing.T) {
 		f := newRoundFixture()
 		wantErr := errors.New("sub check failed")
 		f.warn.Err = wantErr
-		outcome, err := f.uc.ReadSubscription(t.Context())
+		outcome, err := f.uc.ReadSubscription(t.Context(), true)
 		if !outcome.IsFailed || err != nil {
 			t.Fatalf("ReadSubscription() = (%+v, %v), want failed", outcome, err)
 		}
@@ -337,7 +337,7 @@ func TestRoundListVaultsAndPassVault(t *testing.T) {
 		if f.warn.Calls != 0 {
 			t.Fatalf("warn.calls after the pass = %d, want 0", f.warn.Calls)
 		}
-		if read, readErr := f.uc.ReadSubscription(t.Context()); read.IsFailed || readErr != nil {
+		if read, readErr := f.uc.ReadSubscription(t.Context(), true); read.IsFailed || readErr != nil {
 			t.Fatalf("ReadSubscription() = (%+v, %v), want no failure", read, readErr)
 		}
 		if f.warn.Calls != 1 {
@@ -827,7 +827,7 @@ func TestReadSubscription_DoesNotReadOnceCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if _, err := f.uc.ReadSubscription(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := f.uc.ReadSubscription(ctx, true); !errors.Is(err, context.Canceled) {
 		t.Fatalf("ReadSubscription() = %v, want context.Canceled", err)
 	}
 	if f.warn.Calls != 0 {

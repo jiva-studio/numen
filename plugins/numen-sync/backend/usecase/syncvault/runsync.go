@@ -11,18 +11,11 @@ import (
 // Round lists the vaults, runs one pass over a vault at a time and reads the subscription once per round over every
 // vault, reporting health warnings and rate-limit waits.
 type Round interface {
-	SubscriptionReads
 	ListVaults(ctx context.Context) ([]domain.Vault, bool, error)
 	PassVault(ctx context.Context, vault domain.Vault, isSending, isReading bool) (ports.PassOutcome, error)
+	ReadSubscription(ctx context.Context, isDue bool) (ports.PassOutcome, error)
 	RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error
 	ClearRefused(ctx context.Context) error
-}
-
-// SubscriptionReads reads the subscription after a round, and again after a round without that read while its warning is
-// raised.
-type SubscriptionReads interface {
-	ReadSubscription(ctx context.Context) (ports.PassOutcome, error)
-	RecheckSubscription(ctx context.Context) (time.Duration, error)
 }
 
 // Wakes is what the loop is asked to pass over between its rounds.
@@ -300,7 +293,7 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	passes.knownVaults = len(vaults)
 	plan = markAllStarted(u, plan)
 	if len(vaults) == 0 {
-		if plan, err = recheckSubscription(ctx, u, plan); err != nil {
+		if plan, _, err = readSubscription(ctx, u, plan, passes, false); err != nil {
 			return plan, err
 		}
 		return finishAllSuccess(ctx, u, plan, passes, false)
@@ -460,8 +453,8 @@ func updateAllRound(ctx context.Context, u *RunSync, plan schedule, passes *acti
 	if len(completed.remaining) > 0 {
 		return plan, nil
 	}
-	plan, isFailed, err := readAfterRound(ctx, u, plan, passes, *completed)
-	if err != nil || isFailed {
+	plan, isReadFailed, err := readSubscription(ctx, u, plan, passes, completed.isConnected && !completed.isFailed)
+	if err != nil || isReadFailed || completed.isFailed {
 		return plan, err
 	}
 	return finishAllSuccess(ctx, u, plan, passes, completed.isRefused)

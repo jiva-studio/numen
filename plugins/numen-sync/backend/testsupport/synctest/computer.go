@@ -385,10 +385,9 @@ func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string
 
 // RoundDeps returns what a round of the sync loop of the computer passes with.
 func (c *Computer) RoundDeps() round.Deps {
-	reports := besthealth.New(c.NewHealth(), func(string, error) {})
 	return round.Deps{
-		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: reports,
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: reports}),
+		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: besthealth.New(c.NewHealth(), func(string, error) {}),
+		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
 		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: nil,
 	}
 }

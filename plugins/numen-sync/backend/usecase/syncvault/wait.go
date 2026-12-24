@@ -251,10 +251,16 @@ func addPendingVault(passes *activePasses, vault domain.Vault, pending ports.Pen
 	}
 }
 
-func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *activePasses) (schedule, bool, error) {
-	outcome, err := u.deps.Round.ReadSubscription(ctx)
+func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, isDue bool) (schedule, bool, error) {
+	if !isDue && u.deps.Clock.Now().Before(plan.retryAt) {
+		return plan, false, nil
+	}
+	outcome, err := u.deps.Round.ReadSubscription(ctx, isDue)
 	if err != nil {
 		return plan, false, err
+	}
+	if !isDue {
+		return extendRetryAfter(u.deps.Clock.Now(), plan, outcome.RetryAfter), false, nil
 	}
 	passes.isReadFailed = outcome.IsFailed
 	if !outcome.IsFailed {
@@ -266,20 +272,4 @@ func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *ac
 		return plan, true, u.deps.Round.RaiseVaultLimited(ctx, *outcome.Limited, wait)
 	}
 	return plan, true, nil
-}
-
-func readAfterRound(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, completed allRound) (schedule, bool, error) {
-	if completed.isConnected && !completed.isFailed {
-		return readSubscription(ctx, u, plan, passes)
-	}
-	plan, err := recheckSubscription(ctx, u, plan)
-	return plan, completed.isFailed, err
-}
-
-func recheckSubscription(ctx context.Context, u *RunSync, plan schedule) (schedule, error) {
-	if u.deps.Clock.Now().Before(plan.retryAt) {
-		return plan, nil
-	}
-	retryAfter, err := u.deps.Round.RecheckSubscription(ctx)
-	return extendRetryAfter(u.deps.Clock.Now(), plan, retryAfter), err
 }

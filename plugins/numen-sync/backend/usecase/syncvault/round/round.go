@@ -136,23 +136,22 @@ func (r *Round) PassVault(ctx context.Context, vault domain.Vault, isSending, is
 	return finishVault(ctx, r, vault.ID, &failed, isConnected, isRefused)
 }
 
-// ReadSubscription reads what the subscription means for the changes, once per round of passes over every vault that
-// reached a connected vault, and returns how the read ended as the outcome of a pass over no vault.
-func (r *Round) ReadSubscription(ctx context.Context) (ports.PassOutcome, error) {
-	return finishVault(ctx, r, "", readSubscription(ctx, r), true, false)
-}
-
-// RecheckSubscription reads the subscription again while its warning is raised, for a round in which a vault failed or no
-// vault is connected. A read that fails is logged and keeps the warning; the wait its server named is returned.
-func (r *Round) RecheckSubscription(ctx context.Context) (time.Duration, error) {
+// ReadSubscription reads what the subscription means for the changes and returns how the read ended as the outcome of a
+// pass over no vault. The read is due once per round of passes over every vault that reached a connected vault and in
+// which no vault failed. A read that is not due runs only while the warning of the subscription is raised; its failure is
+// logged and fails no round.
+func (r *Round) ReadSubscription(ctx context.Context, isDue bool) (ports.PassOutcome, error) {
+	if isDue {
+		return finishVault(ctx, r, "", readSubscription(ctx, r), true, false)
+	}
+	outcome := ports.PassOutcome{IsFailed: false, IsRefused: false, IsConnected: false, RetryAfter: 0, Limited: nil}
 	if !r.warnings.health.IsRaised(subscriptiondomain.WarningKey) {
-		return 0, ctx.Err()
+		return outcome, ctx.Err()
 	}
-	failed := readSubscription(ctx, r)
-	if err := ctx.Err(); err != nil || failed == nil {
-		return 0, err
+	if failed := readSubscription(ctx, r); failed != nil {
+		outcome.RetryAfter = getRetryAfter(failed.err)
 	}
-	return getRetryAfter(failed.err), nil
+	return outcome, ctx.Err()
 }
 
 func (r *Round) passVault(ctx context.Context, id domain.VaultID, isSending bool) (bool, bool, error) {
