@@ -113,10 +113,10 @@ func (r *Runner) runTask(ctx, runCtx context.Context, program string, call conne
 		Model: call.Options[llm.OptionModel], Reasoning: call.Options[llm.OptionReasoning], ToolsURL: "",
 		Thread: r.threads.get(key), IsKept: key != "",
 	}
-	return r.runSession(ctx, runCtx, key, spec, served, frames)
+	return runSession(ctx, runCtx, r, key, spec, served, frames)
 }
 
-func (r *Runner) runSession(ctx, runCtx context.Context, key string, spec Spec, served ServedTools, frames *turn) (*contract.TaskDone, error) {
+func runSession(ctx, runCtx context.Context, r *Runner, key string, spec Spec, served ServedTools, frames *turn) (*contract.TaskDone, error) {
 	reason, err := r.runTurn(runCtx, spec, served, frames)
 	if spec.Thread != "" && isThreadGone(runCtx, frames, reason, err) {
 		spec.Thread = ""
