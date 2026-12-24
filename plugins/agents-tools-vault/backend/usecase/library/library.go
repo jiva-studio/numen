@@ -20,7 +20,11 @@ import (
 
 var errNoLibrary = errors.New("the plugin was given neither text versions nor a search index")
 
-const chatKind = "chat"
+const (
+	chatKind          = "chat"
+	historyPlugin     = "md.numen.agents.chat.history"
+	historyCollection = "chats"
+)
 
 var (
 	errChatFolder  = errors.New("chat search cannot be combined with a folder")
@@ -133,7 +137,7 @@ func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQu
 }
 
 func getCollectionFilter(in Query) *host.CollectionFilter {
-	filter := &host.CollectionFilter{PluginID: "md.numen.agents.chat.history", Collection: "chats", ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
+	filter := &host.CollectionFilter{PluginID: historyPlugin, Collection: historyCollection, ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
 	if in.IncludeCurrentChat {
 		filter.ExcludeSourceID = ""
 		filter.OnlySourceID = in.CurrentChatID
@@ -160,7 +164,7 @@ func getMatches(found []host.SearchResult, titles map[string]string) ([]Match, e
 
 func getChatMatch(result host.SearchResult) (Match, error) {
 	target := result.Collection
-	if target.PluginID != "md.numen.agents.chat.history" || target.Collection != "chats" || result.Path != "" {
+	if target.PluginID != historyPlugin || target.Collection != historyCollection || result.Path != "" {
 		return Match{}, errInvalidChat
 	}
 	uri, err := chataddress.Format(target.GroupID, target.SourceID)
