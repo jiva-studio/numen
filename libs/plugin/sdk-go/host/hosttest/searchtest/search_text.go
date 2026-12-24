@@ -50,17 +50,18 @@ func (s *Search) SearchText(_ context.Context, query host.SearchResultQuery) ([]
 
 func getSearchSource(result host.SearchResult, query host.SearchResultQuery) (string, bool) {
 	if result.Collection == nil {
-		return result.Path, !query.IncludeCurrentChat && notesdomain.HasPathPrefix(result.Path, query.PathPrefix) &&
+		return result.Path, notesdomain.HasPathPrefix(result.Path, query.PathPrefix) &&
 			hasKind(result.Path, query.Kinds)
 	}
 	id := result.Collection.SourceID
-	if query.PathPrefix != "" || !slices.Contains(query.Kinds, "chat") {
+	filter := query.CollectionFilter
+	if query.PathPrefix != "" || !slices.Contains(query.Kinds, "collection") || filter == nil {
 		return "", false
 	}
-	if query.IncludeCurrentChat {
-		return id, query.RunID != "" && id == query.CurrentChatID && result.Collection.Selector != ""
+	if filter.Collection != result.Collection.Collection || filter.BeforeGroupID != "" {
+		return "", false
 	}
-	return id, id != query.CurrentChatID
+	return id, id != filter.ExcludeSourceID && (filter.OnlySourceID == "" || id == filter.OnlySourceID)
 }
 
 func getSearchLimits(query host.SearchResultQuery) (limit, perSourceLimit int) {
@@ -107,7 +108,7 @@ func (s *Search) SetIndexedResults(results []host.SearchResult) {
 
 func checkKinds(kinds []domain.SourceKind) error {
 	for _, kind := range kinds {
-		if kind != domain.KindNote && kind != domain.KindFile && kind != "chat" {
+		if kind != domain.KindNote && kind != domain.KindFile && kind != "collection" {
 			return fmt.Errorf("invalid source kind %q: use %q or %q", kind, domain.KindNote, domain.KindFile)
 		}
 	}

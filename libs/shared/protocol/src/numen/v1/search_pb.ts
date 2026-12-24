@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/search.proto.
  */
 export const file_numen_v1_search: GenFile = /*@__PURE__*/
-  fileDesc("ChVudW1lbi92MS9zZWFyY2gucHJvdG8SCG51bWVuLnYxIkUKElNlYXJjaE5hbWVzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIRCglzZWFyY2hfaWQYAyABKAkiOwoTU2VhcmNoTmFtZXNSZXNwb25zZRIkCgdtYXRjaGVzGAEgAygLMhMubnVtZW4udjEuTmFtZU1hdGNoIp8BCglOYW1lTWF0Y2gSHAoEbm90ZRgBIAEoCzIOLm51bWVuLnYxLk5vdGUSJwoHaGVhZGluZxgCIAEoCzIRLm51bWVuLnYxLkhlYWRpbmdIAIgBARIfCgZyYW5nZXMYAyADKAsyDy5udW1lbi52MS5SYW5nZRIMCgR0eXBlGAQgASgJEhAKCHRhYl9raW5kGAUgASgJQgoKCF9oZWFkaW5nIu8BChFTZWFyY2hUZXh0UmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIiCgRtb2RlGAMgASgOMhQubnVtZW4udjEuU2VhcmNoTW9kZRIRCglzZWFyY2hfaWQYBCABKAkSDQoFa2luZHMYBSADKAkSEwoLcGF0aF9wcmVmaXgYBiABKAkSGgoScmVzdWx0c19wZXJfc291cmNlGAcgASgFEhcKD2N1cnJlbnRfY2hhdF9pZBgIIAEoCRIcChRpbmNsdWRlX2N1cnJlbnRfY2hhdBgJIAEoCBIOCgZydW5faWQYCiABKAkiKAoTQ2FuY2VsU2VhcmNoUmVxdWVzdBIRCglzZWFyY2hfaWQYASABKAkiFgoUQ2FuY2VsU2VhcmNoUmVzcG9uc2UiYQoSU2VhcmNoVGV4dFJlc3BvbnNlEicKB3Jlc3VsdHMYASADKAsyFi5udW1lbi52MS5TZWFyY2hSZXN1bHQSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUioQMKDFNlYXJjaFJlc3VsdBIMCgRwYXRoGAEgASgJEiEKBG5vdGUYAiABKAsyDi5udW1lbi52MS5Ob3RlSACIAQESDAoEdGV4dBgDIAEoCRIlCgxtYXRjaF9yYW5nZXMYBCADKAsyDy5udW1lbi52MS5SYW5nZRITCgtwbGFjZV9sYWJlbBgFIAEoCRIjCgpieXRlX3JhbmdlGAYgASgLMg8ubnVtZW4udjEuUmFuZ2USEgoKbWF0Y2hfbGluZRgHIAEoBRIMCgR0eXBlGAggASgJEhAKCHNlbGVjdG9yGAogASgJEhAKCHRhYl9raW5kGAsgASgJEgwKBGtpbmQYECABKAkSDQoFdGl0bGUYESABKAkSEgoFc2NvcmUYEiABKAFIAYgBARIVCg1pc193aG9sZV9maWxlGBMgASgIEjoKEWNvbGxlY3Rpb25fdGFyZ2V0GBQgASgLMhoubnVtZW4udjEuQ29sbGVjdGlvblRhcmdldEgCiAEBQgcKBV9ub3RlQggKBl9zY29yZUIUChJfY29sbGVjdGlvbl90YXJnZXQixwEKEENvbGxlY3Rpb25UYXJnZXQSEQoJcGx1Z2luX2lkGAEgASgJEhIKCmNvbGxlY3Rpb24YAiABKAkSEQoJc291cmNlX2lkGAMgASgJEhAKCHNlbGVjdG9yGAQgASgJEhAKCHJldmlzaW9uGAUgASgEEgoKAmF0GAYgASgJEikKC3NvdXJjZV9zcGFuGAcgASgLMg8ubnVtZW4udjEuUmFuZ2VIAIgBARIOCgZhdXRob3IYCCABKAlCDgoMX3NvdXJjZV9zcGFuIhYKFEdldEluZGV4U3RhdHNSZXF1ZXN0Ik4KDkV4dGVuc2lvblN0YXRzEhEKCWV4dGVuc2lvbhgBIAEoCRIUCgxzb3VyY2VfY291bnQYAiABKAMSEwoLY2h1bmtfY291bnQYAyABKAMiiwIKFUdldEluZGV4U3RhdHNSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZyZWNpcGUYAiABKAkSDQoFbW9kZWwYAyABKAkSEgoKZGltZW5zaW9ucxgEIAEoAxITCgtjaHVua19jb3VudBgFIAEoAxIUCgx2ZWN0b3JfY291bnQYBiABKAMSFAoMc291cmNlX2NvdW50GAcgASgDEiwKCmV4dGVuc2lvbnMYCCADKAsyGC5udW1lbi52MS5FeHRlbnNpb25TdGF0cxIWCg5kYXRhYmFzZV9ieXRlcxgJIAEoAxIUCgx2ZWN0b3JfYnl0ZXMYCiABKAMqiAEKClNlYXJjaE1vZGUSGwoXU0VBUkNIX01PREVfVU5TUEVDSUZJRUQQABIVChFTRUFSQ0hfTU9ERV9XT1JEUxABEhcKE1NFQVJDSF9NT0RFX01FQU5JTkcQAhIVChFTRUFSQ0hfTU9ERV9OQU1FUxADEhYKElNFQVJDSF9NT0RFX0hZQlJJRBAEMsUCCg1TZWFyY2hTZXJ2aWNlEkoKC1NlYXJjaE5hbWVzEhwubnVtZW4udjEuU2VhcmNoTmFtZXNSZXF1ZXN0Gh0ubnVtZW4udjEuU2VhcmNoTmFtZXNSZXNwb25zZRJHCgpTZWFyY2hUZXh0EhsubnVtZW4udjEuU2VhcmNoVGV4dFJlcXVlc3QaHC5udW1lbi52MS5TZWFyY2hUZXh0UmVzcG9uc2USTQoMQ2FuY2VsU2VhcmNoEh0ubnVtZW4udjEuQ2FuY2VsU2VhcmNoUmVxdWVzdBoeLm51bWVuLnYxLkNhbmNlbFNlYXJjaFJlc3BvbnNlElAKDUdldEluZGV4U3RhdHMSHi5udW1lbi52MS5HZXRJbmRleFN0YXRzUmVxdWVzdBofLm51bWVuLnYxLkdldEluZGV4U3RhdHNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_note, file_numen_v1_shared]);
+  fileDesc("ChVudW1lbi92MS9zZWFyY2gucHJvdG8SCG51bWVuLnYxIkUKElNlYXJjaE5hbWVzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIRCglzZWFyY2hfaWQYAyABKAkiOwoTU2VhcmNoTmFtZXNSZXNwb25zZRIkCgdtYXRjaGVzGAEgAygLMhMubnVtZW4udjEuTmFtZU1hdGNoIp8BCglOYW1lTWF0Y2gSHAoEbm90ZRgBIAEoCzIOLm51bWVuLnYxLk5vdGUSJwoHaGVhZGluZxgCIAEoCzIRLm51bWVuLnYxLkhlYWRpbmdIAIgBARIfCgZyYW5nZXMYAyADKAsyDy5udW1lbi52MS5SYW5nZRIMCgR0eXBlGAQgASgJEhAKCHRhYl9raW5kGAUgASgJQgoKCF9oZWFkaW5nIoYCChFTZWFyY2hUZXh0UmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIiCgRtb2RlGAMgASgOMhQubnVtZW4udjEuU2VhcmNoTW9kZRIRCglzZWFyY2hfaWQYBCABKAkSDQoFa2luZHMYBSADKAkSEwoLcGF0aF9wcmVmaXgYBiABKAkSGgoScmVzdWx0c19wZXJfc291cmNlGAcgASgFEjoKEWNvbGxlY3Rpb25fZmlsdGVyGAggASgLMhoubnVtZW4udjEuQ29sbGVjdGlvbkZpbHRlckgAiAEBQhQKEl9jb2xsZWN0aW9uX2ZpbHRlckoECAkQCkoECAoQCyJyChBDb2xsZWN0aW9uRmlsdGVyEhIKCmNvbGxlY3Rpb24YASABKAkSGQoRZXhjbHVkZV9zb3VyY2VfaWQYAiABKAkSFgoOb25seV9zb3VyY2VfaWQYAyABKAkSFwoPYmVmb3JlX2dyb3VwX2lkGAQgASgJIigKE0NhbmNlbFNlYXJjaFJlcXVlc3QSEQoJc2VhcmNoX2lkGAEgASgJIhYKFENhbmNlbFNlYXJjaFJlc3BvbnNlImEKElNlYXJjaFRleHRSZXNwb25zZRInCgdyZXN1bHRzGAEgAygLMhYubnVtZW4udjEuU2VhcmNoUmVzdWx0EiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIqEDCgxTZWFyY2hSZXN1bHQSDAoEcGF0aBgBIAEoCRIhCgRub3RlGAIgASgLMg4ubnVtZW4udjEuTm90ZUgAiAEBEgwKBHRleHQYAyABKAkSJQoMbWF0Y2hfcmFuZ2VzGAQgAygLMg8ubnVtZW4udjEuUmFuZ2USEwoLcGxhY2VfbGFiZWwYBSABKAkSIwoKYnl0ZV9yYW5nZRgGIAEoCzIPLm51bWVuLnYxLlJhbmdlEhIKCm1hdGNoX2xpbmUYByABKAUSDAoEdHlwZRgIIAEoCRIQCghzZWxlY3RvchgKIAEoCRIQCgh0YWJfa2luZBgLIAEoCRIMCgRraW5kGBAgASgJEg0KBXRpdGxlGBEgASgJEhIKBXNjb3JlGBIgASgBSAGIAQESFQoNaXNfd2hvbGVfZmlsZRgTIAEoCBI6ChFjb2xsZWN0aW9uX3RhcmdldBgUIAEoCzIaLm51bWVuLnYxLkNvbGxlY3Rpb25UYXJnZXRIAogBAUIHCgVfbm90ZUIICgZfc2NvcmVCFAoSX2NvbGxlY3Rpb25fdGFyZ2V0IscBChBDb2xsZWN0aW9uVGFyZ2V0EhEKCXBsdWdpbl9pZBgBIAEoCRISCgpjb2xsZWN0aW9uGAIgASgJEhEKCXNvdXJjZV9pZBgDIAEoCRIQCghzZWxlY3RvchgEIAEoCRIQCghyZXZpc2lvbhgFIAEoBBIKCgJhdBgGIAEoCRIpCgtzb3VyY2Vfc3BhbhgHIAEoCzIPLm51bWVuLnYxLlJhbmdlSACIAQESDgoGYXV0aG9yGAggASgJQg4KDF9zb3VyY2Vfc3BhbiIWChRHZXRJbmRleFN0YXRzUmVxdWVzdCJOCg5FeHRlbnNpb25TdGF0cxIRCglleHRlbnNpb24YASABKAkSFAoMc291cmNlX2NvdW50GAIgASgDEhMKC2NodW5rX2NvdW50GAMgASgDIosCChVHZXRJbmRleFN0YXRzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGcmVjaXBlGAIgASgJEg0KBW1vZGVsGAMgASgJEhIKCmRpbWVuc2lvbnMYBCABKAMSEwoLY2h1bmtfY291bnQYBSABKAMSFAoMdmVjdG9yX2NvdW50GAYgASgDEhQKDHNvdXJjZV9jb3VudBgHIAEoAxIsCgpleHRlbnNpb25zGAggAygLMhgubnVtZW4udjEuRXh0ZW5zaW9uU3RhdHMSFgoOZGF0YWJhc2VfYnl0ZXMYCSABKAMSFAoMdmVjdG9yX2J5dGVzGAogASgDKogBCgpTZWFyY2hNb2RlEhsKF1NFQVJDSF9NT0RFX1VOU1BFQ0lGSUVEEAASFQoRU0VBUkNIX01PREVfV09SRFMQARIXChNTRUFSQ0hfTU9ERV9NRUFOSU5HEAISFQoRU0VBUkNIX01PREVfTkFNRVMQAxIWChJTRUFSQ0hfTU9ERV9IWUJSSUQQBDLFAgoNU2VhcmNoU2VydmljZRJKCgtTZWFyY2hOYW1lcxIcLm51bWVuLnYxLlNlYXJjaE5hbWVzUmVxdWVzdBodLm51bWVuLnYxLlNlYXJjaE5hbWVzUmVzcG9uc2USRwoKU2VhcmNoVGV4dBIbLm51bWVuLnYxLlNlYXJjaFRleHRSZXF1ZXN0GhwubnVtZW4udjEuU2VhcmNoVGV4dFJlc3BvbnNlEk0KDENhbmNlbFNlYXJjaBIdLm51bWVuLnYxLkNhbmNlbFNlYXJjaFJlcXVlc3QaHi5udW1lbi52MS5DYW5jZWxTZWFyY2hSZXNwb25zZRJQCg1HZXRJbmRleFN0YXRzEh4ubnVtZW4udjEuR2V0SW5kZXhTdGF0c1JlcXVlc3QaHy5udW1lbi52MS5HZXRJbmRleFN0YXRzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_note, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.SearchNamesRequest
@@ -154,7 +154,7 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
   searchId: string;
 
   /**
-   * The source kinds to search. The window accepts "note", "file" and "chat".
+   * The source kinds to search. A collection filter restricts the collection kind.
    * An empty list keeps the window's file and note scope.
    *
    * @generated from field: repeated string kinds = 5;
@@ -179,23 +179,11 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
   resultsPerSource: number;
 
   /**
-   * The active chat is excluded before ranking unless earlier turns are requested.
+   * The host resolves the owner from the caller's authorized collection.
    *
-   * @generated from field: string current_chat_id = 8;
+   * @generated from field: optional numen.v1.CollectionFilter collection_filter = 8;
    */
-  currentChatId: string;
-
-  /**
-   * @generated from field: bool include_current_chat = 9;
-   */
-  includeCurrentChat: boolean;
-
-  /**
-   * An earlier-turn search stops before this run.
-   *
-   * @generated from field: string run_id = 10;
-   */
-  runId: string;
+  collectionFilter?: CollectionFilter | undefined;
 };
 
 /**
@@ -204,6 +192,42 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
  */
 export const SearchTextRequestSchema: GenMessage<SearchTextRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_search, 3);
+
+/**
+ * @generated from message numen.v1.CollectionFilter
+ */
+export type CollectionFilter = Message<"numen.v1.CollectionFilter"> & {
+  /**
+   * @generated from field: string collection = 1;
+   */
+  collection: string;
+
+  /**
+   * Exclude one source before ranking.
+   *
+   * @generated from field: string exclude_source_id = 2;
+   */
+  excludeSourceId: string;
+
+  /**
+   * Restrict the search to one source and groups before the anchor.
+   *
+   * @generated from field: string only_source_id = 3;
+   */
+  onlySourceId: string;
+
+  /**
+   * @generated from field: string before_group_id = 4;
+   */
+  beforeGroupId: string;
+};
+
+/**
+ * Describes the message numen.v1.CollectionFilter.
+ * Use `create(CollectionFilterSchema)` to create a new message.
+ */
+export const CollectionFilterSchema: GenMessage<CollectionFilter> = /*@__PURE__*/
+  messageDesc(file_numen_v1_search, 4);
 
 /**
  * @generated from message numen.v1.CancelSearchRequest
@@ -220,7 +244,7 @@ export type CancelSearchRequest = Message<"numen.v1.CancelSearchRequest"> & {
  * Use `create(CancelSearchRequestSchema)` to create a new message.
  */
 export const CancelSearchRequestSchema: GenMessage<CancelSearchRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 4);
+  messageDesc(file_numen_v1_search, 5);
 
 /**
  * @generated from message numen.v1.CancelSearchResponse
@@ -233,7 +257,7 @@ export type CancelSearchResponse = Message<"numen.v1.CancelSearchResponse"> & {
  * Use `create(CancelSearchResponseSchema)` to create a new message.
  */
 export const CancelSearchResponseSchema: GenMessage<CancelSearchResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 5);
+  messageDesc(file_numen_v1_search, 6);
 
 /**
  * @generated from message numen.v1.SearchTextResponse
@@ -257,7 +281,7 @@ export type SearchTextResponse = Message<"numen.v1.SearchTextResponse"> & {
  * Use `create(SearchTextResponseSchema)` to create a new message.
  */
 export const SearchTextResponseSchema: GenMessage<SearchTextResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 6);
+  messageDesc(file_numen_v1_search, 7);
 
 /**
  * SearchResult is what a search returns: the text around a hit, and where it came
@@ -388,7 +412,7 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
  * Use `create(SearchResultSchema)` to create a new message.
  */
 export const SearchResultSchema: GenMessage<SearchResult> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 7);
+  messageDesc(file_numen_v1_search, 8);
 
 /**
  * CollectionTarget identifies the source and passage independently of any file.
@@ -450,7 +474,7 @@ export type CollectionTarget = Message<"numen.v1.CollectionTarget"> & {
  * Use `create(CollectionTargetSchema)` to create a new message.
  */
 export const CollectionTargetSchema: GenMessage<CollectionTarget> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 8);
+  messageDesc(file_numen_v1_search, 9);
 
 /**
  * @generated from message numen.v1.GetIndexStatsRequest
@@ -463,7 +487,7 @@ export type GetIndexStatsRequest = Message<"numen.v1.GetIndexStatsRequest"> & {
  * Use `create(GetIndexStatsRequestSchema)` to create a new message.
  */
 export const GetIndexStatsRequestSchema: GenMessage<GetIndexStatsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 9);
+  messageDesc(file_numen_v1_search, 10);
 
 /**
  * ExtensionStats is the sources of one file extension and the chunks they hold.
@@ -496,7 +520,7 @@ export type ExtensionStats = Message<"numen.v1.ExtensionStats"> & {
  * Use `create(ExtensionStatsSchema)` to create a new message.
  */
 export const ExtensionStatsSchema: GenMessage<ExtensionStats> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 10);
+  messageDesc(file_numen_v1_search, 11);
 
 /**
  * @generated from message numen.v1.GetIndexStatsResponse
@@ -570,7 +594,7 @@ export type GetIndexStatsResponse = Message<"numen.v1.GetIndexStatsResponse"> & 
  * Use `create(GetIndexStatsResponseSchema)` to create a new message.
  */
 export const GetIndexStatsResponseSchema: GenMessage<GetIndexStatsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_search, 11);
+  messageDesc(file_numen_v1_search, 12);
 
 /**
  * SearchMode is how a search is asked. Each mode is an order of its own, and a
