@@ -686,6 +686,41 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
+  it('keeps the last color mode when an earlier write of the same mode fails', async () => {
+    let releaseFirst = (): void => undefined
+    const firstWrite = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    let isFirst = true
+    const core = answerWith({
+      ...THEMES_CORE,
+      WriteAppearance: async () => {
+        if (!isFirst) return {}
+        isFirst = false
+        await firstWrite
+        return { error: 'ERROR_CODE_BODY_UNWRITABLE', detail: 'the settings file is read-only' }
+      },
+    })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await openSettings(app)
+    await tap(app, '[data-testid="settings-appearance"]')
+    for (const choice of ['Dark', 'Light', 'Dark']) {
+      await tap(app, '[data-testid="color-mode"]')
+      getSheetButton(choice).click()
+      await flushPromises()
+    }
+    releaseFirst()
+    await flushPromises()
+    expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
+    expect(app.get('[data-testid="color-mode"]').text()).toContain('Dark')
+    expect(core.getBodies('WriteAppearance').map((body) => body.mode)).toEqual([
+      'MODE_DARK',
+      'MODE_DARK',
+    ])
+    app.unmount()
+  })
+
   it('restores the saved color mode on startup and after a failed change', async () => {
     answerWith({
       ...THEMES_CORE,

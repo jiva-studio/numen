@@ -84,6 +84,7 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
   const appearance = await client.getAppearance()
   const mode = ref(appearance.mode)
   let savedMode = appearance.mode
+  let modeRevision = 0
   // The theme's stylesheet follows the mode and can pin a single palette.
   drawMode(mode.value)
   let applied = appearance.applied
@@ -123,15 +124,15 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
     }
   }
 
-  async function saveMode(next: ThemeMode): Promise<void> {
-    if (next !== mode.value) return
+  async function saveMode(next: ThemeMode, revision: number): Promise<void> {
+    if (revision !== modeRevision) return
     try {
       const written = await client.writeAppearance(applied, next)
       if (!written.ok) throw new Error(written.error.message)
       savedMode = next
     } catch (error) {
       reportFailure(error)
-      if (next !== mode.value) return
+      if (revision !== modeRevision) return
       mode.value = savedMode
       drawMode(savedMode)
     }
@@ -145,7 +146,8 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
       if (next === mode.value) return
       mode.value = next
       drawMode(next)
-      turn = turn.then(() => saveMode(next))
+      const revision = ++modeRevision
+      turn = turn.then(() => saveMode(next, revision))
     },
     list: appearance.themes
       .filter((one) => one.name !== NUMEN_THEME)
