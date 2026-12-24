@@ -117,10 +117,17 @@ func TestPublicationIncludesSettledPartialAnswersWithoutErrors(t *testing.T) {
 
 func TestPublicationSkipsAnInterruptedAnswerWithoutText(t *testing.T) {
 	q, a := createPublicationQueue(t)
-	start := sendPublication(t, q)
+	sendPublication(t, q)
 	finishPublication(t, a, "", conversation.Interrupted, "")
-	if job := sendPublication(t, q); len(job.Sources) != 0 || job.Revision <= start.Revision {
-		t.Fatalf("interrupted reply: %+v", job)
+	worked, err := q.publishNext(t.Context(), func(_ context.Context, job publication) error {
+		t.Fatalf("published an empty reply: %+v", job)
+		return nil
+	})
+	if !worked || err != nil {
+		t.Fatalf("interrupted reply: worked=%v, error=%v", worked, err)
+	}
+	if worked, err := q.publishNext(t.Context(), nil); worked || err != nil {
+		t.Fatalf("interrupted reply retried: worked=%v, error=%v", worked, err)
 	}
 }
 
