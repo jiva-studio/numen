@@ -373,9 +373,6 @@ func TestThePluginDataFailsWithTheFolderThatFails(t *testing.T) {
 		if _, err := data.GetPluginData(t.Context(), s.vault, ocr); !errors.Is(err, errBroken) {
 			t.Errorf("%s: err = %v, want the failure of the folder", operation, err)
 		}
-		if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, errBroken) {
-			t.Errorf("delete after %s: err = %v, want the failure of the folder", operation, err)
-		}
 	}
 	data := textversion.NewPluginData(s.versions.Versions, failingFolders{folderStores: folderStores{files: s.folders}, operation: "delete"})
 

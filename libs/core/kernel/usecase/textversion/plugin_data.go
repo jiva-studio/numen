@@ -53,27 +53,19 @@ func (u *PluginData) WithSourceRemoval(get func() SourceRemoval) *PluginData {
 
 // GetPluginData is the size of the plugin's folder in the vault.
 func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID string) (plugin.DataSize, error) {
-	files, err := u.listFiles(ctx, v, pluginID)
+	store, err := u.stores.Open(v, pluginID)
 	if err != nil {
 		return plugin.DataSize{}, err
+	}
+	files, err := store.List(ctx)
+	if err != nil {
+		return plugin.DataSize{}, fmt.Errorf("list the folder of %s: %w", pluginID, err)
 	}
 	size := plugin.DataSize{FileCount: len(files)}
 	for _, one := range files {
 		size.ByteCount += one.Size
 	}
 	return size, nil
-}
-
-func (u *PluginData) listFiles(ctx context.Context, v domain.Vault, pluginID string) ([]plugin.StoreFile, error) {
-	store, err := u.stores.Open(v, pluginID)
-	if err != nil {
-		return nil, err
-	}
-	files, err := store.List(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list the folder of %s: %w", pluginID, err)
-	}
-	return files, nil
 }
 
 // DeletePluginData deletes the plugin's folder in the vault and the records of
