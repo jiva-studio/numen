@@ -1,2 +1,2 @@
 export { createSearchCore } from './api/search'
-export type { NameMatch, PluginTarget, SearchDeps, SearchMode, SearchResult } from './lib/types'
+export type { NameMatch, PluginTarget, SearchDeps, SearchResult } from './lib/types'
