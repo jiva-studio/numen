@@ -228,10 +228,10 @@ func TestPublicationReadsLongRepliesByStableSelector(t *testing.T) {
 		locator := publicationLocator{ChatID: job.ChatID, Generation: job.Generation, Revision: job.Revision,
 			Selector: part.Selector, Start: part.Start, Length: len(part.Text), Hash: part.Hash}
 		got, err := q.readFragment(t.Context(), locator)
-		if err != nil || !utf8.ValidString(got) || part.Selector != publicationAnswer || part.Start != read.Len() {
+		if err != nil || !utf8.ValidString(got.Text) || part.Selector != publicationAnswer || part.Start != read.Len() {
 			t.Fatalf("fragment %d: %v", part.Start, err)
 		}
-		read.WriteString(got)
+		read.WriteString(got.Text)
 	}
 	if read.String() != text {
 		t.Fatal("reply changed in transit")

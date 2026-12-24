@@ -97,8 +97,8 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 		part := update.Fragments[0]
 		locator = ports.Locator{ChatID: update.ChatID, Generation: update.Generation, Revision: update.Revision,
 			Selector: part.Selector, Start: part.Start, Length: len(part.Text), Hash: part.Hash}
-		if got, err := v.ReadFragment(ctx, update.VaultID, locator); err != nil || got != part.Text {
-			t.Fatalf("active locator: %q, %v", got, err)
+		if got, err := v.ReadFragment(ctx, update.VaultID, locator); err != nil || got.Text != part.Text {
+			t.Fatalf("active locator: %+v, %v", got, err)
 		}
 		v.Configure(map[string]string{"searchEnabled": "false"})
 		return nil

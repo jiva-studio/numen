@@ -23,5 +23,6 @@ type ReadRequest struct {
 
 // ReadResponse contains one text per locator, in request order.
 type ReadResponse struct {
-	Texts []string `json:"texts"`
+	Texts  []string `json:"texts"`
+	Titles []string `json:"titles"`
 }

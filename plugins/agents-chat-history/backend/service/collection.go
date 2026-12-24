@@ -24,25 +24,26 @@ func (h *histories) readFragments(w http.ResponseWriter, r *http.Request) {
 	}
 	preference := h.vaults.GetSearchPreference()
 	texts := make([]string, len(req.Locators))
+	titles := make([]string, len(req.Locators))
 	for i, locator := range req.Locators {
 		value, ok := chatwire.ReadLocator(locator)
 		if !ok {
 			http.Error(w, "invalid locator", http.StatusBadRequest)
 			return
 		}
-		text, err := h.vaults.ReadFragment(r.Context(), req.VaultID, value)
+		fragment, err := h.vaults.ReadFragment(r.Context(), req.VaultID, value)
 		if err != nil {
 			http.Error(w, "unavailable passage", http.StatusPreconditionFailed)
 			return
 		}
-		texts[i] = text
+		texts[i], titles[i] = fragment.Text, fragment.Title
 	}
 	if !h.vaults.CanPublish(preference) || r.Context().Err() != nil {
 		http.Error(w, "search disabled", http.StatusPreconditionFailed)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(collection.ReadResponse{Texts: texts}); err != nil {
+	if err := json.NewEncoder(w).Encode(collection.ReadResponse{Texts: texts, Titles: titles}); err != nil {
 		return
 	}
 }

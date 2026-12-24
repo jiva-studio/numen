@@ -11,49 +11,58 @@ import (
 
 type publicationLocator ports.Locator
 
+type FragmentRead struct {
+	Text  string
+	Title string
+}
+
 // ReadFragment validates a locator against an open vault and its current generation.
-func (v *Vaults) ReadFragment(ctx context.Context, vaultID string, locator ports.Locator) (string, error) {
+func (v *Vaults) ReadFragment(ctx context.Context, vaultID string, locator ports.Locator) (FragmentRead, error) {
 	v.mu.Lock()
 	q, preference := v.queues[vaultID], v.search
 	v.mu.Unlock()
 	if q == nil || !preference.IsEnabled || v.isClosed() {
-		return "", conversation.ErrConflict
+		return FragmentRead{}, conversation.ErrConflict
 	}
 	text, err := q.readFragment(ctx, publicationLocator(locator))
 	if err != nil {
-		return "", err
+		return FragmentRead{}, err
 	}
 	if !v.CanPublish(preference) || v.isClosed() {
-		return "", conversation.ErrConflict
+		return FragmentRead{}, conversation.ErrConflict
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return FragmentRead{}, err
 	}
 	return text, nil
 }
 
-func (q *publicationQueue) readFragment(ctx context.Context, locator publicationLocator) (string, error) {
+func (q *publicationQueue) readFragment(ctx context.Context, locator publicationLocator) (FragmentRead, error) {
 	q.mu.Lock()
 	generation, state := q.generation, q.accepted[locator.ChatID]
 	q.mu.Unlock()
 	if generation == 0 || generation != locator.Generation {
-		return "", conversation.ErrConflict
+		return FragmentRead{}, conversation.ErrConflict
 	}
 	return readCurrentFragment(ctx, q.source, locator, state)
 }
 
-func readCurrentFragment(ctx context.Context, a publicationSource, locator publicationLocator, state publicationState) (string, error) {
+func readCurrentFragment(ctx context.Context, a publicationSource, locator publicationLocator, state publicationState) (FragmentRead, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
-		return "", err
+		return FragmentRead{}, err
 	}
 	chat, ok := catalog.Chats[locator.ChatID]
 	if !ok || !locator.isCurrent(chat, state) {
-		return "", conversation.ErrConflict
+		return FragmentRead{}, conversation.ErrConflict
 	}
-	return readVisibleText(ctx, a.records, chat, locator)
+	text, err := readVisibleText(ctx, a.records, chat, locator)
+	if err != nil {
+		return FragmentRead{}, err
+	}
+	return FragmentRead{Text: text, Title: chat.Summary.Title}, nil
 }
 
 func (l publicationLocator) isCurrent(chat conversation.Chat, state publicationState) bool {

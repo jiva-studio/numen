@@ -25,7 +25,8 @@ type Search struct {
 // the source.
 func (s Search) SearchText(ctx context.Context, v domain.Vault, q plugin.SearchResultQuery) ([]domain.SearchResult, error) {
 	return s.TextSearch.Execute(ctx, v, search.SearchResultQuery{
-		Query: q.Query, Limit: q.Limit, ResultsPerSource: q.ResultsPerSource, Kinds: q.Kinds, PathPrefix: q.PathPrefix,
+		ChatScope: q.ChatScope,
+		Query:     q.Query, Limit: q.Limit, ResultsPerSource: q.ResultsPerSource, Kinds: q.Kinds, PathPrefix: q.PathPrefix,
 	})
 }
 

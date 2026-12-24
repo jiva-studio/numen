@@ -83,14 +83,39 @@ func NewFindText(finds Search, notes noteport.NoteRefs, types noteport.NoteTypes
 // Execute searches the way `mode` names while the query is being typed, and returns at most `limit` search results.
 // A blank query returns nothing.
 func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mode Mode, limit int) (FindTextOutput, error) {
-	if strings.TrimSpace(query) == "" {
+	return u.ExecuteScoped(ctx, v, WindowQuery{Query: query, Mode: mode, Limit: limit})
+}
+
+// WindowQuery limits the search to the source kinds selected by the window.
+type WindowQuery struct {
+	Query            string
+	Mode             Mode
+	Limit            int
+	Kinds            []domain.SourceKind
+	ResultsPerSource int
+	PathPrefix       string
+}
+
+// ExecuteScoped reads the requested sources and resolves metadata for file hits.
+func (u *FindText) ExecuteScoped(ctx context.Context, v domain.Vault, q WindowQuery) (FindTextOutput, error) {
+	if strings.TrimSpace(q.Query) == "" {
 		return FindTextOutput{}, nil
 	}
-	found, err := u.finds.Execute(ctx, v, query, GetTypingParameters(mode, clampWindowLimit(limit)))
+	parameters := GetTypingParameters(q.Mode, clampWindowLimit(q.Limit))
+	parameters.Kinds = q.Kinds
+	parameters.PathPrefix = q.PathPrefix
+	if q.ResultsPerSource > 0 {
+		parameters.Each = min(q.ResultsPerSource, parameters.Limit)
+	}
+	found, err := u.finds.Execute(ctx, v, q.Query, parameters)
 	if err != nil {
 		return FindTextOutput{}, err
 	}
+	output := FindTextOutput{Results: found, Snippets: cutSnippets(found, q.Query)}
 	sources := getResultPaths(found)
+	if len(sources) == 0 {
+		return output, nil
+	}
 	notes, err := u.notes.GetNotes(ctx, v.ID, sources)
 	if err != nil {
 		return FindTextOutput{}, err
@@ -103,13 +128,17 @@ func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mo
 	if err != nil {
 		return FindTextOutput{}, err
 	}
-	return FindTextOutput{Results: found, Snippets: cutSnippets(found, query), Notes: notes, Types: types, TabKinds: kinds}, nil
+	output.Notes, output.Types, output.TabKinds = notes, types, kinds
+	return output, nil
 }
 
 func getResultPaths(found []domain.SearchResult) []string {
 	observed := make(map[string]bool, len(found))
 	out := make([]string, 0, len(found))
 	for _, p := range found {
+		if p.Collection != nil || p.Path == "" {
+			continue
+		}
 		if observed[p.Path] {
 			continue
 		}

@@ -1,5 +1,28 @@
 package domain
 
+import "time"
+
+// CollectionTarget identifies a passage returned by its owning plugin.
+type CollectionTarget struct {
+	PluginID   string
+	Collection string
+	SourceID   string
+	Selector   string
+	Title      string
+	Author     string
+	Revision   uint64
+	At         time.Time
+	Span       UnitRange
+}
+
+// ChatScope excludes the active chat by default. An explicit earlier-turn search
+// requires the active run as its upper bound.
+type ChatScope struct {
+	CurrentID string
+	RunID     string
+	IsEarlier bool
+}
+
 // ChunkID names one chunk of one source. The index assigns and resolves it; nothing
 // here interprets its spelling.
 type ChunkID string
@@ -15,6 +38,8 @@ type ChunkID string
 // words in this place, positive and comparable only within one query. Each is nil when its
 // search did not reach the place; a similarity of zero or below is a value.
 type SearchResult struct {
+	Collection *CollectionTarget
+
 	ChunkID ChunkID
 
 	Path string
