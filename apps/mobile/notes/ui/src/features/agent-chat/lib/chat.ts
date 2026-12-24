@@ -174,6 +174,35 @@ export function getChatTitle(text: string): string {
   return text.length > 34 ? `${text.slice(0, 32)}…` : text
 }
 
+function putTurn(turns: readonly ChatTurn[], next: ChatTurn) {
+  const index = next.messageId ? turns.findIndex((turn) => turn.messageId === next.messageId) : -1
+  if (index < 0) return [...turns, next]
+  const updated = turns.slice()
+  updated[index] = next
+  return updated
+}
+
+export function updateChat(
+  chats: readonly Chat[],
+  now: string,
+  update: { chatId: string; text: string; turn: ChatTurn },
+): readonly Chat[] {
+  const { chatId, text, turn } = update
+  const exists = chats.some((chat) => chat.id === chatId)
+  return exists
+    ? chats.map((chat) =>
+        chat.id === chatId
+          ? {
+              ...chat,
+              title: chat.turns.length ? chat.title : getChatTitle(text),
+              when: now,
+              turns: putTurn(chat.turns, turn),
+            }
+          : chat,
+      )
+    : [{ id: chatId, title: getChatTitle(text), when: now, turns: [turn] }, ...chats]
+}
+
 /** Lists the models of the agent, the one it uses by default first, or says why it cannot. */
 export type ListModels = () => Promise<Result<readonly AgentModel[], string>>
 

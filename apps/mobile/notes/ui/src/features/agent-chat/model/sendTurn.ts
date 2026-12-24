@@ -3,7 +3,7 @@ import type { Clock } from '@numen/ui'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import {
-  getChatTitle,
+  updateChat,
   type AgentModel,
   type AgentScreenContext,
   type Ask,
@@ -88,35 +88,6 @@ async function prepareTurn(
   if (!reserved.ok) return reserved
   const writer = reserved.value
   return asValue({ question: { ...question, runId: writer.runId }, writer })
-}
-
-function putTurn(turns: readonly ChatTurn[], next: ChatTurn) {
-  const index = next.messageId ? turns.findIndex((turn) => turn.messageId === next.messageId) : -1
-  if (index < 0) return [...turns, next]
-  const updated = turns.slice()
-  updated[index] = next
-  return updated
-}
-
-function updateChat(
-  chats: readonly Chat[],
-  now: string,
-  update: { chatId: string; text: string; turn: ChatTurn },
-): readonly Chat[] {
-  const { chatId, text, turn } = update
-  const exists = chats.some((chat) => chat.id === chatId)
-  return exists
-    ? chats.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              title: chat.turns.length ? chat.title : getChatTitle(text),
-              when: now,
-              turns: putTurn(chat.turns, turn),
-            }
-          : chat,
-      )
-    : [{ id: chatId, title: getChatTitle(text), when: now, turns: [turn] }, ...chats]
 }
 
 export function createTurnSender(
