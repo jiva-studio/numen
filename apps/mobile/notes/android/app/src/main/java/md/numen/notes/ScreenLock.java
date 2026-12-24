@@ -16,9 +16,18 @@ import java.util.concurrent.Executor;
  * the recovery words the core keeps only after it passed.
  */
 final class ScreenLock {
+    /** How a request for the screen lock ended. */
+    enum Outcome {
+        PASSED,
+        CANCELED,
+        FAILED
+    }
+
     /** What becomes of one request for the screen lock. */
     interface Answer {
         void pass();
+
+        void cancel();
 
         void fail(String reason);
     }
@@ -52,9 +61,35 @@ final class ScreenLock {
 
             @Override
             public void onAuthenticationError(int code, CharSequence reason) {
+                if (getPromptOutcome(code) == Outcome.CANCELED) {
+                    answer.cancel();
+                    return;
+                }
                 answer.fail(reason == null ? "the screen lock did not pass" : reason.toString());
             }
         });
+    }
+
+    /**
+     * Reads an error code of the system prompt. The system ends the prompt with BIOMETRIC_ERROR_CANCELED when, for
+     * example, the phone is locked or another user takes over: nobody failed to unlock it.
+     */
+    @TargetApi(Build.VERSION_CODES.P)
+    static Outcome getPromptOutcome(int errorCode) {
+        return switch (errorCode) {
+            case BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_CANCELED ->
+                    Outcome.CANCELED;
+            default -> Outcome.FAILED;
+        };
+    }
+
+    /** Reads the result code of the screen of createConfirmIntent. */
+    static Outcome getConfirmOutcome(int resultCode) {
+        return switch (resultCode) {
+            case Activity.RESULT_OK -> Outcome.PASSED;
+            case Activity.RESULT_CANCELED -> Outcome.CANCELED;
+            default -> Outcome.FAILED;
+        };
     }
 
     /** The screen that asks for the PIN, pattern or password before API 30, or null on a phone with no screen lock. */

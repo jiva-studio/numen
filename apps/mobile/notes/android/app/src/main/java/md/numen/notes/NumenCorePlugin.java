@@ -47,6 +47,7 @@ public class NumenCorePlugin extends Plugin {
     private static final String MICROPHONE = "microphone";
     private static final String MICROPHONE_DENIED = "microphone-denied";
     private static final String NO_APP = "no-app";
+    private static final String SCREEN_LOCK_CANCELED = "screen-lock-canceled";
     private static final String SUSPEND_WORK = "md.numen.notes.suspend";
 
     private static final CoreHolder<core.Core_> CORE_HOLDER = new CoreHolder<>(core.Core::newCore);
@@ -264,7 +265,10 @@ public class NumenCorePlugin extends Plugin {
         }
     }
 
-    /** Resolves once the screen lock passed, at once on a phone with no screen lock, and rejects when it did not pass. */
+    /**
+     * Resolves once the screen lock passed, at once on a phone with no screen lock, and rejects when it did not pass, with
+     * "screen-lock-canceled" when the person canceled it.
+     */
     @PluginMethod
     public void checkScreenLock(PluginCall call) {
         askScreenLock(call, call::resolve);
@@ -331,11 +335,20 @@ public class NumenCorePlugin extends Plugin {
     private void onScreenLockResult(PluginCall call, ActivityResult result) {
         Runnable passed = afterScreenLock;
         afterScreenLock = null;
-        if (result.getResultCode() != Activity.RESULT_OK || passed == null) {
+        ScreenLock.Outcome outcome = ScreenLock.getConfirmOutcome(result.getResultCode());
+        if (outcome == ScreenLock.Outcome.CANCELED) {
+            rejectCanceledScreenLock(call);
+            return;
+        }
+        if (outcome != ScreenLock.Outcome.PASSED || passed == null) {
             call.reject("the screen lock did not pass");
             return;
         }
         SCREEN_LOCK_EXECUTOR.execute(passed);
+    }
+
+    private static void rejectCanceledScreenLock(PluginCall call) {
+        call.reject("the screen lock was canceled", SCREEN_LOCK_CANCELED);
     }
 
     private void askScreenLock(PluginCall call, Runnable passed) {
@@ -348,6 +361,11 @@ public class NumenCorePlugin extends Plugin {
                 @Override
                 public void pass() {
                     passed.run();
+                }
+
+                @Override
+                public void cancel() {
+                    rejectCanceledScreenLock(call);
                 }
 
                 @Override

@@ -1,4 +1,4 @@
-/** The words of a purchase in the store of the phone; those of the backup are the desktop's. */
+/** The words of a purchase in the store of the phone. */
 import type { PurchaseNoticeReason } from './model/purchaseNotice'
 
 export const WORDS = {
@@ -33,7 +33,4 @@ export const WORDS = {
     },
   } satisfies Record<PurchaseNoticeReason, { title: string; text: string }>,
   ok: 'OK',
-  backupFirstTitle: 'Back up your identity first',
-  backupFirstText:
-    'Numen Sync and subscriptions belong to your identity. Without a backup, losing this device loses them.',
 } as const

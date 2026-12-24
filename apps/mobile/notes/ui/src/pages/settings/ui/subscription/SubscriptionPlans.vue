@@ -4,16 +4,14 @@
  * list, the yearly one with its saving, and the prices change in place. Each plan says what it gives in a month; the
  * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
  * subscription renews by itself and how to cancel it; its button starts the purchase, and no plan takes a tap while one
- * runs. A phone whose identity has no backup is asked for the check of the recovery words before Google opens. The prices
- * are of Google Play: a placeholder stands for the plans until they are known, and a card says why none can be bought.
- * A Google account that already pays for another identity is offered no plans.
+ * runs. The prices are of Google Play: a placeholder stands for the plans until they are known, and a card says why none
+ * can be bought. A Google account that already pays for another identity is offered no plans.
  */
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import {
   PurchaseNoticeCard,
-  STORE_PURCHASE_WORDS,
   useOfferRefresh,
   type OfferedPlan,
 } from '@/features/store-purchase'
@@ -25,13 +23,9 @@ import PlansPlaceholder from './PlansPlaceholder.vue'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ sub: SubscriptionState }>()
 
-/* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ 'open-words': [] }>()
-
 /* --------------------------------- State ---------------------------------- */
 const { isYearly } = props.sub.state
-const { offers, notice, isPaidForOtherIdentity, isBusy, backup } = props.sub.purchase
-const { isAsked: isBackupAsked } = backup
+const { offers, notice, isPaidForOtherIdentity, isBusy } = props.sub.purchase
 const plans = computed(() => offers.value ?? [])
 const asked = shallowRef<OfferedPlan | null>(null)
 const isChange = computed(() => props.sub.state.subscription.value?.state === 'active')
@@ -105,16 +99,6 @@ function isCurrent(plan: OfferedPlan): boolean {
     :done-label="isChange ? WORDS.switchTo(askedName) : WORDS.subscribe"
     @done="onSubscribe"
     @update:open="asked = null"
-  />
-  <ActionSheet
-    v-model:open="isBackupAsked"
-    :title="STORE_PURCHASE_WORDS.backupFirstTitle"
-    :detail="STORE_PURCHASE_WORDS.backupFirstText"
-    :items="[]"
-    :cancel-label="WORDS.cancel"
-    :done-label="WORDS.checkWords"
-    @done="emit('open-words')"
-    @cancel="backup.drop"
   />
 </template>
 

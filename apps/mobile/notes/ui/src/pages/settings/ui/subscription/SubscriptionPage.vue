@@ -33,11 +33,10 @@ const props = defineProps<{
   legal: { readonly terms: string; readonly privacy: string }
   subscriptionsUrl: string
   usage: UsageApi
-  wordsProblem: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; 'open-words': []; 'open-link': [url: string] }>()
+const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
@@ -106,8 +105,7 @@ function onManage(): void {
         @open="emit('open', 'account')"
       />
     </SettingsGroup>
-    <SubscriptionPlans v-else :sub="sub" @open-words="emit('open-words')" />
-    <PageNote v-if="wordsProblem" tone="alarm" role="alert">{{ wordsProblem }}</PageNote>
+    <SubscriptionPlans v-else :sub="sub" />
   </template>
   <SettingsGroup v-else-if="isManagedInGooglePlay" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow v-if="isPaymentFailed" :title="WORDS.updatePaymentMethod" @open="onManage" />
