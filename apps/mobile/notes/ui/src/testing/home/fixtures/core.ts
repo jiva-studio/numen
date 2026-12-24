@@ -53,10 +53,14 @@ export const SYNC_FAILURE = {
     'Something went wrong in sync. Try again; if it fails again, look at the log of the plugin.',
 }
 
-/** What the core of the phone says does not work, and why the synced vaults are not listed; nothing by default. */
+/**
+ * What the core of the phone says does not work, why the synced vaults are not listed, and whether the identity has no
+ * backup; the monthly limit alone by default.
+ */
 export interface StoryTrouble {
   readonly health?: readonly StoryHealthItem[]
   readonly listing?: string
+  readonly hasNoBackup?: boolean
 }
 
 const getName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)

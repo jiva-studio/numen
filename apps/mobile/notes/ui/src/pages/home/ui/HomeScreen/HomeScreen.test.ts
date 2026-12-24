@@ -9,9 +9,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVaultFile } from '@/entities/file'
+import { createIdentityApi } from '@/entities/identity'
 import { createFileTextApi } from '@/features/file-text'
 import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
+import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createRunHistory, type HistoryWrite } from '@/shared/testing/runHistory'
 import { createVaultStream } from '@/shared/testing/vaultStream'
@@ -802,96 +804,75 @@ describe('the home screen', () => {
   })
 })
 
-describe('the reminder to back up the identity', () => {
-  const NOT_BACKED_UP = {
-    accountFingerprint: 'account',
-    deviceFingerprint: 'phone',
-    isBackedUp: false,
-  }
-  const REMINDER = 'section[aria-label="Back up your identity"]'
+describe('the row "Back up your identity" at the head of the vault list', () => {
+  const TITLE = 'Back up your identity'
 
-  async function mountWithoutBackup() {
-    const phone = createStoryPhone()
-    return mountHome(
-      {
-        identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(NOT_BACKED_UP)) },
-      },
-      phone,
-    )
+  async function mountWithIdentity(phone = createStoryPhone({ health: [] })) {
+    const identity = createIdentityApi(createIdentityCore().rpc)
+    await identity.createIdentity(RECOVERY_WORDS)
+    const home = await mountHome({ identity }, phone)
+    return { home, identity }
   }
 
-  it('shows the reminder while the identity of the phone has no backup', async () => {
-    const home = await mountWithoutBackup()
+  async function openVaults(home: Home): Promise<HTMLElement> {
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]')
+    if (!sheet) throw new Error('the vault list is not open')
+    return sheet
+  }
 
-    expect(home.get(REMINDER).text()).toContain(
+  const findRow = (sheet: HTMLElement) =>
+    [...sheet.querySelectorAll('button')].find((button) => button.textContent?.includes(TITLE))
+
+  it('is shown for an identity without a backup, and the home screen shows nothing', async () => {
+    const { home } = await mountWithIdentity()
+    expect(document.body.textContent).not.toContain(TITLE)
+
+    expect(findRow(await openVaults(home))?.textContent).toContain(
       'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
     )
   })
 
-  it('shows no reminder for an identity with a backup', async () => {
-    const home = await mountHome()
+  it('is shown together with the problem of a plugin', async () => {
+    const { home } = await mountWithIdentity(createStoryPhone({ health: [COMPUTE_LIMIT] }))
 
-    expect(home.find(REMINDER).exists()).toBe(false)
-  })
+    const sheet = await openVaults(home)
 
-  it('opens Numen Sync, where the backup is made, from the reminder', async () => {
-    const home = await mountWithoutBackup()
-
-    const backUp = home
-      .get(REMINDER)
-      .findAll('button')
-      .find((one) => one.text() === 'Back up')
-    await backUp?.trigger('click')
-    await flushPromises()
-
-    expect(home.find('[data-testid="sync-screen"]').exists()).toBe(true)
-  })
-
-  it('shows the reminder once a dictation that made the identity is finished', async () => {
-    const phone = createStoryPhone()
-    const found: { value?: typeof NOT_BACKED_UP } = {}
-    const home = await mountHome(
-      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
-      phone,
+    expect(sheet.querySelector('[data-testid="plugin-health"]')?.textContent).toContain(
+      COMPUTE_LIMIT.text,
     )
-    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
-    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: true } } })
-    found.value = NOT_BACKED_UP
-
-    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
-    await flushPromises()
-
-    expect(home.find(REMINDER).exists()).toBe(true)
+    expect(findRow(sheet)).toBeDefined()
   })
 
-  it('shows the reminder once a dictation that made the identity failed before it was finished', async () => {
-    const phone = createStoryPhone()
-    const found: { value?: typeof NOT_BACKED_UP } = {}
-    const home = await mountHome(
-      { identity: { ...phone.identity, getIdentity: () => Promise.resolve(asValue(found.value)) } },
-      phone,
-    )
-    const device = { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: home.storage }
-    await home.setProps({ device: { ...device, dictation: { error: null, isFinishing: false } } })
-    found.value = NOT_BACKED_UP
+  it('opens the Account page and closes the list on a tap', async () => {
+    const { home } = await mountWithIdentity()
 
-    await home.setProps({
-      device: { ...device, dictation: { error: 'Could not start dictation.', isFinishing: false } },
-    })
+    findRow(await openVaults(home))?.click()
     await flushPromises()
 
-    expect(home.find(REMINDER).exists()).toBe(true)
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-start')).toBe('account')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it('puts the reminder away on Close and keeps the closing on the phone', async () => {
-    const home = await mountWithoutBackup()
+  it('is gone once the recovery words are checked', async () => {
+    const { home, identity } = await mountWithIdentity()
+    findRow(await openVaults(home))?.click()
+    await flushPromises()
+    await identity.backup.confirmWords([
+      { position: 3, word: 'thank' },
+      { position: 7, word: 'worth' },
+      { position: 11, word: 'orbit' },
+    ])
+    await tap(home, '[data-testid="sync-screen"]')
 
-    await tap(home, `${REMINDER} button[aria-label="Close"]`)
+    expect(findRow(await openVaults(home))).toBeUndefined()
+  })
 
-    expect(home.find(REMINDER).exists()).toBe(false)
-    expect(JSON.parse(home.storage.getItem('numen.backup-reminder') ?? '{}')).toMatchObject({
-      count: 1,
-    })
+  it('is not shown on a phone without an identity', async () => {
+    const identity = createIdentityApi(createIdentityCore().rpc)
+    const home = await mountHome({ identity })
+
+    expect(findRow(await openVaults(home))).toBeUndefined()
   })
 })
 

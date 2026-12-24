@@ -179,6 +179,33 @@ export const TheVaultsWhenSyncStops: Story = {
   },
 }
 
+/** An identity without a backup: a row above the vaults opens the Account page. */
+export const TheVaultsWithoutBackup: Story = {
+  parameters: { trouble: { health: [], hasNoBackup: true } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
+    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    await waitFor(() =>
+      expect(within(sheet).getByRole('button', { name: /^Back up your identity/ })).toBeVisible(),
+    )
+  },
+}
+
+/** An identity without a backup and a plugin that does not work: both rows above the vaults. */
+export const TheVaultsWithoutBackupAtTheLimit: Story = {
+  parameters: { trouble: { hasNoBackup: true } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
+    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    await waitFor(() => expect(within(sheet).getByText(COMPUTE_LIMIT.text)).toBeVisible())
+    await expect(
+      await within(sheet).findByRole('button', { name: /^Back up your identity/ }),
+    ).toBeVisible()
+  },
+}
+
 export const Dark: Story = {
   globals: { theme: 'dark' },
   play: async ({ canvasElement }) => {
