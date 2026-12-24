@@ -99,7 +99,7 @@ func (s Search) getRows(catalog conversation.Catalog) ([]conversation.Summary, e
 
 func searchChat(ctx context.Context, a *Archive, matcher conversation.Matcher, chat conversation.Chat, hits []Hit) ([]Hit, error) {
 	hit := Hit{ChatID: chat.Summary.ChatID, Title: chat.Summary.Title, MessageID: "", Excerpt: ""}
-	if matcher.Matches(hit.Title) {
+	if matcher.HasMatch(hit.Title) {
 		hits = append(hits, hit)
 	}
 	for pos := len(chat.Turns) - 1; pos >= 0 && len(hits) < maxHits; pos-- {
