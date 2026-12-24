@@ -21,6 +21,12 @@
         "id": "chat.open",
         "title": "Open agent chat",
         "icon": "message-square",
+        "arguments": [
+          { "name": "pluginId", "title": "Source plugin", "type": "string" },
+          { "name": "collection", "title": "Collection", "type": "string" },
+          { "name": "groupId", "title": "Conversation", "type": "string" },
+          { "name": "sourceId", "title": "Message", "type": "string" }
+        ],
         "when": "window.isVaultOpen"
       },
       {
@@ -31,6 +37,12 @@
       }
     ],
     "slots": [
+      {
+        "slot": "palette.searchResult",
+        "command": "chat.open",
+        "values": { "pluginId": "md.numen.agents.chat.history", "collection": "chats" },
+        "when": "window.isVaultOpen"
+      },
       { "slot": "titleBar.commands", "command": "chat.open", "group": "navigate", "order": 30 },
       { "slot": "fileTree.context", "command": "note.ask", "group": "5-agent", "order": 10 },
       { "slot": "plexGraph.context", "command": "note.ask", "group": "1-note", "order": 20 }

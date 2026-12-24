@@ -89,17 +89,23 @@ const getNoteTarget = (path: string, title: string): RunTarget => ({
   tab: '',
 })
 
-const getResultMenu = (deps: BuildGroupsDeps, one: SearchResult): readonly SlotItem[] =>
-  one.isNote ? deps.getMenu(getNoteTarget(one.path, one.title)) : []
+function getResultMenu(deps: BuildGroupsDeps, one: SearchResult | NameMatch): readonly SlotItem[] {
+  if (one.source) return deps.getMenu(getNoteTarget('', one.title))
+  if ('isNote' in one && !one.isNote) return []
+  return deps.getMenu(getNoteTarget(one.path, one.title)).filter((item) =>
+    item.kind !== 'command' || !item.values?.pluginId || !item.values.collection,
+  )
+}
 
 function buildSearchGroups(deps: BuildGroupsDeps) {
   const hitsById = new Map<string, SearchHit>()
   const group = (id: SearchGroup, title: string, rows: readonly SearchRow[]): PaletteGroup => {
-    for (const one of rows) hitsById.set(one.item.id, one.hit)
+    const available = rows.filter((one) => !one.hit.source || one.hit.actionIds.length > 0)
+    for (const one of available) hitsById.set(one.item.id, one.hit)
     return {
       id,
       title,
-      items: rows.map((one) => one.item),
+      items: available.map((one) => one.item),
       isWorking: deps.isWorking[id],
       silence: deps.getSilence(id),
     }
@@ -110,7 +116,7 @@ function buildSearchGroups(deps: BuildGroupsDeps) {
       'names',
       deps.words.names,
       deps.names.map((one) =>
-        createNameItem(one, deps.words, deps.getMenu(getNoteTarget(one.path, one.title))),
+        createNameItem(one, deps.words, getResultMenu(deps, one)),
       ),
     ),
     group(
@@ -208,7 +214,7 @@ async function executeSearchQuery(
     fillSearchGroup({
       mine: ctx.mine,
       group: 'names',
-      fetchFound: () => ctx.core.searchNames(ctx.query, GROUP_RESULT_LIMIT, ctx.signal),
+      fetchFound: () => ctx.core.searchNames(ctx.query, GROUP_RESULT_LIMIT, ctx.signal, true),
       storeFound: (found) => {
         state.names.value = found
       },
@@ -248,7 +254,7 @@ function createHitReaders(getHits: () => ReadonlyMap<string, SearchHit>) {
 
   const findHitFile = (item: string): string | null => {
     const searchHit = getHits().get(item)
-    return searchHit && !searchHit.chat && searchHit.type === null ? searchHit.spot.path : null
+    return searchHit && !searchHit.source && searchHit.type === null ? searchHit.spot.path : null
   }
 
   return { findTabKind, findHitFile }

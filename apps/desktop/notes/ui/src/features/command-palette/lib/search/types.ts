@@ -9,6 +9,7 @@ import type { TextRange } from '@/shared/lib/textRange'
  * One name that matched: a note title or an internal heading.
  */
 export interface NameMatch {
+  source?: PluginTarget
   path: string
   title: string
   heading: string
@@ -20,7 +21,7 @@ export interface NameMatch {
 
 /** One search result: the text around a hit, and where it came from. */
 export interface SearchResult {
-  chat?: ChatPassage
+  source?: PluginTarget
   path: string
   title: string
   isNote: boolean
@@ -34,16 +35,13 @@ export interface SearchResult {
   matchRanges: readonly TextRange[]
 }
 
-export interface ChatPassage {
+export interface PluginTarget {
   readonly rank: number
-  readonly chatId: string
-  readonly messageId: string
-  readonly revision: string
-  readonly at: string
-  readonly span?: TextRange
+  readonly pluginId: string
+  readonly collection: string
+  readonly groupId: string
+  readonly sourceId?: string
 }
-
-export type SearchSource = 'file' | 'note' | 'chat'
 
 /**
  * How a text search is run. Each mode has its own ordering, and `hybrid`
@@ -59,12 +57,16 @@ export interface EmptyWords {
 
 /** The two queries the palette makes of the vault. An aborted signal stops waiting for the answer. */
 export interface SearchDeps {
-  searchNames(query: string, limit: number, signal?: AbortSignal): Promise<readonly NameMatch[]>
+  searchNames(
+    query: string,
+    limit: number,
+    signal?: AbortSignal,
+    includePlugins?: boolean,
+  ): Promise<readonly NameMatch[]>
   search(
     query: string,
     mode: SearchMode,
     limit: number,
     signal?: AbortSignal,
-    kinds?: readonly SearchSource[],
   ): Promise<readonly SearchResult[]>
 }

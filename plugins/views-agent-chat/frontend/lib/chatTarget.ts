@@ -8,17 +8,10 @@ export interface ChatOpening {
 }
 
 export function readChatTarget(values: Readonly<Record<string, string>>): ChatTarget | undefined {
-  const { chatId, messageId } = values
-  const address = chataddress.parse(`numen://chat/${chatId}${messageId ? '/' + messageId : ''}`)
+  const { groupId, sourceId } = values
+  const address = chataddress.parse(`numen://chat/${groupId}${sourceId ? '/' + sourceId : ''}`)
   if (address.kind !== 'chat') return undefined
-  const revision = Number(values.revision)
-  const from = Number(values.from)
-  const to = Number(values.to)
-  if (!messageId || !Number.isSafeInteger(revision) || revision < 1 ||
-      !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from) {
-    return address
-  }
-  return { ...address, match: { revision, span: { from, to } } }
+  return address
 }
 
 const isBoundary = (text: string, offset: number): boolean =>

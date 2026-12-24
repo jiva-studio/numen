@@ -95,6 +95,42 @@ async function typeQuery(palette: ReturnType<typeof useSearch>) {
 const getNamesGroup = (palette: ReturnType<typeof useSearch>) =>
   palette.groups.value.find((one) => one.id === 'names')
 
+describe('a plugin collection in the palette', () => {
+  const values = { pluginId: ATLAS, collection: 'records' }
+  const source = { ...values, groupId: 'one', rank: 0 }
+  const command: SlotCommand = { ...OTHER, values }
+  const other: SlotCommand = { ...SHOW, values: { ...values, collection: 'other' } }
+
+  it('routes a title to its group and two passages to their own sources', async () => {
+    const title = { ...nameMatch, path: '', source }
+    const texts = ['first', 'second'].map((sourceId) => ({
+      ...bookResult,
+      path: '',
+      title: title.title,
+      source: { ...source, sourceId },
+    }))
+    const palette = useSearch(createCore([title, nameMatch], texts), WORDS, {
+      wait: now,
+      menu: { getEntries: () => [other, command] },
+    })
+    await typeQuery(palette)
+
+    const names = getNamesGroup(palette)?.items ?? []
+    expect(names[0]?.actions).toEqual([{ id: command.command, text: command.title }])
+    expect(names[1]?.actions).toEqual([{ id: openId, text: WORDS.read }])
+    expect(palette.chooseResult(names[0]!.id, command.command)?.values).toStrictEqual({
+      ...values,
+      groupId: 'one',
+    })
+    const items = palette.groups.value.find((group) => group.id === 'text')?.items ?? []
+    expect(items).toHaveLength(2)
+    expect(items.map((item) => palette.chooseResult(item.id, command.command)?.values)).toEqual([
+      { ...values, groupId: 'one', sourceId: 'first' },
+      { ...values, groupId: 'one', sourceId: 'second' },
+    ])
+  })
+})
+
 describe('a note found by name in the search', () => {
   it('offers opening the note and then the entries of the menu in the order they are given', async () => {
     const palette = useSearch(createCore([nameMatch]), WORDS, {

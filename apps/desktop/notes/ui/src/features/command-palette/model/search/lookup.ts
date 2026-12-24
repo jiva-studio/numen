@@ -5,7 +5,7 @@ import type { PaletteItem } from '@numen/workbench'
 import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
 import type { NoteType } from '@/entities/file'
 import { COMMAND, ROW } from '@/shared/model/command'
-import type { ChatPassage, NameMatch, SearchResult } from '../../lib/search/types'
+import type { NameMatch, PluginTarget, SearchResult } from '../../lib/search/types'
 import type { Words } from './search'
 
 export type { NameMatch, SearchResult }
@@ -15,11 +15,9 @@ export interface SearchMenuDeps {
   getEntries(target: RunTarget): readonly SlotItem[]
 }
 
-/**
- * no line at all.
- */
+/** The choices and location of a result in the palette. */
 export interface SearchHit {
-  chat?: ChatPassage
+  source?: PluginTarget
   spot: HitSpot
   actionIds: readonly string[]
   type: NoteType | null
@@ -94,6 +92,7 @@ export function createNameItem(
   words: Words,
   entries: readonly SlotItem[] = [],
 ): SearchRow {
+  if (one.source) return createPluginResult('names', one.source, one, entries)
   const noteHeadingActions = createNoteActions(words.readAt, entries)
   const nameActions = createNoteActions(words.read, entries)
   return one.heading
@@ -164,21 +163,31 @@ function createDocumentResultHit(one: SearchResult, actionIds: readonly string[]
   }
 }
 
-const openChat = 'md.numen.views.agent.chat:chat.open'
-
-function createChatResult(group: string, chat: ChatPassage, one: SearchResult): SearchRow {
+function createPluginResult(
+  group: string,
+  source: PluginTarget,
+  one: NameMatch | SearchResult,
+  entries: readonly SlotItem[],
+): SearchRow {
+  const details = 'text' in one ? { detail: one.text, detailAt: one.matchRanges } : { at: one.at }
+  const actions = entries.flatMap((item) =>
+    item.kind === 'command' &&
+    item.values?.pluginId === source.pluginId &&
+    item.values.collection === source.collection
+      ? [{ id: item.command, text: item.title }]
+      : [],
+  )
   return {
     item: {
-      id: `${group}:chat:${chat.chatId}:${chat.messageId}:${chat.rank}`,
+      id: `${group}:plugin:${source.pluginId}:${source.collection}:${source.groupId}:${source.sourceId ?? ''}:${source.rank}`,
       title: one.title,
-      detail: one.text,
-      detailAt: one.matchRanges,
-      actions: [{ id: openChat, text: 'Open chat' }],
+      ...details,
+      actions,
     },
     hit: {
-      chat,
-      spot: { path: '', title: one.title, line: -1, start: one.start, length: one.length },
-      actionIds: [openChat],
+      source,
+      spot: { path: '', title: one.title, line: -1, start: 0, length: 0 },
+      actionIds: actions.map((action) => action.id),
       type: null,
       selector: null,
     },
@@ -191,7 +200,7 @@ export function createResultItem(
   words: Words,
   entries: readonly SlotItem[] = [],
 ): SearchRow {
-  if (one.chat) return createChatResult(group, one.chat, one)
+  if (one.source) return createPluginResult(group, one.source, one, entries)
   const note = createNoteActions(words.read, entries)
   const document = [{ id: ROW.openDocument, text: words.readDocument }]
   return {
@@ -248,23 +257,20 @@ export function resolveChoice(
   typed = '',
 ): ResultChoice | null {
   if (!result || !result.actionIds.includes(action)) return null
-  if (result.chat) {
-    const { chatId, messageId, revision, span } = result.chat
-    return {
-      command: action,
-      over: null,
-      input: '',
-      values: {
-        chatId, messageId, revision,
-        ...(span ? { from: String(span.start), to: String(span.end) } : {}),
-      },
-    }
-  }
   if (result.creationIds?.includes(action)) {
     return {
       command: action,
       over: null,
       input: typed.trim(),
+    }
+  }
+  if (result.source) {
+    const { pluginId, collection, groupId, sourceId } = result.source
+    return {
+      command: action,
+      over: null,
+      input: '',
+      values: { pluginId, collection, groupId, ...(sourceId ? { sourceId } : {}) },
     }
   }
   if (result.type === null) {
