@@ -36,6 +36,9 @@ type CollectionRanker struct {
 
 func (r CollectionRanker) RankCollection(ctx context.Context, vault domain.Vault, text string, p search.Parameters) ([]search.ParticipantResults, error) {
 	owner, err := r.Reader.GetOwner()
+	if errors.Is(err, plugin.ErrPermissionDenied) || errors.Is(err, plugin.ErrNoSearchSource) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
