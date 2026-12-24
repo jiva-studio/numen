@@ -3,6 +3,7 @@ import type { useChatArchive } from './model/useChatArchive'
 
 export { createAgentApi } from './api/agent'
 export { createChatHistoryApi } from './api/history'
+export { createChatSearch } from './api/search'
 export type ChatHistoryApi = chathistory.ChatHistoryApi
 export { getChatRows, type ChatListRow } from './lib/chatList'
 export type ChatArchive = ReturnType<typeof useChatArchive>

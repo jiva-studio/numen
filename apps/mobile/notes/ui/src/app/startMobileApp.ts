@@ -219,7 +219,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity,
-    agent: createMobileAgent(core, () => openVault.value.id, readLimitLine),
+    agent: createMobileAgent(core, () => openVault.value.id, readLimitLine, clients.search),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, core.syncService, () => openVault.value.id),
     menu: { vaults, health, usage, subscription },

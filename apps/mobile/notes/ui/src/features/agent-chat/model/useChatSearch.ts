@@ -1,16 +1,14 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { browserTimer } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { chathistory } from '@numen/plugin-sdk/contracts'
-import { getHitRows, type ChatListRow } from '../lib/chatList'
+import { getHitRows, type ChatHit } from '../lib/chatList'
 import type { useChatArchive } from './useChatArchive'
 
 export function useChatSearch(props: {
-  readonly chats: readonly ChatListRow[]
   readonly archive?: ReturnType<typeof useChatArchive>
 }) {
   const query = ref('')
-  const hits = shallowRef<readonly chathistory.ChatHit[]>([])
+  const hits = shallowRef<readonly ChatHit[]>([])
   const error = ref('')
   const pending = ref(false)
   const term = computed(() => query.value.trim())
@@ -40,11 +38,6 @@ export function useChatSearch(props: {
     })
   })
 
-  const rows = computed(() => {
-    if (props.archive || !term.value) return getHitRows(hits.value, term.value)
-    const text = term.value.toLowerCase()
-    const titles = props.chats.filter((chat) => chat.title.toLowerCase().includes(text))
-    return getHitRows(titles.map(({ id, title }) => ({ chatId: id, title, excerpt: '' })), term.value)
-  })
+  const rows = computed(() => getHitRows(hits.value))
   return { query, term, rows, error, pending }
 }

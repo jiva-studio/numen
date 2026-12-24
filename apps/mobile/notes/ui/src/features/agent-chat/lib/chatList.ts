@@ -1,7 +1,18 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
+import type { Failure, Result } from '@numen/result'
 import { getSearchExcerpt } from '@/entities/file'
 
 export type ChatSort = chathistory.ChatQuery['sort']
+
+export interface ChatHit {
+  readonly chatId: string
+  readonly messageId?: string
+  readonly title: string
+  readonly excerpt: string
+  readonly ranges: readonly { readonly start: number; readonly end: number }[]
+}
+
+export type ChatSearch = (query: string, groupId?: string) => Promise<Result<readonly ChatHit[], Failure>>
 
 export interface ChatListRow {
   readonly id: string
@@ -26,13 +37,12 @@ export function getChatRows(
   }))
 }
 
-export function getHitRows(hits: readonly chathistory.ChatHit[], query: string) {
-  return hits.map(({ chatId, messageId, title, excerpt }) => {
-    const start = excerpt.toLowerCase().indexOf(query.toLowerCase())
+export function getHitRows(hits: readonly ChatHit[]) {
+  return hits.map(({ chatId, messageId, title, excerpt, ranges }) => {
     return {
       target: { kind: 'chat' as const, chatId, ...(messageId ? { messageId } : {}) },
       title,
-      excerpt: getSearchExcerpt(excerpt, start < 0 ? [] : [{ start, end: start + query.length }]),
+      excerpt: getSearchExcerpt(excerpt, ranges),
     }
   })
 }

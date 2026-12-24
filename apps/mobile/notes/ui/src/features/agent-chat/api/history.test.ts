@@ -38,10 +38,10 @@ const answer = {
   messageId: answerId,
   runId,
   parentId: questionId,
-  sequence: 1,
+  sequence: 0,
   isInterrupted: true,
   role: 'assistant',
-  text: 'An unfinished reply',
+  text: '',
   status: 'pending',
   agent: 'Numen',
   model: 'model-1',
@@ -149,22 +149,18 @@ describe('chat history', () => {
     })
   })
 
-  it('writes numbered output and sends changes to one chat in the current vault', async () => {
+  it('writes the complete answer and sends changes to one chat in the current vault', async () => {
     const { history, plugin } = createHistory({
-      AppendOutput: {},
       FinishTurn: {},
       RenameChat: {},
       DeleteChat: {},
     })
-    const output = { chatId, runId, sequence: 1, text: 'First part' }
-    const end = { ...output, sequence: 2, text: ' and the rest', status: 'completed' } as const
+    const end = { chatId, runId, sequence: 1, text: 'First part and the rest', status: 'completed' } as const
     const saved = { ok: true, value: undefined }
-    expect(await history.turns.appendOutput(output)).toStrictEqual(saved)
     expect(await history.turns.finishTurn(end)).toStrictEqual(saved)
     expect(await history.renameChat(chatId, 'New title')).toStrictEqual(saved)
     expect(await history.deleteChat(chatId)).toStrictEqual(saved)
     expect(plugin.requests.map(({ method, body }) => ({ method, body }))).toStrictEqual([
-      { method: 'AppendOutput', body: { vaultId, ...output, status: 'pending', error: '' } },
       { method: 'FinishTurn', body: { vaultId, ...end, error: '' } },
       { method: 'RenameChat', body: { vaultId, chatId, title: 'New title' } },
       { method: 'DeleteChat', body: { vaultId, chatId } },

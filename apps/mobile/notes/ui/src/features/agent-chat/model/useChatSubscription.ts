@@ -19,11 +19,16 @@ export function useChatSubscription(
     if (isStopped()) return
     const revision = archive.catalogue.page.value?.revision ?? 0
     const stream = history.watchChanges(revision, controller.signal)
-    for await (const next of stream) {
+    for (;;) {
+      const next = await stream.next()
       if (isStopped()) return
-      if (next !== archive.catalogue.page.value?.revision) await archive.catalogue.load()
+      if (next.done) {
+        if (next.value) archive.catalogue.error.value = next.value
+        break
+      }
+      if (next.value !== archive.catalogue.page.value?.revision) await archive.catalogue.load()
     }
-    if (!isStopped()) retry = timer.start(start, 1000)
+    retry = timer.start(start, 1000)
   }
 
   function start(): void {
