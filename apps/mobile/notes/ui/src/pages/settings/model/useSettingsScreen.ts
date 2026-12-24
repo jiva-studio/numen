@@ -2,10 +2,10 @@
  * The state of the settings screen: the pages open, the identity and the sync of the phone, the Account page, the
  * settings of the plugins, the subscription and a purchase of it, the problems they make, and whether semantic search
  * is on, null on a phone without it. Each starts with what the app knows and is read again here, the subscription also
- * whenever the phone has another identity and on each return to the app. An action of the person that did not work is
- * reported to `onFailure`.
+ * whenever the phone has another identity and on each return to the app. A purchase the account server confirmed opens
+ * the page `thanks`. An action of the person that did not work is reported to `onFailure`.
  */
-import { computed, watch } from 'vue'
+import { computed, onScopeDispose, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
 import { useProblems } from '@/features/problems'
@@ -38,6 +38,11 @@ export function useSettingsScreen(
       purchases: apis.purchases,
       subscription: apis.subscription,
       getAccount: () => sync.phoneIdentity.value?.accountFingerprint,
+    }),
+  )
+  onScopeDispose(
+    apis.purchases.watchConfirmed(() => {
+      if (subscription.plan.value && !subscription.isBuying.value) nav.open('thanks')
     }),
   )
   const account = useAccountPage(apis, sync, nav, { choice: subscription.state.choice, onFailure })
