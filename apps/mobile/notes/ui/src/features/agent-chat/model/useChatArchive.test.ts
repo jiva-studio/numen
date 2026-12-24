@@ -66,7 +66,7 @@ function createTalk(ask: Ask, answers: Readonly<Record<string, unknown>> = {}, b
 const ask: Ask = () => Promise.resolve(asValue({ text: 'Answer' }))
 
 function createPagedTalk(ask: Ask) {
-  const ids = Array.from({ length: 80 }, () => crypto.randomUUID())
+  const ids: string[] = Array.from({ length: 80 }, () => crypto.randomUUID())
   const getPage = (start: number) => ({
     ...messages,
     messages: ids.slice(start, start + 20).map((messageId) => ({
