@@ -129,6 +129,12 @@ func TestSearchChangesDuringDeletionKeepPublicationBlocked(t *testing.T) {
 	if err := v.FinishClear(t.Context(), "writing"); err != nil {
 		t.Fatal(err)
 	}
+	index.publish = func(_ context.Context, update ports.Publication) error {
+		if !update.IsDeleted || update.ChatID != publicationChat || len(update.Sources) != 0 {
+			t.Fatalf("published content after deletion: %+v", update)
+		}
+		return nil
+	}
 	reconcileOnce(t, worker)
 	if index.opens != 1 || index.clears != 0 {
 		t.Fatalf("index after deletion: opens=%d clears=%d", index.opens, index.clears)
