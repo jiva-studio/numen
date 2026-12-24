@@ -178,10 +178,10 @@ func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.P
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts, removeSources func(context.Context, domain.Vault, string) error) {
+func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts, getSources func() textversion.SourceRemoval) {
 	folders := windowsettings.NewUnavailablePluginData()
 	if data := vaultwiring.OpenPluginData(vaultDeps.Options, vaultDeps.TextVersions); data != nil {
-		folders = windowsettings.NewPluginFolders(data.WithSourceRemoval(removeSources), &w.Session.Runtime)
+		folders = windowsettings.NewPluginFolders(data.WithSourceRemoval(getSources), &w.Session.Runtime)
 	}
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewPluginDataRoute(folders, w.Page.Gate.CountQuestions())))
 }

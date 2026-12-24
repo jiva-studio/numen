@@ -51,7 +51,7 @@ func (u *PluginSources) verifySource(ctx context.Context, id domain.VaultID, pat
 }
 
 func (u *PluginSources) read(ctx context.Context, v domain.Vault, key source.PluginKey, generation uint64, hash string) (source.PluginText, error) {
-	text, err := u.reader(ctx, v, key, generation, hash)
+	text, err := u.reader.Read(ctx, v, key, generation, hash)
 	if err != nil {
 		return source.PluginText{}, err
 	}

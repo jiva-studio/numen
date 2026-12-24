@@ -26,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -142,12 +143,12 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 }
 
 func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {
-	windowwiring.MountPluginData(w, vaultDeps, func(ctx context.Context, v domain.Vault, owner string) error {
+	windowwiring.MountPluginData(w, vaultDeps, func() textversion.SourceRemoval {
 		sources := GetPluginSources(install.Endpoints)
 		if sources == nil {
 			return nil
 		}
-		return sources.RemoveOwner(ctx, v, owner)
+		return sources
 	})
 	windowwiring.MountSettings(w, settingsDeps, dialog)
 	windowwiring.MountMedia(w, vaultDeps)
