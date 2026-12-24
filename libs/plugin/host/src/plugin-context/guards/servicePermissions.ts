@@ -377,8 +377,6 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
     clear: requireNothing('it clears an item of the plugin itself'),
   },
   search: {
-    searchNames: requirePermissionsResult(INDEX_READ),
-    searchText: requirePermissionsResult(INDEX_READ),
     getIndexStats: requirePermissionsResult(INDEX_READ),
   },
   history: {
