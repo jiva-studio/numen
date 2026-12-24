@@ -102,10 +102,18 @@ func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.
 	if err != nil {
 		return nil, a.readModelError(taskCtx, err, send)
 	}
-	return a.runTask(taskCtx, call, task, id, model, send)
+	return runTask(taskCtx, a, call, task, id, model, send)
 }
 
-func (a *Answerer) runTask(taskCtx context.Context, call connection.Call, task *acp.TaskRequest, id conversation.TranscriptKey, model conversation.Model, send func(*acp.TaskFrame) error) (*acp.TaskDone, error) {
+func runTask(
+	taskCtx context.Context,
+	a *Answerer,
+	call connection.Call,
+	task *acp.TaskRequest,
+	id conversation.TranscriptKey,
+	model conversation.Model,
+	send func(*acp.TaskFrame) error,
+) (*acp.TaskDone, error) {
 	offered, err := a.tools.ListTools(taskCtx)
 	if err != nil {
 		if ctxErr := taskCtx.Err(); ctxErr != nil {

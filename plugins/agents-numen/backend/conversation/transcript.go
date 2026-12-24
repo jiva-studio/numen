@@ -12,7 +12,7 @@ type TranscriptKey struct {
 	Generation uint64
 }
 
-// Matches includes all conversations of a vault when the deletion names no chat.
-func (key TranscriptKey) Matches(deletion TranscriptKey) bool {
+// IsDeletedBy includes all conversations of a vault when the deletion names no chat.
+func (key TranscriptKey) IsDeletedBy(deletion TranscriptKey) bool {
 	return key.VaultID == deletion.VaultID && (deletion.ChatID == "" || key.ChatID == deletion.ChatID)
 }

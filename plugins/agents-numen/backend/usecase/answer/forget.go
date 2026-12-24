@@ -16,7 +16,7 @@ func (a *Answerer) Forget(vaultID, chatID string) error {
 	defer a.history.mu.Unlock()
 	a.running.cancelTasks(target)
 	for key := range a.history.conversations {
-		if key.Matches(target) {
+		if key.IsDeletedBy(target) {
 			delete(a.history.conversations, key)
 		}
 	}
@@ -25,7 +25,7 @@ func (a *Answerer) Forget(vaultID, chatID string) error {
 		return err
 	}
 	for key := range a.history.pending {
-		if key.Matches(target) {
+		if key.IsDeletedBy(target) {
 			delete(a.history.pending, key)
 		}
 	}
@@ -36,7 +36,7 @@ func (r *runningTasks) cancelTasks(target conversation.TranscriptKey) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for cancel, key := range r.cancels {
-		if key.Matches(target) {
+		if key.IsDeletedBy(target) {
 			(*cancel)()
 		}
 	}
@@ -75,7 +75,7 @@ func (h *history) checkGeneration(key conversation.TranscriptKey) error {
 
 func (h *history) hasPendingDeletion(key conversation.TranscriptKey) bool {
 	for target := range h.pending {
-		if key.Matches(target) {
+		if key.IsDeletedBy(target) {
 			return true
 		}
 	}
