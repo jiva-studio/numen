@@ -31,6 +31,7 @@ const BARE_UNAVAILABLE = 'unavailable'
 
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
 const RUN_CONTEXT = 'app/run'
+const CHAT_CONTEXT = 'app/chatId'
 
 /** The kinds of a tool call that change the vault. */
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
@@ -200,6 +201,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         conversation: question.chatId,
         vaultId: question.vaultId,
         toolContext: {
+          [CHAT_CONTEXT]: question.chatId,
           [RUN_CONTEXT]: question.runId ?? crypto.randomUUID(),
           ...(question.screen ? { [SCREEN_CONTEXT]: JSON.stringify(question.screen) } : {}),
         },

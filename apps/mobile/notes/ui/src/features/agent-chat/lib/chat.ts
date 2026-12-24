@@ -151,12 +151,6 @@ export function getReplyLine({ text, changes, run }: Reply): string {
   return names.filter(Boolean).join('. ') || (run ? WORDS.changed : '')
 }
 
-/** The text a chat is shown by: the line of its last turn. */
-export function getChatPreview(chat: Chat): string {
-  const last = chat.turns.at(-1)
-  return last ? getReplyLine(last) : ''
-}
-
 /** The title of a chat opened by a message: the message, cut to fit one row. */
 export function getChatTitle(text: string): string {
   return text.length > 34 ? `${text.slice(0, 32)}…` : text

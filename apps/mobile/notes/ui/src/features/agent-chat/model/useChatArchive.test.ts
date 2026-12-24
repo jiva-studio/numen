@@ -12,7 +12,7 @@ const chatId = '11111111-1111-4111-8111-111111111111'
 const answerId = '22222222-2222-4222-8222-222222222222'
 const runId = '33333333-3333-4333-8333-333333333333'
 const at = '2026-01-01T00:00:00Z'
-const summary = { chatId, title: 'Draft', createdAt: at, lastModifiedAt: at, lastMessageAt: at }
+const summary = { chatId, sourceRevision: 1, title: 'Draft', createdAt: at, lastModifiedAt: at, lastMessageAt: at }
 const list = { chats: [summary], revision: 4, nextCursor: '' }
 const messages = {
   chat: summary,
@@ -70,14 +70,37 @@ describe('the saved chats', () => {
       ListChats: (request: { cursor: string }) =>
         request.cursor ? { ...list, chats: [] } : { ...list, nextCursor: 'next' },
     })
-    await archive.load()
-    await archive.loadMore()
-    expect(archive.page.value?.chats).toStrictEqual([summary])
+    await archive.catalogue.load()
+    await archive.catalogue.loadMore()
+    expect(archive.catalogue.page.value?.chats).toStrictEqual([summary])
     expect(plugin.getRequests('GetMessages')).toHaveLength(0)
     talk.send('Another topic', null)
     await flushPromises()
     expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ parentId: '' })
     expect(talk.chats.value[0]?.id).not.toBe(chatId)
+  })
+
+  it('rejects a page that misses its target and keeps the previous chat', async () => {
+    const { archive, talk } = createTalk(ask)
+    const result = await archive.readTarget({ chatId, messageId: runId }, () => true)
+    expect(result.ok).toBe(false)
+    expect(talk.chats.value).toEqual([])
+    expect(archive.opened.value).toBeNull()
+  })
+
+  it('prepends an earlier page without replacing the target', async () => {
+    const older = { ...messages.messages[0], messageId: runId, text: 'Earlier question' }
+    const { archive, talk, plugin } = createTalk(ask, {
+      GetMessages: (query: { beforeId?: string }) =>
+        query.beforeId
+          ? { ...messages, messages: [older], hasLater: true }
+          : { ...messages, hasEarlier: true },
+    })
+    await archive.readTarget({ chatId, messageId: answerId }, () => true)
+    await archive.loadEarlier()
+    expect(plugin.getRequests('GetMessages')[1]?.body).toMatchObject({ beforeId: answerId })
+    expect(talk.chats.value[0]?.turns.map((turn) => turn.messageId)).toEqual([runId, answerId])
+    expect(archive.opened.value?.hasEarlier).toBe(false)
   })
 
   it('settles a restored partial answer before continuing from its message', async () => {
@@ -109,11 +132,11 @@ describe('the saved chats', () => {
           : { ...list, revision: 5, chats: [{ ...summary, title: 'Renamed' }] }
       },
     })
-    await archive.load()
-    await archive.loadMore()
+    await archive.catalogue.load()
+    await archive.catalogue.loadMore()
     expect(plugin.getRequests('ListChats')).toHaveLength(3)
-    expect(archive.page.value?.revision).toBe(5)
-    expect(archive.page.value?.chats.map((chat) => chat.title)).toEqual(['Renamed'])
+    expect(archive.catalogue.page.value?.revision).toBe(5)
+    expect(archive.catalogue.page.value?.chats.map((chat) => chat.title)).toEqual(['Renamed'])
   })
 
   it('reports a failed save and does not ask the agent', async () => {
@@ -122,7 +145,7 @@ describe('the saved chats', () => {
     })
     talk.send('Save this', chatId)
     await flushPromises()
-    expect(archive.error.value?.message).toBe('chat changed')
+    expect(archive.catalogue.error.value?.message).toBe('chat changed')
     expect(talk.chats.value).toStrictEqual([])
     expect(plugin.getRequests('FinishTurn')).toHaveLength(0)
   })

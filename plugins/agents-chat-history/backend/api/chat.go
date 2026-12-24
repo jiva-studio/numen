@@ -9,6 +9,7 @@ const (
 	MethodAppendOutput = "AppendOutput"
 	MethodFinishTurn   = "FinishTurn"
 	MethodListChats    = "ListChats"
+	MethodSearchChats  = "SearchChats"
 	MethodGetMessages  = "GetMessages"
 	MethodRenameChat   = "RenameChat"
 	MethodDeleteChat   = "DeleteChat"
@@ -56,6 +57,7 @@ type ListChatsRequest struct {
 }
 
 type Chat struct {
+	SourceRevision uint64    `json:"sourceRevision"`
 	ChatID         string    `json:"chatId"`
 	Title          string    `json:"title"`
 	CreatedAt      time.Time `json:"createdAt"`
@@ -69,6 +71,23 @@ type ListChatsResponse struct {
 	NextCursor string `json:"nextCursor"`
 }
 
+type SearchChatsRequest struct {
+	VaultID string `json:"vaultId"`
+	Query   string `json:"query"`
+	ChatID  string `json:"chatId,omitempty"`
+}
+
+type ChatHit struct {
+	ChatID    string `json:"chatId"`
+	MessageID string `json:"messageId,omitempty"`
+	Title     string `json:"title"`
+	Excerpt   string `json:"excerpt"`
+}
+
+type SearchChatsResponse struct {
+	Hits []ChatHit `json:"hits"`
+}
+
 type GetMessagesRequest struct {
 	VaultID   string `json:"vaultId"`
 	ChatID    string `json:"chatId"`
@@ -78,16 +97,33 @@ type GetMessagesRequest struct {
 	Limit     int    `json:"limit"`
 }
 
+type Role string
+
+const (
+	RoleUser      Role = "user"
+	RoleAssistant Role = "assistant"
+)
+
+type Status string
+
+const (
+	StatusPending     Status = "pending"
+	StatusCompleted   Status = "completed"
+	StatusStopped     Status = "stopped"
+	StatusInterrupted Status = "interrupted"
+	StatusFailed      Status = "failed"
+)
+
 type Message struct {
 	MessageID     string     `json:"messageId"`
 	RunID         string     `json:"runId"`
 	Sequence      uint64     `json:"sequence"`
 	IsInterrupted bool       `json:"isInterrupted"`
 	ParentID      string     `json:"parentId"`
-	Role          string     `json:"role"`
+	Role          Role       `json:"role"`
 	Text          string     `json:"text"`
 	At            *time.Time `json:"at,omitempty"`
-	Status        string     `json:"status"`
+	Status        Status     `json:"status"`
 	Agent         string     `json:"agent"`
 	Model         string     `json:"model"`
 	Error         string     `json:"error"`

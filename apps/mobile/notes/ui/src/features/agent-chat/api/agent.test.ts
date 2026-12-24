@@ -312,6 +312,7 @@ describe('the agent of the core', () => {
     )
     const request = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload)
     expect(request.toolContext['app/run']).toBe(runId)
+    expect(request.toolContext['app/chatId']).toBe('march')
   })
 
   it('names each question by a run of its own', async () => {

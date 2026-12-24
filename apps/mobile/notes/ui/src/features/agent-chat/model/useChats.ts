@@ -61,32 +61,14 @@ interface SendSnapshot {
 }
 
 /**
- * The chats with the agent. A message sent in a chat adds to it; one sent elsewhere adds to the chat last spoken
- * in, or starts one, and its reply is shown in a card above the bar as it grows, until the card is opened or
- * dismissed. Dismissing the card does not stop the agent: its reply goes to the chat. A message the agent gives no
- * reply to gets the line that says why. Only the latest run shows its progress; a started chat gets an id no other
- * chat has, so the agent never resumes another conversation under it. Every reply that changed notes offers to undo its
- * run, in its chat and in the card while the card shows it: Undo goes away at once, and the reply stays with the line
- * that says which notes the undo gave back and which it kept, or why it failed while Undo is offered again.
+ * An archived question is reserved before dispatch. The answer card and the chat share its run.
+ * Each new question outside a saved chat starts its own conversation.
  */
 export function useChats(options: ChatsOptions) {
-  const { ask, now, getModel, clock } = options
   const chats = ref<readonly Chat[]>(options.initial)
   const archive = options.history ? useChatArchive(options.history, chats) : undefined
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<ShownAnswer | null>(null)
-  let current: string | null = null
-  let runs = 0
-
-  const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
-    const exists = chats.value.some((chat) => chat.id === chatId)
-    chats.value = exists
-      ? chats.value.map((chat) =>
-          chat.id === chatId ? { ...chat, when: now, turns: [...chat.turns, ...turns] } : chat,
-        )
-      : [{ id: chatId, title: getChatTitle(text), when: now, turns }, ...chats.value]
-  }
-
   const isShownOn = (run: number): boolean => shown.value !== null && shown.value.run === run
 
   const showTurn = (chatId: string, run: number, turn: LiveTurn): void => {
@@ -107,8 +89,89 @@ export function useChats(options: ChatsOptions) {
       }
   }
 
+  const start = (chatId: string, run: number, isCard: boolean) => {
+    const waiting: LiveTurn = { step: '', text: '', isRunning: true }
+    live.value = { chatId, run, turn: waiting }
+    shown.value = isCard ? { chatId, run, ...waiting } : null
+  }
+  const sender = createTurnSender(options, chats, archive, { start, showTurn, settle })
+
+  return {
+    chats,
+    archive,
+    card: computed(() => shown.value && createCard(shown.value, chats.value)),
+    live: computed(() => live.value),
+    send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
+      runInBackground(sender.sendTo(text, inChat, snapshot), reportFailure),
+    dismiss: (): void => {
+      shown.value = null
+    },
+    undo: (run: string): void => runInBackground(undoReply(chats, run, options), reportFailure),
+    remember: sender.remember,
+  }
+}
+
+interface AnswerDisplay {
+  start(chatId: string, run: number, isCard: boolean): void
+  showTurn(chatId: string, run: number, turn: LiveTurn): void
+  settle(chatId: string, run: number, reply: Reply): void
+}
+
+function createTurnSender(
+  options: ChatsOptions,
+  chats: Ref<readonly Chat[]>,
+  archive: ReturnType<typeof useChatArchive> | undefined,
+  answer: AnswerDisplay,
+) {
+  const { ask, now, getModel, clock } = options
+  let current: string | null = null
+  let runs = 0
+
+  const addTurns = (chatId: string, text: string, turns: readonly ChatTurn[]): void => {
+    const exists = chats.value.some((chat) => chat.id === chatId)
+    chats.value = exists
+      ? chats.value.map((chat) =>
+          chat.id === chatId
+            ? {
+                ...chat,
+                title: chat.turns.length ? chat.title : getChatTitle(text),
+                when: now,
+                turns: [...chat.turns, ...turns],
+              }
+            : chat,
+        )
+      : [{ id: chatId, title: getChatTitle(text), when: now, turns }, ...chats.value]
+  }
+
+  async function readPrevious(chatId: string) {
+    const page = archive?.opened.value
+    if (archive && page?.chat.chatId === chatId && page.hasLater) {
+      const latest = await archive.open({ chatId })
+      if (!latest.ok) return asFailure(latest.error)
+    }
+    return asValue(chats.value.find((chat) => chat.id === chatId)?.turns.at(-1))
+  }
+
+  async function finish({ chatId, text, run, answered, saved, answerId }: {
+    chatId: string
+    text: string
+    run: number
+    answered: Result<Reply, string>
+    saved: Result<undefined, chathistory.HistoryError> | undefined
+    answerId: string | undefined
+  }) {
+    const reply = answered.ok ? answered.value : { text: answered.error }
+    const result = withSaveError(reply, saved)
+    addTurns(chatId, text, [
+      { ...result, isMine: false, ...(answerId ? { messageId: answerId } : {}) },
+    ])
+    answer.settle(chatId, run, result)
+    if (archive && saved?.ok) await archive.catalogue.load()
+  }
+
   async function prepare(chatId: string, text: string, screen?: AgentScreenContext) {
-    const previous = chats.value.find((chat) => chat.id === chatId)?.turns.at(-1)
+    const previous = await readPrevious(chatId)
+    if (!previous.ok) return previous
     const startedAt = clock.now()
     const model = await getModel()
     recordTiming('model-resolution', startedAt, clock.now())
@@ -118,7 +181,7 @@ export function useChats(options: ChatsOptions) {
       screen,
     )
     if (!options.history) return asValue({ question, writer: undefined })
-    const reserved = await reserveTurn(options.history, question, previous)
+    const reserved = await reserveTurn(options.history, question, previous.value)
     if (!reserved.ok) return reserved
     const writer = reserved.value
     addTurns(chatId, text, [{ isMine: true, text, messageId: writer.questionId }])
@@ -131,59 +194,41 @@ export function useChats(options: ChatsOptions) {
     snapshot: SendSnapshot,
   ): Promise<void> => {
     const { startedAt = clock.now(), screen } = snapshot
-    const chatId = inChat ?? current ?? crypto.randomUUID()
+    const chatId = inChat ?? (archive ? null : current) ?? crypto.randomUUID()
     const run = (runs += 1)
     current = chatId
     if (!options.history) addTurns(chatId, text, [{ isMine: true, text }])
-    const waiting: LiveTurn = { step: '', text: '', isRunning: true }
-    live.value = { chatId, run, turn: waiting }
-    shown.value = inChat === null ? { chatId, run, ...waiting } : null
+    answer.start(chatId, run, inChat === null)
     const prepared = await prepare(chatId, text, screen)
     const readyAt = clock.now()
     recordTiming('request-ready', startedAt, readyAt)
 
     if (!prepared.ok) {
       const reply = { text: prepared.error }
-      if (archive) archive.error.value = { code: 'chat_not_started', message: prepared.error }
+      if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message: prepared.error }
       else addTurns(chatId, text, [{ ...reply, isMine: false }])
-      settle(chatId, run, reply)
+      answer.settle(chatId, run, reply)
       return
     }
     const { writer, question } = prepared.value
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
     const answered = await ask(question, (turn) => {
       measureFirstText(turn)
-      showTurn(chatId, run, turn)
+      answer.showTurn(chatId, run, turn)
       if (turn.isRunning) writer?.append(turn.text)
     })
     const saved = await writer?.finish(answered)
     recordTiming('total', startedAt, clock.now())
-    const reply = answered.ok ? answered.value : { text: answered.error }
-    const result = withSaveError(reply, saved)
-    addTurns(chatId, text, [
-      { ...result, isMine: false, ...(writer ? { messageId: writer.answerId } : {}) },
-    ])
-    settle(chatId, run, result)
-    if (archive && saved?.ok) await archive.load()
+    await finish({ chatId, text, run, answered, saved, answerId: writer?.answerId })
   }
 
   return {
-    chats,
-    archive,
-    card: computed(() => shown.value && createCard(shown.value, chats.value)),
-    live: computed(() => live.value),
-    send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
-      runInBackground(sendTo(text, inChat, snapshot), reportFailure),
-    dismiss: (): void => {
-      shown.value = null
-    },
-    undo: (run: string): void => runInBackground(undoReply(chats, run, options), reportFailure),
+    sendTo,
     remember: (chatId: string): void => {
       current = chatId
     },
   }
 }
-
 function withSaveError(reply: Reply, saved?: Result<undefined, chathistory.HistoryError>): Reply {
   if (!saved || saved.ok) return reply
   return {

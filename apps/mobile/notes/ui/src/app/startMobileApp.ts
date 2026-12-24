@@ -33,7 +33,6 @@ import {
   type VaultApi,
   type WatchVaultChanges,
 } from '@/entities/vault'
-import { createAgentApi, type Agent } from '@/features/agent-chat'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
@@ -41,7 +40,6 @@ import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
-  createAgentClients,
   createFileTextClients,
   createMobileClients,
   createSettingsClients,
@@ -52,6 +50,7 @@ import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createIdentityApis } from './createIdentityApis'
+import { createMobileAgent } from './createMobileAgent'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
@@ -71,7 +70,7 @@ interface MobileServices {
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
   readonly identity: IdentityApi
-  readonly agent: Agent
+  readonly agent: ReturnType<typeof createMobileAgent>
   readonly dictation: DictationApi
   readonly sync: SyncApi
   readonly words: RecoveryWordsApi
@@ -164,7 +163,6 @@ export async function startMobileApp(): Promise<MobileServices> {
   const core = await startCore()
   const { transport, plugins, wire, dir } = core
   const clients = createMobileClients(transport)
-  // The stored usage and subscription load while the reads below run, so the first opening finds them.
   const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
   const readLimitLine = createLimitLineReader(health)
@@ -208,7 +206,6 @@ export async function startMobileApp(): Promise<MobileServices> {
   return {
     wire,
     close: async (): Promise<void> => {
-      // A start that failed was reported where it ran.
       const loader = await loading.catch(() => undefined)
       await loader?.close()
     },
@@ -222,7 +219,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     phone,
     focus,
     identity,
-    agent: createAgentApi(createAgentClients(transport), readLimitLine),
+    agent: createMobileAgent(core, () => openVault.value.id, readLimitLine),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync: createSyncApi(plugins, core.syncService, () => openVault.value.id),
     menu: { vaults, health, usage, subscription },

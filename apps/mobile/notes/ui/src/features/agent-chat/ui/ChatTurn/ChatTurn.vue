@@ -10,14 +10,14 @@ import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { getActionButtons } from '../../lib/actionButtons'
 import { getNoteName, getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
-import { getReplyLinkPieces, isExternalReplyLink, readReplyLinkPath } from '../../lib/replyLinks'
+import { getReplyLinkPieces, isExternalReplyLink, readReplyDestination } from '../../lib/replyLinks'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[]; isArriving?: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; undo: [] }>()
+const emit = defineEmits<{ open: [path: string]; 'follow-chat': [href: string]; undo: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
@@ -34,7 +34,9 @@ const changes = computed(() =>
 function onFollow(href: string, event: MouseEvent): void {
   if (isExternalReplyLink(href)) return
   event.preventDefault()
-  onOpen(readReplyLinkPath(href, props.files))
+  const target = readReplyDestination(href, props.files)
+  if (target.kind === 'file') onOpen(target.path)
+  if (target.kind === 'chat' || target.kind === 'invalid') emit('follow-chat', href)
 }
 
 function onOpen(path: string | undefined): void {

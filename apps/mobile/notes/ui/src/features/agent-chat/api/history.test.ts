@@ -12,6 +12,7 @@ const answerId = '33333333-3333-4333-8333-333333333333'
 const runId = '44444444-4444-4444-8444-444444444444'
 const summary = {
   chatId,
+  sourceRevision: 1,
   title: 'Article draft',
   createdAt: '2026-01-01T14:00:00Z',
   lastMessageAt: '2026-01-02T15:00:00.123456789Z',
@@ -134,7 +135,7 @@ describe('chat history', () => {
   it('keeps a repeated reservation distinct from permission to dispatch', async () => {
     const receipt = { chatId, runId, answerId, isStarted: false, revision: 7 }
     const { history, plugin } = createHistory({ BeginTurn: receipt })
-    expect(await history.beginTurn(start)).toStrictEqual({ ok: true, value: receipt })
+    expect(await history.turns.beginTurn(start)).toStrictEqual({ ok: true, value: receipt })
     expect(plugin.getRequests('BeginTurn')[0]?.body).toStrictEqual({ vaultId, ...start })
   })
 
@@ -142,7 +143,7 @@ describe('chat history', () => {
     const { history } = createHistory({
       BeginTurn: { chatId, runId: questionId, answerId, isStarted: true, revision: 7 },
     })
-    expect(await history.beginTurn(start)).toMatchObject({
+    expect(await history.turns.beginTurn(start)).toMatchObject({
       ok: false,
       error: { code: 'invalid_response' },
     })
@@ -158,8 +159,8 @@ describe('chat history', () => {
     const output = { chatId, runId, sequence: 1, text: 'First part' }
     const end = { ...output, sequence: 2, text: ' and the rest', status: 'completed' } as const
     const saved = { ok: true, value: undefined }
-    expect(await history.appendOutput(output)).toStrictEqual(saved)
-    expect(await history.finishTurn(end)).toStrictEqual(saved)
+    expect(await history.turns.appendOutput(output)).toStrictEqual(saved)
+    expect(await history.turns.finishTurn(end)).toStrictEqual(saved)
     expect(await history.renameChat(chatId, 'New title')).toStrictEqual(saved)
     expect(await history.deleteChat(chatId)).toStrictEqual(saved)
     expect(plugin.requests.map(({ method, body }) => ({ method, body }))).toStrictEqual([

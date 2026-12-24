@@ -3,18 +3,16 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { shallowRef, type Ref } from 'vue'
 import type { Chat, ChatTurn } from '../lib/chat'
 import { WORDS } from '../words'
+import { formatChatDate } from '../lib/chatList'
+import { useChatCatalogue } from './useChatCatalogue'
 
 type History = chathistory.ChatHistoryApi
-type Query = Omit<chathistory.ChatQuery, 'cursor'>
-type Page = chathistory.ChatPage
 type OpenPage = chathistory.MessagePage
-
-const defaultQuery: Query = { sort: 'lastMessageAt', order: 'desc' }
-const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 
 function readTurn(message: chathistory.SavedMessage, previous: readonly ChatTurn[]): ChatTurn {
   const local = previous.find((turn) => turn.messageId === message.messageId)
-  const text = message.text || message.error || (message.isInterrupted ? WORDS.chatInterrupted : '')
+  const text = [message.text, message.error].filter(Boolean).join('\n') ||
+    (message.isInterrupted ? WORDS.chatInterrupted : '')
   const interruption = message.isInterrupted
     ? { runId: message.runId, sequence: message.sequence }
     : undefined
@@ -33,59 +31,34 @@ function readChat(page: OpenPage, previous: readonly Chat[]): Chat {
   return {
     id: chatId,
     title,
-    when: date.format(Date.parse(lastMessageAt)),
+    when: formatChatDate(lastMessageAt),
     turns: page.messages.map((message) => readTurn(message, turns)),
   }
 }
 
 /** A list request reads only summaries. A transcript is fetched for the selected chat. */
 export function useChatArchive(history: History, chats: Ref<readonly Chat[]>) {
-  const page = shallowRef<Page | null>(null)
   const opened = shallowRef<OpenPage | null>(null)
-  const error = shallowRef<chathistory.HistoryError | null>(null)
-  let query = defaultQuery
-  let listRequest = 0
   let openRequest = 0
+  const catalogue = useChatCatalogue(history, chats, (chatId) => {
+    if (opened.value?.chat.chatId === chatId) opened.value = null
+    openRequest++
+  })
 
-  async function load(next: Query = query): Promise<void> {
-    if (next.sort !== query.sort || next.order !== query.order) page.value = null
-    query = next
-    const request = ++listRequest
-    const result = await history.listChats(query)
-    if (request !== listRequest) return
-    error.value = result.ok ? null : result.error
-    if (!result.ok) return
-    page.value = result.value
-    const summaries = new Map(result.value.chats.map((summary) => [summary.chatId, summary]))
-    chats.value = chats.value.map((chat) => {
-      const summary = summaries.get(chat.id)
-      if (!summary) return chat
-      return { ...chat, title: summary.title, when: date.format(Date.parse(summary.lastMessageAt)) }
-    })
-  }
-
-  async function loadMore(): Promise<void> {
-    const previous = page.value
-    if (!previous?.nextCursor) return
-    const request = ++listRequest
-    const result = await history.listChats({ ...query, cursor: previous.nextCursor })
-    if (request !== listRequest) return
-    if (!result.ok) {
-      if (result.error.code === 'failed_precondition') return load()
-      error.value = result.error
-      return
-    }
-    if (previous.revision !== result.value.revision) return load()
-    error.value = null
-    page.value = { ...result.value, chats: [...previous.chats, ...result.value.chats] }
-  }
-
-  async function open(selection: chathistory.MessageQuery): Promise<Result<Chat, string>> {
+  async function open(
+    selection: chathistory.MessageQuery,
+    isCurrent: () => boolean = () => true,
+  ): Promise<Result<Chat, string>> {
     const request = ++openRequest
     const previous = chats.value.find((chat) => chat.id === selection.chatId)
     const result = await history.getMessages(selection)
-    if (request !== openRequest) return asFailure(WORDS.chatSelectionChanged)
+    if (request !== openRequest || !isCurrent()) return asFailure(WORDS.chatSelectionChanged)
+    if (!result.ok && result.error.code === 'not_found') return asFailure(WORDS.chatUnavailable)
     if (!result.ok) return asFailure(result.error.message)
+    if (
+      selection.messageId &&
+      !result.value.messages.some((message) => message.messageId === selection.messageId)
+    ) return asFailure(WORDS.chatUnavailable)
     const current = chats.value.find((chat) => chat.id === selection.chatId)
     if (previous?.turns !== current?.turns) return asFailure(WORDS.chatSelectionChanged)
     const chat = readChat(result.value, chats.value)
@@ -94,5 +67,57 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>) {
     return asValue(chat)
   }
 
-  return { page, opened, error, load, loadMore, open }
+  async function readTarget(
+    target: { readonly chatId: string; readonly messageId?: string },
+    isCurrent: () => boolean,
+  ): Promise<Result<undefined, string>> {
+    const selection = target.messageId
+      ? { chatId: target.chatId, messageId: target.messageId }
+      : { chatId: target.chatId }
+    const result = await open(selection, isCurrent)
+    return result.ok ? asValue(undefined) : result
+  }
+
+  async function loadAdjacent(side: 'earlier' | 'later'): Promise<void> {
+    const current = opened.value
+    if (!current) return
+    const before = side === 'earlier'
+    const anchor = before ? current.messages[0] : current.messages.at(-1)
+    if (!anchor || !(before ? current.hasEarlier : current.hasLater)) return
+    const chatId = current.chat.chatId
+    const request = openRequest
+    const chat = chats.value.find((one) => one.id === chatId)
+    const result = await history.getMessages(
+      before ? { chatId, beforeId: anchor.messageId } : { chatId, afterId: anchor.messageId },
+    )
+    if (request !== openRequest || current !== opened.value || !chat) return
+    if (chats.value.find((one) => one.id === chatId)?.turns !== chat.turns) return
+    if (!result.ok) {
+      catalogue.error.value = result.error
+      return
+    }
+    const adjacent = result.value
+    const join = <T>(one: readonly T[], other: readonly T[]) =>
+      before ? [...other, ...one] : [...one, ...other]
+    opened.value = {
+      ...current,
+      hasEarlier: before ? adjacent.hasEarlier : current.hasEarlier,
+      hasLater: before ? current.hasLater : adjacent.hasLater,
+      messages: join(current.messages, adjacent.messages),
+    }
+    const added = readChat(adjacent, chats.value)
+    chats.value = chats.value.map((one) =>
+      one.id === chatId ? { ...one, turns: join(one.turns, added.turns) } : one,
+    )
+  }
+
+  return {
+    catalogue,
+    opened,
+    search: (query: string) => history.searchChats({ query }),
+    open,
+    readTarget,
+    loadEarlier: () => loadAdjacent('earlier'),
+    loadLater: () => loadAdjacent('later'),
+  }
 }

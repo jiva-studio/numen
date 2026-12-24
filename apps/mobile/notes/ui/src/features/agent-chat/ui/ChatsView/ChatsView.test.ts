@@ -12,11 +12,10 @@ const CHATS = [
 ]
 
 describe('the chats', () => {
-  it('show each chat by its title, its time and its last words, and open it', async () => {
+  it('shows the title and time without transcript text and opens the chat', async () => {
     const view = mount(ChatsView, { props: { chats: CHATS } })
-    expect(view.get('.chats-view__row').text()).toBe(
-      'What to plant in MarchYesterdayPeas and kale.',
-    )
+    expect(view.get('.chats-view__row').text()).toBe('What to plant in MarchYesterday')
+    expect(view.text()).not.toContain('Peas and kale.')
     await view.get('.chats-view__row').trigger('click')
     expect(view.emitted('open')).toEqual([['march']])
   })

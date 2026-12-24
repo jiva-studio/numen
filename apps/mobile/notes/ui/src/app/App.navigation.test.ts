@@ -8,6 +8,9 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import type { Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
+import { createChatHistoryApi } from '@/features/agent-chat'
+import { createPluginCaller } from '@/shared/api/pluginService'
+import { createPluginFetch } from '@/shared/testing/pluginFetch'
 import { HomeScreen } from '@/pages/home'
 import { SettingsScreen } from '@/pages/settings'
 import type { NavigationStack } from '@/shared/model/navigationStack'
@@ -180,6 +183,53 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     expect(getScreen(app)).toBe('chat')
     await goBack()
     expect(getScreen(app)).toBe('home')
+  })
+
+  it('opens a saved chat without an identity and follows a second message in the same chat', async () => {
+    const chatId = '11111111-1111-4111-8111-111111111111'
+    const first = '22222222-2222-4222-8222-222222222222'
+    const second = '33333333-3333-4333-8333-333333333333'
+    const at = '2026-01-01T12:00:00Z'
+    const chat = { chatId, sourceRevision: 1, title: 'Draft', createdAt: at, lastMessageAt: at, lastModifiedAt: at }
+    const message = {
+      messageId: first, runId: first, sequence: 1, isInterrupted: false, parentId: '',
+      text: `[Second](numen://chat/${chatId}/${second})`, role: 'assistant',
+      at, status: 'completed', agent: 'Numen', model: 'local', error: '',
+    }
+    const plugin = createPluginFetch({
+      ListChats: { chats: [chat], revision: 1, nextCursor: '' },
+      SearchChats: { hits: [{ chatId, messageId: second, title: 'Draft', excerpt: 'Second answer' }] },
+      GetMessages: {
+        chat, revision: 1, hasEarlier: false, hasLater: false,
+        messages: [message, { ...message, messageId: second, text: 'Second answer' }],
+      },
+    })
+    const caller = createPluginCaller('http://127.0.0.1:41234', 'token', plugin.fetch)
+    const { identity } = createStoryPhone()
+    const { app } = await startPhone({
+      home: {
+        identity: { ...identity, getIdentity: () => Promise.resolve(asValue(undefined)) },
+        agent: {
+          ...agent,
+          createChatHistory: () => createChatHistoryApi(caller, 'test.chat-history', () => 'garden'),
+        },
+      },
+    })
+    await tap('Chats')
+    expect(app.get('.chats-view__row').text()).toContain('Draft')
+    expect(app.get('.chats-view__row').text()).not.toContain('Second answer')
+    expect(plugin.getRequests('GetMessages')).toHaveLength(0)
+    await click(app, '.chats-view__row')
+    await click(app, '.chat-page a')
+    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(second)
+    expect(plugin.getRequests('GetMessages').at(-1)?.body).toMatchObject({ chatId, messageId: second })
+    await goBack()
+    expect(getScreen(app)).toBe('home')
+    await app.get('.chats-view input').setValue('answer')
+    await vi.waitFor(() => expect(app.get('.chats-view .list-row strong').text()).toBe('answer'))
+    expect(plugin.getRequests('SearchChats')[0]?.body).toEqual({ vaultId: 'garden', query: 'answer' })
+    await click(app, '.chats-view .list-row')
+    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(second)
   })
 
   it('leads from the settings a message opened over a note to the note', async () => {
