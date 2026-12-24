@@ -303,7 +303,7 @@ func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error)
 			MatchLine: int32(one.MatchLine),
 			Selector:  string(one.Selector),
 		}
-		if results[i].Target != nil {
+		if results[i].GetTarget() != nil {
 			results[i].Path = ""
 		}
 	}

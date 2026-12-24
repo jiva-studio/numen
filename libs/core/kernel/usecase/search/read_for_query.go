@@ -96,13 +96,14 @@ func fillSource(
 		return err
 	}
 	first := found[indices[0]]
-	prose, version, metadata, err := of.getSourceText(ctx, first)
+	content, err := of.getSourceText(ctx, first)
 	if edit.IsNoNote(err) || errors.Is(err, errUnreadable) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("read %s: %w", source, err)
 	}
+	prose, version, metadata := content.text, content.version, content.metadata
 	opens := countProseOpens(prose)
 	for _, i := range indices {
 		if err := ctx.Err(); err != nil {
@@ -166,19 +167,25 @@ type sourceTexts struct {
 	texts      textport.Texts
 }
 
-func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult) (string, *domain.VersionText, source.PluginText, error) {
+type sourceContent struct {
+	text     string
+	version  *domain.VersionText
+	metadata source.PluginText
+}
+
+func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult) (sourceContent, error) {
 	if hit.Kind != domain.KindPlugin {
 		text, version, err := s.getText(ctx, hit.Path, hit.VersionID)
-		return text, version, source.PluginText{}, err
+		return sourceContent{text: text, version: version}, err
 	}
 	if s.readPlugin == nil {
-		return "", nil, source.PluginText{}, errUnreadable
+		return sourceContent{}, errUnreadable
 	}
 	text, err := s.readPlugin(ctx, hit.Path, hit.FileHash)
 	if errors.Is(err, source.ErrPluginSourceUnavailable) {
-		return "", nil, source.PluginText{}, errUnreadable
+		return sourceContent{}, errUnreadable
 	}
-	return text.Text, nil, text, err
+	return sourceContent{text: text.Text, metadata: text}, err
 }
 
 func (s sourceTexts) getText(ctx context.Context, path, version string) (string, *domain.VersionText, error) {
