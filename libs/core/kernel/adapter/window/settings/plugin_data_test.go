@@ -37,7 +37,7 @@ func (o *protectedOwner) Delete(_ context.Context, id domain.VaultID, _ string, 
 func TestProtectedDeletionNeedsTheConfirmedVault(t *testing.T) {
 	handler, _ := newFolders(t, shownVault{ID: "one"})
 	owner := &protectedOwner{}
-	handler.data.(*textversion.PluginData).WithCleanup(owner)
+	handler.data = handler.data.(*textversion.PluginData).WithCleanup(owner)
 	req := connect.NewRequest(&v1.DeletePluginDataRequest{PluginId: transcription})
 	if _, err := handler.DeletePluginData(t.Context(), req); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("unconfirmed delete: %v", err)

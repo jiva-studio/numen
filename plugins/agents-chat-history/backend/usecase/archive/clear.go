@@ -9,15 +9,15 @@ import (
 
 // PrepareClear invalidates live turns and stops publication while the catalog is being cleared.
 func (v *Vaults) PrepareClear(ctx context.Context, id string) error {
-	return v.clearVault(ctx, id, true)
+	return clearVault(ctx, v, id, true)
 }
 
 // FinishClear makes the emptied archive visible to all windows.
 func (v *Vaults) FinishClear(ctx context.Context, id string) error {
-	return v.clearVault(ctx, id, false)
+	return clearVault(ctx, v, id, false)
 }
 
-func (v *Vaults) clearVault(ctx context.Context, id string, prepare bool) error {
+func clearVault(ctx context.Context, v *Vaults, id string, prepare bool) error {
 	a := v.GetArchive(ctx, id)
 	v.mu.Lock()
 	q := v.queues[id]

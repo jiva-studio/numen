@@ -27,11 +27,11 @@ func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 }
 
 func (v *Vaults) Close() error {
-	v.stopPublications()
+	stopPublications(v)
 	return nil
 }
 
-func (v *Vaults) stopPublications() {
+func stopPublications(v *Vaults) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	select {
@@ -55,7 +55,7 @@ func (v *Vaults) GetArchive(ctx context.Context, id string) *Archive {
 	if v.stores[id] == nil {
 		v.stores[id] = New(id, v.open(id), v.clock)
 		v.stores[id].done = v.done
-		v.startPublication(ctx, v.stores[id])
+		startPublication(ctx, v, v.stores[id])
 	}
 	return v.stores[id]
 }
@@ -67,14 +67,14 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
 		return
 	}
-	v.stop = context.AfterFunc(ctx, v.stopPublications)
+	v.stop = context.AfterFunc(ctx, func() { stopPublications(v) })
 	v.index = index
 	for _, a := range v.stores {
-		v.startPublication(ctx, a)
+		startPublication(ctx, v, a)
 	}
 }
 
-func (v *Vaults) startPublication(ctx context.Context, a *Archive) {
+func startPublication(ctx context.Context, v *Vaults, a *Archive) {
 	if v.index == nil || v.isClosed() {
 		return
 	}

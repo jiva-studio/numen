@@ -14,7 +14,7 @@ import (
 // The catalog and deletion markers are the durable queue. A generation starts
 // with no acknowledgments, including after a restart or an index rebuild.
 type publicationQueue struct {
-	source     publicationSource
+	source     *publicationSource
 	index      ports.Index
 	isEnabled  bool
 	isClearing bool
@@ -44,7 +44,7 @@ type publicationState struct {
 type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
-	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
+	source := &publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, done: a.done}
 	return &publicationQueue{source: source, index: nil, isEnabled: false, isClearing: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }

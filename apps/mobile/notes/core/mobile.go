@@ -328,7 +328,8 @@ func serveSyncPlugin(vars map[string]string) (http.Handler, error) {
 }
 
 func serveChatHistoryPlugin(vars map[string]string) (http.Handler, error) {
-	return server.NewLinkedHandler(vars, chatservice.Mount)
+	app := &chatservice.App{}
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 
 func serveAgentPlugin(vars map[string]string) (http.Handler, error) {
