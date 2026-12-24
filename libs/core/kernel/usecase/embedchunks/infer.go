@@ -162,22 +162,7 @@ func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResu
 	e.path, e.from, e.text, e.isIndexed = path, from, "", false
 
 	e.hash = chunk.FileHash
-	var read string
-	var err error
-	if chunk.Kind == domain.KindPlugin {
-		if e.pluginReader == nil {
-			return "", false, nil
-		}
-		reader := e.pluginReader()
-		if reader == nil {
-			return "", false, nil
-		}
-		var text source.PluginText
-		text, err = reader.ReadPluginSource(ctx, e.vault, path, chunk.FileHash)
-		read = text.Text
-	} else {
-		read, err = e.read(ctx, path, from)
-	}
+	read, err := e.readSource(ctx, chunk)
 	switch {
 	case errors.Is(err, source.ErrPluginSourceUnavailable), edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
 		return "", false, nil
@@ -189,7 +174,11 @@ func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResu
 	return e.text, true, nil
 }
 
-func (e *extractor) read(ctx context.Context, path, from string) (string, error) {
+func (e *extractor) readSource(ctx context.Context, chunk domain.SearchResult) (string, error) {
+	if chunk.Kind == domain.KindPlugin {
+		return e.readPlugin(ctx, chunk)
+	}
+	path, from := chunk.Path, chunk.VersionID
 	if from == "" {
 		raw, err := e.files.Read(ctx, path)
 		return string(raw), err
@@ -199,6 +188,18 @@ func (e *extractor) read(ctx context.Context, path, from string) (string, error)
 	}
 	doc, err := e.texts.GetVersionText(ctx, path, domain.TextVersionID(from))
 	return doc.Text, err
+}
+
+func (e *extractor) readPlugin(ctx context.Context, chunk domain.SearchResult) (string, error) {
+	if e.pluginReader == nil {
+		return "", source.ErrPluginSourceUnavailable
+	}
+	reader := e.pluginReader()
+	if reader == nil {
+		return "", source.ErrPluginSourceUnavailable
+	}
+	text, err := reader.ReadPluginSource(ctx, e.vault, chunk.Path, chunk.FileHash)
+	return text.Text, err
 }
 
 func (u inferrer) embedAsking(ctx context.Context, prep preparedBatch) ([]uniqueVector, error) {

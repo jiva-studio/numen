@@ -54,6 +54,7 @@ message SearchNamesRequest {
 
   // Empty selects the ordinary vault names.
   repeated string kinds = 4;
+  // Restrict plugin names to one collection.
   CollectionFilter collection_filter = 5;
 }
 
@@ -85,15 +86,23 @@ message NameMatch {
 
   // A plugin name identifies its source without a note.
   PluginSearchTarget target = 6;
+  // The displayed name of the plugin source.
   string title = 7;
 }
 
+// PluginSearchTarget identifies an indexed passage through its owning plugin.
 message PluginSearchTarget {
+  // The plugin that published the source.
   string plugin_id = 1;
+  // The collection within the plugin.
   string collection = 2;
+  // The group containing the source.
   string group_id = 3;
+  // The source within the group.
   string source_id = 4;
+  // The source timestamp in RFC 3339 format, when available.
   string at = 5;
+  // The author reported by the owner.
   string author = 6;
 }
 
@@ -143,14 +152,21 @@ message SearchTextRequest {
 
   // Restrict plugin results to one group.
   string group_id = 8;
+  // Restricts the plugin sources considered by this query.
   CollectionFilter collection_filter = 9;
 }
 
+// CollectionFilter selects a plugin collection and an optional group scope.
 message CollectionFilter {
+  // The collection within the publishing plugin.
   string collection = 1;
+  // The group omitted from the query.
   string exclude_source_id = 2;
+  // The sole group to search.
   string only_source_id = 3;
+  // The run before which sources in the selected group must occur.
   string before_group_id = 4;
+  // The plugin that owns the collection.
   string plugin_id = 5;
 }
 
@@ -224,6 +240,7 @@ message SearchResult {
   // HostSearchRunService.GetSearch.
   bool is_whole_file = 19;
 
+  // The destination for a plugin result, whose file path is empty.
   PluginSearchTarget target = 20;
 }
 

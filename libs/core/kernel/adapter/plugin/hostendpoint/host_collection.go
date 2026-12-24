@@ -74,7 +74,7 @@ func (e *collectionEndpoint) PublishCollectionSource(ctx context.Context, req *c
 	msg := req.Msg
 	key := source.PluginKey{Owner: call.owner, Collection: msg.GetCollection(), GroupID: msg.GetGroupId(), SourceID: msg.GetSourceId()}
 	update := pluginindex.PluginPublication{Key: key, Generation: msg.GetGeneration(), Revision: msg.GetRevision(),
-		Hash: msg.GetTextHash(), Name: msg.GetName(), IsDeleted: msg.GetDeleteGroup()}
+		Hash: msg.GetTextHash(), Name: msg.GetName(), IsDeleted: msg.GetDeleteGroup(), RunID: msg.GetRunId()}
 	if err := call.sources.Publish(ctx, call.vault, update); err != nil {
 		return nil, answerCollection(ctx, err)
 	}

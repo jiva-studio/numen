@@ -59,17 +59,16 @@ func NewEmbed(
 	readers vaultport.VaultReaders, chunks VectorQueries, vectors VectorRepository,
 	claim IndexClaim, texts textport.Readers, source searchsourceport.Source,
 ) Embed {
-	return NewEmbedWithPlugins(readers, chunks, vectors, claim, texts, source, nil)
-}
-
-func NewEmbedWithPlugins(
-	readers vaultport.VaultReaders, chunks VectorQueries, vectors VectorRepository,
-	claim IndexClaim, texts textport.Readers, source searchsourceport.Source, plugins func() sourceport.PluginReader,
-) Embed {
 	if texts == nil {
 		texts = noVaultTexts{}
 	}
-	return Embed{pluginReader: plugins, readers: readers, chunks: chunks, vectors: vectors, claim: claim, texts: texts, source: source}
+	return Embed{readers: readers, chunks: chunks, vectors: vectors, claim: claim, texts: texts, source: source}
+}
+
+// WithPluginReader supplies the owners of plugin sources.
+func (u Embed) WithPluginReader(reader func() sourceport.PluginReader) Embed {
+	u.pluginReader = reader
+	return u
 }
 
 // EmbedWithProgress embeds the chunks of a vault that lack vectors, in batches, until none

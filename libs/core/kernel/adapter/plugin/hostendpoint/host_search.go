@@ -235,7 +235,7 @@ func (e *searchTextEndpoint) SearchText(
 	if err != nil {
 		return nil, err
 	}
-	found, err := call.search.SearchText(ctx, call.vault, query)
+	found, err := e.searchText(ctx, call, query, req.Msg.GetCollectionFilter())
 	code, err := answerSearch(ctx, err)
 	if err != nil || code != 0 {
 		return connect.NewResponse(&v1.SearchTextResponse{Error: code}), err
@@ -245,6 +245,32 @@ func (e *searchTextEndpoint) SearchText(
 		return nil, err
 	}
 	return connect.NewResponse(&v1.SearchTextResponse{Results: results}), nil
+}
+
+func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, query plugin.SearchResultQuery, filter *v1.CollectionFilter) ([]domain.SearchResult, error) {
+	runID := filter.GetBeforeGroupId()
+	if runID == "" {
+		return call.search.SearchText(ctx, call.vault, query)
+	}
+	sources := e.endpoint.callers.Lent.GetPluginSources()
+	if sources == nil {
+		return nil, plugin.ErrInvalidQuery
+	}
+	key := sourcedomain.PluginKey{Owner: filter.GetPluginId(), Collection: filter.GetCollection(), GroupID: filter.GetOnlySourceId()}
+	boundary, err := sources.GetBoundary(call.vault.ID, key, runID)
+	if err != nil {
+		return nil, plugin.ErrInvalidQuery
+	}
+	query.ExcludePrefix = boundary
+	found, err := call.search.SearchText(ctx, call.vault, query)
+	if err != nil {
+		return nil, err
+	}
+	current, err := sources.GetBoundary(call.vault.ID, key, runID)
+	if err != nil || current != boundary {
+		return nil, plugin.ErrInvalidQuery
+	}
+	return found, nil
 }
 
 func readKinds(names []string) ([]domain.SourceKind, error) {
@@ -361,6 +387,10 @@ func writeFloorSource(source plugin.FloorSource) v1.SearchFloorSource {
 }
 
 func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery, error) {
+	if filter := msg.GetCollectionFilter(); filter.GetBeforeGroupId() != "" &&
+		(filter.GetOnlySourceId() == "" || msg.GetGroupId() != "" || len(msg.GetKinds()) != 1) {
+		return plugin.SearchResultQuery{}, connect.NewError(connect.CodeInvalidArgument, plugin.ErrInvalidQuery)
+	}
 	names := slices.Clone(msg.GetKinds())
 	for i, kind := range names {
 		if kind == "collection" {

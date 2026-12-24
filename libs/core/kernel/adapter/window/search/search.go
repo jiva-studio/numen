@@ -75,6 +75,9 @@ func (h *Handler) SearchNames(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
+	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
+	}
 	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), "")
 	if err != nil {
 		return nil, err
@@ -130,6 +133,9 @@ func (h *Handler) SearchText(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
+	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
+	}
 	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), r.Msg.GetGroupId())
 	if err != nil {
 		return nil, err
@@ -137,7 +143,7 @@ func (h *Handler) SearchText(
 	parameters := search.GetTypingParameters(mode, int(r.Msg.GetLimit()))
 	parameters.Kinds = scope.Kinds
 	if slices.Contains(scope.Kinds, domain.KindPlugin) {
-		parameters.Each = search.DefaultSearchedResultsPerSource
+		parameters.Each = search.GetResultsPerSource(int(r.Msg.GetResultsPerSource()), parameters.Limit)
 	}
 	parameters.PluginPrefix = scope.Prefix
 	parameters.ExcludePrefix = scope.ExcludePrefix
