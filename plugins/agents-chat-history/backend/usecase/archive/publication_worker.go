@@ -61,12 +61,12 @@ func (w publicationWorker) reconcile(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	q.mu.Lock()
-	preference, needsClear := q.preference, q.needsClear
+	isEnabled, needsClear := q.isEnabled, q.needsClear
 	q.mu.Unlock()
 	if needsClear {
 		return w.clearIndex(ctx)
 	}
-	if !preference.IsEnabled {
+	if !isEnabled {
 		return false, nil
 	}
 	generation, err := q.index.Open(ctx, q.source.vaultID)

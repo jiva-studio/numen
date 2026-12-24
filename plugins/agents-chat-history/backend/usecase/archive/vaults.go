@@ -80,7 +80,7 @@ func (v *Vaults) startPublication(ctx context.Context, a *Archive) {
 	}
 	q := newPublicationQueue(a)
 	q.index = v.index
-	q.preference = v.search
+	q.isEnabled = v.search.IsEnabled
 	q.needsClear = !v.search.IsEnabled
 	v.queues[a.vaultID] = q
 	worker := publicationWorker{queue: q}

@@ -29,6 +29,9 @@ func (c Collection) Clear(ctx context.Context, vaultID string) error {
 }
 
 func (c Collection) Publish(ctx context.Context, update ports.Publication) error {
+	if err := validateGroups(update.Fragments); err != nil {
+		return err
+	}
 	passages := make([]host.CollectionPassage, len(update.Fragments))
 	for i, p := range update.Fragments {
 		passages[i] = host.CollectionPassage{
