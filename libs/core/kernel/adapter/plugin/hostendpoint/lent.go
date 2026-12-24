@@ -4,7 +4,7 @@ import (
 	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 )
 
 // Lent is what the host lends to the plugins that call it: the calls on models, the rows, the vault, the
@@ -18,7 +18,7 @@ type Lent struct {
 	Window      WindowControl
 	VaultList   vault.List
 	Search      *SearchAccess
-	Collections *indexing.PluginSources
+	Collections *pluginindex.PluginSources
 	Work        WorkQueue
 	Logs        LogWriter
 	Audio       AudioReads
@@ -84,7 +84,7 @@ func (s *Services) GetPluginVaultList() vault.List { return s.getLent().VaultLis
 func (s *Services) GetPluginSearch() *SearchAccess { return s.getLent().Search }
 
 // GetPluginSources is nil until the host opens a vault.
-func (s *Services) GetPluginSources() *indexing.PluginSources { return s.getLent().Collections }
+func (s *Services) GetPluginSources() *pluginindex.PluginSources { return s.getLent().Collections }
 
 // GetPluginWork returns the queue and the list of tasks the plugins use, or nil.
 func (s *Services) GetPluginWork() WorkQueue { return s.getLent().Work }
