@@ -570,7 +570,7 @@ func TestTheFeedRetriesARecordingWhoseVersionCheckFailedAfterWaiting(t *testing.
 	w.vault.WriteFile(next, "ID3 the bytes of a lecture on the neap tide")
 	w.texts.WriteFile(next, []byte("ID3 the bytes of a lecture on the neap tide"))
 	follower := feed.New(func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: w.vault.With(id), Store: w.store.With(id), Pending: pendingjson.Codec{}}
+		return feed.Vault{Feed: w.vault.With(id), Store: w.vault.Store().With(id), Pending: pendingjson.Codec{}}
 	}, transcriptionRuns{transcriber: w.transcriber}, w.reports.add)
 	release := holdRecordings(t, w)
 	w.transcribe(t, lecture)
