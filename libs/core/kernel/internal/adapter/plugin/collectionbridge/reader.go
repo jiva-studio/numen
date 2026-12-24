@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
 )
 
 type Resolver interface {
@@ -42,52 +41,57 @@ func (r Reader) GetOwner() (string, error) {
 	return id, nil
 }
 
-func (r Reader) Read(ctx context.Context, owner string, request collection.ReadRequest) (collection.ReadResponse, error) {
+func (r Reader) Read(ctx context.Context, scope plugin.CollectionScope, hits []plugin.CollectionHit) ([]plugin.CollectionText, error) {
+	owner := scope.PluginID
 	if current, err := r.GetOwner(); err != nil || current != owner {
-		return collection.ReadResponse{}, plugin.ErrPermissionDenied
+		return nil, plugin.ErrPermissionDenied
 	}
 	holder := plugin.GetHolder(ctx, "read collection passages")
 	endpoint, err := r.Host.EnsureActiveForQuestion(ctx, owner, holder)
 	if err != nil {
-		return collection.ReadResponse{}, err
+		return nil, err
 	}
 	defer r.Host.ReleaseQuestion(owner, endpoint.Token, holder)
-	result, err := readBatch(ctx, transport.GetClient(r.Host, endpoint), endpoint, request)
+	result, err := readBatch(ctx, transport.GetClient(r.Host, endpoint), endpoint, newRequest(scope, hits))
 	if err != nil {
-		return collection.ReadResponse{}, err
+		return nil, err
 	}
 	if current, err := r.GetOwner(); err != nil || current != owner {
-		return collection.ReadResponse{}, plugin.ErrPermissionDenied
+		return nil, plugin.ErrPermissionDenied
 	}
 	return result, nil
 }
 
-func readBatch(ctx context.Context, client *http.Client, endpoint transport.Endpoint, request collection.ReadRequest) (collection.ReadResponse, error) {
+func readBatch(ctx context.Context, client *http.Client, endpoint transport.Endpoint, request readRequest) ([]plugin.CollectionText, error) {
 	payload, err := json.Marshal(request)
 	if err != nil {
-		return collection.ReadResponse{}, err
+		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transport.GetBaseURL(endpoint)+collection.Path, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transport.GetBaseURL(endpoint)+"/internal/collection/read", bytes.NewReader(payload))
 	if err != nil {
-		return collection.ReadResponse{}, err
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+endpoint.Token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Numen-Vault", request.VaultID)
 	res, err := client.Do(req)
 	if err != nil {
-		return collection.ReadResponse{}, err
+		return nil, err
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
-		return collection.ReadResponse{}, plugin.ErrCollectionChanged
+		return nil, plugin.ErrCollectionChanged
 	}
-	var response collection.ReadResponse
+	var response readResponse
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&response); err != nil {
-		return collection.ReadResponse{}, err
+		return nil, err
 	}
 	if len(response.Texts) != len(request.Locators) || len(response.Titles) != len(request.Locators) {
-		return collection.ReadResponse{}, errors.New("incomplete collection batch")
+		return nil, errors.New("incomplete collection batch")
 	}
-	return response, nil
+	result := make([]plugin.CollectionText, len(request.Locators))
+	for i := range result {
+		result[i] = plugin.CollectionText{Title: response.Titles[i], Text: response.Texts[i]}
+	}
+	return result, nil
 }

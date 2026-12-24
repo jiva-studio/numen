@@ -11,10 +11,10 @@ WHERE s.vault_id = ?1 AND s.plugin_id = ?2 AND s.collection_id = ?3
   AND c.enabled = 1 AND c.generation = ?4 AND s.generation = ?4
   AND s.kind = ?5 AND s.source_id <> ?6
   AND (?9 = '' OR (
-      s.source_id = ?9 AND p.selector <> '' AND p.turn_no >= 0
-      AND p.turn_no < (
-          SELECT min(anchor.turn_no) FROM plugin_passages anchor
-          WHERE anchor.source_row = s.id AND anchor.run_id = ?10 AND anchor.selector <> ''
-          HAVING min(anchor.turn_no) = max(anchor.turn_no)
+      s.source_id = ?9 AND p.group_id <> '' AND p.ordinal >= 0
+      AND p.ordinal < (
+          SELECT min(anchor.ordinal) FROM plugin_passages anchor
+          WHERE anchor.source_row = s.id AND anchor.group_id = ?10 AND anchor.ordinal >= 0
+          HAVING min(anchor.ordinal) = max(anchor.ordinal)
       )
   ));

@@ -14,6 +14,7 @@ type CollectionSource struct {
 	Collection   string
 	Generation   int64
 	ID           string
+	Kind         string
 	Revision     int64
 	BaseRevision int64
 	Passages     []CollectionPassage
@@ -21,8 +22,8 @@ type CollectionSource struct {
 
 type CollectionPassage struct {
 	Selector string
-	RunID    string
-	Turn     int
+	GroupID  string
+	Ordinal  int
 	Start    int64
 	Author   string
 	At       time.Time
@@ -42,14 +43,14 @@ func (s CollectionScope) IsValid() bool {
 }
 
 type CollectionQuery struct {
-	Scope       CollectionScope
-	Kind        string
-	ExcludeID   string
-	OnlyID      string
-	BeforeRunID string
-	Text        string
-	Each        int
-	Limit       int
+	Scope         CollectionScope
+	Kind          string
+	ExcludeID     string
+	OnlyID        string
+	BeforeGroupID string
+	Text          string
+	Each          int
+	Limit         int
 }
 
 type CollectionHit struct {
@@ -65,15 +66,21 @@ type CollectionHit struct {
 	Score    float64   `json:"score"`
 }
 
+// CollectionText is an authorized passage read at the indexed revision.
+type CollectionText struct {
+	Title string
+	Text  string
+}
+
 type CollectionVectorQuery struct {
-	Scope       CollectionScope
-	Kind        string
-	ExcludeID   string
-	OnlyID      string
-	BeforeRunID string
-	Recipe      string
-	Vector      []float32
-	Floor       float64
-	Each        int
-	Limit       int
+	Scope         CollectionScope
+	Kind          string
+	ExcludeID     string
+	OnlyID        string
+	BeforeGroupID string
+	Recipe        string
+	Vector        []float32
+	Floor         float64
+	Each          int
+	Limit         int
 }

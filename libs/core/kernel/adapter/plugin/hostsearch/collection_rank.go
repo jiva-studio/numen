@@ -8,13 +8,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 type CollectionReader interface {
 	GetOwner() (string, error)
-	Read(context.Context, string, collection.ReadRequest) (collection.ReadResponse, error)
+	Read(context.Context, plugin.CollectionScope, []plugin.CollectionHit) ([]plugin.CollectionText, error)
 }
 
 type CollectionModel interface {
@@ -49,7 +48,7 @@ func (r CollectionRanker) RankCollection(ctx context.Context, vault domain.Vault
 	}
 	query := plugin.CollectionQuery{Scope: scope, Kind: "chat", Text: text, Each: p.Each, Limit: p.Lexical, ExcludeID: p.ChatScope.CurrentID}
 	if p.ChatScope.IsEarlier {
-		query.OnlyID, query.BeforeRunID, query.ExcludeID = p.ChatScope.CurrentID, p.ChatScope.RunID, ""
+		query.OnlyID, query.BeforeGroupID, query.ExcludeID = p.ChatScope.CurrentID, p.ChatScope.RunID, ""
 	}
 	var words, vectors []plugin.CollectionHit
 	if p.Lexical > 0 {
@@ -85,7 +84,7 @@ func (r CollectionRanker) findVectors(ctx context.Context, vault domain.Vault, q
 	}
 	return r.Store.FindVectors(ctx, plugin.CollectionVectorQuery{
 		Scope: query.Scope, Kind: query.Kind, ExcludeID: query.ExcludeID, OnlyID: query.OnlyID,
-		BeforeRunID: query.BeforeRunID, Recipe: embedded.Recipe, Vector: embedded.Vectors[0],
+		BeforeGroupID: query.BeforeGroupID, Recipe: embedded.Recipe, Vector: embedded.Vectors[0],
 		Floor: floor.Floor, Each: query.Each, Limit: query.Limit,
 	})
 }
@@ -120,26 +119,23 @@ func (r CollectionRanker) readRankings(ctx context.Context, scope plugin.Collect
 }
 
 func (r CollectionRanker) readHits(ctx context.Context, scope plugin.CollectionScope, hits []plugin.CollectionHit) ([]domain.SearchResult, error) {
-	locators := make([]collection.Locator, len(hits))
+	response, err := r.Reader.Read(ctx, scope, hits)
+	if err != nil {
+		return nil, err
+	}
+	if len(response) != len(hits) {
+		return nil, plugin.ErrCollectionChanged
+	}
+	results := make([]domain.SearchResult, len(hits))
 	for i, hit := range hits {
 		if hit.Start > math.MaxInt || hit.Length > math.MaxInt {
 			return nil, plugin.ErrInvalidQuery
 		}
-		locators[i] = collection.Locator{ChatID: hit.SourceID, Selector: hit.Selector,
-			Generation: uint64(scope.Generation), Revision: uint64(hit.Revision),
-			Start: int(hit.Start), Length: int(hit.Length), Hash: hit.Hash}
-	}
-	response, err := r.Reader.Read(ctx, scope.PluginID, collection.ReadRequest{VaultID: string(scope.VaultID), Locators: locators})
-	if err != nil {
-		return nil, err
-	}
-	results := make([]domain.SearchResult, len(hits))
-	for i, hit := range hits {
 		results[i] = domain.SearchResult{
 			ChunkID: domain.ChunkID(fmt.Sprintf("collection:%d", hit.Row)), Kind: domain.KindChat,
-			Start: int(hit.Start), Length: int(hit.Length), Text: response.Texts[i],
+			Start: int(hit.Start), Length: int(hit.Length), Text: response[i].Text,
 			Collection: &domain.CollectionTarget{PluginID: scope.PluginID, Collection: scope.Collection,
-				SourceID: hit.SourceID, Selector: hit.Selector, Title: response.Titles[i], Author: hit.Author,
+				SourceID: hit.SourceID, Selector: hit.Selector, Title: response[i].Title, Author: hit.Author,
 				Revision: uint64(hit.Revision), At: hit.At},
 		}
 	}

@@ -16,7 +16,7 @@ import (
 type CollectionVectorQuery = plugin.CollectionVectorQuery
 
 func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVectorQuery) ([]CollectionHit, error) {
-	if !isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeRunID) {
+	if !isValidCollectionCutoff(query.ExcludeID, query.OnlyID, query.BeforeGroupID) {
 		return nil, ErrInvalidCollection
 	}
 	if query.Recipe == "" || len(query.Vector) == 0 {
@@ -42,7 +42,7 @@ func (q *Search) findCollectionVectors(ctx context.Context, query CollectionVect
 func (q *Search) readCollectionVectors(ctx context.Context, vault int64, query CollectionVectorQuery) (_ []CollectionHit, err error) {
 	s := query.Scope
 	rows, err := q.db.QueryContext(ctx, getStatement("collection_vectors"), vault, s.PluginID, s.Collection,
-		s.Generation, query.Kind, query.ExcludeID, query.Recipe, len(query.Vector), query.OnlyID, query.BeforeRunID)
+		s.Generation, query.Kind, query.ExcludeID, query.Recipe, len(query.Vector), query.OnlyID, query.BeforeGroupID)
 	if err != nil {
 		return nil, err
 	}

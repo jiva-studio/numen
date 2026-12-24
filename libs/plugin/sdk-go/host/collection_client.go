@@ -18,6 +18,7 @@ var ErrCollectionChanged = errors.New("collection generation or source revision 
 
 type CollectionSource struct {
 	ID           string
+	Kind         string
 	Generation   uint64
 	Revision     uint64
 	BaseRevision uint64
@@ -26,8 +27,8 @@ type CollectionSource struct {
 
 type CollectionPassage struct {
 	Selector string
-	RunID    string
-	Turn     int
+	GroupID  string
+	Ordinal  int
 	Start    int64
 	Author   string
 	At       time.Time
@@ -61,12 +62,12 @@ func (c *CollectionClient) Publish(ctx context.Context, vault domain.VaultID, so
 	passages := make([]*v1.PublishedPassage, len(source.Passages))
 	for i, p := range source.Passages {
 		passages[i] = &v1.PublishedPassage{
-			Selector: p.Selector, RunId: p.RunID, Turn: int64(p.Turn), Start: p.Start,
+			Selector: p.Selector, GroupId: p.GroupID, Ordinal: int64(p.Ordinal), Start: p.Start,
 			Author: p.Author, WrittenAt: p.At.UnixNano(), Text: p.Text,
 		}
 	}
 	req := connect.NewRequest(&v1.PublishCollectionSourceRequest{
-		Collection: c.collection, SourceId: source.ID, Generation: source.Generation,
+		Collection: c.collection, SourceId: source.ID, Kind: source.Kind, Generation: source.Generation,
 		Revision: source.Revision, BaseRevision: source.BaseRevision, Passages: passages,
 	})
 	req.Header().Set(vaultHeader, string(vault))

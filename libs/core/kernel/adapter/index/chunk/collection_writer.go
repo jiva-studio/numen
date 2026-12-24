@@ -20,7 +20,7 @@ func (c *Collections) PublishCollectionSource(ctx context.Context, vault domain.
 		passages[i] = CollectionPassage(p)
 	}
 	return getCollectionError(c.Publish(ctx, scope, CollectionSource{
-		ID: source.ID, Kind: "chat", Revision: source.Revision, BaseRevision: source.BaseRevision, Passages: passages,
+		ID: source.ID, Kind: source.Kind, Revision: source.Revision, BaseRevision: source.BaseRevision, Passages: passages,
 	}))
 }
 
