@@ -158,6 +158,37 @@ func TestStartupAndForegroundRespectTheConfirmedDevicePolicy(t *testing.T) {
 	}
 }
 
+func TestFreshPreviewIgnoresRemovedVaults(t *testing.T) {
+	_, _, clock := createArchive()
+	opened, closed := hosttest.New("writing"), hosttest.New("notes")
+	opened.LinkBeside(closed)
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(opened.Store().With(domain.VaultID(id)))
+	}, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.RemoveVault(t.Context(), "notes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, rejectPersistence); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("outdated preview: %v", err)
+	}
+	fresh, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, fresh, keepPolicy); err != nil {
+		t.Fatalf("fresh preview: %v", err)
+	}
+}
+
 func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) {
 	_, _, clock := createArchive()
 	opened, closed := hosttest.New("writing"), hosttest.New("notes")

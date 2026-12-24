@@ -84,7 +84,7 @@ func ApplyDevice(ctx context.Context, v *Vaults, registry ports.VaultList, confi
 	if err != nil {
 		return err
 	}
-	if len(ids) != len(confirmed.plans) || len(v.stores) != len(ids) {
+	if len(ids) != len(confirmed.plans) {
 		return conversation.ErrConflict
 	}
 	committed, err := confirmDevice(ctx, v, registry, ids, confirmed, persist)
